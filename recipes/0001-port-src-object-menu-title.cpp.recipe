@@ -1,0 +1,11 @@
+# port/src/object/menu/title.cpp from Chronicle's port/src/object/menu/title.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/title.cpp
+base port/src/object/menu/title.cpp
+from ee6d21b3c698b8aa4c9558237c77ab352db2091a
+to 2fafdbbf82a391bd6dcc60674a3c6a1e2039c651
+@@ -10,0 +11,1
++#include "coop/seam/coop_seam.hpp"
+@@ -3119,0 +3121,1
++    if (CoopSeamLanguageSelectSkipped()) return;
+@@ -3139,0 +3142,1
++    if (CoopSeamLanguageSelectSkipped()) return LANG_ENGLISH;

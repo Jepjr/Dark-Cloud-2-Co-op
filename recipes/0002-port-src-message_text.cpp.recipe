@@ -1,0 +1,9 @@
+# port/src/message_text.cpp from Chronicle's port/src/message_text.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/message_text.cpp
+base port/src/message_text.cpp
+from 5535a38864e821ed7f87fa3dcbd86b2dc6ea54a4
+to 039269ef527604eb37e6958e0aea853ad24b5d37
+@@ -16,0 +17,1
++#include "coop/seam/coop_seam.hpp"
+@@ -469,0 +471,1
++        if (CoopSeamMessageFileSameAs(signature[0], signature[1], known.count, known.word1)) return &known;

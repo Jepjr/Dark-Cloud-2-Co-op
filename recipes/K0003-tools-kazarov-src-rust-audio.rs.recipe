@@ -1,0 +1,23 @@
+# tools/kazarov/src/rust/audio.rs from Chronicle's tools/kazarov/src/rust/audio.rs (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/rust/audio.rs
+base tools/kazarov/src/rust/audio.rs
+from d3ede3f66ad5f6dff4595fb8e11710fcb4215255
+to a6d9656e20de875a7d2bc95172504700103d97f6
+@@ -814,3 +814,14
+- bf010c6a7c3e9f1c
+- 6abcfc5ddec1a540
+- 092dc5c8b9a35f7f
++    // USA's tuto/vtuto18 and tuto2/vtuto30 hold 10 and 8 bytes fewer than declared; PAL's encodes hold zeros there.
++    let have = b.len().saturating_sub(body + 8).min(bytes);
++    let short = bytes - have;
++    let mut padded = Vec::new();
++    let data = if short == 0 {
++        &b[body + 8..body + 8 + bytes]
++    } else if have != 0 && short % 2 == 0 && short < interleave * channels {
++        eprintln!("dc2data: SShd body holds {have} of its {bytes} bytes; the last {short} read as silence");
++        padded.extend_from_slice(&b[body + 8..body + 8 + have]);
++        padded.resize(bytes, 0);
++        &padded[..]
++    } else {
++        return Err(fail("truncated SShd body"));
++    };

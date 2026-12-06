@@ -1,0 +1,45 @@
+# tools/kazarov/src/rust/archive.rs from Chronicle's tools/kazarov/src/rust/archive.rs (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/rust/archive.rs
+base tools/kazarov/src/rust/archive.rs
+from 410851aa5f462a8ad580d08e1a8865bbe346f64a
+to f45e34f926907cf376507172cc1553592ac9e480
+@@ -141,0 +142,1
++    hd4_width: usize,
+@@ -212,1 +213,5
+- afa4aaa84374ff33
++    // The USA disc has DATA.HD3 instead: the same index with each record's sector count after it.
++    let (hd4, hd4_width) = match required("/DATA.HD4") {
++        Ok(extent) => (extent, 12),
++        Err(_) => (required("/DATA.HD3")?, 16),
++    };
+@@ -254,0 +260,1
++        hd4_width,
+@@ -318,0 +325,4
++    let (hd4, hd4_width) = match directory_file(root, "DATA.HD4") {
++        Ok(extent) => (extent, 12),
++        Err(_) => (directory_file(root, "DATA.HD3")?, 16),
++    };
+@@ -323,1 +333,2
+- bf21da0e4f4adea2
++        hd4,
++        hd4_width,
+@@ -352,1 +363,1
+- 12e84f5a5d38c1a1
++fn parse_data_index(hd4: &[u8], width: usize, dat_size: u64) -> CoreResult<Vec<DataRecord>> {
+@@ -355,1 +366,1
+- 82b7cb144612daef
++    if names_start == 0 || names_start % width != 0 || names_start > hd4.len() {
+@@ -358,3 +369,3
+- 29b4d952196f14b2
+- ee23dc777956fa29
+- 5a7c3fa14669a723
++    let mut records = Vec::with_capacity(names_start / width);
++    for index in 0..names_start / width {
++        let raw = &hd4[index * width..index * width + width];
+@@ -373,0 +385,3
++        if width == 16 && u64::from(le32(&raw[12..])?) != u64::from(size).div_ceil(SECTOR) {
++            return Err(error(format!("DATA.HD3 record {index}: sector count is not its size's")));
++        }
+@@ -464,1 +478,1
+- 40401769a03b8d96
++    parse_data_index(&archive.extent_bytes(&archive.hd4)?, archive.hd4_width, archive.dat.size)
