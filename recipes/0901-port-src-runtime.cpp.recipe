@@ -1,0 +1,9 @@
+# port/src/runtime.cpp from Chronicle's port/src/runtime.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/runtime.cpp
+base port/src/runtime.cpp
+from 70100a2500bb8769b57b882ac4041bd5fa5a8ba3
+to 6484d741ef72635f921d4c689c4d302aa1f6c8c8
+@@ -33,0 +34,1
++    CoopSeamRandState(&g_rand_state);
+@@ -38,0 +40,1
++    CoopSeamRandState(&g_rand_state);

@@ -1,0 +1,11 @@
+# port/src/platform/mainloop.cpp from Chronicle's port/src/platform/mainloop.cpp (the m4-replay probe, debug\scratch\m4-replay\make-recipe.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/mainloop.cpp
+base port/src/platform/mainloop.cpp
+from 3ed66069ca367306baf7f2b8e3d2bbc5cb95c79c
+to 0a56fc7ebfeef3babe4ad306a3d89da838a49683
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1701,0 +1703,1
++    CoopSeamStart(&PortLoopNo, &InitArg);
+@@ -1764,0 +1767,1
++        CoopSeamAreaStart(PortLoopNo);

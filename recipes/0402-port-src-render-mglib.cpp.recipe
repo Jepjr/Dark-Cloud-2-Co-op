@@ -1,0 +1,9 @@
+# port/src/render/mglib.cpp from Chronicle's port/src/render/mglib.cpp (the m4-replay probe, debug\scratch\m4-replay\make-recipe.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mglib.cpp
+base port/src/render/mglib.cpp
+from cba6ef8c668522a0e25b050ba72c6add0f1a187c
+to 6c576a3dfc82466b0240dec869eb455518ef62e7
+@@ -2,0 +3,1
++#include "coop/seam/coop_seam.hpp"
+@@ -2348,0 +2350,1
++    CoopSeamFrameEnd(frame_count);
