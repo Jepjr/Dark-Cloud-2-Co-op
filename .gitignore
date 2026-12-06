@@ -1,0 +1,21 @@
+# Game files — copyrighted, never commit
+*.zip
+*.7z
+*.rar
+*.iso
+*.bin
+*.cue
+*.chd
+*.elf
+*.irx
+*.ps2
+*.mcd
+*.sav
+
+# Extracted game data (never in the repository; the install lives in C:\Games\Dark Cloud 2)
+extracted/
+rom/
+data.json
+
+# Development: the maintainers' own folder, never published.
+debug/

@@ -1,0 +1,26 @@
+# Line endings: tracked text files are LF in the repository and in every worktree (memory worktree-rules: a shell write once
+# turned files to CRLF; a CRLF hook script does not run under sh).
+* text=auto eol=lf
+# Append tables merged as a union (12-10: six re-merges in a day on these alone, 20-40 min and a landing window each): one whole
+# entry a line, so a union keeps both sides' entries; landcheck's table lint (dcq\landcheck.py UNION) refuses a line that is not
+# one whole entry, or one twice, and switches.cpp a switch name twice. A union joins only the hunks that conflict: a line one
+# side removed comes back only when the other side changed the lines beside it, and then the table's own lint names it (every
+# lint list: "a line that matches nothing is a fault"; test_landcheck.py, the union tables).
+debug/test/proved.tsv merge=union
+debug/build/lint/closure-exceptions.tsv merge=union
+debug/build/lint/steplint-exceptions.tsv merge=union
+debug/build/lint/replaylint-exceptions.tsv merge=union
+debug/build/lint/recipelint-exceptions.tsv merge=union
+debug/build/lint/playerlint-exceptions.tsv merge=union
+debug/build/lint/copies.tsv merge=union
+src/core/switches.inc merge=union
+src/seam/seams.tsv merge=union
+# Code and rows: where both sides only added lines at one place both are kept, a changed line still conflicts (12-13/14: 9
+# landing drops, each a re-merge, a rebuild and a window). debug\build\hooks\merge-both.py, named by install-hooks.ps1.
+*.cpp merge=coopboth
+*.hpp merge=coopboth
+*.py merge=coopboth
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.iso binary
