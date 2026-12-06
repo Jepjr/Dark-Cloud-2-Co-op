@@ -1,0 +1,92 @@
+# The co-op layer's modules (plan.md 8.1 R5, R6), read by debug\build\lint\modlint.py.
+# uses: the modules a file of this one may include (downward only; its own files always). game: whether it reaches the
+# game at all, and then only through its own game_api.hpp (R6: nothing else includes a game header).
+# A game header is a quoted include not under coop/, or an angle include under one of game_angle_roots (Kazarov's include dirs).
+game_angle_roots = ["audio", "gfx", "kazarov", "platform", "sce"]
+
+[core]
+uses = []
+game = false
+
+[seam]
+uses = ["core"]
+game = false
+
+[wire]
+uses = ["core"]
+game = false
+
+[transport]
+uses = ["core", "wire"]
+game = false
+
+[session]
+uses = ["core", "wire", "transport"]
+game = false
+
+[state]
+uses = ["core", "seam", "wire"]
+game = true
+
+# players answers the pass seams (the three cuts), so it includes seam
+[players]
+uses = ["core", "seam", "state"]
+game = true
+
+# the question a story scene asks everyone (s9-ready-box): the session's ready table (game-free) at the game's own door event; its
+# own entry, as no other area of the game needs the session's types
+[sync-story]
+uses = ["core", "wire", "state", "players", "session"]
+game = true
+
+# one module per area of the game (sync-floor, sync-town, sync-items, ...), each its own folder
+["sync-*"]
+uses = ["core", "state", "players"]
+game = true
+
+# view shows what lobby holds (the title's Join and its window, the lobby's screen: s7-lobby, mockup 6)
+# (split: one question, which players' panes are in this copy's own window)
+[view]
+uses = ["core", "seam", "split", "players", "lobby", "sync-story"]
+game = true
+
+# the join's game side before a session, nothing drawn (s7-hello, 12-09): this copy's Hello filled from the game and the
+# joiner's refusal by its reason codes. Each copy's own, never step code (replaylint reads core, state, players, sync-*),
+# and no drawing (view's): link asks and answers through it, view's lobby window (later) shows what it holds
+[lobby]
+uses = ["core", "seam", "session"]
+game = true
+
+# the session on the game's frame: the one place the game-free session meets the step (the seam CoopSeamFramePads), through
+# the modules that reach the game, never a game header of its own
+[link]
+uses = ["core", "seam", "wire", "transport", "session", "state", "players", "sync-items", "sync-world", "sync-story", "view", "lobby", "split"]
+game = false
+
+[split]
+uses = ["core"]
+game = false
+
+# split screen's game side (s11-split-ring): a view's copy of each picture its game shows, into split's ring; reads the renderer's
+# shown image (Kazarov's context) and nothing of the game's state. split_window.cpp is the window's own process, which has no game: it
+# draws the panes' pictures and the line between them, never into a game's picture (view's drawing rule is not crossed)
+[present]
+uses = ["core", "seam", "split"]
+game = true
+
+# dc2steam.exe's own source, never in the game (build.ps1 stages it outside the game's glob): the one place Steam is loaded
+[helper]
+uses = ["core", "wire"]
+game = false
+
+# the game's math library (s7-fixed-math, design-principles D1): musl's math in C, linked beneath the game and the layer by the
+# C names they call (src\fixmath.cmake), never through a seam; `beneath`: dllshape reads its objects as the toolchain's, as
+# it reads the import libraries, so the game's sin is no crossing into co-op. It includes nothing of ours and no game header
+[fixmath]
+uses = []
+game = false
+beneath = true
+
+[testhooks]
+uses = ["*"]
+game = true
