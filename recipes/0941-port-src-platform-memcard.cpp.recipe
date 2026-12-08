@@ -1,0 +1,19 @@
+# port/src/platform/memcard.cpp from Chronicle's port/src/platform/memcard.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/memcard.cpp
+base port/src/platform/memcard.cpp
+from f29d256cc758346fb9340ff75cf80c654b4b222d
+to 6fb9b5e9416dd2c631e369f8117167cfb8480127
+@@ -2155,0 +2156,1
++#include "coop/seam/coop_seam.hpp"
+@@ -2231,0 +2233,1
++    CoopSeamSaveImage(document.get());
+@@ -2260,0 +2263,1
++        CoopSeamSaveWrite(SaveSlotAutosavePath().c_str(), floor_entry.get());
+@@ -2270,0 +2274,1
++    CoopSeamSaveWrite(SaveSlotAutosavePath().c_str(), document.get());
+@@ -2418,0 +2423,1
++            CoopSeamSaveWrite(path.c_str(), document.get());
+@@ -2426,0 +2432,1
++        CoopSeamSaveWrite(path.c_str(), document.get());
+@@ -2476,0 +2483,1
++    CoopSeamSaveLoaded(SaveSlots.saves[row].path.c_str(), image.unique_counter);

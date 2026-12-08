@@ -1,0 +1,11 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from 371a8f19e24258655d1776cbcbd2b0071bbf9252
+to 564765dce00b36c8106f756d3f4eaf13eb5af983
+@@ -359,0 +360,1
++    CoopSeamActorAddress(&FishGamePreEquip, static_cast<int>(sizeof(FishGamePreEquip)), "FishGamePreEquip");
+@@ -363,0 +365,1
++    CoopSeamActorAddress(&FishGamePreEquip, static_cast<int>(sizeof(FishGamePreEquip)), "FishGamePreEquip");
+@@ -371,0 +374,1
++    CoopSeamActorAddress(&FishGamePreEquip, static_cast<int>(sizeof(FishGamePreEquip)), "FishGamePreEquip");
