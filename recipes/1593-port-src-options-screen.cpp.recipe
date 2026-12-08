@@ -1,0 +1,7 @@
+# port/src/options/screen.cpp from Chronicle's port/src/options/screen.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/options/screen.cpp
+base port/src/options/screen.cpp
+from ef82d17629bf534f8db015a0d565f79d7641c50b
+to ebd25bcff4aed6132439fed54407104bb34fbdd4
+@@ -64,0 +65,1
++        CoopSeamDisplayChosen(CurrentRow().key.c_str(), &config);

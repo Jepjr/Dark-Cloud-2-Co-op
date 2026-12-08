@@ -1,0 +1,32 @@
+# port/src/object/event/scene.cpp from Chronicle's port/src/object/event/scene.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/scene.cpp
+base port/src/object/event/scene.cpp
+from 3716bbc88d9505da27047ade48f6578434d2ebdd
+to dc7e5153b5bbca0a6b501e1012e9ea36c4b1b7e1
+@@ -11,0 +12,1
++#include "coop/seam/coop_seam.hpp"
+@@ -717,1 +718,1
+- 19efcf8fd8499d59
++    auto value = CoopStateShared<State>();
+@@ -728,1 +729,1
+- 7c7465fcbe9efc6a
++        auto value = CoopStateShared<State>();
+@@ -813,1 +814,2
+- 532b212716838279
++        character_view = CoopStateShared<dc2::scene::CharacterView::State>();
++        character_view->owner = this;
+@@ -857,1 +859,2
+- f8b44be698231016
++        map_view = CoopStateShared<dc2::scene::MapView::State>();
+=869 e21ed437b081c9b0
+@@ -891,0 +895,1
++        CoopStateLetGo(value);
+@@ -897,0 +902,1
++    CoopStateLetGo(owned_map);
+@@ -941,1 +946,1
+- 2a91785265315da4
++    CoopStateLetGo(owned_map);
+@@ -1081,1 +1086,2
+- 5f8ebefe5718fadc
++        scene_view = CoopStateShared<dc2::scene::SceneView::State>();
++        scene_view->owner = this;

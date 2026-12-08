@@ -1,0 +1,11 @@
+# port/src/render/mg_frame.cpp from Chronicle's port/src/render/mg_frame.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_frame.cpp
+base port/src/render/mg_frame.cpp
+from b0e2ba9924dcd16c8c5b8a5b9b47aef4e6938cc1
+to dbd57f576d20f5a0722e5834335f4a62e8810961
+@@ -24,0 +25,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1400,0 +1402,1
++        CoopSeamValueStored(frame.clone_inputs.state, CoopValueWalkFor(value.get()), CoopValueKindName(value.get()));
+@@ -1449,0 +1452,1
++        CoopSeamValueStored(result.state, CoopValueWalkFor(value.get()), CoopValueKindName(value.get()));

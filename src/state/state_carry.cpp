@@ -1,0 +1,174 @@
+// state_carry.cpp: see state_carry.hpp. Jep, 2026-12-15.
+#include "coop/state/state_carry.hpp"
+
+#include <chrono>
+#include <initializer_list>
+
+#include "coop/core/log_line.hpp"
+#include "coop/core/stands.hpp"
+#include "coop/core/switches.hpp"
+#include "coop/state/anchor.hpp"
+#include "coop/state/game_api.hpp"
+#include "coop/state/own_textures.hpp"
+#include "coop/state/snapshot.hpp"
+#include "coop/state/snapshot_prep.hpp"
+#include "coop/state/world_hold.hpp"
+
+namespace coop::state {
+
+namespace {
+
+std::uint64_t Named(std::initializer_list<long long> parts) {
+    std::uint64_t name = 0xcbf29ce484222325ull;
+    for (const long long part : parts) {
+        name = (name ^ static_cast<std::uint64_t>(part)) * 0x100000001b3ull;
+    }
+    return name | 1; // (never 0: that is no place)
+}
+
+// CONST: the code's own, set once at the copy's start (SetTownBuilt), the same on every copy of a build.
+bool (*g_town_built)() = nullptr;
+
+bool TownBuilt() {
+    return g_town_built != nullptr && g_town_built();
+}
+
+const char *g_unserved = nullptr; // LOCAL, lifetime: process. The town's part no state is put in, as last said (one line a change).
+
+// What the town does that no state is put in, or null: each uses files, or a pool's textures, this copy alone has loaded.
+const char *TownUnserved(const CScene &scene) {
+    if (SubGameRunning() != 0) {
+        return "a sub game (fishing) runs";
+    }
+    // (each builder's editor is that player's record and the town's mode stays the walk's: s9-georama-own; the game's one editor is the town's mode)
+    if (TownBuilt() && (PortTownLoopMode != EDIT_LOOP_WALK || SwitchOn(TestSwitch::kBuilderBarsState))) {
+        return "its Georama is being built";
+    }
+    if (PortTownLoopMode == EDIT_LOOP_WALK_MENU) {
+        return "a menu of the world's is open";
+    }
+    if (PortTownControlMode != EDIT_CONTROL_PLAYER && PortTownControlMode != EDIT_CONTROL_EVENT) {
+        return "a debug screen is open";
+    }
+    if (PortTownLoopMode != EDIT_LOOP_WALK || scene.bg_load_step != 0) {
+        return "a map is being read beside the play";
+    }
+    return nullptr;
+}
+
+// The maps loaded, outdoors and the house or the sub map, and the scene under way (its script's own characters): the same files.
+std::uint64_t TownNow(const CScene &scene) {
+    const char *const unserved = TownUnserved(scene);
+    if (unserved != g_unserved) {
+        g_unserved = unserved;
+        coop::LogLine("state: the town, main map %d, sub map %d: %s%s\n", GetMainMapNo(), GetSubMapNo(),
+                      unserved != nullptr ? unserved : "a state is put here again", unserved != nullptr ? ": no state is put here" : "");
+    }
+    return unserved != nullptr ? 0 : Named({PortLoopNo, GetMainMapNo(), GetSubMapNo(), InInterior(), PortTownControlMode, scene.event_run != 0 ? scene.event_no : -1});
+}
+
+} // namespace
+
+void SetTownBuilt(bool (*built)()) {
+    g_town_built = built;
+}
+
+std::uint64_t PlaceNow() {
+    const CScene *scene = GetMainScene();
+    if (PortLoopNo == LOOP_EDIT && scene != nullptr) {
+        return TownNow(*scene);
+    }
+    // (an event's menu, the floor list: its screen holds the files this copy loaded, each copy's own, as a mode being left)
+    if (PortLoopNo != LOOP_DUNGEON || scene == nullptr || DngStatus.mode == DNG_STATUS_EXIT || DngStatus.mode == DNG_STATUS_EVENT_EDIT ||
+        DngStatus.mode == DNG_STATUS_EVENT_MENU) {
+        return 0;
+    }
+    // (the floor by its record in the save, one address on every copy of a build)
+    return Named({PortLoopNo, DngStatus.dungeon_no, static_cast<long long>(reinterpret_cast<std::uintptr_t>(NowFloorInfoPtr)), scene->now_map_no});
+}
+
+std::uint64_t PlaceStood() {
+    const CScene *scene = GetMainScene();
+    const bool    georama = TownBuilt();
+    if (PortLoopNo != LOOP_EDIT || scene == nullptr || !georama || SubGameRunning() != 0) {
+        // (an event's menu on a floor, the floor list: no state is put there either; twin list-nowhere: it is nowhere, as before)
+        if (PortLoopNo == LOOP_DUNGEON && scene != nullptr && DngStatus.mode == DNG_STATUS_EVENT_MENU && !SwitchOn(TestSwitch::kListNowhere)) {
+            return Named({PortLoopNo, DngStatus.dungeon_no, static_cast<long long>(reinterpret_cast<std::uintptr_t>(NowFloorInfoPtr)), scene->now_map_no, DNG_STATUS_EVENT_MENU});
+        }
+        return PlaceNow();
+    }
+    return Named({PortLoopNo, GetMainMapNo(), GetSubMapNo(), InInterior(), EDIT_CONTROL_PLAYER, -1}); // (as TownNow names it walked)
+}
+
+bool MenuOpening() {
+    return PortLoopNo == LOOP_DUNGEON && DngStatus.mode == DNG_STATUS_MENU;
+}
+
+bool TakeStateReady(std::shared_ptr<SnapshotPrep> &prep) {
+    if (SwitchOn(TestSwitch::kStateTakeAtOnce)) {
+        return true;
+    }
+    std::vector<Region> regions;
+    if (!prep) {
+        if (!SnapshotRegions(regions)) {
+            return true; // (the take says why)
+        }
+        prep = SnapshotTakePrepare(regions);
+    }
+    return SnapshotPrepDone(*prep);
+}
+
+bool TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> prep, std::string *why) {
+    const stands::Doing taking("taking a state");
+    const auto          began = std::chrono::steady_clock::now();
+    std::vector<Region> regions;
+    if (!SnapshotRegions(regions)) {
+        *why = "no state set on this copy";
+        return false;
+    }
+    if (!SnapshotPinned(regions)) {
+        *why = "an arena is not at its pinned place";
+        return false;
+    }
+    coop::LogLine("state: take's regions %.1f ms (%zu)\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(), regions.size());
+    SnapshotTakeBytes(regions, set, prep.get());
+    return true;
+}
+
+bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why) {
+    if (!PadFits(pad)) {
+        *why = "its pad block is not this build's";
+        return false;
+    }
+    HoldReset(); // (this copy's own pause acts undone; refused, its next frame decides its hold again)
+    OwnOptionsKeep();
+    const bool put = SnapshotApplyBytes(set, *why, alike);
+    OwnOptionsBack();
+    if (put) {
+        OwnTexturesGone();
+        HoldTaken();
+        PutPad(pad);
+    }
+    return put;
+}
+
+int PrizeTable() {
+    FISH_PRIZE_INFO info{};
+    info.item_no = -1;
+    (void)GetFishPrize(0, 0, &info); // (with no table it leaves what it was given)
+    return info.item_no != -1 ? FishTournamentGoodsType : -1;
+}
+
+void PrizeTableAs(int kind) {
+    if (kind == PrizeTable()) {
+        return;
+    }
+    if (kind < 0) {
+        InitFishPrize();
+    } else {
+        (void)LoadFishPrize(kind);
+    }
+    coop::LogLine("state: the fish prizes' table as the giver's: kind %d, here now %d\n", kind, PrizeTable());
+}
+
+} // namespace coop::state

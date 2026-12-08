@@ -1,0 +1,39 @@
+// players/body_files.hpp: the model files about to be asked for, read ahead on a thread and kept. Jep, 2026-12-16; the menu's, 12-19.
+// A joiner's body loads on one frame, the same on every copy (bodies.cpp LoadJoinersBody). Most of that load is the port reading
+// its glTF documents (about 45 of 70 ms on the dev PC, 33 of them the hero's own), which the port then keeps for the process
+// (model_assets.cpp documents). So a place reads them as it begins, for each person no player plays, and the frame finds them.
+// A menu's models are entered in one frame too, and the port parses each one's gameplay file twice there, at every open: 16 to 18 ms
+// of a frame of 52 to 84. So a menu that asks for a model has it read here (CoopSeamModelAsked), and it stays.
+// An event's script asks for its models some ticks before it enters them all in one (retail read them in the background meanwhile; the
+// port only notes the names): they are read here from the asking on (CoopSeamEventFileAsked; DC1's DCO-718).
+// A weapon switched on a floor (the quick loadout) has the whole character entered again in that frame, on every copy: so a floor's
+// first step reads the played heroes' models and the weapons in their bags too, counts their memory and reads their sound banks
+// (s12-weapon-switch-hitch; DC1's DCO-246, asked at the floor's start and not as the panel opens: the panel is its player's copy's
+// alone). What is read stays for the process, as the port's own documents do. What is not here yet the frame reads, once.
+// Only time hangs on it: what the thread has not read the frame reads, as before.
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace coop {
+
+// The place just began (its first member is in): reads the documents of every person nobody plays. town: its town model.
+void ReadBodyFilesAhead(bool town);
+
+// Each step of the world, the place's by number from 1. A floor's played heroes: their models and the weapons in their bags at the start
+// and again on the step after a bag or a hero changes (a switch is asked some steps before it is entered); their sound banks at the start and after each load of one (a bank
+// read ahead is entered once).
+void ReadPlayedFilesAhead(unsigned long step);
+
+// bank_files.cpp: whether the heroes' sound banks are to be read (again) now: the place starts, or a bank was entered since; and their reading.
+bool HeroBanksWanted(bool starts);
+void ReadHeroBanksAhead(std::vector<std::string> bundles);
+// An event begins (RunEvent): the banks are to be read again, the event's own with them (HeroBundles), at the next step that may.
+void EventBankWanted();
+// The twin event-sound-in-frame alone: what is kept goes, as a moment's replay (every switch held off) read the event's bundle too.
+void DropBanksReadAhead();
+// ... and a load's banks read ahead (the fishing's, a Spheda shot's; whose names them in the log): what the last such read left goes.
+void ReadBanksAhead(std::vector<std::string> bundles, const char *whose);
+
+} // namespace coop

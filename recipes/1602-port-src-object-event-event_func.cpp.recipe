@@ -1,0 +1,25 @@
+# port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/event_func.cpp
+base port/src/object/event/event_func.cpp
+from 2ea3fc38b4f5297152917e41a6ff83a262e0c3b5
+to 0589e925224316736c58af259409ac843261f2e7
+@@ -151,1 +151,1
+- 2751deac2d7b8bb5
++mgCMemory *event_effect_heap; // SHARED, lifetime: floor
+@@ -163,1 +163,1
+- ece702d559d71847
++        CoopStateDrop(event_effect_heap);
+@@ -179,1 +179,1
+- 290a57cbdc9a03f0
++    CoopStateDrop(event_effect_heap);
+@@ -18683,1 +18683,1
+- 3bcca8b52ffe1cb7
++    auto *owned_heap = CoopStateMake<mgCMemory>();
+@@ -18688,0 +18689,1
++        CoopStateDrop(owned_heap);
+@@ -18692,2 +18693,3
+- 9c816b663833ebaa
+- d47dc5dd2d2f2f74
++    manager->SetWorkBuffer(owned_heap);
++    CoopStateDrop(event_effect_heap);
++    event_effect_heap = owned_heap;

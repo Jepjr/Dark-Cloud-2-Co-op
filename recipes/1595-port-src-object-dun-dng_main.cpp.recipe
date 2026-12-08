@@ -1,0 +1,25 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from a3d46d0465baa6e049eae3616a7b016e957c7446
+to 10c3f285b4b549e46306e06c6ee7651461c64604
+@@ -94,2 +94,2
+- f7ff4b50f139f2e6
+- 273dc685660143d0
++CMonsterMan *&DungeonMonsterOwner() {
++    static CMonsterMan *owner; // SHARED, lifetime: floor
+@@ -116,1 +116,1
+- 55f59a754baa1d34
++    if (ActiveMonster == owner) {
+@@ -119,1 +119,1
+- 29f2a9acaa350824
++    CoopStateDrop(owner);
+@@ -493,1 +493,1
+- d223e025bf2c5ed6
++        auto monster = CoopStateShared<CActiveMonster>();
+@@ -730,2 +730,3
+- 72368595a9ea6796
+- ffbbde0927805c8a
++    CoopStateDrop(monster_owner);
++    monster_owner = CoopStateMake<CMonsterMan>();
++    ActiveMonster = monster_owner;

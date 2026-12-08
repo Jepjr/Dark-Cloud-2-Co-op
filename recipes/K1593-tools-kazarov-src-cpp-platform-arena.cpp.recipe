@@ -1,0 +1,40 @@
+# tools/kazarov/src/cpp/platform/arena.cpp from Chronicle's tools/kazarov/src/cpp/platform/arena.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/cpp/platform/arena.cpp
+base tools/kazarov/src/cpp/platform/arena.cpp
+from 1eee2433d1e818470470ec2d9617b98a2b0759be
+to 25e3d16a3a36b3421b195a370ee295dc8f298d65
+@@ -8,0 +9,1
++#include "coop/seam/coop_seam.hpp"
+@@ -45,0 +47,4
++    ArenaMemory pinned;
++    if (CoopSeamArenaMap(owner, bytes, lead, &pinned)) {
++        return {owner, pinned, NewGeneration(), bytes};
++    }
+@@ -87,2 +92,7
+- e07b392fe52c485f
+- 624ca08891bece23
++        CoopSeamArenaAway(1);
++        if (CoopSeamArenaOutgrown(block.memory.map)) {
++            ArenaMemoryUnmap(block.memory); // its place is the larger block's
++        } else {
+~87 e07b392fe52c485f|            |
+~88 624ca08891bece23|            |
++        }
+@@ -89,0 +100,1
++        CoopSeamArenaAway(0);
+@@ -97,0 +109,11
++// Every live block, its lead in size; the visitor runs under the arenas' lock and calls no arena function (co-op's state copy,
++// declared in its state/game_api.hpp).
++void ArenaForEach(void (*visit)(const void *owner, unsigned char *start, std::size_t lead, std::size_t size, void *context), void *context);
++
++void ArenaForEach(void (*visit)(const void *owner, unsigned char *start, std::size_t lead, std::size_t size, void *context), void *context) {
+=75 334ec0e0e7c4d083
+=65 85403552f6edb450
++        visit(block.owner, block.memory.base - block.memory.lead, block.memory.lead, block.memory.lead + block.memory.capacity, context);
++    }
++}
++
+@@ -99,0 +122,1
++    CoopSeamArenaAway(1);
+@@ -103,0 +127,1
++    CoopSeamArenaAway(0);

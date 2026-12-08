@@ -1,0 +1,15 @@
+# tools/kazarov/src/cpp/gfx/renderer.cpp from Chronicle's tools/kazarov/src/cpp/gfx/renderer.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/cpp/gfx/renderer.cpp
+base tools/kazarov/src/cpp/gfx/renderer.cpp
+from 2b2a69bf06f3bccccf984e5b5e319707985fdc47
+to fb4f2fcb33f4808246f49ac79acdb4f1619d0a9c
+@@ -24,0 +25,1
++#include "coop/seam/coop_seam.hpp"
+@@ -2137,0 +2139,1
++        if (CoopSeamCardFailed(result, call)) return;
+@@ -2528,0 +2531,1
++    CoopSeamCardDevice(&info);
+@@ -2529,0 +2533,1
++    CoopSeamCardMade();
+@@ -3753,0 +3758,1
++    CoopSeamCardFrame(tls.display_pass && !g_endpoint_role);

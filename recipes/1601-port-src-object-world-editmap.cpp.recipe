@@ -1,0 +1,15 @@
+# port/src/object/world/editmap.cpp from Chronicle's port/src/object/world/editmap.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editmap.cpp
+base port/src/object/world/editmap.cpp
+from dd241cbbc99215919b9f79a0666bb14fdfc975d1
+to bd4d806fbcb99158660215ccf93d2b04b2d77cdb
+@@ -1961,0 +1962,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1978,1 +1979,1
+- 9ea9c0ebf1ccd0b9
++    CoopStateList<mgCMemory> heaps;            /**< Model heaps after parts_heap, at stable addresses. */
+@@ -1984,2 +1985,2
+- 0a35598871c44c5b
+- ce80e3772e346227
++CoopStateMap<const CEditMap *, EditMapStorage> &Storages() {
++    static CoopStateMap<const CEditMap *, EditMapStorage> storages; // SHARED, lifetime: process

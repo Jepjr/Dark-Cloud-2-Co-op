@@ -1,0 +1,12 @@
+# port/src/object/event/sceneload.cpp from Chronicle's port/src/object/event/sceneload.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/sceneload.cpp
+base port/src/object/event/sceneload.cpp
+from a2ef883bef287a88949da432330add231220c081
+to e7c2107f225e5642ca508db3351a735282e20e00
+@@ -9,0 +10,1
++#include "coop/seam/coop_seam.hpp"
+@@ -593,1 +594,1
+- 85aa94d6d398e70d
++        edit_map.reset(CoopStateMake<CEditMap>(kCoopStateMap + map_no));
+@@ -596,0 +598,1
++            CoopStateLetGo(edit_map);

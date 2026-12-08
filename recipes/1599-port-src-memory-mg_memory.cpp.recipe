@@ -1,0 +1,7 @@
+# port/src/memory/mg_memory.cpp from Chronicle's port/src/memory/mg_memory.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/memory/mg_memory.cpp
+base port/src/memory/mg_memory.cpp
+from 725e683d3f84a99fc3e46378f4deafb132e4d58a
+to be491f3178cb5533e1e028714ce1b6b212ac4b6e
+@@ -1772,0 +1773,1
++#include "coop/state/arena_leases.ipp"

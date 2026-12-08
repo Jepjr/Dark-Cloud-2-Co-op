@@ -1,0 +1,7 @@
+# port/src/object/world/mapjump.cpp from Chronicle's port/src/object/world/mapjump.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/mapjump.cpp
+base port/src/object/world/mapjump.cpp
+from 1b956133029cfbf0dc57a07c58098f0e8c9d2e9c
+to e3f561e80ad597f2c9b556b4ea809fdd708f0c7f
+@@ -658,0 +659,1
++#include "coop/state/map_numbers.ipp"

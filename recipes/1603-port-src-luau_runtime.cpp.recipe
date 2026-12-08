@@ -1,0 +1,14 @@
+# port/src/luau_runtime.cpp from Chronicle's port/src/luau_runtime.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/luau_runtime.cpp
+base port/src/luau_runtime.cpp
+from 7fc3180792e08bcdc5277119d976b7ad238db266
+to 5f3cb387de70c0b8f55701890b2d0b5fa3588774
+@@ -243,1 +243,1
+- 7134a13ebda2e783
++    CoopStateText                           module;                 /**< Folded key of the module the instance runs. */
+@@ -1668,1 +1668,1
+- 504d32dd10299aa2
++        const auto found = modules.find(std::string(std::string_view(instance->module)));
+@@ -1717,1 +1717,1
+- decc8d374720c2ab
++        if (missing_programs.insert(std::format("{}#{}", std::string_view(instance->module), no)).second) {

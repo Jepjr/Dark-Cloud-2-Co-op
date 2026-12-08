@@ -1,0 +1,23 @@
+# port/src/luau_runtime.cpp from Chronicle's port/src/luau_runtime.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/luau_runtime.cpp
+base port/src/luau_runtime.cpp
+from af05afb0fd24d59b87332b320f6d818a591aa377
+to 7fc3180792e08bcdc5277119d976b7ad238db266
+@@ -46,0 +47,1
++#include "coop/seam/coop_seam.hpp"
+@@ -263,3 +264,3
+- f0733066d9eb13d4
+- 229876e6b966ed66
+- 04c52de4901be5d6
++CoopStateMap<const CRunScript *, std::shared_ptr<Instance>> &Instances() {
++    static CoopStateMap<const CRunScript *, std::shared_ptr<Instance>> values; // SHARED, lifetime: process
++    values.erase_if([](const auto &entry) {
+@@ -1214,1 +1215,1
+- 312e0527e335975b
++    state = lua_newstate(CoopSeamLuaMemory, nullptr);
+@@ -1242,1 +1243,1
+- 48e3e124879aa97e
++    codegen = CoopSeamLuaNative(luau_codegen_supported()) != 0;
+@@ -1657,1 +1658,1
+- fd55c325e9906b5e
++    auto instance = CoopStateShared<Instance>();

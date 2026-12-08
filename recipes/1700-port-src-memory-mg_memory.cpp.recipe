@@ -1,0 +1,9 @@
+# port/src/memory/mg_memory.cpp from Chronicle's port/src/memory/mg_memory.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/memory/mg_memory.cpp
+base port/src/memory/mg_memory.cpp
+from be491f3178cb5533e1e028714ce1b6b212ac4b6e
+to 98c0d578e417da05abc172b6f963ef00453926fb
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -700,0 +702,1
++        CoopSeamArenaBegun(&memory, &it->second.generation, &it->second.next_lease, &it->second.next_text);

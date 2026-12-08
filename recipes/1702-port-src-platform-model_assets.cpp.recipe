@@ -1,0 +1,11 @@
+# port/src/platform/model_assets.cpp from Chronicle's port/src/platform/model_assets.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/model_assets.cpp
+base port/src/platform/model_assets.cpp
+from d8a8e0aef63d8fb261d128585c0060e388051b46
+to d4b0e24c3448beaa79bc052d65cc6b1eaf1667cd
+@@ -2762,0 +2763,1
++    CoopSeamHeldImages([](const void *arena, const dc2::memory::ArenaLifetime *ended) { return CoopHeldImages(character_images, arena, ended); });
+@@ -3265,0 +3267,1
++    CoopSeamHeldImages([](const void *arena, const dc2::memory::ArenaLifetime *ended) { return CoopHeldImages(character_images, arena, ended); });
+@@ -3422,0 +3425,1
++    CoopSeamHeldImages([](const void *arena, const dc2::memory::ArenaLifetime *ended) { return CoopHeldImages(character_images, arena, ended); });

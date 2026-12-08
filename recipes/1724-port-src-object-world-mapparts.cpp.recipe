@@ -1,0 +1,9 @@
+# port/src/object/world/mapparts.cpp from Chronicle's port/src/object/world/mapparts.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/mapparts.cpp
+base port/src/object/world/mapparts.cpp
+from d35577f784bca667bedb0899d16c01a626f591b9
+to 22dc6a880f2dba6e1b5fc2b5be4fa8104cefd75d
+@@ -26,0 +27,1
++#include "coop/seam/coop_seam.hpp"
+@@ -135,0 +137,1
++    CoopSeamValueStored(piece_bindings, CoopValueWalkFor(static_cast<const PieceBindings *>(nullptr)), CoopValueKindName(static_cast<const PieceBindings *>(nullptr)));

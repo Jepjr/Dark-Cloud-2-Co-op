@@ -1,0 +1,9 @@
+# port/src/object/character/mdslist.cpp from Chronicle's port/src/object/character/mdslist.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/character/mdslist.cpp
+base port/src/object/character/mdslist.cpp
+from 3af7824bd354d0401b0f71ac7b6398506b386bc3
+to bc7e326731ae44ee3528ce8f0b5e65d17f8fce22
+@@ -40,0 +41,1
++#include "coop/seam/coop_seam.hpp"
+@@ -311,0 +313,1
++        CoopSeamValueStored(result.state, CoopValueWalkFor(value.get()), CoopValueKindName(value.get()));
