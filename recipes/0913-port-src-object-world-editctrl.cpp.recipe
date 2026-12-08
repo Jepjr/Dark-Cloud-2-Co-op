@@ -1,0 +1,63 @@
+# port/src/object/world/editctrl.cpp from Chronicle's port/src/object/world/editctrl.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editctrl.cpp
+base port/src/object/world/editctrl.cpp
+from a1b2f9068aa6ab228213e57a44483482fac647c6
+to ae8a75a60227ea1717bdf96caabf5bdffe05b4fa
+@@ -34,0 +35,1
++#include "coop/seam/coop_seam.hpp"
+@@ -317,0 +319,21
++    CoopSeamActorStatic(&MoveInfo, static_cast<int>(sizeof(MoveInfo)), "MoveInfo");
++    CoopSeamActorStatic(&LadderData, static_cast<int>(sizeof(LadderData)), "LadderData");
++    CoopSeamActorStatic(&LadderMode, static_cast<int>(sizeof(LadderMode)), "LadderMode");
++    CoopSeamActorStatic(&LadderStep, static_cast<int>(sizeof(LadderStep)), "LadderStep");
++    CoopSeamActorStatic(&CharaMotionMode, static_cast<int>(sizeof(CharaMotionMode)), "CharaMotionMode");
++    CoopSeamActorStatic(&CharaMotionModeCnt, static_cast<int>(sizeof(CharaMotionModeCnt)), "CharaMotionModeCnt");
++    CoopSeamActorStatic(&CharaFallFlag, static_cast<int>(sizeof(CharaFallFlag)), "CharaFallFlag");
++    CoopSeamActorStatic(&CharaAngleTargetFlag, static_cast<int>(sizeof(CharaAngleTargetFlag)), "CharaAngleTargetFlag");
++    CoopSeamActorStatic(&CharaAngleTarget, static_cast<int>(sizeof(CharaAngleTarget)), "CharaAngleTarget");
++    CoopSeamActorStatic(&ViewMode, static_cast<int>(sizeof(ViewMode)), "ViewMode");
++    CoopSeamActorStatic(&LdrNext, static_cast<int>(sizeof(LdrNext)), "LdrNext");
++    CoopSeamActorStatic(&LdrRot, static_cast<int>(sizeof(LdrRot)), "LdrRot");
++    CoopSeamActorStatic(&OldMtnRate, static_cast<int>(sizeof(OldMtnRate)), "OldMtnRate");
++    CoopSeamActorStatic(&LdrSound, static_cast<int>(sizeof(LdrSound)), "LdrSound");
++    CoopSeamActorStatic(&LdrBtmFoot, static_cast<int>(sizeof(LdrBtmFoot)), "LdrBtmFoot");
++    CoopSeamActorStatic(&LdrTopFoot, static_cast<int>(sizeof(LdrTopFoot)), "LdrTopFoot");
++    CoopSeamActorStatic(&LdrPos, static_cast<int>(sizeof(LdrPos)), "LdrPos");
++    CoopSeamActorStatic(&StdPos, static_cast<int>(sizeof(StdPos)), "StdPos");
++    CoopSeamActorStatic(&LdrBottomPos, static_cast<int>(sizeof(LdrBottomPos)), "LdrBottomPos");
++    CoopSeamActorStatic(&LdrTopPos, static_cast<int>(sizeof(LdrTopPos)), "LdrTopPos");
++    CoopSeamActorStatic(&LdrTopWalk, static_cast<int>(sizeof(LdrTopWalk)), "LdrTopWalk");
+@@ -608,0 +631,1
++        CoopSeamActorStatic(&HamonCnt, static_cast<int>(sizeof(HamonCnt)), "HamonCnt");
+@@ -1611,0 +1635,4
++static void TownStepPass(CScene *scene) {
+=1615 df0a809dedd9b652
++}
++
+@@ -1615,1 +1642,1
+- df0a809dedd9b652
++    CoopSeamTownScenePass(TownStepPass, scene, 0);
+@@ -1626,0 +1654,4
++static void TownShadowPass(CScene *scene) {
+=1630 61bc0c394e18d955
++}
++
+@@ -1630,1 +1661,1
+- 61bc0c394e18d955
++    CoopSeamTownScenePass(TownShadowPass, scene, 1);
+@@ -1636,0 +1668,4
++static void TownDrawPass(CScene *scene) {
+=1640 e5feded2c4a0050a
++}
++
+@@ -1640,1 +1675,1
+- e5feded2c4a0050a
++    CoopSeamTownScenePass(TownDrawPass, scene, 1);
+@@ -1736,0 +1772,4
++static void TownCharaPass(CScene *scene, CPadControl *pad) {
+~1751 6be7a98104aaa629|    |
++}
++
+@@ -1751,1 +1790,1
+- 6be7a98104aaa629
++            CoopSeamTownCharaPass(TownCharaPass, scene, pad);

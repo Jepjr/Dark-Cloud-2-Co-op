@@ -1,0 +1,309 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from 11001737dd0a0831a587340d3981f4c9d8a7a593
+to c75fa8a13eff7e2134a4558a9212cdc47f30dc7b
+@@ -776,0 +777,1
++    CoopSeamDngReady();
+@@ -841,0 +843,6
++static void DngPlayerBattleViewPass() {
+=2076 c70e70eaa9dba9f7
+=2147 d58b94698daaef01
++    }
++}
++
+@@ -912,0 +920,6
++static void DngPlayerEffectDraw() {
+=1564 e1e1cba95a9d6db0
+=1565 4bd5d3d90a4f4f25
++    }
++}
++
+@@ -939,0 +953,10
++static void DngPlayerStatusPass() {
+=2076 c70e70eaa9dba9f7
+=2077 3020209dfef2f0c8
++
+=2079 9686da7d658b5dcf
+=2080 f47c85df2a4f5340
++        }
++    }
++}
++
+@@ -975,0 +999,64
++static void DngPlayerBodyPass(float power, sceVu0FVECTOR wind) {
+=1841 ce7ba4f9c5ace37e
+=1842 2d1e46b4e7a6389c
++
+=1844 cc96a10e937ea702
++
+=1846 780a9dcad4eaff45
+=1847 21d6a6ef1618f3b3
++        }
++
+=1850 ed9ec17a7dc3ce7d
++
+=1852 1a4477478226274c
++            int& water_cnt = CoopSeamWaterCnt();
++
++            water_cnt++;
++
+=1857 c54175fd55c8d7cd
+=1858 462b494023b51f09
++
++                water_cnt = 0;
+=1861 438c64d00e81f6eb
+=1862 9ff84f441f3b9399
+=1863 09ed6500da86852c
+=1864 15a62209d0890341
+=1865 076bc9555d3caa42
+=1866 bea577a419611bed
++            }
++        }
++
+=1870 c87a2a9415dfc61d
+=1665 e418e08a1ff2c50b
++
+=1667 1efda3e7aa0eeb0d
+=1874 f29f2757b7eebf89
+=1875 76da404f656ba273
+=1876 5b164480e9b0519b
++
+=1878 d8c51c21e460660c
+=1879 fcce664bd1345ca3
++
+=1881 2336659d542e7e30
+=1882 10f3989d1ce151f7
+=1883 0ebb023f9ac609e4
++                }
++
+=1886 270ce5c8187684a2
+=1882 10f3989d1ce151f7
+=1883 0ebb023f9ac609e4
+=1889 aa9170cbb83506e1
+=1883 0ebb023f9ac609e4
++                }
++
+=1893 d2fb3cd8a2dd6c0f
+=1894 aff6ed7bf93c70c3
+=1883 0ebb023f9ac609e4
++                }
++            }
++        }
++    }
++
+=1901 14b8710cc0a63b47
++}
++
+@@ -982,0 +1070,11
++static void DngPlayerShadow(sceVu0FVECTOR &dir, sceVu0FVECTOR &pos, sceVu0FVECTOR &normal) {
+~1337 aa9b9b2cf4adf5e2|    |
+~1338 fbb0a12722991a00|    |
+~1339 cb94cfcd8ced8e85|    |
++
+~1341 910ec57e4d810330|    |
+~1342 fc22dd12a812629f|        |
+~1343 447ee6aeb617d37e|        |
++    }
++}
++
+@@ -1189,0 +1288,20
++static void DngPlayerDraw(mgCTextureManager *tex_man) {
+=1564 e1e1cba95a9d6db0
+~992 952a45439616a9a3|        |
+~1404 598a5ac2462c5d46|            |
+~1405 7d20c0442e44b204|            |
++
+~1407 02600d5b01c6b5ac|            |
+~1408 9fe4de4abc3c22cd|                |
++
+~1410 7c6e6bb4edf6751f|                |
++                    break;
++                }
++            }
++        }
++
+~1416 9be81d1ea2493452|        |
+~1417 3f28aa27ed0704ae|        |
++    }
++}
++
+@@ -1337,8 +1455,1
+- aa9b9b2cf4adf5e2
+- fbb0a12722991a00
+- cb94cfcd8ced8e85
+- e3b0c44298fc1c14
+- 910ec57e4d810330
+- fc22dd12a812629f
+- 447ee6aeb617d37e
+- 2a44168318e224e1
++        CoopSeamPlayerShadow(DngPlayerShadow, dir, pos, normal);
+@@ -1402,17 +1513,1
+- 90f03f5eaca7833c
+- de0f1a56dabe96f5
+- 598a5ac2462c5d46
+- 7d20c0442e44b204
+- e3b0c44298fc1c14
+- 02600d5b01c6b5ac
+- 9fe4de4abc3c22cd
+- e3b0c44298fc1c14
+- 7c6e6bb4edf6751f
+- a0b9ed8d21b4c94b
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 9be81d1ea2493452
+- 3f28aa27ed0704ae
+- 2a44168318e224e1
++        CoopSeamPlayerDraw(DngPlayerDraw, tex_man);
+@@ -1564,3 +1659,1
+- e1e1cba95a9d6db0
+- 4bd5d3d90a4f4f25
+- 28d86778615f6af4
++    CoopSeamPlayerPass(DngPlayerEffectDraw, 1);
+@@ -1841,61 +1934,1
+- ce7ba4f9c5ace37e
+- 2d1e46b4e7a6389c
+- e3b0c44298fc1c14
+- cc96a10e937ea702
+- e3b0c44298fc1c14
+- 780a9dcad4eaff45
+- 21d6a6ef1618f3b3
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- ed9ec17a7dc3ce7d
+- e3b0c44298fc1c14
+- 1a4477478226274c
+- 90e9f87ffa4c5a0d
+- e3b0c44298fc1c14
+- dd7161e8fffe7c3f
+- e3b0c44298fc1c14
+- c54175fd55c8d7cd
+- 462b494023b51f09
+- e3b0c44298fc1c14
+- e65ea9565a7cecfb
+- 438c64d00e81f6eb
+- 9ff84f441f3b9399
+- 09ed6500da86852c
+- 15a62209d0890341
+- 076bc9555d3caa42
+- bea577a419611bed
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- c87a2a9415dfc61d
+- e418e08a1ff2c50b
+- e3b0c44298fc1c14
+- 1efda3e7aa0eeb0d
+- f29f2757b7eebf89
+- 76da404f656ba273
+- 5b164480e9b0519b
+- e3b0c44298fc1c14
+- d8c51c21e460660c
+- fcce664bd1345ca3
+- e3b0c44298fc1c14
+- 2336659d542e7e30
+- 10f3989d1ce151f7
+- 0ebb023f9ac609e4
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 270ce5c8187684a2
+- 10f3989d1ce151f7
+- 0ebb023f9ac609e4
+- aa9170cbb83506e1
+- 0ebb023f9ac609e4
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- d2fb3cd8a2dd6c0f
+- aff6ed7bf93c70c3
+- 0ebb023f9ac609e4
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 14b8710cc0a63b47
++    CoopSeamPlayerBodyPass(DngPlayerBodyPass, power, wind);
+@@ -2076,7 +2109,1
+- c70e70eaa9dba9f7
+- 3020209dfef2f0c8
+- e3b0c44298fc1c14
+- 9686da7d658b5dcf
+- f47c85df2a4f5340
+- 2a44168318e224e1
+- 28d86778615f6af4
++    CoopSeamPlayerPass(DngPlayerStatusPass, 0);
+@@ -2146,3 +2173,1
+- c70e70eaa9dba9f7
+- d58b94698daaef01
+- 28d86778615f6af4
++    CoopSeamPlayerPass(DngPlayerBattleViewPass, 0);
+@@ -2773,0 +2799,34
++static void DngPlayerScriptPass() {
+~3025 babcabd99757e987|    |
+~3026 b695a66a39ac46da|        |
++    }
++
+~3029 1537198ad182d88f|    |
+~3030 0da89fee73fc72d2|        |
+~3031 f6a397d209fe876f|            |
+~3032 474743a8e52dcb68|            |
+~3033 0d8528077cbe8881|            |
+~3034 b6e7e35be9f1a943|            |
++
+~1911 c23ce722b6211cdf|            |
+~3037 9bdf920abe807efc|                |
++            }
++        }
++
+~3041 34c85f167bcbb742|        |
+~3031 f6a397d209fe876f|            |
+~3032 474743a8e52dcb68|            |
++        }
++
+~3046 1c99acc4f2277331|        |
+~3047 c6e7081026262095|            |
+~3033 0d8528077cbe8881|            |
+~3034 b6e7e35be9f1a943|            |
++
+~1911 c23ce722b6211cdf|            |
+~3037 9bdf920abe807efc|                |
++            }
++        }
++    }
++}
++
+@@ -3025,31 +3084,1
+- babcabd99757e987
+- b695a66a39ac46da
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 1537198ad182d88f
+- 0da89fee73fc72d2
+- f6a397d209fe876f
+- 474743a8e52dcb68
+- 0d8528077cbe8881
+- b6e7e35be9f1a943
+- e3b0c44298fc1c14
+- 47de245a217a0e52
+- 9bdf920abe807efc
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 34c85f167bcbb742
+- f6a397d209fe876f
+- 474743a8e52dcb68
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 1c99acc4f2277331
+- c6e7081026262095
+- 0d8528077cbe8881
+- b6e7e35be9f1a943
+- e3b0c44298fc1c14
+- 47de245a217a0e52
+- 9bdf920abe807efc
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamPlayerPass(DngPlayerScriptPass, 0);

@@ -1,0 +1,13 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from c9a49b225e3da2668bec94757b38d2a30fc72845
+to b3eed9964f2cfdfde7612096c3ca25e66a1f8d4e
+@@ -855,0 +856,1
++    CoopSeamTownReady(MainScene, &ControlCharaBuff, 0);
+@@ -864,0 +866,5
++    CoopSeamTownReady(MainScene, &ControlCharaBuff, 1);
++    CoopSeamActorStatic(&WalkChara, static_cast<int>(sizeof(WalkChara)), "WalkChara");
++    CoopSeamActorStatic(&ActiveCharaNo, static_cast<int>(sizeof(ActiveCharaNo)), "ActiveCharaNo");
++    CoopSeamActorStatic(&LockChara, static_cast<int>(sizeof(LockChara)), "LockChara");
++    CoopSeamActorStatic(&ControlCharaID, static_cast<int>(sizeof(ControlCharaID)), "ControlCharaID");

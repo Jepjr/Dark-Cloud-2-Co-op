@@ -1,0 +1,13 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from 36b4fc2f3dcff706567f16da67611945c3c589a9
+to 371a8f19e24258655d1776cbcbd2b0071bbf9252
+@@ -27,0 +28,1
++#include "coop/seam/coop_seam.hpp"
+@@ -4509,0 +4511,2
++    CoopSeamActorStatic(&BattleParamater_Time, static_cast<int>(sizeof(BattleParamater_Time)), "BattleParamater_Time");
++    CoopSeamActorStatic(&BattleParamater_TimeBand, static_cast<int>(sizeof(BattleParamater_TimeBand)), "BattleParamater_TimeBand");
+@@ -4669,0 +4673,2
++    CoopSeamActorStatic(&BattleParamater_Time, static_cast<int>(sizeof(BattleParamater_Time)), "BattleParamater_Time");
++    CoopSeamActorStatic(&BattleParamater_TimeBand, static_cast<int>(sizeof(BattleParamater_TimeBand)), "BattleParamater_TimeBand");

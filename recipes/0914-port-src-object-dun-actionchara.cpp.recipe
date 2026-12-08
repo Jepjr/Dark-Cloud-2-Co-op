@@ -1,0 +1,13 @@
+# port/src/object/dun/actionchara.cpp from Chronicle's port/src/object/dun/actionchara.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/actionchara.cpp
+base port/src/object/dun/actionchara.cpp
+from 97732c4765da46dff937704f10fecf01fc8d304c
+to 7add36041ed42a42c83c966125127f6b634ca7cb
+@@ -51,0 +52,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1526,0 +1528,1
++    CoopSeamActorStatic(&old_angle, static_cast<int>(sizeof(old_angle)), "old_angle");
+@@ -2614,0 +2617,1
++    CoopSeamActorStatic(&old_angle, static_cast<int>(sizeof(old_angle)), "old_angle");
+@@ -3684,0 +3688,1
++        CoopSeamActorStatic(&ang, static_cast<int>(sizeof(ang)), "RunScript ang");

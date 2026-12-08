@@ -1,0 +1,9 @@
+# port/src/input/gamepad.cpp from Chronicle's port/src/input/gamepad.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/input/gamepad.cpp
+base port/src/input/gamepad.cpp
+from 8e166a53d54d8a7d6f984c9b190c5503493332c6
+to d6140d3807ed714e208d727c04ebb90e19db80a2
+@@ -18,0 +19,1
++#include "coop/seam/coop_seam.hpp"
+@@ -657,0 +659,1
++    CoopSeamPadRead(this);

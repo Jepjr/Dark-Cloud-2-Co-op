@@ -1,0 +1,14 @@
+# port/src/script/actscript.cpp from Chronicle's port/src/script/actscript.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/script/actscript.cpp
+base port/src/script/actscript.cpp
+from a0105f013a15cdce257dd966e81b11c198436044
+to 69bd5b20fb969c2ecef5edf46d53a310eb494e50
+@@ -46,0 +47,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1166,0 +1168,1
++    CoopSeamActorStatic(&LastCInfo2, static_cast<int>(sizeof(LastCInfo2)), "LastCInfo2");
+@@ -2169,0 +2172,2
++    CoopSeamActorStatic(&sw, static_cast<int>(sizeof(sw)), "shot sw");
++    CoopSeamActorStatic(&canon_slot, static_cast<int>(sizeof(canon_slot)), "shot canon_slot");
+@@ -2255,0 +2260,1
++            CoopSeamActorStatic(&cnt, static_cast<int>(sizeof(cnt)), "machine gun cnt");
