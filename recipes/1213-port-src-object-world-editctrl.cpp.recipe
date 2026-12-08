@@ -1,0 +1,18 @@
+# port/src/object/world/editctrl.cpp from Chronicle's port/src/object/world/editctrl.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editctrl.cpp
+base port/src/object/world/editctrl.cpp
+from 9647317143252052b37667052fc8a32e0899f6fc
+to 1c7539e2a053e98b35fd25d628af1db3fdd326b5
+@@ -1116,0 +1117,4
++static void TownFollowCamera(CScene *scene, CPadControl *pad) {
+~1219 c1f07a1f9b39474e|    |
++}
++
+@@ -1219,1 +1223,1
+- c1f07a1f9b39474e
++                    CoopSeamTownFollowCamera(TownFollowCamera, scene, pad);
+@@ -1749,1 +1753,1
+- b94107cab2d00b54
++    const InputMouseLook &look = CoopSeamMouseLook(InputGetMouseLook());
+@@ -1750,0 +1755,1
++    CoopSeamActorStatic(&consumed_read, static_cast<int>(sizeof(consumed_read)), "TownMouseEyeAfterControl consumed_read");

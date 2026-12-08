@@ -1,0 +1,7 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from ce97d3578ca1ffa059ebf3c6f585264a94d80ff0
+to 999e615585882df646da109734f12c4aea8f2696
+@@ -3307,0 +3308,1
++        CoopSeamPlayerEyeStep(camera);

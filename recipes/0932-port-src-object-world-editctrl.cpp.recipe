@@ -1,0 +1,27 @@
+# port/src/object/world/editctrl.cpp from Chronicle's port/src/object/world/editctrl.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editctrl.cpp
+base port/src/object/world/editctrl.cpp
+from ae8a75a60227ea1717bdf96caabf5bdffe05b4fa
+to 9647317143252052b37667052fc8a32e0899f6fc
+@@ -339,0 +340,9
++    CoopSeamViewStatic(&FixCameraChgCnt, static_cast<int>(sizeof(FixCameraChgCnt)), "FixCameraChgCnt");
++    CoopSeamViewStatic(&OldFixCameraPos, static_cast<int>(sizeof(OldFixCameraPos)), "OldFixCameraPos");
++    CoopSeamActorStatic(&EyeViewCancelOnce, static_cast<int>(sizeof(EyeViewCancelOnce)), "EyeViewCancelOnce");
++    CoopSeamActorStatic(&viewAngleH, static_cast<int>(sizeof(viewAngleH)), "viewAngleH");
++    CoopSeamActorStatic(&viewAngleV, static_cast<int>(sizeof(viewAngleV)), "viewAngleV");
++    CoopSeamViewStatic(&InitEyeViewFlag, static_cast<int>(sizeof(InitEyeViewFlag)), "InitEyeViewFlag");
++    CoopSeamViewStatic(&OldCameraPos, static_cast<int>(sizeof(OldCameraPos)), "OldCameraPos");
++    CoopSeamViewStatic(&FixCameraFlag, static_cast<int>(sizeof(FixCameraFlag)), "FixCameraFlag");
++    CoopSeamViewStatic(&PortContinuousEyeCamera, static_cast<int>(sizeof(PortContinuousEyeCamera)), "PortContinuousEyeCamera");
+@@ -677,0 +687,1
++    CoopSeamViewStatic(&reference, static_cast<int>(sizeof(reference)), "EditCameraControl reference");
+@@ -876,0 +887,1
++    CoopSeamViewStatic(&camera_dist_mode, static_cast<int>(sizeof(camera_dist_mode)), "EditCameraControl camera_dist_mode");
+@@ -1732,0 +1744,4
++static void TownCameraPass(CScene *scene, CPadControl *pad) {
+~1796 e9157328d76ef47d|    |
++}
++
+@@ -1796,1 +1811,1
+- e9157328d76ef47d
++        CoopSeamTownCameraPass(TownCameraPass, scene, pad);

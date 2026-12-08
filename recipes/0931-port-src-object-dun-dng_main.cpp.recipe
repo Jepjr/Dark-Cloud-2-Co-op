@@ -1,0 +1,672 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from f16fa0cfc79492db777bc70ed53d2497c1c3c22b
+to 2735c43b71d3b7b47195d33d74a8d0841a4b1ee7
+@@ -1330,0 +1331,1
++    CoopSeamCameraStepped(camera);
+@@ -2770,0 +2772,333
++static int DngPlayerCameraPass(CActionChara *chara, CCameraControl *camera) {
+~3094 14848fbd2f342cde|    |
+~3095 e78685056bf62c79|    |
+~3096 8f08bac9ae5cf473|    |
++
+~3098 15604f34b5b9fdd6|    |
+~3099 cff9bf836e94dca9|        |
+~3100 25cd91d5a696b4db|            |
++        } else {
+~3102 d432d6fb8f3f9715|            |
++        }
++
+~3105 17cc440700aad6ea|        |
+~3106 230e5daf4d7d17a9|        |
++    }
++
+~3109 4fcadd61d92c4551|    |
+~3110 dc60af7d9ec8b0d7|    |
+~3111 0723d37a28e0b663|        |
+~3111 0723d37a28e0b663|        |
+~3113 c585ae60696bcca3|        |
+~3114 56fd3593ca8eeac2|        |
++    };
++    int n = {};
++
+~3118 ea54aaa5b0d5bca8|    |
+~3119 ebbbbf743cc948d1|        |
+~3120 6636195d492e866e|            |
+~3121 03e14ff8bec93035|            |
++            break;
++        }
++    }
++
+~3126 44d23d544005d1c7|    |
+~3127 77bb1a6764fea06a|    |
++
+~3129 a53a2dbd29f38c11|    |
+~3130 e472a3155987e3d9|    |
+~3131 72cf1b173c03f658|    |
+~3132 afcb17ef3e674809|    |
++
+~3134 08cba75b5c5ce8f9|    |
+~3135 33dd24b3f1304ebe|    |
+~3136 618d6a8f0cade762|    |
+~3137 5d563e7b9b729274|    |
+~3138 33f570b42260c2ba|    |
++
+~3140 cfab9ec01f4006f6|    |
+~3141 3d25cea64b07f73a|        |
+~3142 902ba27a99d88b15|        |
++
+~3144 8c65dac37eff513e|        |
+~3145 4285ed01a05623e7|            |
+~3146 89418545bca02f1a|            |
+~3147 2750da3d61d86315|            |
++
+~3149 f934be3c2f96253c|            |
++                dist = 20.0f;
++            }
++
+~3153 19364d64b43a69ac|            |
+~3154 f126bf575181dd2f|            |
+~3155 ddc775e0de2f8ec0|            |
+~3138 33f570b42260c2ba|            |
+~3157 2f7cb9b0c76676c9|            |
+~3158 c5398b4599075299|            |
++
+~3160 2c3b40398a9aad99|            |
++
+~3162 0adb5a3219f65286|            |
+~3163 f787b74a250c0052|                |
++
+~3165 65177a7fee88139b|                |
+~3166 dfdc574e2ecc3155|                    |
++
+~3168 5c6c5a0366fd01dd|                    |
++                        rate = 1.0f;
++                    }
++
+~3172 e6ad651ca9bc70b0|                    |
++                }
++
+~3175 f6292cd9a20409e3|                |
+~3176 cc959917cfcbde0d|                    |
++
+~3178 4cbb1fe166204920|                    |
+~3172 e6ad651ca9bc70b0|                    |
++                }
++            } else {
+~3182 3738063ee91e9ca8|                |
+~1560 10324451e3d1ff73|                |
+~3184 93ab2500578c2dfc|                |
++
+~1562 97d205d039cf35fd|                |
+~3187 62e10327c945a3f8|                |
+~3188 b6989fac361f8d50|                |
+~3189 1dab2b9ba2776f3c|                |
+~3190 5d7c0ceab1547df1|                |
++
+=3280 0329b7b8be7cb46c
+=3281 5ac65ef47d0e126b
++                }
++
+~3196 c880aa7eada7a3f3|                |
+~3197 168517a71eedf365|                    |
++                }
++
+~3200 59531b2d0057ac9f|                |
+~3201 7773aebbcac562c5|                    |
++                }
++
+~3204 99085e17c7cd3ec8|                |
+~3205 b5d3e221dce208a7|                    |
++                }
++            }
++        }
++    }
++
+~3211 63fd8341ec1129ba|    |
+~3212 de7efc58ab52470e|        |
+=3363 1c190a9058481d07
++
+=3365 94af5149f6ae9a82
+=3366 b35743e1b6697b6e
+=3367 7b52317aeb4ec794
+=3368 aa5358e0f6dfc6f6
+=3369 361ef0c40e7e532c
+=3370 de99283915d2f07f
+=1039 e418e08a1ff2c50b
++
+=1041 1efda3e7aa0eeb0d
+=3374 3269ab896bbe560a
+=3375 be9456b056bb0eb2
+=3376 1c2428597a43e4f0
+=3377 d29a52c3e16f0ae2
+=3378 787844252358ad86
+=3379 04b54066c32df3fc
+=3380 77915e0e22752af7
+=3381 b7fcf4dfb7324c40
+=3382 a207aba44cc2bc16
++
++            if (num < 0) {
+~3235 e2ff3ed43dff7d96|                |
++                return 0;
++            }
++
+=3391 91982f8a3b5e9910
++        }
++
+~3242 122914f59195877b|        |
+~3243 eb8870ca13af4a48|            |
+~3244 c49f83ce8f42e868|            |
++
+~3246 41fa6c09e7a17989|            |
+~3247 e9edd7d144da0cba|                |
++            } else {
+~3249 8056e46550d2642c|                |
++            }
++
+~3252 a1d72ca6ff7e9051|            |
+~3253 b26e930d25f59049|                |
++            }
++        }
++
+~3257 d94cb74b57cad4c4|        |
+=3363 1c190a9058481d07
++
+=3366 b35743e1b6697b6e
+~3261 554aff1ea5336f91|            |
++
+~3263 c37ea435ed1ae692|            |
+~3141 3d25cea64b07f73a|                |
+~3142 902ba27a99d88b15|                |
++
+~3144 8c65dac37eff513e|                |
+=3183 fbba56056dd68c5f
+=3184 93ab2500578c2dfc
++
+=3187 62e10327c945a3f8
+=3186 d130bcad1c686c4c
+~3273 64f173270138af63|                    |
+~3274 3aab5465eda18c03|                    |
++                }
++            }
++
++            angle += PI;
++
+~3192 6e203aec60ec91aa|            |
+~3193 45daeb6844b52ec7|                |
++            }
++
+~3284 ea5c50ac30ddd2b0|            |
++        }
++    }
++
+~3288 caabf9aa3bd37182|    |
+~3289 f42a1d4a5d789e4e|        |
+~3290 ab7e74db51306020|        |
+~1560 10324451e3d1ff73|        |
++
+~1562 97d205d039cf35fd|        |
+~3294 b192450e9d5dd32c|        |
+~3295 229a2c718208c1a9|        |
++
+~3297 fa830ce0a1c81d03|        |
++
+~3299 09a78fc7a6c81508|        |
+~3300 6110369fd86ecd9d|            |
++        }
++
+~3303 ed158d0790129c36|        |
++
+~3305 5dd73ef36102419a|        |
++        eye[3] = 1.0f;
+~3307 cc01f6c7f4dbd6f5|        |
+~3308 e54db665e74d4e4c|        |
++
+~3310 6c629b5867b34377|        |
+~3311 827a9a2d61aef4b8|            |
++        } else {
+~3313 d0dc04fad81d2e2f|            |
+~3314 a8a88011f1bbdf70|            |
+~3315 318b49f3cd3fd485|            |
++
+~3317 7e00af445100c003|            |
+~3318 13b7437952bdaec8|                |
++            }
++        }
++
+~3322 bc9567a3888ca1ea|        |
+~3323 bfc4938f57f58455|        |
+~3324 d0e5e589eaf23d67|        |
++    }
++
+~3327 012cbcc9d26e33f0|    |
+~3289 f42a1d4a5d789e4e|        |
+=1479 a84ec054d8a0c071
++
+~1041 1efda3e7aa0eeb0d|        |
+~3332 739c77dc3e2caf81|        |
+~3333 d9eba992ab5c3daf|        |
+~3334 a0a1c39025ed6b7d|        |
++
+~3336 c0a362d73d7428c0|        |
+~3337 1aacdbab40700151|        |
+~3338 6180eb3789399672|        |
+~3339 916c87acc42b661b|        |
+~3340 3aa11a0324fcc883|        |
++        to[1] = 0.0f;
+~3342 4773fb3c41132783|        |
++        to[3] = 1.0f;
+~3344 eb4a8d2ea811ec15|        |
+~3345 ec9727d7ff875e4e|        |
+~3346 57bd1ca8445f3dff|        |
+~3347 e7df35938dbd49f4|        |
+~3348 3f645e83aca3dc0c|        |
+~3349 881480f38e3a64ff|        |
+~3350 ef2c003a82e32417|        |
++
+~3352 87d1a6c9aaaaf8ec|        |
+~3353 3a4547ecffbd81fa|        |
+~3354 a0b31a21ec9098d3|        |
+~3355 698783bd76f9d020|        |
+~3356 3175f61dcfb45e2a|        |
+~3357 d086e0216a807d3e|        |
+~3358 bff4f920b1239a51|        |
+~3359 97b806e13c345d29|        |
++    }
++
+~3362 184c7d3f4adbd7cf|    |
+~3213 e68776e9c37d56f2|        |
++
+~3215 a24747d1f06d6b3c|        |
+~3216 9ed15706fb7dc503|        |
+~3217 569d311843833c80|        |
+~3218 83cc2ac8055f96be|        |
+~3219 415637c751e16534|        |
+~3220 0abd576c1cd0b02b|        |
+=1479 a84ec054d8a0c071
++
+~1041 1efda3e7aa0eeb0d|        |
+~3224 ea4d1cba2f6b261c|        |
+~3225 bd1de396733ac92f|        |
+~3226 ab8a51b2d963f5d1|        |
+~3227 140efac102d9713c|        |
+~3228 3d7e5f6ee81be0e2|        |
+~3229 45c16558b76f09dd|        |
+~3230 ed1e2ec1c9203051|        |
+~3231 db69d205e3a2ba60|        |
+~3232 8ea9b9dfffd68d45|        |
++
++        if (num < 0) {
++            return 0;
++        }
++
+~3388 eccdcfeff77c7315|        |
++
+~3390 d2d8aa40a9fb2f76|        |
+~3239 87baebda9ce4c87c|        |
++
+~3257 d94cb74b57cad4c4|        |
+~3394 2c2a1bcc967c4c0c|            |
++
+~3396 f39da03c1dafeb9d|            |
+~3397 6d32376597906c9e|            |
++
+~3263 c37ea435ed1ae692|            |
+~3141 3d25cea64b07f73a|                |
+~3142 902ba27a99d88b15|                |
++
+~3144 8c65dac37eff513e|                |
+=3183 fbba56056dd68c5f
+=3184 93ab2500578c2dfc
++
+=3187 62e10327c945a3f8
+=3186 d130bcad1c686c4c
+~3273 64f173270138af63|                    |
+~3274 3aab5465eda18c03|                    |
++                }
++            }
++
++            angle += PI;
++
+~3192 6e203aec60ec91aa|            |
+~3193 45daeb6844b52ec7|                |
++            }
++
+~3284 ea5c50ac30ddd2b0|            |
++        }
++    }
++    return 1;
++}
++
+@@ -3094,329 +3428,1
+- 14848fbd2f342cde
+- e78685056bf62c79
+- 8f08bac9ae5cf473
+- e3b0c44298fc1c14
+- 15604f34b5b9fdd6
+- cff9bf836e94dca9
+- 25cd91d5a696b4db
+- 084e1512c6c04485
+- d432d6fb8f3f9715
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 17cc440700aad6ea
+- 230e5daf4d7d17a9
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 4fcadd61d92c4551
+- dc60af7d9ec8b0d7
+- 0723d37a28e0b663
+- 0723d37a28e0b663
+- c585ae60696bcca3
+- 56fd3593ca8eeac2
+- f0e48af4b7cddc43
+- 889b71277830e4f3
+- e3b0c44298fc1c14
+- ea54aaa5b0d5bca8
+- ebbbbf743cc948d1
+- 6636195d492e866e
+- 03e14ff8bec93035
+- 140fd7dfb9862915
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 44d23d544005d1c7
+- 77bb1a6764fea06a
+- e3b0c44298fc1c14
+- a53a2dbd29f38c11
+- e472a3155987e3d9
+- 72cf1b173c03f658
+- afcb17ef3e674809
+- e3b0c44298fc1c14
+- 08cba75b5c5ce8f9
+- 33dd24b3f1304ebe
+- 618d6a8f0cade762
+- 5d563e7b9b729274
+- 33f570b42260c2ba
+- e3b0c44298fc1c14
+- cfab9ec01f4006f6
+- 3d25cea64b07f73a
+- 902ba27a99d88b15
+- e3b0c44298fc1c14
+- 8c65dac37eff513e
+- 4285ed01a05623e7
+- 89418545bca02f1a
+- 2750da3d61d86315
+- e3b0c44298fc1c14
+- f934be3c2f96253c
+- 9a33f41a761a0ae0
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 19364d64b43a69ac
+- f126bf575181dd2f
+- ddc775e0de2f8ec0
+- dc1bf977b11803e6
+- 2f7cb9b0c76676c9
+- c5398b4599075299
+- e3b0c44298fc1c14
+- 2c3b40398a9aad99
+- e3b0c44298fc1c14
+- 0adb5a3219f65286
+- f787b74a250c0052
+- e3b0c44298fc1c14
+- 65177a7fee88139b
+- dfdc574e2ecc3155
+- e3b0c44298fc1c14
+- 5c6c5a0366fd01dd
+- 750d38aa5cc79b4d
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- e6ad651ca9bc70b0
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- f6292cd9a20409e3
+- cc959917cfcbde0d
+- e3b0c44298fc1c14
+- 4cbb1fe166204920
+- e6ad651ca9bc70b0
+- b8d1918176757f79
+- 66d7035bd9d4360f
+- 3738063ee91e9ca8
+- fbba56056dd68c5f
+- 93ab2500578c2dfc
+- e3b0c44298fc1c14
+- d130bcad1c686c4c
+- 62e10327c945a3f8
+- b6989fac361f8d50
+- 1dab2b9ba2776f3c
+- 5d7c0ceab1547df1
+- e3b0c44298fc1c14
+- 6e203aec60ec91aa
+- 45daeb6844b52ec7
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- c880aa7eada7a3f3
+- 168517a71eedf365
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 59531b2d0057ac9f
+- 7773aebbcac562c5
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 99085e17c7cd3ec8
+- b5d3e221dce208a7
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 63fd8341ec1129ba
+- de7efc58ab52470e
+- e68776e9c37d56f2
+- e3b0c44298fc1c14
+- a24747d1f06d6b3c
+- 9ed15706fb7dc503
+- 569d311843833c80
+- 83cc2ac8055f96be
+- 415637c751e16534
+- 0abd576c1cd0b02b
+- 462b494023b51f09
+- e3b0c44298fc1c14
+- 684bee8d1ad69379
+- ea4d1cba2f6b261c
+- bd1de396733ac92f
+- ab8a51b2d963f5d1
+- 140efac102d9713c
+- 3d7e5f6ee81be0e2
+- 45c16558b76f09dd
+- ed1e2ec1c9203051
+- db69d205e3a2ba60
+- 8ea9b9dfffd68d45
+- e3b0c44298fc1c14
+- b8c006ed736e86fe
+- e2ff3ed43dff7d96
+- c171424b77d40247
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 87baebda9ce4c87c
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 122914f59195877b
+- eb8870ca13af4a48
+- c49f83ce8f42e868
+- e3b0c44298fc1c14
+- 41fa6c09e7a17989
+- e9edd7d144da0cba
+- 66d7035bd9d4360f
+- 8056e46550d2642c
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- a1d72ca6ff7e9051
+- b26e930d25f59049
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- d94cb74b57cad4c4
+- e68776e9c37d56f2
+- e3b0c44298fc1c14
+- 9ed15706fb7dc503
+- 554aff1ea5336f91
+- e3b0c44298fc1c14
+- c37ea435ed1ae692
+- d2b0495b7c862538
+- d2594fd9134bead6
+- e3b0c44298fc1c14
+- 00281b214bd8fcea
+- d70cd9b4e057d538
+- a47377ab8e1326f6
+- e3b0c44298fc1c14
+- cae53ca7a2a89bbc
+- 1a9f5b464824711f
+- 64f173270138af63
+- 3aab5465eda18c03
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- cf786693ba324070
+- e3b0c44298fc1c14
+- 0329b7b8be7cb46c
+- 5ac65ef47d0e126b
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- ea5c50ac30ddd2b0
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- caabf9aa3bd37182
+- f42a1d4a5d789e4e
+- ab7e74db51306020
+- e62f26ecd11c37e4
+- e3b0c44298fc1c14
+- 4198fd74d4909d91
+- b192450e9d5dd32c
+- 229a2c718208c1a9
+- e3b0c44298fc1c14
+- fa830ce0a1c81d03
+- e3b0c44298fc1c14
+- 09a78fc7a6c81508
+- 6110369fd86ecd9d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- ed158d0790129c36
+- e3b0c44298fc1c14
+- 5dd73ef36102419a
+- a3c66fb4178689a0
+- cc01f6c7f4dbd6f5
+- e54db665e74d4e4c
+- e3b0c44298fc1c14
+- 6c629b5867b34377
+- 827a9a2d61aef4b8
+- 084e1512c6c04485
+- d0dc04fad81d2e2f
+- a8a88011f1bbdf70
+- 318b49f3cd3fd485
+- e3b0c44298fc1c14
+- 7e00af445100c003
+- 13b7437952bdaec8
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- bc9567a3888ca1ea
+- bfc4938f57f58455
+- d0e5e589eaf23d67
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 012cbcc9d26e33f0
+- f42a1d4a5d789e4e
+- e418e08a1ff2c50b
+- e3b0c44298fc1c14
+- 1efda3e7aa0eeb0d
+- 739c77dc3e2caf81
+- d9eba992ab5c3daf
+- a0a1c39025ed6b7d
+- e3b0c44298fc1c14
+- c0a362d73d7428c0
+- 1aacdbab40700151
+- 6180eb3789399672
+- 916c87acc42b661b
+- 3aa11a0324fcc883
+- bd317ab7d9e4422e
+- 4773fb3c41132783
+- 7a4edec31e10b87c
+- eb4a8d2ea811ec15
+- ec9727d7ff875e4e
+- 57bd1ca8445f3dff
+- e7df35938dbd49f4
+- 3f645e83aca3dc0c
+- 881480f38e3a64ff
+- ef2c003a82e32417
+- e3b0c44298fc1c14
+- 87d1a6c9aaaaf8ec
+- 3a4547ecffbd81fa
+- a0b31a21ec9098d3
+- 698783bd76f9d020
+- 3175f61dcfb45e2a
+- d086e0216a807d3e
+- bff4f920b1239a51
+- 97b806e13c345d29
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 184c7d3f4adbd7cf
+- 1c190a9058481d07
+- e3b0c44298fc1c14
+- 94af5149f6ae9a82
+- b35743e1b6697b6e
+- 7b52317aeb4ec794
+- aa5358e0f6dfc6f6
+- 361ef0c40e7e532c
+- de99283915d2f07f
+- e418e08a1ff2c50b
+- e3b0c44298fc1c14
+- 1efda3e7aa0eeb0d
+- 3269ab896bbe560a
+- be9456b056bb0eb2
+- 1c2428597a43e4f0
+- d29a52c3e16f0ae2
+- 787844252358ad86
+- 04b54066c32df3fc
+- 77915e0e22752af7
+- b7fcf4dfb7324c40
+- a207aba44cc2bc16
+- e3b0c44298fc1c14
+- 3f312f9d56c3fc43
+- c4254783f1bd9032
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- eccdcfeff77c7315
+- e3b0c44298fc1c14
+- d2d8aa40a9fb2f76
+- 91982f8a3b5e9910
+- e3b0c44298fc1c14
+- d94cb74b57cad4c4
+- 2c2a1bcc967c4c0c
+- e3b0c44298fc1c14
+- f39da03c1dafeb9d
+- 6d32376597906c9e
+- e3b0c44298fc1c14
+- c37ea435ed1ae692
+- d2b0495b7c862538
+- d2594fd9134bead6
+- e3b0c44298fc1c14
+- 00281b214bd8fcea
+- d70cd9b4e057d538
+- a47377ab8e1326f6
+- e3b0c44298fc1c14
+- cae53ca7a2a89bbc
+- 1a9f5b464824711f
+- 64f173270138af63
+- 3aab5465eda18c03
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- cf786693ba324070
+- e3b0c44298fc1c14
+- 0329b7b8be7cb46c
+- 5ac65ef47d0e126b
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- ea5c50ac30ddd2b0
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        if (!CoopSeamPlayerCameraPass(DngPlayerCameraPass, camera)) return 0;

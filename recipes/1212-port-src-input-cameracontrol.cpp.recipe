@@ -1,0 +1,11 @@
+# port/src/input/cameracontrol.cpp from Chronicle's port/src/input/cameracontrol.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/input/cameracontrol.cpp
+base port/src/input/cameracontrol.cpp
+from b27348f9039524ecf36ca21c4de73e47222d6faa
+to 8220f6f312174b00c4eae4aa06a78333340c7109
+@@ -810,1 +810,2
+- b94107cab2d00b54
++    if (CoopSeamEyeStepDraw(this)) return;
++    const InputMouseLook &look = CoopSeamMouseLook(InputGetMouseLook());
+@@ -811,0 +813,1
++    CoopSeamActorStatic(&consumed_eye_read, static_cast<int>(sizeof(consumed_eye_read)), "CCameraControl::Step consumed_eye_read");

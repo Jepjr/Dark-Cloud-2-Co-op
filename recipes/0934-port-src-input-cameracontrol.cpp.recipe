@@ -1,0 +1,17 @@
+# port/src/input/cameracontrol.cpp from Chronicle's port/src/input/cameracontrol.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/input/cameracontrol.cpp
+base port/src/input/cameracontrol.cpp
+from 39f64fef28bff45bd72699fec2f5b2675998e54a
+to b27348f9039524ecf36ca21c4de73e47222d6faa
+@@ -496,0 +497,1
++#include "coop/seam/coop_seam.hpp"
+@@ -574,0 +576,9
++    CoopSeamViewStatic(&consumed_read, static_cast<int>(sizeof(consumed_read)), "MoveCamera consumed_read");
++    CoopSeamViewStatic(&zoom, static_cast<int>(sizeof(zoom)), "MoveCamera zoom");
++    CoopSeamViewStatic(&zoom_camera, static_cast<int>(sizeof(zoom_camera)), "MoveCamera zoom_camera");
++    CoopSeamViewStatic(&zoom_scene, static_cast<int>(sizeof(zoom_scene)), "MoveCamera zoom_scene");
++    CoopSeamViewStatic(&zoom_map, static_cast<int>(sizeof(zoom_map)), "MoveCamera zoom_map");
++    CoopSeamViewStatic(&zoom_submap, static_cast<int>(sizeof(zoom_submap)), "MoveCamera zoom_submap");
++    CoopSeamViewStatic(&zoom_param, static_cast<int>(sizeof(zoom_param)), "MoveCamera zoom_param");
++    CoopSeamViewStatic(&zoom_floor, static_cast<int>(sizeof(zoom_floor)), "MoveCamera zoom_floor");
++    CoopSeamViewStatic(&zoom_visit, static_cast<int>(sizeof(zoom_visit)), "MoveCamera zoom_visit");

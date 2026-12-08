@@ -1,0 +1,29 @@
+# port/src/first_person_walk.cpp from Chronicle's port/src/first_person_walk.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/first_person_walk.cpp
+base port/src/first_person_walk.cpp
+from 86f27033c7741a20f1b6d3c0ca88ef9bb47148fd
+to dda5faa4c7f7e247f5cddf01e68254396855ded9
+@@ -5,0 +6,1
++#include "coop/seam/coop_seam.hpp"
+@@ -61,1 +62,1
+- 93ca0dda83140d1f
++    const auto read = CoopSeamMouseLook(InputGetMouseLook()).read;
+@@ -102,1 +103,1
+- 52adb88842b57c93
++        look.pad[0].left_x = CoopSeamLookPad(InputGetLookPad(0)).left_x;
+@@ -115,1 +116,1
+- adce82b942facbed
++        look.pad[0].left_y = CoopSeamLookPad(InputGetLookPad(0)).left_y;
+@@ -126,1 +127,1
+- 98e9a023a6a7c08f
++    const auto keys = CoopSeamKeyboardMovement(InputGetKeyboardMovement());
+@@ -169,0 +171,3
++    CoopSeamActorAddress(&walking_chara, static_cast<int>(sizeof(walking_chara)), "walking_chara");
++    CoopSeamActorAddress(&walking_scene, static_cast<int>(sizeof(walking_scene)), "walking_scene");
++    CoopSeamActorStatic(&walking_read, static_cast<int>(sizeof(walking_read)), "walking_read");
+@@ -175,1 +179,1
+- 98e9a023a6a7c08f
++    const auto keys = CoopSeamKeyboardMovement(InputGetKeyboardMovement());
+@@ -181,1 +185,1
+- 7f6c0b31a6f1c35b
++    walking_read = CoopSeamMouseLook(InputGetMouseLook()).read;

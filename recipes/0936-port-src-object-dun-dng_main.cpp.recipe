@@ -1,0 +1,139 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from 2735c43b71d3b7b47195d33d74a8d0841a4b1ee7
+to 69bc218b0c6f979d1d89517c7b7d5b1485f2c7ab
+@@ -2522,0 +2523,2
++    CoopSeamViewStatic(&backup_pos, static_cast<int>(sizeof(backup_pos)), "backup_pos");
++    CoopSeamViewStatic(&init_camera, static_cast<int>(sizeof(init_camera)), "init_camera");
+@@ -2744,0 +2747,2
++    CoopSeamViewStatic(&backup_pos, static_cast<int>(sizeof(backup_pos)), "backup_pos");
++    CoopSeamViewStatic(&init_camera, static_cast<int>(sizeof(init_camera)), "init_camera");
+@@ -2772,0 +2777,1
++    CoopSeamViewCamera(&MainCamera, static_cast<int>(sizeof(MainCamera)), "MainCamera");
+@@ -2774,0 +2780,2
++    CoopSeamViewStatic(&camera_default_dist, static_cast<int>(sizeof(camera_default_dist)), "DngPlayerCameraPass camera_default_dist");
++    CoopSeamViewStatic(&test_dist, static_cast<int>(sizeof(test_dist)), "test_dist");
+@@ -2811,0 +2819,1
++    CoopSeamViewStatic(&reference, static_cast<int>(sizeof(reference)), "DngPlayerCameraPass reference");
+@@ -3174,0 +3183,61
++static int DngPlayerKeyPass(CBattleCharaInfo *chara_info, CCameraControl *camera) {
+=3374 1b9df3d0457233de
++
+=2300 50cea3fd22dc30bb
+=3378 5cbbdeb4087e39e6
+=967 f47c85df2a4f5340
++            return 0;
++        }
+=3382 138e3ef3013ebd1c
+=3383 24af9a4059e4ab13
++        return 0;
++    }
++
+=3387 a6413f1b23d3507b
+=3388 0064af8bd475d80c
+=3389 2b06dde9ea23f957
+=3390 2897f86cbbbfdd55
++
+=3392 c4320c0a92d60f2c
+=3393 6b0d8a998a12cbd4
++
+=3395 d9a9cbd65e1c7283
++                found = true;
++            }
++        } else {
+=3399 8636c81aca19052c
+=3400 8fd0d2c229b33c86
++                    found = true;
++                }
++            }
++        }
++
++        if (found) {
+=3407 747e480555c730e1
+=3408 5ca397b99bf2bc6d
++            return 0;
++        }
++    }
++
+=3413 7565d70b4c17d1fd
+=2418 eaebaa45a56c6792
++    }
++
+=3417 0117f9c0ade602c1
+=3418 a02c7c0328ee6ff4
++    }
++
+=3421 5a344cb7bfee0c08
+=2418 eaebaa45a56c6792
++    }
++
+=2747 9577fd597c79f737
+=3426 cd1b00e5f4c91be1
++
+=3428 2cfc1dda9f9c7cbf
++    } else {
+=3430 f1e0c29fda984830
++    }
++    return 1;
++}
++
+@@ -3374,1 +3442,0
+- 1b9df3d0457233de
+@@ -3377,55 +3445,1
+- 50cea3fd22dc30bb
+- 5cbbdeb4087e39e6
+- f47c85df2a4f5340
+- c061d14b79ed3708
+- 2a44168318e224e1
+- 138e3ef3013ebd1c
+- 24af9a4059e4ab13
+- db2e875652d12519
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- a6413f1b23d3507b
+- 0064af8bd475d80c
+- 2b06dde9ea23f957
+- 2897f86cbbbfdd55
+- e3b0c44298fc1c14
+- c4320c0a92d60f2c
+- 6b0d8a998a12cbd4
+- e3b0c44298fc1c14
+- d9a9cbd65e1c7283
+- b7cad3200aa0d0e9
+- 86afdf70a95436e8
+- 77885ad5ce27a0ac
+- 8636c81aca19052c
+- 8fd0d2c229b33c86
+- c56eb984fa61367e
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 1e58447be70dc3fd
+- 747e480555c730e1
+- 5ca397b99bf2bc6d
+- c061d14b79ed3708
+- 2a44168318e224e1
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 7565d70b4c17d1fd
+- eaebaa45a56c6792
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 0117f9c0ade602c1
+- a02c7c0328ee6ff4
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 5a344cb7bfee0c08
+- eaebaa45a56c6792
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 9577fd597c79f737
+- cd1b00e5f4c91be1
+- e3b0c44298fc1c14
+- 2cfc1dda9f9c7cbf
+- d625d7ab43bcf189
+- f1e0c29fda984830
+- 28d86778615f6af4
++    if (!CoopSeamPlayerKeyPass(DngPlayerKeyPass, camera)) return 0;

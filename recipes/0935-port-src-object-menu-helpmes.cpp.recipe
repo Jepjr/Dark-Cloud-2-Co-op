@@ -1,0 +1,13 @@
+# port/src/object/menu/helpmes.cpp from Chronicle's port/src/object/menu/helpmes.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/helpmes.cpp
+base port/src/object/menu/helpmes.cpp
+from 97062333463956dc920d0a81ca2a1372e1f4f045
+to 7199c31dc2c71c178cd256b9932ced84768df58c
+@@ -14,0 +15,1
++#include "coop/seam/coop_seam.hpp"
+@@ -284,0 +286,2
++    CoopSeamViewStatic(&HelpMesInfo, static_cast<int>(sizeof(HelpMesInfo)), "HelpMesInfo");
++    CoopSeamViewStatic(&WindowMode, static_cast<int>(sizeof(WindowMode)), "helpmes WindowMode");
+@@ -310,0 +314,2
++    CoopSeamViewStatic(&HelpMesInfo, static_cast<int>(sizeof(HelpMesInfo)), "HelpMesInfo");
++    CoopSeamViewStatic(&WindowMode, static_cast<int>(sizeof(WindowMode)), "helpmes WindowMode");
