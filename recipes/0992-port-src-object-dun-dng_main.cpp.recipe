@@ -1,0 +1,95 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from b052b4f158cc6517453e1d68f7899f6994aac201
+to 936aedcb3137986cb329c0052377dd478e372e0d
+@@ -1328,0 +1329,38
++static void DngPhotoSubject(USER_PICTURE_INFO *picture, float distance, int monster, int photo_neta, CFuncPoint *point) {
+~1460 bd6780a0a4dd6d4c|    |
++
+~1462 5881ac0d9b3ac12e|    |
+~1463 efcabafb85992295|    |
+~1464 a4ac3846bbe5321b|    |
+~1465 b93892919e84ecc2|    |
+~1466 1673ae24c87aa228|    |
+~1467 1f1ef20dd57256ad|    |
++    int neta = -1;
++
+~1470 2f139099526a8cd9|    |
+~1471 00be0cf8c0466f7a|    |
++
+~1473 c11833f95e798642|    |
+~1474 ab689462a8836eed|        |
++    }
++
+~1477 e12e009b336790cd|    |
++        neta = -1;
+~1479 75f990fba6029b13|        |
++    }
++
+~1482 6de5791fb5587e65|    |
+~1483 98c884c62f41c7ed|        |
+~1484 f558f1d1f4e6021f|        |
++    }
++
+~1487 b4e797af0419625f|    |
+~1488 5ee8034db1160b4c|        |
++
+~1490 436b29039f0b7bc3|        |
+~1491 1085263ccb8479a3|            |
+~1484 f558f1d1f4e6021f|            |
++        }
++    }
++}
++
+@@ -1460,35 +1498,1
+- bd6780a0a4dd6d4c
+- e3b0c44298fc1c14
+- 5881ac0d9b3ac12e
+- efcabafb85992295
+- a4ac3846bbe5321b
+- b93892919e84ecc2
+- 1673ae24c87aa228
+- 1f1ef20dd57256ad
+- 988047ae052d3521
+- e3b0c44298fc1c14
+- 2f139099526a8cd9
+- 00be0cf8c0466f7a
+- e3b0c44298fc1c14
+- c11833f95e798642
+- ab689462a8836eed
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- e12e009b336790cd
+- f4460acaaa5d0d2f
+- 75f990fba6029b13
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 6de5791fb5587e65
+- 98c884c62f41c7ed
+- f558f1d1f4e6021f
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- b4e797af0419625f
+- 5ee8034db1160b4c
+- e3b0c44298fc1c14
+- 436b29039f0b7bc3
+- 1085263ccb8479a3
+- c62a55afafc87a44
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
++            DngPhotoSubject(CoopSeamPhotoPicture(picture), distance, monster, photo_neta, point);
+@@ -3273,0 +3278,7
++static void DngPlayerPhotoLoop() {
+=3437 2eb888a035e0d6e1
+=3438 3bcb42aaf54ec5ea
+=3439 f4e8b2b68eb9f625
++    }
++}
++
+@@ -3437,4 +3448,1
+- 2eb888a035e0d6e1
+- 3bcb42aaf54ec5ea
+- f4e8b2b68eb9f625
+- 28d86778615f6af4
++    CoopSeamPlayerOwnPass(DngPlayerPhotoLoop);

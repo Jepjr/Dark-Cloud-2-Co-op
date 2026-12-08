@@ -1,0 +1,11 @@
+# port/src/object/character/photo.cpp from Chronicle's port/src/object/character/photo.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/character/photo.cpp
+base port/src/object/character/photo.cpp
+from 10ac7b34144762cd634454254fa3b8b281c628a4
+to c108bd9aaa105b8590928c81fa34032054f7c11f
+@@ -20,0 +21,1
++#include "coop/seam/coop_seam.hpp"
+@@ -181,0 +183,3
++    CoopSeamViewStatic(&ShowTitleCnt, static_cast<int>(sizeof(ShowTitleCnt)), "ShowTitleCnt");
++    CoopSeamViewStatic(&ShowLevelUpCnt, static_cast<int>(sizeof(ShowLevelUpCnt)), "ShowLevelUpCnt");
++    CoopSeamViewStatic(&PhotoTitle, static_cast<int>(sizeof(PhotoTitle)), "PhotoTitle");

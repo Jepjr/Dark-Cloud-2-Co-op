@@ -1,0 +1,7 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 24681b8e46e590de28b74d17759060afb6ef3961
+to 4d5e1107f286b937ae6a02e89453bc48e97c19be
+@@ -3196,0 +3197,1
++    CoopSeamViewPartyRows((EditDrawFlag & std::to_underlying(EditDrawFlagBit::MenuOpening)) == 0 && ControlMode == EDIT_CONTROL_PLAYER && LoopMode == EDIT_LOOP_WALK && SubGameRunning() == 0);

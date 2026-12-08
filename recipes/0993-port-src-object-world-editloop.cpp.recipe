@@ -1,0 +1,77 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 4d5e1107f286b937ae6a02e89453bc48e97c19be
+to 78c8b9833c0afb503d78adec3d5c7aa5d53fa1d4
+@@ -2755,0 +2756,36
++static void EditPhotoSubject(USER_PICTURE_INFO *picture, float photo_dist, CFuncPoint *subject, int idea_no, CScene::InScreenCharaInfo &screen_chara, int screen_no) {
+~3110 f1a34570af6b589e|    |
+~3111 854ecfa3a1535964|    |
+~3112 37722478c8613f23|    |
+~3113 381f93524f3728cf|    |
+~3114 9f3eb101fa30ea0a|    |
+~3115 0832a8a0b2b2375a|    |
+~3116 915e61b1c7c980c6|    |
++    idea_no = -1;
+~3118 2f139099526a8cd9|    |
+~3119 00be0cf8c0466f7a|    |
++
+~3121 44a49901a71d14fd|    |
+~3122 2e3a54c487742bab|        |
++    }
++
+~3125 a37393c8ee84a3e1|    |
+~3126 4e1f5f3b331b8861|        |
++    }
++
+~3129 030bce7940f1d23c|    |
+~3130 a5f503a0dcf777c0|        |
++
+~3132 e2378ca4d5cbe095|        |
++            idea_no = 36;
+=3119 00be0cf8c0466f7a
++        }
++    }
++
+~3138 4ad468ce3308a08d|    |
+~3139 d8bcaead3429f552|        |
+~3140 f558f1d1f4e6021f|        |
+~3141 dd8ce559384d572a|        |
++    }
++}
++
+@@ -3110,33 +3146,1
+- f1a34570af6b589e
+- 854ecfa3a1535964
+- 37722478c8613f23
+- 381f93524f3728cf
+- 9f3eb101fa30ea0a
+- 0832a8a0b2b2375a
+- 915e61b1c7c980c6
+- a5aae3ec314aed96
+- 2f139099526a8cd9
+- 00be0cf8c0466f7a
+- e3b0c44298fc1c14
+- 44a49901a71d14fd
+- 2e3a54c487742bab
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- a37393c8ee84a3e1
+- 4e1f5f3b331b8861
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 030bce7940f1d23c
+- a5f503a0dcf777c0
+- e3b0c44298fc1c14
+- e2378ca4d5cbe095
+- 38bfe31a8547bd5e
+- ebe69048bb485061
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 4ad468ce3308a08d
+- d8bcaead3429f552
+- f558f1d1f4e6021f
+- dd8ce559384d572a
+- 86afdf70a95436e8
++            EditPhotoSubject(CoopSeamPhotoPicture(picture), photo_dist, subject, idea_no, screen_chara, screen_no);

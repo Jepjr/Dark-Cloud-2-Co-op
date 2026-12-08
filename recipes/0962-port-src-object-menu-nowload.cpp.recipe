@@ -1,0 +1,209 @@
+# port/src/object/menu/nowload.cpp from Chronicle's port/src/object/menu/nowload.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nowload.cpp
+base port/src/object/menu/nowload.cpp
+from 921b9c44a07730ec37efd4692aa2bd48d565be37
+to f50aa426df36e3eb98c80a2f561ee5e2beac7b70
+@@ -0,0 +1,1
++#include "coop/seam/coop_seam.hpp"
+@@ -203,0 +205,11
++static void PauseKeys(int &quit) {
+=611 8642464a852ba0f4
++        quit = 1;
++    }
++
+=615 002c4e05f4956419
+=616 a2bb13085cb4a767
++        quit = 1;
++    }
++}
++
+@@ -294,0 +307,89
++static void PauseFrame(mgCTextureManager *tex) {
+=519 2b5f48ceb6fba045
+=520 48c790764fd54808
++
+=522 a4e07be6bf8b3269
+=523 1f4c4dce872ee9ea
+=524 276d9f970affd919
++
+=526 6f0b9d1804f8279e
+=527 9753b9ee9b5765ef
+=528 96b9214d82cca1d9
+=529 bdf45620880c979c
+=530 e12d323f14d9682f
+=531 48b35b17a4b0b007
+=532 25f8a9504cbfc1db
+=533 1b9080efee335e10
+=534 42994e23f808f9fc
+=535 89e2879a80c11bd0
++    }
++
+=538 cf4e28a64facfc68
+=539 6d177eec92d96039
++
+=541 96fbf4e6169fcd5c
+=542 da49796d9e4072f6
+=543 e3d5e4527284e0c1
++        }
++    }
++
+=547 43b29564ed45727a
++        sndStep(2.0f);
++    }
++
++    ++InitFlag;
++
+=553 125c81f11e003107
+=554 c0ec9645b5779a37
++    }
++
+=557 2edf3330b841c8a9
+=558 03c08ab1229cc231
+=559 357d4f2c3126b5f1
+=560 950c0aad003429d7
+=561 36607e5afbb904a7
+=562 ac562b15c032bc85
+=563 57b6797ea4bea4d1
+=564 5dfbce182870dd93
+=565 ff9e1e4bfadc6b27
+=566 61227ce4af26a122
++
+=568 9d79f076cebade09
+=569 0f915f3ebbf341f5
++    } else {
+=571 902eb0bb0436c9ce
++    }
++
+=574 dde87f0530fd9b67
+=575 6065c2fe062a848c
+=576 2cc88f4920f0f018
+=577 38ea8c83d7b57779
++    prim.End();
+=579 27748dc6eac19b4b
++
+=581 604f01839e2d17b6
+=582 d9118b085a00beb8
+=583 59516ad1a8d39e5e
++
+=585 4d36f044e8812cbe
++            width = 112;
++        }
++
+=589 b485042057500dc5
++            height = 46;
++        }
++
+=593 36ba8282f36cef97
+=594 8e8bf6cbbcc4f197
+=595 e4602b380dc8a9b3
+=596 99f9f71b9700f316
+=597 fba062d081db5b75
+=571 902eb0bb0436c9ce
+=599 52f72f1b9390b73a
+=600 5fe5e7ae310f993f
+=601 e979406f4eeeb44a
+=602 f8dcf10cfc8f0dad
++        prim.End();
++    }
++}
++
+@@ -515,0 +617,1
++    if (CoopSeamPauseOwn(PauseFrame, PauseKeys)) return 0;
+@@ -519,86 +621,1
+- 2b5f48ceb6fba045
+- 48c790764fd54808
+- e3b0c44298fc1c14
+- a4e07be6bf8b3269
+- 1f4c4dce872ee9ea
+- 276d9f970affd919
+- e3b0c44298fc1c14
+- 6f0b9d1804f8279e
+- 9753b9ee9b5765ef
+- 96b9214d82cca1d9
+- bdf45620880c979c
+- e12d323f14d9682f
+- 48b35b17a4b0b007
+- 25f8a9504cbfc1db
+- 1b9080efee335e10
+- 42994e23f808f9fc
+- 89e2879a80c11bd0
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- cf4e28a64facfc68
+- 6d177eec92d96039
+- e3b0c44298fc1c14
+- 96fbf4e6169fcd5c
+- da49796d9e4072f6
+- e3d5e4527284e0c1
+- 2a44168318e224e1
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 43b29564ed45727a
+- 03da0500db846553
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 3ebc60d794588d65
+- e3b0c44298fc1c14
+- 125c81f11e003107
+- c0ec9645b5779a37
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 2edf3330b841c8a9
+- 03c08ab1229cc231
+- 357d4f2c3126b5f1
+- 950c0aad003429d7
+- 36607e5afbb904a7
+- ac562b15c032bc85
+- 57b6797ea4bea4d1
+- 5dfbce182870dd93
+- ff9e1e4bfadc6b27
+- 61227ce4af26a122
+- e3b0c44298fc1c14
+- 9d79f076cebade09
+- 0f915f3ebbf341f5
+- d625d7ab43bcf189
+- 902eb0bb0436c9ce
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- dde87f0530fd9b67
+- 6065c2fe062a848c
+- 2cc88f4920f0f018
+- 38ea8c83d7b57779
+- 4a7f0c5388579ced
+- 27748dc6eac19b4b
+- e3b0c44298fc1c14
+- 604f01839e2d17b6
+- d9118b085a00beb8
+- 59516ad1a8d39e5e
+- e3b0c44298fc1c14
+- 4d36f044e8812cbe
+- f95c17924fe09f20
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- b485042057500dc5
+- d423488c79614700
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 36ba8282f36cef97
+- 8e8bf6cbbcc4f197
+- e4602b380dc8a9b3
+- 99f9f71b9700f316
+- fba062d081db5b75
+- 902eb0bb0436c9ce
+- 52f72f1b9390b73a
+- 5fe5e7ae310f993f
+- e979406f4eeeb44a
+- f8dcf10cfc8f0dad
+- 6851b9702df2aad1
+- 28d86778615f6af4
++    PauseFrame(tex);
+@@ -611,8 +628,1
+- 8642464a852ba0f4
+- b248740e742dad35
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 002c4e05f4956419
+- a2bb13085cb4a767
+- b248740e742dad35
+- 28d86778615f6af4
++    PauseKeys(quit);

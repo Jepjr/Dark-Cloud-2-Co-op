@@ -1,0 +1,47 @@
+# port/src/object/character/photo.cpp from Chronicle's port/src/object/character/photo.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/character/photo.cpp
+base port/src/object/character/photo.cpp
+from c108bd9aaa105b8590928c81fa34032054f7c11f
+to 182d46f1afaa35a82dd9aeb508a480876fd1414d
+@@ -241,0 +242,1
++    if (!CoopSeamPhotoTook()) return;
+@@ -342,0 +344,3
++static void PhotoShutterDone() {
+~508 6109d2bdc359730f|    |
++}
+@@ -392,0 +397,5
++static void PhotoStoreDone() {
+~471 3fd5e6cb31f4a791|    |
+~472 a6877c3b143b3e8d|    |
+~473 ee4c08d400db0231|    |
++}
+@@ -400,0 +410,1
++    CoopSeamPhotoStep(PhotoShutterDone, PhotoStoreDone, user);
+@@ -436,0 +447,10
++static void PhotoStorePicture(USER_PICTURE_INFO *picture, std::array<u_long128, 0x240> &image, int &taken) {
+~463 c8c28df96f08f185|    |
+~464 6e5bec24c97048d9|        |
+~465 207b73f1df33333d|        |
+~466 2d93f22c7249d3f6|        |
+~467 86f9829f2e9479db|        |
++        taken = 1;
++    }
++}
++
+@@ -463,7 +483,1
+- c8c28df96f08f185
+- 6e5bec24c97048d9
+- 207b73f1df33333d
+- 2d93f22c7249d3f6
+- 86f9829f2e9479db
+- afbb3f636497ba6b
+- 2a44168318e224e1
++        PhotoStorePicture(CoopSeamPhotoPicture(picture), image, taken);
+@@ -471,3 +485,1
+- 3fd5e6cb31f4a791
+- a6877c3b143b3e8d
+- ee4c08d400db0231
++        if (CoopSeamPhotoInDraw()) PhotoStoreDone();
+@@ -508,1 +520,1
+- 6109d2bdc359730f
++        if (CoopSeamPhotoInDraw()) PhotoShutterDone();

@@ -1,0 +1,1392 @@
+// ui_native.cpp: the game's own UI parts, drawn for view (ui_native.hpp; plan.md 8.3). Jep, 2026-12-08.
+// No rule of the game's is here. The life row's numbers below are where DrawMainUnitStatusBord (dng_status.cpp) puts its
+// heart, bar, fill and digits on TEX_SystenFrame: the game draws them only as part of the whole board at its one place, so
+// the row is put together from the same sprites (as the port's quick_loadout.cpp builds its panel from that texture).
+#include "coop/view/ui_native.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <climits>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <numbers>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "coop/core/log_line.hpp"
+#include "coop/core/switches.hpp"
+#include "coop/view/game_api.hpp"
+#include "coop/view/view.hpp"
+#include "coop/seam/coop_seam.hpp"
+
+namespace coop::ui {
+namespace {
+
+// CONST. The status board's life row on TEX_SystenFrame, relative to its frame's top left (the board draws it at 24, hp_y).
+constexpr int kFrameW = 203, kFrameH = 21, kFrameU = 0, kFrameV = 0x8C;
+constexpr int kFillLeftTop = 26, kFillLeftBottom = 21, kFillTop = 6, kFillBottom = 11, kFillFull = 171, kFillMostRight = 187;
+constexpr int kFillU0 = 0x46, kFillU1 = 0x4E, kFillV0 = 0xA2, kFillV1 = 0xA7;
+constexpr int kDigit = 12, kDigitsV = 0xE8, kDigitStep = 10, kDigitsY = 14;
+constexpr int kLifeX = 137, kLifeCells = 5, kSlashX = 188, kSlashU = 0x78, kMostX = 197;
+// CONST. The floor map's arrow on TEX_SystenFrame (CMiniMapSymbol::DrawSymbol_Chara's texels).
+constexpr int kArrowU0 = 0xC4, kArrowU1 = 0xD0, kArrowV0 = 0xF2, kArrowV1 = 0x100;
+// CONST. The quick-use slots' gold ring on TEX_SystenFrame (dng_status.cpp's tray, texels 236,0 to 385,47, and the weapon slot under
+// it), as two half circles: a slot's ring is broken where it joins its tray, so the left half is the first quick-use slot's and the
+// right half the weapon slot's, each whole on that side. The middle of the gold, fitted (mockups\make\ring.py), and how far the ring
+// goes outside it (its dark line) and inside. Angles are degrees from the top, clockwise; the left half runs kRingFade over the right
+// at both ends, fading out, so no seam shows.
+struct RingHalf {
+    float u, v, radius;
+    int   from, to;
+};
+constexpr int      kRingFade = 12, kRingPiece = 6; // (a piece of the strip: 60 of them go round)
+constexpr RingHalf kRingHalves[] = {{156.14f, 61.76f, 17.66f, 0, 180}, {256.22f, 19.95f, 17.82f, 180 - kRingFade, 360 + kRingFade}};
+constexpr float    kRingOut = 2.35f, kRingIn = 1.75f;
+// CONST. The text sizes, by TextSize: the game's font (its cell 16 by 20, advance 15) at two thirds and at four fifths.
+struct FontSize {
+    int w, h, advance;
+};
+constexpr FontSize kFont[] = {{11, 13, 10}, {13, 16, 12}, {16, 20, 15}};
+
+int Gs(unsigned char c) { // a colour as the GS takes it: 0x80 is the texel as it is
+    return (c + 1) / 2;
+}
+
+// A sprite of the texel rectangle (u, v, tw, th) stretched over (x, y, w, h), places in sixteenths as the GS takes them. The
+// first corner is a texel in: these sprites are drawn smaller than the game draws them, smoothed, and a smoothed sprite reads
+// half a texel before the place it is given (the GS's rule, kept by the port's AssembleSprite), so a first corner on the
+// rectangle's edge takes in the texels before it (it drew a dark line over the life row's frame).
+void Rect(CPreSprite &sprite, float x, float y, float w, float h, int u, int v, int tw, int th) {
+    sprite.TextureCrd4(u * 16 + 16, v * 16 + 16);
+    sprite.Vertex4(static_cast<int>(x * 16.0f), static_cast<int>(y * 16.0f), 0);
+    sprite.TextureCrd4((u + tw) * 16, (v + th) * 16);
+    sprite.Vertex4(static_cast<int>((x + w) * 16.0f), static_cast<int>((y + h) * 16.0f), 0);
+}
+
+void Sprites(CPreSprite &sprite, mgCTexture *texture, int primitive = MG_PRIM_SPRITE) {
+    sprite.Initialize(nullptr, nullptr);
+    sprite.Preset2D();
+    sprite.Begin(primitive);
+    sprite.Bilinear(1);
+    sprite.Texture(texture);
+    sprite.Color(0x80, 0x80, 0x80, 0x80);
+}
+
+// The ring round (x, y), so many of the frames' pixels across and thick: a strip round the circle, its two edges on the texture's two
+// radii. Answers the box of the corners it drew.
+Box Ring(float x, float y, float across, float thick, mgCTexture *frame) {
+    int left = INT_MAX, top = INT_MAX, right = INT_MIN, bottom = INT_MIN; // (sixteenths, as the GS takes them)
+    for (const RingHalf &half : kRingHalves) {
+        CPreSprite sprite;
+        Sprites(sprite, frame, MG_PRIM_TRIANGLE_STRIP);
+        sprite.Shading(1); // (each corner its own strength)
+        for (int degrees = half.from; degrees <= half.to; degrees += kRingPiece) {
+            const int   over = half.from == 0 ? 0 : std::max({180 - degrees, degrees - 360, 0}); // how far the left half is over the right
+            const float angle = static_cast<float>(degrees) * std::numbers::pi_v<float> / 180.0f;
+            const float across_x = std::sin(angle), down_y = -std::cos(angle);
+            sprite.Color(0x80, 0x80, 0x80, 0x80 * (kRingFade - over) / kRingFade);
+            for (const bool outer : {true, false}) {
+                const float texels = half.radius + (outer ? kRingOut : -kRingIn);
+                const float pixels = across / 2.0f - (outer ? 0.0f : thick);
+                const int   at_x = static_cast<int>(std::lround((x + across_x * pixels / kPixelsX) * 16.0f));
+                const int   at_y = static_cast<int>(std::lround((y + down_y * pixels / kPixelsY) * 16.0f));
+                sprite.TextureCrd4(static_cast<int>(std::lround((half.u + across_x * texels) * 16.0f)),
+                                   static_cast<int>(std::lround((half.v + down_y * texels) * 16.0f)));
+                sprite.Vertex4(at_x, at_y, 0);
+                left = std::min(left, at_x), right = std::max(right, at_x);
+                top = std::min(top, at_y), bottom = std::max(bottom, at_y);
+            }
+        }
+        sprite.Color(0x80, 0x80, 0x80, 0x80); // (the game's next primitive starts with the last colour given: never the faded one)
+        sprite.End();
+    }
+    return {static_cast<float>(left) / 16.0f, static_cast<float>(top) / 16.0f, static_cast<float>(right - left) / 16.0f,
+            static_cast<float>(bottom - top) / 16.0f};
+}
+
+// The Character page's faces: the page's own texture and where its layout says each face is on it.
+struct Faces {
+    static constexpr int kSlots = 128, kBlocks = 2, kBlock = 0;
+    bool               tried = false;
+    dc2::io::FileRead  pack;    // chrchg0.pac, kept while its textures live
+    mgCMemory          memory;
+    mgCTextureManager  manager; // view's own table, as the port's item icons have theirs
+    struct Face {
+        mgCTexture *texture = nullptr;
+        int         u = 0, v = 0, w = 0, h = 0;
+    };
+    Face face[HeroId::kCount];
+    // The frame texture for where the game has none loaded (a town): the same picture from the same file, by the game's loader.
+    static constexpr int kFrameBlock = 1;
+    bool        frame_tried = false;
+    mgCTexture *frame = nullptr;
+    struct Arrow { // (ArrowTexture: its texels kept while its texture lives)
+        std::vector<u_long128> pixels;
+        mgCTexture            *texture = nullptr;
+    };
+    Arrow arrow[kMaxPlayers];
+};
+// LOCAL, lifetime: process. Made in a linked place's load (PartyPicturesReady), else at the first portrait drawn; this copy's own pictures, nothing of the step reads them.
+std::unique_ptr<Faces> g_faces;
+
+// The layout document's texture rows (name, rect, the sheet they are on) and its parts named fc<chr> (their texture's name).
+struct LayoutScan {
+    struct Row {
+        std::string name, sheet;
+        int         rect[4]{};
+    };
+    std::vector<Row> rows;
+    std::string      part_texture[HeroId::kCount];
+};
+
+void Scan(const nlohmann::json &node, const std::string &sheet, LayoutScan &out) {
+    if (node.is_array()) {
+        for (const auto &item : node) {
+            Scan(item, sheet, out);
+        }
+        return;
+    }
+    if (!node.is_object()) {
+        return;
+    }
+    std::string here = sheet;
+    if (auto found = node.find("sheet"); found != node.end() && found->is_string()) {
+        here = found->get<std::string>();
+    }
+    const auto name = node.find("name");
+    const auto rect = node.find("rect");
+    if (name != node.end() && name->is_string() && rect != node.end() && rect->is_array() && rect->size() == 4) {
+        LayoutScan::Row row;
+        row.name = name->get<std::string>();
+        row.sheet = here;
+        for (int i = 0; i < 4; ++i) {
+            row.rect[i] = (*rect)[static_cast<std::size_t>(i)].is_number() ? (*rect)[static_cast<std::size_t>(i)].get<int>() : 0;
+        }
+        out.rows.push_back(row);
+    }
+    const auto texture = node.find("texture");
+    if (name != node.end() && name->is_string() && texture != node.end() && texture->is_string()) {
+        const std::string part = name->get<std::string>();
+        for (int chr = 0; chr < HeroId::kCount; ++chr) {
+            if (part == "fc" + std::to_string(chr) && out.part_texture[chr].empty()) {
+                out.part_texture[chr] = texture->get<std::string>();
+            }
+        }
+    }
+    for (const auto &item : node.items()) {
+        Scan(item.value(), here, out);
+    }
+}
+
+Faces &TheFaces() {
+    if (g_faces != nullptr && g_faces->tried) {
+        return *g_faces;
+    }
+    g_faces = std::make_unique<Faces>();
+    Faces &faces = *g_faces;
+    faces.tried = true;
+    constexpr std::size_t bytes = Faces::kBlocks * sizeof(mgCTextureBlock) +
+                                  Faces::kSlots * (sizeof(mgCTexture) + sizeof(mgTEXTURE_HASH) + sizeof(mgCTexture *) + sizeof(mgTEXTURE_HASH *)) + 1024;
+    constexpr std::size_t quadwords = (bytes + sizeof(u_long128) - 1) / sizeof(u_long128);
+    faces.memory.stSetBuffer(reinterpret_cast<u_long128 *>(ArenaBlock(&faces.memory, quadwords * sizeof(u_long128))),
+                             static_cast<int>(quadwords));
+    faces.manager.SetTableBuffer(Faces::kSlots, Faces::kBlocks, &faces.memory);
+    faces.manager.Initialize(0, -1);
+    faces.pack = dc2::menu::ReadMenuFile("chrchg0.pac");
+    if (!faces.pack) {
+        return faces;
+    }
+    auto *pack = reinterpret_cast<u_int *>(faces.pack.Bytes().data());
+    auto *image = reinterpret_cast<u_char *>(AssetDirectoryRead(pack, "chr_bg.json", nullptr));
+    int   size = 0;
+    auto *layout = reinterpret_cast<const char *>(AssetDirectoryRead(pack, "chrchg.cfg.json", &size));
+    if (image == nullptr || layout == nullptr || size <= 0) {
+        return faces;
+    }
+    faces.manager.EnterIMGFile(image, Faces::kBlock, nullptr, nullptr);
+    const nlohmann::json document = nlohmann::json::parse(layout, layout + size, nullptr, false);
+    LayoutScan           scan;
+    if (!document.is_discarded()) {
+        Scan(document, "", scan);
+    }
+    for (int chr = 0; chr < HeroId::kCount; ++chr) {
+        for (const LayoutScan::Row &row : scan.rows) {
+            if (row.name != scan.part_texture[chr] || scan.part_texture[chr].empty()) {
+                continue;
+            }
+            std::string sheet = row.sheet;
+            faces.face[chr].texture = faces.manager.GetTexture(sheet.data(), -1);
+            faces.face[chr].u = row.rect[0];
+            faces.face[chr].v = row.rect[1];
+            faces.face[chr].w = row.rect[2];
+            faces.face[chr].h = row.rect[3];
+            break;
+        }
+    }
+    return faces;
+}
+
+// The texture the life row is on: the game's own while it has it loaded (a floor), else view's copy of it, entered once from
+// the file and by the loader the game enters its own with (MainTextureInterface).
+mgCTexture *LifeTexture() {
+    char name[] = "frame";
+    if (mgCTexture *game = mgTexManager.GetTexture(name, -1)) {
+        return game;
+    }
+    Faces &faces = TheFaces();
+    if (!faces.frame_tried) {
+        faces.frame_tried = true;
+        char path[64];
+        std::snprintf(path, sizeof path, "dungeon/articles/tex01_%d.gltf", LanguageCode);
+        std::string error;
+        if (texture_bundle::Enter(path, name, faces.manager, Faces::kFrameBlock, nullptr, error, true)) {
+            faces.frame = faces.manager.GetTexture(name, -1);
+        }
+    }
+    return faces.frame;
+}
+
+// The frame texture's picture with its arrow in the player's colour at each texel's own shade: in view's own table, never in the
+// game's pool, whose order is the state's on every copy (s8-state-offer: a copy that had drawn another player's arrow had every
+// later texture one slot on, and another copy's state did not go in there).
+mgCTexture *ArrowTexture(PlayerNo player) {
+    const mgCTexture *frame = TEX_SystenFrame;
+    if (frame == nullptr || frame->image[0] == nullptr || frame->bpp != 32 || frame->width < kArrowU1 || frame->height < kArrowV1) {
+        return nullptr;
+    }
+    Faces         &faces = TheFaces();
+    Faces::Arrow  &made = faces.arrow[player.row()];
+    const std::size_t bytes = static_cast<std::size_t>(frame->width) * static_cast<std::size_t>(frame->height) * 4;
+    if (made.texture != nullptr) {
+        return made.texture;
+    }
+    made.pixels.assign((bytes + sizeof(u_long128) - 1) / sizeof(u_long128), u_long128{});
+    std::memcpy(static_cast<void *>(made.pixels.data()), frame->image[0], bytes);
+    const auto *from = reinterpret_cast<const unsigned char *>(frame->image[0]);
+    auto       *to = reinterpret_cast<unsigned char *>(made.pixels.data());
+    const auto  at = [&](int u, int v) { return (static_cast<std::size_t>(v) * static_cast<std::size_t>(frame->width) + static_cast<std::size_t>(u)) * 4; };
+    const auto  arrow = [&](const unsigned char *texel) { return texel[1] > texel[0] + 25 && texel[1] > texel[2] + 25; }; // its green
+    int         most = 1;
+    for (int v = kArrowV0; v < kArrowV1; ++v) {
+        for (int u = kArrowU0; u < kArrowU1; ++u) {
+            most = arrow(from + at(u, v)) ? std::max<int>(most, from[at(u, v) + 1]) : most;
+        }
+    }
+    const PlayerRgb colour = PlayerColour(player);
+    for (int v = kArrowV0; v < kArrowV1; ++v) {
+        for (int u = kArrowU0; u < kArrowU1; ++u) {
+            const unsigned char *texel = from + at(u, v);
+            unsigned char       *out = to + at(u, v);
+            if (arrow(texel)) {
+                out[0] = static_cast<unsigned char>(colour.r * texel[1] / most);
+                out[1] = static_cast<unsigned char>(colour.g * texel[1] / most);
+                out[2] = static_cast<unsigned char>(colour.b * texel[1] / most);
+            }
+        }
+    }
+    std::string name = "coop_arrow" + std::to_string(player.number());
+    u_long128  *images[MG_TEXTURE_LEVEL_MAX] = {made.pixels.data()};
+    made.texture = faces.manager.EnterTexture(Faces::kFrameBlock, name.data(), images, frame->width, frame->height, 32, nullptr, frame->tex1_bits, 0);
+    return made.texture;
+}
+
+} // namespace
+
+struct HudScope::Held {
+    gfx::UiAnchorScope anchor{gfx::UiAnchor::Side(-1, -1, true)};
+};
+HudScope::HudScope() : held_(std::make_unique<Held>()) {}
+HudScope::~HudScope() = default;
+
+void MenuBackdropFromFrame() {
+    if (MenuFrameTex == nullptr) {
+        return;
+    }
+    const gfx::TextureHandle target = mgPortRenderTarget(MenuFrameTex, true);
+    gfx::BlitTexture(gfx::kMainTarget, gfx::Rect{.x = 0, .y = 0, .w = mgScreenWidth, .h = mgScreenHeight}, target,
+                     gfx::Rect{.x = 0, .y = 0, .w = mgScreenWidth >> 1, .h = mgScreenHeight >> 1}, gfx::Filter::Linear);
+}
+
+float StatusBoardRate() {
+    return BattleAreaScene != nullptr ? BattleAreaScene->statusbar_rate : 1.0f;
+}
+
+Box LifeRow(float x, float y, float scale, int life, int most) {
+    mgCTexture *frame = LifeTexture();
+    if (frame == nullptr) {
+        return {};
+    }
+    const float s = scale;
+    CPreSprite  sprite;
+    Sprites(sprite, frame);
+    Rect(sprite, x, y, kFrameW * s, kFrameH * s, kFrameU, kFrameV, kFrameW, kFrameH);
+    char life_text[16], most_text[16];
+    std::snprintf(life_text, sizeof life_text, "%d", std::clamp(life, 0, 99999));
+    std::snprintf(most_text, sizeof most_text, "%d", std::clamp(most, 0, 99999));
+    const int life_digits = static_cast<int>(std::strlen(life_text)), most_digits = static_cast<int>(std::strlen(most_text));
+    for (int i = 0; i < life_digits; ++i) { // right-aligned in the board's five cells
+        Rect(sprite, x + (kLifeX + kDigitStep * (kLifeCells - life_digits + i)) * s, y + kDigitsY * s, kDigit * s, (kDigit + 1) * s,
+             kDigit * (life_text[i] - '0'), kDigitsV, kDigit, kDigit + 1);
+    }
+    Rect(sprite, x + kSlashX * s, y + kDigitsY * s, kDigit * s, kDigit * s, kSlashU, kDigitsV, kDigit, kDigit);
+    for (int i = 0; i < most_digits; ++i) {
+        Rect(sprite, x + (kMostX + kDigitStep * i) * s, y + kDigitsY * s, kDigit * s, (kDigit + 1) * s, kDigit * (most_text[i] - '0'),
+             kDigitsV, kDigit, kDigit + 1);
+    }
+    sprite.End();
+    if (life > 0 && most > 0) {
+        const int   width = static_cast<int>(kFillFull * (static_cast<float>(life) / static_cast<float>(most)));
+        const float top_right = static_cast<float>(std::max(width + kFillLeftBottom, kFillLeftTop));
+        const float bottom_right = static_cast<float>(std::min(width + kFillLeftBottom, kFillMostRight));
+        sprite.Initialize(nullptr, nullptr);
+        sprite.Preset2D();
+        sprite.Begin(MG_PRIM_TRIANGLE_STRIP);
+        sprite.Texture(frame);
+        sprite.Color(0x80, 0x80, 0x80, 0x80);
+        sprite.TextureCrd(kFillU0, kFillV0);
+        sprite.Vertex(x + kFillLeftTop * s, y + kFillTop * s, 0.0f);
+        sprite.TextureCrd(kFillU1, kFillV0);
+        sprite.Vertex(x + top_right * s, y + kFillTop * s, 0.0f);
+        sprite.TextureCrd(kFillU0, kFillV1);
+        sprite.Vertex(x + kFillLeftBottom * s, y + kFillBottom * s, 0.0f);
+        sprite.TextureCrd(kFillU1, kFillV1);
+        sprite.Vertex(x + bottom_right * s, y + kFillBottom * s, 0.0f);
+        sprite.End();
+    }
+    return {x, y, (kMostX + kDigitStep * (most_digits - 1) + kDigit) * s, (kDigitsY + kDigit + 1) * s};
+}
+
+void PicturesReady() {
+    const auto began = std::chrono::steady_clock::now();
+    const bool first = g_faces == nullptr;
+    (void)LifeTexture(); // (the faces' sheet with it: one table of textures)
+    for (PlayerNo player : AllPlayers()) {
+        (void)ArrowTexture(player);
+    }
+    if (first) {
+        coop::LogLine("view: the party rows' pictures made in the place's load, %.1f ms\n",
+                      std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+    }
+}
+
+PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no) {
+    const Faces &faces = TheFaces();
+    if (chr_no < 0 || chr_no >= HeroId::kCount || faces.face[chr_no].texture == nullptr || faces.face[chr_no].w <= 0) {
+        return {};
+    }
+    const Faces::Face    &face = faces.face[chr_no];
+    const PortraitPixels &pixels = kPortraits[static_cast<int>(size)];
+    PortraitShown         shown{RoundBox(x, y, pixels.face), {}};
+    CPreSprite            sprite;
+    Sprites(sprite, face.texture);
+    Rect(sprite, shown.face.x, shown.face.y, shown.face.w, shown.face.h, face.u, face.v, face.w, face.h);
+    sprite.End();
+    mgCTexture *frame = LifeTexture(); // (there from PicturesReady, as the faces)
+    if (frame != nullptr && !SwitchOn(TestSwitch::kPortraitRingOff)) { // (the twin: the face alone, as before)
+        shown.ring = Ring(x, y, pixels.ring, pixels.thick, frame);
+    }
+    return shown;
+}
+
+Box Text(float x, float y, const char *text, PlayerRgb colour, TextSize size, float fade) {
+    if (text == nullptr || *text == 0) {
+        return {};
+    }
+    char  line[FONT_STR_MAX];
+    CFont font;
+    std::snprintf(line, sizeof line, "%s", text);
+    font.SetFuchi(FUCHI_SHADOW_BLACK);
+    font.SetColor(Gs(colour.r), Gs(colour.g), Gs(colour.b), 0x80);
+    font.alpha = static_cast<decltype(font.alpha)>(std::clamp(fade, 0.0f, 1.0f) * 0x80); // (its letters and their shadow alike)
+    const FontSize &cell = kFont[static_cast<int>(size)];
+    font.SetDrawSize(cell.w, cell.h);
+    font.SetClearance(cell.advance, cell.h);
+    int w = 0, h = 0;
+    font.CalcDrawWH(line, &w, &h);
+    font.DrawDirect(line, static_cast<int>(x), static_cast<int>(y));
+    return {static_cast<float>(static_cast<int>(x)), static_cast<float>(static_cast<int>(y)), static_cast<float>(w), static_cast<float>(h)};
+}
+
+float TextWidth(const char *text, TextSize size) {
+    if (text == nullptr || *text == 0) {
+        return 0.0f;
+    }
+    char  line[FONT_STR_MAX];
+    CFont font;
+    std::snprintf(line, sizeof line, "%s", text);
+    const FontSize &cell = kFont[static_cast<int>(size)];
+    font.SetDrawSize(cell.w, cell.h);
+    font.SetClearance(cell.advance, cell.h);
+    int w = 0, h = 0;
+    font.CalcDrawWH(line, &w, &h);
+    return static_cast<float>(w);
+}
+
+void ArrowColourIn(PlayerNo player) {
+    if (TEX_SystenFrame != nullptr) {
+        MgTextureSetDrawVariant(TEX_SystenFrame, ArrowTexture(player));
+    }
+}
+
+void ArrowColourOut() {
+    if (TEX_SystenFrame != nullptr) {
+        MgTextureSetDrawVariant(TEX_SystenFrame, nullptr);
+    }
+}
+
+void MapArrow(CActionChara *body, PlayerNo player) {
+    if (body == nullptr) {
+        return;
+    }
+    ArrowColourIn(player);
+    AutoMapGen.mini_map.DrawSymbol_Chara(body);
+    ArrowColourOut();
+}
+
+namespace {
+
+// A message object of the game's, and where its pointer stood in the last frame drawn, and how long it has swung.
+struct HeldMessage {
+    std::unique_ptr<CDC2Mes> mes;
+    int                      pointer_x = 0, pointer_y = 0, pointer_time = 0;
+    int                      drawn_frame = -2; // (none)
+};
+// The two message objects that view's boxes are drawn with (made at the first box).
+struct Messages {
+    HeldMessage window, question;
+};
+Messages g_messages; // LOCAL, lifetime: process
+
+// LOCAL, lifetime: process. The small message of ours (made at the first one drawn) and the text it is laid out for.
+struct SmallLine {
+    std::unique_ptr<ClsMes> mes;
+    std::string             text;
+};
+SmallLine g_small_line;
+
+// LOCAL, lifetime: process. The defeat message of ours (made at the first one drawn) and the hero it is laid out for (-1: none).
+struct DefeatLine {
+    std::unique_ptr<ClsMes> mes;
+    int                     chr_no = -1;
+};
+DefeatLine g_defeat_line;
+
+CDC2Mes &Message(HeldMessage &held, int preset) {
+    if (!held.mes) {
+        held.mes = std::make_unique<CDC2Mes>();
+        held.mes->Init();
+    }
+    CDC2Mes &mes = *held.mes;
+    mes.texture_block = MenuArg.mes_tex_block;
+    mes.SetMessData(GetSystemMesBuffer(), GetMenuMainMessageBuffer());
+    mes.MsgPreset(preset);
+    mes.fade_speed = 1.0f;
+    mes.fade = 1.0f;
+    mes.put_centering = false; // (the game's centring centres the text's width: a window with its margins sits right of centre)
+    return mes;
+}
+
+// The window drawn, its pointer going on from the frame before. Message sets the window up anew each frame, and with it the game's pointer
+// (MenuMesInit): it stood at one end of its swing for good, over its word's first letter, and did not glide from choice to choice. A window
+// not drawn the frame before starts it at its choice, as the game does.
+void DrawKept(HeldMessage &held) {
+    CDC2Mes  &mes = *held.mes;
+    const int frame = mgPortFrameCount();
+    if (frame - held.drawn_frame <= 1) {
+        mes.cursor_x = held.pointer_x;
+        mes.cursor_y = held.pointer_y;
+        mes.cursor_time = held.pointer_time;
+    }
+    mes.DrawMsg();
+    held.pointer_x = mes.cursor_x;
+    held.pointer_y = mes.cursor_y;
+    held.pointer_time = mes.cursor_time;
+    held.drawn_frame = frame;
+}
+
+// CONST. The margin a box keeps from each side of the screen.
+constexpr int kScreenMargin = 8;
+
+// The frame's width the game lays one text out in (MakeMsg, StepMsg, CalcWindowOutRectFromInRect, as Drawn draws it).
+int FrameWidth(CDC2Mes &mes, const std::string &text) {
+    char line[sizeof mes.str];
+    std::snprintf(line, sizeof line, "%s", text.c_str());
+    mes.MakeMsg(line);
+    mes.StepMsg();
+    RECT frame{};
+    CalcWindowOutRectFromInRect(mes.window_mode, RECT{0, 0, mes.text_w, mes.text_h}, &frame);
+    return frame.width;
+}
+
+// The text with each line wider than the screen broken at its last space that fits, as the game's own messages are broken by
+// hand: our words (a refusal's reason, a host's address, a player's name) come at any length, and the game's layout never
+// breaks a line, so a long one ran off the screen (DCO2-NEW-coop-s7-host-settings: the datapacks' reason, 523 of 512 px). A
+// word wider than the screen alone stays one line.
+std::string Fitted(CDC2Mes &mes, const char *text) {
+    const std::string in = text != nullptr ? text : "";
+    const int         most = mgScreenWidth - 2 * kScreenMargin;
+    if (SwitchOn(TestSwitch::kWindowUnfitted) || FrameWidth(mes, in) <= most) {
+        return in;
+    }
+    std::string out;
+    std::size_t from = 0;
+    while (true) {
+        const std::size_t end = std::min(in.find('\n', from), in.size());
+        std::string       rest = in.substr(from, end - from);
+        bool              first = true;
+        do {
+            std::size_t cut = rest.size(); // (the longest head of the line, ending at a space, that fits; else its first word)
+            while (FrameWidth(mes, rest.substr(0, cut)) > most) {
+                const std::size_t space = cut == 0 ? std::string::npos : rest.rfind(' ', cut - 1);
+                if (space == std::string::npos || space == 0) {
+                    cut = std::min(rest.find(' '), rest.size());
+                    break;
+                }
+                cut = space;
+            }
+            out += (from == 0 && first ? "" : "\n") + rest.substr(0, cut);
+            first = false;
+            rest = cut < rest.size() ? rest.substr(cut + 1) : "";
+        } while (!rest.empty());
+        if (end == in.size()) {
+            return out;
+        }
+        from = end + 1;
+    }
+}
+
+Box Drawn(HeldMessage &held, const char *text, int y) {
+    CDC2Mes          &mes = *held.mes;
+    const std::string fitted = Fitted(mes, text);
+    char              line[sizeof mes.str];
+    std::snprintf(line, sizeof line, "%s", fitted.c_str());
+    mes.MakeMsg(line);
+    mes.StepMsg();
+    // The frame DrawMesWin draws: its size from the laid-out text by the game's own CalcWindowOutRectFromInRect (and
+    // OffsetYesNoWin for a question), its corner at abs_win (SetAbsWinData: abs_win.x is the frame's left, not the text's).
+    // text_x is no input here: DrawMesWin leaves it at the last drawn frame's, so a box read from it moved every tick.
+    RECT frame{};
+    CalcWindowOutRectFromInRect(mes.window_mode, RECT{0, 0, mes.text_w, mes.text_h}, &frame);
+    if (mes.window_mode == MES_WIN_YESNO) {
+        RECT shadow = frame;
+        OffsetYesNoWin(&frame, &shadow);
+    }
+    frame.x = (mgScreenWidth - frame.width) / 2;
+    frame.y = y;
+    mes.SetPutPos(frame.x, frame.y, mes.abs_win.width, mes.abs_win.height);
+    mgTexManager.ReloadTexture(MenuArg.mes_tex_block, static_cast<sceVif1Packet *>(nullptr));
+    mes.StepMsg();
+    DrawKept(held);
+    return {static_cast<float>(frame.x), static_cast<float>(frame.y), static_cast<float>(frame.width), static_cast<float>(frame.height)};
+}
+
+} // namespace
+
+Box MessageWindow(const char *text, int y) {
+    CDC2Mes &mes = Message(g_messages.window, MENU_SCRIPT_MES_GENERAL_2);
+    mes.cursor_on = false;
+    mes.SetMsgCursor(-1);
+    return Drawn(g_messages.window, text, y);
+}
+
+Box ListWindow(float w, float h, int y, std::span<const ListLine> lines, int pointer, float margin) {
+    // CONST. How far left of the window's text the game stands its pointer (SetGoalCursorXY: 40 and half a letter), how far left of its
+    // line it stands here at rest (the pointer is 40 wide and swings 6 either way, ClsMes::DrawCursor: its tip ends before the word).
+    constexpr int kPointerOfText = 47, kPointerOfLine = 42;
+    HeldMessage  &held = g_messages.window;
+    CDC2Mes      &mes = Message(held, MENU_SCRIPT_MES_GENERAL_2);
+    std::string   text;
+    for (const ListLine &line : lines) {
+        text += (text.empty() ? "" : "\n") + line.text;
+    }
+    char laid[sizeof mes.str];
+    std::snprintf(laid, sizeof laid, "%s", text.c_str());
+    mes.cursor_on = pointer >= 0;
+    mes.SetMsgCursor(pointer);
+    mes.MakeMsg(laid);
+    mes.StepMsg();
+    for (int i = 0; margin > 0.0f && i < std::min(static_cast<int>(lines.size()), static_cast<int>(MES_LINE_MAX)); ++i) {
+        w = std::max(w, lines[static_cast<std::size_t>(i)].x + static_cast<float>(mes.line_w[i]) + margin); // (the game's own measure of the line)
+    }
+    const int width = static_cast<int>(w), height = static_cast<int>(h);
+    const int left = (mgScreenWidth - width) / 2;
+    mes.SetPutPos(left, y, width, height);
+    for (int i = 0; i < std::min(static_cast<int>(lines.size()), static_cast<int>(MES_LINE_MAX)); ++i) {
+        const ListLine &line = lines[static_cast<std::size_t>(i)];
+        mes.line_pos[i][0] = left + static_cast<int>(line.x);
+        mes.line_pos[i][1] = y + static_cast<int>(line.y);
+        mes.line_pos_on[i] = 1;
+        mes.line_color[i] = 0;
+        mes.line_shade[i] = line.dim ? MES_SHADE_DARK : MES_SHADE_NORMAL; // (by itself the game darkens every line its pointer is not on)
+        if (i == pointer) { // (the pointer goes by the window's text place and its line's number: that place set so it comes out at the line)
+            mes.abs_text_off_x = static_cast<int>(line.x) + kPointerOfText - kPointerOfLine;
+            mes.abs_text_off_y = static_cast<int>(line.y) - mes.font_h * i;
+        }
+    }
+    mgTexManager.ReloadTexture(MenuArg.mes_tex_block, static_cast<sceVif1Packet *>(nullptr));
+    mes.StepMsg();
+    DrawKept(held);
+    return {static_cast<float>(left), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height)};
+}
+
+Box SmallMessage(const char *text, int up, float fade) {
+    SmallLine &line = g_small_line;
+    if (!line.mes) { // (as InitDungeonMain makes DngMess, MsgTaskMan's)
+        line.mes = std::make_unique<ClsMes>();
+        line.mes->Preset(4);
+        line.mes->SetWindowMode(MES_WIN_BOTTOM);
+        line.mes->push_button = 0;
+        line.mes->draw_speed_def = 0.0f;
+        line.mes->draw_speed = 0.0f;
+        line.mes->fade_speed = 0.0f;
+    }
+    ClsMes &mes = *line.mes;
+    if (line.text != text) {
+        line.text = text;
+        mes.MakeMesWin(text, 1, 1);
+    }
+    mes.texture_block = MenuArg.mes_tex_block;
+    mes.alpha = static_cast<u8>(std::clamp(fade, 0.0f, 1.0f) * 0x80);
+    mes.draw_off_y = static_cast<float>(-up);
+    mgTexManager.ReloadTexture(MenuArg.mes_tex_block, static_cast<sceVif1Packet *>(nullptr));
+    mes.Step();
+    mes.DrawMesWin();
+    return {static_cast<float>(mes.text_x), static_cast<float>(mes.text_y - up), static_cast<float>(mes.text_w), static_cast<float>(mes.text_h)};
+}
+
+Box DefeatMessage(int chr_no, int y) {
+    constexpr int kDefeatMessage = 60, kDefeatPreset = 4, kDefeatMode = 4; // (message.luau show_defeat_message)
+    DefeatLine   &line = g_defeat_line;
+    if (!line.mes) { // (as the event's window 1 is set up for it: its preset, its mode, the system messages: _MES_SET_BUFF kind 0)
+        line.mes = std::make_unique<ClsMes>();
+        line.mes->Preset(kDefeatPreset);
+        line.mes->SetWindowMode(kDefeatMode);
+        line.mes->push_button = 0;
+        line.mes->draw_speed_def = 0.0f;
+        line.mes->draw_speed = 0.0f;
+        line.mes->fade_speed = 0.0f;
+    }
+    ClsMes &mes = *line.mes;
+    if (line.chr_no != chr_no) {
+        line.chr_no = chr_no;
+        mes.SetBuff(GetSysMesBuffer());
+        mes.mes_no = -1;
+        mes.MakeMesWin(kDefeatMessage + chr_no);
+    }
+    mes.open = 1;
+    RECT frame{};
+    CalcWindowOutRectFromInRect(mes.window_mode, RECT{0, 0, mes.text_w, mes.text_h}, &frame);
+    mes.abs_win.x = (mgScreenWidth - frame.width) / 2;
+    mes.abs_win.y = y;
+    mes.texture_block = MenuArg.mes_tex_block;
+    mes.alpha = 0x80;
+    mgTexManager.ReloadTexture(MenuArg.mes_tex_block, static_cast<sceVif1Packet *>(nullptr));
+    mes.Step();
+    mes.DrawMesWin();
+    return {static_cast<float>(mes.abs_win.x), static_cast<float>(y), static_cast<float>(frame.width), static_cast<float>(frame.height)};
+}
+
+Box Question(const char *text, int choice, int y) {
+    CDC2Mes &mes = Message(g_messages.question, MENU_SCRIPT_MES_YESNO);
+    mes.cursor_on = true;
+    mes.SetMsgCursor(choice);
+    return Drawn(g_messages.question, text, y);
+}
+
+int QuestionLetters() {
+    constexpr int kCodes = 0xF000; // CONST. From here a table entry is no letter (MES_CODE_*, the colours)
+    if (!g_messages.question.mes) {
+        return 0;
+    }
+    const CDC2Mes &mes = *g_messages.question.mes;
+    return static_cast<int>(std::count_if(mes.tbl, mes.tbl + std::clamp(mes.tbl_num, 0, static_cast<int>(MES_WIN_TBL_MAX)),
+                                          [](const auto &entry) { return (static_cast<int>(entry.code) & 0xFFFF) < kCodes; }));
+}
+
+std::string MenuHelpNow() {
+    if (MenuDCMsg[0] == nullptr) {
+        return "";
+    }
+    const CDC2Mes &mes = *MenuDCMsg[0];
+    if (mes.mes_no >= 0) {
+        return "msg:" + std::to_string(mes.mes_no);
+    }
+    return "words:" + std::string(mes.str, strnlen(mes.str, sizeof mes.str));
+}
+
+void MenuHelp(int message) {
+    if (MenuDCMsg[0] != nullptr) {
+        MenuDCMsg[0]->MakeMsg(message);
+    }
+}
+
+void MenuHelp(const char *words) {
+    if (MenuDCMsg[0] != nullptr) {
+        char line[sizeof MenuDCMsg[0]->str];
+        std::snprintf(line, sizeof line, "%s", words != nullptr ? words : "");
+        MenuDCMsg[0]->MakeMsg(line);
+    }
+}
+
+float MenuHelpWidth(const char *line) {
+    if (MenuDCMsg[0] == nullptr || line == nullptr) {
+        return 0.0f;
+    }
+    char text[sizeof MenuDCMsg[0]->str];
+    std::snprintf(text, sizeof text, "%s", line);
+    return static_cast<float>(MenuDCMsg[0]->GetStringDrawWidthDC(text));
+}
+
+void Sound(Se sound) {
+    const OwnUiSound own;
+    switch (sound) {
+        case Se::Cursor:
+            MenuSePlay(SYSTEM_SE_CURSOR);
+            return;
+        case Se::Decide:
+            MenuSePlay(SYSTEM_SE_DECIDE);
+            return;
+        case Se::Cancel:
+            MenuSePlay(SYSTEM_SE_CANCEL);
+            return;
+        case Se::Refused:
+            MenuSePlay(SYSTEM_SE_DENIED);
+            return;
+        case Se::Window:
+            MenuSePlay(SYSTEM_SE_MESSAGE);
+            return;
+        case Se::PutDown:
+            MenuSePlay(SYSTEM_SE_ITEM_MOVE);
+            return;
+    }
+}
+
+namespace {
+// LOCAL, lifetime: process. The port's PC SETTINGS parts as its draw last handed them (the same functions every frame).
+struct OptionsPartSet {
+    OptionsPlatePart plate = nullptr;
+    OptionsTextPart  text = nullptr;
+    OptionsFillPart  fill = nullptr;
+};
+OptionsPartSet g_options_parts;
+// CONST. The page's own ground (draw.cpp's Backdrop) and how much of it a dimmed row takes (of the GS's 128): the port's grey
+// words (235 on the screen) fall to the dimmed grey 110 (mockup 7, frame 03: the title's dimmed plate words, measured).
+constexpr int kGroundR = 18, kGroundG = 17, kGroundB = 16, kDimAlpha = 72;
+} // namespace
+
+void OptionsParts(OptionsPlatePart plate, OptionsTextPart text, OptionsFillPart fill) {
+    if (plate != nullptr) {
+        g_options_parts.plate = plate;
+    }
+    if (text != nullptr) {
+        g_options_parts.text = text;
+    }
+    if (fill != nullptr) {
+        g_options_parts.fill = fill;
+    }
+}
+
+Box OptionsPlate(int x, int y, int w, int h, bool lit) {
+    if (g_options_parts.plate == nullptr) {
+        return {};
+    }
+    g_options_parts.plate(x, y, w, h, lit);
+    return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h)};
+}
+
+Box OptionsText(const char *text, int x, int y, int width, bool gold, int size) {
+    if (g_options_parts.text == nullptr) {
+        return {};
+    }
+    g_options_parts.text(text, x, y, width, gold, size);
+    return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(size + 4)};
+}
+
+Box OptionsDim(int x, int y, int w, int h) {
+    if (g_options_parts.fill == nullptr) {
+        return {};
+    }
+    g_options_parts.fill(x, y, w, h, kDimAlpha, kGroundR, kGroundG, kGroundB);
+    return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h)};
+}
+
+void HeroBanner(int chr_no) {
+    if (chr_no < 0) {
+        PortCancelQuickChangeBanner();
+    } else {
+        PortShowQuickChangeBanner(chr_no);
+    }
+}
+
+namespace {
+// CONST. The plate over the Items page (mockup send-items, A1): its place, its width, how much of it a name may take, its words' line and
+// the buttons' places beside it. The plate is the menu's form "areaboard", its picture's part named as in menu0.cfg.
+constexpr int   kPlateX = 52, kPlateY = 4, kPlateWide = 128, kPlateRoom = 112, kPlateWordsY = 6;
+constexpr int   kButtonLeft = 0x02, kButtonRight = 0x03, kButtonLeftX = 31, kButtonRightX = 200, kButtonY = 22, kButtonWide = 45, kButtonHigh = 31;
+constexpr char  kPlateForm[] = "areaboard";
+constexpr char  kPlatePart[] = "\x8E\x9E\x8A\xD4\x94\xC2";
+} // namespace
+
+Box NamePlate(const char *name) {
+    CMenuPosDataForm   *form = MenuPosData != nullptr ? MenuPosData->GetFormInfo(kPlateForm) : nullptr;
+    MENUFORMPARTS_TYPE *part = form != nullptr ? form->GetPartInfo(const_cast<char *>(kPlatePart)) : nullptr;
+    MENU_BASETEXINFO   *info = part != nullptr ? MenuPosData->GetTexGetInfo(part->tex_info_no) : nullptr;
+    mgCDrawPrim        *prim = GetMenuPrim();
+    if (part == nullptr || part->tex == nullptr || info == nullptr || prim == nullptr) {
+        return {};
+    }
+    mgTexManager.ReloadTexture(part->tex->block, static_cast<sceVif1Packet *>(nullptr));
+    const mgRect<int> &whole = info->rect;
+    const int          left = kPlateWide / 2, right = kPlateWide - left;
+    SetSpriteEnv(prim, MENU_SPRITE_ENV_TEXTURE);
+    prim->Begin(MG_PRIM_SPRITE);
+    prim->Texture(part->tex);
+    prim->Color(0x80, 0x80, 0x80, 0x80);
+    PrimQuad(prim, mgRect<int>(kPlateX, kPlateY, left, whole.bottom), mgRect<int>(whole.left, whole.top, left, whole.bottom));
+    PrimQuad(prim, mgRect<int>(kPlateX + left, kPlateY, right, whole.bottom),
+             mgRect<int>(whole.left + whole.right - right, whole.top, right, whole.bottom));
+    prim->End();
+    const TextSize size = TextWidth(name, TextSize::Message) <= kPlateRoom ? TextSize::Message : TextWidth(name, TextSize::Words) <= kPlateRoom ? TextSize::Words : TextSize::Name;
+    Text(static_cast<float>(kPlateX) + (static_cast<float>(kPlateWide) - TextWidth(name, size)) / 2.0f, static_cast<float>(kPlateY + kPlateWordsY), name, kWhite, size);
+    // the font's own pictures of the two buttons, larger than a line of text has them
+    char sheet[] = "gaiji";
+    SetSpriteEnv(prim, MENU_SPRITE_ENV_TEXTURE);
+    prim->Begin(MG_PRIM_SPRITE);
+    MySetTex(sheet, prim);
+    prim->Color(0x80, 0x80, 0x80, 0x80);
+    for (const auto &[button, x] : {std::pair{kButtonLeft, kButtonLeftX}, std::pair{kButtonRight, kButtonRightX}}) {
+        const GAIJI_DATA &cell = GaijiDataTbl[button];
+        PrimQuad(prim, mgRect<int>(x - kButtonWide / 2, kButtonY - kButtonHigh / 2, kButtonWide, kButtonHigh), mgRect<int>(cell.u, cell.v, cell.w, cell.h));
+    }
+    prim->End();
+    return {static_cast<float>(kPlateX), static_cast<float>(kPlateY), static_cast<float>(kPlateWide), static_cast<float>(whole.bottom)};
+}
+
+const char *PlaceTitle(int map_no) {
+    const char *title = map_no >= 0 ? GetMapTitle(map_no) : nullptr;
+    return title != nullptr ? title : "";
+}
+
+// The icon sheets' file and the texture block the game enters it in for its own fill (LoadDungeonMain; the scenes' cast,
+// event_func.cpp), free on a floor between its start and a scene: entered and deleted within the one call, as the game does.
+constexpr char kIconSheets[] = "textures/img/allitem.json";
+constexpr int  kIconSheetsBlock = 0x50;
+
+// LOCAL, lifetime: process (the images are the game's main textures; their pointer is part of the record). The hero the two
+// images were last filled for, by the game or the view: told at every fill (CoopSeamActiveIconsCopied).
+struct HeldIcons {
+    const mgCTexture *image = nullptr; // TEX_DummyIcon1 as it was at the last fill
+    int               chr = -1;
+};
+HeldIcons g_held_icons;
+
+bool StatusIconsCopied(mgCTexture *const *textures, int chr_no) {
+    if (textures == nullptr || textures[0] == nullptr || textures[0] != TEX_DummyIcon1) {
+        return false;
+    }
+    g_held_icons = {.image = textures[0], .chr = chr_no};
+    return true;
+}
+
+int StatusIconsHero() {
+    return TEX_DummyIcon1 != nullptr && g_held_icons.image == TEX_DummyIcon1 ? g_held_icons.chr : -1;
+}
+
+void StatusIcons(int chr_no) {
+    // Read into the read's own storage, never the game's read buffer (a quick change's background reads may be using it).
+    const dc2::io::FileRead read = dc2::io::ReadFile(kIconSheets);
+    if (!read || TEX_DummyIcon1 == nullptr || TEX_DummyIcon2 == nullptr) {
+        return;
+    }
+    // In none of the world's slots (DCO2-NEW-coop-s8-icon-slots): this copy alone fills, for its own view, and the sheets entered and
+    // deleted in the world's next two slots left them free in the other order than on the other copies.
+    const bool own = !SwitchOn(TestSwitch::kIconSheetsWorld);
+    if (own) {
+        BeginOwnTextures();
+    }
+    mgTexManager.EnterIMGFile(read.Bytes().data(), kIconSheetsBlock, nullptr, nullptr);
+    CopyActiveItemAndWeapon(chr_no, -1); // the menu's own fill of icon_dmy1 and 2 from the sheets
+    mgTexManager.DeleteBlock(kIconSheetsBlock);
+    if (own) {
+        EndOwnTextures();
+    }
+}
+
+namespace {
+
+// CONST. The title atlas's plate: a 210 by 54 cell, the plate a texel inside it; the blank is the Extras cell (the port's
+// DrawTitleLettering cuts it there), and the shadow the game draws 4 to the right and down at a third of the alpha.
+constexpr int   kPlateW = 210, kPlateH = 54, kShadowOffset = 4, kDimGrey = 0x48, kLitGrey = 0x80;
+// CONST. The port's lettering of the title plates (title_lettering.cpp kButton, kEm, kBaseline, kWidest; copies.tsv): its
+// style, its em, its baseline in the cell and the widest a label is let be before it is narrowed.
+constexpr dc2::text::LetteringStyle kButton = {
+    .typeface = dc2::font::Typeface::Title, .rim = 0.5f, .shadow_x = 1.5f, .shadow_y = 0.75f, .shadow_floor = 0.65f, .fill = 217.0f, .dark = {13.0f, 13.0f, 13.0f}
+};
+constexpr float kEm = 1971.0f / 64.0f, kBaseline = 33.688f + 0.444f, kWidest = 166.0f;
+
+const dc2::text::TitleLabel &GameLabel(TitleGameRow row) {
+    // The port's table of the title atlas's cells, in its order: New Game, Continue, Install, Options, Extras, ...
+    static_assert(static_cast<int>(TitleGameRow::kOptions) == 3);
+    constexpr int kIndex[] = {0, 1, 4, 3};
+    return dc2::text::TitleMenuLabels()[static_cast<std::size_t>(kIndex[static_cast<int>(row)])];
+}
+
+void PlateColour(mgCDrawPrim &prim, bool dim, float alpha) {
+    const int grey = dim ? kDimGrey : kLitGrey;
+    prim.Color(grey, grey, grey, static_cast<int>(alpha));
+}
+
+void PlateShadow(mgCDrawPrim &prim, float x, float y, mgRect<int> cell, float alpha) {
+    prim.Color(0, 0, 0, static_cast<int>(alpha / 3.0f));
+    PrimQuad(&prim, x + kShadowOffset, y + kShadowOffset, cell);
+}
+
+mgRect<int> CellOf(const dc2::text::TitleLabel &label) {
+    return mgRect<int>(label.x, label.y, kPlateW, kPlateH);
+}
+
+} // namespace
+
+namespace {
+// LOCAL, lifetime: tick (set only inside one call of the plates seam). TitleModeDraw's open sprite batch, while view's rows draw into it.
+mgCDrawPrim *g_title_batch = nullptr;
+} // namespace
+
+Box TitleGamePlate(float x, float y, TitleGameRow row, bool dim, float alpha) {
+    mgCDrawPrim *prim = g_title_batch;
+    if (prim == nullptr) {
+        return {};
+    }
+    const mgRect<int> cell = CellOf(GameLabel(row));
+    PlateShadow(*prim, x, y, cell, alpha);
+    PlateColour(*prim, dim, alpha);
+    PrimQuad(prim, x, y, cell);
+    return {x, y, static_cast<float>(kPlateW), static_cast<float>(kPlateH)};
+}
+
+Box TitleWordsPlate(float x, float y, const char *words, bool dim, float alpha) {
+    mgCDrawPrim *prim = g_title_batch;
+    if (prim == nullptr || words == nullptr || *words == 0) {
+        return {};
+    }
+    const dc2::text::TitleLabel &blank = GameLabel(TitleGameRow::kExtras);
+    const int                    blank_y = blank.y + blank.plate_dy - 1;
+    PlateShadow(*prim, x, y, CellOf(blank), alpha);
+    PlateColour(*prim, dim, alpha);
+    for (const dc2::text::TitlePlatePiece &piece : dc2::text::TitlePlatePieces(blank.x, blank_y, kPlateW, kPlateH)) {
+        PrimQuad(prim, mgRect<float>(x + piece.dst_x, y + piece.dst_y, piece.dst_w, piece.dst_h),
+                 mgRect<int>(static_cast<int>(piece.src_x), static_cast<int>(piece.src_y), static_cast<int>(piece.src_w),
+                             static_cast<int>(piece.src_h)));
+    }
+    const float advance = dc2::text::LetteringAdvance(dc2::font::Typeface::Title, words);
+    const float em_x = advance * kEm > kWidest ? kWidest / advance : kEm;
+    dc2::text::DrawLettering(*prim, kButton, words, x + kPlateW / 2.0f - 0.5f, y + 1.0f + kBaseline, em_x, kEm, 1.0f, 1.0f,
+                             dc2::text::LetteringAlign::InkCentre);
+    return {x, y, static_cast<float>(kPlateW), static_cast<float>(kPlateH)};
+}
+
+namespace {
+// CONST. CMenuCostumeSel::Draw's parts on its tile texture: the title, a tab (below), a line's bar, its two arrows; the
+// shadow and the greys it draws them in; the title's place.
+constexpr int kCostumeTitleU = 0, kCostumeTitleV = 0xEA, kCostumeTitleW = 0xC8, kCostumeTitleH = 0x16;
+// The lobby's title, "Select Character": the title's own first word (its texels up to the clear ones before "Costume"), then the
+// game's own "Character", the Character page's title (menu0.cfg's part mi_chr_ic, on the atlas "mnmain" the screen loads for its
+// pointer). Both words are painted in one lettering at one size (a capital 14 texels high in each), so neither is scaled: the
+// second's cell lies where its C stands on the C of "Costume" and its letters on the same line, 1.5 texels higher.
+constexpr int   kSelectW = 72, kWordGap = 6;
+constexpr int   kCharacterU = 32, kCharacterV = 184, kCharacterW = 112, kCharacterH = 24;
+constexpr float kCharacterX = 77.0f, kCharacterY = -1.5f;
+// A tab's plate is the screen's OK button's (its place 0, 0xD0): the same wood as the tabs' ("Hat" at 0, 0xB6), texel for texel in
+// English, but its word stands clear of both ends in every language, where "Chapeau" and "Gorro" reach the first tab's end. Its
+// left end, the two texels after it (stretched between the ends), its right end.
+constexpr int kTabU = 0, kTabV = 0xD0, kTabW = 0x58, kTabH = 0x1A, kTabEdge = 6, kTabMiddle = 2;
+constexpr int kHatTabV = 0xB6, kHatTabW = 0x38; // (the first tab: the twin lobby-tabs-lettered)
+constexpr int kBarU = 0, kBarV = 0, kBarW = 0xB0, kBarH = 0x20, kBarEdge = 8;
+constexpr int kArrowW = 0x10, kArrowH = 0x16, kArrowV = 0x20, kLeftU = 0, kRightU = 0x10;
+constexpr float kArrowLeftX = 55.0f, kArrowRightX = kBarW + 0x49, kCostumeShadow = 4.0f, kCostumeTitleX = 24.0f, kCostumeTitleY = 24.0f;
+constexpr int kOwnGrey = 0x80, kSelectedGrey = 0xA4, kShadowAlpha = 0x30;
+constexpr int kLetterGrey = 150; // the lettering's light grey is above it in every colour (217), the wood's lightest edge (97) below
+
+// LOCAL, lifetime: tick (set only inside one call of the costume draw seam). The screen, its batch and its model's load step.
+struct CostumeHeld {
+    CMenuCostumeSel *screen = nullptr;
+    mgCDrawPrim     *prim = nullptr;
+    int              load_phase = 0;
+};
+CostumeHeld g_costume;
+// LOCAL, lifetime: process. The Select Costume screen as its last draw found it (CostumeLast).
+CostumeState g_costume_last;
+
+int GreyOf(Lit lit) {
+    return lit == Lit::kSelected ? kSelectedGrey : lit == Lit::kDim ? kDimGrey : kOwnGrey;
+}
+
+// The screen's sprite batch on its tile texture, for one part: its shadow, then the part in its grey.
+template <typename Draw> bool CostumeSprites(Lit lit, Draw draw) {
+    if (g_costume.screen == nullptr || g_costume.screen->tile_tex == nullptr) {
+        return false;
+    }
+    mgCDrawPrim *prim = g_costume.prim;
+    mgTexManager.ReloadTexture(g_costume.screen->tile_tex->block, static_cast<sceVif1Packet *>(nullptr));
+    SetSpriteEnv(prim, MENU_SPRITE_ENV_TEXTURE);
+    prim->Begin(MG_PRIM_SPRITE);
+    prim->Texture(g_costume.screen->tile_tex);
+    prim->Color(0, 0, 0, kShadowAlpha);
+    draw(*prim, kCostumeShadow);
+    const int grey = GreyOf(lit);
+    prim->Color(grey, grey, grey, 0x80);
+    draw(*prim, 0.0f);
+    prim->End();
+    return true;
+}
+
+// A part stretched to w by its middle: its two ends of `edge` texels as they are, the middle drawn over the rest.
+void Stretched(mgCDrawPrim &prim, float x, float y, float w, float h, int u, int v, int tw, int th, int edge) {
+    const float end = std::min(static_cast<float>(edge), w / 2.0f);
+    PrimQuad(&prim, mgRect<float>(x, y, end, h), mgRect<int>(u, v, edge, th));
+    PrimQuad(&prim, mgRect<float>(x + end, y, w - 2.0f * end, h), mgRect<int>(u + edge, v, tw - 2 * edge, th));
+    PrimQuad(&prim, mgRect<float>(x + w - end, y, end, h), mgRect<int>(u + tw - edge, v, edge, th));
+}
+} // namespace
+
+namespace {
+// The texels painted in a cell of a texture, each edge counted from the cell's (w 0: none, or no such cell to read).
+mgRect<int> Painted(const mgCTexture *texture, int u, int v, int w, int h) {
+    if (texture == nullptr || texture->image[0] == nullptr || texture->bpp != 32 || texture->width < u + w || texture->height < v + h) {
+        return {0, 0, 0, 0};
+    }
+    const auto *texels = reinterpret_cast<const unsigned char *>(texture->image[0]);
+    int         left = w, top = h, right = 0, bottom = 0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            if (texels[(static_cast<std::size_t>(v + y) * static_cast<std::size_t>(texture->width) + static_cast<std::size_t>(u + x)) * 4 + 3] != 0) {
+                left = std::min(left, x), top = std::min(top, y), right = std::max(right, x + 1), bottom = std::max(bottom, y + 1);
+            }
+        }
+    }
+    return right == 0 ? mgRect<int>(0, 0, 0, 0) : mgRect<int>(left, top, right - left, bottom - top);
+}
+
+// Whether the two words are where the English sheets have them (PAL's and USA's): "Select" up to the gap, the gap clear, a word
+// from the gap's end on, and "Character" its own width and height in its cell. Another language's sheets, or a changed one, are not.
+bool SelectCharacterThere() {
+    const mgCTexture *tiles = g_costume.screen->tile_tex, *atlas = g_costume.screen->cursor_tex;
+    const mgRect<int> select = Painted(tiles, kCostumeTitleU, kCostumeTitleV, kSelectW + kWordGap, kCostumeTitleH);
+    const mgRect<int> next = Painted(tiles, kCostumeTitleU + kSelectW, kCostumeTitleV, kCostumeTitleW - kSelectW, kCostumeTitleH);
+    const mgRect<int> character = Painted(atlas, kCharacterU, kCharacterV, kCharacterW, kCharacterH);
+    return select.left + select.right == kSelectW && next.right > 0 && next.left == kWordGap && character.left == 1 && character.top == 3 &&
+           character.right == kCharacterW - 2 && character.bottom == 18;
+}
+
+// LOCAL, lifetime: process. Whether this copy said that the title stays the game's.
+bool g_title_stays_said = false;
+} // namespace
+
+LobbyTitleShown LobbyTitle() {
+    if (g_costume.screen == nullptr || g_costume.screen->tile_tex == nullptr) {
+        return {};
+    }
+    const bool there = SelectCharacterThere();
+    if (!there && !g_title_stays_said) {
+        g_title_stays_said = true;
+        coop::LogLine("view: the lobby's title stays the game's own: its sheets do not hold \"Select\" and \"Character\" where the English ones do\n");
+    }
+    if (!there || SwitchOn(TestSwitch::kLobbyTitleCostume)) {
+        return {CostumeTitle(), "Select Costume"};
+    }
+    mgCDrawPrim *prim = g_costume.prim;
+    const auto   word = [&](mgCTexture *texture, float x, float y, mgRect<int> cell) {
+        mgTexManager.ReloadTexture(texture->block, static_cast<sceVif1Packet *>(nullptr));
+        PrimQuad(prim, texture, x, y, cell, kOwnGrey, kOwnGrey, kOwnGrey, kOwnGrey);
+    };
+    word(g_costume.screen->tile_tex, kCostumeTitleX, kCostumeTitleY, mgRect<int>(kCostumeTitleU, kCostumeTitleV, kSelectW, kCostumeTitleH));
+    word(g_costume.screen->cursor_tex, kCostumeTitleX + kCharacterX, kCostumeTitleY + kCharacterY,
+         mgRect<int>(kCharacterU, kCharacterV, kCharacterW, kCharacterH));
+    return {{kCostumeTitleX, kCostumeTitleY + kCharacterY, kCharacterX + kCharacterW, static_cast<float>(kCharacterH)}, "Select Character"};
+}
+
+Box CostumeTitle() {
+    CostumeSprites(Lit::kOwn, [](mgCDrawPrim &prim, float off) {
+        if (off == 0.0f) {
+            PrimQuad(&prim, kCostumeTitleX, kCostumeTitleY, mgRect<int>(kCostumeTitleU, kCostumeTitleV, kCostumeTitleW, kCostumeTitleH));
+        }
+    });
+    return {kCostumeTitleX, kCostumeTitleY, static_cast<float>(kCostumeTitleW), static_cast<float>(kCostumeTitleH)};
+}
+
+namespace {
+struct TabCells {
+    mgRect<int> left, middle, right;
+};
+TabCells TabPlate() {
+    const bool hat = SwitchOn(TestSwitch::kLobbyTabsLettered);
+    const int  v = hat ? kHatTabV : kTabV, w = hat ? kHatTabW : kTabW;
+    return {{kTabU, v, kTabEdge, kTabH}, {kTabU + kTabEdge, v, kTabMiddle, kTabH}, {kTabU + w - kTabEdge, v, kTabEdge, kTabH}};
+}
+} // namespace
+
+Box CostumeTab(float x, float y, float w, Lit lit) {
+    const TabCells plate = TabPlate();
+    const bool     drawn = CostumeSprites(lit, [&](mgCDrawPrim &prim, float off) {
+        PrimQuad(&prim, mgRect<float>(x + off, y + off, kTabEdge, kTabH), plate.left);
+        PrimQuad(&prim, mgRect<float>(x + off + kTabEdge, y + off, w - 2 * kTabEdge, kTabH), plate.middle);
+        PrimQuad(&prim, mgRect<float>(x + off + w - kTabEdge, y + off, kTabEdge, kTabH), plate.right);
+    });
+    return drawn ? Box{x, y, w, static_cast<float>(kTabH)} : Box{};
+}
+
+int CostumeTabLettering() {
+    const mgCTexture *tiles = g_costume.screen != nullptr ? g_costume.screen->tile_tex : nullptr;
+    if (tiles == nullptr || tiles->image[0] == nullptr || tiles->bpp != 32 || tiles->width < kTabU + kTabW || tiles->height < kTabV + kTabH) {
+        return -1;
+    }
+    const auto    *texels = reinterpret_cast<const unsigned char *>(tiles->image[0]);
+    const TabCells plate = TabPlate();
+    int            pale = 0;
+    for (const mgRect<int> &cell : {plate.left, plate.middle, plate.right}) {
+        for (int y = cell.top; y < cell.top + cell.bottom; ++y) {
+            for (int x = cell.left; x < cell.left + cell.right; ++x) {
+                const unsigned char *texel = texels + (static_cast<std::size_t>(y) * static_cast<std::size_t>(tiles->width) + static_cast<std::size_t>(x)) * 4;
+                pale += texel[3] != 0 && std::min({texel[0], texel[1], texel[2]}) > kLetterGrey ? 1 : 0;
+            }
+        }
+    }
+    return pale;
+}
+
+Box CostumeBar(float x, float y, float w, float h, Lit lit) {
+    const bool drawn = CostumeSprites(lit, [&](mgCDrawPrim &prim, float off) { Stretched(prim, x + off, y + off, w, h, kBarU, kBarV, kBarW, kBarH, kBarEdge); });
+    return drawn ? Box{x, y, w, h} : Box{};
+}
+
+Box CostumeArrows(float line_y, float wave, Lit lit) {
+    const float left = kArrowLeftX - wave, right = kArrowRightX + wave, y = line_y + 3.0f;
+    const bool  drawn = CostumeSprites(lit, [&](mgCDrawPrim &prim, float off) {
+        PrimQuad(&prim, left + off, y + off, mgRect<int>(kLeftU, kArrowV, kArrowW, kArrowH));
+        PrimQuad(&prim, right + off, y + off, mgRect<int>(kRightU, kArrowV, kArrowW, kArrowH));
+    });
+    return drawn ? Box{left, y, right + kArrowW - left, static_cast<float>(kArrowH)} : Box{};
+}
+
+CostumeState CostumeLast() {
+    return g_costume_last;
+}
+
+CostumeState CostumeNow() {
+    if (g_costume.screen == nullptr) {
+        return {};
+    }
+    return {g_costume.screen->mode, g_costume.load_phase, g_costume.screen->load_wait, g_costume.screen->chara};
+}
+
+Box CostumeModel() {
+    // as the screen draws its model: once its load is done (MenuCosutumeLoadPhase 4), its texture block reloaded first
+    if (g_costume.screen == nullptr || g_costume.load_phase != 4 || MenuActionChara[0] == nullptr) {
+        return {};
+    }
+    mgTexManager.ReloadTexture(g_costume.screen->tex_block[3], static_cast<sceVif1Packet *>(nullptr));
+    MenuActionChara[0]->DrawDirect();
+    return {g_costume.screen->chara_pos[0], g_costume.screen->chara_pos[1], 0.0f, 0.0f};
+}
+
+namespace {
+// CONST. The menu rows' lettering style (menu_label.cpp kStyles[0]; copies.tsv): lit grey on a dark violet rim, the rimmed
+// letters again right and down as their shadow.
+constexpr dc2::text::LetteringStyle kMenuWords = {
+    .typeface = dc2::font::Typeface::Menu,  .rim = 1.3f, .shadow_x = 1.55f, .shadow_y = 1.5f, .shadow_floor = 0.75f, .fill = 217.0f, .dark = {29.0f, 24.0f, 34.0f}};
+} // namespace
+
+Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, int alpha) {
+    if (words == nullptr || *words == 0 || alpha <= 0) {
+        return {};
+    }
+    const dc2::text::MenuLabelGeometry geometry = dc2::text::MenuLabelGeometryOf(dc2::text::MenuLettering::Words);
+    dc2::text::LetteringStyle          style = kMenuWords;
+    if (dim) {
+        style.fill = style.fill * kDimGrey / kLitGrey;
+    }
+    mgCDrawPrim prim;
+    SetSpriteEnv(&prim, MENU_SPRITE_ENV_TEXTURE);
+    prim.Begin(MG_PRIM_SPRITE);
+    prim.Color(kLitGrey, kLitGrey, kLitGrey, std::min(alpha, kLitGrey));
+    const bool drawn = dc2::text::DrawLettering(prim, style, words, pen_x, base_y, geometry.em, geometry.em, 1.0f, 1.0f);
+    prim.End();
+    if (!drawn) {
+        return {};
+    }
+    const float w = dc2::text::LetteringAdvance(dc2::font::Typeface::Menu, words) * geometry.em;
+    return {pen_x, base_y - geometry.baseline, w, geometry.em};
+}
+
+Box CostumeCursor(float x, float y) {
+    CMenuCostumeSel *screen = g_costume.screen;
+    if (screen == nullptr || screen->cursor_tex == nullptr) {
+        return {};
+    }
+    CalcMenu1(x, &screen->cursor_x, 4.0f, 0.0f, 0);
+    CalcMenu1(y, &screen->cursor_y, 4.0f, 0.0f, 0);
+    float pos[2] = {screen->cursor_x + 6.0f * cosf(screen->cursor_wave), screen->cursor_y + 4.0f * sinf(screen->cursor_wave_y)};
+    MenuCursorDraw(screen->cursor_tex, pos, 0.0f, 0, 0x80, 1.0f);
+    screen->cursor_wave += 0.05235988f;
+    screen->cursor_wave_y += 0.10471976f;
+    if (!(screen->cursor_wave < PI)) {
+        screen->cursor_wave -= TWO_PI;
+    }
+    if (!(screen->cursor_wave_y < PI)) {
+        screen->cursor_wave_y -= TWO_PI;
+    }
+    return {pos[0], pos[1], 0.0f, 0.0f};
+}
+
+} // namespace coop::ui
+
+void CoopSeamTitleMenuPlates(mgCDrawPrim *prim, int x, int *row_num, int select, float menu_alpha, int omake_enabled, float *cursor_goal_y) {
+    if (prim == nullptr || row_num == nullptr) {
+        return;
+    }
+    coop::ui::g_title_batch = prim;
+    coop::TitleRowsPlates(x, row_num, select, menu_alpha, omake_enabled, cursor_goal_y);
+    coop::ui::g_title_batch = nullptr;
+}
+
+int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_phase) {
+    if (screen != nullptr) {
+        coop::ui::g_costume_last = {screen->mode, load_phase, screen->load_wait, screen->chara};
+    }
+    if (screen == nullptr || prim == nullptr || !coop::LobbyScreenOpen()) {
+        return 0;
+    }
+    coop::ui::g_costume = {screen, prim, load_phase};
+    coop::LobbyScreenDraw();
+    coop::ui::g_costume = {};
+    return 1;
+}
+
+// A copy behind its group (PacedBehind: a join's replay, a load's, a held copy's) takes its frames undrawn, as DC1's does (its
+// NetplayCatchingUp at its presentation; DCO-299): the game's draw code runs and records its list as ever, and nothing
+// renders or shows it, so the replay is as fast as the game's own code and the window keeps what it had. No step reads a frame's
+// picture but a photo's shot (photo.cpp DrawTakePhoto), whose frames come with `read`. What a list carries beside its picture
+// must not go with it: its texture and mesh updates (DC1), and here the pictures it makes to keep (an item's 3D icon,
+// item_icon3d.cpp Render; the ground an eye's animation is drawn on, mglib.cpp RegisteredFrameTarget; a fade's old screen,
+// effectlist.cpp CaptureScreen), which no later frame makes again. So a list is let go only once the next one makes all it made;
+// else it is rendered after all, a frame late, and still not shown.
+namespace coop::ui {
+namespace {
+
+// What a list makes to keep: the picture, and the part of it one go draws (one stay on it as the target, or copies to it one
+// after another): the hull of what it draws there, in the picture's own texels.
+struct Kept {
+    gfx::TextureHandle to = gfx::kNullTexture;
+    float              x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
+    bool               Holds(const Kept &part) const { return to == part.to && x0 <= part.x0 && y0 <= part.y0 && x1 >= part.x1 && y1 >= part.y1; }
+};
+
+// LOCAL, lifetime: link. The newest frame taken undrawn, until the next one says whether it can go.
+struct Undrawn {
+    gfx::DisplayListRef list;
+    std::vector<Kept>   kept;
+};
+Undrawn g_undrawn;
+
+std::vector<Kept> KeptBy(const gfx::DisplayList &list) {
+    std::vector<Kept>  kept;
+    gfx::TextureHandle target = gfx::kMainTarget;
+    bool               going = false; // the go kept.back() stands for is still on
+    const auto         makes = [&](gfx::TextureHandle to, float x0, float y0, float x1, float y1) {
+        // (a target on the scene's own depth, the outline's and the lens flare's, is a scratch of its frame: none is kept)
+        const auto info = gfx::GetTextureInfo(to);
+        if (to == gfx::kMainTarget || !info || info->shares_main_depth) {
+            return;
+        }
+        const Kept part{to, std::max(x0, 0.0f), std::max(y0, 0.0f), std::min(x1, static_cast<float>(info->width)), std::min(y1, static_cast<float>(info->height))};
+        if (going && kept.back().to == to) {
+            Kept &all = kept.back();
+            all = {to, std::min(all.x0, part.x0), std::min(all.y0, part.y0), std::max(all.x1, part.x1), std::max(all.y1, part.y1)};
+        } else {
+            kept.push_back(part);
+        }
+        going = true;
+    };
+    constexpr float kAll = 1.0e9f;
+    for (const gfx::detail::Entry &entry : list.entries) {
+        if (const auto *to = std::get_if<gfx::detail::TargetEntry>(&entry)) {
+            target = to->target;
+            going = false;
+        } else if (const auto *copy = std::get_if<gfx::detail::CopyEntry>(&entry)) {
+            const gfx::Rect &at = copy->dst_rect;
+            makes(copy->dst, static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.x + at.w), static_cast<float>(at.y + at.h));
+        } else if (target == gfx::kMainTarget) {
+            continue;
+        } else if (const auto *clear = std::get_if<gfx::detail::ClearEntry>(&entry); clear != nullptr && clear->color) {
+            const gfx::LogicalRect at = clear->has_rect ? clear->rect : gfx::LogicalRect{.x = 0.0f, .y = 0.0f, .w = kAll, .h = kAll};
+            makes(target, at.x, at.y, at.x + at.w, at.y + at.h);
+        } else if (const auto *draw = std::get_if<gfx::detail::Draw2DEntry>(&entry); draw != nullptr && !draw->vertices.empty()) {
+            const auto [left, right] = std::ranges::minmax(draw->vertices, {}, &gfx::Vertex2D::x);
+            const auto [top, bottom] = std::ranges::minmax(draw->vertices, {}, &gfx::Vertex2D::y);
+            makes(target, left.x, top.y, right.x, bottom.y);
+        } else if (std::holds_alternative<gfx::detail::MeshEntry>(entry)) {
+            makes(target, 0.0f, 0.0f, kAll, kAll);
+        }
+    }
+    return kept;
+}
+
+// Whether every picture a list made is made again, all of its part, by the next.
+bool MadeAgain(const std::vector<Kept> &before, const std::vector<Kept> &now) {
+    return std::ranges::all_of(before, [&](const Kept &made) { return std::ranges::any_of(now, [&](const Kept &part) { return part.Holds(made); }); });
+}
+
+void Render(const gfx::DisplayList &list) {
+    dc2::presentation::BeforeCanonical();
+    gfx::RenderList(list, 1.0f, gfx::RenderOptions{.canonical = true});
+}
+
+void ApplyUpdates(const gfx::DisplayList &list) {
+    for (const gfx::detail::Entry &entry : list.entries) {
+        if (const auto *texture = std::get_if<gfx::detail::UpdateTextureEntry>(&entry)) {
+            gfx::UpdateTextureNow(texture->texture, texture->mip, texture->x, texture->y, texture->w, texture->h, texture->pixels.data());
+        } else if (const auto *mesh = std::get_if<gfx::detail::UpdateMeshEntry>(&entry)) {
+            gfx::UpdateMeshVertices(mesh->mesh, mesh->first, mesh->vertices);
+        }
+    }
+}
+
+// The frame before, its turn come: rendered when it made a picture this one does not, else its updates alone.
+void EndUndrawn(const std::vector<Kept> &now) {
+    if (!g_undrawn.list) {
+        return;
+    }
+    if (MadeAgain(g_undrawn.kept, now)) {
+        ApplyUpdates(*g_undrawn.list);
+    } else {
+        Render(*g_undrawn.list);
+        coop::PaceFrame(true);
+    }
+    g_undrawn = {};
+}
+
+} // namespace
+} // namespace coop::ui
+
+void CoopSeamFrameList(std::shared_ptr<const gfx::DisplayList> *list, int read) {
+    using namespace coop::ui;
+    if (list == nullptr || !*list) {
+        return;
+    }
+    const bool behind = coop::PacedBehind() && !coop::SwitchOn(coop::TestSwitch::kShowCatchup);
+    if (behind || g_undrawn.list) {
+        std::vector<Kept> kept = KeptBy(**list);
+        EndUndrawn(kept);
+        if (behind && read == 0) {
+            g_undrawn = {std::move(*list), std::move(kept)};
+            list->reset();
+            return;
+        }
+    }
+    coop::PaceFrame(true); // (the game renders it and shows it)
+}

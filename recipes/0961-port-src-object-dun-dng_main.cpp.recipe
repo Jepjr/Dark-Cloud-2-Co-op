@@ -1,0 +1,278 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from 9a1ea8236bc64490db0010c7f1d27fc86c24b31f
+to 7c8adffe3db2dab54631faef95f7da2e36747867
+@@ -1093,0 +1094,59
++static void DngMenuClose() {
+~1173 703a97eedd70d4cd|    |
+~1174 a5c40a79d9c1e55f|    |
+~1189 b59f0e125c7b8310|    |
+=2779 906e5244d86218f2
+~1175 28fb866f853a7e1d|    |
+=518 2e18acea602fead8
++
+~1194 7193d44e8eabe5e2|    |
+~841 e06c6890db0dbedf|        |
++    }
++
+~1198 30cd8eb156ad77cf|    |
+~1199 391ad521c385cdb8|        |
++    }
++
+~1202 1866dff89192aebd|    |
+~1199 391ad521c385cdb8|        |
++    }
++
+~1206 f53a8bcdc780a394|    |
+~1207 b0fd6c6d7dfac1ba|        |
+~1208 e700272c21ea93ae|        |
+~1209 f1b8bf4f1be3fe57|        |
+~1210 dbd38fd9697e063b|        |
+~1211 8d9227b87967e092|        |
+=1264 ad07d7634b405cc6
++    }
++
+~1215 e6e6fcb07bf0525e|    |
+~1216 ef94b7016762f51e|        |
++    }
++
+~1219 9b7de9403b6f7e92|    |
+~1220 436c77fa3a63c4bd|        |
++
+~1222 8d4e1702202015d6|        |
+~1223 b29ac8294960050a|        |
+~1224 4d43ac316bf2fd67|        |
+~1225 8d2854870f4023ec|        |
+~1226 d6ca689a103ad423|        |
+~1227 0f09cff7a43aef45|        |
+~1228 c7571a44d9d7cbf0|        |
+~1229 4470aa8e79e3844b|        |
++
+~1231 785f2dacf08ebf07|        |
+~1232 7c8b4e19e10662f4|            |
++        } else {
+~1234 843ab51f1424a4b4|            |
++        }
++
+~1237 41fc27567da4f2a6|        |
+~1238 981f799fb3c4e58f|            |
++        }
++    }
++
+~971 f47c85df2a4f5340|    |
++}
++
+@@ -1123,0 +1183,1
++            if (CoopSeamDngMenuEnded(DngMenuClose)) break;
+@@ -1151,0 +1212,1
++            CoopSeamDngMenuOpen();
+@@ -1180,0 +1242,1
++            if (CoopSeamDngMenuGone()) break;
+@@ -1187,56 +1249,1
+- 703a97eedd70d4cd
+- a5c40a79d9c1e55f
+- b59f0e125c7b8310
+- 09f5b08e43cab355
+- 28fb866f853a7e1d
+- f089ef26b3779760
+- e3b0c44298fc1c14
+- 7193d44e8eabe5e2
+- bc238386dbc13c55
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 30cd8eb156ad77cf
+- 391ad521c385cdb8
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 1866dff89192aebd
+- 391ad521c385cdb8
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- f53a8bcdc780a394
+- b0fd6c6d7dfac1ba
+- e700272c21ea93ae
+- f1b8bf4f1be3fe57
+- dbd38fd9697e063b
+- 8d9227b87967e092
+- 6d225e9d07dd0c4c
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- e6e6fcb07bf0525e
+- ef94b7016762f51e
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 9b7de9403b6f7e92
+- 436c77fa3a63c4bd
+- e3b0c44298fc1c14
+- 8d4e1702202015d6
+- b29ac8294960050a
+- 4d43ac316bf2fd67
+- 8d2854870f4023ec
+- d6ca689a103ad423
+- 0f09cff7a43aef45
+- c7571a44d9d7cbf0
+- 4470aa8e79e3844b
+- e3b0c44298fc1c14
+- 785f2dacf08ebf07
+- 7c8b4e19e10662f4
+- 1f219309856310f1
+- 843ab51f1424a4b4
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 41fc27567da4f2a6
+- 981f799fb3c4e58f
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 54f712fbb829bb71
++                CoopSeamDngMenuClose(DngMenuClose);
+@@ -1252,0 +1260,1
++    CoopSeamFramePad();
+@@ -3262,0 +3271,76
++static void DngPlayerMapKey() {
+=3329 efb5037a7d71c9df
+=3330 23229f8d0928d19a
++
+=3332 b0ee7498708fd635
++            config->map++;
++
+=3335 3f13857dd1b21368
+=3336 e52f80a056197de5
++            }
++        }
++    }
++}
++
++static int DngPlayerMenuRequest() {
++    CoopSeamHeldValue(&DngStatus.mode, static_cast<int>(sizeof(DngStatus.mode)), "DngStatus.mode");
++    CoopSeamViewStatic(&MenuArg, static_cast<int>(sizeof(MenuArg)), "MenuArg");
++    CoopSeamViewStatic(&WarningGage2, static_cast<int>(sizeof(WarningGage2)), "WarningGage2");
++    CoopSeamViewStatic(&LockOnModel.pos[3], static_cast<int>(sizeof(LockOnModel.pos[3])), "LockOnModel.pos[3]");
+=3341 8974e1a10fbde73b
+=3342 b69437d603fde3fa
++
+=3344 6261a0f6cbdfc193
++        dead = true;
++    }
++
++    int unit = -1;
++
+=3416 d622fd436b8d320c
+=3417 7915a90a270b9611
++    }
++
+=3420 5ecfa4cc8a5a8f40
+=3421 b50429bf17594744
++    }
++
+=3424 b4b24d28c4fe67ad
+=3425 943ef40eabbda46c
++
+=3427 fc1832762a427927
+=3352 916a877f24d66587
+=3429 60a33162fe599186
+=3430 50052e1585b65132
+=3354 a6f900ab6ba019a6
+=3355 4d5adcaae943fbe8
+=3356 34c338a5c754b99e
+=3434 f38b0187badc4002
+=3357 a9dd2e61f1eb14a1
+=3358 70ae84429e15a21a
+=3359 b8e3b8669a39e3e2
+=3360 c364e555bbcc893f
++            return 0;
++        }
++    }
++
+=3443 fac159cffa3ec052
+=3444 abef3d03c80ca398
+=3445 3aa46bc8eed0b1f1
++        } else {
+=3353 6e9dc80c5ec8a005
++        }
++
+=3450 7d8cd887998f64e6
+=3451 533f7dd1af840e6c
+=3452 12ad878c3b678204
+=3453 8c9db826b50737f0
+=2436 8abb59aba5bc4506
+=3455 8a53a77ac1531a90
+=3456 71a50629d33ac99f
+=3457 19fb4584aecbef89
+=3458 a14f351ed015ff15
++        return 0;
++    }
++    return 1;
++}
++
+@@ -3329,18 +3413,1
+- efb5037a7d71c9df
+- 23229f8d0928d19a
+- e3b0c44298fc1c14
+- b0ee7498708fd635
+- 4e1dfda2c815fc43
+- e3b0c44298fc1c14
+- 3f13857dd1b21368
+- e52f80a056197de5
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 8974e1a10fbde73b
+- b69437d603fde3fa
+- e3b0c44298fc1c14
+- 6261a0f6cbdfc193
+- 25895d1e646640af
+- 28d86778615f6af4
++    CoopSeamPlayerOwnPass(DngPlayerMapKey);
+@@ -3405,2 +3471,0
+- dbb7731bbf0d3e96
+- e3b0c44298fc1c14
+@@ -3416,45 +3481,1
+- d622fd436b8d320c
+- 7915a90a270b9611
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 5ecfa4cc8a5a8f40
+- b50429bf17594744
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- b4b24d28c4fe67ad
+- 943ef40eabbda46c
+- e3b0c44298fc1c14
+- fc1832762a427927
+- 916a877f24d66587
+- 60a33162fe599186
+- 50052e1585b65132
+- a6f900ab6ba019a6
+- 4d5adcaae943fbe8
+- 34c338a5c754b99e
+- f38b0187badc4002
+- a9dd2e61f1eb14a1
+- 70ae84429e15a21a
+- b8e3b8669a39e3e2
+- c364e555bbcc893f
+- c061d14b79ed3708
+- 2a44168318e224e1
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- fac159cffa3ec052
+- abef3d03c80ca398
+- 3aa46bc8eed0b1f1
+- 77885ad5ce27a0ac
+- 6e9dc80c5ec8a005
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 7d8cd887998f64e6
+- 533f7dd1af840e6c
+- 12ad878c3b678204
+- 8c9db826b50737f0
+- 8abb59aba5bc4506
+- 8a53a77ac1531a90
+- 71a50629d33ac99f
+- 19fb4584aecbef89
+- a14f351ed015ff15
+- db2e875652d12519
+- 28d86778615f6af4
++    if (!CoopSeamPlayerMenuRequest(DngPlayerMenuRequest)) return 0;

@@ -1,0 +1,365 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from a702b4c2413559f5a584e0a77f107ef52fe4bef9
+to 24681b8e46e590de28b74d17759060afb6ef3961
+@@ -870,0 +871,1
++    CoopSeamViewStatic(&MenuArg, static_cast<int>(sizeof(MenuArg)), "MenuArg");
+@@ -997,0 +999,8
++static void TownPlayerControl() {
+~1523 015ebaafbbafe799|    |
+~1524 36ec731f21a208cc|        |
++    } else {
+~1526 e730936c957831fd|        |
++    }
++}
++
+@@ -1007,0 +1017,70
++static void TownMenuRequest(int &open_menu, int &menu_mode, int &change_mode, int &menu_requested, int &menu_button, int &quick_change, int &next_chara, int &menu_enabled) {
+~1672 33db4a89c6851855|    |
+~1673 4404aea49840c0af|        |
+~1674 a2f3434a58e8f0e2|        |
+~1675 02f228a2a8b26915|        |
+~1676 5324cfef46c2c5d9|        |
+~1677 9ff175b6bf3dc4c4|        |
++
+~1679 0d941905a06ea266|        |
+~1680 87957219dd8e92a6|            |
++        }
++
+~1683 2d2937c028a711d7|        |
++
+~1685 a944f7022577e79f|        |
+~1680 87957219dd8e92a6|            |
++        }
++
+~1689 a9ebd34ac5e52e9e|        |
+~1680 87957219dd8e92a6|            |
++        }
++
+~1693 9c395628860d4fd0|        |
++
+~1695 c8a52092bd5be276|        |
+~1696 371660a52ef4d3bf|            |
++        }
++
+~1699 e7ace620fe0d17dc|        |
+~1700 f1b9fd6659ec1c64|            |
+~1701 470842b4c5da6cd9|            |
++
+~1522 2018fd4fe0b9f0a5|            |
+~1704 41e8b5127336a21b|                |
+~1705 020590a59e5426d2|                    |
+~1706 029bf0650b395c95|                        |
+~1707 2bc2346cd5ef0501|                            |
++                            HidePhoto();
+=1513 4ac16ee864179b16
++                            open_menu = 1;
++                        }
++                    } else {
+=1578 bb0e80e724ee30f8
++                        open_menu = 1;
+~1715 8a48c9a695f22991|                        |
++                    }
++                } else {
++                    open_menu = 1;
+~1513 4ac16ee864179b16|                    |
+~1720 62a7983301909005|                    |
+~1721 819ea0a08b6152b4|                    |
++                }
+~1723 8122657210f66f1d|            |
+~528 fb9ac5bebd482ed1|                |
+~1725 442aba589d036096|                |
+=1873 21e003bba48ac3f6
+~1727 ab957bdcca3b07e9|                |
+~1728 a77f2f36482f7bab|                |
++
+~1730 5c40812aae795485|                |
+~1731 c9f88dc351ec38c4|                    |
++                } else {
+~1733 95eb0e38d9772fa6|                    |
+~1734 4c39f5f5746b9ce7|                    |
++                }
++            }
++        }
++    }
++}
++
+@@ -1028,0 +1108,97
++static void TownMenuFrame(int &finish, CCharacter2 *chara, SubGameInfo *current_subgame) {
+~1326 69e2fe6566c05eb5|    |
+~1327 095976375b366cd7|    |
+~1328 9d6fe4fcfd34cc13|    |
+~1329 f1a095c6e41e9261|    |
++
+~1331 592b7085a08a847e|    |
+~1332 62c8c1eff8e9c2be|        |
++    }
++
+~1335 f68277426e7f6fd2|    |
+~1336 17c5753a0b5d4f98|    |
+~1337 d01ab28d73420c74|    |
+=1421 cd3be55f2300a3f9
+~1339 bbacae15f17aca4a|        |
+~1340 ffda9ef3460d963c|        |
+~1341 d08987fa65bfd56d|        |
++
+~1343 8efdf21162f97479|        |
+~584 6de52259281f604d|            |
++
+~1346 f6de626e6e68ba5f|            |
+~989 77a002cc1a44e31d|                |
++            }
++
+~1350 ec11b48ef4986159|            |
++
+~1352 df56fae911757581|            |
+~1353 154e79dfacf5acd9|                |
+~1139 d08284ae20d86058|                    |
+~1355 7da166edb717abd6|                    |
++                }
++
+~1358 d5422f77ea39f339|                |
+~862 795a30b5d688e8b2|                |
+~1154 2e18bcc12ac7fdc3|                |
++
+~1156 7cc8179a3a9aa581|                |
+~1363 956c86a0d35f8074|                    |
+~1364 ad2b95817aaad68e|                    |
++                }
++
+~1367 82710384e3759800|                |
+~1368 72a2afdbd12fcc91|            |
+~1369 2699b00af64e6cb1|                |
+~1370 30289ee58a26def4|                |
+~1371 7b399f94ea4dbc01|                |
+~1372 b0c9aefcd6fff016|                |
+~1373 7f34fc1fc1bd33bd|                |
+~1374 fd0465e4b0ef18f8|                |
+~1375 4c666ceee5b76823|                |
+~1376 ca89a4f3b0b3f6b0|                |
+~1377 e0f22629b37d591b|                |
+~1378 593091a133148607|                |
++
+~1380 fae586563d6e2e2e|                |
+~1381 52189b9ae6a63fa7|                    |
++                }
++
+~1384 9eb4bcdb83e834b8|                |
+~1385 b22f02da4535deeb|                    |
+~1386 fe24121017913c8f|                    |
++                } else {
+~1388 b113cc12a244ecac|                    |
++                }
+~1390 d435bddf52da47e5|            |
+~1391 df1d5f7f7944da3f|                |
++
+~1393 087816d30c3c9159|                |
+=1628 66952dfcf94799d8
+=1627 360984bf0829b4bd
++                }
++
+~1398 49983d4239b5df38|                |
++                    finish = 1;
+~1400 88213aee1e75f249|                    |
+~1401 600f0e98a853e9a4|                    |
+~1402 a23e3c28ff0774a6|                    |
+~1403 220aa3501cb800ee|                    |
+~1404 7ba9b87c73084d29|                    |
++                } else {
+~527 668d8f8288448368|                    |
+~1407 076907e3410bcf88|                    |
+~1408 679a8bc4cf6a44f9|                    |
++                }
++            }
+~1411 539bed542b843ce9|        |
+~1412 b24c010ec99db607|            |
+~1413 9884565933b8613e|            |
+~1414 501c6bb46f3437e8|            |
+=2120 9dc47d4d09f21564
+~1416 e1066bee7a06c782|            |
+~1417 d14fc628d82f5354|            |
++        }
++    }
++}
++
+@@ -1029,0 +1206,1
++    if (CoopSeamTownMenuOnly(TownMenuFrame)) return 0;
+@@ -1326,94 +1503,1
+- 69e2fe6566c05eb5
+- 095976375b366cd7
+- 9d6fe4fcfd34cc13
+- f1a095c6e41e9261
+- e3b0c44298fc1c14
+- 592b7085a08a847e
+- 62c8c1eff8e9c2be
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- f68277426e7f6fd2
+- 17c5753a0b5d4f98
+- d01ab28d73420c74
+- 78415cec65ee1dec
+- bbacae15f17aca4a
+- ffda9ef3460d963c
+- d08987fa65bfd56d
+- e3b0c44298fc1c14
+- 8efdf21162f97479
+- bdb8ab00fdd13a94
+- e3b0c44298fc1c14
+- f6de626e6e68ba5f
+- ef94b7016762f51e
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- ec11b48ef4986159
+- e3b0c44298fc1c14
+- df56fae911757581
+- 154e79dfacf5acd9
+- a173a2a90c976678
+- 7da166edb717abd6
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- d5422f77ea39f339
+- a87ef1e24c02eca1
+- f64e31c0df16594a
+- e3b0c44298fc1c14
+- 565bb0919dbdc064
+- 956c86a0d35f8074
+- ad2b95817aaad68e
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 82710384e3759800
+- 72a2afdbd12fcc91
+- 2699b00af64e6cb1
+- 30289ee58a26def4
+- 7b399f94ea4dbc01
+- b0c9aefcd6fff016
+- 7f34fc1fc1bd33bd
+- fd0465e4b0ef18f8
+- 4c666ceee5b76823
+- ca89a4f3b0b3f6b0
+- e0f22629b37d591b
+- 593091a133148607
+- e3b0c44298fc1c14
+- fae586563d6e2e2e
+- 52189b9ae6a63fa7
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 9eb4bcdb83e834b8
+- b22f02da4535deeb
+- fe24121017913c8f
+- 1f219309856310f1
+- b113cc12a244ecac
+- b8d1918176757f79
+- d435bddf52da47e5
+- df1d5f7f7944da3f
+- e3b0c44298fc1c14
+- 087816d30c3c9159
+- 4b6985efff9b12ab
+- 99833a44f1bb566d
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 49983d4239b5df38
+- 207f9602755288f7
+- 88213aee1e75f249
+- 600f0e98a853e9a4
+- a23e3c28ff0774a6
+- 220aa3501cb800ee
+- 7ba9b87c73084d29
+- 1f219309856310f1
+- f00709c3aeae563d
+- 076907e3410bcf88
+- 679a8bc4cf6a44f9
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- 539bed542b843ce9
+- b24c010ec99db607
+- 9884565933b8613e
+- 501c6bb46f3437e8
+- 4bf5d04d6dec0701
+- e1066bee7a06c782
+- d14fc628d82f5354
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        TownMenuFrame(finish, chara, current_subgame);
+@@ -1523,5 +1607,1
+- 015ebaafbbafe799
+- 36ec731f21a208cc
+- add317e244bafa97
+- e730936c957831fd
+- aab81fdfa3632011
++                        CoopSeamTownControlPass(TownPlayerControl);
+@@ -1643,0 +1724,1
++        CoopSeamFramePad();
+@@ -1646,0 +1728,1
++        CoopSeamFramePadEnd();
+@@ -1672,67 +1754,1
+- 33db4a89c6851855
+- 4404aea49840c0af
+- a2f3434a58e8f0e2
+- 02f228a2a8b26915
+- 5324cfef46c2c5d9
+- 9ff175b6bf3dc4c4
+- e3b0c44298fc1c14
+- 0d941905a06ea266
+- 87957219dd8e92a6
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 2d2937c028a711d7
+- e3b0c44298fc1c14
+- a944f7022577e79f
+- 87957219dd8e92a6
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- a9ebd34ac5e52e9e
+- 87957219dd8e92a6
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 9c395628860d4fd0
+- e3b0c44298fc1c14
+- c8a52092bd5be276
+- 371660a52ef4d3bf
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- e7ace620fe0d17dc
+- f1b9fd6659ec1c64
+- 470842b4c5da6cd9
+- e3b0c44298fc1c14
+- 6c50a57981c87b19
+- 41e8b5127336a21b
+- 020590a59e5426d2
+- 029bf0650b395c95
+- 2bc2346cd5ef0501
+- 5edc0dd959411c57
+- 969ed259c5feabf0
+- 43713a3148371453
+- 10b28319899d6b86
+- add317e244bafa97
+- 4ac16ee864179b16
+- 4f5df61efb6f90ab
+- 8a48c9a695f22991
+- aab81fdfa3632011
+- 1f219309856310f1
+- 37343da6e9e954e2
+- bb0e80e724ee30f8
+- 62a7983301909005
+- 819ea0a08b6152b4
+- b8d1918176757f79
+- 8122657210f66f1d
+- bcd164aa57c09ddb
+- 442aba589d036096
+- 8d260a9227f79633
+- ab957bdcca3b07e9
+- a77f2f36482f7bab
+- e3b0c44298fc1c14
+- 5c40812aae795485
+- c9f88dc351ec38c4
+- 1f219309856310f1
+- 95eb0e38d9772fa6
+- 4c39f5f5746b9ce7
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamTownMenuRequest(TownMenuRequest, open_menu, menu_mode, change_mode, menu_requested, menu_button, quick_change, next_chara, menu_enabled);
+@@ -1940,0 +1957,1
++    CoopSeamTownMenuOver(TownMenuFrame, finish);
