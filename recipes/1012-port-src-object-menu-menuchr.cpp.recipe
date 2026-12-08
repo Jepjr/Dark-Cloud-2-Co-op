@@ -1,0 +1,10 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from c1d4bd284030fbfbd9db2d70e0d291b37e23c3a7
+to 15470051487562f79044725547bd21a1043ab951
+@@ -80,0 +81,1
++#include "coop/seam/coop_seam.hpp"
+@@ -5458,1 +5459,1
+- 36bfb38d8288ad4e
++                                              scene_stack, scene_tex_block, chara_no, *CoopSeamTrailStack(&SwordEffectStack));

@@ -1,0 +1,14 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from d460a83cb56b42c2f4bfbc40a2f3180a993983bc
+to ca970a93a22e60b726964084318fa6d1cbdf9c05
+@@ -59,0 +60,1
++#include "coop/seam/coop_seam.hpp"
+@@ -6240,3 +6241,3
+- 3f3d809942ae3be4
+- 3559bdbf0952252b
+- c723725ef6db36d3
++        CoopSeamTrailStack(&SwordEffectStack)->stClearUsed();
++        CoopSeamTrailStack(&SwordEffectStack)->stSetLocked(false);
++        SetSwordBlurEffect(chara, CoopSeamTrailStack(&SwordEffectStack), chara_no);

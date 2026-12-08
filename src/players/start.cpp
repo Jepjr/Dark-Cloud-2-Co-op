@@ -1,0 +1,145 @@
+// start.cpp: players' lines of the record registry (records.hpp), in their one order. Jep, 2026-12-08.
+// The order is the leave's: what a member holds in the world goes first (its body's prims, the globals, its alias), while its
+// rows still say where it is; then its takes, its pass, its swap copies, its rows. statelint holds every static of players that
+// names a player to a line here.
+#include <iterator>
+
+#include "coop/players/acts.hpp"
+#include "coop/players/bags.hpp"
+#include "coop/players/bodies.hpp"
+#include "coop/players/chest_event.hpp"
+#include "coop/players/coop_settings.hpp"
+#include "coop/players/entrance.hpp"
+#include "coop/players/event_loads.hpp"
+#include "coop/players/event_slot.hpp"
+#include "coop/players/downs.hpp"
+#include "coop/players/finds.hpp"
+#include "coop/players/fish_body.hpp"
+#include "coop/players/items_between.hpp"
+#include "coop/players/form_effects.hpp"
+#include "coop/players/form_guard.hpp"
+#include "coop/players/form_shot.hpp"
+#include "coop/players/leave.hpp"
+#include "coop/players/key_items.hpp"
+#include "coop/players/loan.hpp"
+#include "coop/players/pads.hpp"
+#include "coop/players/player_table.hpp"
+#include "coop/players/players.hpp"
+#include "coop/players/session_settings.hpp"
+#include "coop/players/georama_own.hpp"
+#include "coop/players/records.hpp"
+#include "coop/players/ridepod_voice.hpp"
+#include "coop/players/roster.hpp"
+#include "coop/players/shot.hpp"
+#include "coop/players/monster_near.hpp"
+#include "coop/players/swap_set.hpp"
+#include "coop/players/taker.hpp"
+#include "coop/players/seal.hpp"
+#include "coop/players/story_call.hpp"
+#include "coop/players/support.hpp"
+#include "coop/players/trade.hpp"
+#include "coop/players/world.hpp"
+
+namespace coop {
+namespace {
+
+constexpr PlayerRecord kPlayersRecords[] = {
+    {"g_place", Lifetime::kFloor, ResetBody, nullptr, LeaveBody},
+    {"g_takers", Lifetime::kFloor, ResetTakes},
+    {"g_near", Lifetime::kFloor, ResetNear},
+    {"g_event_takers", Lifetime::kFloor, ResetEventTakers},
+    {"g_event_slots", Lifetime::kFloor, ResetEventSlot}, // (a leaver's own event is called off with its body: LeaveBody)
+    {"g_event_rooms", Lifetime::kFloor, ResetEventRoom},
+    {"g_event_loads", Lifetime::kFloor, ResetEventLoads},
+    {"g_trail", Lifetime::kFloor, entrance::ResetTrail},
+    {"g_walks", Lifetime::kFloor, entrance::ResetWalk},
+    {"g_downs", Lifetime::kFloor, ResetDown},
+    {"g_form_guards", Lifetime::kFloor, ResetFormGuard, nullptr, EndFormShield},
+    {"g_chest_openings", Lifetime::kFloor, ResetChestOpenings},
+    {"g_save_screen", Lifetime::kFloor, ResetSaveScreen, "the game's screen is open on every copy: a leaver's closes at its next step (view menu.cpp CoopSeamSaveScreenKey)"},
+    {"g_fish_body", Lifetime::kFloor, ResetFishBody},
+    {"g_leave", Lifetime::kFloor, ResetLeave},
+    {"g_hidden", Lifetime::kTick, ResetHiddenPrims},
+    {"g_passing", Lifetime::kTick, ResetPassing},
+    {"g_view_pass", Lifetime::kTick, ResetViewPass},
+    {"g_swap", Lifetime::kSession, swap::ResetPlayer},
+    {"g_floor_rows", Lifetime::kFloor, ResetFloorRow},
+    {"g_tick_rows", Lifetime::kTick, ResetTickRow},
+    {"g_own_rows", Lifetime::kSession, ResetOwnRow},
+    {"g_shots", Lifetime::kSession, ResetShot},
+    {"g_kept_pictures", Lifetime::kSession, ResetKeptPictures},
+    {"g_builder_views", Lifetime::kFloor, ResetBuilderView},
+    {"g_own_floor_rows", Lifetime::kFloor, ResetOwnFloorRow},
+    {"g_session_rows.away", Lifetime::kSession, ResetSessionAway},
+    {"g_session_rows.user", Lifetime::kSession, ResetUserData,
+     "the bag is its profile's, saved with the save (bags.hpp): an item is not lost with a link; it goes with the session", nullptr, NewBag},
+    {"g_swap.saved", Lifetime::kSession, swap::ResetSavedMods, "another mod's values kept with the save are the profile's, with its bag (mod_saved.hpp)"},
+    {"g_roster", Lifetime::kSession, roster::ResetRow, "the membership row is what the leave writes (gone, said it quit)"},
+    {"g_trade", Lifetime::kSession, trade::ResetPlayer},
+    {"g_words", Lifetime::kSession, story_call::ResetPlayer},
+    {"g_between", Lifetime::kSession, between::ResetPlayer, "an item on its way from or to one who left lands or goes back all the same: none is lost with a link (a quit: between::Step)"},
+    {"g_kept", Lifetime::kSession, ResetKeptAsks},
+    {"g_table_leader", Lifetime::kSession, ResetTableLeader},
+    {"g_link_group", Lifetime::kSession, ResetLinkGroup},
+    {"g_said", Lifetime::kSession, mods::ResetSaid},
+    {"g_bracket", Lifetime::kTick, loan::ResetBracket},
+    {"g_visit", Lifetime::kTick, ResetBagVisit},
+    {"g_found", Lifetime::kFloor, finds::ResetFinds},
+    {"g_ridepod_turn", Lifetime::kTick, ResetRidepodTurn},
+    {"g_ridepod_streams", Lifetime::kFloor, ResetRidepodStream},
+    {"g_support", Lifetime::kTick, support::ResetSupport},
+    {"g_script", Lifetime::kTick, support::ResetScript},
+};
+
+constexpr WholeRecord kPlayersWhole[] = {
+    {"g_leave_event", Lifetime::kFloor, ResetEventNumber},
+    {"g_talk_pick", Lifetime::kFloor, support::ResetTalkPick},
+    {"g_defeat", Lifetime::kFloor, ResetDefeat},
+    {"g_form_kept", Lifetime::kFloor, ResetFormShot}, // (the live value; each player's is its swap copy, g_swap's)
+    {"g_text", Lifetime::kFloor, ResetTextWindows}, // (one reset for the three: the windows' words, their serials, this copy's side)
+    {"g_ids", Lifetime::kFloor, ResetTextWindows},
+    {"g_own", Lifetime::kFloor, ResetTextWindows, ForgetTextWords},
+    {"g_shot", Lifetime::kFloor, ResetShotHeld}, // (a leaver's shot ends with its body: LeaveBody, ShotLeaves)
+    {"g_shot_in", Lifetime::kTick, ResetShotIn},
+    {"g_near_held", Lifetime::kTick, ResetNearHeld},
+    {"g_event_in", Lifetime::kTick, ResetEventIn},
+    {"g_statics", Lifetime::kSession, ResetActorStatics}, // (the live values; each player's are its swap copies, g_swap's)
+    {"g_builder", Lifetime::kFloor, ResetBuilder}, // (the live value; each player's is its swap copy, g_swap's)
+    {"g_loans", Lifetime::kSession, loan::ResetLoans},
+    {"g_session_options", Lifetime::kSession, ResetSessionReads}, // (one reset for what the pad read keeps of a session)
+    {"g_time_asked", Lifetime::kSession, ResetSessionReads},
+    {"g_twin_speed", Lifetime::kSession, ResetSessionReads},
+    {"g_open_tick", Lifetime::kSession, ResetSessionReads},
+    {"g_need_asked", Lifetime::kSession, story_call::ResetNeeds},
+    {"g_rooms", Lifetime::kSession, mods::ResetSession}, // (every value a mod registered, lent memory or its own: state mod_door.hpp)
+    {"other mods' values of a place", Lifetime::kFloor, mods::ResetPlace},
+    {"g_pick", Lifetime::kSession, seal::ResetPick},
+};
+
+} // namespace
+
+void PlayersStart() {
+    AddPlayerRecords(kPlayersRecords, static_cast<int>(std::size(kPlayersRecords)));
+    AddWholeRecords(kPlayersWhole, static_cast<int>(std::size(kPlayersWhole)));
+    WorldStart();
+    NearStart();
+    TakerStart();
+    entrance::Start();
+    ShotStart();
+    EventSlotStart();
+    DownsStart();
+    FormGuardStart();
+    FormEffectsStart();
+    trade::Start();
+    between::Start();
+    AsksStart();
+    loan::Start();
+    keys::Start();
+    swap::Start();
+    ActsStart();
+    TextWindowsStart();
+    support::TalkPickStart();
+    SessionSettingsStart();
+}
+
+} // namespace coop

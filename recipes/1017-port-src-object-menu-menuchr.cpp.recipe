@@ -1,0 +1,122 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from 15470051487562f79044725547bd21a1043ab951
+to ea025d12e388b8ab6053dac57f3abecd5512ee9f
+@@ -5607,0 +5608,1
++        CoopSeamCharaPortOpened(chara, open_port);
+@@ -8424,0 +8426,54
++static void QuickChangeEffectStep() {
+=8518 b795f3921ee453b5
+=8519 2603c4e8630269af
++        return;
++    }
++
+=8523 c333c7098d4617ea
++        return;
++    }
++
+=8527 db2d2fe762fe54e0
+=8528 acabd52b534e30b2
+=8529 0046396584fb670c
++
+=446 384c17b91ab1a7a3
+=8519 2603c4e8630269af
++        return;
++    }
++
+=8536 ff9c7dd3092c3bd3
+=8537 07d74a05f38237cc
+=8538 85cb5c92aac68f46
+=8539 120df29a0e72fbc4
+=8540 c9500287d398fc35
+=8541 6ddbe22b859492be
++        }
+=8543 72f1a1a04d0ceb4f
+=8544 9a2d8a15326b37f3
+=8545 b415d8fe1f16467a
++    }
++
+=8548 e96d7d215e06484c
+=8549 3007a4c95f252ce5
+=8550 bb932622e69dab5e
+=8551 55d6a6756a16633a
+=8552 6198ed15b82d032a
+=8553 29d8e94b5031bedb
++    }
++
+=8556 1ae32f0fda7537e0
++
+=8558 efb41f2dbc53498c
+=8559 9dbcda2b501722c9
++
+=8561 29ca378f59d2d4a3
+=8562 4d6722753c021b1a
++        }
++    }
++
+=8566 2c5256c50cbc40db
+=8567 e4ea4691ffccbb4c
+=8568 05574a6cfef39c31
++}
++
+@@ -8518,51 +8573,1
+- b795f3921ee453b5
+- 2603c4e8630269af
+- ecb3ab763f00631f
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- c333c7098d4617ea
+- ecb3ab763f00631f
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- db2d2fe762fe54e0
+- acabd52b534e30b2
+- 0046396584fb670c
+- e3b0c44298fc1c14
+- 384c17b91ab1a7a3
+- 2603c4e8630269af
+- ecb3ab763f00631f
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- ff9c7dd3092c3bd3
+- 07d74a05f38237cc
+- 85cb5c92aac68f46
+- 120df29a0e72fbc4
+- c9500287d398fc35
+- 6ddbe22b859492be
+- 2a44168318e224e1
+- 72f1a1a04d0ceb4f
+- 9a2d8a15326b37f3
+- b415d8fe1f16467a
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- e96d7d215e06484c
+- 3007a4c95f252ce5
+- bb932622e69dab5e
+- 55d6a6756a16633a
+- 6198ed15b82d032a
+- 29d8e94b5031bedb
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 1ae32f0fda7537e0
+- e3b0c44298fc1c14
+- efb41f2dbc53498c
+- 9dbcda2b501722c9
+- e3b0c44298fc1c14
+- 29ca378f59d2d4a3
+- 4d6722753c021b1a
+- 2a44168318e224e1
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 2c5256c50cbc40db
+- e4ea4691ffccbb4c
+- 05574a6cfef39c31
++    CoopSeamQuickChangeEffect(QuickChangeEffectStep);
+@@ -8571,0 +8577,6
++    CoopSeamActorStatic(&change_fx_pending, static_cast<int>(sizeof(change_fx_pending)), "change_fx_pending");
++    CoopSeamActorStatic(&change_fx_loop, static_cast<int>(sizeof(change_fx_loop)), "change_fx_loop");
++    CoopSeamActorStatic(&change_fade_frames, static_cast<int>(sizeof(change_fade_frames)), "change_fade_frames");
++    CoopSeamActorStatic(&change_spark_frames, static_cast<int>(sizeof(change_spark_frames)), "change_spark_frames");
++    CoopSeamActorStatic(&change_spark_count, static_cast<int>(sizeof(change_spark_count)), "change_spark_count");
++    CoopSeamActorStatic(&change_sparks, static_cast<int>(sizeof(change_sparks)), "change_sparks");

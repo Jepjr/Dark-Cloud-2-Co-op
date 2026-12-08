@@ -1,0 +1,9 @@
+# port/src/menu_icons.cpp from Chronicle's port/src/menu_icons.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/menu_icons.cpp
+base port/src/menu_icons.cpp
+from aeeeee7546555b6f704a1b5a77ca4e108aa11fc7
+to a2c4e461ad4482e61f3eaa297f285b55c076dfa7
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -127,0 +129,1
++    CoopSeamActiveIconsCopied(textures, chara_no);

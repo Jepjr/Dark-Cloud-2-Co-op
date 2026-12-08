@@ -1,0 +1,237 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 78c8b9833c0afb503d78adec3d5c7aa5d53fa1d4
+to 2e7579c508d786d76291ad8bc351188e2de579ca
+@@ -1006,0 +1007,7
++static void TownChangeOpen(int &open_menu, int &menu_mode, int next_chara) {
++                    open_menu = 1;
+=1065 d1efaf28ba3459e3
+=1066 85931f5b58bb312e
+=1067 243efc6409252299
++}
++
+@@ -1011,0 +1019,84
++static void TownMenuClose(int &finish, CCharacter2 *chara, SubGameInfo *current_subgame) {
+=1121 cd3be55f2300a3f9
+=1122 4c97d3b36539de49
+=1123 4b899cf74f98e762
+=1124 dbde46de137b0b41
++
+=1126 ea59c090e0831c95
+=1127 f85e8672a45f412c
++
+=1129 ccada2858dc870f2
+=1130 8ff5529d6cfcca78
++            }
++
+=1133 b5d5dd5653688238
++
+=1135 3dd95826287ff15b
+=1136 b433f02d54e4e0ca
+=1137 cf40aa90429bf25f
+=1138 193babc2eef08b01
++                }
++
+=1141 c7b9308e6dc0688e
+=1142 e461e67e880d78e5
+=1143 1d5237a6db767470
++
+=1145 2349a112441d7fa1
+=1146 09d54fe8e4eef133
+=1147 baa4b2446ec7c7ce
++                }
++
+=1150 256a292e0213f181
+=1151 c304cd5b700a4b7b
+=1152 e32636a1cda4aa4b
+=1153 bd17b285daafa50a
+=1154 427e7261fe9c864d
+=1155 f9e8bbf5566abb54
+=1156 59ed1b6509b3b558
+=1157 2baa6c186eb0727b
+=1158 e2b83feaeceb309c
+=1159 f103574a578f7d5f
+=1160 e783c41272d0f2eb
+=1161 2ebcac6f669dac49
++
+=1163 4a17236ef531bc98
+=1164 1132fb327e347a54
++                }
++
+=1167 198a24b7c45a3463
+=1168 35f7cb9da804a43f
+=1169 0d9a53b8427012db
++                } else {
+=1171 42c849ea7c9c0d13
++                }
+=1173 fa4f6243d442e09d
+=1174 0ec3619e7e2da325
++
+=1176 5459cc6978c0fa67
+=1177 66952dfcf94799d8
+=1178 360984bf0829b4bd
++                }
++
+=1181 fadd301224fb25da
++                    finish = 1;
+=1183 02f43d7b03301e8e
+=1184 54de4a2894ec67ec
+=1185 ba09c245766a1282
+=1186 8ed01180a8cf73f4
+=1187 abccd57d4bc09737
++                } else {
+=1189 eda89880c67ef6af
+=1190 1ce019729dec1d5d
+=1191 c26be367a1899e05
++                }
++            }
+=1194 721e31ed9e7d9f9e
+=1195 c9b25a8923710a8c
+=1196 ec2503ec86fdddb3
+=1197 997ee5d61c83ae02
+=1198 9dc47d4d09f21564
+=1199 cb64dc84771fe5a9
+=1200 aa2c583b085d3004
++        }
++}
++
+@@ -1064,4 +1155,1
+- 7e08ab5a71cf9281
+- d1efaf28ba3459e3
+- 85931f5b58bb312e
+- 243efc6409252299
++                    TownChangeOpen(open_menu, menu_mode, next_chara);
+@@ -1121,81 +1209,1
+- cd3be55f2300a3f9
+- 4c97d3b36539de49
+- 4b899cf74f98e762
+- dbde46de137b0b41
+- e3b0c44298fc1c14
+- ea59c090e0831c95
+- f85e8672a45f412c
+- e3b0c44298fc1c14
+- ccada2858dc870f2
+- 8ff5529d6cfcca78
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- b5d5dd5653688238
+- e3b0c44298fc1c14
+- 3dd95826287ff15b
+- b433f02d54e4e0ca
+- cf40aa90429bf25f
+- 193babc2eef08b01
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- c7b9308e6dc0688e
+- e461e67e880d78e5
+- 1d5237a6db767470
+- e3b0c44298fc1c14
+- 2349a112441d7fa1
+- 09d54fe8e4eef133
+- baa4b2446ec7c7ce
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 256a292e0213f181
+- c304cd5b700a4b7b
+- e32636a1cda4aa4b
+- bd17b285daafa50a
+- 427e7261fe9c864d
+- f9e8bbf5566abb54
+- 59ed1b6509b3b558
+- 2baa6c186eb0727b
+- e2b83feaeceb309c
+- f103574a578f7d5f
+- e783c41272d0f2eb
+- 2ebcac6f669dac49
+- e3b0c44298fc1c14
+- 4a17236ef531bc98
+- 1132fb327e347a54
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 198a24b7c45a3463
+- 35f7cb9da804a43f
+- 0d9a53b8427012db
+- 66d7035bd9d4360f
+- 42c849ea7c9c0d13
+- 0bf0a088a649c22d
+- fa4f6243d442e09d
+- 0ec3619e7e2da325
+- e3b0c44298fc1c14
+- 5459cc6978c0fa67
+- 66952dfcf94799d8
+- 360984bf0829b4bd
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- fadd301224fb25da
+- b8681b0d51d83238
+- 02f43d7b03301e8e
+- 54de4a2894ec67ec
+- ba09c245766a1282
+- 8ed01180a8cf73f4
+- abccd57d4bc09737
+- 66d7035bd9d4360f
+- eda89880c67ef6af
+- 1ce019729dec1d5d
+- c26be367a1899e05
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 721e31ed9e7d9f9e
+- c9b25a8923710a8c
+- ec2503ec86fdddb3
+- 997ee5d61c83ae02
+- 9dc47d4d09f21564
+- cb64dc84771fe5a9
+- aa2c583b085d3004
+- 2a44168318e224e1
++        TownMenuClose(finish, chara, current_subgame);
+@@ -1204,0 +1213,24
++static void TownMenuOpen(int menu_mode) {
+=1898 af421c314b75cfdb
+=1899 ca964fd2ce1c3914
+=1900 8442e8f43a44dce6
++
+=1902 667052933270b316
+=1903 5e23912838ff8369
++                }
++
+=1906 83841eb06218b45a
++
+=1908 567f024fc1fef4db
+=1909 8f42423703acd116
+=1910 f2186ad3a571465a
+=1911 dcff1c4424123ced
+=1912 712997e87db83f06
++
+=1914 05c94f876bbc41a6
+=1915 eb2957bfddeb2bb8
++                    }
++                }
++            }
++}
++
+@@ -1206,0 +1239,1
++    CoopSeamTownHeroChange(TownChangeOpen, TownMenuOpen, TownMenuClose);
+@@ -1898,21 +1931,1
+- af421c314b75cfdb
+- ca964fd2ce1c3914
+- 8442e8f43a44dce6
+- e3b0c44298fc1c14
+- 667052933270b316
+- 5e23912838ff8369
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 83841eb06218b45a
+- e3b0c44298fc1c14
+- 567f024fc1fef4db
+- 8f42423703acd116
+- f2186ad3a571465a
+- dcff1c4424123ced
+- 712997e87db83f06
+- e3b0c44298fc1c14
+- 05c94f876bbc41a6
+- eb2957bfddeb2bb8
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
++            TownMenuOpen(menu_mode);
