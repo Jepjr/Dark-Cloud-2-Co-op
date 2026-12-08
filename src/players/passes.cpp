@@ -1,0 +1,625 @@
+// passes.cpp: the three cuts' seams (plan.md stage 6 task 3; design-principles A3). Jep, 2026-12-08.
+// Each seam is handed the game's own block, moved unchanged into a static function by a recipe (dng_main.cpp: MainKeyCore's
+// script and pot pass, DngStep's body, status and battle-view passes, DngMainDraw's shadow, body and effect draws; editctrl.cpp:
+// the town's walk, step, shadow and draw), and runs it for each member of the place, lowest first, by one rule: the resident in
+// the game's own globals with its own pad and camera angle put in (swap::Hold) and its copy kept after (swap::Keep), each other
+// member with its actor exchanged in and out (swap::Enter, Leave). With no member (single player) the block runs once and
+// nothing else happens: the plain game. Nothing of a rule is copied here.
+#include "coop/seam/coop_seam.hpp"
+
+#include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <vector>
+
+#include "coop/core/switches.hpp"
+#include "coop/players/bodies.hpp"
+#include "coop/players/entrance.hpp"
+#include "coop/players/body_files.hpp"
+#include "coop/players/event_slot.hpp"
+#include "coop/players/game_api.hpp"
+#include "coop/players/key_items.hpp"
+#include "coop/players/monster_near.hpp"
+#include "coop/players/pads.hpp"
+#include "coop/players/players.hpp"
+#include "coop/players/shot.hpp"
+#include "coop/players/swap_set.hpp"
+#include "coop/players/taker.hpp"
+#include "coop/players/world.hpp"
+#include "coop/state/own_textures.hpp"
+
+namespace coop {
+namespace {
+
+// SHARED, lifetime: process (a count no session starts again: only differences are read, and what is summed
+// is read from the place's start, PlaceSteps; sum: carried, every field put by the state set). The world's steps counted, one for
+// each tick's input the step took: the first step pass after a tick's pad read counts it (a floor's key or step pass, the town's request, control or step: every one is the world's frame);
+// whether one has since that read; the count the hero change's effect last stepped at. The same on every copy, as the world's
+// steps are. Beside a member's own menu a copy runs frames of the menu's own pace and the world's
+// frame once in each of its own (view\menu.cpp): a frame of the menu alone runs no step pass, so it counts nothing, and its
+// pad read is no tick (pads.cpp TickStepped); the effect, which the frame loop runs once a frame, steps only when the world
+// has stepped since it last did, and so does the kept target's give-back (frame_pass_at, CoopSeamFrameStepPass).
+struct WorldSteps {
+    unsigned long steps = 0;
+    bool          stepped = false;
+    unsigned long effect_at = 0;
+    unsigned long frame_pass_at = 0;
+    unsigned long place_at = 0; // the count at the place's start (PlaceSteps): the count itself is this process's own
+};
+WorldSteps g_world_steps;
+
+// Whether the world has stepped since a frame loop's routine of the step last ran (at: the count it ran at, moved on here).
+// The frame loop calls such a routine once a frame outside the mode's LoopMain; beside a member's own menu a frame may be
+// the menu's alone, and the routine then waits for the world's next step, as every copy's world does.
+bool WorldSteppedSince(unsigned long &at) {
+    if (at == g_world_steps.steps) {
+        return false;
+    }
+    at = g_world_steps.steps;
+    return true;
+}
+
+constexpr long kPureEvery = 60; // a pure round trip every 60th step pass while checking
+
+// LOCAL, lifetime: process. The round trip's switch (DC2_SWAP_CHECK=1: the players_swap_round_trip row), read once, and its
+// step passes counted. A test's own: it watches the passes and decides nothing of them.
+struct PassCheck {
+    bool configured = false;
+    bool on = false;
+    long step_passes = 0;
+};
+PassCheck g_check;
+// LOCAL, lifetime: process. The round trip's counts, this copy's test's own.
+SwapStats g_stats;
+
+// PER_ACTOR, lifetime: session. The routines' function statics made co-op's (stage5-review condition 2), each a field of the
+// swap set like the game's own per-actor statics: DngStep's water ripple count (dng_main.cpp `int& water_cnt =
+// CoopSeamWaterCnt();`) and IsEventRun's support-character count. The live value is the resident's between passes, the passing member's in its pass.
+struct ActorStatics {
+    int water_cnt = 0;
+    int npc_heal_cnt = 0; // IsEventRun's count to the support character's next point (dng_main.cpp `int& npc_heal_cnt = CoopSeamNpcHealCnt();`)
+};
+ActorStatics g_statics;
+
+// SHARED, lifetime: tick. The pass that runs now and its player (the same on every copy: the passes run alike); between
+// passes nothing. A pass seam called inside a pass runs its block once, for this player. asked: what the place had asked
+// as an own pass began (BeginOwnPass), for its end.
+struct Passing {
+    bool                    in_pass = false;
+    std::optional<PlayerNo> player;
+    Asked                   asked;
+};
+Passing g_passing;
+
+// CONST: the view's exchange of a player's view statics around its step passes (SetPassStatics), the code's own, handed in at
+// the copy's start (ViewStart) and the same on every copy of a build; nothing before it. What it moves is LOCAL (each copy's
+// own view), and no step decides anything from it: it only keeps each player's view its own.
+PassStatics g_pass_statics;
+
+// LOCAL, lifetime: tick. The view pass that runs now (MemberViewEnter to Leave): its player, whether its values were
+// exchanged in (not for the player the globals hold already), its write guard. A copy's own: which player it draws.
+struct ViewPass {
+    std::optional<PlayerNo>   player;
+    bool                      exchanged = false;
+    std::optional<ViewWrites> guard;
+};
+ViewPass g_view_pass;
+// LOCAL, lifetime: process. The write guard's counts.
+ViewGuardStats g_view_guard;
+
+// One block as the player's pass.
+template <class Fn> void Run(Fn &&block, std::optional<PlayerNo> player, bool draw = true) {
+    const Asked before = player && !draw ? AskedNow() : Asked{};
+    const bool  statics = player && !draw && g_pass_statics.in != nullptr; // (its own view statics: SetPassStatics)
+    if (statics) {
+        g_pass_statics.in(*player);
+    }
+    g_passing = Passing{true, player};
+    if (player && !draw) {
+        ShotPassIn(*player);  // (its Spheda shot's own loop values: shot.hpp)
+        EventPassIn(*player); // (its own event's: event_slot.hpp)
+        NearEnter(*player);   // (how near each monster is to it: monster_near.hpp)
+    }
+    block(player);
+    if (player && !draw) {
+        NearLeave();
+        EventPassOut(*player);
+        ShotPassOut(*player);
+    }
+    g_passing = Passing{};
+    if (statics) {
+        g_pass_statics.out(*player);
+    }
+    if (player && !draw) {
+        NoteAsked(*player, before); // what the pass asked (an event, a sub game) is the player's (taker.hpp)
+    }
+}
+
+// The world's step begins, at its first pass or where the town's loop asks (CoopSeamTownStep): the world's frame takes the tick's
+// input, one step counted.
+void BeginWorldStep() {
+    if (g_world_steps.stepped) {
+        return;
+    }
+    g_world_steps.stepped = true;
+    ++g_world_steps.steps;
+    if (!g_passing.in_pass) {
+        keys::Settle(); // the world's key items: what the last step found and spent, on every board (key_items.hpp)
+        ReadPlayedFilesAhead(PlaceSteps());
+        RunWorldAsks(); // each member's asks of the world in its pass, first in the world's step (asks.cpp)
+    }
+}
+
+// The block for each member of the place, lowest first: the resident in the globals, each other member with its actor in. The
+// block is handed the player it runs for (nothing: no member, the plain game). only: the members the caller picks (a copy's
+// pass over its own things, EachMemberPass), nullptr: every member.
+// world: a pass of the world's step (false: the frame loop's own, the hero change's effect, which runs in every frame).
+template <class Fn>
+void EachPlayer(Fn &&block, bool draw, const std::function<bool(PlayerNo)> *only = nullptr, bool world = true) {
+    if (!draw && world) {
+        BeginWorldStep();
+    }
+    if (!g_check.configured) {
+        g_check.configured = true;
+        const char *check = std::getenv("DC2_SWAP_CHECK");
+        g_check.on = check != nullptr && std::strcmp(check, "1") == 0;
+    }
+    if (g_passing.in_pass) { // inside a pass: once, for its player, whose actor is in already
+        const std::optional<PlayerNo> player = g_passing.player;
+        if (!player || only == nullptr || (*only)(*player)) {
+            block(player);
+        }
+        return;
+    }
+    if (!draw && Resident() && !ResidentHolds()) { // the resident changed with no hand-over (DC1's ROLES FAIL)
+        ++g_stats.roles_faults;
+    }
+    if (!ResidentHolds()) {
+        Run(block, std::optional<PlayerNo>());
+        return;
+    }
+    if (!draw) {
+        BuildPadImages();
+        if (g_check.on && ++g_check.step_passes % kPureEvery == 0) {
+            for (PlayerNo player : AllPlayers()) {
+                if (InPlace(player)) {
+                    ++g_stats.pure;
+                    g_stats.pure_faults += swap::PureRoundTrip(player) ? 0 : 1;
+                }
+            }
+        }
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (!InPlace(player) || (only != nullptr && !(*only)(player))) {
+            continue;
+        }
+        if (IsResident(player)) {
+            swap::Hold(player, draw);
+            if (!draw) {
+                PrimsEnter(player);
+            }
+            Run(block, std::optional<PlayerNo>(player), draw);
+            if (!draw) {
+                PrimsLeave(player);
+            }
+            swap::Keep(player, draw);
+            if (!draw) {
+                PadAfterHolderPass();
+            }
+            continue;
+        }
+        const bool                 check = g_check.on && !draw;
+        const int                  fields = swap::FieldCount();
+        std::vector<unsigned char> before;
+        if (check) {
+            before = swap::Snapshot();
+        }
+        swap::Enter(player, draw);
+        if (!draw) {
+            PrimsEnter(player);
+        }
+        Run(block, std::optional<PlayerNo>(player), draw);
+        if (!draw) {
+            PrimsLeave(player);
+        }
+        swap::Leave(player, draw);
+        ++g_stats.swaps;
+        if (check && fields == swap::FieldCount()) { // (a field the pass itself registered is not in `before`)
+            ++g_stats.checks;
+            const std::vector<unsigned char> after = swap::Snapshot();
+            if (after != before && ++g_stats.faults == 1) {
+                g_stats.first_fault = swap::FirstDifferent(before, after);
+            }
+        }
+    }
+}
+
+} // namespace
+
+// The pass's line of the record registry: no pass runs for the player (a leave is between passes).
+void ResetPassing(PlayerNo player) {
+    if (g_passing.player == player) {
+        g_passing = Passing{};
+    }
+}
+
+// (A view pass is a draw's and ends inside it: none runs when the step resets a player's records, so the step writes the
+// record whole and reads nothing of a copy's own.)
+void ResetViewPass(PlayerNo) {
+    g_view_pass.guard = std::nullopt;
+    g_view_pass.player = std::nullopt;
+    g_view_pass.exchanged = false;
+}
+
+SwapStats GetSwapStats() {
+    SwapStats stats = g_stats;
+    stats.unlisted = swap::Unlisted();
+    stats.fields = swap::FieldCount();
+    return stats;
+}
+
+void EachMemberPass(const std::function<void(std::optional<PlayerNo>)> &block, const std::function<bool(PlayerNo)> &only, bool world_step) {
+    EachPlayer(block, false, &only, world_step);
+}
+
+bool BeginOwnPass(PlayerNo player) {
+    if (g_passing.in_pass || !ResidentHolds() || !InPlace(player)) {
+        return false;
+    }
+    BuildPadImages();
+    if (IsResident(player)) {
+        swap::Hold(player, false);
+    } else {
+        swap::Enter(player, false);
+    }
+    PrimsEnter(player);
+    if (g_pass_statics.in != nullptr) {
+        g_pass_statics.in(player);
+    }
+    g_passing = Passing{true, player, AskedNow()};
+    ShotPassIn(player);
+    EventPassIn(player);
+    NearEnter(player);
+    return true;
+}
+
+void EndOwnPass() {
+    if (!g_passing.in_pass || !g_passing.player) {
+        return;
+    }
+    const PlayerNo player = *g_passing.player;
+    const Asked    asked = g_passing.asked;
+    NearLeave();
+    EventPassOut(player);
+    ShotPassOut(player);
+    if (g_pass_statics.out != nullptr) {
+        g_pass_statics.out(player);
+    }
+    PrimsLeave(player);
+    if (IsResident(player)) {
+        swap::Keep(player, false);
+        PadAfterHolderPass();
+    } else {
+        swap::Leave(player, false);
+    }
+    g_passing = Passing{};
+    NoteAsked(player, asked); // what the pass asked (a menu's close that starts fishing) is the player's
+}
+
+namespace {
+
+// The texture blocks of the players' bodies that stand here.
+std::vector<int> BodyBlocks() {
+    std::vector<int> bodies;
+    for (PlayerNo player : AllPlayers()) {
+        if (const std::optional<MenuStorage> storage = BodyStorage(player)) {
+            bodies.push_back(storage->texb);
+        }
+    }
+    return bodies;
+}
+
+} // namespace
+
+void BeginOwnTextures() {
+    state::OwnTexturesIn(BodyBlocks());
+}
+
+void EndOwnTextures() {
+    state::OwnTexturesOut(BodyBlocks());
+}
+
+void SetPassStatics(PassStatics exchange) {
+    g_pass_statics = exchange;
+}
+
+void CameraBehind(PlayerNo player, const float *pos, float yaw) {
+    if (g_pass_statics.behind != nullptr) {
+        g_pass_statics.behind(player, pos, yaw);
+    }
+}
+
+bool MemberViewEnter(PlayerNo player) {
+    if (g_passing.in_pass || g_view_pass.player || !ResidentHolds() || !InPlace(player)) {
+        return false; // (the plain game's own, or a pass runs already)
+    }
+    g_view_pass.exchanged = !swap::Holds(player); // (the globals hold the resident already)
+    if (g_view_pass.exchanged) {
+        swap::EnterView(player);
+    }
+    g_view_pass.player = player;
+    g_view_pass.guard.emplace();
+    NearEnter(player); // (the lock-on's mark, the life gauges, the map's monsters: by how near they are to it)
+    return true;
+}
+
+void MemberViewLeave(PlayerNo player) {
+    NearLeave();
+    g_view_pass.guard.reset(); // the values back as the pass found them, before they go to the player's copy
+    if (g_view_pass.exchanged) {
+        swap::Leave(player, false);
+    }
+    g_view_pass.player.reset();
+    g_view_pass.exchanged = false;
+}
+
+std::optional<PlayerNo> ViewPassPlayer() {
+    return g_view_pass.player;
+}
+
+bool BesideViewPass(PlayerNo player, void (*block)(PlayerNo)) {
+    if (g_passing.in_pass || player == g_view_pass.player || !ResidentHolds() || !InPlace(player)) {
+        return false;
+    }
+    // (the outer pass's member out, its values as they are now: its own guard judges them when it ends)
+    const std::optional<PlayerNo> outer = g_view_pass.exchanged ? g_view_pass.player : std::nullopt;
+    if (outer) {
+        swap::Leave(*outer, false);
+    }
+    const bool exchanged = !swap::Holds(player);
+    if (exchanged) {
+        swap::EnterView(player);
+    }
+    {
+        const ViewWrites guard;
+        block(player);
+    }
+    if (exchanged) {
+        swap::Leave(player, false);
+    }
+    if (outer) {
+        swap::EnterView(*outer);
+    }
+    return true;
+}
+
+ViewWrites::ViewWrites() : fields_(swap::ValueFieldCount()), before_(swap::ValueSnapshot()) {}
+
+ViewWrites::~ViewWrites() {
+    ++g_view_guard.runs;
+    if (SwitchOn(TestSwitch::kPhotoInDraw)) { // the twin: what the view's code wrote is kept, as the game ran it
+        return;
+    }
+    const char *first = swap::PutValues(before_);
+    if (*first || fields_ != swap::ValueFieldCount()) {
+        if (++g_view_guard.faults == 1) {
+            g_view_guard.first = *first ? first : "a field registered inside the guard";
+        }
+    }
+}
+
+ViewGuardStats GetViewGuardStats() {
+    return g_view_guard;
+}
+
+bool InPass() {
+    return g_passing.in_pass;
+}
+
+std::optional<PlayerNo> PassingPlayer() {
+    return g_passing.player;
+}
+
+// A swap field's value as the player holds it now (swap::ValueAt; nothing: unbound).
+template <class T> std::optional<T> HeldValue(PlayerNo player, const T &global) {
+    const unsigned char *at = swap::ValueAt(player, &global);
+    if (at == nullptr) {
+        return std::nullopt;
+    }
+    T                    value{};
+    std::memcpy(&value, at, sizeof value);
+    return value;
+}
+
+bool InEyeView(PlayerNo player) {
+    if (CurrentPlace() == Place::kTown) {
+        const auto mode = HeldValue(player, PortEditViewMode);
+        return mode && *mode == EDIT_VIEW_MODE_EYE;
+    }
+    const auto eye_view = HeldValue(player, DngStatus.eye_view);
+    return eye_view && *eye_view != 0;
+}
+
+std::optional<float> EyePitch(PlayerNo player) {
+    if (!InEyeView(player)) {
+        return std::nullopt;
+    }
+    return CurrentPlace() == Place::kTown ? HeldValue(player, PortEditEyeTilt) : HeldValue(player, viewAngleV__2);
+}
+
+CActionChara *PassBody() {
+    return MainChara__2;
+}
+
+unsigned long WorldSteps() {
+    return g_world_steps.steps;
+}
+
+unsigned long PlaceSteps() {
+    return g_world_steps.steps - g_world_steps.place_at;
+}
+
+void StartPlaceSteps() {
+    g_world_steps.place_at = g_world_steps.steps;
+}
+
+bool TickStepped() {
+    return g_world_steps.stepped;
+}
+
+void TickRead() {
+    g_world_steps.stepped = false;
+}
+
+} // namespace coop
+
+using coop::EachPlayer;
+
+void coop::ResetActorStatics() {
+    g_statics = ActorStatics{};
+}
+
+int &CoopSeamWaterCnt() {
+    int &count = coop::g_statics.water_cnt;
+    if (coop::SessionOpen() && !coop::swap::Has(&count)) {
+        coop::swap::Bind(&count, sizeof count, "water_cnt");
+    }
+    return count;
+}
+
+int &CoopSeamNpcHealCnt() {
+    int &count = coop::g_statics.npc_heal_cnt;
+    if (coop::SessionOpen() && !coop::swap::Has(&count)) {
+        coop::swap::Bind(&count, sizeof count, "npc_heal_cnt");
+    }
+    return count;
+}
+
+void CoopSeamPlayerPass(void (*pass)(), int draw) {
+    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, draw != 0);
+}
+
+// MainKeyCore's map reveal (the game's block, moved unchanged): the floor's map is revealed where each member stands. The twin
+// map-resident: where the place's first player stands alone, as the game ran it.
+void CoopSeamPlayerMapPass(void (*pass)()) {
+    const std::function<bool(coop::PlayerNo)> only = [](coop::PlayerNo player) {
+        return !coop::SwitchOn(coop::TestSwitch::kMapResident) || coop::IsResident(player);
+    };
+    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, false, &only);
+}
+
+void CoopSeamPlayerBodyPass(void (*pass)(float, float *), float power, float *wind) {
+    if (coop::SwitchOn(coop::TestSwitch::kSkipBody)) { // the twin skip-body: the body pass does not run (the cut moved something)
+        return;
+    }
+    if (coop::ResidentHolds()) {
+        coop::entrance::Step(); // (who walks in on this floor, before the bodies' own step)
+    }
+    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(power, wind); }, false);
+}
+
+// DngStep, the monsters' check of the hits on them (the game's block, moved unchanged): once for each member, with that member
+// in the globals (its hero's bonuses, its drain, its bag) and only its own prims able to hit a monster. With no member, once.
+void CoopSeamMonsterDamagePass(void (*pass)()) {
+    if (!coop::Resident()) {
+        pass();
+        return;
+    }
+    const std::function<bool(coop::PlayerNo)> only = [](coop::PlayerNo player) { // the twin damage-resident: the resident's pass alone
+        return !coop::SwitchOn(coop::TestSwitch::kDamageResident) || coop::IsResident(player);
+    };
+    EachPlayer(
+        [&](std::optional<coop::PlayerNo>) {
+            coop::HideForeignPrims();
+            pass();
+            coop::ShowForeignPrims();
+        },
+        false, &only);
+}
+
+void CoopSeamPlayerDraw(void (*draw)(mgCTextureManager *), mgCTextureManager *tex_man) {
+    EachPlayer([&](std::optional<coop::PlayerNo>) { draw(tex_man); }, true);
+}
+
+// A body's texture animations step as its block is selected to draw it (mg_texture.cpp ReloadTexture): the town's draw selects the
+// block its scene slot names (scenevillager.cpp DrawChara), the floor's a literal 16, the block of the game's own body. So here the
+// floor's takes the slot's too: in a player's pass slot 0 is that player's body. Single player and the game's own body: the game's line.
+void CoopSeamPlayerTextures(void (*draw)(mgCTextureManager *), mgCTextureManager *tex_man) {
+    CScene *const scene = coop::ResidentPlayer() ? coop::PlaceScene() : nullptr;
+    const int     own = scene != nullptr ? scene->GetCharaTexb(0) : 0;
+    if (own <= 0 || own == coop::kDngGameTexb || coop::SwitchOn(coop::TestSwitch::kFaceBlockGame)) {
+        draw(tex_man);
+        return;
+    }
+    tex_man->ReloadTexture(own, static_cast<sceVif1Packet *>(nullptr));
+}
+
+void CoopSeamPlayerShadow(void (*draw)(float (&)[4], float (&)[4], float (&)[4]), float (&dir)[4], float (&pos)[4], float (&normal)[4]) {
+    EachPlayer([&](std::optional<coop::PlayerNo>) { draw(dir, pos, normal); }, true);
+}
+
+// The frame loop's hero-change effect (menuchr.cpp's PortStepQuickChangeEffect body, called by the game once a frame): once for
+// each member, its body in slot 0 and its effect state in, so each change flashes and sparkles on its own player's body. The
+// twin change-fx-one: once, as the game ran it, on whatever body slot 0 holds (the resident's).
+// The effect is a rule of the world's step, not a picture only: its frames gate the next quick change (ChangeSetUnit, and the
+// town's pad read: PortQuickChangeCoolingDown), its values are lines of the swap set (summed), and its stars draw the world's
+// numbers (fRand). So it steps when the world steps, on every copy alike: in each frame the world stepped in, and in no other.
+// The game ties it to its one menu instead (no step while MenuPosData is set; one step a loop frame), which is the world's
+// rhythm when a menu holds the world. Beside a member's own menu the world goes on, at its own pace among the menu's frames
+// (view\menu.cpp), so in a place with members the step asks the world's frame and is handed no menu, as the world's frame
+// beside a menu is handed the world's mode. The twin change-fx-menu: the game's own rhythm, as on main (a copy's own menu
+// stops its effect while the other copy's goes on).
+void CoopSeamQuickChangeEffect(void (*step)()) {
+    if (coop::SwitchOn(coop::TestSwitch::kChangeFxOne)) {
+        step();
+        return;
+    }
+    if (!coop::ResidentPlayer() || coop::SwitchOn(coop::TestSwitch::kChangeFxMenu)) { // (no member: the plain game)
+        EachPlayer([&](std::optional<coop::PlayerNo>) { step(); }, false, nullptr, false);
+        return;
+    }
+    if (!coop::WorldSteppedSince(coop::g_world_steps.effect_at)) {
+        return; // a frame of a menu's own pace: the world has not stepped since
+    }
+    CMenuPosDataManage *const menu = MenuPosData;
+    MenuPosData = nullptr;
+    EachPlayer([&](std::optional<coop::PlayerNo>) { step(); }, false, nullptr, false);
+    MenuPosData = menu;
+}
+
+// The kept target's give-back (quick_loadout.cpp KeptTargetBack, the frame loop's after the pad read): a rule of the world's
+// step (it writes the member's body's lock-on and its own kept target, lines of the swap set), so it runs in each member's
+// pass once for each world step, on every copy alike, and is no step itself: a step pass there, after the read, counted a
+// step each frame, so beside a member's own menu every pad read began a tick and the world's steps were counted by this
+// copy's frames (s8-menu-pace-red). The twin frame-pass-steps: a world step pass every frame, as s8-floor-keys ran it.
+void CoopSeamFrameStepPass(void (*pass)()) {
+    if (coop::SwitchOn(coop::TestSwitch::kFramePassSteps)) {
+        EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, false);
+        return;
+    }
+    if (!coop::ResidentPlayer()) { // no member: the plain game, once a frame
+        EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, false, nullptr, false);
+        return;
+    }
+    if (!coop::WorldSteppedSince(coop::g_world_steps.frame_pass_at)) {
+        return; // a frame of a menu's own pace: the world has not stepped since
+    }
+    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, false, nullptr, false);
+}
+
+void CoopSeamTownCharaPass(void (*pass)(CScene *, CPadControl *), CScene *scene, CPadControl *pad) {
+    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(scene, pad); }, false);
+}
+
+void CoopSeamTownScenePass(void (*pass)(CScene *), CScene *scene, int draw) {
+    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(scene); }, draw != 0);
+}
+
+// EditLoop's walk, before it asks whether a sub game runs: the step's asks are run first, so a fishing that a menu's close asked for
+// has its first tick in the frame that starts it, as it has in single player. In the first pass, after that question, they were a
+// frame late for it. The twin fishing-start-late: there, as before.
+void CoopSeamTownStep() {
+    if (!coop::SwitchOn(coop::TestSwitch::kFishingStartLate)) {
+        coop::BeginWorldStep();
+    }
+}
