@@ -1,0 +1,13 @@
+# port/src/object/menu/title.cpp from Chronicle's port/src/object/menu/title.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/title.cpp
+base port/src/object/menu/title.cpp
+from 2fafdbbf82a391bd6dcc60674a3c6a1e2039c651
+to 7ba9424f182c7f2f0f33283af53d28bf9a62c8f7
+@@ -952,0 +953,1
++                CoopSeamTitleMenuOpen();
+@@ -1661,0 +1663,1
++            if (CoopSeamTitleMenuKey(&TitleInfo->select, &push, start, TitleInfo->menu_alpha, TitleHDDCheckFlag)) break;
+@@ -1911,0 +1914,1
++    CoopSeamTitleMenuPlates(&prim, x, &row_num, TitleInfo->select, TitleInfo->menu_alpha, OmakePlayEnableAttr, &cursor_goal_y);
+@@ -1977,0 +1981,1
++    CoopSeamTitleMenuDrawn();

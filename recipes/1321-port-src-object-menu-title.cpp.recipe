@@ -1,0 +1,7 @@
+# port/src/object/menu/title.cpp from Chronicle's port/src/object/menu/title.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/title.cpp
+base port/src/object/menu/title.cpp
+from 7ba9424f182c7f2f0f33283af53d28bf9a62c8f7
+to 8e679a6a43006532c7a5b121e41a0b0680da091d
+@@ -3372,0 +3373,1
++    if (CoopSeamBootCardsSkipped()) return 1;

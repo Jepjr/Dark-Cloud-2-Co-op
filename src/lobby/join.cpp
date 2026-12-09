@@ -1,0 +1,233 @@
+// join.cpp: the joiner's ask (join.hpp). Jep, 2026-12-09.
+#include "coop/lobby/join.hpp"
+#include "coop/lobby/lobby.hpp"
+
+#include <algorithm>
+#include <filesystem>
+#include <initializer_list>
+#include <iterator>
+#include <optional>
+#include <system_error>
+
+#include "coop/core/switches.hpp"
+#include "coop/lobby/game_api.hpp"
+#include "coop/lobby/internet.hpp"
+#include "coop/lobby/lobby.hpp"
+
+namespace coop::lobby {
+namespace {
+
+// LOCAL, lifetime: process. This copy's ask, the text last typed on each Join row, the text kept in the save folder as last
+// written (a write only when it changes), and this PC's network (link's word: JoinHere).
+struct Joining {
+    JoinNow     now;
+    std::string last[2];
+    std::string written[4];
+    std::optional<bool> shown; // the host's address shown, once read
+    std::string here; // "a.b.c." (empty: not said, or no network)
+};
+Joining g_join;
+
+// CONST. The kept file's key of each Join row, of the friend's code and of the host's address shown ("yes", "no"), and its size past which it is not ours.
+constexpr const char *kKeys[4] = {"address", "code", "friend", "show_address"};
+constexpr int         kCodeRow = 1, kFriendRow = 2, kShownRow = 3;
+constexpr std::uintmax_t kFileMost = 1u << 12;
+constexpr std::size_t    kTypedMost = 64; // (an address with its port or a code is far shorter: longer is not ours)
+
+int Row(session::JoinBy by) {
+    return by == session::JoinBy::kCode ? kCodeRow : 0;
+}
+
+std::filesystem::path KeptPath() {
+    return (PathsSaveRoot() / ".." / "coop_join.json").lexically_normal();
+}
+
+// The kept file's text for a row, read now ("" when none, not ours, or unread). An address or code is ASCII (the name entry's
+// digits, letters, dot, colon and hyphen); anything else is not a value we wrote.
+std::string KeptRead(int row) {
+    std::error_code      error;
+    const auto           path = KeptPath();
+    const std::uintmax_t size = std::filesystem::exists(path, error) ? std::filesystem::file_size(path, error) : 0;
+    if (error || size == 0 || size > kFileMost) {
+        return "";
+    }
+    std::string text(static_cast<std::size_t>(size), ' ');
+    if (FilesRead(path, text.data(), text.size()) != text.size()) {
+        return "";
+    }
+    const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
+    const auto           value = root.is_object() ? root.find(kKeys[row]) : root.end();
+    if (value == root.end() || !value->is_string()) {
+        return "";
+    }
+    std::string kept = value->get<std::string>();
+    for (const char c : kept) {
+        if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) >= 0x7F) {
+            return "";
+        }
+    }
+    return kept.size() <= kTypedMost ? kept : std::string();
+}
+
+// The text link read as an address or code, kept for the next run in `rows` (every row written: the others as kept).
+void KeptWrite(std::initializer_list<int> rows, const std::string &typed) {
+    bool kept = true;
+    for (const int row : rows) {
+        kept = kept && g_join.written[row] == typed;
+    }
+    if (SwitchOn(TestSwitch::kLobbyJoinForgot) || kept) {
+        return;
+    }
+    for (const int row : rows) {
+        g_join.written[row] = typed;
+    }
+    nlohmann::json root = nlohmann::json::object();
+    for (int r = 0; r < static_cast<int>(std::size(kKeys)); ++r) {
+        const std::string value = std::find(rows.begin(), rows.end(), r) != rows.end() ? typed : KeptRead(r);
+        if (!value.empty()) {
+            root[kKeys[r]] = value;
+        }
+    }
+    const std::string text = root.dump(2) + "\n";
+    if (FilesWrite(KeptPath(), text.data(), text.size(), true) != FilesResult::kWritten) {
+        SessionLine("coop_join.json was not written");
+        return;
+    }
+    SessionLine(std::string("join: the last ") + kKeys[*rows.begin()] + " kept");
+}
+
+} // namespace
+
+void AskJoin(session::JoinBy by, const std::string &typed, bool keep) {
+    JoinNow &now = g_join.now;
+    now = JoinNow{};
+    now.by = by;
+    now.typed = typed;
+    now.keep = keep;
+    if (keep) {
+        g_join.last[Row(by)] = typed;
+    }
+    now.stage = JoinStage::kAsking;
+    now.words = "Joining " + typed + ".";
+}
+
+void EndJoin() {
+    g_join.now = JoinNow{};
+}
+
+const JoinNow &Join() {
+    return g_join.now;
+}
+
+std::string LastTyped(session::JoinBy by) {
+    const int row = Row(by);
+    if (!g_join.last[row].empty() || SwitchOn(TestSwitch::kLobbyJoinForgot)) {
+        return g_join.last[row];
+    }
+    if (std::string kept = KeptRead(row); !kept.empty()) {
+        return kept;
+    }
+    return by == session::JoinBy::kAddress ? g_join.here : std::string();
+}
+
+std::string KeptFriendCode() {
+    return SwitchOn(TestSwitch::kLobbyJoinForgot) ? std::string() : KeptRead(kFriendRow);
+}
+
+void KeepFriendCode(const std::string &code) {
+    g_join.last[kCodeRow] = code;
+    KeptWrite({kFriendRow, kCodeRow}, code);
+}
+
+bool KeptAddressShown() {
+    if (!g_join.shown) { // (asked every frame the panel draws: the file is read once)
+        g_join.shown = KeptRead(kShownRow) == "yes";
+    }
+    return *g_join.shown;
+}
+
+void KeepAddressShown(bool shown) {
+    g_join.shown = shown;
+    KeptWrite({kShownRow}, shown ? "yes" : "no");
+}
+
+void JoinHere(const std::string &address) {
+    const std::size_t colon = address.find(':');
+    const std::string ip = address.substr(0, colon);
+    const std::size_t dot = ip.rfind('.');
+    g_join.here = dot == std::string::npos || ip.rfind("127.", 0) == 0 ? std::string() : ip.substr(0, dot + 1);
+}
+
+std::optional<JoinAsk> JoinAsking() {
+    JoinNow &now = g_join.now;
+    if (now.stage != JoinStage::kAsking) {
+        return std::nullopt;
+    }
+    if (!now.answered || SwitchOn(TestSwitch::kNoAnswerCountsOn)) {
+        ++now.frames;
+    }
+    if (now.by == session::JoinBy::kCode) {
+        if (now.frames == kCodeNoteFrames) {
+            now.words = "No answer yet."; // (over this copy's code for the host; a strict NAT is the log's: transport socket.cpp)
+        }
+    } else if (now.frames > kNoAnswerFrames) {
+        now.stage = JoinStage::kNoAnswer;
+        now.words = "No answer from " + now.typed + ".";
+        return std::nullopt;
+    }
+    return JoinAsk{now.by, now.typed};
+}
+
+void JoinUnread() {
+    // What one looks like (DC1 netplay_title.cpp: "A code is 8 or 10 characters, 0-9 and letters but B, I, L, O, S, Z";
+    // "four numbers with dots, like 192.168.1.23"), in the message window's short lines
+    JoinNow &now = g_join.now;
+    now.stage = JoinStage::kUnread;
+    now.words = now.by == session::JoinBy::kCode ? "That is not a code.\nA code is 8 or 10 characters: 0-9 and\nletters but B, I, L, O, S and Z."
+                                                 : "That is not an address.\nAn address is four numbers with dots,\nlike 192.168.1.23.";
+}
+
+void JoinAsked(const std::string &host, long asks, bool answered) {
+    g_join.now.host = host;
+    g_join.now.answered = answered;
+    g_join.now.asks = asks;
+    if (!g_join.now.keep) {
+        return;
+    }
+    KeptWrite({Row(g_join.now.by)}, g_join.now.typed); // (read as an address or a code: kept for the next run)
+}
+
+void JoinOver(const std::string &words) {
+    JoinNow &now = g_join.now;
+    if (now.stage != JoinStage::kSame) {
+        return; // (out of the lobby already: its own Circle)
+    }
+    now.stage = JoinStage::kOver;
+    now.words = words;
+}
+
+void JoinAnswered(JoinStage stage, const std::string &words) {
+    JoinNow &now = g_join.now;
+    if (now.stage != JoinStage::kAsking) {
+        return;
+    }
+    now.stage = stage;
+    now.words = words;
+}
+
+void JoinNoSeat(const std::string &words) {
+    JoinNow &now = g_join.now;
+    if (now.stage != JoinStage::kSame) {
+        return;
+    }
+    now.stage = JoinStage::kNoSeat;
+    now.words = words;
+}
+
+void JoinGivenUp(const std::string &words) {
+    g_join.now.stage = JoinStage::kGivenUp;
+    g_join.now.words = words;
+    SessionLine("join given up: " + words);
+}
+
+} // namespace coop::lobby

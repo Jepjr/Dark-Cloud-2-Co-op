@@ -1,0 +1,188 @@
+// lobby_seats.hpp: the host's lobby seats once its game is under way (s14-start-seat; design-principles B3, C5). Jep, 2026-12-22.
+// Which seat an address holds, what a joiner's say is answered with, and when a seat is let go to the session. One rule for a
+// friend who sat in the room at Start and one who came in later (s8-drop-in): its Start is said kStartSays times; the seat is the
+// lobby's until its player is in the session. Till then a Ready heard after them has its Start said again (it was lost, or the Ready
+// is an old one: a friend who has begun passes the Start over); one who chooses again (its game started anew) has the seat as before its
+// Start; and one who leaves the lobby, or whose copy is gone, has it freed. DC1's answer: coop_lobby_step.ipp SeatFreed (a seat is
+// freed however its friend came).
+// Game-free: the link's lobby talk (src\link\lobby_talk.cpp) drives it. Selftest case seats (twins start-seats-held, late-say-back, seat-back-guessed).
+#pragma once
+
+#include <array>
+#include <optional>
+
+#include "coop/core/player_types.hpp"
+#include "coop/core/switches.hpp"
+#include "coop/session/link_watch.hpp"
+#include "coop/session/lobby_wire.hpp"
+#include "coop/transport/socket.hpp"
+
+namespace coop::session {
+
+// Frames Start is said before the host opens its link, and to one friend in the game under way: a lost room is said again.
+inline constexpr long kStartSays = 10;
+
+struct HostSeat {
+    std::optional<transport::Address> at;
+    LinkWatch                         watch;
+    // In a game under way: the link row its watch probes by (the table's free rows from its top: the session's own rows are taken
+    // from its foot, link TakeArriver), and the times Start was said to it once it is the session's (-1: it is not;
+    // kStartSays: all said, its player not in yet).
+    std::optional<PeerIx> row;
+    long                  start_says = -1;
+    bool                  waits = false; // ready, and no town to start in yet
+    // Its choice as it was at its Start, on a seat handed back to the lobby after it (SeatSay::kBack) and on no other: the one reason to let
+    // the seat go as its player plays after all. What the session holds of the player is none: an offer outlives a friend whose game died.
+    std::optional<LobbySeat> handed_back;
+};
+using HostSeats = std::array<HostSeat, kMaxPlayers>;
+
+// A taken seat in a game under way: its choice once its player is in the session, kept should its copy come back by itself after the seat was
+// freed, and the watch on the link of one in another place (the group's gone rule watches its own members alone).
+struct PlayedSeat {
+    std::optional<LobbySeat> was;
+    LinkWatch                watch;
+};
+
+// The seat an address holds in the game under way (its link row set), 0 for none.
+inline int SeatAt(const HostSeats &seats, const transport::Address &from) {
+    int seat = 0;
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        const HostSeat &one = seats[static_cast<std::size_t>(s - 1)];
+        seat = one.row && one.at == from ? s : seat;
+    }
+    return seat;
+}
+
+// At the host's Start: a friend who sat here has had its Start said, as one who came in later has; `row`: its link row in the
+// session. (Twin start-seats-held: no row, so nothing lets its seat go, and one that lost its Start is told no seat.)
+inline void SatAtStart(HostSeat &seat, PeerIx row) {
+    if (!SwitchOn(TestSwitch::kStartSeatsHeld)) {
+        seat.row = row;
+        seat.start_says = kStartSays;
+        seat.watch = LinkWatch{}; // (another link row's from here)
+    }
+}
+
+enum class SeatSay {
+    kTake,   // the lobby's own: its choice is taken
+    kPassed, // one of its last from before its Start, or its player is in
+    kStartAgain, // Ready, every Start said: its Start is said anew. A late Ready is no proof that it is in the lobby yet, and none is needed
+    kBack,   // choosing, every Start said: its game was started anew. The seat is the lobby's again: the session lets go of who was to come
+             // (link ArriverGone), its choice is taken, and it comes in by the one way (an old say, its player in after all: PlaysAfterAll)
+    kLeaves, // its Bye: the seat is freed, and the session lets go of who was to come
+};
+
+// A say from the address that holds the seat, `taken` its choice so far. `in`: its player is in the session, or its coming in is said already.
+inline SeatSay SeatHeard(HostSeat &seat, const LobbySay &say, bool in, const LobbySeat &taken) {
+    if (SwitchOn(TestSwitch::kStartSeatsHeld)) { // (as before: nothing it says past its Start is read)
+        return seat.start_says >= 0 ? SeatSay::kPassed : say.bye ? SeatSay::kLeaves : SeatSay::kTake;
+    }
+    if (seat.start_says >= 0 && in) {
+        return SeatSay::kPassed;
+    }
+    if (say.bye) {
+        return SeatSay::kLeaves;
+    }
+    if (seat.start_says < 0) {
+        return SeatSay::kTake;
+    }
+    if (seat.start_says < kStartSays) {
+        return SeatSay::kPassed;
+    }
+    if (say.ready && !SwitchOn(TestSwitch::kLateSayBack)) {
+        seat.start_says = 0;
+        return SeatSay::kStartAgain;
+    }
+    seat.start_says = -1;
+    seat.waits = false;
+    seat.handed_back = taken;
+    return SeatSay::kBack;
+}
+
+enum class SeatFrame {
+    kNothing,  // its Start is said, its player on the way in, or let go to the session just now
+    kSayRoom,  // the room with its Start is said to it now
+    kChooses,  // the lobby's, its friend choosing
+    kWaits,    // ready, and no town to start in now
+    kComes,    // ready: it comes in by the one way (link TakeArriver, then SeatComes)
+    kAfterAll, // handed back to the lobby, and its player plays: let go with its choice as at its Start (handed_back)
+    kLost,     // its copy is gone: the seat is freed, and once its Start was said the session lets go of who was to come
+};
+
+// What the link knows of a seat at a frame.
+struct SeatFacts {
+    bool in = false;    // its player is in the session, or its coming in is said already (link ArriverIn)
+    bool plays = false; // it is in this copy's group, or an offer is made to it (link PlaysOrOffered)
+    bool gone = false;  // its link's watch says its copy is gone
+    bool ready = false; // its choice is Ready
+    bool town = false;  // there is a town to start it in now
+};
+
+// A frame of a seat that has an address: kept, let go to the session, or freed. The link does what the answer says and decides nothing.
+inline SeatFrame SeatPlayFrame(HostSeat &seat, const PlayedSeat &played, const SeatFacts &is) {
+    if (seat.start_says >= 0) {
+        if (seat.start_says < kStartSays) {
+            ++seat.start_says;
+            if (seat.start_says == kStartSays && SwitchOn(TestSwitch::kStartSeatsHeld)) {
+                seat = HostSeat{}; // (as before: one who came in later is forgotten once the last is said)
+            }
+            return SeatFrame::kSayRoom;
+        }
+        if (is.in) {
+            seat = HostSeat{};
+            return SeatFrame::kNothing;
+        }
+        return is.gone ? SeatFrame::kLost : SeatFrame::kNothing;
+    }
+    if (SwitchOn(TestSwitch::kSeatBackGuessed) && !seat.handed_back && is.plays) {
+        seat.handed_back = played.was; // (the twin: guessed from what the session had of the player)
+    }
+    if (seat.handed_back && is.plays && !SwitchOn(TestSwitch::kLateSayBack)) {
+        return SeatFrame::kAfterAll;
+    }
+    return is.gone ? SeatFrame::kLost : !is.ready ? SeatFrame::kChooses : is.town ? SeatFrame::kComes : SeatFrame::kWaits;
+}
+
+// The session has taken its player as one who comes in (link TakeArriver), by its link row `row`: its Start is said from here.
+inline void SeatComes(HostSeat &seat, std::optional<PeerIx> row) {
+    seat.start_says = 0;
+    seat.row = row;
+    seat.watch = LinkWatch{};
+    seat.waits = false;
+    seat.handed_back.reset();
+}
+
+// A seat with an address is freed: its choice as at its Start is kept, should its copy come in by itself after all (PlayedSeatFrame), whether
+// the seat is the session's yet or was handed back. Its answer: whether the session has to let go of who was to come (link ArriverGone).
+inline bool SeatFreed(const HostSeat &seat, PlayedSeat &played, const LobbySeat &taken) {
+    if (seat.start_says >= 0) {
+        played.was = taken;
+        return true;
+    }
+    if (seat.handed_back && !SwitchOn(TestSwitch::kSeatBackGuessed)) { // (the session let go of it as it was handed back)
+        played.was = seat.handed_back;
+    }
+    return false;
+}
+
+enum class PlayedFrame {
+    kNothing,
+    kBack, // its player's copy came back by itself, its seat freed: the seat its own again (played.was)
+    kFree, // its player is in the session no more, or its copy is gone while it was in another place: the seat is free
+};
+
+// A frame of a seat no friend in the lobby holds. `in`: its player is in the session; `here`: in this copy's group; `gone`: the watch on one
+// in another place says its copy is gone.
+inline PlayedFrame PlayedSeatFrame(PlayedSeat &played, const LobbySeat &seat, bool in, bool here, bool gone) {
+    if (seat.state == SeatState::kOpen) {
+        return played.was && here ? PlayedFrame::kBack : PlayedFrame::kNothing;
+    }
+    if (!in && !played.was) {
+        return PlayedFrame::kNothing; // (seated, its player on its way in)
+    }
+    played.was = seat;
+    return !in || gone ? PlayedFrame::kFree : PlayedFrame::kNothing;
+}
+
+} // namespace coop::session

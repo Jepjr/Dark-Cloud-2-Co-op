@@ -1,0 +1,78 @@
+// lobby_wire.hpp: the lobby's two messages, before the link (s7-lobby; mockup 6 frames 05-08; design-principles B3, C1, C3,
+// C5). Jep, 2026-12-09. A joiner whose Hello is the host's (lobby\join.hpp kSame) says its choice to the host from the Endpoint
+// it asked from (kLobbySay: profile, hero, ready); the host decides every seat (one copy decides a meeting) and says the room
+// to each joiner (kLobbyRoom: every seat, which one is the reader's, the profiles the host's save holds, and Start once the
+// host began). Both go with no player named (from none, to the copy at the end): before the link no copy is a member, and the
+// transport refuses a stranger's datagram that names one. Read only through the checked reader; written only through the
+// writer; each with its fuzz case (session-selftest messages). DC1's lobby messages had no case of their own (R2's class).
+// Each carries its end (s7-lobby-leave; DC1 coop_lobby.cpp kBye, kTableClosed): a joiner's say with bye is its leave (said
+// three times, its seat freed at once), a room with closed is the host's (said three times to every seated joiner before its
+// Endpoint closes), so no copy is left waiting on one that went (design-principles B5).
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "coop/core/max_players.hpp"
+#include "coop/core/player_types.hpp"
+#include "coop/wire/reader.hpp"
+#include "coop/wire/writer.hpp"
+
+namespace coop::session {
+
+inline constexpr std::size_t kLobbyNameBytes = 40;   // a profile's name: the name entry's 20 letters, each up to two bytes
+inline constexpr int         kLobbyHeroes = Character::kCount; // characters a message may name, by number (0 Max, 1 Monica, the badges)
+inline constexpr std::size_t kLobbyProfilesMost = 16; // profiles a room lists (a save's bags: kMaxPlayers and those away)
+
+enum class SeatState : std::uint8_t {
+    kOpen,     // nobody
+    kChoosing, // a player, not ready
+    kReady,    // a player, ready
+    kCount
+};
+
+// A joiner's choice. `profile`: a profile the room lists, or a new one's name (new_profile; "" until named, never when ready);
+// hero: the hero under its cursor (its hover; -1: none yet), its pick once ready. bye: this joiner leaves the lobby (never
+// ready: a ready player's Circle takes Ready back first).
+struct LobbySay {
+    std::string profile;
+    bool        new_profile = false;
+    int         hero = -1;
+    bool        ready = false;
+    bool        bye = false;
+    friend bool operator==(const LobbySay &, const LobbySay &) = default;
+};
+
+// hero: the seat's pick, the hero it is ready on (-1 while choosing: the hero under a choosing player's cursor is its own
+// screen's, said in LobbySay, never the room's; DC1 coop_lobby.hpp: a seat's hover and its pick).
+struct LobbySeat {
+    SeatState   state = SeatState::kOpen;
+    std::string name; // the profile's (empty while open; may be empty while choosing, before a new profile is named)
+    int         hero = -1;
+    friend bool operator==(const LobbySeat &, const LobbySeat &) = default;
+};
+
+// The host's room as one joiner reads it. yours: the reader's seat, 1 to kMaxPlayers (0: no seat, the room is full).
+// closed: the host left its lobby, the room ended (no seat, no start, nothing listed: the word alone).
+struct LobbyRoom {
+    std::array<LobbySeat, kMaxPlayers> seats{};
+    int                                yours = 0;
+    bool                               start = false;
+    std::vector<std::string>           profiles;
+    bool                               closed = false;
+    bool                               waits = false; // the reader is ready and the host's game goes on in a place nobody can join now (s8-drop-in)
+    friend bool operator==(const LobbyRoom &, const LobbyRoom &) = default;
+};
+
+void                    WriteLobbySay(wire::Writer &w, const LobbySay &say);
+std::optional<LobbySay> ReadLobbySay(wire::Reader &r);
+void                     WriteLobbyRoom(wire::Writer &w, const LobbyRoom &room);
+std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r);
+
+// A name a profile may have: 1 to kLobbyNameBytes bytes, no control byte.
+bool NameFits(const std::string &name);
+
+} // namespace coop::session

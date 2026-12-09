@@ -1,0 +1,317 @@
+// room.cpp: the lobby's room (room.hpp), and the session's lines in the game's log (lobby.hpp SessionLine). Jep, 2026-12-09.
+#include "coop/lobby/room.hpp"
+
+#include <algorithm>
+
+#include "coop/core/switches.hpp"
+#include "coop/lobby/game_api.hpp"
+#include "coop/lobby/join.hpp"
+#include "coop/lobby/lobby.hpp"
+#include "coop/lobby/profiles.hpp"
+
+namespace coop::lobby {
+namespace {
+
+using session::LobbySeat;
+using session::SeatState;
+
+// LOCAL, lifetime: link (its lobby's before it: the room begins the link, and is over with it). This copy's room, from Host or
+// the Hello's same verdict to the lobby's end (a Circle out, the host's closed word or its copy gone) or, once Start began it, to its session's end (RoomSessionEnded: DC1 SessionEnded).
+RoomNow g_room;
+// LOCAL, lifetime: process. Notes made on this copy, every room's: each note's number (RoomNow::notes), never used twice, so a
+// screen that showed one room's notes never takes a later room's first note for one it showed.
+long g_notes_made = 0;
+
+LobbySeat &SeatOf(int seat) {
+    return g_room.room.seats[static_cast<std::size_t>(seat - 1)];
+}
+
+// A note in the host's window (DC1 coop_lobby_profiles.ipp Note), said in the log too.
+void Note(const std::string &text) {
+    g_room.note = text;
+    g_room.notes = ++g_notes_made;
+    SessionLine("room: note: " + text);
+}
+
+} // namespace
+
+void RoomOpenHost(const std::string &profile, const std::vector<std::string> &profiles) {
+    g_room = RoomNow{};
+    g_room.role = RoomRole::kHost;
+    g_room.room.profiles = profiles;
+    g_room.room.yours = 1;
+    g_room.mine.profile = profile; // ("": not named yet; the lobby's New profile names it)
+    g_room.mine.new_profile = true;
+    for (const std::string &known : profiles) {
+        g_room.mine.new_profile = g_room.mine.new_profile && known != profile;
+    }
+    SeatOf(1) = LobbySeat{SeatState::kChoosing, profile, -1};
+}
+
+void RoomOpenJoiner() {
+    g_room = RoomNow{};
+    g_room.role = RoomRole::kJoiner;
+    // The host's settings this copy plays with for the session, told as the room's first note (the join's words past their
+    // first line, join_heard.cpp JoinedWords; the title's window closes at once on a same verdict). DC1 told its joiner the
+    // host's options (DCO-26): DCO2-NEW-coop-s7-host-settings.
+    const JoinNow &join = Join();
+    if (const std::size_t cut = join.words.find('\n'); join.stage == JoinStage::kSame && cut != std::string::npos) {
+        Note(join.words.substr(cut + 1));
+    }
+}
+
+void RoomEnd() {
+    g_room = RoomNow{};
+}
+
+void RoomSessionEnded(const char *why) {
+    if (g_room.role == RoomRole::kNone) {
+        return;
+    }
+    if (SwitchOn(TestSwitch::kLobbyRoomKept)) { // (the twin: kept past its session, as before)
+        SessionLine(std::string("room: its session ended (") + why + "): the room kept (twin lobby-room-kept)");
+        return;
+    }
+    int seated = 0;
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        seated += SeatOf(s).state != SeatState::kOpen ? 1 : 0;
+    }
+    g_room = RoomNow{};
+    SessionLine(std::string("room: its session ended (") + why + "): the room emptied (" + std::to_string(seated) + " seats were taken)");
+}
+
+std::string SeatName(int seat) {
+    if (seat < 1 || seat > kMaxPlayers || SeatOf(seat).name.empty()) {
+        return "Player " + std::to_string(seat);
+    }
+    return SeatOf(seat).name;
+}
+
+const RoomNow &Room() {
+    return g_room;
+}
+
+int RoomSeats() {
+    return SwitchOn(TestSwitch::kLobbySeatsAll) ? kMaxPlayers : std::min(kHeroes, kMaxPlayers);
+}
+
+std::optional<std::string> NoSeatWords(const session::LobbyRoom &room) {
+    if (room.yours >= 1 && room.yours <= kMaxPlayers) {
+        return std::nullopt;
+    }
+    // (DC1 messages.ipp "the host's lobby has no seat for this copy"; its seats past the link's capacity "coming later")
+    const int seats = RoomSeats();
+    return seats < kMaxPlayers ? "This game has no seat for you.\n" + std::to_string(seats) + " players for now: more are coming later."
+                               : std::string("This game has no seat for you.\nEvery seat is taken.");
+}
+
+std::optional<int> HeroHolder(int hero, int seat) {
+    if (hero < 0 || SwitchOn(TestSwitch::kLobbyHeroShared)) { // (the twin: a held hero is free to take)
+        return std::nullopt;
+    }
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        if (s != seat && SeatOf(s).state != SeatState::kOpen && SeatOf(s).hero == hero) {
+            return s;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<int> ProfileHolder(const std::string &name, int seat) {
+    if (name.empty() || SwitchOn(TestSwitch::kLobbyProfileShared)) { // (the twin: a held profile is free to take)
+        return std::nullopt;
+    }
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        if (s != seat && SeatOf(s).state != SeatState::kOpen && SameProfile(SeatOf(s).name, name)) {
+            return s;
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<std::string> FreeProfiles(int seat) {
+    std::vector<std::string> free;
+    for (const std::string &profile : g_room.room.profiles) {
+        if (!ProfileHolder(profile, seat)) {
+            free.push_back(profile);
+        }
+    }
+    return free;
+}
+
+// This copy's own Ready, refused (its hero or its profile another seat's, or no such hero): the want is cleared (the say no
+// longer ready, never resent as ready), and view plays the refusal. One rule for every refusal (DC1 coop_lobby_messages.ipp
+// refused, refuse_seq).
+void WantRefused(const std::string &why) {
+    if (g_room.mine.ready && !SwitchOn(TestSwitch::kLobbyWantKept)) {
+        g_room.mine.ready = false;
+        ++g_room.refused;
+        SessionLine("this copy's Ready refused: " + why);
+    }
+}
+
+bool AllReady() {
+    bool any = false;
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        if (SeatOf(s).state == SeatState::kChoosing) {
+            return false;
+        }
+        any = any || SeatOf(s).state == SeatState::kReady;
+    }
+    return any;
+}
+
+void SetMine(const session::LobbySay &say) {
+    g_room.mine = say;
+    if (g_room.role == RoomRole::kHost) {
+        std::string why;
+        if (!RoomTake(1, say, &why) && say.ready) {
+            WantRefused(why);
+        }
+    }
+}
+
+void RoomStart() {
+    if (g_room.role == RoomRole::kHost && AllReady()) {
+        g_room.room.start = true;
+        ProfilesPlayed(g_room.room.seats); // (each profile remembers the hero it played: DC1 coop_lobby_draw.ipp's Start)
+    }
+}
+
+std::optional<int> RoomSeat() {
+    for (int s = 1; s <= RoomSeats(); ++s) { // (seats past RoomSeats are never given: "coming later")
+        if (SeatOf(s).state == SeatState::kOpen) {
+            SeatOf(s) = LobbySeat{SeatState::kChoosing, "", -1};
+            Note(SeatName(s) + " joined."); // (DC1 coop_lobby_messages.ipp: its seat taken, then again as it is named)
+            return s;
+        }
+    }
+    return std::nullopt;
+}
+
+bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
+    if (seat < 1 || seat > kMaxPlayers || SeatOf(seat).state == SeatState::kOpen) {
+        *why = "no such seat";
+        return false;
+    }
+    ++g_room.heard;
+    LobbySeat &taken = SeatOf(seat);
+    // A profile is one seat's (DC1 coop_lobby_profiles.ipp Name, NameInUse: one bag per profile), spelt as the host keeps it.
+    const std::string name = ProfileSpelling(say.profile);
+    if (const std::optional<int> holder = ProfileHolder(name, seat)) {
+        *why = "profile " + name + " is seat " + std::to_string(*holder) + "'s";
+        taken.state = SeatState::kChoosing;
+        taken.hero = -1;
+        return false;
+    }
+    if (!name.empty() && taken.name.empty() && g_room.role == RoomRole::kHost && seat != g_room.room.yours) {
+        Note(name + " joined."); // (a joiner's seat named: DC1 coop_lobby_messages.ipp, its Name taken)
+    }
+    taken.name = name;
+    if (!name.empty() && g_room.role == RoomRole::kHost) { // a new name: kept, and listed at once (DC1's list is the kept profiles)
+        ProfileMade(name);
+        std::vector<std::string> &listed = g_room.room.profiles;
+        if (session::NameFits(name) && listed.size() < session::kLobbyProfilesMost &&
+            std::none_of(listed.begin(), listed.end(), [&](const std::string &p) { return SameProfile(p, name); })) {
+            listed.push_back(name);
+        }
+    }
+    if (say.hero >= kHeroes) {
+        *why = "no such hero";
+        taken.state = SeatState::kChoosing;
+        taken.hero = -1;
+        return false;
+    }
+    // The seat's hero is its pick, the hero it is ready on; the hero under a choosing player's cursor is its own screen's and
+    // holds nothing (DC1 coop_lobby.hpp: a seat's hover and its pick, "a locked member is nobody else's";
+    // DCO2-NEW-coop-s7-lobby-pick-profiles). Twin lobby-hover-held: the hover is the seat's, as before.
+    const bool hover_held = SwitchOn(TestSwitch::kLobbyHoverHeld);
+    if (!say.ready && !hover_held) {
+        taken.state = SeatState::kChoosing;
+        taken.hero = -1;
+        return true;
+    }
+    if (const std::optional<int> holder = HeroHolder(say.hero, seat)) {
+        *why = "hero held by seat " + std::to_string(*holder);
+        taken.state = SeatState::kChoosing;
+        taken.hero = hover_held ? taken.hero : -1;
+        return false;
+    }
+    taken.hero = say.hero;
+    taken.state = say.ready && say.hero >= 0 ? SeatState::kReady : SeatState::kChoosing;
+    return true;
+}
+
+session::LobbyRoom RoomFor(int seat) {
+    session::LobbyRoom room = g_room.room;
+    room.yours = seat;
+    if (g_room.begun && seat != g_room.room.yours) { // a game under way: start is each seat's own, once it is ready (s8-drop-in;
+        const bool ready = seat >= 1 && seat <= kMaxPlayers && SeatOf(seat).state == SeatState::kReady; // DC1 FEATURES.md:66)
+        room.waits = ready && g_room.waits[static_cast<std::size_t>(seat - 1)];
+        room.start = ready && !room.waits;
+    }
+    return room;
+}
+
+void RoomLeave(int seat, bool lost) {
+    if (seat >= 1 && seat <= kMaxPlayers && seat != g_room.room.yours && SeatOf(seat).state != SeatState::kOpen) {
+        Note(SeatName(seat) + (lost ? " lost connection." : " left.")); // (DC1 coop_lobby_seats.ipp Leave; messages.ipp kSilence)
+        SeatOf(seat) = LobbySeat{};
+    }
+}
+
+void RoomWaits(int seat, bool waits) {
+    if (seat >= 1 && seat <= kMaxPlayers) {
+        g_room.waits[static_cast<std::size_t>(seat - 1)] = waits;
+    }
+}
+
+void RoomBack(int seat, const session::LobbySeat &was) {
+    if (seat >= 1 && seat <= kMaxPlayers) {
+        SeatOf(seat) = was;
+        SessionLine("room: player " + std::to_string(seat) + " came back by itself: its seat its own again");
+    }
+}
+
+void RoomHeard(const session::LobbyRoom &room) {
+    if (g_room.role != RoomRole::kJoiner) {
+        return;
+    }
+    if (const std::optional<std::string> words = NoSeatWords(room)) { // the host's room has no seat for this copy: out, said why
+        SessionLine("room: no seat for this copy (" + std::to_string(RoomSeats()) + " seats)");
+        JoinNoSeat(*words);
+        RoomEnd();
+        return;
+    }
+    if (room.waits && !g_room.room.waits) {
+        Note("The host is in a scene.\nYou join as it ends.");
+    }
+    g_room.room = room;
+    ++g_room.heard;
+    const int yours = room.yours;
+    if (yours >= 1 && yours <= kMaxPlayers && SeatOf(yours).state == SeatState::kChoosing && g_room.mine.ready) {
+        if (const std::optional<int> holder = HeroHolder(g_room.mine.hero, yours)) { // (the host took another seat's Ready first)
+            WantRefused("hero held by seat " + std::to_string(*holder));
+        } else if (const std::optional<int> named = ProfileHolder(g_room.mine.profile, yours)) {
+            WantRefused("profile " + g_room.mine.profile + " is seat " + std::to_string(*named) + "'s");
+        }
+    }
+}
+
+void RoomBegun(bool begun) {
+    g_room.begun = begun;
+}
+
+bool RoomBegun() {
+    return g_room.begun;
+}
+
+void SessionLine(const std::string &line) {
+    CT_LOG_INFO(Main, "coop: {}", line);
+}
+
+std::filesystem::path SessionLogFile() {
+    return LogFilePath();
+}
+
+} // namespace coop::lobby

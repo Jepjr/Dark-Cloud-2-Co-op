@@ -1,0 +1,9 @@
+# port/src/object/menu/nameregi.cpp from Chronicle's port/src/object/menu/nameregi.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nameregi.cpp
+base port/src/object/menu/nameregi.cpp
+from c88c59cd786b9818391981028c0a0a48bc6d890d
+to a1d75e1b1633694d50f9f7b536b5a2cf7107fc15
+@@ -30,0 +31,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1530,0 +1532,1
++                        CoopSeamNameEntered(converted_name);

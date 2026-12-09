@@ -1,0 +1,491 @@
+// title_rows.cpp: the title's Multiplayer rows (s7-lobby; mockup 6 frames 01-04, approved by the owner at SD 119; DC1 FEATURES.md
+// "Connecting", title_mpmenu.cpp). Jep, 2026-12-09. Each copy's own (LOCAL): nothing here is the step's.
+//   Top          New Game, Continue, Multiplayer, Extras, Options: the game's four rows as the game has them, Multiplayer
+//                ours under Continue (Extras and Options a place down)
+//   Multiplayer  Host New Game, Host Continue, Join, Back
+//   Join         IP address, Code, Steam, Back
+// Circle backs out a level at every level (on the top level the game's own: to PUSH START). The game's rows stay the game's:
+// on a frame with no Up or Down the game's own lines choose them, with its select on the row our cursor is on (its sound, its
+// fade, its menu). IP address and Code open the game's name entry screen (the keyword entry an event opens: SetEventKeyword
+// with our prompt, through the title's own way into its menu, as Options opens it); the text typed (CoopSeamNameEntered)
+// starts the joiner's ask (lobby AskJoin), whose stage the game's message window shows over the rows until Circle (or Cross
+// once it is answered) closes it: a refusal in its plain words; and, back from a lobby the host ended (its closed word, its
+// copy gone: lobby JoinOver), why (s7-lobby-leave).
+// Drawn into TitleModeDraw's own sprite batch: the game's rows as the atlas's cells, ours on the port's blank plate in its
+// title lettering (ui_native TitlePlate*), at the game's place and spacing (its first row at 0x64, 0x3A apart).
+// A title with the hard disk row (TitleHDDCheckFlag: never on a PC) is the game's own, untouched.
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "coop/core/switches.hpp"
+#include "coop/lobby/host.hpp"
+#include "coop/lobby/internet.hpp"
+#include "coop/lobby/join.hpp"
+#include "coop/lobby/lobby.hpp"
+#include "coop/lobby/profiles.hpp"
+#include "coop/lobby/room.hpp"
+#include "coop/seam/coop_seam.hpp"
+#include "coop/view/game_api.hpp"
+#include "coop/view/ui_native.hpp"
+#include "coop/view/view.hpp"
+#include "coop/split/panes.hpp"
+#include "coop/split/ring.hpp"
+
+namespace coop {
+namespace {
+
+// CONST. The rows of each level: a game row (its TITLE_MENU_* and its plate) or ours (words).
+enum class Act { kGame, kMultiplayer, kHostNew, kHostContinue, kJoin, kJoinAddress, kJoinCode, kJoinSteam, kBack };
+struct Row {
+    Act               act;
+    const char       *words;    // ours
+    int               game;     // the game's TITLE_MENU_* (kGame)
+    ui::TitleGameRow  plate;    // (kGame)
+};
+constexpr Row kTop[] = {
+    {Act::kGame, nullptr, TITLE_MENU_NEW_GAME, ui::TitleGameRow::kNewGame},
+    {Act::kGame, nullptr, TITLE_MENU_CONTINUE, ui::TitleGameRow::kContinue},
+    {Act::kMultiplayer, "Multiplayer", -1, {}},
+    {Act::kGame, nullptr, TITLE_MENU_OMAKE, ui::TitleGameRow::kExtras},
+    {Act::kGame, nullptr, TITLE_MENU_OPTION, ui::TitleGameRow::kOptions},
+};
+constexpr Row kMultiplayer[] = {
+    {Act::kHostNew, "Host New Game", -1, {}},
+    {Act::kHostContinue, "Host Continue", -1, {}},
+    {Act::kJoin, "Join", -1, {}},
+    {Act::kBack, "Back", -1, {}},
+};
+constexpr Row kJoinRows[] = {
+    {Act::kJoinAddress, "IP address", -1, {}},
+    {Act::kJoinCode, "Code", -1, {}},
+    {Act::kJoinSteam, "Steam", -1, {}},
+    {Act::kBack, "Back", -1, {}},
+};
+struct Rows {
+    const Row *row;
+    int        count;
+};
+constexpr Rows kLevels[] = {
+    {kTop, static_cast<int>(std::size(kTop))},
+    {kMultiplayer, static_cast<int>(std::size(kMultiplayer))},
+    {kJoinRows, static_cast<int>(std::size(kJoinRows))},
+};
+// CONST. The game's own plates: the first row's top, the step between rows (TitleModeDraw), its menu's full alpha, and where
+// the message window's top sits (over the rows' middle).
+constexpr int   kFirstY = 0x64, kStepY = 0x3A, kWindowY = 0xA0;
+constexpr float kFullAlpha = 128.0f;
+// CONST. The name entry screen's prompts (its message window: mockup 6 frames 04, 07b).
+constexpr char kCodePrompt[] = "Enter the host's code.";
+constexpr char kAddressPrompt[] = "Enter the host's address.";
+constexpr char kProfilePrompt[] = "Enter your profile's name.";
+
+// What a name entry is for: Join's two rows, or the lobby's profile (a new profile's name).
+enum class Entry { kAddress, kCode, kProfile };
+
+// LOCAL, lifetime: process. Where this copy's title rows stand: the level and our cursor, the game's select as we last set it
+// (a change by the game: its title return, its start), whether the game's menu was full (a fall below: the menu came back
+// from PUSH START, a new entry at the top), Join's name entry, and what the last frames showed (TitleRowsShown).
+struct TitleRows {
+    TitleLevel                     level = TitleLevel::kTop;
+    int                            row = 0;
+    int                            written = -1;
+    bool                           full_seen = false;
+    std::optional<Entry>           entry;      // a name entry asked: the title opens it as its next menu
+    bool                           entry_open = false;
+    std::optional<std::string>     typed;      // the text the entry gave (none: cancelled)
+    bool                           window = false;
+    int                            pane_asked = 0; // the port of the first pane's game this pane last asked to join (JoinFirstPane)
+    std::optional<std::string>     typed_choice;   // a test's word for the text typed on Join (SetJoinTypedChoice)
+    std::optional<std::string>     profile_choice; // ... for a new profile's name (SetProfileTypedChoice)
+    std::string                    profile;        // the last profile name typed (the entry starts from it)
+    bool                           continue_load = false; // Host Continue: the game's load screen is open for the host's lobby
+    std::optional<std::array<int, sizeof MenuArg.result / sizeof MenuArg.result[0]>> loaded; // ... and the save it loaded: the load's result, held
+    TitleShown                     shown;
+};
+TitleRows g_title;
+
+const Rows &Level() {
+    return kLevels[static_cast<int>(g_title.level)];
+}
+
+int TopRowOfGame(int select) {
+    for (int r = 0; r < static_cast<int>(std::size(kTop)); ++r) {
+        if (kTop[r].act == Act::kGame && kTop[r].game == select) {
+            return r;
+        }
+    }
+    return 0;
+}
+
+void Enter(TitleLevel level, int row) {
+    g_title.level = level;
+    g_title.row = row;
+}
+
+int RowOf(const Row *rows, int count, Act act) {
+    for (int r = 0; r < count; ++r) {
+        if (rows[r].act == act) {
+            return r;
+        }
+    }
+    return 0;
+}
+
+// The window's frame: the ask, once the name entry gave its text. The host's Hello the same: link opens the joiner's room on
+// that verdict, and the lobby opens on the first room the host says with a seat for this copy (the joiner names its profile
+// in the lobby, its New profile row); a room with no seat ends the room and the window says why (lobby NoSeatWords: "coming
+// later"), the lobby never opened (DC1 coop_lobby_messages.ipp: the first table opens the guest's lobby, none with no seat).
+bool WindowKey(int push) {
+    const lobby::JoinNow &join = lobby::Join();
+    if (join.stage == lobby::JoinStage::kNone) {
+        g_title.window = false;
+        return false;
+    }
+    const bool seated = join.stage == lobby::JoinStage::kSame && lobby::Room().role == lobby::RoomRole::kJoiner && lobby::Room().room.yours != 0;
+    if (seated) { // the lobby: the host's room seats this copy
+        g_title.window = false;
+        LobbyScreenNext();
+        return false;
+    }
+    const bool asking = join.stage == lobby::JoinStage::kAsking || join.stage == lobby::JoinStage::kSame; // (kSame: its room not heard yet)
+    if ((push & MENU_PUSH_BUTTON_CANCEL) || (!asking && (push & MENU_PUSH_BUTTON_DECIDE))) {
+        ui::Sound(asking ? ui::Se::Refused : ui::Se::Decide);
+        lobby::EndJoin();
+        if (lobby::Room().role == lobby::RoomRole::kJoiner) {
+            lobby::RoomEnd(); // (out before the host's room was heard: link's joiner side ends with it)
+        }
+        g_title.window = false;
+    }
+    return true;
+}
+
+} // namespace
+
+const TitleShown &TitleRowsShown() {
+    return g_title.shown;
+}
+
+void SetJoinTypedChoice(std::optional<std::string> text) {
+    g_title.typed_choice = std::move(text);
+}
+
+void SetProfileTypedChoice(std::optional<std::string> text) {
+    g_title.profile_choice = std::move(text);
+}
+
+} // namespace coop
+
+using namespace coop;
+
+namespace {
+
+// The game's own choice made on this frame, its select on `row`: as if the decide button were pushed (the title's way into
+// its menus: Options' to a name entry, New Game's to its Select Costume screen as the lobby).
+int Choose(short *select, int *push, int row) {
+    *select = static_cast<short>(row);
+    *push |= MENU_PUSH_BUTTON_DECIDE;
+    g_title.written = *select;
+    return 0;
+}
+
+// Back from the lobby's New profile name entry: a name that fits is this copy's new profile; the lobby opens again either way.
+void ProfileEntered(const std::optional<std::string> &typed) {
+    if (typed && session::NameFits(*typed)) {
+        g_title.profile = *typed;
+        session::LobbySay say = lobby::Room().mine;
+        say.profile = *typed;
+        say.new_profile = true;
+        say.ready = false;
+        lobby::SetMine(say);
+    } else if (typed) {
+        ui::Sound(ui::Se::Refused);
+    }
+    if (lobby::Room().role != lobby::RoomRole::kNone) {
+        LobbyScreenNext();
+    }
+}
+
+// A split screen's pane past the first (DC1: a second player on this PC joins by its card): the first pane's game hosts, so this
+// one, at the title's rows, asks to join it, once each time it hosts, its stages in the window as its player's own ask has them.
+void JoinFirstPane(TitleRows &t) {
+    const split::Pane &pane = split::ThisPane();
+    if (pane.ring == nullptr || pane.view <= 0) {
+        return;
+    }
+    const int port = SwitchOn(TestSwitch::kSplitNoJoin) ? 0 : pane.ring->HostPort();
+    if (port != t.pane_asked && (port == 0 || (!t.window && !t.entry && lobby::Join().stage == lobby::JoinStage::kNone))) {
+        t.pane_asked = port;
+        if (port != 0) {
+            lobby::AskJoin(session::JoinBy::kAddress, "127.0.0.1:" + std::to_string(port), false);
+            t.window = true;
+            ui::Sound(ui::Se::Window);
+        }
+    }
+}
+
+} // namespace
+
+int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alpha, int hdd_row) {
+    TitleRows &t = g_title;
+    if (hdd_row != 0 || select == nullptr || push_at == nullptr) {
+        return 0;
+    }
+    const int push = *push_at;
+    if (menu_alpha < kFullAlpha && t.full_seen && !t.entry_open) { // the menu came back from PUSH START: a new entry, at the top
+        t.full_seen = false;
+        Enter(TitleLevel::kTop, TopRowOfGame(*select));
+        t.written = *select;
+    }
+    t.full_seen = t.full_seen || menu_alpha >= kFullAlpha;
+    if (t.entry_open) { // back from a name entry (the title's return): Join's text starts the ask; a profile's opens the lobby
+        t.entry_open = false;
+        CodeEntryOpened(false);
+        t.shown.entry = 0;
+        t.shown.entry_start[0] = 0;
+        if (t.entry == Entry::kProfile) {
+            ProfileEntered(t.typed);
+        } else if (t.typed && t.entry) {
+            lobby::AskJoin(*t.entry == Entry::kCode ? session::JoinBy::kCode : session::JoinBy::kAddress, *t.typed);
+            t.window = true;
+            ui::Sound(ui::Se::Window);
+        }
+        t.entry.reset();
+        t.typed.reset();
+        t.written = *select;
+        return 1;
+    }
+    JoinFirstPane(t);
+    if (!t.window && lobby::Join().stage == lobby::JoinStage::kOver) { // the host's lobby ended for this copy: why, over the rows
+        t.window = true;
+        ui::Sound(ui::Se::Window);
+    }
+    if (t.window && WindowKey(push)) {
+        return 1;
+    }
+    if (LobbyNameWanted()) { // the lobby's New profile: its name entry, then the lobby again
+        t.entry = Entry::kProfile;
+    }
+    if (t.entry == Entry::kProfile) { // the profile's name entry, through Options' way into the title's menu
+        return Choose(select, push_at, TITLE_MENU_OPTION);
+    }
+    if (LobbyScreenWanted()) { // the lobby: New Game's own Select Costume screen (Host Continue's: through Continue's way in)
+        return Choose(select, push_at, t.loaded ? TITLE_MENU_CONTINUE : TITLE_MENU_NEW_GAME);
+    }
+    if (t.loaded && lobby::Room().role == lobby::RoomRole::kNone) {
+        t.loaded.reset(); // (out of the Host Continue lobby: its save is no longer held for it)
+    }
+    if (t.level == TitleLevel::kTop && *select != t.written) { // the game set its select (its start, its return)
+        t.row = TopRowOfGame(*select);
+        t.written = *select;
+    }
+    const Rows &rows = Level();
+    const Row  &on = rows.row[t.row];
+    const int   move = (GamePad__2.Down(PAD_DOWN) != 0 ? 1 : 0) - (GamePad__2.Down(PAD_UP) != 0 ? 1 : 0);
+    if (GamePad__2.Down(PAD_DOWN) != 0 || GamePad__2.Down(PAD_UP) != 0) {
+        const int to = std::clamp(t.row + move, 0, rows.count - 1);
+        if (to != t.row) {
+            t.row = to;
+            ui::Sound(ui::Se::Cursor);
+            if (rows.row[to].act == Act::kGame) {
+                *select = static_cast<short>(rows.row[to].game);
+                t.written = *select;
+            }
+        }
+        return 1;
+    }
+    const bool decide = (push & MENU_PUSH_BUTTON_DECIDE) != 0 || start != 0;
+    if (on.act == Act::kGame) {
+        return 0; // the game's own choice and cancel, its select on this row
+    }
+    if (push & MENU_PUSH_BUTTON_CANCEL) {
+        if (t.level == TitleLevel::kTop) {
+            return 0; // the game's own: to PUSH START
+        }
+        ui::Sound(ui::Se::Refused);
+        if (t.level == TitleLevel::kMultiplayer) {
+            Enter(TitleLevel::kTop, RowOf(kTop, static_cast<int>(std::size(kTop)), Act::kMultiplayer));
+        } else {
+            Enter(TitleLevel::kMultiplayer, RowOf(kMultiplayer, static_cast<int>(std::size(kMultiplayer)), Act::kJoin));
+        }
+        return 1;
+    }
+    if (!decide) {
+        return 1;
+    }
+    switch (on.act) {
+        case Act::kMultiplayer:
+            ui::Sound(ui::Se::Decide);
+            Enter(TitleLevel::kMultiplayer, 0);
+            lobby::MultiplayerOpened(); // (a host or a join comes next: this copy's scripts read while the player chooses)
+            return 1;
+        case Act::kJoin:
+            ui::Sound(ui::Se::Decide);
+            Enter(TitleLevel::kJoin, 0);
+            return 1;
+        case Act::kBack:
+            ui::Sound(ui::Se::Refused);
+            if (t.level == TitleLevel::kJoin) {
+                Enter(TitleLevel::kMultiplayer, RowOf(kMultiplayer, static_cast<int>(std::size(kMultiplayer)), Act::kJoin));
+            } else {
+                Enter(TitleLevel::kTop, RowOf(kTop, static_cast<int>(std::size(kTop)), Act::kMultiplayer));
+            }
+            return 1;
+        case Act::kJoinAddress:
+        case Act::kJoinCode:
+            // The name entry, through the title's own way into its menu (Options' fade and open; CoopSeamTitleMenuOpen names
+            // the entry in place of the Options page): the game's lines run with its select on Options.
+            t.entry = on.act == Act::kJoinCode ? Entry::kCode : Entry::kAddress;
+            *select = TITLE_MENU_OPTION;
+            t.written = *select;
+            return 0;
+        case Act::kHostContinue:
+            // Host Continue: the game's own Continue first, its load screen (DC1 coop_lobby.hpp:5-7: the save is picked, then
+            // the lobby opens: CoopSeamTitleMenuEnded). Twin lobby-continue-new: the lobby at once, no save picked.
+            if (!SwitchOn(TestSwitch::kLobbyContinueNew)) {
+                t.continue_load = true;
+                t.loaded.reset();
+                lobby::SessionLine("Host Continue: the load screen");
+                return Choose(select, push_at, TITLE_MENU_CONTINUE);
+            }
+            [[fallthrough]];
+        case Act::kHostNew:
+            // Host: the lobby, seat 1 this copy's; its Profile row lists the profiles this save folder keeps (lobby profiles)
+            ui::Sound(ui::Se::Decide);
+            t.loaded.reset();
+            lobby::HostStart(on.act == Act::kHostNew);
+            lobby::RoomOpenHost("", lobby::ProfilesRead());
+            LobbyScreenNext();
+            return 1;
+        default:
+            ui::Sound(ui::Se::Refused); // Steam (Left: s7-steam's friends path gives no join target yet)
+            return 1;
+    }
+}
+
+void coop::TitleRowsPlates(int x, int *row_num, int select, float menu_alpha, int omake_enabled, float *cursor_goal_y) {
+    TitleRows &t = g_title;
+    if (row_num == nullptr || *row_num != 4) { // (the hard disk row's title: the game's own)
+        return;
+    }
+    (void) select;
+    const Rows &rows = Level();
+    TitleShown &shown = t.shown;
+    ++shown.frames;
+    shown.level = t.level;
+    shown.row = t.row;
+    shown.rows = rows.count;
+    for (int r = 0; r < rows.count; ++r) {
+        const Row  &row = rows.row[r];
+        const float y = static_cast<float>(kFirstY + r * kStepY);
+        const bool  dim = row.act == Act::kGame && row.game == TITLE_MENU_OMAKE && omake_enabled == 0;
+        const ui::Box box = row.act == Act::kGame ? ui::TitleGamePlate(static_cast<float>(x), y, row.plate, dim, menu_alpha)
+                                                  : ui::TitleWordsPlate(static_cast<float>(x), y, row.words, false, menu_alpha);
+        if (r < kTitleRowsMost) {
+            shown.plate[r] = {box.x, box.y, box.w, box.h};
+            std::snprintf(shown.words[r], sizeof shown.words[r], "%s", row.words != nullptr ? row.words : "(game)");
+        }
+        if (r == t.row && cursor_goal_y != nullptr) {
+            *cursor_goal_y = y;
+        }
+    }
+    *row_num = 0; // the game's loop draws none
+}
+
+void CoopSeamTitleMenuDrawn() {
+    TitleShown &shown = g_title.shown;
+    shown.window = {};
+    shown.window_words[0] = 0;
+    if (!g_title.window) {
+        return;
+    }
+    const lobby::JoinNow &join = lobby::Join();
+    std::string           words = join.words;
+    if (const std::string own = lobby::OwnCodeLine(); join.stage == lobby::JoinStage::kAsking && !own.empty()) {
+        words += "\n" + own; // a join by code: this copy's own code, for a host behind a strict router (mockup 9 frames 20, 21)
+    }
+    const ui::Box         box = ui::MessageWindow(words.c_str(), kWindowY);
+    shown.window = {box.x, box.y, box.w, box.h};
+    std::snprintf(shown.window_words, sizeof shown.window_words, "%s", words.c_str());
+}
+
+void CoopSeamTitleMenuOpen() {
+    TitleRows &t = g_title;
+    if (MenuArg.open_type == MENU_OPEN_TITLE_SAVE && t.loaded && LobbyScreenWanted()) {
+        // Host Continue's lobby, its save loaded: Continue's way into the title's menu opens the Select Costume screen in place
+        // of the load screen (no New Game's InitSaveData: the loaded save stands), as New Game opens it (its param 0: the
+        // costume lines' Monica off; the lobby has none)
+        MenuArg.open_type = MENU_OPEN_COSTUME;
+        MenuArg.param[0] = 0;
+    }
+    if (MenuArg.open_type == MENU_OPEN_COSTUME) { // New Game's screen: the lobby, when the title chose it for the lobby
+        LobbyScreenOpened();
+        return;
+    }
+    if (!t.entry || t.entry_open) {
+        return;
+    }
+    char keyword[sizeof Nameregi_Target.keyword]; // (SetEventKeyword copies both into the entry's own)
+    char topic[64];
+    const std::optional<std::string> &choice = *t.entry == Entry::kProfile ? t.profile_choice : t.typed_choice; // a test's word
+    const std::string &last = choice                       ? *choice
+                              : *t.entry == Entry::kProfile ? t.profile
+                                                            : lobby::LastTyped(*t.entry == Entry::kCode ? session::JoinBy::kCode : session::JoinBy::kAddress);
+    std::snprintf(keyword, sizeof keyword, "%s", last.c_str());
+    std::snprintf(t.shown.entry_start, sizeof t.shown.entry_start, "%s", last.c_str());
+    std::snprintf(topic, sizeof topic, "%s", *t.entry == Entry::kProfile ? kProfilePrompt : *t.entry == Entry::kCode ? kCodePrompt : kAddressPrompt);
+    SetEventKeyword(keyword, topic, last.empty() ? 0 : 1);
+    MenuArg.open_type = MENU_OPEN_NAME_REGIST;
+    t.entry_open = true;
+    CodeEntryOpened(*t.entry == Entry::kCode);
+    t.shown.entry = *t.entry == Entry::kAddress ? 1 : *t.entry == Entry::kCode ? 2 : 3;
+    t.typed.reset();
+}
+
+void CoopSeamNameEntered(const char *text) {
+    if (FriendCodeEntered(text)) { // the lobby's friend's code entry (lobby_screen.cpp)
+        return;
+    }
+    if (g_title.entry_open && text != nullptr) {
+        const std::optional<std::string> &choice = g_title.entry == Entry::kProfile ? g_title.profile_choice : g_title.typed_choice;
+        g_title.typed = choice ? *choice : std::string(text);
+    }
+}
+
+void CoopSeamTitleMenuEnded() {
+    TitleRows &t = g_title;
+    if (!t.continue_load) {
+        return;
+    }
+    t.continue_load = false;
+    if (MenuArg.end_code != MENU_END_LOAD) {
+        lobby::SessionLine("Host Continue: no save loaded");
+        return; // (the load screen's Circle: the game's own return to the title, its Multiplayer rows)
+    }
+    // A save loaded for the host's lobby: its result held (the Select Costume screen's init clears it), the game's own return
+    // to the title in place of its start (the title's config takes the loaded save's, as its menu's other ends do), and the
+    // room opened: the title's next frame opens the lobby (CoopSeamTitleMenuKey, CoopSeamTitleMenuOpen).
+    t.loaded.emplace();
+    std::copy(std::begin(MenuArg.result), std::end(MenuArg.result), t.loaded->begin());
+    MenuArg.end_code = MENU_END_NONE;
+    lobby::SessionLine("Host Continue: a save loaded, the lobby");
+    lobby::HostStart(false);
+    lobby::RoomOpenHost("", lobby::ProfilesRead());
+    LobbyScreenNext();
+}
+
+bool coop::ContinueLoaded() {
+    return g_title.loaded.has_value();
+}
+
+void coop::ContinueBegin() {
+    if (g_title.loaded) {
+        std::copy(g_title.loaded->begin(), g_title.loaded->end(), std::begin(MenuArg.result));
+        MenuArg.end_code = MENU_END_LOAD;
+        g_title.loaded.reset();
+    }
+}
