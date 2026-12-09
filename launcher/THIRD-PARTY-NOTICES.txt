@@ -1,0 +1,43 @@
+Third-party software in this download
+=====================================
+
+The licence texts are in this folder's "licenses" folder, the fonts' in "fonts".
+
+FFmpeg 9.0.2 (avcodec, avformat, avfilter, avutil, swscale, swresample DLLs and ffmpeg.exe)
+  GNU Lesser General Public License, version 2.1 or later (licenses\LGPL-2.1.txt). Built without GPL or non-free parts, not
+  modified. Source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz . The DLLs are separate files: you may replace them with
+  your own build. Configure options: --disable-everything --disable-programs --enable-ffmpeg --disable-doc --disable-network
+  --disable-autodetect --enable-avformat --enable-avfilter --enable-swscale --enable-swresample --disable-avdevice
+  --enable-decoder=mpeg2video,h264,alac,aac,pcm_s16le --enable-parser=mpegvideo,h264,aac --enable-encoder=alac
+  --enable-demuxer=mpegps,mov,wav,mpegvideo --enable-muxer=mp4 --enable-protocol=file
+  --enable-filter=aresample,aformat,anull,abuffer,abuffersink --enable-pic --enable-shared --disable-static (cross-compiled
+  for Windows x86_64).
+
+SDL 3 (SDL3.dll): zlib licence (licenses\SDL3.txt).
+libc++ and libunwind (libc++.dll, libunwind.dll): Apache 2.0 with LLVM exceptions (licenses\LLVM.txt).
+Vulkan loader (vulkan-1.dll), The Khronos Group: Apache 2.0 (its text is in licenses\LLVM.txt).
+libwinpthread (libwinpthread-1.dll): the mingw-w64 project's licence, below.
+
+Built into the programs: Luau and Tracy (licences beside the game), cpptrace, fastgltf, nlohmann/json, quill and simdjson
+(licenses\), libdwarf (LGPL 2.1, licenses\libdwarf.txt and LGPL-2.1.txt; this project's sources and build scripts let you
+relink it), the math routines in src\fixmath from musl and others (licenses\fixmath.txt), and Rust libraries under the MIT,
+Apache 2.0 and similar licences. The game itself is built from ChronicleTwo by TheMoonPeople; its gameplay tables and scripts
+are not in this download (your first start fetches them from that project).
+
+Kazarov, the engine layer ChronicleTwo runs on, by TheMoonPeople: MIT licence (licenses\Kazarov.txt).
+
+libwinpthread
+-------------
+Copyright (c) 2011 mingw-w64 project
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
