@@ -1,0 +1,15 @@
+# port/src/options/screen.cpp from Chronicle's port/src/options/screen.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/options/screen.cpp
+base port/src/options/screen.cpp
+from 61dcb08c9fbe6813ccb63297548688ea03445844
+to ef82d17629bf534f8db015a0d565f79d7641c50b
+@@ -23,0 +24,1
++#include "coop/seam/coop_seam.hpp"
+@@ -60,0 +62,1
++    if (CoopSeamOptionsChange(direction)) return;
+@@ -164,0 +167,1
++    if (CoopSeamOptionsRun(&Run)) return CoopSeamOptionsRunAnswer() != 0;
+@@ -339,0 +343,1
++    if (CoopSeamOptionsTabAt(x, y)) return {.kind = HitKind::Tab, .index = CoopSeamOptionsTabAt(x, y) - 1};
+@@ -360,0 +365,1
++    if (CoopSeamOptionsSelectPage(&state, page)) return true;

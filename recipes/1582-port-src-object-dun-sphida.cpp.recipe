@@ -1,0 +1,9 @@
+# port/src/object/dun/sphida.cpp from Chronicle's port/src/object/dun/sphida.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/sphida.cpp
+base port/src/object/dun/sphida.cpp
+from fbfc17a51f2672aeffd7bd5bddb1ae4ffa1ad225
+to a0835531a630421e451ccf140b65010d6a9e0095
+@@ -11,0 +12,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1023,0 +1025,1
++            CoopSeamMapSizeKey(config->map);

@@ -1,0 +1,7 @@
+# port/src/object/menu/title.cpp from Chronicle's port/src/object/menu/title.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/title.cpp
+base port/src/object/menu/title.cpp
+from d1aec1ddb33381f8c83ccf0777132477d4141641
+to 627d7127cfd28ec90d454afb53ef053730ffdc64
+@@ -675,0 +676,1
++    CoopSeamTitleOptions(&TitleInfo->config);

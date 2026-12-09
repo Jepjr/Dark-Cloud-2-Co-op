@@ -1,0 +1,9 @@
+# port/src/object/menu/menuop.cpp from Chronicle's port/src/object/menu/menuop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuop.cpp
+base port/src/object/menu/menuop.cpp
+from e90a5f9de18b5031cff56884129b3f6f18857cd4
+to fbcc38884ff3743c02d2b2382b9b00e3be7f39da
+@@ -12,0 +13,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1346,0 +1348,1
++                    if (CoopSeamOptionRefused(select)) break;

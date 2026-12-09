@@ -1,0 +1,23 @@
+# port/src/options/draw.cpp from Chronicle's port/src/options/draw.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/options/draw.cpp
+base port/src/options/draw.cpp
+from 44dd781558ffbae988d577c6caedc358e9433b1b
+to c941898fb948b68b675e0c13279e779292725811
+@@ -12,0 +13,1
++#include "coop/seam/coop_seam.hpp"
+@@ -82,0 +84,4
++static void DrawPageNumber() {
+~112 2ed7f7071f650f5e|    |
++}
++
+@@ -83,0 +89,1
++    if (CoopSeamOptionsDraw(&Draw)) return;
+@@ -112,1 +118,1
+- 2ed7f7071f650f5e
++        CoopSeamOptionsPageNumber(&DrawPageNumber);
+@@ -113,0 +120,1
++            if (CoopSeamOptionsTab(p)) continue;
+@@ -118,0 +126,1
++        CoopSeamOptionsTabs(&Plate, &Text, hit.kind == HitKind::Tab ? hit.index : -1);
+@@ -140,0 +149,1
++        CoopSeamOptionsRowsDrawn(&DrawScaledFill, first);

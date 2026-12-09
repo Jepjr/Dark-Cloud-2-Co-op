@@ -1,0 +1,9 @@
+# port/src/options/rows.cpp from Chronicle's port/src/options/rows.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/options/rows.cpp
+base port/src/options/rows.cpp
+from 994e13bc5060625f3e56926a565d8c52bf8c1994
+to 9d6f4fde1e8ff63580152a4b7dd45d4d475a4aab
+@@ -13,0 +14,1
++#include "coop/seam/coop_seam.hpp"
+@@ -389,0 +391,1
++    if (CoopSeamOptionsPages(pages.data(), static_cast<int>(pages.size()))) return std::span<const Page>(CoopSeamOptionsPages(pages.data(), static_cast<int>(pages.size())), CoopSeamOptionsPageCount(static_cast<int>(pages.size())));
