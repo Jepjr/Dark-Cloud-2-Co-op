@@ -1,0 +1,537 @@
+// link_seams.ipp: the seams the game calls: the frame's pads and the loads' starts and ends (part of link.cpp, included in place: no unit of its own). Jep, 2026-12-15.
+// The main frame's pad read, after CGamePad::UpDate (CoopSeamPadRead made each seat's read into its player's tick row) and the
+// port's quick-loadout pad (its panel, the drawn player's own part, took the face buttons it used off that player's read and
+// asked its slot: both reach this copy's input here), before the frame's end: the lockstep's frame for the next step (link.hpp).
+void CoopSeamFramePads() {
+    if (link::g_pads_watch != nullptr) {
+        link::g_pads_watch();
+    }
+    link::Link &l = link::g_link;
+    link::PartsStart(l); // (a join's frames over 30 ms said by their parts: link_frame_parts.ipp)
+    link::JoinAskFrame(); // (the joiner's ask, its lobby, and the host's Endpoint before any link: s7-lobby)
+    link::JoinerTalkFrame();
+    link::HostListenFrame();
+    link::LogLinkFrame(l.endpoint.get(), l.start.own); // (each copy's log to the others' PCs, arriving, linked or apart)
+    if (l.lockstep) { // (the host's door to a friend on another network goes on in play: DC1 netplay_tick.ipp, until the link is up)
+        link::DoorPlayFrame(*l.endpoint, !l.lockstep->members().Now().in.Without(l.start.own).empty());
+    }
+    if (l.endpoint) {
+        link::HelloFrame(*l.endpoint); // (the settings in force may have changed: a later joiner is told today's)
+        link::Part(l, link::FramePart::kTalk);
+        if (l.lockstep) {
+            link::HostPlayFrame(*l.endpoint); // (the host's room in its game under way: a friend seated as it plays on, s8-drop-in)
+            link::Part(l, link::FramePart::kRoom);
+        }
+    }
+    if (!l.lockstep) {
+        if (l.arrival) {
+            link::ArrivalPump(l); // (an arriver before its anchor's area: its asks; the game's frames its own, the plain game's)
+        }
+        link::LeaveFrame(l);
+        link::StoryNeeds(l);
+        return;
+    }
+    session::Lockstep &lockstep = *l.lockstep;
+    if (TakeMenuOnlyFrame() && l.due) { // the world did not step in this loop: the frame not stepped yet goes in again
+        link::PutDue(*l.due, true);
+        return;
+    }
+    if (l.due) { // the step just ran it
+        const session::Tick              frame = lockstep.Next() - 1;
+        const auto                       walk = std::chrono::steady_clock::now();
+        const std::vector<std::uint64_t> sums = state::PartSumsHeld(l.held); // (its bytes held: a desync's files, DCO-843)
+        const double                     walk_us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - walk).count();
+        if (sums.size() != l.parts && !l.parts_said) {
+            l.parts_said = true; // (a part registered after the link opened: a bug of the parts' start, said once)
+            coop::LogLine("link: the checksum has %zu parts at frame %lld, %zu when the link opened: frames not summed\n", sums.size(),
+                          static_cast<long long>(frame), l.parts);
+        }
+        lockstep.Ran(frame, l.unsummed ? std::vector<std::uint64_t>{} : sums); // (no sums: a frame not compared)
+        l.desync_files->Hold(frame, l.held, walk_us);
+        if (const std::optional<std::uint64_t> total = lockstep.TotalOf(frame)) {
+            l.ran = frame;
+            l.total = *total;
+        }
+        link::SceneLook(l);
+        link::FrameTicks(l); // its ticks (the play time, the mixer: the streams), summed in the next frame's
+        link::Part(l, link::FramePart::kSum);
+        link::JoinTaken(l);  // (after the step and its sum: every copy at the same frame)
+        link::Part(l, link::FramePart::kBodies);
+        l.words.kept_looks.Step(frame);
+        link::LookWords(l, frame % link::kSlowWordsFrames == 0);
+        link::SayFloorsHeard(l);
+        link::TellKept(l); // what the step changed, to the players apart (s9-world-words)
+        link::LeaveFrame(l); // a way out asked in the step: its taker goes alone (link_leave.ipp)
+        link::StoryNeeds(l); // a story scene held for its hero's player elsewhere: told (link_tick.ipp)
+        link::Part(l, link::FramePart::kWords);
+    }
+    link::StatePacked(l);
+    link::FormsBack(l);
+    if (link::StateReturn(l)) { // (back where it stood, by the group's state: the frame in the tick rows is the group's)
+        return;
+    }
+    if (link::SessionCloseDue()) { // its first player's ended taken, the frame that freed it stepped (s7-leave-release); an ending's movie played
+        link::CloseEnded(l);
+        return;
+    }
+    link::Feed(l);
+    l.endpoint->SetShape(link::ShapeNow(l)); // (a row's shaping is held until its moment's tick)
+    if (l.load && l.loading == 0) {
+        l.load->Keep(); // (its replay: its players at rest through its word, their pads' input for those frames not given)
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (!l.start.own.Has(player)) {
+            continue;
+        }
+        if (!lockstep.Takes(player)) { // its load's word gave this frame (its replay: at rest): its own asks stay in its own row for
+            link::ActsWaitLong(lockstep, player); // the first frame it gives, never taken here to be dropped with the frame
+            continue;
+        }
+        std::vector<session::Command> commands;
+        if (player == lockstep.members().Now().leader) { // (a cut copy's too: it names its old group gone there, Lockstep::Lost)
+            link::LeftElsewhere(l, commands);
+        }
+        if (player == link::OfferingPlayer(l)) { // the leader's offers, made as asked: each In with its input (s7-join-edges: the
+            link::Part(l, link::FramePart::kFeed);
+            { // group's leader at the time, not the session's first player)
+                const stands::Doing offers("making offers");
+                link::MakeOffers(l, commands);
+            }
+            link::Part(l, link::FramePart::kOffers);
+        }
+        if (l.start.all_in && !l.took_in && player == l.first) { // the link rows' start: the first player takes the rest in, at its first tick
+            for (PlayerNo each : AllPlayers()) {
+                if (l.start.session.Has(each) && each != player) {
+                    commands.push_back(session::Make(session::InCommand{each, lockstep.Next() + lockstep.delay() + 1}));
+                }
+            }
+        }
+        link::TradeWithSilent(l, player);
+        const PlayerAsks asks = link::TakeOwnAsks(player); // (none on a loop of a menu alone: they wait for the next frame's input)
+        link::AsksAsCommands(asks, commands);
+        link::ReadyAsCommand(player, commands);
+        link::WordsAsCommands(l, player, commands);
+        lockstep.Input(player, link::FromRow(TickRow(player), asks), commands);
+    }
+    l.took_in = true;
+    lockstep.Send();
+    if (l.arrival) {
+        if (l.rejoin) {
+            link::NeverHoldLook(l);
+            l.arrival->StandsIn(link::StandsHere(l));
+        }
+        l.arrival->Ask();
+    }
+    link::AgainFrame(l);
+    link::Part(l, link::FramePart::kInput);
+    const long long waited = [&] {
+        const stands::Doing wait("waiting for the group's input");
+        return lockstep.Wait();
+    }();
+    l.due = lockstep.Take();
+    link::Part(l, link::FramePart::kWait);
+    link::FollowApplied(l, *l.due);
+    link::FollowWords(l, *l.due);
+    link::Part(l, link::FramePart::kFollow);
+    link::NewcomerBytes(l); // (the record, the words and the Roster of this one frame: s8-drop-in)
+    link::Part(l, link::FramePart::kSave);
+    // (a member held for its silence, a leader apart from; one in another place is waited for by nobody)
+    link::WaitingWord(lockstep, lockstep.CutOff() && !lockstep.Parted() ? l.first : std::nullopt);
+    link::HeardEnded(lockstep, lockstep.CutOff() || link::PartedFrom(l).Has(*l.first) ? l.first : std::nullopt);
+    link::HeardEnding(lockstep);
+    if (l.offers) {
+        l.offers->Log(session::LogOf(*l.due));
+        link::OffersDone(l);
+        link::NewcomersDone(l);
+        const std::optional<session::Tick> anchor = l.offers->AnchorFrom();
+        if (!link::AnchorWanted(l) && !(anchor && l.due->frame - *anchor < link::kAnchorKeptFrames)) {
+            l.offers->Drop(); // (a young anchor kept: a copy that comes back takes it at once)
+        }
+    }
+    link::SayApplied(*l.due);
+    link::PutDue(*l.due);
+    link::StoryTaken(*l.due);
+    HoldFrame(link::HoldJudged(lockstep.members().At(l.due->frame))); // the world's hold at the frame, from its members' inputs, on every copy here (players.hpp)
+    // Behind the group (out of a load): its frames are here, taken at once, at no clock's pace, until this copy is with it.
+    if (const bool behind = l.load && l.loading == 0 ? l.load->Behind() : lockstep.Behind(); behind != l.behind) {
+        l.behind = behind;
+        const long long now = transport::Endpoint::NowMs();
+        if (behind) {
+            l.behind_from = l.due->frame;
+            l.behind_began_ms = now;
+            coop::LogLine("link: frame %lld: behind the group: its frames taken at once until this copy is with it\n",
+                          static_cast<long long>(l.due->frame));
+        } else {
+            coop::LogLine("link: frame %lld: with the group again after %lld frames taken at once in %lld ms, %d of them drawn\n",
+                          static_cast<long long>(l.due->frame), static_cast<long long>(l.due->frame - l.behind_from), now - l.behind_began_ms,
+                          PaceDrawn());
+        }
+        PaceBehind(behind);
+        lockstep.Moved(); // (its clock unbounded, or anchored again: its frames start elsewhere; delay.hpp, s7-input-delay)
+    }
+    link::Rephase(l, waited);
+    if (l.load && l.loading == 0 && l.load->End()) {
+        link::LoadOver(l);
+    } else if (!l.load && l.arrival && !l.rejoin && l.arrival->head() && !l.behind && lockstep.HeardNext(*l.first) &&
+               *lockstep.HeardNext(*l.first) > l.arrival->head()->from) {
+        link::ArrivalOver(l); // (no word, the twin join-waits: with the group once its leader's copy is not past it)
+    }
+    // The return (s7-drop-hold): a copy apart asks at once (not in a load); its word set from its head; its offer whole, its
+    // mode asked to end (CoopSeamModeLeave).
+    if (!l.arrival && !l.load && l.loading == 0 && link::Apart(l) && !SwitchOn(TestSwitch::kRejoinOff)) {
+        link::RejoinAsk(l);
+    }
+    if (l.arrival && l.rejoin) {
+        lockstep.HeardLeaves(l.arrival->Leaving());
+    }
+    link::CompanyStays(l);
+    if (l.arrival && l.rejoin && !l.meeting && !l.arrival->Whole() && (l.cut_asks || lockstep.CutFrom()) && transport::Endpoint::NowMs() - l.back_ms > link::kReturnFlushMs &&
+        session::AskEnds(link::RejoinsOnly(l), lockstep.NobodyServes(), session::OfferStands(*l.arrival, lockstep), !link::Apart(l) || link::MeetingWith(l))) {
+        coop::LogLine("link: frame %lld: the rejoin's ask is over: %s\n", static_cast<long long>(lockstep.Next()),
+                      lockstep.NobodyServes() ? "no copy is left to serve it, this one plays on as a host" : "its old group has this copy as parted, so they meet");
+        link::AskOver(l);
+    }
+    link::MeetDeclined(l);
+    link::MeetingFrame(l);
+    link::BuilderGivesBack(l);
+    if (l.arrival && l.rejoin) {
+        link::SetWord(l);
+    }
+    // A return's arrival given up (s7-join-edges): every copy it asked left (their word): nobody to come back to, it plays on
+    // alone, they quit (Lockstep::HeardLeaves); or nobody answered for a minute (a cable out, a far copy's load): it asks anew from the next frame,
+    // as on its first ask (a return is a copy apart playing on, never a joiner on its loading card: DC1's first wait bounds only
+    // that; the review: asked no more, a 70 s cable cut left the copy apart for good).
+    if (l.arrival && l.rejoin && l.arrival->GivenUp() != session::Arrival::End::kNone) {
+        const bool left = l.arrival->GivenUp() == session::Arrival::End::kLeft;
+        coop::LogLine("link: frame %lld: the return's ask given up (%s)\n", static_cast<long long>(lockstep.Next()),
+                      left ? "every copy it asked left: it plays on alone" : "nobody answered a minute: it asks anew");
+        link::AskOver(l);
+    }
+    link::Part(l, link::FramePart::kAfter);
+    coop::GameFramePartsBegin(); // (the town frame's own parts from here: link_frame_parts.ipp)
+}
+
+// The town's event's result, before the game acts on it (EditLoop): a door goes to its opener alone (s9-part-house; DC1
+// coop_worlds.cpp CoopWorldsTakeInterior, SplitTo). Every copy knows its taker on this same step. The players of the opener's
+// copy step out of the place on every other copy, whose door event is over (nothing loads); on the opener's copy the others
+// step out, it parts from the group (Lockstep::Part) and the game takes it in. With nobody else in the place: the game's own.
+// In a frame this copy replays its own player's door is one of the group's (DC1 netplay_api.ipp NetplayStarLeaverOut: a replay
+// makes the split as the group did, by the schedule, the copy itself in neither side): it stays, as every copy did then.
+// A door with a story scene still to come behind it asked everyone first (s9-ready-box; sync-story): those who said yes go with the opener,
+// each copy of one that goes as the opener's does (with two such copies and one that stays, each goes in alone and they meet inside).
+void CoopSeamTownDoorTaken(int &event_result) {
+    link::Link &l = link::g_link;
+    const bool asks = l.lockstep && !l.doors_for_all && !SwitchOn(TestSwitch::kDoorTakesAll) && !SwitchOn(TestSwitch::kStoryDoorAlone);
+    const std::optional<wire::PlayerSet> story = asks ? sync::StoryDoorStepped(event_result) : std::nullopt; // (who goes to the scene)
+    const std::optional<PlayerNo> goer = DoorGoer(event_result);
+    if (!goer || !l.lockstep || l.doors_for_all || SwitchOn(TestSwitch::kDoorTakesAll)) {
+        return;
+    }
+    const wire::PlayerSet goes = story.value_or(wire::PlayerSet::Of(*goer));
+    // Everyone said yes to the story scene (SD 144; DC1 FEATURES.md:99 "Story doors ask first"): the game takes every copy in together.
+    // (Somebody besides the opener's copy goes: one on its way back is in no body here yet, and its offer is judged in TakeWay.)
+    if (story && link::EveryCopyGoes(l, goes) && !link::EveryCopyGoes(l, wire::PlayerSet::Of(*goer))) {
+        coop::LogTold(link::g_told, "row: link door player=" + std::to_string(goer->number()) + " takes everyone: a story scene is still to come");
+        link::AllGo(l, DoorTo(event_result));
+        return;
+    }
+    // On a copy that stays the opener's body stands until its door's event is over here (DoorStays: the game's END, whose reset lets
+    // its lock go in its pass), as a floor question's goer does (LeaveFrame steps it out); out at once, its lock left on (twin door-lock-kept).
+    const bool stands = !SwitchOn(TestSwitch::kDoorLockKept);
+    if (const link::Way way = link::TakeWay(l, *goer, goes, DoorTo(event_result), stands); way == link::Way::kStays || way == link::Way::kWaits) {
+        event_result = DoorStays();
+    }
+}
+
+// EventLoop: a script's own jump to another place (a time gate, a door with a script: they ask nothing) is its event's player's alone,
+// decided as the event's tick ends on it, on the same step by every copy (s9-jump-apart; DC1 coop_worlds.cpp CoopWorldsTakeScriptExit,
+// CoopWorldsTakeExitDecide). On the goer's copy the place's loop takes the jump; on every other the event is over (JumpStays).
+// With nobody else in the place it goes by its own, its arrival numbered as any door's, so who follows later by the same door meets it.
+int CoopSeamEventJump(int (*once)(), int *request) {
+    link::Link &l = link::g_link;
+    if (!link::g_jump_look.inside && link::EndingSentTo() == link::EndingScene::kLast) { // (its scene's end opens its save menu)
+        link::g_jump_look.inside = true;
+        *request = once();
+        link::g_jump_look = {};
+        *request = link::EndingSaveAsked() ? state::EndingSaveRequest(*request) : *request;
+        return 1;
+    }
+    if (link::g_jump_look.inside || !l.lockstep || SwitchOn(TestSwitch::kJumpTakesAll)) {
+        return 0;
+    }
+    const long long began = transport::Endpoint::NowMs();
+    link::g_jump_look.inside = true;
+    *request = once();
+    link::g_jump_look = {};
+    const std::optional<Jump> jump = JumpAsked(*request);
+    if (!jump || l.doors_for_all) {
+        return 1;
+    }
+    const wire::PlayerSet goes = wire::PlayerSet::Of(jump->goer);
+    const bool            alone = link::EveryCopyGoes(l, goes);
+    if (alone && SwitchOn(TestSwitch::kJumpAloneNoDoor)) {
+        return 1;
+    }
+    const long long ran = transport::Endpoint::NowMs();
+    const int       unread = state::ScriptsReadInPlay();
+    const bool      story = (!alone || story_call::AnyApart()) && JumpToStory(*jump, *request);
+    const int       read = state::ScriptsReadInPlay() - unread;
+    const long long asked = transport::Endpoint::NowMs();
+    if (story && story_call::RefusedApart(jump->goer, -3000 - jump->goer.number())) { // (players apart: refused, as DC1 W:20198 its exit)
+        coop::LogTold(link::g_told, "row: link jump player=" + std::to_string(jump->goer.number()) + " refused: a story scene is still to come and players are apart");
+        *request = JumpStays();
+        return 1;
+    }
+    if (story && !alone) { // (everyone of the session here: all go together, as DC1's script exit keeps a pair together)
+        coop::LogTold(link::g_told, "row: link jump player=" + std::to_string(jump->goer.number()) + " takes everyone: a story scene is still to come");
+        link::AllGo(l, jump->door);
+        return 1;
+    }
+    const link::Way way = link::TakeWay(l, jump->goer, goes, jump->door, false, true);
+    coop::LogTold(link::g_told, "row: link jump player=" + std::to_string(jump->goer.number()) + (way == link::Way::kStays ? " goes, this copy stays" : " goes, with this copy"));
+    const long long parted = transport::Endpoint::NowMs();
+    if (way == link::Way::kStays) {
+        *request = JumpStays();
+    }
+    coop::LogTold(link::g_told, "row: link jump ms event=" + std::to_string(ran - began) + " story=" + std::to_string(asked - ran) + " way=" +
+                                    std::to_string(parted - asked) + " stays=" + std::to_string(transport::Endpoint::NowMs() - parted) + " disk=" + std::to_string(read));
+    return 1;
+}
+
+// LoadDungeonMapFile, before its load starts: the load is of the save's floor (sync FloorLoading: its record's key), from the town
+// or from another floor (s9-come-along: a floor-to-floor load stays in the dungeon's loop, so PortNextLoopNo never names it).
+void CoopSeamLoadFloor() {
+    if (link::g_on_floor_load != nullptr) {
+        link::g_on_floor_load();
+    }
+    sync::FloorLoadTold(true);
+}
+
+// EditMapJump, EditGotoInterior, EditExitInterior, before each load starts: the load is of a town's place (sync PlaceLoading: its record's
+// key, as a floor's; s9-town-record), untold with a floor's at the load's end.
+void CoopSeamLoadTown(int map_no, int interior_no) {
+    sync::TownLoadTold(map_no, interior_no);
+    if (map_no >= 0) {
+        state::SceneGoes(); // (a map jump, no house's door: the town's own stay in the pool there)
+    }
+    link::g_sub_villagers = false;
+}
+
+// CScene::LoadSubVillager, around its load: the villagers asked for next are the house's or the town part's, no longer the main map's.
+void CoopSeamSubVillagers(int sub) {
+    link::g_sub_villagers = sub != 0;
+}
+
+// CScene::GetNowVillagerTime, its answer made: in a load into a town where a player of another group stands, the villagers that group has
+// loaded, day's or night's (its own word), not this hour's. They stay as the place began while anybody is in it, so a comer who loaded the
+// other ones held things the place has not, and its state never went in (s10-time-of-day; DC1 NetplayCatchup building_time).
+void CoopSeamVillagerTime(int *night) {
+    if (!link::g_link.lockstep || !sync::Had().apart.Any() || SwitchOn(TestSwitch::kVillagersOwnHour)) {
+        return;
+    }
+    const std::optional<PlaceKey> place = sync::PlaceLoading();
+    std::optional<PlayerNo>       there;
+    if (place && place->floor == 0) { // (its town loaded again: the giver first, who may stand in a house of it, as its record is: LoadRecordStart)
+        there = link::AgainRecord(link::g_link, place) != nullptr ? PlayerNo::FromNumber(link::g_link.again.Giver()) : link::StandsAt(*place);
+    }
+    const std::uint32_t           both = there ? SessionRow(*there).away.villagers : 0;
+    const std::uint32_t           loaded = link::g_sub_villagers ? both / 4 : both % 4;
+    if (loaded != 0 && *night != static_cast<int>(loaded) - 1) {
+        coop::LogTold(link::g_told, "row: link villagers of player=" + std::to_string(there->number()) + " sub=" + std::to_string(link::g_sub_villagers ? 1 : 0) +
+                                        " night=" + std::to_string(loaded - 1) + " own=" + std::to_string(*night));
+        *night = static_cast<int>(loaded) - 1;
+    }
+}
+
+// A mode change's town is loaded, its arrival event not yet run (EditInit): the record ends here, not at the mode change's end, so the
+// event's begins are past it on every copy, as a town menu's EditMapJump ends its load before its RunEvent(100). Before, a copy that came
+// by a mode change counted the event inside its load (each begin set to the record's numbers) and one that jumped counted it after (job
+// 60784: "begun 32 times there and 29 here"). The outer load goes on to CoopSeamLoadEnd, which finds the record ended.
+void CoopSeamPlaceLoaded() {
+    if (SwitchOn(TestSwitch::kEventInLoad)) {
+        return;
+    }
+    link::Link &l = link::g_link;
+    if (l.endpoint) {
+        state::WorldTexturesInOrder(); // (the arrival event's textures take the next free slots, in one order on every copy: as CoopSeamLoadEnd)
+    }
+    if (const std::optional<state::LoadCounted> counted = state::LoadRecordEnds(); counted && l.lockstep) {
+        link::LoadRecordEnd(l, *counted);
+    }
+}
+
+// A load starts (the game's load call, on the frame the step decided it): this copy's players at rest by its own word, said by
+// its Endpoint's reader thread to every frame message of its group, for every frame the group may take before this copy is out
+// (link.hpp). Under the twin load-holds nothing is said: the group waits for this copy's load, as before.
+void CoopSeamLoadStart() {
+    stands::Load(true);
+    split::LoadBegins(); // (linked or not: a split screen's window changes its layout in it)
+    link::Link &l = link::g_link;
+    state::LoadRecordBegins(); // (linked or not: noted, nothing set; a number is set from a group's record alone: LoadRecordStart)
+    if (l.endpoint) {
+        state::WorldTexturesInOrder(); // (so what this place loads lies in one order on every copy, whatever each loaded before)
+    }
+    if (!l.lockstep || l.loading++ > 0) {
+        return; // (a load inside a load, as EditInit's map jump in a mode change's LoopInit: one load, the outer one's)
+    }
+    l.endpoint->InLoad(true); // (it stands for that, and does not hang: session Lockstep::Silent)
+    link::LoadNumbers(l);
+    coop::SoundShareLoads(true); // (its mixer renders in the frames' ticks: silent till the next)
+    ++l.loads;
+    l.load_began_ms = transport::Endpoint::NowMs();
+    link::LoadRecordStart(l); // (s9-return-in: its arenas count from the group's record where one stands where it goes)
+    if (SwitchOn(TestSwitch::kLoadHolds)) {
+        coop::LogLine("link: a load starts before frame %lld: no word for this copy's players (the twin load-holds)\n",
+                      static_cast<long long>(l.lockstep->Next()));
+        return;
+    }
+    if (l.rejoin) { // (a return's word is its arrival's: this copy's own group, apart, waits for nobody's load)
+        coop::LogLine("link: a load starts before frame %lld while this copy comes back: no load word (its arrival's word speaks)\n",
+                      static_cast<long long>(l.lockstep->Next()));
+        return;
+    }
+    if (!l.load) { // (a load in a load's replay: the word that lives goes on)
+        l.load = std::make_unique<session::Load>(*l.endpoint, *l.lockstep);
+    }
+    coop::LogLine("link: a load starts before frame %lld: this copy's players at rest by its own word from frame %lld while it loads\n",
+                  static_cast<long long>(l.lockstep->Next()), static_cast<long long>(l.load->From()));
+}
+
+// The load ended: out of it, this copy takes the frames its group took meanwhile at once, its players still at rest by its word
+// (Load::Keep); with the group, the word ends (CoopSeamFramePads, Load::End) and its own input counts again from the frame after.
+// (a floor's plan is rolled next: link_floor.ipp)
+void CoopSeamFloorBuild() {
+    link::FloorBuild(link::g_link);
+}
+
+void CoopSeamLoadEnd() {
+    stands::Load(false);
+    split::LoadEnds();
+    link::Link &l = link::g_link;
+    coop::SoundShareLoads(l.lockstep && l.loading > 1); // (still in the outer one: the end of a load inside a load)
+    sync::FloorLoadTold(false); // (a floor's or a town's load is told at each of its calls, before its start)
+    if (l.endpoint) {
+        state::WorldTexturesInOrder();
+    }
+    if (l.lockstep) {
+        // The place just built (a mode's init, a door's): the players the link took in join it before its first frame's step,
+        // on every copy (an arriver's at its anchor's area too), so that step reads the frame's inputs, never a PC's own pad.
+        link::JoinTaken(l);
+    }
+    coop::FloorArrives();
+    if (const std::optional<state::LoadCounted> counted = state::LoadRecordEnds(); counted && l.lockstep) { // (an arriver's, linked in it, too)
+        link::LoadRecordEnd(l, *counted);
+    }
+    if (!l.lockstep || l.loading == 0 || --l.loading > 0) {
+        return; // (no load said, the link opened in it; or the end of a load inside a load: the outer one goes on)
+    }
+    l.endpoint->InLoad(false);
+    if (l.again.UnderWay()) {
+        l.again.Over(); // (its place loaded again: it asks anew)
+    }
+    l.between = l.between && link::FloorOpens(); // (its place stands: link_leave.ipp)
+    const long long ms = transport::Endpoint::NowMs() - l.load_began_ms;
+    l.load_ms += ms;
+    if (!l.load) {
+        coop::LogLine("link: the load ended after %lld ms (no word: the twin load-holds)\n", ms);
+        return;
+    }
+    l.lockstep->Pump(); // (what the group sent meanwhile: whether this copy is behind it)
+    l.load->Keep();
+    coop::LogLine("link: the load ended after %lld ms: its word said frames through %lld in %lld words so far\n", ms,
+                  static_cast<long long>(l.load->word().Through()), l.load->word().words());
+    if (l.load->End()) {
+        link::LoadOver(l);
+    }
+}
+
+// The event movie's frame loop (event_func.cpp), before each frame's end: the movie plays inside a frame the step runs, on every
+// copy, so each of its frames runs the world's ticks (its clock, its sound, the play time), as the platform's pump runs them on a
+// headless copy; its frames end when its clock says, so they are as many on every copy (step_time.hpp).
+void CoopSeamMovieFrame() {
+    if (link::g_link.endpoint) {
+        link::g_link.endpoint->GoesOn(); // (no datagram is read till it ends: to a player elsewhere it goes on, session Lockstep::Silent)
+    }
+    if (link::g_link.lockstep) {
+        link::FrameTicks(link::g_link);
+    }
+}
+
+// PlayEventMovie (event_func.cpp), before anything of it: an ending's movie ends the session (link leave_release.hpp EndingPlays). The last
+// ending shown to a player who was in another place is map s60's own event, an early form of the boss's, whose captions miss the movie's
+// words: the boss's own stand there instead (players ending_captions.hpp).
+void CoopSeamMovieAsked(const char *name, int size, int *captions) {
+    const std::string_view movie(name, static_cast<std::size_t>(size));
+    if (link::g_link.lockstep) {
+        link::EndingPlays(movie.ends_with("/end1.mp4")   ? link::EndingScene::kFirst
+                          : movie.ends_with("/end2.mp4") ? link::EndingScene::kLast
+                                                         : link::EndingScene::kNone);
+    } else if (link::EndingSentTo() == link::EndingScene::kLast) {
+        *captions = 0; // (s60's own: its English script sets the Spanish ones)
+        LastEndingCaptions();
+    }
+}
+
+// _LOAD_IMG and _SPRITE_SET_TEXTURE (event_func.cpp), the picture's name: the last ending's own for a player taken there (state ending_save.hpp).
+void CoopSeamEventPicture(char **name) {
+    if (link::EndingSentTo() == link::EndingScene::kLast && !SwitchOn(TestSwitch::kEndingFirstPicture)) {
+        *name = state::LastEndingPicture(*name);
+    }
+}
+
+// _SET_EXIT_FLAG (event_func.cpp), told: the last ending's own end for a player taken there: its save first (state ending_save.hpp).
+void CoopSeamSceneExit(int *exit) {
+    if (*exit != 0 && link::EndingSaves()) {
+        *exit = 0;
+    }
+}
+
+// MainLoop, at each mode change, the next mode and its argument in place: a copy arriving in its session takes its leader's
+// anchor here (its New Game's mode change, the lobby's joiner), its mode the anchor's (link::TakeOffer).
+void CoopSeamModeNext(int *loop_no, INIT_LOOP_ARG *arg) {
+    coop::SoundShareModeOver();
+    link::Link &l = link::g_link;
+    if (link::TakeTitle(loop_no, arg)) {
+        return; // (its session over: the title, s7-leave-release)
+    }
+    if (l.mode_left) {
+        ModeExitPad();
+    }
+    if (l.rejoin && l.lockstep && l.arrival && l.arrival->Whole() && !l.arrival->head()->state && link::WordsAnswered(l)) {
+        (void)link::Return(loop_no, arg); // (a return: whichever mode change comes first once its offer is whole)
+    } else if (link::Arriving()) {
+        (void)link::TakeOffer(loop_no, arg);
+    }
+}
+
+// MainLoop's developer-menu exit asked (GameDeveloperMenuRequested): a return whose offer is whole ends its mode now, in an area
+// (a town or a floor: the exit's own cleanup there), once; the next mode is the anchor's (CoopSeamModeNext).
+int CoopSeamModeLeave(int mode) {
+    link::Link &l = link::g_link;
+    if (link::TitleDue(mode)) {
+        EndOwnMenuWithMode(); // (the exit's own cleanup in a town ends no menu)
+        return 1; // (its session over, its word seen: its mode ends for the title, s7-leave-release)
+    }
+    // (a copy that comes back to its session mid-game arrives as a return does: s7-join-edges, Start::arrives)
+    if (!(l.rejoin || link::Arriving()) || l.mode_left || !l.arrival || !l.arrival->Whole() || l.arrival->head()->state || !state::AreaMode(mode)) {
+        return 0;
+    }
+    if (!link::WordsAnswered(l)) { // (what changed here while apart is its group's first: it plays on until that is heard)
+        return 0;
+    }
+    if (l.lockstep && link::LooksOpen(l) && link::Alone(l)) { // (a town being built: what was put since the first look; after the mode's end it is not there to see)
+        link::FindThings(l, true);
+        link::TellKept(l);
+    }
+    l.mode_left = true;
+    EndOwnMenuWithMode();
+    coop::LogLine("link: coming back: its offer whole, this copy's mode %d ends (MainLoop's mode exit)\n", mode);
+    return 1;
+}
+
+// The game loaded a town from its record (s9-items-by-id): its things followed, on every copy that loads it.
+void CoopSeamTownPartsLoaded() {
+    sync::ThingsSaid things;
+    sync::ThingsTownLoaded(things);
+    link::NumberThings(link::g_link, things);
+}
