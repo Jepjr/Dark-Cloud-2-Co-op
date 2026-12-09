@@ -1,0 +1,92 @@
+// story_call.hpp: a story scene's question to the players in other places (s9-story-apart; DC1 coop_worlds.cpp:11730 Refuse, its
+// kWhatDoorCall and kWhatDoorAnswer between copies apart, W:17535 the start told). Jep, 2026-12-17.
+// A group whose story scene asks everyone (sync-story story_ready.hpp) asks those in other places too: its starter's call goes to the
+// other groups as the starter's own word, and each player there answers it with a word of its own. The words go as the players' own among
+// the world's (core world_word.hpp kStory), in the hero trade's way (trade.hpp WordOf, PutWord): a player's said words are its group's,
+// set in the step on every copy alike; heard ones are put in on every copy of the hearing group on one tick. Players holds them because
+// sync-world carries them and may not reach sync-story; sync-story alone writes and reads them.
+// SHARED, lifetime: session (sync-story's record line resets it; its bytes go with the story question's, summed and carried).
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "coop/core/max_players.hpp"
+#include "coop/core/player_types.hpp"
+
+namespace coop::story_call {
+
+// Where a starter's call stands. kOver: it asks no more (all answered, or come; or the starter's next question, here, has its number). kTaken: a
+// floor's call, over by its "go there too": its goer goes in and awaits who said so (seal.cpp; any other end is kOver, and nobody comes for it).
+enum class CallState : std::uint8_t { kNone, kAsks, kOver, kTaken, kCount };
+// A call's subject: a story scene (none), or a floor only one hero may enter, asked of the player who plays that hero (players seal.hpp; DC1
+// coop_worlds.cpp:14357 ForceRefuseApart, DCO-96, DCO-97).
+struct Call {
+    std::uint32_t         number = 0; // the starter's question number (0: none): one numbering for its calls and its group's questions
+    CallState             state = CallState::kNone;
+    std::optional<HeroId> floor_hero;
+    std::uint32_t         floor = 0; // ... and which: its record's place in the save plus one (PlayerAway::floor)
+};
+// An answer: no, yes; a floor's call has two more (DC1 CallAnswered's 2, 4, 5): swap, busy (asked in a menu, a talk or a scene), lapsed (a
+// yes whose way there was given up).
+enum class Answer : std::uint8_t { kNo, kYes, kSwap, kBusy, kLapsed, kCount };
+
+// The words of a player: 0 its call; 1 and up its answer to that row's player's call.
+constexpr int kWords = 1 + kMaxPlayers;
+
+// Said by the player's own group (in its step, every copy alike). Nothing is said for or to a player who is not in the session: its words went with
+// it (ResetPlayer), and one written after that would stand before its first call when it is back, numbered from 1.
+void SayCall(PlayerNo starter, Call call);
+void SayAnswer(PlayerNo player, PlayerNo starter, std::uint32_t number, bool yes);
+void SayAnswer(PlayerNo player, PlayerNo starter, std::uint32_t number, Answer answer);
+
+// The number of the starter's next question, its group's or a call: one more than its own last word's. A player's words go with it
+// from group to group (heard by every group, carried to an arriver), so its numbers grow and never come round again: an old answer
+// never matches a new question (ids, not slots).
+std::uint32_t NextNumber(PlayerNo starter);
+
+// A player of the session in another place than this one; any such (twin story-ask-here-only: none, as before).
+bool Apart(PlayerNo player);
+bool AnyApart();
+// A story scene to come by the starter's door, way, jump or talk while players of the session are in other places is refused, as DC1
+// (coop_worlds.cpp:11730 Refuse, :14312 PickRefuseApart, :14333 GatherRefuseApart, :11974 its Georama event): it does not go, and
+// nobody's scene starts. Each player apart is called (the starter's call asks; one still asking is not asked again) and is shown in its
+// row on the starter's screen as needed ("Needed for a Story Scene", once a scene and again after 4 s: key). In the step, every copy
+// alike. true: refused (twin story-apart-goes: called and told, then it goes with those here, as before).
+bool RefusedApart(PlayerNo starter, int key);
+// Once a step on every copy of the group: a call of a starter here whose players apart have all answered it, or are all here, is over.
+void CallsOver();
+
+// A player's call, its own group's or heard; and a player's answer to a starter's call of that number: nothing, none said.
+Call                CallOf(PlayerNo starter);
+std::optional<bool> AnswerOf(PlayerNo player, PlayerNo starter, std::uint32_t number);
+std::optional<Answer> AnswerCodeOf(PlayerNo player, PlayerNo starter, std::uint32_t number);
+
+// The words to the other groups, as the look finds them (sync-world tell.cpp); a heard one put in (words.cpp).
+std::uint32_t WordOf(PlayerNo player, int index);
+bool          WordFits(int index, std::uint32_t word);
+void          PutWord(PlayerNo player, int index, std::uint32_t word);
+
+// A story scene held because the player who plays its hero is elsewhere (taker.cpp StoryHeld: a talk or a spot; leave.cpp CoopSeamEventFlag:
+// a floor's opening): "Needed for a Story Scene" in that player's row (mockup 4b, decision 145; DC1 W:18746), on the screen of who set
+// it off, or of everyone in the place (none: a floor's opening). scene: the event's number, or a floor's save flag as -1 - flag. Said once
+// a scene, again when asked 4 s after its last ask (DC1 W:19578). In the step, every copy alike; the link takes them after it.
+// SHARED, lifetime: tick (TakeNeeds empties it after each step).
+struct Need {
+    PlayerNo                hero;
+    std::optional<PlayerNo> setter;
+};
+void              NoteNeed(int scene, unsigned persons, std::optional<PlayerNo> setter);
+std::vector<Need> TakeNeeds();
+void              ResetNeeds(); // (its line in players' whole-record registry: start.cpp)
+
+void                       Reset();
+void                       ResetPlayer(PlayerNo player); // (its line in players' record registry: start.cpp)
+constexpr std::size_t      kBytes = 2 * kMaxPlayers * kWords * 4;
+std::vector<unsigned char> Bytes();
+bool                       Take(std::span<const unsigned char> bytes); // false: malformed, nothing taken
+
+} // namespace coop::story_call

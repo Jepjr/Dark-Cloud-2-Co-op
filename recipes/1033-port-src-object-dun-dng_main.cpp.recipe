@@ -1,0 +1,26 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from fc0b6cab0ffaec58452340bf06ec814ae8c0c5a2
+to a7854d8598358c3579315ca738b0618bef519ad9
+@@ -2287,1 +2287,1
+- 91f09712b6b86c19
++    int& npc_heal_cnt = CoopSeamNpcHealCnt();
+@@ -3229,0 +3230,4
++static void DngEventSetup(SYSTEM_SCRIPT_INFO *script) {
+=840 26ee8e6297e2d39d
++}
++
+@@ -3318,0 +3323,4
++static void DngPlayerEventCheck() {
++    IsEventRun();
++}
++
+@@ -3460,1 +3468,1
+- e285bb4991eabf8b
++    CoopSeamPlayerEventCheck(DngPlayerEventCheck);
+@@ -3487,0 +3496,1
++        if (CoopSeamPlayerSphidaStep(sphida)) return 0;
+@@ -3497,1 +3506,1
+- e546c92ad0b64edf
++        CoopSeamDngEventSetup(DngEventSetup, script);

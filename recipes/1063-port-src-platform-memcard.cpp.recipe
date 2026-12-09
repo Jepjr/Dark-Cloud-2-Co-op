@@ -1,0 +1,9 @@
+# port/src/platform/memcard.cpp from Chronicle's port/src/platform/memcard.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/memcard.cpp
+base port/src/platform/memcard.cpp
+from 6fb9b5e9416dd2c631e369f8117167cfb8480127
+to 0b752070ffb4e6326a80d99dd155fbeaf23a8554
+@@ -2231,0 +2232,1
++    CoopSeamSaveImageLoans(1);
+@@ -2233,0 +2235,1
++    CoopSeamSaveImageLoans(0);

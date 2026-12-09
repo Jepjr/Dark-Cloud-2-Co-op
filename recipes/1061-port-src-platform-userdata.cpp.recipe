@@ -1,0 +1,13 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from 564765dce00b36c8106f756d3f4eaf13eb5af983
+to 6437c98d657870158c47e42ed50bf4e311c8480f
+@@ -2844,0 +2845,1
++    CoopSeamHeroLoanParty(&party_chara);
+@@ -2922,0 +2924,1
++    CoopSeamHeroLoanParty(&party_chara);
+@@ -2923,0 +2926,1
++    CoopSeamHeroLoanChange(&mask, chara_change_mask);
+@@ -5667,0 +5671,1
++    CoopSeamHeroLoanParty(&party);

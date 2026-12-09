@@ -1,0 +1,480 @@
+// story_ready.cpp: the ready question at a story door (story_ready.hpp). Jep, 2026-12-17.
+#include "coop/sync-story/story_ready.hpp"
+
+#include <bit>
+#include <cstring>
+#include <iterator>
+#include <utility>
+
+#include "coop/core/log_line.hpp"
+#include "coop/core/switches.hpp"
+#include "coop/players/bodies.hpp"
+#include "coop/players/downs.hpp"
+#include "coop/players/event_slot.hpp"
+#include "coop/players/leave.hpp"
+#include "coop/players/player_table.hpp"
+#include "coop/players/players.hpp"
+#include "coop/players/records.hpp"
+#include "coop/players/roster.hpp"
+#include "coop/players/seal.hpp"
+#include "coop/players/story_call.hpp"
+#include "coop/players/story_place.hpp"
+#include "coop/players/taker.hpp"
+#include "coop/players/trade.hpp"
+#include "coop/sync-story/game_api.hpp"
+#include "coop/wire/reader.hpp"
+#include "coop/wire/writer.hpp"
+
+namespace coop::sync {
+namespace {
+
+// Where the town's door event stands with the question.
+enum class Door : std::uint8_t {
+    kNone,   // not judged yet, or no door
+    kPlain,  // judged: nothing to ask, the game's own door
+    kStands, // everyone is asked: its step waits
+    kGoes,   // decided: it opens for those who go
+    kEnds,   // decided: it does not open
+    kCount
+};
+
+// SHARED, lifetime: session. The question of those here (a way to a story with players apart is refused: story_call RefusedApart), its
+// number (its starter's: story_call NextNumber; 0: none yet), the door it is about, the persons the scene is made for (story_place.hpp,
+// party bits), who goes in. way: the question holds a way out (StoryWay), not the town's door.
+struct Story {
+    session::ReadyTable table;
+    std::uint32_t       number = 0;
+    Door                door = Door::kNone;
+    std::uint32_t       persons = 0;
+    wire::PlayerSet     goes;
+    bool                way = false;
+};
+Story g_story;
+
+// SHARED, lifetime: tick. The words the last StoryFrame told, the same on every copy of the group (TakeStoryTold; each copy shows its own).
+std::vector<StoryTold> g_story_told;
+
+constexpr std::size_t kStoryBytes = 4 + 1 + 4 + 1 + 1 + session::ReadyTable::kBytes + story_call::kBytes + seal::kBytes;
+
+wire::PlayerSet Here() {
+    wire::PlayerSet here;
+    for (PlayerNo player : AllPlayers()) {
+        here = InPlace(player) ? here.With(wire::PlayerSet::Of(player)) : here;
+    }
+    return here;
+}
+
+// The session's players but this one: nobody else, nothing to ask (no look at the scene behind it).
+bool Alone(PlayerNo player) {
+    for (PlayerNo one : AllPlayers()) {
+        if (one != player && roster::In(one)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void Tell(PlayerNo to, PlayerNo about, StoryWord word) {
+    g_story_told.push_back(StoryTold{to, about, word});
+    LogLine("story: player %d is told in player %d's row: %s\n", to.number(), about.number(),
+            word == StoryWord::kStartedWithout ? "started the story scene without you" : word == StoryWord::kDidNotCome ? "didn't make it" : "waiting for you");
+}
+
+// START NOW is offered only while the scene's hero is among those who would go (DC1 CoopWorldsReadyBox): a scene puts its motions on that
+// hero's body (players taker.cpp StoryHeld). Nobody plays that hero, or it is nobody's: it runs for anyone.
+std::optional<PlayerNo> HeroPlayer() {
+    const int person = std::countr_zero(g_story.persons);
+    for (PlayerNo player : AllPlayers()) {
+        const std::optional<HeroId> hero = roster::PersonOf(player);
+        if (g_story.persons != 0 && hero && hero->chr_no() == person) {
+            return player;
+        }
+    }
+    return std::nullopt;
+}
+
+bool HeroGoes(wire::PlayerSet goes) {
+    const std::optional<PlayerNo> hero = HeroPlayer();
+    return !hero || goes.Has(*hero);
+}
+
+// That hero stands here and would not go: it came in after the question was asked. Then everyone's yes starts nothing: the opener takes
+// the question back and asks again.
+bool HeroLeftHere(wire::PlayerSet goes) {
+    const std::optional<PlayerNo> hero = HeroPlayer();
+    return hero && InPlace(*hero) && !goes.Has(*hero);
+}
+
+// Why the player cannot be asked now, or nullptr. A trade's question that is there first is answered first; one that comes later waits for
+// this one (view trade.cpp Busy).
+const char *BusyWith(PlayerNo player);
+
+// The starter in another place whose call the player answers now: the lowest one still asking that the player has not answered. Never
+// while its own group's question asks it (that one first).
+std::optional<PlayerNo> CallerOf(PlayerNo player) {
+    if (!roster::In(player) || !InPlace(player) || g_story.table.starter() == player || g_story.table.Asked().Has(player)) {
+        return std::nullopt;
+    }
+    for (PlayerNo starter : AllPlayers()) {
+        const story_call::Call call = story_call::CallOf(starter);
+        if (starter != player && !InPlace(starter) && call.state == story_call::CallState::kAsks && !call.floor_hero &&
+            !story_call::AnswerOf(player, starter, call.number)) {
+            return starter;
+        }
+    }
+    return std::nullopt;
+}
+
+const char *BusyWith(PlayerNo player) {
+    const PlayerHeld &held = TickRow(player).held;
+    const Asked       asked = AskedNow();
+    if (held.menu || held.pause) {
+        return held.menu ? "its menu" : "its pause";
+    }
+    if (asked.event || EventTakerNow() == player || HasEvent(player)) { // (asked this tick; its talk or scene running)
+        return "a talk or a scene";
+    }
+    if (asked.sub_game && SubGameTakerNow() == player) {
+        return "its fishing";
+    }
+    return !g_story.table.Asking(player) && (trade::AskTo(player) || trade::AskOf(player)) ? "a hero trade" : nullptr;
+}
+
+// The question opens, the starter's door or way held: everyone here (nobody is apart: RefusedApart first). Its number is the starter's
+// next, said as its word, so a call of the starter still asking is over and no number comes round again.
+bool AskEveryone(PlayerNo starter, unsigned persons, bool way) {
+    if (!g_story.table.Open(session::ReadyKind::kStoryStart, starter, Here())) {
+        return false;
+    }
+    g_story.number = story_call::NextNumber(starter);
+    story_call::SayCall(starter, story_call::Call{g_story.number, story_call::CallState::kOver});
+    g_story.persons = persons;
+    g_story.goes = {};
+    g_story.door = Door::kStands;
+    g_story.way = way;
+    return true;
+}
+
+// The door's event, once its place is named and before anyone moves: judged once; a story scene still to come there asks everyone.
+void StoryDoorJudged(int event_result) {
+    const bool runs = EditEvent.state == EDIT_EVENT_STATE_RUNNING && EditEvent.type == EDIT_EVENT_TYPE_DOOR;
+    if (!runs || g_story.way) {
+        g_story.door = g_story.table.IsOpen() || g_story.way ? g_story.door : Door::kNone; // (an open one closes in StoryFrame: its door is gone)
+        return;
+    }
+    const std::optional<PlayerNo> opener = TownEventTakerNow();
+    if (g_story.door != Door::kNone || !opener || event_result != EDIT_EVENT_RESULT_CONTINUE || EditEvent.step != EDIT_DOOR_STEP_APPROACH) {
+        return;
+    }
+    g_story.door = Door::kPlain;
+    CScene *const scene = GetMainScene();
+    if (Alone(*opener) || scene == nullptr || (EditEvent.data.event.flag & FUNC_EVENT_CLOSE_DOOR) != 0 ||
+        EditEvent.data.event.point_no > 0) { // (a shut door, or an event of this place's own)
+        return;
+    }
+    const bool                    out = std::strcmp(EditEvent.data.event.target, "exit") == 0;
+    const int                     map = out ? scene->GetMainMapNo() : SearchMapNo(EditEvent.map_name);
+    const std::optional<unsigned> persons = StoryBehind(*opener, map, out);
+    if (persons && story_call::RefusedApart(*opener, -1000 - map)) {
+        g_story.door = Door::kEnds; // (it does not open: StoryDoorHeld ends its event, nobody moved)
+        return;
+    }
+    if (persons && !Here().Without(wire::PlayerSet::Of(*opener)).empty() && AskEveryone(*opener, *persons, false)) {
+        LogLine("story: question %u: player %d's door stands until everyone here answered\n", static_cast<unsigned>(g_story.number), opener->number());
+    }
+}
+
+void ResetStory() {
+    g_story = Story{};
+    story_call::Reset();
+}
+
+// A player's word to a call from another place (CallerOf), its answer said as its own word: a yes is told where its starter waits.
+void CallAnswered(const StorySay &one) {
+    const session::ReadySay       say = one.word.say;
+    const std::optional<PlayerNo> starter = CallerOf(one.player);
+    if (!starter || (say != session::ReadySay::kYes && say != session::ReadySay::kNo) || one.word.number != story_call::CallOf(*starter).number) {
+        return;
+    }
+    const bool yes = say == session::ReadySay::kYes;
+    story_call::SayAnswer(one.player, *starter, one.word.number, yes);
+    LogLine("story: player %d answers player %d's call %u from another place: %s\n", one.player.number(), starter->number(),
+            static_cast<unsigned>(one.word.number), yes ? "yes" : "no");
+    if (yes) {
+        Tell(one.player, *starter, StoryWord::kWaitingForYou);
+    }
+}
+
+// The goer in another place whose floor's call the player answers now (seal.hpp: a floor only the player's hero may enter): the lowest one
+// still asking that the player has not answered.
+std::optional<PlayerNo> FloorCallerOf(PlayerNo player) {
+    const bool here = roster::In(player) && InPlace(player);
+    for (PlayerNo goer : AllPlayers()) {
+        const story_call::Call call = story_call::CallOf(goer);
+        if (here && goer != player && !InPlace(goer) && call.state == story_call::CallState::kAsks && call.floor_hero &&
+            trade::KeeperOf(*call.floor_hero) == player && !story_call::AnswerCodeOf(player, goer, call.number)) {
+            return goer;
+        }
+    }
+    return std::nullopt;
+}
+
+// Why the player cannot answer a floor's call now, or nullptr: also a fallen one, whose own box is up (view down_box.cpp): it goes nowhere
+// and trades no hero until it is up.
+const char *BusyForFloor(PlayerNo player) {
+    if (SwitchOn(TestSwitch::kSealBusyUnsaid)) {
+        return nullptr;
+    }
+    return LiesDown(player) ? "its fall" : BusyWith(player);
+}
+
+// A floor's call, in the step on every copy of the asked one's group: a busy player's answer is said at once (DC1 CallFree, its answer 2:
+// "is busy right now"); a word the player said to it is its answer.
+void FloorCalls(std::span<const StorySay> said, int frame_ticks) {
+    for (PlayerNo player : AllPlayers()) {
+        const std::optional<PlayerNo> goer = FloorCallerOf(player);
+        if (!goer) {
+            continue;
+        }
+        const std::uint32_t number = story_call::CallOf(*goer).number;
+        std::optional<story_call::Answer> answer;
+        const char *busy = g_story.table.Asked().Has(player) || g_story.table.starter() == player ? "a story question"
+                           : seal::Going(player)                                                          ? "its way to another floor"
+                                                                                                          : BusyForFloor(player);
+        if (busy != nullptr && !SwitchOn(TestSwitch::kSealAskOff)) {
+            answer = story_call::Answer::kBusy;
+            LogLine("story: player %d is busy (%s) for player %d's floor call %u: so answered\n", player.number(), busy, goer->number(), static_cast<unsigned>(number));
+        }
+        for (const StorySay &one : said) {
+            if (answer || one.player != player || one.word.number != number) {
+                continue;
+            }
+            answer = one.word.say == session::ReadySay::kYes    ? std::optional(story_call::Answer::kYes)
+                     : one.word.say == session::ReadySay::kSwap ? std::optional(story_call::Answer::kSwap)
+                     : one.word.say == session::ReadySay::kNo   ? std::optional(story_call::Answer::kNo)
+                                                                : std::nullopt;
+        }
+        if (answer) {
+            story_call::SayAnswer(player, *goer, number, *answer);
+            LogLine("story: player %d answers player %d's floor call %u: %d\n", player.number(), goer->number(), static_cast<unsigned>(number), static_cast<int>(*answer));
+            if (*answer == story_call::Answer::kYes) {
+                seal::Goes(player, *goer, story_call::CallOf(*goer));
+            }
+        }
+    }
+    if (const std::optional<seal::Held> late = seal::GoesFrame(frame_ticks)) {
+        Tell(late->goer, late->keeper, StoryWord::kDidNotCome);
+    }
+}
+
+} // namespace
+
+void StoryStart() {
+    static constexpr WholeRecord kRecords[] = {{"g_story", Lifetime::kSession, ResetStory}}; // (of no player's leave: StoryFrame sees who is gone)
+    AddWholeRecords(kRecords, static_cast<int>(std::size(kRecords)));
+    ResetStory();
+}
+
+std::optional<wire::PlayerSet> StoryDoorStepped(int event_result) {
+    if (DoorGoer(event_result)) { // (asked first: the game has ended its event on this very step, CEditEvent::Step)
+        const bool goes = g_story.door == Door::kGoes;
+        g_story.door = Door::kNone;
+        return goes ? std::optional<wire::PlayerSet>(g_story.goes) : std::nullopt;
+    }
+    StoryDoorJudged(event_result);
+    return std::nullopt;
+}
+
+bool StoryDoorHeld(int &event_result) {
+    if (EditEvent.state != EDIT_EVENT_STATE_RUNNING || g_story.way) {
+        return false; // (its door is gone: StoryFrame closes the question, StoryDoorStepped forgets the door)
+    }
+    if (g_story.door == Door::kStands) {
+        event_result = EDIT_EVENT_RESULT_CONTINUE;
+        return true;
+    }
+    if (g_story.door != Door::kEnds) {
+        return false;
+    }
+    g_story.door = Door::kNone;
+    CScene *const scene = GetMainScene();
+    if (auto *camera = scene != nullptr ? static_cast<CCameraControl *>(scene->GetCamera(scene->active_camera)) : nullptr; camera != nullptr) {
+        camera->CancelRotBack(); // (begun with the door's first step; the game ends it as the door opens)
+    }
+    event_result = EDIT_EVENT_RESULT_END;
+    return true;
+}
+
+void StoryFrame(std::span<const StorySay> said, int frame_ticks) {
+    session::ReadyTable          &table = g_story.table;
+    const std::optional<PlayerNo> starter = table.starter();
+    g_story_told.clear();
+    if (g_story.way && !g_story.table.IsOpen() && !LeaveAsked()) {
+        StoryWayTaken(); // (its goer's way out ended before the link read the answer: an event skipped, its player gone)
+    }
+    story_call::CallsOver();
+    for (const StorySay &one : said) {
+        CallAnswered(one);
+    }
+    FloorCalls(said, frame_ticks);
+    if (g_story.door == Door::kGoes && !g_story.way && !TownEventTakerNow()) {
+        g_story.door = Door::kEnds; // (its opener left between the decision and the open door: nobody's door opens for nobody)
+    }
+    if (!starter) {
+        return;
+    }
+    const bool starter_left = !InPlace(*starter) || (g_story.way ? LeaveAsked() != starter
+                                                                 : TownEventTakerNow() != starter || EditEvent.state != EDIT_EVENT_STATE_RUNNING);
+    if (starter_left) {
+        table.Left(*starter);
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (player == *starter || !table.Asked().Has(player)) {
+            continue;
+        }
+        if (!InPlace(player)) {
+            table.Left(player);
+        } else if (const char *busy = BusyWith(player); busy != nullptr) {
+            table.QuestionWaits(player, busy);
+        } else {
+            table.QuestionComesUp(player);
+        }
+    }
+    session::ReadyPick pick = session::ReadyPick::kNone;
+    for (const StorySay &one : said) {
+        const session::ReadySay say = one.word.say;
+        if (one.word.number != g_story.number || (one.player != *starter && !table.Asked().Has(one.player))) {
+            continue; // (an older question's word, late; or a call's answer: CallAnswered)
+        }
+        if (one.player != *starter) {
+            if (say == session::ReadySay::kYes || say == session::ReadySay::kNo) {
+                table.Answer(one.player, say == session::ReadySay::kYes);
+            }
+        } else if (say == session::ReadySay::kStartNow || say == session::ReadySay::kCancel) {
+            pick = say == session::ReadySay::kCancel ? session::ReadyPick::kCancel : session::ReadyPick::kStartNow;
+        }
+    }
+    const wire::PlayerSet goes = table.Accepted().With(wire::PlayerSet::Of(*starter)).Only(Here()); // (who goes: who said yes and is here)
+    table.Buttons(true, HeroGoes(goes));
+    if (pick == session::ReadyPick::kStartNow && !table.OffersStartNow()) {
+        OwnRow(*starter).ready.over = false; // (refused as it came: the opener's box, where it is, takes keys again)
+    }
+    if (pick != session::ReadyPick::kCancel && !starter_left && table.Accepted() == table.Asked() && HeroLeftHere(goes)) {
+        return;
+    }
+    const wire::PlayerSet        asked = table.Asked();
+    const session::ReadyDecision decision = table.Decide(pick);
+    if (decision.outcome == session::ReadyOutcome::kWaiting) {
+        return;
+    }
+    const bool starts = decision.outcome != session::ReadyOutcome::kCancel;
+    g_story.goes = decision.goes.Only(Here()); // (who is not here does not go: a scene starts with those at its door)
+    g_story.door = starts ? Door::kGoes : Door::kEnds;
+    for (PlayerNo player : AllPlayers()) {
+        if (starts && asked.Has(player) && !g_story.goes.Has(player) && InPlace(player)) {
+            Tell(player, *starter, StoryWord::kStartedWithout);
+        }
+    }
+}
+
+WayAsk StoryWay(PlayerNo goer, wire::PlayerSet &goes) {
+    if (!g_story.way) {
+        if (story_call::RefusedApart(goer, -2000 - goer.number())) {
+            goes = {};
+            return WayAsk::kEnds; // (it does not go: nobody moves)
+        }
+        const bool alone = Here().Without(wire::PlayerSet::Of(goer)).empty();
+        if (alone || !AskEveryone(goer, 0, true)) { // (nobody here to ask; another's question first: it asks again)
+            goes = Here();
+            return alone ? WayAsk::kGoes : WayAsk::kAsks;
+        }
+        LogLine("story: question %u: player %d's way out stands until everyone here answered\n", static_cast<unsigned>(g_story.number), goer.number());
+        return WayAsk::kAsks;
+    }
+    if (g_story.door == Door::kGoes) {
+        goes = g_story.goes;
+        return WayAsk::kGoes;
+    }
+    return g_story.door == Door::kEnds ? WayAsk::kEnds : WayAsk::kAsks;
+}
+
+void StoryWayTaken() {
+    if (g_story.way && !g_story.table.IsOpen()) {
+        g_story.way = false;
+        g_story.door = Door::kNone;
+        g_story.goes = {};
+    }
+}
+
+const session::ReadyTable &StoryTable() {
+    return g_story.table;
+}
+
+std::uint32_t StoryNumber() {
+    return g_story.number;
+}
+
+bool StoryAsks(PlayerNo player) {
+    return g_story.table.starter() == player || g_story.table.Asking(player) || (CallerOf(player) && BusyWith(player) == nullptr);
+}
+
+std::optional<PlayerNo> StoryAskerOf(PlayerNo player) {
+    const std::optional<PlayerNo> caller = CallerOf(player);
+    return caller ? caller : g_story.table.starter();
+}
+
+std::optional<PlayerNo> FloorAskerOf(PlayerNo player) {
+    const std::optional<PlayerNo> goer = FloorCallerOf(player);
+    return goer && !StoryAsks(player) && BusyForFloor(player) == nullptr ? goer : std::nullopt;
+}
+
+std::uint32_t StoryNumberOf(PlayerNo player) {
+    const std::optional<PlayerNo> caller = CallerOf(player);
+    return caller ? story_call::CallOf(*caller).number : g_story.number;
+}
+
+std::vector<StoryTold> TakeStoryTold() {
+    return std::exchange(g_story_told, {});
+}
+
+std::vector<unsigned char> StoryBytes() {
+    std::vector<unsigned char> bytes(kStoryBytes);
+    wire::Writer               w(bytes.data(), bytes.size());
+    w.put(g_story.number);
+    w.put(static_cast<std::uint8_t>(g_story.door));
+    w.put(g_story.persons);
+    w.put(g_story.goes.bits());
+    w.put(static_cast<std::uint8_t>(g_story.way ? 1 : 0));
+    g_story.table.Write(w);
+    const std::vector<unsigned char> calls = story_call::Bytes();
+    w.bytes(calls.data(), calls.size());
+    const std::vector<unsigned char> picks = seal::Bytes();
+    w.bytes(picks.data(), picks.size());
+    return bytes;
+}
+
+bool TakeStory(std::span<const unsigned char> bytes) {
+    wire::Reader r("story question", bytes.data(), bytes.size());
+    Story        story;
+    story.number = r.take<std::uint32_t>("story number"); // (any)
+    story.door = static_cast<Door>(r.index(r.take<std::uint8_t>("story door"), static_cast<std::size_t>(Door::kCount), "story door"));
+    story.persons = r.take<std::uint32_t>("story persons"); // (any: bits of persons)
+    const auto goes = wire::PlayerSet::FromBits(r.take<std::uint8_t>("story goes"));
+    story.way = r.index(r.take<std::uint8_t>("story way"), 2, "story way") != 0;
+    const auto                 table = session::ReadyTable::Read(r);
+    const unsigned char *const calls = r.bytes(story_call::kBytes, "story calls");
+    const unsigned char *const picks = r.bytes(seal::kBytes, "floor picks");
+    if (!table || !goes || calls == nullptr || picks == nullptr || !r.done("story question: its end") || !story_call::Take({calls, story_call::kBytes}) ||
+        !seal::Take({picks, seal::kBytes})) {
+        return false;
+    }
+    story.table = *table;
+    story.goes = *goes;
+    g_story = story;
+    for (PlayerNo player : AllPlayers()) {
+        OwnRow(player).ready.over = false; // (a word said here before the copy was apart never came: its box takes keys again)
+    }
+    return true;
+}
+
+} // namespace coop::sync

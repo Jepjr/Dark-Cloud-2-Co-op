@@ -1,0 +1,19 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from a7854d8598358c3579315ca738b0618bef519ad9
+to e3fd6c6a4e211fb84c22dcda0d2d4048f89b2954
+@@ -1178,0 +1179,4
++static void DngMenuOpenOwn() {
++                DngMenuOpen();
++}
++
+@@ -1189,0 +1194,1
++    CoopSeamViewDngProjection(1);
+@@ -1196,0 +1202,1
++    CoopSeamViewDngProjection(0);
+@@ -1243,1 +1249,1
+- c0ecf77ee8da4096
++                CoopSeamDngMenuInit(DngMenuOpenOwn);
+@@ -1289,0 +1296,1
++    CoopSeamFramePadEnd();

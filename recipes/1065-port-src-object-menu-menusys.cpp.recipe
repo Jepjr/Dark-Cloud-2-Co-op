@@ -1,0 +1,7 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from ca970a93a22e60b726964084318fa6d1cbdf9c05
+to f3cea49330e413f9e0f0f106860e6ff74df631a7
+@@ -10622,0 +10623,1
++            CoopSeamHeroLoanParty(&party);

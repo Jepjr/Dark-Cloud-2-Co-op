@@ -1,0 +1,76 @@
+# port/src/quick_loadout.cpp from Chronicle's port/src/quick_loadout.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/quick_loadout.cpp
+base port/src/quick_loadout.cpp
+from 7657d40d208f3c7b02d1ebc76aed62fd6bf2a621
+to 36d8f21e123a51e7ecc99b8a8a44ee3e9a39f5aa
+@@ -308,0 +309,14
++static void EquipChangeOpen(int chara) {
+=343 6f078f5ee3e251bc
+=344 3337c33f881618ca
+=345 52ff123e3b08cf38
+=346 6f83f817a8f3d94e
+=347 7afbf288cbfed1d5
+=348 3b67bb9cbbee4047
+=349 f467eea734580afb
+=350 f5ab34f556fa7b4f
+=351 2594e5b0c36f0bfd
+=352 702d0d9f9d7c02bf
+=353 d9d9bb103d73bd42
++}
++
+@@ -343,11 +357,1
+- 6f078f5ee3e251bc
+- 3337c33f881618ca
+- 52ff123e3b08cf38
+- 6f83f817a8f3d94e
+- 7afbf288cbfed1d5
+- 3b67bb9cbbee4047
+- f467eea734580afb
+- f5ab34f556fa7b4f
+- 2594e5b0c36f0bfd
+- 702d0d9f9d7c02bf
+- d9d9bb103d73bd42
++    CoopSeamDngChangeOpen(EquipChangeOpen, chara);
+@@ -356,0 +361,23
++static void KeptTargetBack() {
+=750 13fed20dbf3cb843
+=751 990c5843239c3990
+=752 9bf06d4a97c6934d
+=753 010011f2304983d6
+=754 b64aa6a98644bc89
+=755 1cc7ad4d4c23e425
++        }
++    }
++}
++
++
++static int DngLoadoutKey() {
+=734 5b01c8fc4312ec58
+=735 35167d8e4a0a47ae
+=736 655a49654c533827
+=737 01a26d4898d9d61b
++            return 0;
++        }
++    }
++    return 1;
++}
++
+@@ -734,7 +761,1
+- 5b01c8fc4312ec58
+- 35167d8e4a0a47ae
+- 655a49654c533827
+- 01a26d4898d9d61b
+- c061d14b79ed3708
+- 2a44168318e224e1
+- 28d86778615f6af4
++    if (!CoopSeamPlayerLoadoutKey(DngLoadoutKey, &request_slot, &slots[0][0], static_cast<int>(sizeof(slots)), static_cast<int>(sizeof(slots[0][0])), kSlots)) return 0;
+@@ -750,8 +771,1
+- 13fed20dbf3cb843
+- 990c5843239c3990
+- 9bf06d4a97c6934d
+- 010011f2304983d6
+- b64aa6a98644bc89
+- 1cc7ad4d4c23e425
+- 2a44168318e224e1
+- 28d86778615f6af4
++    CoopSeamFrameStepPass(KeptTargetBack);

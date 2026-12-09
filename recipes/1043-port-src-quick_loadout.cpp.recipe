@@ -1,0 +1,90 @@
+# port/src/quick_loadout.cpp from Chronicle's port/src/quick_loadout.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/quick_loadout.cpp
+base port/src/quick_loadout.cpp
+from 36d8f21e123a51e7ecc99b8a8a44ee3e9a39f5aa
+to 61e3619cc33b90f8c23b8e8cf7e5303a24da2491
+@@ -371,0 +372,42
++static void LoadoutPanel() {
+=772 49f08b8a87766983
+=773 cad3cfaedabaafc8
+=774 286aefe0fdfad667
+=775 080a7458cfef0265
+=776 28cd31f9aa65f794
+=777 e366d321a0d61a2f
+=778 afa6fa9e79aad17d
+=779 467c6831ab41e9ce
+=780 a961a7d448bfd338
++    }
+=782 4bfdd8f23e995e91
++
+=327 a5d0fd2db6e08ef4
+=785 14b1f253240ce14c
++            Close();
++        }
+=788 0dfe146fbea807db
+=785 14b1f253240ce14c
++            Close();
+=791 afda8655a269693a
++        } else {
++            Open();
++        }
++    }
++
+=797 19b4ea68947c87ac
+=183 42f21f4d7518f639
+=799 8a7b7fee3a39b8d6
+=800 e2eb37df9c9955c1
++            }
++        }
+=803 4ac315f620ce81a6
++    }
++
+=806 f7f9ca4c523353ec
+=807 caab9dbab4618179
+=808 867f4805d9314873
++
+=810 8e9db23ad819f2d1
+=811 11218549844245f1
++}
+@@ -772,40 +814,1
+- 49f08b8a87766983
+- cad3cfaedabaafc8
+- 286aefe0fdfad667
+- 080a7458cfef0265
+- 28cd31f9aa65f794
+- e366d321a0d61a2f
+- afa6fa9e79aad17d
+- 467c6831ab41e9ce
+- a961a7d448bfd338
+- 28d86778615f6af4
+- 4bfdd8f23e995e91
+- e3b0c44298fc1c14
+- a5d0fd2db6e08ef4
+- 14b1f253240ce14c
+- 86ebfbc6e3639cbb
+- 2a44168318e224e1
+- 0dfe146fbea807db
+- 14b1f253240ce14c
+- 86ebfbc6e3639cbb
+- afda8655a269693a
+- 77885ad5ce27a0ac
+- dd59b6cb1641557d
+- 2a44168318e224e1
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 19b4ea68947c87ac
+- 42f21f4d7518f639
+- 8a7b7fee3a39b8d6
+- e2eb37df9c9955c1
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- 4ac315f620ce81a6
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- f7f9ca4c523353ec
+- caab9dbab4618179
+- 867f4805d9314873
+- e3b0c44298fc1c14
+- 8e9db23ad819f2d1
+- 11218549844245f1
++    CoopSeamQuickLoadoutPanel(LoadoutPanel, &request_slot, &slots[0][0], static_cast<int>(sizeof(slots)), static_cast<int>(sizeof(slots[0][0])), kSlots);

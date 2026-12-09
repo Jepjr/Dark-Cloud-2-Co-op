@@ -1,0 +1,43 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 2e7579c508d786d76291ad8bc351188e2de579ca
+to 29cb4d768f862cc178cbf6bb249ce1c151b1759e
+@@ -998,0 +999,19
++static void TownPlayerTalk(CCharacter2 *&chara) {
+~1645 99ea64c6d7a22a0f|    |
+~1646 ce2b5e7849da3210|        |
+~1647 d563607c4c0a9a0c|        |
+=1364 2e18bcc12ac7fdc3
+=1366 7cc8179a3a9aa581
+~1650 be381fdad83ad85b|            |
+~1651 7a99eea6b5cb588b|            |
+~1652 c16a1d9561e550d9|            |
+~1653 c7fb116484659b35|            |
++
+~1655 39e2ba15e3197390|            |
+~1656 af02f335cd6adeee|                |
+~1657 4772a55355e7a198|                |
++            }
++        }
++    }
++}
++
+@@ -1645,16 +1664,1
+- 99ea64c6d7a22a0f
+- ce2b5e7849da3210
+- d563607c4c0a9a0c
+- 8cbd33cae848ebe4
+- 4fbed81a83af1cc3
+- be381fdad83ad85b
+- 7a99eea6b5cb588b
+- c16a1d9561e550d9
+- c7fb116484659b35
+- e3b0c44298fc1c14
+- 39e2ba15e3197390
+- af02f335cd6adeee
+- 4772a55355e7a198
+- 042a1c6072bb49f5
+- 10b28319899d6b86
+- aab81fdfa3632011
++                        CoopSeamTownTalkPass(TownPlayerTalk, chara);

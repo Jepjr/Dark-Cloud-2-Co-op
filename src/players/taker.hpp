@@ -1,0 +1,91 @@
+// taker.hpp: who an event or a sub game of the place is for, its taker (design-principles A5: the taker travels with its event;
+// plan.md stage 6 task 7, moved to stage 8). Internal to players. Jep, 2026-12-09.
+// The game asks "which player" of an event through "the player" globals (scene slot 0, MainChara__2, player_chara, the pads,
+// BattleParamater, active_chr_no: 35 GetCharacter(0) sites, and the scripts' get_player_character_slot, which answers
+// EventScene->player_chara). The swap set points those at the passing player, so an event answers its taker when the game's
+// own routines of the event (its start, its loop, the sub game's loop) run in the taker's pass: nothing of a rule changes and no
+// site is edited. The taker is born where a member's own pass asks the event (its press: a talk, a chest, a door, Spheda's ball,
+// the menu that starts a sub game, its death) and used up when the event is over.
+#pragma once
+
+#include <functional>
+#include <optional>
+
+#include "coop/core/player_types.hpp"
+
+class CSphida;
+
+namespace coop {
+
+// The place's three things a taker carries: its one event (the event script: a talk, a chest, Spheda's shot, a death), its one
+// sub game (fishing), and the town's own event (the game's CEditEvent: a door, a chest, a book), which a press's event begins
+// and which goes on after that one is over (s9-part-house: a door walked player 1's body, whoever pressed).
+enum class Taken : unsigned char { kEvent, kSubGame, kTownEvent };
+
+// The one answer to "who is this event's player" (A5): the member whose own pass asked it, from that pass until it is over.
+// Nothing: an event the place started itself (a floor's entry, a monster's, a script's own), or one whose taker left; it runs
+// with the holder's values in the globals, as the game runs it.
+std::optional<TakerNo> TakerOf(Taken what);
+
+// passes.cpp, around each member's step pass and own pass: what the place has asked before the pass, and after it the taker
+// of what the pass asked (the first asker keeps it).
+struct Asked {
+    bool event = false;
+    bool sub_game = false;
+};
+Asked AskedNow();
+void  NoteAsked(PlayerNo player, const Asked &before);
+// A floor's own event asked as that player's, as the floor's checks ask one in its pass (the next field step starts it, its taker
+// that player): s9-come-along's floor list (DNG_EVENT_FLOOR_START) for who goes along.
+void  AskFloorEvent(PlayerNo player, int event_no);
+// A shot's tick (shot.hpp), once a tick in the pass of the player whose shot it is; its event used up when the shot is over. UseUpEvent:
+// the event is nobody's any more (a shot called off).
+void  AsShooter(const std::function<int()> &block);
+void  UseUpEvent();
+// Spheda's step for each member but the one the globals hold, as before a shot was its player's own (the twin spheda-holds-floor).
+int   SphidaStepBeside(CSphida *sphida);
+
+// The event that just ended on a jump to another place (EventLoop's answer): the player whose event it was, once; nothing when it was
+// nobody's, when it is a story scene, or when it wrote a save flag: those take everyone (leave.hpp JumpAsked).
+std::optional<PlayerNo> TakeJumper();
+// The event that just ended by opening the Georama mode: the player whose it was, once (nothing: nobody's).
+std::optional<PlayerNo> TakeEditor();
+// The scene's characters as they were when that event began, shown or hidden: put back where its script left one otherwise (who stays).
+void ShowAsBefore();
+
+// The save screen an event's menu opened over a link (a save point's menu, the floor list's Save; DCO2-NEW-coop-s10-own-save; DC1 DCO-292: a
+// save screen is its opener's own). The game opens it on every copy, where its music, its fade and the save's map fields are the world's,
+// but only its player's copy steps it: its list, its choice and its file are that PC's own. Its player's leaving it is that player's act
+// (kSaved), and from that tick every copy runs the game's own close.
+enum class SaveScreenStep : unsigned char {
+    kNone,    // none open
+    kOpen,    // open: its player's copy steps it, the others wait
+    kLeft,    // its player left it: every copy closes it at its next step
+    kClosing, // the game's own closing frames run on every copy
+};
+struct SaveScreen {
+    std::optional<PlayerNo> player;
+    SaveScreenStep          step = SaveScreenStep::kNone;
+};
+// The player an event's menu runs as at this moment, whose pad steps it and whose bag the game's record holds: the passing player's (the
+// event's taker), else the holder's, as the game runs an event nobody took (a floor list come into from a town, a scene's own save). The
+// same on every copy. Nothing: nobody holds the globals.
+std::optional<PlayerNo> EventMenuPlayer();
+// Whether the event that runs, no story scene, had a taker who left the place under it.
+bool EventTakerLeft();
+const SaveScreen &SaveScreenNow();
+void SaveScreenTo(SaveScreenStep step, std::optional<PlayerNo> player = std::nullopt); // (the step's: the seams that run on every copy alike)
+void LeaveSaveScreen(PlayerNo player);                                                 // (kSaved)
+void ResetSaveScreen(PlayerNo player);
+
+// The script of the scene that runs, everyone's, asks for files in the background (event_loads.hpp EventReadsUnderWay); its start asks none yet.
+void NoteSceneFileAsked();
+bool SceneFilesAsked();
+
+// The record registry's line (start.cpp) and the checksum's part (TakerStart).
+void ResetEventTakers(PlayerNo player);
+void TakerStart();
+// What else ends as any event begins, said once at the copy's start (one: form_guard.cpp): the events reach none of its code.
+void AsEventBegins(void (*act)());
+
+} // namespace coop

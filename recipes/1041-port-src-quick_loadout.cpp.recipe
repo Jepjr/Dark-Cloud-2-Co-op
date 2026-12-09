@@ -1,0 +1,13 @@
+# port/src/quick_loadout.cpp from Chronicle's port/src/quick_loadout.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/quick_loadout.cpp
+base port/src/quick_loadout.cpp
+from 27b87cb0813d5676b843bb1ea2dd11e6e37070bf
+to 7657d40d208f3c7b02d1ebc76aed62fd6bf2a621
+@@ -41,0 +42,1
++#include "coop/seam/coop_seam.hpp"
+@@ -743,0 +745,5
++    CoopSeamActorStatic(&panel_open, static_cast<int>(sizeof(panel_open)), "quick_loadout panel_open");
++    CoopSeamActorStatic(&fade, static_cast<int>(sizeof(fade)), "quick_loadout fade");
++    CoopSeamActorStatic(&request_slot, static_cast<int>(sizeof(request_slot)), "quick_loadout request_slot");
++    CoopSeamActorStatic(&reloading, static_cast<int>(sizeof(reloading)), "quick_loadout reloading");
++    CoopSeamActorStatic(&kept_target, static_cast<int>(sizeof(kept_target)), "quick_loadout kept_target");
