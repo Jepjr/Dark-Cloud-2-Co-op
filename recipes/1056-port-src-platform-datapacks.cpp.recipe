@@ -1,0 +1,13 @@
+# port/src/platform/datapacks.cpp from Chronicle's port/src/platform/datapacks.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/datapacks.cpp
+base port/src/platform/datapacks.cpp
+from 48fdf5742244e305324ecdabe466ac3d463c33d1
+to b793391eb845cba61e5346a780476075f4934959
+@@ -32,0 +33,1
++#include "coop/seam/coop_seam.hpp"
+@@ -428,0 +430,1
++    CoopSeamDataPack(nullptr);
+@@ -497,0 +500,1
++            CoopSeamDataPack(pack->location.c_str());
+@@ -511,0 +515,1
++        CoopSeamDataPack(nullptr);
