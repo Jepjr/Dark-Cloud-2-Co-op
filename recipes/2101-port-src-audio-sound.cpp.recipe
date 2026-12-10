@@ -1,0 +1,7 @@
+# port/src/audio/sound.cpp from Chronicle's port/src/audio/sound.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/audio/sound.cpp
+base port/src/audio/sound.cpp
+from bdd69cf4787a1e187141caffa033673b6701c69b
+to f18087a71dc0ff4e60a496d688fb053f95d878a1
+@@ -813,0 +814,1
++    CoopSeamStreamVolume(channel, &left, &right);

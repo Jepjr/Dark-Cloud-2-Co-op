@@ -1,0 +1,19 @@
+# port/src/audio/snd_mngr.cpp from Chronicle's port/src/audio/snd_mngr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/audio/snd_mngr.cpp
+base port/src/audio/snd_mngr.cpp
+from 34342d63abecbd8ad596d29f709a4d680c893e11
+to f7b645435856d7c2b443c10194fc3f5265b7aadd
+@@ -316,0 +317,1
++    CoopSeamLoopSounds(this, 1);
+@@ -347,0 +349,1
++    CoopSeamLoopSounds(this, 0);
+@@ -985,0 +988,1
++    CoopSeamSoundPlacing(snd_id, se_no, &vol, pan);
+@@ -1200,0 +1204,1
++    CoopSeamLoopVolume(snd_id, se_no, &vol, voice, 1);
+@@ -1320,0 +1325,1
++    CoopSeamLoopVolume(snd_id, se_no, &vol, voice, 0);
+@@ -1442,0 +1448,1
++    CoopSeamSoundListener(position);
+@@ -1500,0 +1507,1
++    CoopSeamSoundPlaced(*vol, *pan, pos, near_dist, far_dist);

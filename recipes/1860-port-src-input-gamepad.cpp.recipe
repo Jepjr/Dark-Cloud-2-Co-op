@@ -1,0 +1,31 @@
+# port/src/input/gamepad.cpp from Chronicle's port/src/input/gamepad.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/input/gamepad.cpp
+base port/src/input/gamepad.cpp
+from d6140d3807ed714e208d727c04ebb90e19db80a2
+to 072ac3476fee25ab6162fe77759d10f94ee452ae
+@@ -476,0 +477,1
++    CoopSeamPadVibration(this, motor, strength, duration);
+@@ -666,0 +668,12
++static void PadMotorsSend(bool small, std::uint8_t large) {
+=692 be2d1512942d262b
+=693 d001fb3262ea1810
+=694 79a9eed338427e7d
+=695 aa7a39233e8515c1
+=696 cfcdc421645b6676
++    } else {
+=698 c4a7aa95f2157c39
+=699 bb7b418656e8618c
++    }
++}
++
+@@ -692,9 +705,1
+- be2d1512942d262b
+- d001fb3262ea1810
+- 79a9eed338427e7d
+- aa7a39233e8515c1
+- cfcdc421645b6676
+- d625d7ab43bcf189
+- c4a7aa95f2157c39
+- bb7b418656e8618c
+- 28d86778615f6af4
++    CoopSeamPadMotors(this, elapsed, small, large, PadMotorsSend);

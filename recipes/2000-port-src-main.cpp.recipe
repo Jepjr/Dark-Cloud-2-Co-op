@@ -1,0 +1,7 @@
+# port/src/main.cpp from Chronicle's port/src/main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/main.cpp
+base port/src/main.cpp
+from fc280d4a166adbc0dbf7e70d51a7077b76aa025e
+to 1d10beaefc606414263e6f1e2db134cc8fad03c6
+@@ -529,0 +530,1
++    if (CoopSeamSplitWindow(options.headless)) return kExitOk;

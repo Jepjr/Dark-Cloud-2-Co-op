@@ -1,0 +1,9 @@
+# port/src/present.cpp from Chronicle's port/src/present.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/present.cpp
+base port/src/present.cpp
+from d00a169feb794002b8ad78a286fce9f5975da4a9
+to 94dbbeb2cd8a7f5cd14c9e1de680b30fb92c7e5b
+@@ -30,0 +31,1
++#include "coop/seam/coop_seam.hpp"
+@@ -443,0 +445,1
++    CoopSeamPresented();

@@ -1,0 +1,7 @@
+# port/src/present.cpp from Chronicle's port/src/present.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/present.cpp
+base port/src/present.cpp
+from 94dbbeb2cd8a7f5cd14c9e1de680b30fb92c7e5b
+to a53e3f2f99f2d17eb867d4243c558e5fcb960190
+@@ -573,0 +574,1
++    if (!CoopSeamPresentAsked(std::chrono::nanoseconds(next_tick.time_since_epoch()).count())) return false;

@@ -1,0 +1,7 @@
+# port/src/video/movie.cpp from Chronicle's port/src/video/movie.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/video/movie.cpp
+base port/src/video/movie.cpp
+from ee4830ad25ad1348540e70043dc6880a1242408c
+to dcd7f6d8270e5adc5fd3a38a59fcb3f45f1de6e6
+@@ -64,0 +65,1
++    CoopSeamMovieSound();

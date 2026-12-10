@@ -1,0 +1,7 @@
+# tools/kazarov/src/cpp/platform/input.cpp from Chronicle's tools/kazarov/src/cpp/platform/input.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/cpp/platform/input.cpp
+base tools/kazarov/src/cpp/platform/input.cpp
+from 2cd35b307d979aabd9b0212c27f22a28641ce6e6
+to 5468c41cf8ec7e6b347d53abacfbbba025b29ad2
+@@ -1087,0 +1088,1
++        CoopSeamPadDevice(pad, g_slots[pad].gamepad, state, &g_pad_family, &g_pad_type, &g_last_keyboard);

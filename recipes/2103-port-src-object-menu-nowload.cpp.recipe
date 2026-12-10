@@ -1,0 +1,13 @@
+# port/src/object/menu/nowload.cpp from Chronicle's port/src/object/menu/nowload.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nowload.cpp
+base port/src/object/menu/nowload.cpp
+from b6c6d738c64c2936f339ccf20dfb832043c08b85
+to 6e8ed6f099a4444ac02e31d68f30ecb5939f730a
+@@ -347,0 +348,1
++        CoopSeamPauseSays(1);
+@@ -348,0 +350,1
++        CoopSeamPauseSays(0);
+@@ -634,0 +637,1
++    CoopSeamPauseSays(1);
+@@ -635,0 +639,1
++    CoopSeamPauseSays(0);
