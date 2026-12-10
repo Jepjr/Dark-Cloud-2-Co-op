@@ -1,0 +1,19 @@
+# port/src/menu_mouse.cpp from Chronicle's port/src/menu_mouse.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/menu_mouse.cpp
+base port/src/menu_mouse.cpp
+from 1c4b42f1dbb5fafb32524e449e34f929b216d083
+to 4e36ecd38d70db99b12453acfd76d3d9db0780b2
+@@ -20,0 +21,1
++#include "coop/seam/coop_seam.hpp"
+@@ -310,0 +312,1
++        if (!CoopSeamMenuMouseOwn()) return *CoopSeamMenuMouseRest();
+@@ -320,0 +323,1
++        if (!CoopSeamMenuMouseOwn()) return *CoopSeamMenuMouseRest();
+@@ -341,0 +345,1
++        if (!CoopSeamMenuMouseOwn()) return *CoopSeamMenuMouseRest();
+@@ -357,0 +362,1
++        if (!CoopSeamMenuMouseOwn()) return *CoopSeamMenuMouseRest();
+@@ -387,0 +393,1
++    if (!CoopSeamMenuMouseOwn()) return *CoopSeamMenuMouseRest();
+@@ -392,0 +399,1
++    if (!CoopSeamMenuMouseOwn()) return 0;

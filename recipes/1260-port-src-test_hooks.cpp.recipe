@@ -1,0 +1,7 @@
+# port/src/test_hooks.cpp from Chronicle's port/src/test_hooks.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/test_hooks.cpp
+base port/src/test_hooks.cpp
+from 3fff47d80c4bfbcc189380cf09ec6e5103b49592
+to 0dbb41420be69d4750fca9d1ca349b273fe88534
+@@ -2326,0 +2327,1
++    if (CoopSeamModeLeave(mode)) return true;

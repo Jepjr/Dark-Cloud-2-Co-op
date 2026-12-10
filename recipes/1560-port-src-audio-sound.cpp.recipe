@@ -1,0 +1,35 @@
+# port/src/audio/sound.cpp from Chronicle's port/src/audio/sound.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/audio/sound.cpp
+base port/src/audio/sound.cpp
+from 453f01c4be729d1a8317fd3549aa9438515abe30
+to 17f07f6d24b513f727e4a765ea9d3d7251d80d22
+@@ -31,0 +32,1
++#include "coop/seam/coop_seam.hpp"
+@@ -535,0 +537,1
++    CoopSeamPortVolume(port, &volume);
+@@ -731,0 +734,1
++    CoopSeamStreamChannel(&channel);
+@@ -736,0 +740,1
++    CoopSeamStreamChannel(&channel);
+@@ -758,0 +763,1
++    CoopSeamPortVolume(port, &volume);
+@@ -766,0 +772,1
++    CoopSeamStreamChannel(&channel);
+@@ -770,0 +777,1
++    CoopSeamStreamChannel(&channel);
+@@ -774,0 +782,1
++    CoopSeamStreamChannel(&channel);
+@@ -780,0 +789,1
++    CoopSeamStreamChannel(&channel);
+@@ -786,0 +796,1
++    CoopSeamStreamChannel(&channel);
+@@ -790,0 +801,1
++    CoopSeamStreamChannel(&channel);
+@@ -794,0 +806,1
++    CoopSeamStreamChannel(&channel);
+@@ -798,0 +811,1
++    CoopSeamStreamChannel(&channel);
+@@ -802,0 +816,1
++    CoopSeamStreamChannel(&channel);
+@@ -806,0 +821,1
++    CoopSeamStreamChannel(&channel);

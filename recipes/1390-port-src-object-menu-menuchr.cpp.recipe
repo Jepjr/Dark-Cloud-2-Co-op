@@ -1,0 +1,76 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from f231f312f6006bef336246e75750c769be2a22b2
+to 8d46b36d56a6e557613c7f95e07f57f755bb8233
+@@ -4221,0 +4222,38
++static void MosClassUp(MOS_CHANGE_PARAM *select_badge, int *level_monster, int select_monster_save, int &view_monster) {
+~4570 ed139a6872b8dde7|    |
+~4571 1052f5f5df85309a|    |
+~4572 76ed0cabedb97efe|    |
+~4573 63d26be4379b7ab3|    |
+~4574 c76f7965ba953257|        |
++}
++
++void CoopGameMosClassUp(MOS_CHANGE_PARAM *select_badge, int *level_monster, int select_monster_save, int &view_monster) {
++    MosClassUp(select_badge, level_monster, select_monster_save, view_monster);
++}
++
++static void MosClassReward(CGameDataUsed *place, int select, MOS_CHANGE_PARAM *select_badge, s8 *convert_table, int &level_max) {
+~4610 acbcdef8d8e01440|    |
++    reward.Init();
+~4612 a1b77a93212a6cb9|    |
+~4613 df6b3f21e8cd2cb5|    |
+~4614 6b3594490deaf477|    |
+~4615 7ef009f21c9bff42|    |
+~4616 ad965aad7fa2a180|    |
+~4617 3d23ce5400d238f3|    |
++
+~4619 3eb12220aa00eea3|    |
+~4620 567a26ed1ded2a59|        |
++    }
++
+~4623 0a92e3c82e50a23c|    |
+~4624 747e00bb1d81702e|        |
++    }
++
+~4627 e1fbb5d00c4e3ba2|    |
+~4628 a9ebe008cc8e7590|    |
++}
++
++void CoopGameMosClassReward(CGameDataUsed *place, int select, MOS_CHANGE_PARAM *select_badge, s8 *convert_table, int &level_max) {
++    MosClassReward(place, select, select_badge, convert_table, level_max);
++}
++
+@@ -4570,5 +4608,2
+- ed139a6872b8dde7
+- 1052f5f5df85309a
+- 76ed0cabedb97efe
+- 63d26be4379b7ab3
+- c76f7965ba953257
++                                    CoopSeamBadgeClassUp(select, select_monster_save);
++                                    MosClassUp(select_badge, level_monster, select_monster_save, view_monster);
+@@ -4610,19 +4645,2
+- acbcdef8d8e01440
+- 09637cf72a245a75
+- a1b77a93212a6cb9
+- df6b3f21e8cd2cb5
+- 6b3594490deaf477
+- 7ef009f21c9bff42
+- ad965aad7fa2a180
+- 3d23ce5400d238f3
+- e3b0c44298fc1c14
+- 3eb12220aa00eea3
+- 567a26ed1ded2a59
+- 47d4275d69857087
+- e3b0c44298fc1c14
+- 0a92e3c82e50a23c
+- 747e00bb1d81702e
+- 47d4275d69857087
+- e3b0c44298fc1c14
+- e1fbb5d00c4e3ba2
+- a9ebe008cc8e7590
++                                    CoopSeamBadgeReward(select, convert_table[select]);
++                                    MosClassReward(place, select, select_badge, convert_table, level_max);
+@@ -4634,0 +4653,1
++                                    CoopSeamBadgeItem(select, ghobitbl[select], 5);

@@ -1,0 +1,47 @@
+# port/src/object/menu/menucls1.cpp from Chronicle's port/src/object/menu/menucls1.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menucls1.cpp
+base port/src/object/menu/menucls1.cpp
+from aef89216574eb95aeba9f82ec597edae897e50fc
+to 6b9990461d6ae3bbdc26754c47e7607c580d3119
+@@ -872,0 +873,16
++static void MenuMoveItemLand(MENU_ITEM_MOVE_INFO *entry) {
+~882 f7407115a14a4de7|    |
+~883 26e2761a2c41df03|        |
+~884 fa288d1bd996a7d9|    |
+~885 47b8956cd324b812|        |
++    }
++
+~888 210c6b111a18f7ce|    |
+~889 ce1f884478034124|    |
+~890 7691ad07eb55ecf0|    |
++}
++
++void CoopGameMenuMoveItemLand(MENU_ITEM_MOVE_INFO *entry) {
++    MenuMoveItemLand(entry);
++}
++
+@@ -882,9 +898,1
+- f7407115a14a4de7
+- 26e2761a2c41df03
+- fa288d1bd996a7d9
+- 47b8956cd324b812
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 210c6b111a18f7ce
+- ce1f884478034124
+- 7691ad07eb55ecf0
++                    CoopSeamMoveLand(MenuMoveItemLand, index, entry);
+@@ -925,0 +934,1
++            CoopSeamMoveTake(index, request);
+@@ -932,0 +942,1
++                CoopSeamItemDelete(&entry->item, entry->item.GetNum() - 1);
+@@ -990,0 +1001,4
++static void MenuCureSound(CScene *scene) {
+~1231 16291a7a0b060476|    |
++}
++
+@@ -1231,1 +1245,1
+- 16291a7a0b060476
++                            CoopSeamMenuActSound(MenuCureSound, scene);
+@@ -1381,0 +1396,1
++    CoopSeamMenuUse(item, target->type, target->target.data);

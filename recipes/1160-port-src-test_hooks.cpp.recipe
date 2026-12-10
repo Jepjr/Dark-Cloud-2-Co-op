@@ -1,0 +1,11 @@
+# port/src/test_hooks.cpp from Chronicle's port/src/test_hooks.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/test_hooks.cpp
+base port/src/test_hooks.cpp
+from 578c28de6e72cb24d0235d34b0fc87f837dbb1dc
+to 3fff47d80c4bfbcc189380cf09ec6e5103b49592
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -2342,0 +2344,1
++    if (CoopSeamDebugLeave("the developer menu", pressed)) return false;
+@@ -2350,0 +2353,1
++    if (CoopSeamDebugLeave("the debug frame pause", chord || pad.Down2(PAD_SELECT))) return false;

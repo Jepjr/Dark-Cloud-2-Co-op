@@ -1,0 +1,9 @@
+# port/src/object/subgame/fishing.cpp from Chronicle's port/src/object/subgame/fishing.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/subgame/fishing.cpp
+base port/src/object/subgame/fishing.cpp
+from ce2ff34ebb1296debeee216fad930bbd9fa6e5b3
+to d7fc96a4287e9e730dea81778345911cd240116f
+@@ -20,0 +21,1
++#include "coop/seam/coop_seam.hpp"
+@@ -2350,0 +2352,1
++    CoopSeamScriptCameraRead(camera_pos, 0);

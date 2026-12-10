@@ -1,0 +1,17 @@
+# port/src/object/menu/menuop.cpp from Chronicle's port/src/object/menu/menuop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuop.cpp
+base port/src/object/menu/menuop.cpp
+from 2f27fd187ed41c078f9dd75343ea1478f9d6bbb5
+to 00b71830f14bfefe4f7bb1e97a54e392be807675
+@@ -693,0 +694,5
++static void ManualMovieTerm() {
+=755 8cbdadaa64508628
+=756 3fe496ab6eb7e1cd
++}
++
+@@ -755,2 +760,1
+- 8cbdadaa64508628
+- 3fe496ab6eb7e1cd
++                    CoopSeamManualMovie(ManualMovieTerm, 0);
+@@ -1028,0 +1033,1
++                            CoopSeamManualMovie(ManualMovieTerm, 1);

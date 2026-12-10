@@ -1,0 +1,9 @@
+# port/src/debug_mode.cpp from Chronicle's port/src/debug_mode.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/debug_mode.cpp
+base port/src/debug_mode.cpp
+from fedb378bf2793cc2a8b5b88add4a1e4d28931cb6
+to 07bcab5736471af5f0e4d2774cf135baaedbd212
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -79,0 +81,1
++    if (CoopSeamDebugLeave("the debug menu key", pressed)) return false;

@@ -1,0 +1,15 @@
+# port/src/object/subgame/fishing.cpp from Chronicle's port/src/object/subgame/fishing.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/subgame/fishing.cpp
+base port/src/object/subgame/fishing.cpp
+from d7fc96a4287e9e730dea81778345911cd240116f
+to 55219df980cc4a6df30746c537965cc2438e98fb
+@@ -3592,0 +3593,1
++        CoopSeamMesStepView(result_message);
+@@ -3593,0 +3595,1
++        CoopSeamMesOwnView(result_message);
+@@ -3600,0 +3603,1
++                CoopSeamMesMaking(result_message);
+@@ -3601,0 +3605,1
++                CoopSeamMesMade(result_message);
+@@ -3608,0 +3613,1
++                            CoopSeamMesStepPageTurn(result_message);

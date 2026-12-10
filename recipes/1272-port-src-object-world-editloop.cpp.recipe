@@ -1,0 +1,67 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 77171f2dd51c6455e269b752d68886f08bc9fb07
+to 8a10628538ebc0d411eee3318c6ecb1634831363
+@@ -1032,0 +1033,6
++static void TownMenuFishingExit() {
+=1047 ccada2858dc870f2
+=1048 8ff5529d6cfcca78
++            }
++}
++
+@@ -1037,0 +1044,24
++static void TownMenuFishingStart(SubGameInfo *current_subgame) {
+=1070 e32636a1cda4aa4b
+=1071 bd17b285daafa50a
+=1072 427e7261fe9c864d
+=1073 f9e8bbf5566abb54
+=1074 59ed1b6509b3b558
+=1075 2baa6c186eb0727b
+=1076 e2b83feaeceb309c
+=1077 f103574a578f7d5f
+=1078 e783c41272d0f2eb
+=1079 2ebcac6f669dac49
++
+=1081 4a17236ef531bc98
+=1082 1132fb327e347a54
++                }
++
+=1085 198a24b7c45a3463
+=1086 35f7cb9da804a43f
+=1087 0d9a53b8427012db
++                } else {
+=1089 42c849ea7c9c0d13
++                }
++}
++
+@@ -1047,3 +1077,1
+- ccada2858dc870f2
+- 8ff5529d6cfcca78
+- 86afdf70a95436e8
++            if (!CoopSeamMenuFishing(1)) TownMenuFishingExit();
+@@ -1070,21 +1098,1
+- e32636a1cda4aa4b
+- bd17b285daafa50a
+- 427e7261fe9c864d
+- f9e8bbf5566abb54
+- 59ed1b6509b3b558
+- 2baa6c186eb0727b
+- e2b83feaeceb309c
+- f103574a578f7d5f
+- e783c41272d0f2eb
+- 2ebcac6f669dac49
+- e3b0c44298fc1c14
+- 4a17236ef531bc98
+- 1132fb327e347a54
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 198a24b7c45a3463
+- 35f7cb9da804a43f
+- 0d9a53b8427012db
+- 66d7035bd9d4360f
+- 42c849ea7c9c0d13
+- 0bf0a088a649c22d
++                if (!CoopSeamMenuFishing(2)) TownMenuFishingStart(current_subgame);
+@@ -1258,0 +1267,1
++    CoopSeamTownFishing(TownMenuFishingExit, TownMenuFishingStart);

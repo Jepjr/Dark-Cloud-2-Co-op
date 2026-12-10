@@ -1,0 +1,9 @@
+# port/src/platform/dataread.cpp from Chronicle's port/src/platform/dataread.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/dataread.cpp
+base port/src/platform/dataread.cpp
+from df6148ae8179520ab2f988801ba0119fb83ee5a8
+to de3a216f033c2959afc4e35cc0bfe62a22de1418
+@@ -164,0 +165,1
++#include "coop/seam/coop_seam.hpp"
+@@ -696,0 +698,1
++    CoopSeamReadQueue(owned_bg_slots.data(), static_cast<int>(owned_bg_slots.size()));

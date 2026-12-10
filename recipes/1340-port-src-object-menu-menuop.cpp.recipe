@@ -1,0 +1,93 @@
+# port/src/object/menu/menuop.cpp from Chronicle's port/src/object/menu/menuop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuop.cpp
+base port/src/object/menu/menuop.cpp
+from fbcc38884ff3743c02d2b2382b9b00e3be7f39da
+to 78085bfebdb387f42191f24234779113d38dee34
+@@ -602,0 +603,37
++static void ManualPartyBack(mgCTextureManager *textures, CUserDataManager *user_data, u_long128 *buffer, int is_town, CActionChara *chara, u_long128 *effect_buffer, int chr_no, int attribute) {
+~669 abf3631fcd686dc1|    |
+~670 edcd9204b122c668|    |
+~671 e83be7b7ec559368|    |
+~672 0bea70d2a62f0f91|    |
+~673 f6ef35e8fa0b5002|    |
+~674 cd2dbf4a523ac7c4|    |
+~675 f7b678a876a93ab0|    |
+~676 42559e28a340cbbb|                  |
+~677 2b4557177ea4c515|                  |
+~678 ee0495d250cdff81|    |
+~679 079e94e5b7399520|    |
+~680 7af04b17231196e4|    |
++
+~682 46acf8e34606de93|    |
+=725 c2aaee69f5619205
+~684 d733e89c937bb7db|        |
+~685 8e9214d763af7fe2|        |
+~686 ba20466857e6b73a|        |
+~687 3ef06cb825058e38|        |
+~688 c41e8e0b122dbc96|        |
++    }
++
+~691 b57987670670e685|    |
+~692 b1426a547a676255|        |
+~693 4fb94525d82ffe98|        |
+~694 5de98952d640195b|        |
++
+~696 b44d5db33b052af9|        |
+~697 62f8093651181908|            |
++        }
++    }
++
++    chara->Step();
+~702 c665e11ccbe691b7|    |
++}
++
+@@ -669,34 +706,1
+- abf3631fcd686dc1
+- edcd9204b122c668
+- e83be7b7ec559368
+- 0bea70d2a62f0f91
+- f6ef35e8fa0b5002
+- cd2dbf4a523ac7c4
+- f7b678a876a93ab0
+- 42559e28a340cbbb
+- 2b4557177ea4c515
+- ee0495d250cdff81
+- 079e94e5b7399520
+- 7af04b17231196e4
+- e3b0c44298fc1c14
+- 46acf8e34606de93
+- 058e1627541dcd07
+- d733e89c937bb7db
+- 8e9214d763af7fe2
+- ba20466857e6b73a
+- 3ef06cb825058e38
+- c41e8e0b122dbc96
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- b57987670670e685
+- b1426a547a676255
+- 4fb94525d82ffe98
+- 5de98952d640195b
+- e3b0c44298fc1c14
+- b44d5db33b052af9
+- 62f8093651181908
+- aab81fdfa3632011
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 60db0e3f182fff77
+- c665e11ccbe691b7
++                    if (CoopSeamManualParty() != 0) ManualPartyBack(textures, user_data, buffer, is_town, chara, effect_buffer, chr_no, attribute);
+@@ -748,0 +753,6
++static void ManualPartyOut() {
+~942 35daa30a3c398775|    |
+~943 38e4bee8c75f4e6e|        |
++    }
++}
++
+@@ -942,3 +952,1
+- 35daa30a3c398775
+- 38e4bee8c75f4e6e
+- 10b28319899d6b86
++                            if (CoopSeamManualParty() != 0) ManualPartyOut();
+@@ -953,0 +962,1
++                            CoopSeamManualStorage(&chara_stack);

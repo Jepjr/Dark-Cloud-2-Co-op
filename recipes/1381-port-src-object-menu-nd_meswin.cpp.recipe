@@ -1,0 +1,13 @@
+# port/src/object/menu/nd_meswin.cpp from Chronicle's port/src/object/menu/nd_meswin.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nd_meswin.cpp
+base port/src/object/menu/nd_meswin.cpp
+from a340b0c62d8b724763f5f8dc40b6dac3fd48c4d3
+to e1c285e9d99c90569b83618f0e9390929644ad13
+@@ -138,0 +139,1
++#include "coop/seam/coop_seam.hpp"
+@@ -868,0 +870,1
++    CoopSeamMesTable(&buff);
+@@ -872,0 +875,1
++    CoopSeamMesTable(&buff_system);
+@@ -1455,0 +1459,1
++    CoopSeamMesRevealed(this);

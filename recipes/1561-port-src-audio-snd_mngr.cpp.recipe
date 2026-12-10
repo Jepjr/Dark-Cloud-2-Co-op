@@ -1,0 +1,9 @@
+# port/src/audio/snd_mngr.cpp from Chronicle's port/src/audio/snd_mngr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/audio/snd_mngr.cpp
+base port/src/audio/snd_mngr.cpp
+from a5b1a3c04cdc42021da8311578f416d2efa83176
+to fb24b8030a7b31d6c302345279a648e349bc0884
+@@ -6,0 +7,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1155,0 +1157,1
++    if (CoopSeamSoundLeftOut(snd_id, se_no)) return;

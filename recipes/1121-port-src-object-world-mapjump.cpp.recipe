@@ -1,0 +1,59 @@
+# port/src/object/world/mapjump.cpp from Chronicle's port/src/object/world/mapjump.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/mapjump.cpp
+base port/src/object/world/mapjump.cpp
+from 0294cb9c52787aa5f26e3997b6ed29cbf8b6ff33
+to 1b956133029cfbf0dc57a07c58098f0e8c9d2e9c
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -117,0 +119,9
++static void SaveBeforeInteriorChara(CScene *scene) {
+=452 98324e66ff53d9e7
++
+=454 7cc246c81266a86c
+=455 4707d7ce78011b47
+=456 5cfe2b736ff21542
++    }
++}
++
+@@ -124,0 +135,13
++static void ExitInteriorChara(CScene *scene) {
+=452 98324e66ff53d9e7
++
+=454 7cc246c81266a86c
+=566 431b27ccba728366
+=567 b3d78cbdb2e0a9d5
+=568 1f082f09c7f13763
+=569 851315708b2ddf77
++        chara->Step();
+=571 2be5af5d9475d600
++    }
++}
++
+@@ -445,0 +469,2
++    CoopSeamActorStatic(&OldPos, static_cast<int>(sizeof(OldPos)), "OldPos");
++    CoopSeamActorStatic(&OldRot, static_cast<int>(sizeof(OldRot)), "OldRot");
+@@ -452,6 +477,1
+- 98324e66ff53d9e7
+- e3b0c44298fc1c14
+- 7cc246c81266a86c
+- 4707d7ce78011b47
+- 5cfe2b736ff21542
+- 28d86778615f6af4
++    CoopSeamEachBody(SaveBeforeInteriorChara, scene);
+@@ -469,0 +490,1
++    if (CoopSeamEachBodyFirst(SetInteriorDoorPos, scene)) return;
+@@ -557,0 +579,2
++    CoopSeamActorStatic(&OldPos, static_cast<int>(sizeof(OldPos)), "OldPos");
++    CoopSeamActorStatic(&OldRot, static_cast<int>(sizeof(OldRot)), "OldRot");
+@@ -563,10 +586,1
+- 98324e66ff53d9e7
+- e3b0c44298fc1c14
+- 7cc246c81266a86c
+- 431b27ccba728366
+- b3d78cbdb2e0a9d5
+- 1f082f09c7f13763
+- 851315708b2ddf77
+- 394ed53edfe86129
+- 2be5af5d9475d600
+- 28d86778615f6af4
++    CoopSeamEachBody(ExitInteriorChara, scene);

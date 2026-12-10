@@ -1,0 +1,65 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from afea733893a2e27547a0de1132342c614c261f23
+to 1cd496a03bdd30eff4781aeb41bbc59278cf7b43
+@@ -1093,0 +1094,29
++static void DngMenuFishing() {
+=1123 4223bd1940669be6
+=1124 77a002cc1a44e31d
++    }
++
+=1127 107457cfe4fc3938
+=1128 89be2529f8ef30b3
++
+=1130 0ddb442560b2065f
+=1131 7c4a28995bce54b7
+=1132 cef1783302762874
+=1133 b8dc535c1bef809b
+=1134 57ee7d9fc534e3e3
+=1135 0005e05e956dd3e8
+=1136 442699422d4d3991
+=1137 0958db443ef7c194
++
+=1139 b9e1fe6a6027750a
+=1140 622f8d6ee9641a07
++        } else {
+=1142 1120c209bfb79c33
++        }
++
+=1145 c8803fa0ed14ea77
+=1146 d8ee9cc9b8337b78
++        }
++    }
++}
++
+@@ -1123,26 +1152,1
+- 4223bd1940669be6
+- 77a002cc1a44e31d
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 107457cfe4fc3938
+- 89be2529f8ef30b3
+- e3b0c44298fc1c14
+- 0ddb442560b2065f
+- 7c4a28995bce54b7
+- cef1783302762874
+- b8dc535c1bef809b
+- 57ee7d9fc534e3e3
+- 0005e05e956dd3e8
+- 442699422d4d3991
+- 0958db443ef7c194
+- e3b0c44298fc1c14
+- b9e1fe6a6027750a
+- 622f8d6ee9641a07
+- 77885ad5ce27a0ac
+- 1120c209bfb79c33
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- c8803fa0ed14ea77
+- d8ee9cc9b8337b78
+- 2a44168318e224e1
+- 28d86778615f6af4
++    if (!CoopSeamMenuFishing(0)) DngMenuFishing();
+@@ -1197,0 +1202,1
++    CoopSeamDngFishing(DngMenuFishing);

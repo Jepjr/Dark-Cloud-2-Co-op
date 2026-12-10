@@ -1,0 +1,7 @@
+# port/src/platform/mainloop.cpp from Chronicle's port/src/platform/mainloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/mainloop.cpp
+base port/src/platform/mainloop.cpp
+from 5003836a741fafab45a0b638274bce7b12ce9a26
+to 6284198527252c292c1038e552035bb7382361ac
+@@ -1547,0 +1548,1
++    CoopSeamSaveDataNew();

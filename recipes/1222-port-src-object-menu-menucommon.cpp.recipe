@@ -1,0 +1,9 @@
+# port/src/object/menu/menucommon.cpp from Chronicle's port/src/object/menu/menucommon.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menucommon.cpp
+base port/src/object/menu/menucommon.cpp
+from d7950a127ea6c6a53f3f7f7d95e7a81e1b84f5eb
+to fdc46731a73ec24b270675295118499281666a64
+@@ -40,0 +41,1
++#include "coop/seam/coop_seam.hpp"
+@@ -949,0 +951,1
++    if (CoopSeamMenuSoundQuiet()) return;

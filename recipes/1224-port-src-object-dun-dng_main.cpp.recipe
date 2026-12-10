@@ -1,0 +1,25 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from 999e615585882df646da109734f12c4aea8f2696
+to afea733893a2e27547a0de1132342c614c261f23
+@@ -1178,0 +1179,9
++static void DngFieldFrame(int &key) {
+=1207 3ad633ce37edb14b
+=1208 a3e0e1f8247eba7d
++
+=1210 b17d1789705fbee2
++                DngStep();
++            }
++}
++
+@@ -1187,0 +1197,1
++    CoopSeamDngFieldFrame(DngFieldFrame);
+@@ -1207,6 +1217,1
+- 3ad633ce37edb14b
+- a3e0e1f8247eba7d
+- e3b0c44298fc1c14
+- b17d1789705fbee2
+- d7dca7a727591ce2
+- 86afdf70a95436e8
++            DngFieldFrame(key);

@@ -1,0 +1,34 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from f3cea49330e413f9e0f0f106860e6ff74df631a7
+to 1b1855ae8b6658bf92db59cff6261bbdafd565e4
+@@ -2685,0 +2686,1
++    CoopSeamMenuSwap(destination, source, quantity);
+@@ -2752,0 +2754,1
++    CoopSeamMenuSwapEnd();
+@@ -2756,0 +2759,4
++int CoopGameMenuDataSwap(CGameDataUsed *destination, CGameDataUsed *source, int quantity) {
++    return MenuDataSwap(destination, source, quantity);
++}
++
+@@ -4198,0 +4205,1
++    CoopSeamHaveItemTrim();
+@@ -5227,0 +5235,1
++                            CoopSeamItemCopy(&MenuMoveTempGameDataUsed, ask_para.item);
+@@ -5228,0 +5237,1
++                            CoopSeamItemDelete(ask_para.item, ret->num);
+@@ -5229,0 +5239,1
++                            CoopSeamItemDelete(&MenuMoveTempGameDataUsed, ask_para.item->GetNum());
+@@ -6109,0 +6120,1
++    CoopSeamMoveLift(0, &info[0], items[0]);
+@@ -6110,0 +6122,1
++    CoopSeamMoveLift(1, &info[1], items[1]);
+@@ -6117,0 +6130,1
++            CoopSeamItemDelete(items[1], 1);
+@@ -6124,0 +6138,1
++            CoopSeamItemInit(items[1]);
+@@ -6131,0 +6146,1
++            CoopSeamItemInit(info[0].dest);
+@@ -6135,0 +6151,1
++            CoopSeamItemInit(info[1].dest);

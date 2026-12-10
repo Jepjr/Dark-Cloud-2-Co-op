@@ -1,0 +1,7 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from e2168c21d9acd3907ae2ac0346e15e1850d55226
+to f231f312f6006bef336246e75750c769be2a22b2
+@@ -4818,0 +4819,1
++                    if (CoopSeamMonsterTransform(select, info->GetMsgCursor())) break;

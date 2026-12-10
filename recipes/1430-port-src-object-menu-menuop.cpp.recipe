@@ -1,0 +1,185 @@
+# port/src/object/menu/menuop.cpp from Chronicle's port/src/object/menu/menuop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuop.cpp
+base port/src/object/menu/menuop.cpp
+from 78085bfebdb387f42191f24234779113d38dee34
+to 2f27fd187ed41c078f9dd75343ea1478f9d6bbb5
+@@ -602,0 +603,33
++static void ManualBattleMusic(DNG_BATTLE_AREA *&area, u_int &snd_id) {
+=1069 a1dc115275039505
+=1070 6661cbe56e21aee8
++
+=1072 5fc982f26853942a
+=1073 53042320e55c0301
++
+=1075 18ffb90feda59828
+=1076 13a37fe7ec9cd6d5
++                    break;
+=1078 c1619384d7ec321e
+=1079 c9d7eb709c88da0b
+=1080 7a11373eece64c0c
+=1081 734832386355ed8a
++                    break;
+=1083 25d6e01054c9d05e
+=1084 6bb81c3a7a765b66
+=1085 803b16955f832176
++                    break;
+=1087 b99806da86cf637f
+=1088 b1e9f49b37d7f295
+=1089 f22e2134efd3af64
+=1085 803b16955f832176
++                    break;
++                }
+=1093 ba1fe4e94eb856c1
+=1094 8c349f281f7ac57a
++                    break;
++            }
++        }
++    }
++}
++
+@@ -639,0 +673,21
++static void ManualMusicBack() {
+~730 7debf8563021f50f|    |
++    sceGsSyncV(0);
++    sceGsSyncV(0);
++    sceGsSyncV(0);
+~734 90d76fd8700e937a|    |
+~735 9020f3b68ed271bc|    |
+~736 cb6dfdc078f11198|                           |
+~737 ea9294d3814f827a|    |
++
+=1069 a1dc115275039505
+~740 6baff674f32c22d2|        |
+~741 6b97b2dec59ad672|            |
++        } else {
+~743 effce5807776100a|            |
++        }
++    }
++
+~747 34d277bbb696f4a8|    |
++}
++
+@@ -730,18 +784,1
+- 7debf8563021f50f
+- 6b6069f1e91fb6af
+- 6b6069f1e91fb6af
+- 6b6069f1e91fb6af
+- 90d76fd8700e937a
+- 9020f3b68ed271bc
+- cb6dfdc078f11198
+- ea9294d3814f827a
+- e3b0c44298fc1c14
+- d80a76380fdbda5f
+- 6baff674f32c22d2
+- 6b97b2dec59ad672
+- 084e1512c6c04485
+- effce5807776100a
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 34d277bbb696f4a8
++        if (CoopSeamManualMusic() != 0) ManualMusicBack();
+@@ -752,0 +790,23
++static void ManualMusicStop(int &stop_env, CScene *&scene, int &battle_stop, CScene::BGM_STATUS &bgm_status) {
+~874 7c1948e09275c56e|    |
+~875 447665ce67e10f92|    |
++
+~877 ea23e2fd2192b566|    |
+~878 ea953795bb00cfe2|        |
++    }
++
+~881 9025fd216709a10f|    |
+=583 194843cbf3133900
++
+=1069 a1dc115275039505
+~885 d37e220ce9d81a31|        |
+~886 d925d687d87833ec|        |
++
+~888 005b80448a1b2a62|        |
++    }
++
+~891 4973996c40980af1|    |
+~730 7debf8563021f50f|    |
++    sceGsSyncV(0);
++}
++
+@@ -758,0 +819,13
++static void ManualMusicPlay(int select) {
++    sndStep(2.0f);
++
+~898 30de6e498f1b137b|    |
+~899 0c06ed0d387cce57|        |
++    } else {
+~901 ead5cd8903be921f|        |
++    }
++
++    sndStep(2.0f);
+~905 33651e5932d4230c|    |
++}
++
+@@ -874,20 +947,1
+- 7c1948e09275c56e
+- 447665ce67e10f92
+- e3b0c44298fc1c14
+- ea23e2fd2192b566
+- ea953795bb00cfe2
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- 9025fd216709a10f
+- 6f9be747e80334e6
+- e3b0c44298fc1c14
+- ba7d0b2125ec7721
+- d37e220ce9d81a31
+- d925d687d87833ec
+- e3b0c44298fc1c14
+- 005b80448a1b2a62
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- 4973996c40980af1
+- 37d19727937472e3
+- 8a87f3bd04b8380f
++                        if (CoopSeamManualMusic() != 0) ManualMusicStop(stop_env, scene, battle_stop, bgm_status);
+@@ -896,10 +950,1
+- 0113c19f6ee41274
+- e3b0c44298fc1c14
+- 30de6e498f1b137b
+- 0c06ed0d387cce57
+- add317e244bafa97
+- ead5cd8903be921f
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- 0113c19f6ee41274
+- 33651e5932d4230c
++                        if (CoopSeamManualMusic() != 0) ManualMusicPlay(select);
+@@ -1069,30 +1114,1
+- a1dc115275039505
+- 6661cbe56e21aee8
+- e3b0c44298fc1c14
+- 5fc982f26853942a
+- 53042320e55c0301
+- e3b0c44298fc1c14
+- 18ffb90feda59828
+- 13a37fe7ec9cd6d5
+- b9d8d04521689979
+- c1619384d7ec321e
+- c9d7eb709c88da0b
+- 7a11373eece64c0c
+- 734832386355ed8a
+- b9d8d04521689979
+- 25d6e01054c9d05e
+- 6bb81c3a7a765b66
+- 803b16955f832176
+- b9d8d04521689979
+- b99806da86cf637f
+- b1e9f49b37d7f295
+- f22e2134efd3af64
+- 803b16955f832176
+- b9d8d04521689979
+- 0bf0a088a649c22d
+- ba1fe4e94eb856c1
+- 8c349f281f7ac57a
+- b9d8d04521689979
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- 28d86778615f6af4
++    if (CoopSeamManualMusic() != 0) ManualBattleMusic(area, snd_id);

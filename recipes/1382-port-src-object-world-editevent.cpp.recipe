@@ -1,0 +1,17 @@
+# port/src/object/world/editevent.cpp from Chronicle's port/src/object/world/editevent.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editevent.cpp
+base port/src/object/world/editevent.cpp
+from 301534651736688dd7866551087f3ed79ef4a39b
+to 680683fc0d6001397851d948db983bf09d9deca1
+@@ -32,0 +33,1
++#include "coop/seam/coop_seam.hpp"
+@@ -486,0 +488,1
++                CoopSeamMesMaking(message);
+@@ -487,0 +490,1
++                CoopSeamMesMade(message);
+@@ -492,0 +496,1
++                CoopSeamMesStepView(message);
+@@ -493,0 +498,1
++                CoopSeamMesOwnView(message);
+@@ -498,0 +504,1
++                            CoopSeamMesStepPageTurn(message);
