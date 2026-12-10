@@ -1,0 +1,13 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 7ae2164e63b483a82ed5a764f574502d313db5c0
+to ba414989013e284beae9bac657e711b6aaa74e8e
+@@ -2844,0 +2845,4
++static void EditVillagerPose(int chara_no) {
+=3229 66222d4b80c987d9
++}
++
+@@ -3229,1 +3233,1
+- 66222d4b80c987d9
++            CoopSeamVillagerPose(EditVillagerPose, chara_no);

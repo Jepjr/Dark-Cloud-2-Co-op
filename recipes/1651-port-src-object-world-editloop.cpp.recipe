@@ -1,0 +1,51 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from ba414989013e284beae9bac657e711b6aaa74e8e
+to 72d96170c35a0c05c8ba82669f4cad8d5b6041da
+@@ -1075,0 +1076,22
++static void TownMenuMove(int &finish) {
+=1108 0ec3619e7e2da325
++
+=1110 5459cc6978c0fa67
+=1111 66952dfcf94799d8
+=1112 360984bf0829b4bd
++                }
++
+=1115 fadd301224fb25da
++                    finish = 1;
+=1117 02f43d7b03301e8e
+=1118 54de4a2894ec67ec
+=1119 ba09c245766a1282
+=1120 8ed01180a8cf73f4
+=1121 abccd57d4bc09737
++                } else {
+=1123 eda89880c67ef6af
+=1124 1ce019729dec1d5d
+=1125 c26be367a1899e05
++                }
++}
++
+@@ -1108,19 +1130,1
+- 0ec3619e7e2da325
+- e3b0c44298fc1c14
+- 5459cc6978c0fa67
+- 66952dfcf94799d8
+- 360984bf0829b4bd
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- fadd301224fb25da
+- b8681b0d51d83238
+- 02f43d7b03301e8e
+- 54de4a2894ec67ec
+- ba09c245766a1282
+- 8ed01180a8cf73f4
+- abccd57d4bc09737
+- 66d7035bd9d4360f
+- eda89880c67ef6af
+- 1ce019729dec1d5d
+- c26be367a1899e05
+- 0bf0a088a649c22d
++                if (!CoopSeamMenuMove()) TownMenuMove(finish);
+@@ -2094,0 +2099,1
++    CoopSeamTownLeave(TownMenuMove, finish);

@@ -1,0 +1,9 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from b5896965af01e0f6eb59f0bd30b8b3ed116c83d2
+to b8ae383c86593dce9ede9cd9fe5c118eec1f9e37
+@@ -6398,0 +6399,1
++                        CoopSeamFramePart("change: the item pictures' bytes taken");
+@@ -8016,0 +8018,1
++    CoopSeamFramePart("change: up to the storage");

@@ -1,0 +1,7 @@
+# port/src/object/menu/menucls1.cpp from Chronicle's port/src/object/menu/menucls1.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menucls1.cpp
+base port/src/object/menu/menucls1.cpp
+from 6b9990461d6ae3bbdc26754c47e7607c580d3119
+to 00352f1e217ea8d265fa3d970ddb5939fa492aac
+@@ -730,0 +731,1
++        CoopSeamTextWhole(str, sizeof str, text);

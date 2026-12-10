@@ -1,0 +1,41 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from 10c3f285b4b549e46306e06c6ee7651461c64604
+to a36b10a7a08c4edb3521143eb5ddb9fd85495a96
+@@ -1187,0 +1188,4
++static void DngMenuKey(int &key) {
+=1239 b50c57b90fc10184
++}
++
+@@ -1200,0 +1205,14
++static void DngEventMenuFrame(int key) {
+=1274 a6f9e6bc3f6883ca
+=1275 9c8b2304e79bc093
+=1276 d016ebe912b9b56a
+=1277 b319508c34522e58
++
++            if (key) {
+=1280 703a97eedd70d4cd
+=1281 a5c40a79d9c1e55f
+=1282 28fb866f853a7e1d
+=1253 65b9a58c3296b157
++            }
++}
++
+@@ -1239,1 +1257,1
+- b50c57b90fc10184
++            CoopSeamDngEventMenuKey(DngMenuKey, key);
+@@ -1274,11 +1292,1
+- a6f9e6bc3f6883ca
+- 9c8b2304e79bc093
+- d016ebe912b9b56a
+- b319508c34522e58
+- e3b0c44298fc1c14
+- 2b8ea885ec8c0e60
+- 703a97eedd70d4cd
+- a5c40a79d9c1e55f
+- 28fb866f853a7e1d
+- 65b9a58c3296b157
+- 86afdf70a95436e8
++            CoopSeamDngEventMenu(DngEventMenuFrame, key);

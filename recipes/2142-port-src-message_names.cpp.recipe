@@ -1,0 +1,9 @@
+# port/src/message_names.cpp from Chronicle's port/src/message_names.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/message_names.cpp
+base port/src/message_names.cpp
+from d889c8124e8af68f1366f871e5180fae91849295
+to 5dd9a250ed441a714fa4c1e46e4ff6eb8a2eb026
+@@ -9,0 +10,1
++#include "coop/seam/coop_seam.hpp"
+@@ -17,0 +19,1
++            CoopSeamTextWhole(name[index], sizeof name[index], strings[index]);

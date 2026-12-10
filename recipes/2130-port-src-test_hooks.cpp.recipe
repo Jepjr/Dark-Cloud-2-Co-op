@@ -1,0 +1,7 @@
+# port/src/test_hooks.cpp from Chronicle's port/src/test_hooks.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/test_hooks.cpp
+base port/src/test_hooks.cpp
+from 0dbb41420be69d4750fca9d1ca349b273fe88534
+to 9fae93bbba0cf2fe26d42194008ba93df0eac2d8
+@@ -1208,0 +1209,1
++    if (CoopSeamEventTable(&bytes)) return std::string(bytes.begin(), bytes.end());

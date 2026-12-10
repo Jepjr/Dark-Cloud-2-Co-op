@@ -1,0 +1,19 @@
+# port/src/object/menu/font.cpp from Chronicle's port/src/object/menu/font.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/font.cpp
+base port/src/object/menu/font.cpp
+from 7f3ebd46dddcc43c503512dd22313506ad2e274b
+to 78642a1ce96215a72f7c6deb06d624fdaac4241a
+@@ -17,0 +18,1
++#include "coop/seam/coop_seam.hpp"
+@@ -100,0 +102,1
++    if (CoopSeamFontCell(font_no, tex_no, &rect.x, &rect.y, &rect.width, &rect.height)) return rect;
+@@ -201,0 +204,1
++    if (CoopSeamFontHalf(font_no)) return 1;
+@@ -270,0 +274,1
++    CoopSeamTextWhole(this->str, sizeof this->str, text);
+@@ -305,0 +310,1
++    if (CoopSeamFontAccent(ch)) return static_cast<u16>(CoopSeamFontAccent(ch));
+@@ -396,0 +402,1
++    if (CoopSeamFontAccentTag(text)) return static_cast<u16>(CoopSeamFontAccentTag(text));
+@@ -950,0 +957,1
++    if (CoopSeamFontCharacter(language, font_no)) return CoopSeamFontCharacter(language, font_no);

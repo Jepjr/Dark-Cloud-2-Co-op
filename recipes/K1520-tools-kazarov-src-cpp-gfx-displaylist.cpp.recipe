@@ -1,0 +1,8 @@
+# tools/kazarov/src/cpp/gfx/displaylist.cpp from Chronicle's tools/kazarov/src/cpp/gfx/displaylist.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/cpp/gfx/displaylist.cpp
+base tools/kazarov/src/cpp/gfx/displaylist.cpp
+from 74561945a328ac730b74166b7aa0c334396b5fec
+to fd4d731200ebdb8fdb4ad68a7191f71b84780082
+@@ -4124,1 +4124,1
+- 86b368614be75592
++        static thread_local Overrides overrides; // LOCAL, lifetime: process (the render thread's scratch, ended at that thread's join)

@@ -1,0 +1,7 @@
+# port/src/object/world/editevent.cpp from Chronicle's port/src/object/world/editevent.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editevent.cpp
+base port/src/object/world/editevent.cpp
+from 680683fc0d6001397851d948db983bf09d9deca1
+to fe453aa405639efc201910d1d1b859b974190a58
+@@ -157,0 +158,1
++    CoopSeamScriptCameraRead(camera_pos, 0);

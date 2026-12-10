@@ -1,0 +1,31 @@
+# port/src/platform/model_assets.cpp from Chronicle's port/src/platform/model_assets.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/model_assets.cpp
+base port/src/platform/model_assets.cpp
+from fccfd126fefc38cb2262f7149367a629cea4b030
+to d5eae7dfdafc65897256838415425ab7e0f3c142
+@@ -420,0 +421,2
++    if (CoopSeamSelectionKnown(source, source->relative, index)) return std::static_pointer_cast<Document>(CoopSeamSelection(source, index));
++    CoopSeamModelPart(6);
+@@ -444,0 +447,2
++    CoopSeamSelectionMade(source, source->relative, index, selected);
++    CoopSeamModelPart(7);
+@@ -596,0 +601,1
++            CoopSeamModelPart(16);
+@@ -1979,0 +1985,1
++        CoopSeamModelPart(8);
+@@ -2078,0 +2085,1
++            CoopSeamModelPart(9);
+@@ -2079,0 +2087,1
++            CoopSeamModelPart(10);
+@@ -2086,0 +2095,1
++            CoopSeamModelPart(11);
+@@ -2092,0 +2102,1
++                CoopSeamModelPart(12);
+@@ -2116,0 +2127,1
++            CoopSeamModelPart(13);
+@@ -2154,0 +2166,1
++        CoopSeamModelPart(14);
+@@ -2399,0 +2412,1
++    CoopSeamSelectionOwn(variant != nullptr);
+@@ -2499,0 +2513,1
++    CoopSeamModelPart(15);

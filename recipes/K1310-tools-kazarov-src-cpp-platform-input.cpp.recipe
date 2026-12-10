@@ -1,0 +1,9 @@
+# tools/kazarov/src/cpp/platform/input.cpp from Chronicle's tools/kazarov/src/cpp/platform/input.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/cpp/platform/input.cpp
+base tools/kazarov/src/cpp/platform/input.cpp
+from c5a47975824ac812e751e24b897c401edb877a32
+to 2cd35b307d979aabd9b0212c27f22a28641ce6e6
+@@ -25,0 +26,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1356,0 +1358,1
++    CoopSeamPadView(pad, &g_view[pad]);

@@ -1,0 +1,15 @@
+# port/src/object/world/editctrl.cpp from Chronicle's port/src/object/world/editctrl.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editctrl.cpp
+base port/src/object/world/editctrl.cpp
+from 1c7539e2a053e98b35fd25d628af1db3fdd326b5
+to b10d47bd5298b4348035f1ef0959c3171d7988e6
+@@ -679,0 +680,5
++static void FixCameraFade(CScene *scene) {
+=806 bddae45892555b7d
+=807 ad6167b618a88466
++}
++
+@@ -806,2 +811,1
+- bddae45892555b7d
+- ad6167b618a88466
++                    CoopSeamFixCameraFade(FixCameraFade, scene);

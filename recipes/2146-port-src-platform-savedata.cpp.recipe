@@ -1,0 +1,9 @@
+# port/src/platform/savedata.cpp from Chronicle's port/src/platform/savedata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/savedata.cpp
+base port/src/platform/savedata.cpp
+from d6febdf6b0b2f050aad3cbe3bdf909ff94325ab8
+to e21ac5cc338258bf49b0caaa14b4aef42a96d0e7
+@@ -11,0 +12,1
++#include "coop/seam/coop_seam.hpp"
+@@ -475,0 +477,1
++        CoopSeamTextWhole(record->name, sizeof record->name, player_name);

@@ -1,0 +1,9 @@
+# port/src/object/world/villagermngr.cpp from Chronicle's port/src/object/world/villagermngr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/villagermngr.cpp
+base port/src/object/world/villagermngr.cpp
+from 60892946b07a4b82c3040ab45b68d2ea3fcb0239
+to f6a788b535248f16c8b8fa28c806c7208f0616df
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -275,0 +277,1
++                        CoopSeamVillagerCamera(camera_direction, villager->pos, villager->chara_id);

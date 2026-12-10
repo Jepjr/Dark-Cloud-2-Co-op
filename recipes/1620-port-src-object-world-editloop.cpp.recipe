@@ -1,0 +1,81 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from b58a54690b8ca9e9ce7084cadcdd12502bee8fb8
+to 8f9ce6b93a382776ed2f76d45bbd28c6acda41cb
+@@ -998,0 +999,4
++static void TownEventStep(int &event_result) {
+=1641 6a3e7eac23e24e3b
++}
++
+@@ -1017,0 +1022,4
++static void TownFadeDraw() {
+=1977 ab5e5b0d9d70f277
++}
++
+@@ -1134,0 +1143,4
++static void EditLoopUnlock() {
+=1673 9431f6ad4c4a342a
++}
++
+@@ -1222,0 +1235,4
++static void TownMenuFadeDraw() {
+=1252 7b2ac46bd8bd38a6
++}
++
+@@ -1248,0 +1265,4
++static void TownEventMenuFrame(int &finish, CCharacter2 *chara, SubGameInfo *current_subgame) {
+=1575 2fcbfbfb3cefdb4b
++}
++
+@@ -1252,1 +1272,1
+- 7b2ac46bd8bd38a6
++        CoopSeamTownFadeDraw(TownMenuFadeDraw);
+@@ -1273,0 +1294,4
++static void TownEventMenuOpen(int menu_mode) {
+=1953 52e4013cb4993d31
++}
++
+@@ -1575,1 +1599,1
+- 2fcbfbfb3cefdb4b
++        CoopSeamTownEventMenu(TownEventMenuFrame, finish, chara, current_subgame);
+@@ -1641,1 +1665,1
+- 6a3e7eac23e24e3b
++                    CoopSeamTownEventStep(TownEventStep, event_result);
+@@ -1643,0 +1668,1
++                    CoopSeamTownDoorTaken(event_result);
+@@ -1673,1 +1698,1
+- 9431f6ad4c4a342a
++                        CoopSeamTownEventLock(EditLoopUnlock);
+@@ -1953,1 +1978,1
+- 52e4013cb4993d31
++            CoopSeamTownEventMenuOpen(TownEventMenuOpen, menu_mode);
+@@ -1977,1 +2002,1
+- ab5e5b0d9d70f277
++    CoopSeamTownFadeDraw(TownFadeDraw);
+@@ -2098,0 +2124,4
++static void ResetEditEventUnlock() {
+=2107 28818d8e5f53ba82
++}
++
+@@ -2107,1 +2136,1
+- 28818d8e5f53ba82
++        CoopSeamTownEventLock(ResetEditEventUnlock);
+@@ -2110,0 +2140,4
++static void RestartEditEventLock() {
+=2121 d6ca82cd8b542d63
++}
++
+@@ -2121,1 +2154,1
+- d6ca82cd8b542d63
++            CoopSeamTownEventLock(RestartEditEventLock);
+@@ -2125,0 +2159,4
++static void EditStepLock() {
+=2172 b611135e34a0b28d
++}
++
+@@ -2152,0 +2190,1
++                CoopSeamTownEventBegin();
+@@ -2172,1 +2210,1
+- b611135e34a0b28d
++                CoopSeamTownEventLock(EditStepLock);

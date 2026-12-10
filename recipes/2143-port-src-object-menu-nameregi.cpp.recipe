@@ -1,0 +1,25 @@
+# port/src/object/menu/nameregi.cpp from Chronicle's port/src/object/menu/nameregi.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nameregi.cpp
+base port/src/object/menu/nameregi.cpp
+from 40b6c09df2bd5c59e883a14982744d29e99920a0
+to 0673482681b597c160a2cb106a6e850e25830e0c
+@@ -623,0 +624,1
++        CoopSeamTextWhole(Nameregi_Target.keyword, sizeof Nameregi_Target.keyword, target);
+@@ -683,0 +685,1
++    CoopSeamTextWhole(destination.data(), destination.size(), converted.c_str());
+@@ -703,0 +706,1
++    CoopSeamTextWhole(destination.data(), destination.size(), converted.c_str());
+@@ -1187,0 +1191,1
++        CoopSeamTextWhole(NameRegiMenuPtr->old_name, sizeof NameRegiMenuPtr->old_name, item_names.name[0]);
+@@ -1952,0 +1957,1
++            CoopSeamTextWhole(final_name, sizeof final_name, name);
+@@ -1997,0 +2003,1
++                CoopSeamTextWhole(Nameregi_Target.keyword, sizeof Nameregi_Target.keyword, final_name);
+@@ -2031,0 +2038,1
++                    CoopSeamNameWhole(&item_name, 0x1F, Nameregi_Target.item->GetName(ITEM_NAME_TYPE_PLAIN));
+@@ -2060,0 +2068,1
++                        CoopSeamTextWhole(message->name[0], sizeof message->name[0], item_name.c_str());
+@@ -2172,0 +2181,1
++                    CoopSeamTextWhole(backup, sizeof backup, name);
+@@ -2184,0 +2194,1
++                CoopSeamTextWhole(name_window->name[0], sizeof name_window->name[0], name_text);

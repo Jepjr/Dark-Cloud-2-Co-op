@@ -1,0 +1,23 @@
+# port/src/object/menu/menumain.cpp from Chronicle's port/src/object/menu/menumain.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menumain.cpp
+base port/src/object/menu/menumain.cpp
+from 9b81195b4476ffb6b3cec3f9ff96f1b584aef109
+to df335023288e557d115e4cc8c8a769eac9090851
+@@ -958,0 +959,4
++static void MenuKeyRefresh() {
+=1043 e6cf9eb0a2128da2
++}
++
+@@ -1037,0 +1042,1
++    CoopSeamOwnStatic(&refresh_cnt, static_cast<int>(sizeof(refresh_cnt)), "MenuMainKey refresh_cnt");
+@@ -1043,1 +1048,1
+- e6cf9eb0a2128da2
++        CoopSeamMenuRefresh(MenuKeyRefresh);
+@@ -2208,0 +2214,4
++static void MenuOpenRefresh() {
+=2321 59692c3d83d8a3cf
++}
++
+@@ -2321,1 +2330,1
+- 59692c3d83d8a3cf
++    CoopSeamMenuRefresh(MenuOpenRefresh);

@@ -1,0 +1,17 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from f8cb68e2c25b54985a981e28d69dd72420d1fda0
+to 9a17d9d0d93f0c024e810f2fae02715601dac330
+@@ -3138,0 +3139,1
++        CoopSeamTextWhole(robo_data.name, sizeof robo_data.name, name);
+@@ -6739,0 +6741,1
++    CoopSeamTextWhole(word, sizeof word, text.c_str());
+@@ -6767,0 +6770,1
++    CoopSeamTextWhole(source.data(), source.size(), text.c_str());
+@@ -6773,0 +6777,1
++    CoopSeamTextWhole(data.boiled.name, sizeof data.boiled.name, converted.data());
+@@ -6805,0 +6810,1
++    CoopSeamTextWhole(field.data(), field.size(), name);
+@@ -6852,0 +6858,1
++                CoopSeamTextWhole(temp, sizeof temp, quoted.c_str());

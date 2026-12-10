@@ -1,0 +1,33 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from 591b8e1a7a9e55c87153bb809535f149ac18a199
+to f030f26d20ad6a6342d479e8521b0825a3e12751
+@@ -1179,0 +1180,4
++static void DngMenuVoicePass() {
+=3496 916a877f24d66587
++}
++
+@@ -1987,0 +1992,6
++static void DngPlayerVoicePass() {
+=2037 e4ace8d51532ae51
+=2038 04ad79d035cb510e
++    }
++}
++
+@@ -2037,3 +2047,1
+- e4ace8d51532ae51
+- 04ad79d035cb510e
+- 28d86778615f6af4
++    CoopSeamPlayerPass(DngPlayerVoicePass, 0);
+@@ -2498,0 +2507,4
++static void DngScoreVoicePass() {
+=3534 916a877f24d66587
++}
++
+@@ -3496,1 +3508,1
+- 916a877f24d66587
++            CoopSeamPlayerPass(DngMenuVoicePass, 0);
+@@ -3534,1 +3546,1
+- 916a877f24d66587
++            CoopSeamPlayerPass(DngScoreVoicePass, 0);

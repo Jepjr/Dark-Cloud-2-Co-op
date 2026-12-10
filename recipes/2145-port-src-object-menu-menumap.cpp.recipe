@@ -1,0 +1,15 @@
+# port/src/object/menu/menumap.cpp from Chronicle's port/src/object/menu/menumap.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menumap.cpp
+base port/src/object/menu/menumap.cpp
+from 49cea3a96867f311cae048a15c3c8af1f3d12eee
+to 821b74be2644e5131d44b9410f1d29460d070537
+@@ -45,0 +46,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1304,0 +1306,1
++                        CoopSeamTextWhole(mes->name[line], sizeof mes->name[line], unregistered);
+@@ -1307,0 +1310,1
++                    CoopSeamTextWhole(mes->name[line], sizeof mes->name[line], player->name);
+@@ -1489,0 +1493,1
++                    CoopSeamTextWhole(SubSphidaData->player_name, sizeof SubSphidaData->player_name, Nameregi_Target.keyword);
+@@ -1534,0 +1539,1
++                            CoopSeamTextWhole(question->name[0], sizeof question->name[0], player->name);
