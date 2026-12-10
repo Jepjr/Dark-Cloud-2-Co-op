@@ -1,0 +1,9 @@
+# port/src/object/core/object.cpp from Chronicle's port/src/object/core/object.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/core/object.cpp
+base port/src/object/core/object.cpp
+from f2201b25fbe5574ac5fc9116af3c0a85d41bf7b6
+to ed28017d199d26436984105a2c7c62f1d3756848
+@@ -10,0 +11,1
++#include "coop/seam/coop_seam.hpp"
+@@ -92,0 +94,1
++    if (CoopSeamStepDraw(this)) return CoopSeamStepLive(this);

@@ -1,0 +1,33 @@
+# port/src/object/menu/nowload.cpp from Chronicle's port/src/object/menu/nowload.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nowload.cpp
+base port/src/object/menu/nowload.cpp
+from a0ffbb43e2fecdfa9e6146f9045b0a282e04881c
+to a90fe4ee0de86f625240fec9b4d9a96ccc7f91db
+@@ -204,0 +205,5
++static void PauseSequences() {
+=321 9753b9ee9b5765ef
+=322 96b9214d82cca1d9
++}
++
+@@ -311,0 +317,9
++static void PauseStream() {
+=332 6d177eec92d96039
++
+=334 96fbf4e6169fcd5c
+=335 da49796d9e4072f6
+=336 e3d5e4527284e0c1
++        }
++}
++
+@@ -321,2 +335,1
+- 9753b9ee9b5765ef
+- 96b9214d82cca1d9
++        CoopSeamPauseSound(PauseSequences);
+@@ -332,6 +345,1
+- 6d177eec92d96039
+- e3b0c44298fc1c14
+- 96fbf4e6169fcd5c
+- da49796d9e4072f6
+- e3d5e4527284e0c1
+- 2a44168318e224e1
++        CoopSeamPauseSound(PauseStream);

@@ -1,0 +1,9 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from 30b9714adcf01617e761bb50829216b93617acff
+to ff9e7fbd2466a18026dc1beb4db15908cbdf818f
+@@ -8159,0 +8160,3
++        // A smaller character can leave the arena bound to less than its block, and ArenaBlock hands that block back
++        // without a new generation. Retire the smaller extent so the arena can regrow (as CActiveMonster::Copy does).
++        memory.stSetBuffer(nullptr, 0);

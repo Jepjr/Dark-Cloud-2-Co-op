@@ -1,0 +1,9 @@
+# port/src/audio/ezbgm.cpp from Chronicle's port/src/audio/ezbgm.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/audio/ezbgm.cpp
+base port/src/audio/ezbgm.cpp
+from 6ce5eae4b938d751df00e4dc801ab46665c2d0cf
+to 736d1843f4a7389236561e8e5c0077d2dbc4f458
+@@ -24,0 +25,1
++#include "coop/seam/coop_seam.hpp"
+@@ -189,0 +191,1
++    if (CoopSeamStepAudio()) return;

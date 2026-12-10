@@ -1,0 +1,23 @@
+# port/src/video/movie.cpp from Chronicle's port/src/video/movie.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/video/movie.cpp
+base port/src/video/movie.cpp
+from 660a72e7754c68e4c70b5b4c40fd5e568f3efd05
+to ee4830ad25ad1348540e70043dc6880a1242408c
+@@ -14,0 +15,1
++#include "coop/seam/coop_seam.hpp"
+@@ -67,0 +69,7
++static void MovieAt(int64_t elapsed) {
+=82 fcd84d3cc99ce981
+=83 06b4623fb6ef1872
+=84 83d5e0ec8c912b6e
++    }
++}
++
+@@ -74,0 +83,1
++    CoopSeamMovieStart();
+@@ -82,4 +91,1
+- fcd84d3cc99ce981
+- 06b4623fb6ef1872
+- 83d5e0ec8c912b6e
+- 28d86778615f6af4
++    CoopSeamMovieClock(MovieAt, elapsed);
