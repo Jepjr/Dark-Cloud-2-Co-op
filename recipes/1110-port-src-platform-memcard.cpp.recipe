@@ -1,0 +1,7 @@
+# port/src/platform/memcard.cpp from Chronicle's port/src/platform/memcard.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/memcard.cpp
+base port/src/platform/memcard.cpp
+from 0b752070ffb4e6326a80d99dd155fbeaf23a8554
+to be8fa78c0cf9525bfb231c973b169f6730c2cc70
+@@ -2275,0 +2276,1
++    if (CoopSeamAnchorDocument(document.get())) return true;

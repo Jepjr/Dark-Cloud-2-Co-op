@@ -1,0 +1,86 @@
+// offer_pages.ipp: an offer's state sent as the pages its arriver lacks (part of offer.cpp, included in place: no unit of its own).
+// Jep, 2026-12-18; DC1's coop-pagediff (netplay_catchup.cpp PageStep, netplay_stateset.cpp, netplay_wire.cpp kPageNeedMagic).
+
+// ---- the leader's copy ----
+
+// A piece of the need, kept (lock_ held): false when it is none of this offer's. The need's size is the first piece's word.
+bool Offers::NeedLocked(Made &made, const OfferAsk &ask) {
+    if (!made.head.by_pages) {
+        return false;
+    }
+    if (made.need_had.empty()) {
+        made.need.assign(ask.need_bytes, 0);
+        made.need_had.assign((ask.need_bytes + kNeedPieceBytes - 1) / kNeedPieceBytes, false);
+    }
+    if (ask.need_bytes != made.need.size()) {
+        return false;
+    }
+    if (!made.need_given) {
+        std::copy(ask.need.begin(), ask.need.end(), made.need.begin() + static_cast<std::ptrdiff_t>(ask.at));
+        made.need_had[static_cast<std::size_t>(ask.at) / kNeedPieceBytes] = true;
+    }
+    return true;
+}
+
+std::optional<std::vector<unsigned char>> Offers::Need(PlayerNo arriver, std::uint32_t number) {
+    std::lock_guard<std::mutex> hold(lock_);
+    std::optional<Made>        &made = made_[arriver.row()];
+    if (!made || made->head.number != number || made->need_given || made->need_had.empty() ||
+        std::find(made->need_had.begin(), made->need_had.end(), false) != made->need_had.end()) {
+        return std::nullopt;
+    }
+    made->need_given = true;
+    return made->need;
+}
+
+void Offers::PagesBytes(PlayerNo arriver, std::uint32_t number, std::vector<unsigned char> bytes) {
+    std::lock_guard<std::mutex> hold(lock_);
+    std::optional<Made>        &made = made_[arriver.row()];
+    if (!made || made->head.number != number || !made->head.by_pages || !made->anchor || bytes.empty() || bytes.size() > kMaxAnchorBytes) {
+        return;
+    }
+    made->pages = std::move(bytes);
+    made->head.pages_bytes = static_cast<std::uint32_t>(made->pages.size());
+    SendHeadLocked(arriver);
+}
+
+// ---- the arriver's copy ----
+
+bool Arrival::ListWhole() const {
+    return head_.has_value() && head_->by_pages && head_->anchor_bytes > 0 && (pieces_of_ == OfferWhat::kPages || pieces_left_ == 0);
+}
+
+void Arrival::Need(std::vector<unsigned char> need) {
+    need_ = std::move(need);
+    need_said_ms_ = -1;
+}
+
+// The need, whole, again until the head says its pages (its answer is the head: Offers::Answer).
+void Arrival::SayNeed(long long now) {
+    if (need_.empty() || pieces_of_ == OfferWhat::kPages || (need_said_ms_ >= 0 && now - need_said_ms_ < kAskAgainMs * 4)) {
+        return;
+    }
+    need_said_ms_ = now;
+    for (std::size_t at = 0; at < need_.size(); at += kNeedPieceBytes) {
+        OfferAsk ask{head_->number, OfferWhat::kNeed, static_cast<std::int64_t>(at)};
+        ask.need_bytes = static_cast<std::uint32_t>(need_.size());
+        ask.need.assign(need_.begin() + static_cast<std::ptrdiff_t>(at),
+                        need_.begin() + static_cast<std::ptrdiff_t>(std::min(need_.size(), at + kNeedPieceBytes)));
+        SendAsk(ask);
+    }
+}
+
+// The pieces to ask for from here: the anchor's (a list's), or the pages'.
+void Arrival::Pieces(OfferWhat what, std::size_t bytes) {
+    pieces_of_ = what;
+    (what == OfferWhat::kPages ? pages_ : anchor_).assign(bytes, 0);
+    pieces_left_ = (bytes + kOfferPieceBytes - 1) / kOfferPieceBytes;
+    piece_asked_ms_.assign(pieces_left_, -1);
+    piece_again_.assign(pieces_left_, false);
+}
+
+void Arrival::PagesSaid(const OfferHead &head) {
+    head_->pages_bytes = head.pages_bytes;
+    Pieces(OfferWhat::kPages, head.pages_bytes);
+    coop::LogLine("session: arrival: offer %u: its pages, %u bytes\n", head.number, head.pages_bytes);
+}

@@ -1,0 +1,9 @@
+# port/src/play_time.cpp from Chronicle's port/src/play_time.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/play_time.cpp
+base port/src/play_time.cpp
+from 6b0998c9c2bb9b58f47e1d20719bae3765dac790
+to 6fe9ee77c66b2ba3d3ad53b93cda0062db466ba0
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -9,0 +11,1
++    CoopSeamPlayTimeCredit(&g_credit);
