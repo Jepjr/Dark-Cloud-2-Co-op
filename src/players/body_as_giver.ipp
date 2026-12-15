@@ -1,0 +1,503 @@
+// body_as_giver.ipp: before a return's state is put, each player's body loaded here as the copy that gives the state has it (part of
+// bodies.cpp, included in place: no unit of its own). Jep, 2026-12-16. A body loaded since the two parted (a weapon, a hero, clothes)
+// has records in the port's arena register and its tables by address that only a load makes; the state's handles name them by the
+// giver's numbers. DC1's load of the changed heroes' files with its state (netplay_stateset.cpp:2158), done before the put, so that a
+// state that still does not fit leaves this copy with a whole body and the record it was loaded from. Two loads: the first says how
+// far the giver's numbers are ahead, the second counts on from there (own_words.hpp GiverArenas).
+
+namespace {
+
+// A player's body as the copy that gives a state has it: what it was loaded from, the room it lies in (kGameRoom: the game's own body),
+// its sound bank's number in the port, and whether its player is in the place there.
+constexpr s32 kGameRoom = -1, kNoRoom = -2;
+struct GiverBody {
+    Worn worn;
+    s32  room = kNoRoom;
+    s32  bank = -1;
+    s32  in = 0;
+};
+constexpr std::size_t kWornBytes = sizeof(GiverBody) * kMaxPlayers;
+
+enum class Way { kAreaStart, kHeroChange }; // the game's two loads of a whole body: SetupMainUnit, the quick change's
+
+static_assert(std::is_trivially_copyable_v<CGameDataUsed>, "what is worn goes as bytes");
+
+GiverBody GiverOf(const std::vector<unsigned char> &bytes, PlayerNo player) {
+    GiverBody body;
+    std::memcpy(static_cast<void *>(&body), bytes.data() + static_cast<std::size_t>(player.row()) * sizeof body, sizeof body);
+    return body;
+}
+
+// Where the player's body lies, its player in the place or not.
+std::optional<MenuStorage> StorageOf(PlayerNo player) {
+    const Body &body = BodyRow(player);
+    if (InPlace(player) || !body.loaded || g_place.scene == nullptr) {
+        return BodyStorage(player);
+    }
+    if (body.game_body || body.room < 0) {
+        return GameStorage();
+    }
+    Room &room = g_place.rooms[body.room];
+    return MenuStorage{&room.buffer, room.stacks, room.texb};
+}
+
+std::vector<const mgCMemory *> ArenasOf(const MenuStorage &storage) {
+    std::vector<const mgCMemory *> out{storage.buffer};
+    for (int i = 0; i < kStacks; ++i) {
+        out.push_back(&storage.stacks[i]);
+    }
+    return out;
+}
+
+// What of a body here is not as the giver's: each of its arenas' loaded records, and its textures' slots. None: empty.
+std::string Unlike(const MenuStorage &storage, const state::GiverArenas &giver) {
+    const std::vector<const mgCMemory *> all = ArenasOf(storage);
+    std::string                          out = state::TexturesUnlike(storage.texb, giver.textures());
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (const std::string what = giver.Unlike(all[i]); !what.empty()) {
+            out += (out.empty() ? "" : "; ") + (i == 0 ? std::string("buffer") : "stack " + std::to_string(i - 1)) + ": " + what;
+        }
+    }
+    return out;
+}
+
+// The player's body here: what it wears now in the place, what it was loaded from or left with out of it.
+GiverBody BodyNow(PlayerNo player) {
+    GiverBody         out;
+    const Body       &body = BodyRow(player);
+    CUserDataManager *user = GetUserDataMan();
+    if (!body.loaded || body.object == nullptr || user == nullptr) {
+        return out;
+    }
+    out.in = InPlace(player) ? 1 : 0;
+    out.worn = body.from;
+    if (out.in != 0) {
+        out.worn = WornNow(*user, body.chr);
+        out.worn.monster = MonsterIdOf(player, user);
+    }
+    out.room = body.game_body ? kGameRoom : body.room;
+    out.bank = body.object->sound_info.se_bank;
+    return out;
+}
+
+// The same body's files: the items by number (their levels and spectrums show in none).
+bool SameFiles(const Worn &a, const Worn &b) {
+    const auto same = [](const CGameDataUsed &x, const CGameDataUsed &y) { return x.item_no == y.item_no; };
+    if (a.hero != b.hero) {
+        return false;
+    }
+    if (a.hero == USER_CHARA_ROBO) {
+        return std::equal(std::begin(a.parts), std::end(a.parts), std::begin(b.parts), same);
+    }
+    return a.hero == USER_CHARA_MONSTER ? a.monster == b.monster
+                                        : a.hero < 0 || std::equal(std::begin(a.equip[a.hero]), std::end(a.equip[a.hero]), std::begin(b.equip[a.hero]), same);
+}
+
+// What a load counts on from: each arena's counters, and the texture pool's free slots in their order.
+struct Stood {
+    std::vector<state::ArenaCounts> arenas;
+    std::vector<mgCTexture *>       pool;
+};
+
+// The player's scene entry i where it is held now (Body::Entries); nullptr: nobody holds any.
+unsigned char *EntryOf(PlayerNo player, int i) {
+    Body &body = BodyRow(player);
+    switch (body.held_by) {
+        case Body::Entries::kRow: return body.entries[i];
+        case Body::Entries::kSwap:
+            return swap::InGlobals(player) ? reinterpret_cast<unsigned char *>(&g_place.scene->chara[i]) : swap::StagedCopy(player, &g_place.scene->chara[i]);
+        case Body::Entries::kNone: break;
+    }
+    return nullptr;
+}
+
+// Two players' bodies change places: the six entries (which hold a storage's own objects), and with them the room, what was loaded in it
+// and the body's address in the player's fields. Each stands on where it stood; its own hero is loaded there next (LoadBodiesAsGiver),
+// in the same call, so no frame shows the one as the other.
+bool ExchangeRooms(PlayerNo a, PlayerNo b) {
+    Body &x = BodyRow(a), &y = BodyRow(b);
+    for (int i = 0; i < kParts; ++i) {
+        if (EntryOf(a, i) == nullptr || EntryOf(b, i) == nullptr) {
+            return false;
+        }
+    }
+    float at[2][4]{}, turned[2][4]{};
+    x.object->GetPosition(at[0]);
+    x.object->GetRotation(turned[0]);
+    y.object->GetPosition(at[1]);
+    y.object->GetRotation(turned[1]);
+    for (int i = 0; i < kParts; ++i) {
+        std::swap_ranges(EntryOf(a, i), EntryOf(a, i) + sizeof(CSceneCharacter), EntryOf(b, i));
+    }
+    std::swap(reinterpret_cast<CSceneCharacter *>(EntryOf(a, 0))->status, reinterpret_cast<CSceneCharacter *>(EntryOf(b, 0))->status); // (who steps and draws)
+    std::swap(x.game_body, y.game_body);
+    std::swap(x.room, y.room);
+    std::swap(x.object, y.object);
+    std::swap(x.chr, y.chr);
+    std::swap(x.from, y.from);
+    for (const PlayerNo player : {a, b}) {
+        Body &body = BodyRow(player);
+        if (body.game_body) {
+            g_place.game = player.row();
+        } else {
+            g_place.rooms[body.room].user = player.row();
+        }
+        for (int i = 0; i < kParts && body.held_by == Body::Entries::kSwap; ++i) {
+            body.parts[i] = reinterpret_cast<CSceneCharacter *>(EntryOf(player, i))->Resource().Get();
+        }
+        const std::size_t me = player == a ? 0 : 1;
+        body.object->SetPosition(at[me]);
+        body.object->SetRotation(turned[me]);
+        if (g_place.place == Place::kDungeon && body.held_by == Body::Entries::kSwap) { // (out of the place too: it is in it while it loads)
+            void *const field = swap::InGlobals(player) ? static_cast<void *>(&MainChara__2) : swap::StagedCopy(player, &MainChara__2);
+            if (field != nullptr) {
+                std::memcpy(field, &body.object, sizeof body.object);
+            }
+        }
+        if (InPlace(player)) {
+            PutAlias(player, *reinterpret_cast<CSceneCharacter *>(EntryOf(player, 0)));
+        }
+    }
+    Say("players: players %d and %d change rooms: the game's own body is player %d's", a.number(), b.number(), g_place.game + 1);
+    return true;
+}
+
+// Every body into the room the giver has it in (RoomOf's answer for the giver's game body): which players' moved.
+std::array<bool, kMaxPlayers> RoomsAsGiver(const std::vector<unsigned char> &bytes) {
+    std::array<bool, kMaxPlayers> moved{};
+    for (PlayerNo player : AllPlayers()) {
+        const s32 room = GiverOf(bytes, player).room;
+        if (room == kNoRoom || !BodyRow(player).loaded || BodyNow(player).room == room) {
+            continue;
+        }
+        for (PlayerNo there : AllPlayers()) {
+            if (there != player && BodyRow(there).loaded && BodyNow(there).room == room && ExchangeRooms(player, there)) {
+                moved[static_cast<std::size_t>(player.row())] = moved[static_cast<std::size_t>(there.row())] = true;
+                break;
+            }
+        }
+    }
+    return moved;
+}
+
+// The characters' sound port as the giver's: a bank's number is its place in the order the port was filled in (snd_mngr.cpp:2140, :2202),
+// and the state names the banks by it. The port is emptied and filled again, the giver's first bank first.
+void BanksAsGiver(const std::vector<unsigned char> &bytes) {
+    std::vector<PlayerNo> order;
+    for (PlayerNo player : AllPlayers()) {
+        if (BodyRow(player).loaded && GiverOf(bytes, player).bank != -1) {
+            order.push_back(player);
+        }
+    }
+    const auto number = [&](PlayerNo player) { return static_cast<unsigned>(GiverOf(bytes, player).bank) >> 16 & 0xFF; };
+    std::stable_sort(order.begin(), order.end(), [&](PlayerNo a, PlayerNo b) { return number(a) < number(b); });
+    sndInitPort(SND_PORT_CHARA);
+    for (BankRoom &room : g_place.banks) {
+        room.bank = -1;
+    }
+    for (const PlayerNo player : order) {
+        LoadBank(player, BodyRow(player));
+        if (const s32 bank = BodyRow(player).object->sound_info.se_bank; bank != GiverOf(bytes, player).bank) {
+            Say("players: bank: player %d's is %08x here, %08x on the giver's copy", player.number(), static_cast<unsigned>(bank),
+                static_cast<unsigned>(GiverOf(bytes, player).bank));
+        }
+    }
+}
+
+// One load of the player's body as it is worn on the giver's copy, counting from `from` (none: as it stands; what it stood at is told), in
+// the player's own pass: one out of the place is in it meanwhile (InWhile). keeps: its record stays its own after it.
+bool LoadAs(PlayerNo player, const Worn &worn, bool keeps, Way way, const Stood *from, Stood &stood, const HeroChange &game) {
+    const std::optional<MenuStorage> storage = StorageOf(player);
+    const std::optional<HeroId>      hero = HeroId::FromChrNo(worn.hero);
+    if (!storage || storage->buffer == nullptr || !hero || !BeginOwnPass(player)) {
+        return false;
+    }
+    CUserDataManager *user = GetUserDataMan();
+    CScene           *scene = g_place.scene;
+    const bool        floor = g_place.place == Place::kDungeon;
+    const Worn        was = WornNow(*user, user->active_chr_no);
+    float at[4]{}, turned[4]{};
+    if (CActionChara *body = BodyRow(player).object; body != nullptr) {
+        body->GetPosition(at);
+        body->GetRotation(turned);
+    }
+    const auto wear = [user](const Worn &what) {
+        for (int person = 0; person < 2; ++person) {
+            std::copy(std::begin(what.equip[person]), std::end(what.equip[person]), std::begin(user->chara_data[person].equip));
+        }
+        std::copy(std::begin(what.parts), std::end(what.parts), std::begin(user->robo_data.parts));
+    };
+    wear(worn);
+    user->monster_id = static_cast<s16>(worn.monster);
+    dc2::character::PrepareUnitReload(*scene);
+    mgTexManager.DeleteBlock(storage->texb);
+    const std::vector<const mgCMemory *> arenas = ArenasOf(*storage);
+    struct FarEnd { // (its textures from the pool's far end, as every body's: BodyTexturesIn; the order below is of those)
+        FarEnd() { state::BodyTexturesIn(); }
+        ~FarEnd() { state::BodyTexturesOut(); }
+    } const far_end;
+    if (from != nullptr) {
+        state::OrderPool(from->pool);
+    }
+    stood = {{}, state::PoolOrder()};
+    for (std::size_t i = 0; i < arenas.size(); ++i) {
+        if (from != nullptr) {
+            state::CountFrom(arenas[i], from->arenas[i]);
+        }
+        stood.arenas.push_back(state::CountsOf(arenas[i]));
+    }
+    // (the battle view with the active body, as the game sets both before a load: a hero's action script asks it for the hero's weapon, and
+    // the player's view here may be a monster form's, which has none: the resident's, as it was put in the place to be loaded: InWhile)
+    const auto active = [user](int chr) {
+        if (SwitchOn(TestSwitch::kLoadViewLate)) {
+            user->active_chr_no = static_cast<s16>(chr);
+        } else {
+            user->SetActiveChrNo(chr);
+        }
+    };
+    bool loaded = false;
+    if (way == Way::kHeroChange) {
+        active(worn.hero == USER_CHARA_MAX ? USER_CHARA_MONICA : USER_CHARA_MAX); // (it changes to another)
+        EndOwnPass();
+        loaded = ChangeHero(player, *hero, game);
+        if (!BeginOwnPass(player)) {
+            return false;
+        }
+    } else {
+        constexpr std::size_t              kReadQuadwords = 260000; // (as LoadJoinersBody's: an open menu may hold the game's)
+        const std::unique_ptr<u_long128[]> read(new u_long128[kReadQuadwords]);
+        active(worn.hero);
+        loaded = SetupMainUnit(std::span<u8>(reinterpret_cast<u8 *>(read.get()), kReadQuadwords * sizeof(u_long128)), storage->buffer, storage->stacks, storage->texb,
+                               scene, user, worn.hero, floor ? 0 : 1) != 0;
+        scene->SetCharaTexb(0, storage->texb);
+        Body &body = BodyRow(player);
+        body.chr = worn.hero;
+        body.object = static_cast<CActionChara *>(scene->GetCharacter(floor ? 0 : scene->player_chara));
+        if (floor && body.object != nullptr) {
+            body.object->effect_man = FxScriptMan;
+        }
+        PutAlias(player, scene->chara[0]);
+    }
+    BodyRow(player).from = worn;
+    if (CActionChara *body = BodyRow(player).object; body != nullptr) {
+        body->SetPosition(at);
+        body->SetRotation(turned);
+    }
+    if (keeps) {
+        wear(was);
+    }
+    BattleParamater.SetChrNo(user->active_chr_no); // (as SetActiveChrNo: the HUD reads its items there; a form's has none)
+    EndOwnPass();
+    return loaded;
+}
+
+// The Roster follows a body loaded as another character's (a trade while this copy was apart: the two change places).
+void RosterFollows(PlayerNo player) {
+    const std::optional<HeroId> body = HeroId::FromChrNo(BodyRow(player).chr);
+    if (!body) {
+        return;
+    }
+    const Character whose = roster::WhoseBody(player, *body);
+    if (roster::CharacterOf(player) == whose || roster::Apply(roster::SetCharacter{player, whose}) == roster::Refusal::kNone) {
+        return;
+    }
+    for (PlayerNo holder : AllPlayers()) {
+        if (holder != player && roster::CharacterOf(holder) == whose) {
+            roster::Apply(roster::Trade{player, holder});
+            return;
+        }
+    }
+}
+
+// A body the giver has and this copy has not: this copy's place began before that player was in, and the two never stood together here. It
+// comes as any joiner's does, out of the place, in the giver's room if nobody has it here; RoomsAsGiver and the loads then find it as one
+// that was always here. DC1's: coop_town.cpp:16856 CoopTownSyncApply ("it had no partner in town as it arrived: her model loaded first").
+// One a call, each in a frame of its own, as link FrameDrawn brings joiners. True: one came. One that cannot come is due no more.
+bool MissingBodyComes(BodiesToLoad &bodies) {
+    for (PlayerNo player : AllPlayers()) {
+        if (!bodies.due[player.row()] || BodyNow(player).room != kNoRoom) {
+            continue;
+        }
+        const s32 room = GiverOf(bodies.worn, player).room;
+        if (LoadJoinersBody(player, room)) {
+            Say("players: player %d's body was not here: it came for the giver's world", player.number());
+            bodies.brought = true;
+            return true;
+        }
+        Say("players: player %d's body is on the giver's copy and cannot come here", player.number());
+        bodies.due[player.row()] = false;
+    }
+    return false;
+}
+
+} // namespace
+
+void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
+    if (InPass() || g_place.scene == nullptr || !WorldInField()) {
+        return; // (a scene of this copy's own: the next call)
+    }
+    if (MissingBodyComes(bodies)) {
+        return; // (the rest in the next frame)
+    }
+    const auto                          start = std::chrono::steady_clock::now();
+    const std::array<bool, kMaxPlayers> moved = SwitchOn(TestSwitch::kBodiesInPlaceAlone) ? std::array<bool, kMaxPlayers>{} : RoomsAsGiver(bodies.worn);
+    const bool                          any = std::any_of(moved.begin(), moved.end(), [](bool one) { return one; });
+    for (PlayerNo player : AllPlayers()) { // (one's textures may have to go where another's stood)
+        if (const std::optional<MenuStorage> storage = StorageOf(player); bodies.due[player.row()] && storage) {
+            mgTexManager.DeleteBlock(storage->texb);
+        }
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (!std::exchange(bodies.due[player.row()], false)) {
+            continue;
+        }
+        const auto  began = std::chrono::steady_clock::now();
+        const GiverBody as = GiverOf(bodies.worn, player);
+        const Worn     &worn = as.worn;
+        const int       was = BodyRow(player).chr;
+        // (one that moved was loaded as the place began on the giver's copy, or else by its hero's change since)
+        const Way   first = was != worn.hero && !moved[static_cast<std::size_t>(player.row())] ? Way::kHeroChange : Way::kAreaStart;
+        const Way   ways[] = {first, first == Way::kAreaStart ? Way::kHeroChange : Way::kAreaStart};
+        // (out of the place on one of the two copies: what it wears here is no business of the body kept there)
+        const bool  out = !InPlace(player), keeps = out || as.in == 0, row = out && InWhile(player);
+        int         loads = 0;
+        std::string totals = state::RegisterTotals(), unlike;
+        bool        loaded = false;
+        for (const Way way : ways) {
+            if (out && way == Way::kHeroChange && SwitchOn(TestSwitch::kBodyOutOneWay)) {
+                continue;
+            }
+            Stood stood, again;
+            loaded = LoadAs(player, worn, keeps, way, nullptr, stood, game);
+            ++loads;
+            totals += ", " + state::RegisterTotals();
+            const std::optional<MenuStorage> storage = StorageOf(player);
+            unlike = loaded && storage ? Unlike(*storage, *bodies.arenas) : "no load";
+            if (loaded && storage && !unlike.empty()) {
+                const std::vector<const mgCMemory *> arenas = ArenasOf(*storage);
+                bool                                 this_way = true; // (else the giver's body came by the other: a monster's load, then its hero's change)
+                for (std::size_t i = 0; i < arenas.size(); ++i) {
+                    const std::optional<state::ArenaCounts> from = state::CountsToLoadFrom(stood.arenas[i], bodies.arenas->AheadOf(arenas[i]));
+                    this_way = this_way && from;
+                    stood.arenas[i] = from.value_or(stood.arenas[i]);
+                }
+                if (!this_way) {
+                    Say("players: player %d's body did not come by %s on the giver's copy: it made fewer allocations in all", player.number(),
+                        way == Way::kAreaStart ? "the area's load" : "the hero change");
+                    continue;
+                }
+                stood.pool = state::OrderAsGiver(stood.pool, storage->texb, bodies.arenas->textures());
+                loaded = LoadAs(player, worn, keeps, way, &stood, again, game);
+                ++loads;
+                totals += ", " + state::RegisterTotals();
+                state::StandInsFor(storage->texb, bodies.arenas->textures());
+                unlike = loaded ? Unlike(*storage, *bodies.arenas) : "no load";
+            }
+            if (unlike.empty()) {
+                break;
+            }
+            Say("players: player %d's body by %s is not the giver's: %s", player.number(), way == Way::kAreaStart ? "the area's load" : "the hero change", unlike.c_str());
+        }
+        if (!loaded) { // (a body whole whatever came: this copy plays on with it till a state goes in)
+            Stood stood;
+            loaded = LoadAs(player, worn, keeps, Way::kAreaStart, nullptr, stood, game);
+        }
+        if (out) {
+            OutAgain(player, row);
+        }
+        if (as.in != 0) {
+            RosterFollows(player);
+        }
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+        Say("players: player %d's body loaded as the giver's: hero %d (here %d), %d loads in %.0f ms: %s; arenas, allocations and records before and after each: %s", player.number(), worn.hero, was, loads, ms,
+            unlike.empty() ? "as the giver's" : loaded ? "not the giver's" : "no load", totals.c_str());
+    }
+    if ((any || bodies.brought) && g_place.place == Place::kDungeon) { // (a town's bodies have no banks)
+        BanksAsGiver(bodies.worn);
+    }
+    LoadEventsAsGiver(std::exchange(bodies.events, {}), *bodies.arenas); // (after the bodies: their textures come first in the pool)
+    for (PlayerNo player : AllPlayers()) {
+        if (BodyRow(player).loaded && GiverOf(bodies.worn, player).room != kNoRoom) {
+            BodyRow(player).mid_place = bodies.mid_place[static_cast<std::size_t>(player.row())];
+        }
+    }
+    Say("players: the bodies here are the giver's after %.0f ms (rooms changed: %s)",
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(), any ? "yes" : "no");
+}
+
+std::string PlaceUnlike(const BodiesToLoad &bodies) {
+    if (!bodies.arenas || g_place.scene == nullptr) {
+        return {};
+    }
+    const std::vector<const mgCMemory *> game = ArenasOf(GameStorage());
+    std::vector<const void *>            own(game.begin(), game.end());
+    for (Room &room : g_place.rooms) {
+        const std::vector<const mgCMemory *> arenas = ArenasOf(MenuStorage{&room.buffer, room.stacks, room.texb});
+        own.insert(own.end(), arenas.begin(), arenas.end());
+    }
+    if (!bodies.events.empty() && g_place.place == Place::kDungeon) { // (an own event's things are loaded as the giver's too: LoadEventsAsGiver)
+        const std::vector<const mgCMemory *> events = EventLoadArenas(bodies.events);
+        own.insert(own.end(), events.begin(), events.end());
+    }
+    return bodies.arenas->TurnsUnlike(own);
+}
+
+std::size_t BodiesWornBytes() {
+    return kWornBytes;
+}
+
+std::vector<unsigned char> BodiesWorn() {
+    std::vector<unsigned char> bytes(kWornBytes);
+    for (PlayerNo player : AllPlayers()) {
+        const GiverBody body = BodyNow(player);
+        std::memcpy(bytes.data() + static_cast<std::size_t>(player.row()) * sizeof body, static_cast<const void *>(&body), sizeof body);
+    }
+    return bytes;
+}
+
+std::array<bool, kMaxPlayers> BodiesMidPlace() {
+    std::array<bool, kMaxPlayers> out{};
+    for (PlayerNo player : AllPlayers()) {
+        out[static_cast<std::size_t>(player.row())] = BodyRow(player).loaded && BodyRow(player).mid_place;
+    }
+    return out;
+}
+
+BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place, std::vector<EventLoad> events,
+                           std::shared_ptr<const state::GiverArenas> arenas) {
+    BodiesToLoad bodies;
+    if (!arenas || SwitchOn(TestSwitch::kBodiesUnloaded)) {
+        return bodies;
+    }
+    const std::vector<unsigned char> bytes(worn, worn + kWornBytes);
+    std::array<bool, kRooms + 1>     held{}; // (each room's, the game's own body's first)
+    for (PlayerNo player : AllPlayers()) {
+        const GiverBody giver = GiverOf(bytes, player);
+        if (giver.room == kNoRoom) {
+            continue;
+        }
+        if (giver.room < kGameRoom || giver.room >= kRooms || std::exchange(held[static_cast<std::size_t>(giver.room + 1)], true)) {
+            Say("players: the giver's word of its bodies is malformed (player %d, room %d)", player.number(), giver.room);
+            return bodies;
+        }
+    }
+    bodies.worn = bytes;
+    bodies.arenas = std::move(arenas);
+    bodies.events = std::move(events);
+    bodies.mid_place = mid_place;
+    const bool alone = SwitchOn(TestSwitch::kBodiesInPlaceAlone);
+    for (PlayerNo player : AllPlayers()) {
+        const GiverBody                  wanted = GiverOf(bodies.worn, player), here = BodyNow(player);
+        const std::optional<MenuStorage> storage = StorageOf(player);
+        if (wanted.room != kNoRoom && here.room == kNoRoom && HeroId::FromChrNo(wanted.worn.hero) && !alone && !SwitchOn(TestSwitch::kGiverBodyMissing)) {
+            bodies.due[player.row()] = true; // (none here at all: MissingBodyComes)
+            continue;
+        }
+        if (wanted.room == kNoRoom || !HeroId::FromChrNo(wanted.worn.hero) || !storage || storage->buffer == nullptr || (alone && (wanted.in == 0 || here.in == 0))) {
+            continue; // (a body on one copy alone: the state's check says so)
+        }
+        bodies.due[player.row()] = (!alone && wanted.room != here.room) || (wanted.in != 0 && here.in != 0 && !SameFiles(wanted.worn, here.worn)) ||
+                                   !Unlike(*storage, *bodies.arenas).empty();
+    }
+    return bodies;
+}

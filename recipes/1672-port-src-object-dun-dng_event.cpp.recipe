@@ -1,0 +1,7 @@
+# port/src/object/dun/dng_event.cpp from Chronicle's port/src/object/dun/dng_event.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_event.cpp
+base port/src/object/dun/dng_event.cpp
+from cb1bdb720dd7745e978c6ca3fcdbd000eba085e1
+to 9bd15e399c55963043299a0d6c8a2ecf2f417715
+@@ -2128,0 +2129,1
++    CoopSeamFloorBuild();

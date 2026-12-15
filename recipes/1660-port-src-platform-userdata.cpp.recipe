@@ -1,0 +1,11 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from a40d20f4d71bc9730ddae3404a8e349acf525f13
+to 094b28d1551f7fdbd4a1e44ef884003a5f22e830
+@@ -3896,0 +3897,1
++        if (CoopSeamSharedKeyItem(item->item_no)) continue;
+@@ -4255,0 +4257,1
++        if (CoopSeamSharedKeyItem(i)) continue;
+@@ -5721,0 +5724,1
++        if (CoopSeamSharedKeyItem(user_data->used_data[slot].item_no)) continue;
