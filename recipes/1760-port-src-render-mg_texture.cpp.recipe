@@ -1,0 +1,11 @@
+# port/src/render/mg_texture.cpp from Chronicle's port/src/render/mg_texture.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_texture.cpp
+base port/src/render/mg_texture.cpp
+from 01968cb9d2c725cfd728132e0636de270d3ab318
+to 7afd0a65fa391536c8def15d3306d86537c0d5b3
+@@ -41,0 +42,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1338,0 +1340,1
++            CoopSeamTextureReplaced(manager, existing);
+@@ -2264,0 +2267,1
++    CoopSeamTextureEnters(this, full_name, width, height, bpp, block);

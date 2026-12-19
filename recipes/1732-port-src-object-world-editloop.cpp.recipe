@@ -1,0 +1,47 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from fdb5c90d263b8197770c1836c11d4b42a97e189e
+to 80f37ca02f23d1ff9e916a63eb9bd3ce99935d0f
+@@ -1296,0 +1297,13
++static void TownEditPreMenu(int &open_menu, int &menu_mode) {
+=1986 e0b149974a8bf1db
+=1987 85997c5df366f362
++
+=1989 a4edf7c62242d976
+=1990 d72289e5fcecf6fe
+=1213 21e003bba48ac3f6
++                open_menu = 1;
+=1993 f89d0f0526340c6b
++            }
++        }
++}
++
+@@ -1315,0 +1329,8
++static void TownEdit() {
+=1681 b7e7f6ec0b42fc50
+=1682 de010b568aa9cd59
+=1683 443d5d583b52af41
+=1684 42fda1388130ea18
++                    }
++}
++
+@@ -1681,5 +1702,1
+- b7e7f6ec0b42fc50
+- de010b568aa9cd59
+- 443d5d583b52af41
+- 42fda1388130ea18
+- b8d1918176757f79
++                    CoopSeamTownEdit(TownEdit);
+@@ -1986,10 +2003,1
+- e0b149974a8bf1db
+- 85997c5df366f362
+- e3b0c44298fc1c14
+- a4edf7c62242d976
+- d72289e5fcecf6fe
+- 21e003bba48ac3f6
+- 22e1041fb5b109c7
+- f89d0f0526340c6b
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamTownEditPreMenu(TownEditPreMenu, open_menu, menu_mode);

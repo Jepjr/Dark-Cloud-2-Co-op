@@ -1,0 +1,25 @@
+# port/src/object/world/editmenu.cpp from Chronicle's port/src/object/world/editmenu.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editmenu.cpp
+base port/src/object/world/editmenu.cpp
+from 7ea8ac9b59f834976edee3b2e0ed5e9d006a8ce1
+to 20330fe003c320cd7afc0b55c07a8f0ff399fa1b
+@@ -2,0 +3,1
++#include "coop/seam/coop_seam.hpp"
+@@ -2478,0 +2480,1
++    CoopSeamPartsTold(map_no, 0);
+@@ -2730,0 +2733,1
++    CoopSeamPartsTold(map_no, 1);
+@@ -3687,0 +3691,1
++        CoopSeamPartsShown(view_parts);
+@@ -3926,0 +3931,1
++                CoopSeamPartsMade(make_parts->id, CBaseMenuClass::make_num);
+@@ -3938,0 +3944,1
++                        CoopSeamPartsPaid(material->item_no, material->num * CBaseMenuClass::make_num, 0);
+@@ -4622,0 +4629,1
++                CoopSeamPartsMade(edparts_info->id, -DestroyNum[0]);
+@@ -4639,0 +4647,1
++                        CoopSeamPartsPaid(item_no[k], amount[k], 1);
+@@ -5916,0 +5925,1
++        if (CoopSeamPartsNoneLeft(info->id, owned)) continue;
+@@ -5922,0 +5932,1
++        CoopSeamPartsLeft(info->id, stock.num);

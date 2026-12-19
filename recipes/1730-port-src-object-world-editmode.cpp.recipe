@@ -1,0 +1,53 @@
+# port/src/object/world/editmode.cpp from Chronicle's port/src/object/world/editmode.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editmode.cpp
+base port/src/object/world/editmode.cpp
+from bfd467fd17b5756f9224a0c3d14577f26942cf72
+to 20057f28e9070022554c3426ad66a4d9ebc7c64f
+@@ -2,0 +3,1
++#include "coop/seam/coop_seam.hpp"
+@@ -799,0 +801,43
++    CoopSeamActorStatic(&EditModeNo, static_cast<int>(sizeof(EditModeNo)), "EditModeNo");
++    CoopSeamActorStatic(&MagnetEnable, static_cast<int>(sizeof(MagnetEnable)), "MagnetEnable");
++    CoopSeamActorStatic(&HighSpeedMoveCnt, static_cast<int>(sizeof(HighSpeedMoveCnt)), "HighSpeedMoveCnt");
++    CoopSeamActorStatic(&PutSideMode, static_cast<int>(sizeof(PutSideMode)), "PutSideMode");
++    CoopSeamActorStatic(&PuuSideRotCameraFlag, static_cast<int>(sizeof(PuuSideRotCameraFlag)), "PuuSideRotCameraFlag");
++    CoopSeamActorStatic(&PlacePartsNo, static_cast<int>(sizeof(PlacePartsNo)), "PlacePartsNo");
++    CoopSeamActorStatic(&PartsInfoID, static_cast<int>(sizeof(PartsInfoID)), "PartsInfoID");
++    CoopSeamActorStatic(&RemainPartsNum, static_cast<int>(sizeof(RemainPartsNum)), "RemainPartsNum");
++    CoopSeamActorStatic(&PlacePartsFlag, static_cast<int>(sizeof(PlacePartsFlag)), "PlacePartsFlag");
++    CoopSeamActorStatic(&PartsHeight, static_cast<int>(sizeof(PartsHeight)), "PartsHeight");
++    CoopSeamActorStatic(&MagnetPartsFlag, static_cast<int>(sizeof(MagnetPartsFlag)), "MagnetPartsFlag");
++    CoopSeamActorStatic(&PaintItemNo, static_cast<int>(sizeof(PaintItemNo)), "PaintItemNo");
++    CoopSeamActorStatic(&CursorLockCnt, static_cast<int>(sizeof(CursorLockCnt)), "CursorLockCnt");
++    CoopSeamActorStatic(&PlaceRiverCnt, static_cast<int>(sizeof(PlaceRiverCnt)), "PlaceRiverCnt");
++    CoopSeamActorStatic(&RemoveMtnCnt, static_cast<int>(sizeof(RemoveMtnCnt)), "RemoveMtnCnt");
++    CoopSeamActorStatic(&eDirCurLen, static_cast<int>(sizeof(eDirCurLen)), "eDirCurLen");
++    CoopSeamActorStatic(&NowSelectWallParts, static_cast<int>(sizeof(NowSelectWallParts)), "NowSelectWallParts");
++    CoopSeamActorStatic(&SelectWallGroup, static_cast<int>(sizeof(SelectWallGroup)), "SelectWallGroup");
++    CoopSeamActorStatic(&CtrlLockFlag, static_cast<int>(sizeof(CtrlLockFlag)), "CtrlLockFlag");
++    CoopSeamActorStatic(&eCameraDist, static_cast<int>(sizeof(eCameraDist)), "eCameraDist");
++    CoopSeamActorStatic(&eCurRot, static_cast<int>(sizeof(eCurRot)), "eCurRot");
++    CoopSeamActorStatic(&SysMesCnt, static_cast<int>(sizeof(SysMesCnt)), "SysMesCnt");
++    CoopSeamActorStatic(&SysMesNo, static_cast<int>(sizeof(SysMesNo)), "SysMesNo");
++    CoopSeamActorStatic(&UndoData, static_cast<int>(sizeof(UndoData)), "UndoData");
++    CoopSeamActorStatic(&PaintColor, static_cast<int>(sizeof(PaintColor)), "PaintColor");
++    CoopSeamActorStatic(&eCurPos, static_cast<int>(sizeof(eCurPos)), "eCurPos");
++    CoopSeamActorStatic(&eCurNowPos, static_cast<int>(sizeof(eCurNowPos)), "eCurNowPos");
++    CoopSeamActorStatic(&ePartsCurPos, static_cast<int>(sizeof(ePartsCurPos)), "ePartsCurPos");
++    CoopSeamActorStatic(&ePartsCurNowPos, static_cast<int>(sizeof(ePartsCurNowPos)), "ePartsCurNowPos");
++    CoopSeamActorStatic(&ePartsCurRot, static_cast<int>(sizeof(ePartsCurRot)), "ePartsCurRot");
++    CoopSeamActorStatic(&ePartsCurNowRot, static_cast<int>(sizeof(ePartsCurNowRot)), "ePartsCurNowRot");
++    CoopSeamActorStatic(&PlaceRiverPos, static_cast<int>(sizeof(PlaceRiverPos)), "PlaceRiverPos");
++    CoopSeamActorStatic(&RemoveMtnPos, static_cast<int>(sizeof(RemoveMtnPos)), "RemoveMtnPos");
++    CoopSeamActorStatic(&RemoveMtnCurPos, static_cast<int>(sizeof(RemoveMtnCurPos)), "RemoveMtnCurPos");
++    CoopSeamActorStatic(&eDirCurRot, static_cast<int>(sizeof(eDirCurRot)), "eDirCurRot");
++    CoopSeamActorStatic(&WallPutPos, static_cast<int>(sizeof(WallPutPos)), "WallPutPos");
++    CoopSeamActorStatic(&WallInfo, static_cast<int>(sizeof(WallInfo)), "WallInfo");
++    CoopSeamActorStatic(&PreMenuCount, static_cast<int>(sizeof(PreMenuCount)), "PreMenuCount");
++    CoopSeamActorStatic(&PreMenuMaxCount, static_cast<int>(sizeof(PreMenuMaxCount)), "PreMenuMaxCount");
++    CoopSeamActorStatic(&EditHelpMesNo, static_cast<int>(sizeof(EditHelpMesNo)), "EditHelpMesNo");
++    CoopSeamActorStatic(&EditHelpMesParam, static_cast<int>(sizeof(EditHelpMesParam)), "EditHelpMesParam");
++    CoopSeamActorStatic(&EditHelpMesParam2, static_cast<int>(sizeof(EditHelpMesParam2)), "EditHelpMesParam2");
++    CoopSeamActorStatic(&now_balance_h, static_cast<int>(sizeof(now_balance_h)), "now_balance_h");
+@@ -3216,0 +3261,1
++    CoopSeamActorStatic(&consumed_read, static_cast<int>(sizeof(consumed_read)), "GeoramaMouseCamera consumed_read");

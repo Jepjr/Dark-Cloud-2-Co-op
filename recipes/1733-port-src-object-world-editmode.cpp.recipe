@@ -1,0 +1,8 @@
+# port/src/object/world/editmode.cpp from Chronicle's port/src/object/world/editmode.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editmode.cpp
+base port/src/object/world/editmode.cpp
+from 20057f28e9070022554c3426ad66a4d9ebc7c64f
+to 66a417ae2b90f89dd2bf134e00b251a47eb4d55f
+@@ -3259,1 +3259,1
+- b94107cab2d00b54
++    const InputMouseLook &look = CoopSeamMouseLook(InputGetMouseLook());

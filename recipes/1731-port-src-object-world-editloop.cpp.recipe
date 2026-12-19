@@ -1,0 +1,37 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 82ba9ca3dbeaecb2a375702eb0c85a31dc4940d8
+to fdb5c90d263b8197770c1836c11d4b42a97e189e
+@@ -442,0 +443,4
++static void TownEditUnLock() {
+=480 a3d1e6a902fe62fe
++}
++
+@@ -455,0 +460,4
++static void TownEditLock() {
+=465 7f9f51d5183766b9
++}
++
+@@ -465,1 +473,1
+- 7f9f51d5183766b9
++    CoopSeamTownEditLock(TownEditLock, 1);
+@@ -480,1 +488,1
+- a3d1e6a902fe62fe
++            CoopSeamTownEditLock(TownEditUnLock, 0);
+@@ -1270,0 +1279,4
++static void TownEditKeep() {
+=1915 c65eced8c6a695e3
++}
++
+@@ -1274,0 +1287,4
++static void TownEditDraw() {
++    EditDraw();
++}
++
+@@ -1849,1 +1865,1
+- 5e8406a31f127fe4
++    CoopSeamTownEditDraw(TownEditDraw);
+@@ -1915,1 +1931,1
+- c65eced8c6a695e3
++                        CoopSeamTownEditKeep(TownEditKeep);

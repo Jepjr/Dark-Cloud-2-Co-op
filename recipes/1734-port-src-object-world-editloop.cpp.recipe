@@ -1,0 +1,203 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 80f37ca02f23d1ff9e916a63eb9bd3ce99935d0f
+to a24fb38529d106dbbc754ea54d12a25e64fb2d34
+@@ -1340,0 +1341,99
++static void TownEditSwitch(int &open_menu, int &change_mode, CCharacter2 *&chara, CCameraControl *&camera, CCameraControl *&walk_camera, float &camera_angle, int &debug_move, int &edit_enabled, int &main_map_no, int &change_event) {
+=1906 7f2850b415643b16
+=1907 f51631178ca4d8df
+=1908 cc1f07b162f08cbd
+=1909 6e2531912ec34b88
++
+=1911 08f99295055820ed
+=1912 60f428d87530ef98
+=1913 cb84250ed1d2a031
++                }
++
+=1916 488f2c17c9610e18
++
+=1918 6569ee67c39b7b73
+=1913 cb84250ed1d2a031
++                }
++            }
++
+=1923 e54a164f5a423bd1
+=1924 85ea5381c83175e0
++            }
++
+=1927 f59018a469bddb5b
+=1928 32048d659b0730ef
++            }
++
+=1931 8a025e4710a0d281
+=1928 32048d659b0730ef
++            }
++
+=1935 c4166350b23522a3
+=1936 d5f29b0133303569
+=1937 da20af2424f91f59
+=1938 2d280bd94c4196d4
++
+=1940 6c50a57981c87b19
+=1941 e268611cbd436292
++                        open_menu = 0;
+=1943 b22f02da4535deeb
+=1944 c2d7b43193302f97
+=1945 ebd206837eb2f6c5
+=1946 90f6c8cbb321307d
+=1947 968c0d92a7d92dc4
+=1948 75bbd8a696215454
+=1949 34d1a076e1c41aaf
+=1950 6cbb848dba36d9af
++                    }
+=1952 6dec302d4e4faf99
+=1953 1eee93ebc482d102
+=1954 2f03d79672965ba6
+=1438 6dcb469b632b38ef
++                    open_menu = 0;
+=1957 9b2c85fb565ce9d0
+=1958 82710384e3759800
+=1959 9ee6396802cc12e1
+=1960 094c5663bd1a446f
++
+=1962 225a2031fa522178
+=1963 74296f0e83870048
+=1964 81da07999205a096
+=1965 cefe08b2e94f9ab7
++                    }
++
+=1968 4171aaf9ab363f21
++
+=1970 d7c08d9aaac33935
+=1971 4aa3a2886dc008b8
+=1972 d11c4b1c157b9fa8
+=1973 d5af15335e809192
+=1974 42bf14142680f181
+=1975 4f9546d4580c60e0
+=1976 e3f6237de8ba759a
+=1977 852906211c6b5d58
++                    }
++
+=1980 fa34d562f03c6df2
+=1981 bcd164aa57c09ddb
+=1982 524b2109aa5a5df8
++
+=1984 94bdc5bc6605b50c
+=1985 e06d585106a2d161
++
+=1987 b06d21ca993b6ba0
+=1988 431a9952a9516a7b
++                        }
++
+=1991 10197dd7cec4b074
+=1992 4a30579d12ae0f91
++                        }
++
+=1995 d5d4fc7c01acb7fe
+=1996 d4051c040951916c
++                        }
++                    }
++                }
++            }
++        }
++}
++
+@@ -1906,96 +2005,1
+- 7f2850b415643b16
+- f51631178ca4d8df
+- cc1f07b162f08cbd
+- 6e2531912ec34b88
+- e3b0c44298fc1c14
+- 08f99295055820ed
+- 60f428d87530ef98
+- cb84250ed1d2a031
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 488f2c17c9610e18
+- e3b0c44298fc1c14
+- 6569ee67c39b7b73
+- cb84250ed1d2a031
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- e54a164f5a423bd1
+- 85ea5381c83175e0
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- f59018a469bddb5b
+- 32048d659b0730ef
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 8a025e4710a0d281
+- 32048d659b0730ef
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- c4166350b23522a3
+- d5f29b0133303569
+- da20af2424f91f59
+- 2d280bd94c4196d4
+- e3b0c44298fc1c14
+- 6c50a57981c87b19
+- e268611cbd436292
+- 850e14c68d7154d0
+- b22f02da4535deeb
+- c2d7b43193302f97
+- ebd206837eb2f6c5
+- 90f6c8cbb321307d
+- 968c0d92a7d92dc4
+- 75bbd8a696215454
+- 34d1a076e1c41aaf
+- 6cbb848dba36d9af
+- b8d1918176757f79
+- 6dec302d4e4faf99
+- 1eee93ebc482d102
+- 2f03d79672965ba6
+- 6dcb469b632b38ef
+- a04c112b274bd49c
+- 9b2c85fb565ce9d0
+- 82710384e3759800
+- 9ee6396802cc12e1
+- 094c5663bd1a446f
+- e3b0c44298fc1c14
+- 225a2031fa522178
+- 74296f0e83870048
+- 81da07999205a096
+- cefe08b2e94f9ab7
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 4171aaf9ab363f21
+- e3b0c44298fc1c14
+- d7c08d9aaac33935
+- 4aa3a2886dc008b8
+- d11c4b1c157b9fa8
+- d5af15335e809192
+- 42bf14142680f181
+- 4f9546d4580c60e0
+- e3f6237de8ba759a
+- 852906211c6b5d58
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- fa34d562f03c6df2
+- bcd164aa57c09ddb
+- 524b2109aa5a5df8
+- e3b0c44298fc1c14
+- 94bdc5bc6605b50c
+- e06d585106a2d161
+- e3b0c44298fc1c14
+- b06d21ca993b6ba0
+- 431a9952a9516a7b
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- 10197dd7cec4b074
+- 4a30579d12ae0f91
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- d5d4fc7c01acb7fe
+- d4051c040951916c
+- aab81fdfa3632011
+- b8d1918176757f79
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamTownEditSwitch(TownEditSwitch, open_menu, change_mode, chara, camera, walk_camera, camera_angle, debug_move, edit_enabled, main_map_no, change_event);
