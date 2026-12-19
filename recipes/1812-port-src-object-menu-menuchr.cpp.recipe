@@ -1,0 +1,11 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from 8d46b36d56a6e557613c7f95e07f57f755bb8233
+to 3d57dfeaa44b1600e1d3885479c013c72fb5864e
+@@ -5267,0 +5268,1
++            CoopSeamFramePart("model read", info[i]->path);
+@@ -5463,0 +5465,1
++                CoopSeamFramePart("model entered", info[i]->path);
+@@ -5486,0 +5489,1
++                    CoopSeamFramePart("model entered for the world", info[i]->path);

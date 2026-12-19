@@ -1,0 +1,11 @@
+# port/src/menu_mouse_item.cpp from Chronicle's port/src/menu_mouse_item.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/menu_mouse_item.cpp
+base port/src/menu_mouse_item.cpp
+from 4e1e27336121b30d3263dc899d7acfa0777a69fb
+to b3d7212f1d222c43e8fe3e11a05a44eec3b43921
+@@ -21,0 +22,1
++#include "coop/seam/coop_seam.hpp"
+@@ -177,0 +179,1
++    CoopSeamBaitPage(&menu.view_mode, &menu.sub_view, 2);
+@@ -180,0 +183,1
++    CoopSeamBaitPage(&menu.view_mode, &menu.sub_view, 0);

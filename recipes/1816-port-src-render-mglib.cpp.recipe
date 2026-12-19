@@ -1,0 +1,7 @@
+# port/src/render/mglib.cpp from Chronicle's port/src/render/mglib.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mglib.cpp
+base port/src/render/mglib.cpp
+from 6c30c00f2c7b0d78d8cd1402f4ec07dd0cf697b1
+to 3e1e095fa87620734457eb844c696cb128f536aa
+@@ -2341,0 +2342,1
++            CoopSeamPictureReady(old_vcount, mgFrameRate);

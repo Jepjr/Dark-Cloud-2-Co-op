@@ -1,0 +1,15 @@
+# port/src/object/menu/menumain.cpp from Chronicle's port/src/object/menu/menumain.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menumain.cpp
+base port/src/object/menu/menumain.cpp
+from 7b5e299dccbec602231baadb874522afcb91b782
+to 0518c23d07ca35eb8773570e911a77618b2bbac7
+@@ -969,0 +970,1
++    CoopSeamFramePart("-before the menu's keys");
+@@ -981,0 +983,1
++    CoopSeamFramePart("-the menu's keys");
+@@ -1866,0 +1869,1
++            CoopSeamFramePart("page file read", name);
+@@ -2813,0 +2817,1
++    CoopSeamFramePart("main pictures entered");
+@@ -2814,0 +2819,1
++    CoopSeamFramePart("common pictures entered");

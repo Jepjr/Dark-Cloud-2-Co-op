@@ -1,0 +1,31 @@
+# port/src/audio/sound.cpp from Chronicle's port/src/audio/sound.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/audio/sound.cpp
+base port/src/audio/sound.cpp
+from 17f07f6d24b513f727e4a765ea9d3d7251d80d22
+to bdd69cf4787a1e187141caffa033673b6701c69b
+@@ -652,0 +653,1
++    if (CoopSeamSoundBankReady(document)) return SoundBindBank(port, CoopSeamSoundBank(document), add);
+@@ -653,0 +655,1
++    CoopSeamSoundPart(4);
+@@ -708,0 +711,10
++static void SequenceEnter(int port, const std::shared_ptr<audio::SqFile> &file, const char *name, audio::Mixer &mixer) {
+=661 e58a5b1641bfe630
+=720 a5df3a2ab35bde87
+=721 657d50aabf6dd1c9
+=722 0aa189c24f224fb8
++    }
+=724 6cfcec925276919a
+=725 bcd4ee7409ec991b
++}
++
+@@ -714,0 +727,1
++    if (CoopSeamSoundSequence(document, port, name, mixer, SequenceEnter)) return 0;
+@@ -719,7 +732,1
+- e58a5b1641bfe630
+- a5df3a2ab35bde87
+- 657d50aabf6dd1c9
+- 0aa189c24f224fb8
+- 28d86778615f6af4
+- 6cfcec925276919a
+- bcd4ee7409ec991b
++    SequenceEnter(port, file, name, mixer);

@@ -1,0 +1,17 @@
+# port/src/platform/model_assets.cpp from Chronicle's port/src/platform/model_assets.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/model_assets.cpp
+base port/src/platform/model_assets.cpp
+from d4b0e24c3448beaa79bc052d65cc6b1eaf1667cd
+to 7b8d00fb2a64d7b34dbcd9e4b293309948ca2aac
+@@ -667,0 +668,1
++            CoopSeamModelPart(0);
+@@ -693,0 +695,1
++            CoopSeamModelPart(1);
+@@ -697,0 +700,1
++            CoopSeamModelPart(2);
+@@ -2756,0 +2760,1
++    CoopSeamModelPart(3);
+@@ -2795,0 +2800,1
++    CoopSeamModelPart(4);
+@@ -2829,0 +2835,1
++    CoopSeamModelPart(5);

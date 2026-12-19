@@ -1,0 +1,49 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from b00c5abc24942d32264029c0dd1703dc742c6833
+to 74537692860ecc1a43e5247429937c4dcb8e14c2
+@@ -1247,0 +1248,2
++        if (CoopSeamRodSpare(slot, item)) return slot;
++        if (CoopSeamRodPlace()) continue;
+@@ -1631,0 +1634,1
++    if (CoopSeamRodTrush(item, &show)) return show;
+@@ -2993,0 +2997,1
++    CoopSeamRodType(held_no, &data_type);
+@@ -5463,0 +5468,1
++                    CoopSeamBaitPage(&view_mode, &sub_view, 1);
+@@ -5465,0 +5471,2
++                        CoopSeamItemGive(ask_para.item, ret->item2);
++                        CoopSeamItemInit(ret->item2);
+@@ -5474,0 +5482,1
++                    CoopSeamBaitPage(&view_mode, &sub_view, 0);
+@@ -5480,0 +5489,1
++                    CoopSeamBaitPage(&view_mode, &sub_view, 1);
+@@ -5489,0 +5499,1
++                    CoopSeamBaitPage(&view_mode, &sub_view, 0);
+@@ -6068,0 +6079,1
++            CoopSeamBaitPos(pos);
+@@ -6334,0 +6346,1
++    CoopSeamBaitBoard(view_form);
+@@ -6583,0 +6596,1
++        CoopSeamRodType(held_item_no, &held_type);
+@@ -9318,0 +9332,1
++    CoopSeamBaitPanel(form, &chara_no);
+@@ -10095,0 +10110,1
++                    CoopSeamBaitPage(&CMenuItemInfoPt->view_mode, &CMenuItemInfoPt->sub_view, 1);
+@@ -10102,0 +10118,1
++                    CoopSeamBaitPage(&CMenuItemInfoPt->view_mode, &CMenuItemInfoPt->sub_view, 0);
+@@ -12297,0 +12314,1
++                                    CoopSeamItemGive(MenuItemCmdRet.item, esa);
+@@ -12301,0 +12319,1
++                            CoopSeamItemGive(esa, ask_para.item);
+@@ -12302,0 +12321,1
++                            CoopSeamItemDelete(ask_para.item, 1);
+@@ -12325,0 +12345,1
++                                    CoopSeamItemGive(esa_space, esa);
+@@ -12331,0 +12352,1
++                                    CoopSeamItemDelete(esa, 1);
+@@ -12720,0 +12742,1
++    CoopSeamRodRecord(nullptr, 1);
+@@ -12723,0 +12746,1
++    CoopSeamRodRecord(nullptr, 0);

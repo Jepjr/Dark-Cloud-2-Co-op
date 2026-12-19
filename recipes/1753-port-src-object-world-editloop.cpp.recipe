@@ -1,0 +1,111 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 147506e2476c24ba60b1a7f318fc0a4c65926df4
+to 3d6e65e23f37863a7f91e0bebc84d68e264694bd
+@@ -1036,0 +1037,4
++static void TownSubGame() {
+=1805 18b55f9b60d49caf
++}
++
+@@ -1444,0 +1449,49
++static void TownPlayerBranch(int &event_result, int &reset_event, int &open_menu, int &menu_mode, CCharacter2 *&chara) {
+=1807 add2e8edb2ed546e
++
+=1809 3e6ecc6343cc0168
+=1810 3c71dab18cd3ad1f
+=1811 381426d77b1b78f9
+=1812 aa47e44436e5cb90
++
+=1814 0e4f4dcb88870baf
+=1815 13ab91b2d2e22b3b
++                            break;
+=1817 e3c3b42cb90b61b0
+=1818 7b862529a8adb4d6
+=1819 3222d9a89f0cbcdc
++                            break;
+=1821 9680787181946735
+=1822 260c328e889b70a4
+=1818 7b862529a8adb4d6
+=1824 269d6faf2a4998f9
+=1825 2a7ce1fa9ed9957d
+=1826 abe8c0f82d2b1082
++                            break;
+=1828 9fd68ab60658db48
+=1818 7b862529a8adb4d6
+=1824 269d6faf2a4998f9
+=1831 a7272601f4572656
+=1826 abe8c0f82d2b1082
++                            break;
+=1834 603ac6a9d8d6f860
++                            open_menu = 1;
+=1204 4ac16ee864179b16
++                            break;
++                    }
++
+=1840 aeeacd709a86d642
+=1841 5602defcfe9de3a2
+=1842 29542f14c998e7e9
++                    }
++
+=1845 2018fd4fe0b9f0a5
+=1846 aaf3c6ffa78a6dc9
++
+=1848 a3c1af92a8b7f41f
+=1849 466619f7c1b72ea6
++
+=1851 c113e3b8aac59cdd
++                    }
++}
++
+@@ -1805,1 +1858,1
+- 18b55f9b60d49caf
++                    CoopSeamTownSubGame(TownSubGame, TownPlayerBranch, event_result, reset_event, open_menu, menu_mode, chara);
+@@ -1807,46 +1860,1
+- add2e8edb2ed546e
+- e3b0c44298fc1c14
+- 3e6ecc6343cc0168
+- 3c71dab18cd3ad1f
+- 381426d77b1b78f9
+- aa47e44436e5cb90
+- e3b0c44298fc1c14
+- 0e4f4dcb88870baf
+- 13ab91b2d2e22b3b
+- 2a8d166536bc99e5
+- e3c3b42cb90b61b0
+- 7b862529a8adb4d6
+- 3222d9a89f0cbcdc
+- 2a8d166536bc99e5
+- 9680787181946735
+- 260c328e889b70a4
+- 7b862529a8adb4d6
+- 269d6faf2a4998f9
+- 2a7ce1fa9ed9957d
+- abe8c0f82d2b1082
+- 2a8d166536bc99e5
+- 9fd68ab60658db48
+- 7b862529a8adb4d6
+- 269d6faf2a4998f9
+- a7272601f4572656
+- abe8c0f82d2b1082
+- 2a8d166536bc99e5
+- 603ac6a9d8d6f860
+- 4f5df61efb6f90ab
+- 4ac16ee864179b16
+- 2a8d166536bc99e5
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- aeeacd709a86d642
+- 5602defcfe9de3a2
+- 29542f14c998e7e9
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 2018fd4fe0b9f0a5
+- aaf3c6ffa78a6dc9
+- e3b0c44298fc1c14
+- a3c1af92a8b7f41f
+- 466619f7c1b72ea6
+- e3b0c44298fc1c14
+- c113e3b8aac59cdd
+- b8d1918176757f79
++                    TownPlayerBranch(event_result, reset_event, open_menu, menu_mode, chara);

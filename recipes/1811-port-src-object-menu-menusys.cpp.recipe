@@ -1,0 +1,29 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from d18ae97a74db60c17cce70842ba52ba98a0de911
+to b00c5abc24942d32264029c0dd1703dc742c6833
+@@ -10378,0 +10379,1
++        CoopSeamFramePart("models: the keys on");
+@@ -11330,0 +11332,1
++                        CoopSeamFramePart("aquarium: begun");
+@@ -11398,0 +11401,1
++                CoopSeamFramePart("close: the page under it over");
+@@ -11407,0 +11411,1
++                    CoopSeamFramePart("close: read", "itemmn0.pac");
+@@ -11408,0 +11413,1
++                    CoopSeamFramePart("close: the page's pictures entered");
+@@ -11417,0 +11423,1
++                CoopSeamFramePart("close: read", "mb2.pac");
+@@ -11459,0 +11466,1
++                CoopSeamFramePart("close: the models asked");
+@@ -11468,0 +11476,1
++                CoopSeamFramePart("close: the reads waited for");
+@@ -11469,0 +11478,1
++                CoopSeamFramePart("close: the page is back");
+@@ -12597,0 +12607,1
++    CoopSeamFramePart("open: the layout parsed");
+@@ -12606,0 +12617,1
++    CoopSeamFramePart("open: the page's pictures entered");
+@@ -12658,0 +12670,1
++    CoopSeamFramePart("open: the models asked");

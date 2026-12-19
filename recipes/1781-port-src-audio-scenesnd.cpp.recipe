@@ -1,0 +1,9 @@
+# port/src/audio/scenesnd.cpp from Chronicle's port/src/audio/scenesnd.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/audio/scenesnd.cpp
+base port/src/audio/scenesnd.cpp
+from 63a8332578f719c9551574a5d29d2ab3f46b7d34
+to 2a95f23e2eabd0436dd0aa1717341fe5fc2fe28e
+@@ -25,0 +26,1
++#include "coop/seam/coop_seam.hpp"
+@@ -637,0 +639,1
++    CoopSeamSoundPart(0);

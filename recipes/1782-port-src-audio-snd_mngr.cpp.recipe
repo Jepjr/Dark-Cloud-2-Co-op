@@ -1,0 +1,21 @@
+# port/src/audio/snd_mngr.cpp from Chronicle's port/src/audio/snd_mngr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/audio/snd_mngr.cpp
+base port/src/audio/snd_mngr.cpp
+from fb24b8030a7b31d6c302345279a648e349bc0884
+to 34342d63abecbd8ad596d29f709a4d680c893e11
+@@ -2024,0 +2025,1
++        CoopSeamSoundPart(1);
+@@ -2029,0 +2031,1
++            if (CoopSeamSoundTextReady(uri.get<std::string>(), kind)) return CoopSeamSoundText(uri.get<std::string>(), kind);
+@@ -2087,0 +2090,1
++        CoopSeamSoundReader(read, root);
+@@ -2097,0 +2101,1
++        CoopSeamSoundPart(2);
+@@ -2145,0 +2150,1
++                CoopSeamSoundPart(3);
+@@ -2155,0 +2161,1
++        CoopSeamSoundPart(5);
+@@ -2203,0 +2210,1
++        CoopSeamSoundPart(6);
+@@ -2210,0 +2218,1
++        CoopSeamSoundPart(7);

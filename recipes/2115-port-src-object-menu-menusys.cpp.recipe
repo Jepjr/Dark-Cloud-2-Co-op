@@ -1,0 +1,17 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from d0a291c956c0b7e4c9016fc2ebb175f89f8ad0a2
+to 6c6f258004b6e32014d92b5687a308957720a6f1
+@@ -6863,0 +6864,2
++    CoopSeamItemPageFrame(item_board_icon);
++
+@@ -8239,0 +8242,1
++            if (CoopSeamItemPagePush(trigger)) return 0;
+@@ -10715,0 +10719,1
++            CoopSeamItemPages(page_view, page_chara, page_arg_no, &page_num, view_mode, dir);
+@@ -10739,0 +10744,1
++                CoopSeamItemPageHeld(&held_type);
+@@ -12580,0 +12586,2
++            CoopSeamItemPageDraw();
++

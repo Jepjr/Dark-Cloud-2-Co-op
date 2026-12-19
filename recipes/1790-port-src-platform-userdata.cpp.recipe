@@ -1,0 +1,25 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from 8862fa9cc03093bd46c7da2d6e87f16fd3f63f85
+to c2ef45dc9375c776574fecdcae66cfcc260d1e1b
+@@ -369,0 +370,1
++        CoopSeamRodAway();
+@@ -397,0 +399,1
++            CoopSeamRodSlot(&equipped);
+@@ -3499,0 +3502,1
++    if (CoopSeamRodPlace()) return CoopSeamRodPlace()->item_no;
+@@ -3504,0 +3508,1
++    CoopSeamRodSlot(&rod);
+@@ -3629,0 +3634,1
++        if (CoopSeamRodStatus(out)) return;
+@@ -3642,0 +3648,1
++    if (CoopSeamRodPlace()) return CoopSeamRodPlace()->AddFusionPoint(points);
+@@ -3652,0 +3659,1
++    CoopSeamRodPutBack(&chara_no, item);
+@@ -3737,0 +3745,1
++    CoopSeamRodSeek(&chara_no, item_no);
+@@ -5666,0 +5675,1
++    CoopSeamRodOwner(item_no, &category, &found_slot);
+@@ -6906,0 +6916,1
++    if (CoopSeamRodNoAbs(chr_no, slot, equip)) return 0.0f;

@@ -1,0 +1,7 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from 0e1c6239ca1912dbec96c0afe283c60d9389c759
+to d0a291c956c0b7e4c9016fc2ebb175f89f8ad0a2
+@@ -8976,0 +8977,1
++                        CoopSeamRodPoints(this->view_weapon);

@@ -1,0 +1,267 @@
+# port/src/object/menu/menuaqua.cpp from Chronicle's port/src/object/menu/menuaqua.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuaqua.cpp
+base port/src/object/menu/menuaqua.cpp
+from e035590daec6d970abc2d1a0e95d54a2d4aef793
+to 319d8db31b9459662fe9390d7a75acfa9ffd7823
+@@ -50,0 +51,1
++#include "coop/seam/coop_seam.hpp"
+@@ -2262,0 +2264,91
++static void AquaFishTrained(CGameDataUsed *data, BREEDFISH_USED *breed, u16 before) {
+~2280 50d5705b84f06b89|    |
++
+=1721 454326263e62f5e3
+=2364 7f33606556ceb091
++    }
++}
++
++void CoopGameAquaFishTrained(CGameDataUsed *data) {
++    AquaFishTrained(data, &data->data.fish, data->data.fish.param[BREEDFISH_STAT_BATTLE]);
++}
++
++static void AquaFishEat(CGameDataUsed *data, BREEDFISH_USED *breed, int eat_item, int &result) {
+~2313 80ea5a6ee92eea44|    |
+~2314 0f815411e6f3d40f|    |
++
++    if (full) {
+~2317 95dcc7a62950ed3d|        |
++    }
++
+~2320 187ce7c714fb6b63|    |
+~2321 5a2dfa47c7bb61ae|        |
+~2322 4f3c94ec8a298a65|        |
+~2323 a68da1f6160e0154|        |
+~2324 f9e56abcf300e7da|        |
+~2325 3bc39a588dc9342e|        |
+~2326 d886a9ffb8f86897|        |
++    }
++
+~2329 3849cc490a80b08a|    |
++
+~2331 699929174189ff84|    |
+~2332 af0833f1fc7ae509|        |
++    }
++
+~2335 59e224ee6049f770|    |
+~2336 5fb4431a1688d3ee|        |
+~2337 b46eda8d9083fdb8|            |
+~2338 b005fa952f206048|            |
+~2339 bb932b4a5f0313a8|        |
+~2340 9a4d6cd4f2ed008b|            |
+~2341 a55ac4be647fbef3|            |
++        }
++    }
++
+~2345 7c4a35c218c45cd4|    |
++
+~2347 448271a6f705e911|    |
+~2348 febc31da94d5bd2a|        |
+~2349 89202f3fddfbb837|        |
++
+~2351 ad64cca508a2cfb4|        |
+~2352 c97df8037042a6b0|        |
+~2353 c0fcd5507e6552c4|        |
++    }
++
+~2356 c637d236b27dda01|    |
+~2357 f952994597a1df18|        |
++    }
++
+~2360 5b5489c9968f4d76|    |
+~2361 0673797c3f2b1f9a|        |
++    }
++
+~2283 87f8ff574eef4cbb|    |
++}
++
++static void AquaFishEatEnd(BREEDFISH_USED *breed, int eat_item) {
+~2367 4f9878e7439e1881|    |
+~2368 52c497ea9b1f9665|        |
+~2369 8cbb8f5e45002752|        |
++    }
++
+~2372 8cfee1e1b6c3ba63|    |
+~2373 9530c1eafb5767a0|        |
++
+~2375 cf2c85fa490eaf2c|        |
++            left = 0;
+~2377 4825953e91b828ff|            |
++        }
++
+~2380 22929350b3a4e100|        |
++    }
++}
++
++void CoopGameAquaFishFed(CGameDataUsed *data, int eat_item) {
++    int result = 0;
++    AquaFishEat(data, &data->data.fish, eat_item, result);
++    AquaFishEatEnd(&data->data.fish, eat_item);
++}
++
+@@ -2280,5 +2372,2
+- 50d5705b84f06b89
+- e3b0c44298fc1c14
+- 66ef7e8c143ae890
+- 87f8ff574eef4cbb
+- 86afdf70a95436e8
++            CoopSeamFishTrained(data);
++            AquaFishTrained(data, breed, before);
+@@ -2313,52 +2402,2
+- 80ea5a6ee92eea44
+- 0f815411e6f3d40f
+- e3b0c44298fc1c14
+- 64db767f4ffd11d1
+- 95dcc7a62950ed3d
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 187ce7c714fb6b63
+- 5a2dfa47c7bb61ae
+- 4f3c94ec8a298a65
+- a68da1f6160e0154
+- f9e56abcf300e7da
+- 3bc39a588dc9342e
+- d886a9ffb8f86897
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 3849cc490a80b08a
+- e3b0c44298fc1c14
+- 699929174189ff84
+- af0833f1fc7ae509
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 59e224ee6049f770
+- 5fb4431a1688d3ee
+- b46eda8d9083fdb8
+- b005fa952f206048
+- bb932b4a5f0313a8
+- 9a4d6cd4f2ed008b
+- a55ac4be647fbef3
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 7c4a35c218c45cd4
+- e3b0c44298fc1c14
+- 448271a6f705e911
+- febc31da94d5bd2a
+- 89202f3fddfbb837
+- e3b0c44298fc1c14
+- ad64cca508a2cfb4
+- c97df8037042a6b0
+- c0fcd5507e6552c4
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- c637d236b27dda01
+- f952994597a1df18
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 5b5489c9968f4d76
+- 0673797c3f2b1f9a
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 7f33606556ceb091
++        CoopSeamFishFed(data, eat_item);
++        AquaFishEat(data, breed, eat_item, result);
+@@ -2367,15 +2406,1
+- 4f9878e7439e1881
+- 52c497ea9b1f9665
+- 8cbb8f5e45002752
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 8cfee1e1b6c3ba63
+- 9530c1eafb5767a0
+- e3b0c44298fc1c14
+- cf2c85fa490eaf2c
+- 305a292747fc2d8b
+- 4825953e91b828ff
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 22929350b3a4e100
+- 2a44168318e224e1
++        AquaFishEatEnd(breed, eat_item);
+@@ -3835,0 +3861,1
++    CoopSeamOwnStatic(&m_aquarium_para->active_tank, static_cast<int>(sizeof(m_aquarium_para->active_tank)), "aquarium active_tank");
+@@ -4184,32 +4210,1
+- cca6964010403a87
+- 458b07ee72125538
+- 2433d0f4db712bc0
+- b51345d8dc6091da
+- c588edfabf2f15a8
+- 4870518fa319b64a
+- 9429a41c8ebdc765
+- 62101a382d749ae3
+- d51a22a568f0270a
+- 69ca5881d931b6d2
+- 3354874307db591c
+- 72f1ef08b8639f62
+- 338fd41c741a65c0
+- 976e36d36400239c
+- dbc2b05e30bcea8d
+- e3b0c44298fc1c14
+- 6a3b2df40286cfae
+- ecb3ab763f00631f
+- 28d86778615f6af4
+- e3b0c44298fc1c14
+- 1abc8cd05d2f1f02
+- d8167d7ae1b95c64
+- f0577c4ff9f91dd3
+- 54d040a2fcb886b8
+- 53fa125018384486
+- c4ac74e636b39d89
+- 8a5600b56ae28f0b
+- 43f407618398e48c
+- a3dc85acac4c4f96
+- cdfc62395b716b1f
+- 9bbb28f0e88857bb
+- 29ab85d1298f1a27
++static void AquaFishBred(CGameDataUsed *data1, CGameDataUsed *data2, BREEDFISH_USED *breed1, BREEDFISH_USED *breed2, BREEDFISH_USED *child_breed, int total1, int total2, int color, int feeds_remaining) {
+@@ -4285,0 +4281,40
++}
++
++void CoopGameAquaFishBred(CGameDataUsed *data1, CGameDataUsed *data2) {
++    AquaFishBred(data1, data2, &data1->data.fish, &data2->data.fish, nullptr, 0, 0, 0, 0);
++}
++
+=4184 cca6964010403a87
+=4185 458b07ee72125538
+=4186 2433d0f4db712bc0
+=4187 b51345d8dc6091da
+=4188 c588edfabf2f15a8
+=4189 4870518fa319b64a
+=4190 9429a41c8ebdc765
+=4191 62101a382d749ae3
+=4192 d51a22a568f0270a
+=4193 69ca5881d931b6d2
+=4194 3354874307db591c
+=4195 72f1ef08b8639f62
+=4196 338fd41c741a65c0
+=4197 976e36d36400239c
+=4198 dbc2b05e30bcea8d
++
+=4200 6a3b2df40286cfae
++        return;
++    }
++
+=4204 1abc8cd05d2f1f02
+=4205 d8167d7ae1b95c64
+=4206 f0577c4ff9f91dd3
+=4207 54d040a2fcb886b8
+=4208 53fa125018384486
+=4209 c4ac74e636b39d89
+=4210 8a5600b56ae28f0b
+=4211 43f407618398e48c
+=4212 a3dc85acac4c4f96
+=4213 cdfc62395b716b1f
+=4214 9bbb28f0e88857bb
+=4215 29ab85d1298f1a27
++    CoopSeamFishBred(data1, data2);
++    AquaFishBred(data1, data2, breed1, breed2, child_breed, total1, total2, color, feeds_remaining);
+@@ -5016,0 +5052,2
++    CoopSeamOwnStatic(&m_aquarium_para->active_tank, static_cast<int>(sizeof(m_aquarium_para->active_tank)), "aquarium active_tank");
++    CoopSeamAquaStep(this, AquaFishEff, AquaScene);
+@@ -5660,0 +5698,1
++                            CoopSeamFishTaken(data);
+@@ -5750,0 +5789,1
++                        CoopSeamFishMoved(data, tank);
+@@ -6004,0 +6044,1
++                CoopSeamFishDead(fish[j]->data);
+@@ -6660,0 +6701,1
++    CoopSeamOwnStatic(&m_aquarium_para->active_tank, static_cast<int>(sizeof(m_aquarium_para->active_tank)), "aquarium active_tank");
