@@ -1,0 +1,7 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from c2ef45dc9375c776574fecdcae66cfcc260d1e1b
+to 7c5f146e4b3b5ecb593d44de877e27faca67bde1
+@@ -2946,0 +2947,1
++        CoopSeamSealChange(&flags);

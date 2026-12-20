@@ -1,0 +1,28 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from 74537692860ecc1a43e5247429937c4dcb8e14c2
+to 0e1c6239ca1912dbec96c0afe283c60d9389c759
+@@ -2770,0 +2771,14
++static void BreakSeal(MENU_ASKMODE_PARA &ask_para, DNG_BATTLE_AREA *battle_scene) {
+~5576 51930719950672bd|    |
++
+~5578 7e1d64a1264343e0|    |
+~5579 b45cecaeb2ce81c3|        |
++    }
++}
++
++void CoopGameBreakSeal(CGameDataUsed *scroll, DNG_BATTLE_AREA *battle_scene) {
++    MENU_ASKMODE_PARA ask_para;
++    ask_para.item = scroll;
++    BreakSeal(ask_para, battle_scene);
++}
++
+@@ -5576,5 +5590,2
+- 51930719950672bd
+- e3b0c44298fc1c14
+- 7e1d64a1264343e0
+- b45cecaeb2ce81c3
+- aab81fdfa3632011
++                        CoopSeamBreakSeal(ask_para.item);
++                        BreakSeal(ask_para, battle_scene);

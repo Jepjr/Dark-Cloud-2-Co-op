@@ -1,0 +1,9 @@
+# port/src/camera_mouse.cpp from Chronicle's port/src/camera_mouse.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/camera_mouse.cpp
+base port/src/camera_mouse.cpp
+from 67c7a216052750e11b5dbd8c1576d33c17b0f39c
+to a33310e2ec15040e46717853675035268e4d32aa
+@@ -11,0 +12,1
++#include "coop/seam/coop_seam.hpp"
+@@ -378,0 +380,1
++    if (CoopSeamShotKeys()) return false;

@@ -1,0 +1,7 @@
+# port/src/quick_loadout.cpp from Chronicle's port/src/quick_loadout.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/quick_loadout.cpp
+base port/src/quick_loadout.cpp
+from 61e3619cc33b90f8c23b8e8cf7e5303a24da2491
+to a65ca91a3c6d34782b5e2f457edca653802f4975
+@@ -256,0 +257,1
++    if (CoopSeamShotKeys()) return false;

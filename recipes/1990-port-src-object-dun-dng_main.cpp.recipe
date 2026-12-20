@@ -1,0 +1,67 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from 24504c57ca5f8bc46af7746bd322f2d55db25c4c
+to 193c3086176602937ce4c8b2dfffdf1bad408a28
+@@ -1202,0 +1203,1
++            CoopSeamDngShot(RunMainEvent);
+@@ -1441,0 +1443,4
++static void DngEventWindow() {
+=1544 f616230a767e5009
++}
++
+@@ -1544,1 +1549,1
+- f616230a767e5009
++    CoopSeamShotWindow(DngEventWindow);
+@@ -1585,0 +1591,4
++static void DngSphidaDraw(CSphida *sphida) {
+=1987 b1bec52bd71d5e24
++}
++
+@@ -1588,0 +1598,1
++    CoopSeamShotDraw(1);
+@@ -1987,1 +1997,1
+- b1bec52bd71d5e24
++        CoopSeamSphidaDraw(DngSphidaDraw, sphida);
+@@ -1995,0 +2006,1
++    CoopSeamShotDraw(0);
+@@ -2008,0 +2020,20
++static void DngStatusBarStep(DNG_BATTLE_AREA *area) {
+=2029 705d0416f4954dee
+=2030 e2fd322554d80bc8
+=2031 515653df0ced7af5
++        }
++
+=2034 a45a205d501ed367
+=2035 bf34b443bea75624
++        }
++    } else {
+=2038 119e7abcfbf0045f
+=2039 c1ca8d93e5867213
++        }
++
+=2042 bc479155c08c09e3
+=2043 c3143ca43b3f46d1
++        }
++    }
++}
++
+@@ -2029,17 +2060,1
+- 705d0416f4954dee
+- e2fd322554d80bc8
+- 515653df0ced7af5
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- a45a205d501ed367
+- bf34b443bea75624
+- 2a44168318e224e1
+- d625d7ab43bcf189
+- 119e7abcfbf0045f
+- c1ca8d93e5867213
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- bc479155c08c09e3
+- c3143ca43b3f46d1
+- 2a44168318e224e1
+- 28d86778615f6af4
++    CoopSeamDngStatusBar(DngStatusBarStep, area);

@@ -1,0 +1,7 @@
+# port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/event_func.cpp
+base port/src/object/event/event_func.cpp
+from 55e4367feca5caa1a1406136af37a7671510b4f7
+to 62fc576292d0ff44b3fb974092f32e18235d4656
+@@ -18144,0 +18145,1
++    CoopSeamSealSwitch(&chara_no, user_data->active_chr_no);

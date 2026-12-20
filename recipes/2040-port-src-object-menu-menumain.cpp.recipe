@@ -1,0 +1,7 @@
+# port/src/object/menu/menumain.cpp from Chronicle's port/src/object/menu/menumain.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menumain.cpp
+base port/src/object/menu/menumain.cpp
+from 3540ed63054f2f3008db2839ce522da2401fc46c
+to 0267437b212be11801378be2b1f0bbc8831d7b60
+@@ -2710,0 +2711,1
++    CoopSeamMenuMemoryOver(MenuMainStack);

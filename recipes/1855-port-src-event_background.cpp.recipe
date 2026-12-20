@@ -1,0 +1,9 @@
+# port/src/event_background.cpp from Chronicle's port/src/event_background.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/event_background.cpp
+base port/src/event_background.cpp
+from 735f807a59e4b7047821a08163acce020eb601f4
+to 62e14a2353fbd660baabcae77fa8fc404e43810c
+@@ -19,0 +20,1
++#include "coop/seam/coop_seam.hpp"
+@@ -125,0 +127,1
++        CoopSeamEventFileAsked(path.c_str());
