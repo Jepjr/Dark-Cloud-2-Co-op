@@ -1,0 +1,11 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from 5b748eba59bc9d89d195143dc9f8241925135fa8
+to 8628c686bfe409c986c2b56fdf104cd32211d0bc
+@@ -1336,0 +1337,1
++    CoopSeamDefeatExit(DngMenuMove, DngMainScene->exit_flag);
+@@ -3256,0 +3258,1
++    if (CoopSeamPlayerLies(MainChara__2, 1)) return;
+@@ -3384,0 +3387,1
++    if (CoopSeamPlayerLies(MainChara__2, 0)) return;

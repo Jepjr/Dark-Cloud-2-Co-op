@@ -1,0 +1,61 @@
+// downs.hpp: a player with no life lies down while another of its group stands, and the others play on (debug\notes\death-rule.md
+// rules 1, 2 and 5; decision 117). Internal to players. Jep, 2026-12-20.
+// DC1's answer: coop_combat_attack.ipp's down (down only while a reviver stands; with everyone down the game's own death), DCO-428
+// (every player by one rule, player 1 too), DCO-513 (life given back while lying down gets the player up), DCO-284 (one game over).
+// DC2's fall is the hero's own death program (actionchara.cpp: ACTION_PROG_DEAD, max.luau on_death) and the floor script's event
+// 1200, the defeat sequence (lib\event\dungeon.luau run_defeat_sequence), which pauses the floor and ends at the title. Here the
+// death program still runs in the player's pass; the event is written only when nobody of the place stands, and its way out then
+// goes to the dungeon's town with half of each purse, by the floor menu's own way there (DngMenuMove).
+// A fallen player's own box and the question beside it are view's (down_box.cpp, mockup downs 01, 01b, 02; decision 161): what they
+// take is the player's act (kDownLeave, kRevive, kHelp), run here by every copy's step in the player's pass.
+// A Ridepod or monster form at its end is no down: its player goes back to its own hero (rule 4, DCO2-NEW-coop-s10-breakdown),
+// after the game's own breakdown (DCO2-NEW-coop-s10-breakdown-show).
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "coop/core/player_types.hpp"
+
+class CEffectScriptMan;
+
+namespace coop {
+
+// Whether the player lies down now (its hero fell while another member stood, and has no life yet).
+bool LiesDown(PlayerNo player);
+// Whether the player's Ridepod or monster form stands broken down, its hero about to take over; and whether its breakdown message is up,
+// waiting for its player's press (the view's).
+bool BreaksDown(PlayerNo player);
+bool BreakdownWaits(PlayerNo player);
+// Whether the form the player is in now is the monster form (else the Ridepod or its hero): the Roster's HeroOf names the person only.
+bool InMonsterForm(PlayerNo player);
+// Whether the player lying down is up at its next pass: its hero has life again, or its broken form's own hero can take over. Its box goes
+// then, not at that pass: a box holds the world while everyone else here is in a menu (players.hpp HoldFrame), and a held world runs no pass.
+bool GetsUp(PlayerNo player);
+// Whether the defeat of everyone down runs (its event written, its way out not taken yet): nobody's box is up then.
+bool DefeatRuns();
+// The fallen player's calls for help on this floor (kHelp): a count, the same on every copy (view shows each new one).
+std::uint32_t HelpCalls(PlayerNo player);
+// Whether the player's bag holds one of the game's item item_no (its board and overflow places, as SearchItemOnItemBrd reads them).
+bool BagHolds(PlayerNo player, int item_no);
+// The fallen player a standing member of the place may revive now: lying down, in the place, within the game's check reach of its body.
+std::optional<PlayerNo> FallenBeside(PlayerNo reviver);
+
+// What a fallen player's box pays for its way out (kDownLeave's quantity).
+enum class DownPay : int { kHalf = 1, kEscapePowder = 2 };
+// The acts' (acts.cpp, in the player's pass, every copy at one tick): a fallen player's way out to the dungeon's town, as the escape
+// item's (menusys.cpp: the menu's close on MENU_END_DNG_MOVE, floor 0), paying for it; a standing player's Resurrection Powder used on
+// the fallen hero beside it (fallen: its number; the hero's index, or nothing: no revive now); a call for help.
+void DownLeave(PlayerNo player, int pay);
+std::optional<int> ReviveHero(PlayerNo reviver, int fallen);
+void CallForHelp(PlayerNo player);
+
+// The effects a breakdown and a block show, loaded with the floor's own (form_effects.cpp CoopSeamFloorEffects).
+void LoadDownsEffects(CEffectScriptMan *effects);
+
+// The record registry's lines (start.cpp) and the checksum's part (DownsStart).
+void ResetDown(PlayerNo player);
+void ResetDefeat();
+void DownsStart();
+
+} // namespace coop

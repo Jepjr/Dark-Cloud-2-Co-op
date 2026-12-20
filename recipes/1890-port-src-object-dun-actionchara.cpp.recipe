@@ -1,0 +1,13 @@
+# port/src/object/dun/actionchara.cpp from Chronicle's port/src/object/dun/actionchara.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/actionchara.cpp
+base port/src/object/dun/actionchara.cpp
+from 7add36041ed42a42c83c966125127f6b634ca7cb
+to 5d27e168135df07f88111a71ac736811b5508ead
+@@ -3239,0 +3240,4
++static void ActionDeadEvent(CScene *scene) {
+~3293 a5fa8266eded4ee6|    |
++}
++
+@@ -3293,1 +3297,1
+- a5fa8266eded4ee6
++        CoopSeamPlayerFalls(ActionDeadEvent, scene);

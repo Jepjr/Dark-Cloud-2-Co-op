@@ -1,0 +1,13 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from f030f26d20ad6a6342d479e8521b0825a3e12751
+to 5b748eba59bc9d89d195143dc9f8241925135fa8
+@@ -1376,0 +1377,4
++static void DngPlayerTextures(mgCTextureManager *tex_man) {
+~1392 7c0a84d2caf5c5e5|    |
++}
++
+@@ -1392,1 +1396,1
+- 7c0a84d2caf5c5e5
++        CoopSeamPlayerTextures(DngPlayerTextures, tex_man);

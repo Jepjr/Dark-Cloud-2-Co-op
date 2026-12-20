@@ -1,0 +1,9 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 060667c038b8a7a06d2434439d2f7efc4828792e
+to 0739b29f0dd12f6e09e1c70df00299dcfebd295d
+@@ -3408,0 +3409,3
++    // A town with fewer parts can leave the stack bound to less than its block, and ArenaBlock hands that block back
++    // without a new generation. Retire the smaller extent so the stack can regrow (as CActiveMonster::Copy does).
++    WorkBuffer.stSetBuffer(nullptr, 0);

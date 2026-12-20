@@ -1,0 +1,9 @@
+# port/src/memory/mg_memory.cpp from Chronicle's port/src/memory/mg_memory.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/memory/mg_memory.cpp
+base port/src/memory/mg_memory.cpp
+from 904a7b38027ce4c9ea2dcd0d4d316c78207e818e
+to 2d1afcb39c75fc4dac4dfcb825eceb3470c79dd5
+@@ -1406,0 +1407,1
++    CoopSeamMemoryBinds(this, stack != nullptr || heap != nullptr, buffer, size, g_last_run.start == buffer, true);
+@@ -1614,0 +1616,1
++    CoopSeamMemoryBinds(this, stack != nullptr || heap != nullptr, buffer, size, g_last_run.start == buffer, false);
