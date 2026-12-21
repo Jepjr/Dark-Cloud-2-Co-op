@@ -1,0 +1,7 @@
+# port/src/save_slots.cpp from Chronicle's port/src/save_slots.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/save_slots.cpp
+base port/src/save_slots.cpp
+from f48925005f512257cd50776ba332f14b8fe636c1
+to c70c8002e203a9f62309621ce7b56d9473318460
+@@ -636,0 +637,1
++    CoopSeamSavesListed(&list.saves, &seen, include_autosave, CachedInfo);

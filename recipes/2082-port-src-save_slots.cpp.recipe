@@ -1,0 +1,8 @@
+# port/src/save_slots.cpp from Chronicle's port/src/save_slots.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/save_slots.cpp
+base port/src/save_slots.cpp
+from 08c6f2636a4ac352a845930d42284402141b56ca
+to f48925005f512257cd50776ba332f14b8fe636c1
+@@ -470,1 +470,1
+- b2358afee8e9e687
++fs::path SaveSlotsRoot() { if (const CoopPathChar *own = CoopSeamSeatSaves()) return own; return PathsSaveRoot() / "saves"; }
