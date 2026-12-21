@@ -1,0 +1,7 @@
+# port/src/object/menu/nd_meswin.cpp from Chronicle's port/src/object/menu/nd_meswin.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nd_meswin.cpp
+base port/src/object/menu/nd_meswin.cpp
+from e1c285e9d99c90569b83618f0e9390929644ad13
+to c23af945e7c4b4943373d31f113e815d700f73d6
+@@ -4464,0 +4465,1
++    if (CoopSeamMesHidden(this)) return;

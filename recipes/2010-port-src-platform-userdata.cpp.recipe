@@ -1,0 +1,67 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from 7c5f146e4b3b5ecb593d44de877e27faca67bde1
+to 61af0678c2eed38198a0086211b57fefd7e0fbd1
+@@ -1042,0 +1043,28
++static void WeaponPickFavours(int &favoured, int party_chara, int item_type) {
+~1094 fd970f837fc3e2ee|    |
++
+~1096 96f9870736a9d109|    |
+~1097 81057e2e5b9ba792|        |
+~1098 051ce5808ed91c5a|            |
++        }
++    }
++
+~1102 4652dc158b594073|    |
+~1103 5eb11e2784a6e9f6|        |
+~1098 051ce5808ed91c5a|            |
++        }
++    }
++
+~1108 af9e8602a7ad1302|    |
+~952 4711ff57ca22ee1c|        |
+~1098 051ce5808ed91c5a|            |
++        }
++    }
++
+~1114 b3873bccd8bf94c0|    |
+~956 b67e4f94d8df3418|        |
+~1098 051ce5808ed91c5a|            |
++        }
++    }
++}
++
+@@ -1094,25 +1122,1
+- fd970f837fc3e2ee
+- e3b0c44298fc1c14
+- 96f9870736a9d109
+- 81057e2e5b9ba792
+- 051ce5808ed91c5a
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 4652dc158b594073
+- 5eb11e2784a6e9f6
+- 051ce5808ed91c5a
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- af9e8602a7ad1302
+- be8d90d9f49557c8
+- 051ce5808ed91c5a
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- b3873bccd8bf94c0
+- 28f67b3e1fdfe52d
+- 051ce5808ed91c5a
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamWeaponPickFavours(WeaponPickFavours, &favoured, party_chara, item_type);
+@@ -3273,0 +3278,1
++    if (CoopSeamPartyStatus(chara_no, status)) return;
+@@ -3440,0 +3446,1
++        CoopSeamNpcRefreshHours(time);
+@@ -3469,0 +3476,1
++            if (CoopSeamNpcPicked(chara)) continue;

@@ -1,0 +1,179 @@
+// support_talk.cpp: a pick refused because another player has that support character says so (setup-decisions 160, 170; support.hpp).
+// Jep, 2026-12-21. DC1 has no support characters (its answer is none); its shape for a "yes" that does not take is followed: the
+// press is held for one step of the script and then answered (leave.cpp, the seam CoopSeamEventButton).
+// The game has one refusal of a pick, Lin's (partner_talk.luau open_companion_menu, and the same menu in every language and place): its
+// window 3 says why, and the menu comes back. The script decides by a pick it read as the talk began, which nothing of ours can
+// change later. Its next choice, what the townsperson does, runs the very same lines: window 3, the same mode, speed and place, then
+// the menu again. So where "Add To Party" is confirmed (window 2, the first line) for a townsperson another player has at that
+// moment, that press is held, the script's own list steps one line down, unheard and unseen (its cursor's sound and move are not
+// taken), and the press is given at the script's next read of it, one frame on: the menu closes as the game closes it, and the window
+// the script then makes gets our words in the place of its own (CoopSeamTalkWords). The script goes on by itself from there.
+// Both buttons in one read: the script reads cancel first, but its confirm wins (message.luau choose_option), so the cancel is not taken
+// either; else the held confirm let the cancel end the talk. The pick's steps are its menu's: they go as that menu closes any
+// other way (its cursor set to -1), and as any event's script starts (taker.cpp CoopSeamEventStart), so no later talk meets them.
+// Every copy's step does this alike; only the copy that draws for the picker draws that window (view talk_words.cpp).
+// Lin with the picker: the game's own refusal comes first, as it stands. A story's pick asks no menu, so nothing here meets it.
+#include <algorithm>
+#include <optional>
+#include <string>
+
+#include "coop/core/log_line.hpp"
+#include "coop/core/switches.hpp"
+#include "coop/players/game_api.hpp"
+#include "coop/players/players.hpp"
+#include "coop/players/support.hpp"
+#include "coop/seam/coop_seam.hpp"
+#include "coop/state/checksum.hpp"
+
+namespace coop::support {
+namespace {
+
+constexpr int kMenuWindow = 2, kWordsWindow = 3; // the talk's own: its choices, and what it says after one
+constexpr int kChoicesKind = 4;                  // the script asks a townsperson's own choices: its menu is being made
+constexpr int kWhole = 1;                        // (MakeMesWin: open at once, as the script's show(3, -1) opens Lin's; its fade from the start)
+
+// Where a talk's pick stands: its menu is up; the held press's step down; the press given; our words next; our words on.
+enum class Step : int { kNone, kMenu, kDown, kYes, kWords, kShown };
+
+// SHARED, lifetime: floor. The talk's menu that is up: of which townsperson, whether another player had it as the menu came up (the
+// twin's alone), and a refused pick's step and picker. Written by the event's script calls, in every copy's step alike. Summed: the
+// world part "talk pick"; sum: carried. Set to {} at each place's start and each event script's (ResetTalkPick, TalkScriptStarts).
+struct TalkPick {
+    int  npc = 0;
+    Step step = Step::kNone;
+    int  picker = 0; // (its number; 0: nobody)
+    int  had = 0;
+};
+TalkPick g_talk_pick;
+
+void TalkPickPart(state::Fields &fields) {
+    fields.Field("talk pick", &g_talk_pick, sizeof g_talk_pick);
+}
+
+// "You can't do that right now. <name> is with another player already.", its line broken as the game breaks its own refusal: at the
+// last word that keeps the first line within the length of the approved one.
+std::string Words(int npc) {
+    constexpr std::size_t kLine = 38;
+    const char *const     name = GetNPCName(npc);
+    std::string           text = "You can't do that right now. " + std::string(name != nullptr ? name : "") + " is with another player already.";
+    if (const std::size_t at = text.rfind(' ', kLine); at != std::string::npos) {
+        text[at] = '\n';
+    }
+    return "[(!)]" + text;
+}
+
+// Who asks along a townsperson another player has, with the menu's pointer on "Add To Party" now; nobody: nothing to refuse.
+std::optional<PlayerNo> RefusedNow() {
+    const TalkPick     &talk = g_talk_pick;
+    const ClsMes *const menu = talk.step == Step::kMenu ? GetEventMessage(kMenuWindow) : nullptr;
+    if (menu == nullptr || menu->select != 0 || SwitchOn(TestSwitch::kSupportRefusedSilent)) {
+        return std::nullopt;
+    }
+    const bool taken = SwitchOn(TestSwitch::kSupportRefusedOld) ? talk.had != 0 : TakenByAnother(talk.npc);
+    return taken ? EventStarterNow() : std::nullopt;
+}
+
+} // namespace
+
+void TalkPress(int button, int *pressed) {
+    TalkPick &talk = g_talk_pick;
+    if (button == EVENT_BUTTON_CANCEL && *pressed != 0) {
+        constexpr int kBoth = PAD_CROSS | PAD_CIRCLE; // (confirm and cancel, whichever the language makes them)
+        if ((GamePad__2.GetPadDown() & kBoth) == kBoth && !SwitchOn(TestSwitch::kSupportRefusedCancel) && !SwitchOn(TestSwitch::kSupportRefusedLoose) &&
+            RefusedNow()) {
+            *pressed = 0;
+        }
+        return;
+    }
+    if (button != EVENT_BUTTON_CONFIRM) {
+        return;
+    }
+    if (talk.step == Step::kYes) {
+        *pressed = 1;
+        talk.step = Step::kWords;
+        return;
+    }
+    const std::optional<PlayerNo> picker = *pressed != 0 ? RefusedNow() : std::nullopt;
+    if (!picker) {
+        return;
+    }
+    *pressed = 0;
+    talk.step = Step::kDown;
+    talk.picker = picker->number();
+}
+
+bool IsWordsWindow(const ClsMes *window) {
+    return window != nullptr && window == GetEventMessage(kWordsWindow);
+}
+
+std::optional<PlayerNo> WordsTo(const ClsMes *window) {
+    return g_talk_pick.step == Step::kShown && IsWordsWindow(window) ? PlayerNo::FromNumber(g_talk_pick.picker) : std::nullopt;
+}
+
+void ResetTalkPick() {
+    g_talk_pick = {};
+}
+
+void TalkScriptStarts() {
+    if (!SwitchOn(TestSwitch::kSupportRefusedLoose)) {
+        ResetTalkPick();
+    }
+}
+
+void TalkPickStart() {
+    state::AddWorldPart("talk pick", TalkPickPart);
+}
+
+} // namespace coop::support
+
+using namespace coop;
+using support::Step;
+
+void CoopSeamTalkMenu(int npc, int kind) {
+    if (kind == support::kChoicesKind) {
+        support::g_talk_pick = {npc, Step::kMenu, 0, support::TakenByAnother(npc) ? 1 : 0};
+    }
+}
+
+void CoopSeamTalkPad(int *down) {
+    if (support::g_talk_pick.step == Step::kDown) {
+        *down = PAD_DOWN | PAD_RIGHT; // (the list's next line, whichever way its window lists them)
+    }
+}
+
+int CoopSeamTalkSound() {
+    return support::g_talk_pick.step == Step::kDown ? 1 : 0;
+}
+
+int CoopSeamTalkCursor(int window, int cursor) {
+    support::TalkPick &talk = support::g_talk_pick;
+    if (window == support::kMenuWindow && cursor < 0 && (talk.step == Step::kDown || talk.step == Step::kYes) && !SwitchOn(TestSwitch::kSupportRefusedLoose)) {
+        talk = {}; // (the menu closes, and its pick with it)
+        return 0;
+    }
+    if (talk.step != Step::kDown) {
+        return 0;
+    }
+    talk.step = Step::kYes;
+    return 1;
+}
+
+int CoopSeamTalkWords(int window, ClsMes *mes) {
+    support::TalkPick &talk = support::g_talk_pick;
+    if (window != support::kWordsWindow || talk.step < Step::kWords) {
+        return 0;
+    }
+    if (talk.step == Step::kShown) { // (the script's next words there: the menu comes back, or the talk ends)
+        talk = {};
+        return 0;
+    }
+    const std::string words = support::Words(talk.npc);
+    CoopSeamMesMaking(mes);
+    mes->MakeMesWin(words.c_str(), support::kWhole, support::kWhole);
+    CoopSeamMesMade(mes);
+    talk.step = Step::kShown;
+    std::string line = words;
+    std::replace(line.begin(), line.end(), '\n', '/');
+    LogLine("players: player %d's pick of townsperson %d is refused, and its window says: %s", talk.picker, talk.npc, line.c_str());
+    return 1;
+}

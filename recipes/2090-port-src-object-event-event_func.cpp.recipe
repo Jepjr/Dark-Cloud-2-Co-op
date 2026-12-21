@@ -1,0 +1,15 @@
+# port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/event_func.cpp
+base port/src/object/event/event_func.cpp
+from 03579a3cf7b788ad315c83b2a0676cef08ac7ffc
+to b370b57925919eca353e335609dc52719462159f
+@@ -3633,0 +3634,1
++    CoopSeamTalkPad(&dc2::script::RunOutput(stack).val.i);
+@@ -9514,0 +9516,1
++    if (CoopSeamTalkWords(id, mes)) return true;
+@@ -9774,0 +9777,1
++    if (CoopSeamTalkCursor(dc2::script::RunInteger(stack), cursor)) return true;
+@@ -10062,0 +10066,1
++    CoopSeamTalkMenu(npc_id, kind);
+@@ -10414,0 +10419,1
++    if (CoopSeamTalkSound()) return true;

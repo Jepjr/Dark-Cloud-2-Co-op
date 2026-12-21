@@ -1,0 +1,17 @@
+# port/src/object/dun/dng_event.cpp from Chronicle's port/src/object/dun/dng_event.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_event.cpp
+base port/src/object/dun/dng_event.cpp
+from b168f9f9a9c9c9f7e047d9f6c5e7115076606462
+to f2f3d3e38ebc79c0e755b807cce4150455a25c77
+@@ -1895,0 +1896,6
++static void FloorPickReveal(DNG_BATTLE_AREA *area) {
+~1956 a0e845983462e8d7|    |
+~1957 2051a17138478767|        |
++    }
++}
++
+@@ -1956,3 +1962,1
+- a0e845983462e8d7
+- 2051a17138478767
+- 2a44168318e224e1
++        CoopSeamFloorPickReveal(FloorPickReveal, area);

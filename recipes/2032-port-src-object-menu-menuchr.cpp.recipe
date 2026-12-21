@@ -1,0 +1,85 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from b8ae383c86593dce9ede9cd9fe5c118eec1f9e37
+to 6953fc1229fb00b31b5232bc7e765b1d1819f9f7
+@@ -1191,0 +1192,5
++static void AbilityCure(int &) {
+~2426 f8e0a130d319f323|    |
+~2427 2941f0b7be162fac|    |
++}
++
+@@ -1214,0 +1220,7
++static void AbilityHeal(int &) {
+~2439 8fde978df849ae85|    |
+~2440 8ec7ca0a8267c596|    |
+~2426 f8e0a130d319f323|    |
+~2427 2941f0b7be162fac|    |
++}
++
+@@ -1237,0 +1250,12
++static void AbilityRevive(int &used) {
+~2455 03db892b5d607ed2|    |
+~2456 cf674ee1d3a815ad|        |
++        used = true;
++    }
++
+~2460 128aa1dc18334b9f|    |
+~2461 573e83dcf5601fb4|        |
++        used = true;
++    }
++}
++
+@@ -1280,0 +1305,12
++static void AbilityPower(int &used) {
+~2351 82b279bae82dee73|    |
+~2480 0f07bc5f8067b7db|    |
+~2481 3fe8bb436e462aad|        |
+~2482 f364bafff173c774|            |
+~2483 c673e0c0442b81e6|            |
++            used = true;
++        }
++    }
+~2355 91d3cdc3c8c901cd|    |
++}
++
+@@ -2340,0 +2377,1
++            CoopSeamAbilityHeroes(npc_no, 1);
+@@ -2355,0 +2393,1
++            CoopSeamAbilityHeroes(npc_no, 0);
+@@ -2426,2 +2464,1
+- f8e0a130d319f323
+- 2941f0b7be162fac
++                        CoopSeamAbilityRun(AbilityCure, &used, npc_no);
+@@ -2439,4 +2476,1
+- 8fde978df849ae85
+- 8ec7ca0a8267c596
+- f8e0a130d319f323
+- 2941f0b7be162fac
++                        CoopSeamAbilityRun(AbilityHeal, &used, npc_no);
+@@ -2455,9 +2489,1
+- 03db892b5d607ed2
+- cf674ee1d3a815ad
+- b8e098b64640deb9
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- 128aa1dc18334b9f
+- 573e83dcf5601fb4
+- b8e098b64640deb9
+- aab81fdfa3632011
++                        CoopSeamAbilityRun(AbilityRevive, &used, npc_no);
+@@ -2479,9 +2505,1
+- a8ed37642648efdc
+- 0f07bc5f8067b7db
+- 3fe8bb436e462aad
+- f364bafff173c774
+- c673e0c0442b81e6
+- c5f66a1281afc9c1
+- 10b28319899d6b86
+- aab81fdfa3632011
+- 3a524edce6fff0fa
++                        CoopSeamAbilityRun(AbilityPower, &used, npc_no);
+@@ -2557,0 +2576,1
++                CoopSeamAbilityUsed(npc_no, SelectedCmdNo, item, gift_item, gift_num);
+@@ -8626,0 +8646,1
++    CoopSeamAbilities(AbilityCure, AbilityHeal, AbilityRevive, AbilityPower);
