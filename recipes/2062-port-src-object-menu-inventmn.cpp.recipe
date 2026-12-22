@@ -1,0 +1,15 @@
+# port/src/object/menu/inventmn.cpp from Chronicle's port/src/object/menu/inventmn.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/inventmn.cpp
+base port/src/object/menu/inventmn.cpp
+from 64867faaa0603d3072e362c33543f7f58a36d438
+to 352aa9cf7599dafd004fa67e892b8c05b12de590
+@@ -1545,0 +1546,1
++                CoopSeamIdea(*neta_id);
+@@ -2844,0 +2846,1
++                            CoopSeamInvent(this->card_cursor, this->create_item_id);
+@@ -3639,0 +3642,1
++                            CoopSeamMakeBegins();
+@@ -3706,0 +3710,1
++                CoopSeamMake(make_item_no, make_num);
+@@ -7051,0 +7056,1
++                    CoopSeamMakeOwned(item_id, &owned);

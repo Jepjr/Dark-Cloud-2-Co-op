@@ -1,0 +1,50 @@
+# port/src/object/menu/inventmn.cpp from Chronicle's port/src/object/menu/inventmn.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/inventmn.cpp
+base port/src/object/menu/inventmn.cpp
+from 9a86307c64489ddf7f8641c1a88a7b7dc15b261a
+to 64867faaa0603d3072e362c33543f7f58a36d438
+@@ -3586,0 +3587,27
++static void InventMarks(int make_item_no) {
+~3613 e63a4e78d2799b63|    |
+~3614 28c6424e0ad4ae78|        |
++    }
++
+~3617 ae857659e407708d|    |
+~3618 d44387545cd4cbc8|        |
++    }
++}
++
++void CoopGameInventMarks(int make_item_no) {
++    InventMarks(make_item_no);
++}
++
++static void InventPut(int make_item_no, int make_num) {
+~3686 484264de9d378d94|    |
++
+~3688 7ffd922d78d79724|    |
+~3689 b0cb43ca76f08d9d|        |
+~3690 0ea31ac2471d8136|        |
++    }
++}
++
++void CoopGameInventPut(int make_item_no, int make_num) {
++    InventPut(make_item_no, make_num);
++}
++
+@@ -3613,7 +3640,1
+- e63a4e78d2799b63
+- 28c6424e0ad4ae78
+- 10b28319899d6b86
+- e3b0c44298fc1c14
+- ae857659e407708d
+- d44387545cd4cbc8
+- 10b28319899d6b86
++                            InventMarks(make_item_no);
+@@ -3686,6 +3707,1
+- 484264de9d378d94
+- e3b0c44298fc1c14
+- 7ffd922d78d79724
+- b0cb43ca76f08d9d
+- 0ea31ac2471d8136
+- 0bf0a088a649c22d
++                InventPut(make_item_no, make_num);
