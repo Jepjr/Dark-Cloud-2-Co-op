@@ -1,0 +1,17 @@
+file port/src/platform/mainloop.cpp
+# CoopSeamStart may change the mode: before MoonFactory's "will enter"
+conflict 2877560fc94c926d 701d915b6384515c
+o 1
+m 1-4
+# MoonFactory keeps the mode it enters, then CoopSeamAreaStart
+conflict 3904e7187cf443bb 545d7d82f216b85b
+m 1-2
+o 1
+# Merges without a word: "did the load queue another mode?" was asked of the current mode, which co-op's CoopSeamStart and
+# CoopSeamModeNext (a join, a return, the title) rewrite; asked of the queue as it stood before the load it holds for both.
+line 2cfcde3a039070db
+m 1:1-47
++NextLoopNo;
+line 92faf76f24c8930b
+m 1:1-42
++NextInitArg;

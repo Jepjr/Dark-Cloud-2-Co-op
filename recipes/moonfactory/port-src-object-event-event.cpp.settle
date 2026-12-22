@@ -1,0 +1,19 @@
+file port/src/object/event/event.cpp
+# RunEvent: upstream watches the script's result, MoonFactory runs the script inside its hook: the watch goes into that call
+conflict 8aede7d7ff511ca4 123758e42246d56f
+o 1-2
+m 2-5
+m 6:1-46
++, scene, generation]() {
+m 4:1-12
+o 3:5-50
+m 4:1-12
+o 4:5-100
+m 4:1-16
+o 5:9-90
+m 4:1-12
++}
+m 7:1-69
+m 8:42-58
++result}}, {}};
+m 9-15

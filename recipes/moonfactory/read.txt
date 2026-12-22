@@ -1,0 +1,25 @@
+# The files MoonFactory's patches and our recipes both change, each by the blob of our side (its last recipe's `to`) when the merged file was
+# last read; `patches`: the patches it was read with. build.ps1 -MoonFactory names each that changed since (debug\build\MoonFactory.psm1).
+# First reading: debug\notes\reviews\moonfactory-port-1221.md, table 2 (tree 41449ad5e; no recipe changed from there to this list).
+patches 33cd1b12
+1d10beaefc606414263e6f1e2db134cc8fad03c6 port/src/main.cpp
+182d46f1afaa35a82dd9aeb508a480876fd1414d port/src/object/character/photo.cpp
+f2f3d3e38ebc79c0e755b807cce4150455a25c77 port/src/object/dun/dng_event.cpp
+06bf5319c57d101ebe4f879789b37f4cda6cb68a port/src/object/dun/dng_object.cpp
+ecc293d7739686578c21f451b2aa20e99c556665 port/src/object/dun/monster.cpp
+05e6fad7c0de1dfe82fbe0fd9bbd3bc143551e72 port/src/object/event/event.cpp
+d2411e0f20524e6c69e871ca47a9628a8d263873 port/src/object/event/event_func.cpp
+9a86307c64489ddf7f8641c1a88a7b7dc15b261a port/src/object/menu/inventmn.cpp
+060667c038b8a7a06d2434439d2f7efc4828792e port/src/object/world/editloop.cpp
+c941898fb948b68b675e0c13279e779292725811 port/src/options/draw.cpp
+9d6f4fde1e8ff63580152a4b7dd45d4d475a4aab port/src/options/rows.cpp
+ebd25bcff4aed6132439fed54407104bb34fbdd4 port/src/options/screen.cpp
+aa9a3aa617bcfb8276a6fb5ab580e01a1f532211 port/src/platform/config.cpp
+de3a216f033c2959afc4e35cc0bfe62a22de1418 port/src/platform/dataread.cpp
+5dca8e7a84e8c069597f57c319b178fdc791b770 port/src/platform/mainloop.cpp
+be8fa78c0cf9525bfb231c973b169f6730c2cc70 port/src/platform/memcard.cpp
+a53e3f2f99f2d17eb867d4243c558e5fcb960190 port/src/present.cpp
+472d13a2ccb9a8ca7460ee1a3bc1b00a593bb3e4 port/src/render/mglib.cpp
+0dbb41420be69d4750fca9d1ca349b273fe88534 port/src/test_hooks.cpp
+fd4d731200ebdb8fdb4ad68a7191f71b84780082 tools/kazarov/src/cpp/gfx/displaylist.cpp
+e39d3cdbcaa6f0df0a34d6cc34ad4b12bc337f3b tools/kazarov/src/cpp/platform/input.cpp

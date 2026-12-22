@@ -1,0 +1,6 @@
+# MoonFactory's port for ChronicleTwo as build.ps1 -MoonFactory takes it (debug\build\MoonFactory.psm1): the commits its patches are
+# made for, and each patch by its SHA-256. Another patch is refused by name; a new one is pinned here with its settlements.
+base 7a7d7f29ae544a04e65634278d244b785d801066
+kazarov fd72338a6aebf5c119947bb3150bba580217fec9
+patch moonfactory-chronicle-two.patch 138e69f5b1f49407e2fa25f4425d66c927f91b8dab4723e56962cdc6e7e31a57
+patch moonfactory-kazarov.patch 3b5a81fce8540ff777a539a6150c86e17b4f0052588a6e38f31dd0de39154a25
