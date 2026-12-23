@@ -1,0 +1,9 @@
+# port/src/object/dun/actionchara.cpp from Chronicle's port/src/object/dun/actionchara.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/actionchara.cpp
+base port/src/object/dun/actionchara.cpp
+from 5d27e168135df07f88111a71ac736811b5508ead
+to 984225b3b28a3a60c56e71f2b3fab75641f2c554
+@@ -3317,0 +3318,1
++    CoopSeamFormScript(this, 1);
+@@ -3329,0 +3331,1
++    CoopSeamFormScript(this, 0);

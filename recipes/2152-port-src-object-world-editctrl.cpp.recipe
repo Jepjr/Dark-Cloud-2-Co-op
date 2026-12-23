@@ -1,0 +1,8 @@
+# port/src/object/world/editctrl.cpp from Chronicle's port/src/object/world/editctrl.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editctrl.cpp
+base port/src/object/world/editctrl.cpp
+from b10d47bd5298b4348035f1ef0959c3171d7988e6
+to 5271e74f5c107c3aa0200fc9420fd3362c0d3a34
+@@ -964,0 +965,2
++    CoopSeamWalkSpeed(&speed_x);
++    CoopSeamWalkSpeed(&speed_z);
