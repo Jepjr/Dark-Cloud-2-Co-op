@@ -1,0 +1,157 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from ff1c40a8fec58f1e37dcd350f4a0d0db2a918f1d
+to 565ac466fbe31080257e643a5187697a382e1113
+@@ -1016,0 +1017,21
++static void DngEventCharaStep(float power, float *wind, int i) {
+=2222 89e2aabe6c527f08
+=2223 606bdf2e6716d915
+=2224 d67df876df9b9699
++
+=1956 c36521c6f16dc387
+=2227 d4ec4b93f7827a84
++
+=2229 efea52f871fd62a6
++
+=2231 3d6b6c841dd73799
+=2232 54adda86bc52111f
++                }
++
++                chara->Step();
+=2236 bf84bab3c746e6d0
++            }
++        }
++    }
++}
++
+@@ -1087,0 +1109,16
++static void DngEventCharaShadow(sceVu0FVECTOR &dir, sceVu0FVECTOR &pos, sceVu0FVECTOR &normal) {
+=1952 f55324ff98cb6d02
+~1765 8d56c6b93274fe28|        |
+=1954 04125a0691647494
++
+=1956 c36521c6f16dc387
+~1769 e5cb6b91f6881a95|                |
+~1090 658d0b58c5ab5aae|                |
+~1091 4857b532e8de724a|                |
+~1772 f01bfe2dbbe0df28|                |
+~1773 7cbf704e00ff08ea|                |
++            }
++        }
++    }
++}
++
+@@ -1098,0 +1136,12
++static void DngEventCharaEffectDraw() {
+=1952 f55324ff98cb6d02
+=1953 1f704a9b848c2a5b
+=1954 04125a0691647494
++
+=1956 c36521c6f16dc387
+=1957 1770d5d84e9338b6
++            }
++        }
++    }
++}
++
+@@ -1382,0 +1432,13
++static void DngEventCharaDraw(mgCTextureManager *tex_man) {
+=1952 f55324ff98cb6d02
+=1953 1f704a9b848c2a5b
+=1954 04125a0691647494
++
+=1956 c36521c6f16dc387
+~1811 ea33507d9c49a5bb|                |
+~1812 6f8dfd02e1865b4b|                |
++            }
++        }
++    }
++}
++
+@@ -1386,0 +1449,13
++static void DngEventCharaLateDraw(mgCTextureManager *tex_man) {
+=1952 f55324ff98cb6d02
+~1911 1357ad486d5f9de9|        |
+=1954 04125a0691647494
++
+=1956 c36521c6f16dc387
+~1811 ea33507d9c49a5bb|                |
+~1812 6f8dfd02e1865b4b|                |
++            }
++        }
++    }
++}
++
+@@ -1764,13 +1839,1
+- 3b3f3a494f3f479f
+- 8d56c6b93274fe28
+- 1ba8bb1f6547f5b9
+- e3b0c44298fc1c14
+- 2349a112441d7fa1
+- e5cb6b91f6881a95
+- 5175ed18696ff542
+- 4ce5d25306943228
+- f01bfe2dbbe0df28
+- 7cbf704e00ff08ea
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamEventCharaShadow(DngEventCharaShadow, dir, pos, normal);
+@@ -1806,10 +1869,1
+- 3b3f3a494f3f479f
+- f6f036b1f17802c1
+- 1ba8bb1f6547f5b9
+- e3b0c44298fc1c14
+- 2349a112441d7fa1
+- ea33507d9c49a5bb
+- 6f8dfd02e1865b4b
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamEventCharaDraw(DngEventCharaDraw, tex_man);
+@@ -1910,10 +1964,1
+- 3b3f3a494f3f479f
+- 1357ad486d5f9de9
+- 1ba8bb1f6547f5b9
+- e3b0c44298fc1c14
+- 2349a112441d7fa1
+- ea33507d9c49a5bb
+- 6f8dfd02e1865b4b
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamEventCharaDraw(DngEventCharaLateDraw, tex_man);
+@@ -1952,9 +1997,1
+- f55324ff98cb6d02
+- 1f704a9b848c2a5b
+- 04125a0691647494
+- e3b0c44298fc1c14
+- c36521c6f16dc387
+- 1770d5d84e9338b6
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- 28d86778615f6af4
++    CoopSeamEventCharaEffectDraw(DngEventCharaEffectDraw);
+@@ -2222,18 +2259,1
+- 89e2aabe6c527f08
+- 606bdf2e6716d915
+- d67df876df9b9699
+- e3b0c44298fc1c14
+- c36521c6f16dc387
+- d4ec4b93f7827a84
+- e3b0c44298fc1c14
+- efea52f871fd62a6
+- e3b0c44298fc1c14
+- 3d6b6c841dd73799
+- 54adda86bc52111f
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 0fd2107c8b345452
+- bf84bab3c746e6d0
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- 28d86778615f6af4
++    CoopSeamEventCharaStep(DngEventCharaStep, power, wind, i);
+@@ -2413,0 +2434,1
++    CoopSeamMimicsComing(&num);

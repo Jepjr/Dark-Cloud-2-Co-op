@@ -1,0 +1,7 @@
+# port/src/luau_runtime.cpp from Chronicle's port/src/luau_runtime.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/luau_runtime.cpp
+base port/src/luau_runtime.cpp
+from 4a98cc36a2691d531eb1302e601136798fafce01
+to 0935bd1404dec0dfabc9c3444b0bc9f069961aa5
+@@ -1803,0 +1804,1
++#include "coop/players/event_program.ipp"

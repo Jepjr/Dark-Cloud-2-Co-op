@@ -1,0 +1,7 @@
+# port/src/platform/model_assets.cpp from Chronicle's port/src/platform/model_assets.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/model_assets.cpp
+base port/src/platform/model_assets.cpp
+from d5eae7dfdafc65897256838415425ab7e0f3c142
+to b250a4dfda4f307276936c29efac7de7432f1a2e
+@@ -4047,0 +4048,1
++#include "coop/state/turn_pictures.ipp"

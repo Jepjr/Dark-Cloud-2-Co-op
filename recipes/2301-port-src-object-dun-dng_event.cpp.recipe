@@ -1,0 +1,21 @@
+# port/src/object/dun/dng_event.cpp from Chronicle's port/src/object/dun/dng_event.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_event.cpp
+base port/src/object/dun/dng_event.cpp
+from f2f3d3e38ebc79c0e755b807cce4150455a25c77
+to 82ff4bf3c9f5aeee28a69ddfbae0c92638b46c22
+@@ -991,0 +992,8
++static void BattleStance(CActionChara *player, float distance) {
+=1015 d01b3034d1ae6985
+=1016 39434ed0e5af6bd3
++    } else {
+=1018 da8d30ef84e92f0d
++    }
++}
++
+@@ -1015,5 +1023,1
+- d01b3034d1ae6985
+- 39434ed0e5af6bd3
+- d625d7ab43bcf189
+- da8d30ef84e92f0d
+- 28d86778615f6af4
++    CoopSeamBattleStance(BattleStance, player, distance);

@@ -1,0 +1,7 @@
+# port/src/object/dun/monster.cpp from Chronicle's port/src/object/dun/monster.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/monster.cpp
+base port/src/object/dun/monster.cpp
+from ecc293d7739686578c21f451b2aa20e99c556665
+to 9d2cd8d3201aaf1f57a96b9653495de16f5c8708
+@@ -2681,0 +2682,1
++        if (CoopSeamMonsterTalks(monster, i)) continue;

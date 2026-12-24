@@ -1,0 +1,27 @@
+# port/src/object/dun/monster.cpp from Chronicle's port/src/object/dun/monster.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/monster.cpp
+base port/src/object/dun/monster.cpp
+from 9d2cd8d3201aaf1f57a96b9653495de16f5c8708
+to 79353bab2e3d95d8c9b7f2bbdff2fba4a0232c92
+@@ -2620,0 +2621,10
++static void MonsterTargetDistance(CActiveMonster *monster, CActionChara *target, float *target_pos, float *own_pos) {
+~2734 0ab972d145549dec|    |
+~2735 d346d5975f6c6780|    |
+~2736 1013e96cc3e3ba45|    |
++
+~2738 e88e8666fb5a6748|    |
+~2739 82aee24bdeae98b2|        |
++    }
++}
++
+@@ -2734,7 +2744,1
+- 0ab972d145549dec
+- d346d5975f6c6780
+- 1013e96cc3e3ba45
+- e3b0c44298fc1c14
+- e88e8666fb5a6748
+- 82aee24bdeae98b2
+- 86afdf70a95436e8
++            CoopSeamMonsterNear(MonsterTargetDistance, monster, target, target_pos, own_pos);
+@@ -2952,0 +2957,1
++    CoopSeamMonstersRanked(MonsterTargetDistance);

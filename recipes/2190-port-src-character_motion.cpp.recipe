@@ -1,0 +1,7 @@
+# port/src/character_motion.cpp from Chronicle's port/src/character_motion.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/character_motion.cpp
+base port/src/character_motion.cpp
+from 4b234d0d57ece70efa82afb3980bd09c8015b8de
+to f83624c913d01b0cee93bae3c7d1560214d08675
+@@ -306,0 +307,1
++#include "coop/state/turn_motions.ipp"

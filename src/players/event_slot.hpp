@@ -1,0 +1,103 @@
+// event_slot.hpp: a player's own event (s10-own-event; debug\notes\own-event.md; the owner, 2026-12-23: a chest, a talk, a shop or a menu of
+// one player's holds nobody else). Internal to players and view. Jep, 2026-12-23.
+// The game has one event: one script, one camera for it, one window, one mode of the floor. An own event has a slot by its player's row: what
+// one running event has of its own. The game's start, loop and end run once a tick in that player's pass with the slot's values in the
+// globals; between them the globals are the place's, whose mode stays the field's, so the floor's own frame runs for everyone. It is
+// shot.hpp's way for a Spheda shot, made for any event of a floor's; no rule of the game is here.
+// Two parts of a slot: its loop values (the mode, the cameras, the pause bits, the status bar), in for every pass of its player, for the
+// player's own step reads them; and the whole (its script's program, sequences, handles, characters), in for the event's tick and for a
+// draw alone.
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <vector>
+
+#include "coop/core/player_types.hpp"
+
+struct SYSTEM_SCRIPT_INFO;
+class mgCCamera;
+class mgCMemory;
+
+namespace coop {
+
+struct PlayerEye;
+
+// Whether events are their players' own here: on a floor with members (not the plain game, nor the twin event-holds-place).
+bool OwnEvents();
+// The events of a floor that are their player's: each a press or a step of one player's, none of which loads a script or a map
+// (own-event.md; the selftest event_numbers reads every floor's scripts). Any other number is the floor's, and is logged.
+bool IsOwnEvent(int event_no);
+
+bool                    HasEvent(PlayerNo player);
+bool                    AnyEvent();
+std::optional<PlayerNo> EventIn(); // whose slot's values the globals hold now
+int                     EventNumber(PlayerNo player); // -1: none runs
+int                     EventThing(PlayerNo player); // the chest or monster it is about (-1: none, or another kind)
+const PlayerEye        &EventEyeBefore(PlayerNo player); // the camera its player had as it began
+// Whose event's script runs now (inside its tick): its sounds are that player's copy's alone.
+std::optional<PlayerNo> EventScriptOf();
+// The camera the player's own event is seen by, on its player's copy (that copy's input's eye); nullptr: none runs, or the floor's camera.
+mgCCamera *EventCameraOf(PlayerNo player);
+// The script gives an item (CoopSeamScriptItemGiven); the chests of own events whose item is not given yet, a bit each (chest_event.hpp).
+void          NoteEventGift();
+std::uint32_t EventChests();
+// Whether it is one of the scene's places for an event's characters; the one there goes, with its textures (event_loads.cpp).
+bool EventCharacter(int slot);
+void DropEventCharacter(int slot);
+
+// Whether the player's event can start now; it is asked again by its player's next press if not.
+bool EventCanStart(PlayerNo player);
+// Whether what the event is about (the chest, the monster, the stone) is another player's already: a press on it asks nothing.
+bool EventThingTaken(PlayerNo player, int event_no);
+// Its player asked it, in that one's pass: the slot is that player's from here, and its next tick runs the game's setup (an event that does not start
+// then is over).
+void BeginEvent(PlayerNo player, int event_no);
+// Its tick, in its player's pass with that one's screen fade in (run: the game's RunMainEvent).
+void TickEvent(PlayerNo player, int (*run)());
+// The menu its script asked for (the bag is full, pick an item) is its player's own: on that player's copy alone (view menu.cpp OpenEventMenu),
+// beside the floor's frame, and its close is an act every copy's step runs (ActKind::kEventMenu). EventMenuNo: which one the event waits for
+// (1 to 99, another for each), 0 none. The script goes on at the answer; item_no: what a use-item menu picked, -1 nothing.
+int  EventMenuNo(PlayerNo player);
+void PutEventMenu(PlayerNo player); // what it asked for, into the game's menu argument, as this copy opens it
+void AnswerEventMenu(PlayerNo player, int menu_no, int item_no);
+// It ends where it stands, and what its script had set goes back: its player left, dropped or fell, or an event of everyone's starts.
+// Never the script run on to its end: own-event.md has what each kind keeps.
+void CallEventOff(PlayerNo player, const char *why);
+void CallEventsOff(const char *why);
+// How many of the player's events were called off on this floor: with each, the fade it left on its player's screen goes too (view CoopSeamDngFadeStep).
+int  EventCuts(PlayerNo player);
+
+// passes.cpp, around each step pass of the player: the loop values in and out.
+void EventPassIn(PlayerNo player);
+void EventPassOut(PlayerNo player);
+// Around the draw of a copy that shows the player: the whole slot in. False: it has none.
+bool EventViewIn(PlayerNo player);
+void EventViewOut();
+// The own events a copy's draw does not show: their cameras move once a frame there too, as where the draw shows them.
+void StepUnseenCameras(std::optional<PlayerNo> seen);
+// One who comes (event_loads.cpp), with no own event here yet: the work with the scene as the player's event has it, its room's stacks and
+// characters in; what the work loads stands in the slot after it. made: such things stand there already. EventRoomAnew, inside the work: the
+// room's memory from the start, as the event's start makes it. EventRoomArenas: the room's memory, then its stacks 5 to 8.
+void                           WithEventRoom(PlayerNo player, bool made, const std::function<void()> &work);
+bool                           EventRoomAnew(PlayerNo player);
+std::vector<const mgCMemory *> EventRoomArenas(PlayerNo player);
+// What a row reads of a running own event, on this copy: its memory, in quadwords from the floor's stack 4, and that one's size.
+struct EventSeen {
+    long long memory = -1;
+    int       size = 0;
+};
+std::optional<EventSeen> EventSeenNow(PlayerNo player); // nullopt: none runs
+EventSeen                PlaceStackNow(); // the place's own stack 5
+// DngStep's status bar, once more for each slot's own.
+void EventBarsStep(const std::function<void()> &once);
+// Once with the scene as it is, and once with each other running slot's characters in it: the floor's step and draw of an event's characters.
+void WithEventCharacters(const std::function<void()> &once);
+
+void ResetEventSlot(PlayerNo player); // the registry's lines (start.cpp)
+void ResetEventRoom(PlayerNo player);
+void ResetEventIn();
+void EventSlotStart();
+
+} // namespace coop

@@ -1,0 +1,7 @@
+# port/src/render/mg_tanime.cpp from Chronicle's port/src/render/mg_tanime.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_tanime.cpp
+base port/src/render/mg_tanime.cpp
+from 6de88e0710772c80225f0a288624822b135dc422
+to 1adc5df8ad8a6da03655f86c52f3f00b5f426a3f
+@@ -1212,0 +1213,1
++#include "coop/state/turn_animations.ipp"

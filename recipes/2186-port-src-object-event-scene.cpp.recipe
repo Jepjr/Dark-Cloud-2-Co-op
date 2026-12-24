@@ -1,0 +1,7 @@
+# port/src/object/event/scene.cpp from Chronicle's port/src/object/event/scene.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/scene.cpp
+base port/src/object/event/scene.cpp
+from dc7e5153b5bbca0a6b501e1012e9ea36c4b1b7e1
+to ef3b21a50b68474b1711bb71e39d532924ac26f6
+@@ -1260,0 +1261,1
++    CoopSeamSceneStack(this, index, &source, &remaining);

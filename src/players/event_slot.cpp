@@ -1,0 +1,977 @@
+// event_slot.cpp: a player's own event (event_slot.hpp). Jep, 2026-12-23.
+// The exchange is of bytes, at one address: what is in a slot is never used there, so a pointer into itself or from one of its values to
+// another (a sequence into its table, a handle to a character's place in the scene) is right again whenever the slot is in, as a body's
+// scene entries are (bodies.cpp SwapHolds).
+#include "coop/players/event_slot.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstring>
+#include <iterator>
+#include <new>
+#include <span>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include "coop/core/log_line.hpp"
+#include "coop/core/switches.hpp"
+#include "coop/players/bodies.hpp"
+#include "coop/players/event_loads.hpp"
+#include "coop/players/event_program.hpp"
+#include "coop/players/event_rooms.hpp"
+#include "coop/players/game_api.hpp"
+#include "coop/players/key_items.hpp"
+#include "coop/players/players.hpp"
+#include "coop/players/player_table.hpp"
+#include "coop/players/shot.hpp"
+#include "coop/players/taker.hpp"
+#include "coop/seam/coop_seam.hpp"
+#include "coop/state/checksum.hpp"
+
+namespace coop {
+namespace {
+
+// CONST. The floor's own events (dng_main.hpp DNG_EVENT_*): landing 1's.
+constexpr int kOwnEvents[] = {DNG_EVENT_TREASURE_BOX, DNG_EVENT_RANDOM_CIRCLE, DNG_EVENT_GEOSTONE, DNG_EVENT_MONSTER_TALK, DNG_EVENT_RANDOM_STONE};
+// The scene's places an event's script loads its characters into; 8 to 11 are Spheda's course (shot.cpp).
+constexpr int kFirstCharacter = 12, kCharacters = DNG_CHARA_SLOT_EVENT + DNG_CHARA_EVENT_NUM - kFirstCharacter;
+constexpr int kEventCamera = 1; // the scene's camera an event is seen by (dng_main.cpp EventScriptSetup)
+constexpr int kLockBit = 2, kShutBits = kLockBit | 4; // a chest's lock and trap, as its script reads its flags (treasure_chest.luau open_nearest)
+constexpr int kStoneTaken = 256; // the floor's flag the geostone's script sets after its message (set_dungeon_floor_info(.., 5, 256))
+constexpr float kMimicNear = 60.0f;
+constexpr int kWeapon = 2; // the body's weapon in the scene, which an event's script may hide
+// An own event loads into a room of its own (EventRoom).
+constexpr int         kGameMemory = 4, kEventStacks = 4; // the scene's stacks 5 to 8 are an event's, on what stack 4 leaves (dng_main.cpp)
+// How many own events run at once on a floor. One until landing 0's numbers say how the event arena and the texture blocks are shared out
+// (own-event.md, "do four fit"); then kMaxPlayers.
+constexpr int         kAtOnce = 1;
+constexpr std::size_t kWholeBytes = 256 * 1024;
+constexpr int         kMostFields = 64;
+
+// What the floor's loop and a player's own step read of an event.
+struct LoopValues {
+    int   mode = 0, active_camera = 0, before_camera = 0, event_run = 0, event_no = 0, running = 0;
+    u32   pause = 0;
+    s8    bar_show = 0, bar_show_old = 0;
+    float bar_rate = 0.0f, bar_speed = 0.0f, projection = 0.0f;
+};
+
+// SHARED, lifetime: floor. By its player's row: the event that runs, its loop values and, while it is not in, the rest of it as the game's
+// globals hold it. Written by the step's passes alone, the same on every copy. Summed: the player part "own event"; sum: carried.
+struct EventSlot {
+    bool       runs = false;
+    int        event_no = -1;
+    bool       starting = false; // asked: its first tick runs the game's setup
+    bool       gave = false; // its script has given an item
+    int        cuts = 0; // how many of the player's events were called off on this floor (view menu.cpp CoopSeamDngFadeStep)
+    int        thing = -1; // the chest it opens, the monster it talks to (-1: another kind)
+    int        talk[3]{}; // what the press on a monster noted for the script (EdEventInfo.monster_talk)
+    float      stone[2][4]{}; // the geostone's place and turn as it began
+    PlayerEye  before; // the camera its player had as it began (_GET_BEFORE_CAMERA_*), the same on every copy
+    int        menu_no = 0; // the menu it asked last, counted on through the floor's events (1 to 99)
+    LoopValues loop;
+    char            directory[64]{}; // the game's current directory for files, its or the place's: whichever is not in (dataread.cpp holds 63)
+    alignas(16) unsigned char whole[kWholeBytes]{};
+};
+EventSlot g_event_slots[kMaxPlayers];
+// SHARED, lifetime: floor. By its player's row: the memory of that one's own event on a floor, its part of what the floor leaves an event, and the
+// four stacks on it that the event's script asks the scene for as 5 to 8. Made as the event starts; the scene has them while the slot is in.
+// sum: none: carried (the arenas' own numbers are compared as a state goes in: state arena_leases.cpp).
+struct EventRoom {
+    mgCMemory memory;
+    mgCMemory stacks[kEventStacks];
+};
+EventRoom g_event_rooms[kMaxPlayers];
+// SHARED, lifetime: process. By the player's row; its event's end drops each. sum: none: the event's own part sums what steps.
+AsideProgram g_aside_programs[kMaxPlayers];
+
+// SHARED, lifetime: tick. What is in the globals now: a slot's loop values (and the place's meanwhile), and whether the whole slot is.
+struct EventSlotIn {
+    std::optional<PlayerNo> loop, whole;
+    LoopValues              world;
+};
+EventSlotIn g_event_in;
+
+struct Field {
+    unsigned char *at = nullptr;
+    std::size_t    bytes = 0;
+    void (*make)(unsigned char *at, std::size_t bytes) = nullptr; // a new one where the place's was (nullptr: it starts as the place's)
+    void (*drop)(unsigned char *at, std::size_t bytes) = nullptr;
+};
+struct Fields {
+    std::array<Field, kMostFields> list{};
+    int                            count = 0;
+};
+
+void AddBytes(Fields &fields, void *at, std::size_t bytes) {
+    fields.list[static_cast<std::size_t>(fields.count++)] = Field{static_cast<unsigned char *>(at), bytes};
+}
+
+// A value of plain bytes starts as the place's, which no event uses now; one that owns something starts new, so nothing is owned twice.
+template <class T> void Add(Fields &fields, T &value) {
+    using One = std::remove_all_extents_t<T>;
+    Field field{reinterpret_cast<unsigned char *>(&value), sizeof(T)};
+    if constexpr (!std::is_trivially_copyable_v<One>) {
+        field.make = [](unsigned char *at, std::size_t bytes) {
+            for (std::size_t i = 0; i < bytes; i += sizeof(One)) {
+                ::new (static_cast<void *>(at + i)) One();
+            }
+        };
+        field.drop = [](unsigned char *at, std::size_t bytes) {
+            for (std::size_t i = 0; i < bytes; i += sizeof(One)) {
+                std::launder(reinterpret_cast<One *>(at + i))->~One();
+            }
+        };
+    }
+    fields.list[static_cast<std::size_t>(fields.count++)] = field;
+}
+
+// A plain value whose place's one is each copy's own (its menus' last words): it starts empty, the same on every copy.
+template <class T> void AddEmpty(Fields &fields, T &value) {
+    Add(fields, value);
+    fields.list[static_cast<std::size_t>(fields.count - 1)].make = [](unsigned char *at, std::size_t bytes) { std::memset(at, 0, bytes); };
+}
+
+// The scene's places of an event's characters: the first of a slot's fields, so the floor's loops over them can have them alone.
+Fields Characters() {
+    Fields fields;
+    for (int i = 0; i < kCharacters; ++i) {
+        Add(fields, DngMainScene->chara[kFirstCharacter + i]);
+    }
+    return fields;
+}
+
+// All that one running event of a floor has in the game's globals, in the one order every copy exchanges it. Not here, for an own event of a
+// floor uses none of it (own-event.md, the scan): the rain, the event map. The local flags and counts are the floor's memory: the place's.
+Fields Whole() {
+    Fields fields = Characters();
+    CScene &scene = *DngMainScene;
+    AddBytes(fields, scene.GetCamera(kEventCamera), sizeof(CCameraControl)); // (each copy's own: LOCAL, in no sum; EventCameraOf: next to them)
+    Add(fields, TreasureBoxMan->near_box); // (the chest the script's commands mean: a press check looks again in every player's pass)
+    Add(fields, RandomCircle.hit); // (the circle the script uses up, the same way)
+    AddBytes(fields, &scene.stack[kGameMemory], sizeof scene.stack[0] * (1 + kEventStacks));
+    Add(fields, scene.stack_no);
+    Add(fields, EdEventInfo);
+    Add(fields, EventObjHandleMother);
+    Add(fields, cmr_seq_tbl);
+    Add(fields, CameraSeq);
+    Add(fields, obj_seq_tbl);
+    Add(fields, ObjectSeq);
+    Add(fields, EventSprite2);
+    Add(fields, esMother);
+    Add(fields, EventMarker);
+    Add(fields, Hit_para);
+    Add(fields, HitEffect);
+    Add(fields, EventScreenEffect);
+    Add(fields, EventScriptArg);
+    Add(fields, SetWorldCoordFlg);
+    Add(fields, PakuAnimEohNo);
+    Add(fields, PakuMotionEohNo);
+    Add(fields, PakuMotionType);
+    Add(fields, PakuMotionType2);
+    Add(fields, PakuAnimName);
+    Add(fields, PakuAnimName2);
+    Add(fields, PakuMotionName);
+    Add(fields, PakuMotionName2);
+    AddEmpty(fields, MenuArg.open_type); // (the menu the script asked for, and what it reads of its answer; the rest of it is the open menu's own)
+    AddEmpty(fields, MenuArg.param);
+    AddEmpty(fields, MenuArg.result);
+    Add(fields, EventScript.end);
+    Add(fields, EventScript.result);
+    Add(fields, EventScript.skip_wait);
+    Add(fields, EventScript.skip_end_count);
+    return fields;
+}
+
+std::size_t Bytes(const Fields &fields) {
+    std::size_t bytes = 0;
+    for (int i = 0; i < fields.count; ++i) {
+        bytes += (fields.list[static_cast<std::size_t>(i)].bytes + 15) & ~std::size_t{15};
+    }
+    return bytes;
+}
+
+EventSlot &SlotOf(PlayerNo player) {
+    return g_event_slots[player.row()];
+}
+
+LoopValues Now() {
+    const CScene          &scene = *DngMainScene;
+    const DNG_BATTLE_AREA &area = *BattleAreaScene;
+    return {DngStatus.mode,     scene.active_camera,     scene.before_camera,  scene.event_run,      scene.event_no,       area.script.running, static_cast<u32>(area.pause_flag),
+            area.statusbar_show, area.statusbar_show_old, area.statusbar_rate, area.statusbar_speed, mgGetProjection()};
+}
+
+void Put(const LoopValues &values) {
+    DngStatus.mode = values.mode;
+    DngMainScene->active_camera = values.active_camera;
+    DngMainScene->before_camera = values.before_camera;
+    DngMainScene->event_run = values.event_run;
+    DngMainScene->event_no = values.event_no;
+    BattleAreaScene->script.running = values.running;
+    BattleAreaScene->pause_flag = values.pause;
+    BattleAreaScene->statusbar_show = values.bar_show;
+    BattleAreaScene->statusbar_show_old = values.bar_show_old;
+    BattleAreaScene->statusbar_rate = values.bar_rate;
+    BattleAreaScene->statusbar_speed = values.bar_speed;
+    mgSetProjection(values.projection);
+}
+
+// The game's globals and the slot's bytes change places.
+void Exchange(PlayerNo player, const Fields &fields) {
+    unsigned char *aside = SlotOf(player).whole;
+    for (int i = 0; i < fields.count; ++i) {
+        const Field &field = fields.list[static_cast<std::size_t>(i)];
+        std::swap_ranges(field.at, field.at + field.bytes, aside);
+        aside += (field.bytes + 15) & ~std::size_t{15};
+    }
+}
+
+// The game's current directory changes places with the slot's: a circle's script sets one, and waits some ticks before it reads there.
+void ExchangeDirectory(PlayerNo player) {
+    const std::string now = GetCurrentDir();
+    EventSlot        &slot = SlotOf(player);
+    SetCurrentDir(slot.directory);
+    std::ranges::fill(slot.directory, 0);
+    now.copy(slot.directory, sizeof slot.directory - 1);
+}
+
+void WholeIn(PlayerNo player) {
+    Exchange(player, Whole());
+    ExchangeDirectory(player);
+    ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
+    g_event_in.whole = player;
+}
+
+void WholeOut() {
+    if (g_event_in.whole) {
+        const PlayerNo player = *std::exchange(g_event_in.whole, std::nullopt);
+        ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
+        Exchange(player, Whole());
+        ExchangeDirectory(player);
+    }
+}
+
+// The room's memory anew: its row's part of what the floor's stacks leave (event_rooms.hpp), where the game gives one event all of it (scene.cpp
+// AssignStack; the place's own stack begins behind the rooms: CoopSeamSceneStack).
+bool MakeRoom(PlayerNo player) {
+    CScene    &scene = *DngMainScene;
+    mgCMemory *from = scene.stack[kGameMemory];
+    if (from != nullptr && from->stack_size <= 0) {
+        scene.AssignStack(kGameMemory);
+    }
+    if (from == nullptr || from->stack_size <= 0) {
+        return false;
+    }
+    from->Align64();
+    from->stSetLocked(true); // (as AssignStack leaves it)
+    const int row = static_cast<int>(player.row());
+    const int rest = from->stGetRest(), size = rooms::RoomSize(rest);
+    if (size <= 0 || !g_event_rooms[row].memory.stShareBuffer(*from, std::span(from->stGetTop() + rooms::RoomAt(rest, row), static_cast<std::size_t>(size)))) {
+        return false;
+    }
+    g_event_rooms[row].memory.stReset();
+    return true;
+}
+
+// The room in the scene: what the event's script names as stacks 5 to 8.
+void PutRoom(PlayerNo player) {
+    CScene    &scene = *DngMainScene;
+    EventRoom &room = g_event_rooms[player.row()];
+    scene.stack[kGameMemory] = &room.memory;
+    for (int i = 0; i < kEventStacks; ++i) {
+        scene.stack[kGameMemory + 1 + i] = &room.stacks[i];
+    }
+}
+
+// A new slot in the globals, the place's values aside in it.
+void MakeWhole(PlayerNo player) {
+    const Fields   fields = Whole();
+    unsigned char *aside = SlotOf(player).whole;
+    for (int i = 0; i < fields.count; ++i) {
+        const Field &field = fields.list[static_cast<std::size_t>(i)];
+        std::memcpy(aside, field.at, field.bytes);
+        if (field.make != nullptr) {
+            field.make(field.at, field.bytes);
+        }
+        aside += (field.bytes + 15) & ~std::size_t{15};
+    }
+    std::ranges::fill(SlotOf(player).directory, 0);
+    GetCurrentDir().copy(SlotOf(player).directory, sizeof SlotOf(player).directory - 1);
+    PutRoom(player);
+    DropEventProgram(g_aside_programs[player.row()]);
+    ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
+    g_event_in.whole = player;
+}
+
+// The slot that is in is over: what it owns goes, and the place's values are back.
+void DropWhole(PlayerNo player) {
+    if (g_event_in.whole != player) {
+        return;
+    }
+    const Fields         fields = Whole();
+    const unsigned char *aside = SlotOf(player).whole;
+    ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
+    DropEventProgram(g_aside_programs[player.row()]);
+    for (int i = 0; i < fields.count; ++i) {
+        const Field &field = fields.list[static_cast<std::size_t>(i)];
+        if (field.drop != nullptr) {
+            field.drop(field.at, field.bytes);
+        }
+        std::memcpy(field.at, aside, field.bytes);
+        aside += (field.bytes + 15) & ~std::size_t{15};
+    }
+    std::memset(SlotOf(player).whole, 0, kWholeBytes); // (an old name of a loaded thing in it would count as in use for one who comes: reached.hpp)
+    SetCurrentDir(SlotOf(player).directory);
+    std::ranges::fill(SlotOf(player).directory, 0);
+    g_event_in.whole.reset();
+}
+
+// What the event is about: the chest, the circle, the monster (by their numbers on the floor).
+int ThingOf(int event_no) {
+    if (event_no == DNG_EVENT_TREASURE_BOX) {
+        return TreasureBoxMan->near_box;
+    }
+    if (event_no == DNG_EVENT_RANDOM_CIRCLE) {
+        return RandomCircle.hit;
+    }
+    return event_no == DNG_EVENT_MONSTER_TALK ? static_cast<int>(EdEventInfo.monster_talk[0]) - DNG_CHARA_SLOT_MONSTER : -1;
+}
+
+// Whether the slot holds a running event: from the end of its first tick on. Before it nothing of the whole is made.
+bool Stands(PlayerNo player) {
+    return SlotOf(player).runs && !SlotOf(player).starting;
+}
+
+int Running() {
+    return static_cast<int>(std::ranges::count_if(g_event_slots, [](const EventSlot &slot) { return slot.runs; }));
+}
+
+// The characters the event loaded go, with their textures; its windows shut.
+void LetThingsGo() {
+    for (int slot = kFirstCharacter; slot < kFirstCharacter + kCharacters; ++slot) {
+        DropEventCharacter(slot);
+    }
+    for (int window = 0; window < 2; ++window) {
+        if (ClsMes *mes = GetEventMessage(window); mes != nullptr) {
+            mes->mes_no = -1;
+            mes->text_ptr = nullptr;
+            mes->open = 0;
+        }
+    }
+}
+
+// The slot is over, in its player's pass or not: the loop values the globals hold are the place's from here.
+void Over(PlayerNo player) {
+    EventSlot &slot = SlotOf(player);
+    DropWhole(player);
+    if (g_event_in.loop == player) {
+        Put(g_event_in.world);
+        g_event_in.loop.reset();
+    }
+    slot.runs = slot.starting = slot.gave = false;
+    slot.event_no = slot.thing = -1;
+    slot.loop = LoopValues{};
+    ResetEventLoads(player);
+}
+
+// The monster a mimic turns into stands (its script places it 51 frames after the chest is gone).
+bool MimicStands(CTreasureBox &box) {
+    float at[4]{}, stands[4]{};
+    box.GetPosition(at);
+    for (int i = 0; i < MONSTER_ACTIVE_MAX; ++i) {
+        CActiveMonster *const monster = ActiveMonster->GetActiveMonster(i);
+        if (monster == nullptr || monster->state == ACTIVE_MONSTER_NONE || monster->monster_id != box.item[0]) {
+            continue;
+        }
+        monster->GetPosition(stands);
+        if (mgDistVector(at, stands) < kMimicNear) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Nobody hits who stands in an event: the game stops the world for it, here it is its own shelter, as downs.cpp. In its player's pass.
+void Shelter() {
+    if (CActionChara *const body = MainChara__2; body != nullptr) {
+        body->muteki_time = 2;
+        body->damage_req = ACTION_DAMAGE_REQ_NONE;
+    }
+}
+
+// The chest's lock is paid for (its key, or the force): the script clears it in its own copy of the flags alone, so a cut would ask it twice.
+void LockPaid(const EventSlot &slot) {
+    if (slot.event_no == DNG_EVENT_TREASURE_BOX && slot.thing >= 0) {
+        TreasureBoxMan->box[slot.thing].flags &= ~kLockBit;
+    }
+}
+
+enum class Spent { kNotAsked, kSpent, kNone };
+
+// The item an event asked for by a use-item menu is used up here, on every copy in one step, in its player's pass, by the game's own delete (menusys.cpp
+// CItemSelect::CheckUse and MenuItemSelectInit, whose menu here writes a view of the bag alone). A chest's key is the world's one
+// (key_items.hpp): what was spent before in this step counts, so two who pick the last one spend it once. kNone: there is none any more.
+Spent SpendAsked(int item_no) {
+    const auto asked = std::span(MenuArg.param).subspan(1);
+    const auto end = std::ranges::find_if(asked, [](int no) { return no <= 0; });
+    if (item_no <= 0 || MenuArg.param[0] != 1 || std::find(asked.begin(), end, item_no) == end) {
+        return Spent::kNotAsked;
+    }
+    keys::Count();
+    CUserDataManager *const user = GetUserDataMan();
+    if (user == nullptr || (keys::OneForAll(item_no) && keys::CountOf(item_no) <= 0)) {
+        return Spent::kNone;
+    }
+    const auto place = std::ranges::find_if(user->used_data, [item_no](CGameDataUsed &item) { // (as the picker lists them: CItemSelect::SetPtrList)
+        return item.item_no == item_no && item.GetSpectolNo() <= 0 && item.used_type != USED_ITEM_TYPE_BOILED;
+    });
+    if (place == std::end(user->used_data)) {
+        return Spent::kNone;
+    }
+    place->DeleteNum(1);
+    keys::Count();
+    return Spent::kSpent;
+}
+
+// What the script had set in the world before its gift goes back, by kind (own-event.md, the table of a cut).
+void PutThingBack(const EventSlot &slot) {
+    if (slot.event_no == DNG_EVENT_TREASURE_BOX && slot.thing >= 0 && !slot.gave) {
+        CTreasureBox &box = TreasureBoxMan->box[slot.thing];
+        const bool    mimic = (box.flags & TREASURE_BOX_FLAG_MIMIC) != 0;
+        if (box.state == TREASURE_BOX_STATE_UNOPENED || (mimic ? MimicStands(box) : box.state == TREASURE_BOX_STATE_NONE)) {
+            return; // (not opened yet; or the monster is out; or a trap took the chest)
+        }
+        box.state = TREASURE_BOX_STATE_UNOPENED;
+        box.lid_open = 0.0f;
+        box.flags &= ~kShutBits; // (it stood open: its lock and its trap were paid)
+    }
+    if (slot.event_no == DNG_EVENT_GEOSTONE && GeoStone.flag != 0) {
+        if (GeoStone.CObjectFrame::frame != nullptr) {
+            GeoStone.CObjectFrame::frame->DeleteReference();
+        }
+        GeoStone.SetPosition(const_cast<float *>(slot.stone[0]));
+        GeoStone.SetRotation(const_cast<float *>(slot.stone[1]));
+        GeoStone.anime = 1;
+        if (NowFloorInfoPtr != nullptr && (NowFloorInfoPtr->flag & kStoneTaken) != 0) {
+            GeoStone.SetFlag(0); // (its message is over: taken)
+        }
+    }
+}
+
+void EventPart(PlayerNo player, state::Fields &fields) {
+    const EventSlot &slot = SlotOf(player);
+    const int        runs = slot.runs ? 1 : 0;
+    fields.Field("runs", &runs, sizeof runs);
+    fields.Field("event", &slot.event_no, sizeof slot.event_no);
+    fields.Field("thing", &slot.thing, sizeof slot.thing);
+    const int gave = (slot.gave ? 1 : 0) | (slot.starting ? 2 : 0);
+    fields.Field("gave", &gave, sizeof gave);
+    fields.Field("cuts", &slot.cuts, sizeof slot.cuts);
+    fields.Field("menu", &slot.menu_no, sizeof slot.menu_no);
+    fields.Field("mode", &slot.loop.mode, sizeof slot.loop.mode);
+    fields.Field("pause", &slot.loop.pause, sizeof slot.loop.pause);
+}
+
+// The event's first tick: the game's setup, its script to its first wait.
+void Start(PlayerNo player) {
+    EventSlot          &slot = SlotOf(player);
+    SYSTEM_SCRIPT_INFO &script = BattleAreaScene->script;
+    const auto          asked = script.event_no; // (the floor's own ask, if one stands)
+    slot.starting = false;
+    if (!MakeRoom(player)) {
+        LogLine("players: player %d's own event %d does not start: no memory for it", player.number(), slot.event_no);
+        Over(player);
+        return;
+    }
+    MakeWhole(player);
+    TreasureBoxMan->near_box = slot.event_no == DNG_EVENT_TREASURE_BOX ? slot.thing : -1;
+    RandomCircle.hit = slot.event_no == DNG_EVENT_RANDOM_CIRCLE ? slot.thing : -1;
+    std::ranges::copy(slot.talk, EdEventInfo.monster_talk);
+    DngStatus.mode = DNG_STATUS_FIELD;
+    script.event_no = static_cast<s16>(slot.event_no);
+    EventScriptSetup(&script); // (named, never handed: a comer's copy may run this tick with no ask of its own before it)
+    script.event_no = asked;
+    if (DngStatus.mode == DNG_STATUS_FIELD) {
+        LogLine("players: player %d's own event %d did not start", player.number(), slot.event_no);
+        LetThingsGo();
+        Over(player);
+        return;
+    }
+    WholeOut();
+}
+
+} // namespace
+
+bool OwnEvents() {
+    return OwnShots() && !SwitchOn(TestSwitch::kEventHoldsPlace);
+}
+
+bool IsOwnEvent(int event_no) {
+    return std::ranges::find(kOwnEvents, event_no) != std::end(kOwnEvents);
+}
+
+bool HasEvent(PlayerNo player) {
+    return SlotOf(player).runs;
+}
+
+bool AnyEvent() {
+    return Running() > 0;
+}
+
+std::optional<PlayerNo> EventIn() {
+    return g_event_in.loop;
+}
+
+int EventNumber(PlayerNo player) {
+    return HasEvent(player) ? SlotOf(player).event_no : -1;
+}
+
+int EventThing(PlayerNo player) {
+    return HasEvent(player) ? SlotOf(player).thing : -1;
+}
+
+const PlayerEye &EventEyeBefore(PlayerNo player) {
+    return SlotOf(player).before;
+}
+
+std::optional<PlayerNo> EventScriptOf() {
+    return g_event_in.whole;
+}
+
+mgCCamera *EventCameraOf(PlayerNo player) {
+    if (!Stands(player) || SlotOf(player).loop.active_camera != kEventCamera) {
+        return nullptr;
+    }
+    return g_event_in.whole == player ? DngMainScene->GetCamera(kEventCamera)
+                                      : std::launder(reinterpret_cast<CCameraControl *>(SlotOf(player).whole + Bytes(Characters())));
+}
+
+void NoteEventGift() {
+    if (g_event_in.whole) {
+        SlotOf(*g_event_in.whole).gave = true;
+    }
+}
+
+std::uint32_t EventChests() {
+    std::uint32_t chests = 0;
+    for (const EventSlot &slot : g_event_slots) {
+        chests |= slot.runs && !slot.gave && slot.event_no == DNG_EVENT_TREASURE_BOX && slot.thing >= 0 ? 1u << slot.thing : 0u;
+    }
+    return chests;
+}
+
+bool EventCharacter(int slot) {
+    return slot >= kFirstCharacter && slot < kFirstCharacter + kCharacters;
+}
+
+void DropEventCharacter(int slot) {
+    CScene *const scene = DngMainScene;
+    if (scene->GetCharacter(slot) == nullptr) {
+        return;
+    }
+    const int block = scene->GetCharaTexb(slot);
+    if (block >= scene->villager_texb && block < scene->villager_texb + scene->villager_texb_num) { // (a copy of a monster is drawn with the monster's own)
+        mgTexManager.DeleteBlock(block);
+    }
+    scene->DeleteChara(slot);
+}
+
+bool EventCanStart(PlayerNo player) {
+    return !HasEvent(player) && !ShooterNow() && Running() < kAtOnce;
+}
+
+bool EventThingTaken(PlayerNo player, int event_no) {
+    const int thing = ThingOf(event_no);
+    for (PlayerNo has : AllPlayers()) {
+        if (has != player && HasEvent(has) && SlotOf(has).event_no == event_no && SlotOf(has).thing == thing) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void BeginEvent(PlayerNo player, int event_no) {
+    if (const std::size_t bytes = Bytes(Whole()); bytes > kWholeBytes) {
+        LogLine("players: event %d of player %d does not start: a slot is %d bytes, %d too few", event_no, player.number(), static_cast<int>(bytes),
+                static_cast<int>(bytes - kWholeBytes));
+        return;
+    }
+    EventSlot &slot = SlotOf(player);
+    ResetEventLoads(player);
+    slot.runs = slot.starting = true;
+    slot.gave = false;
+    slot.event_no = event_no;
+    slot.thing = ThingOf(event_no);
+    std::ranges::copy(EdEventInfo.monster_talk, slot.talk);
+    GeoStone.GetPosition(slot.stone[0]);
+    GeoStone.GetRotation(slot.stone[1]);
+    slot.before = TickRow(player).pad.eye;
+    slot.loop = Now();
+    slot.loop.mode = DNG_STATUS_EVENT;
+    Shelter();
+    LogLine("players: event %d is player %d's own (%d): the floor goes on", event_no, player.number(), slot.thing);
+}
+
+void EventPassIn(PlayerNo player) {
+    if (!HasEvent(player) || g_event_in.loop || DngMainScene == nullptr) { // (a returning copy's pass may come before its floor stands)
+        return;
+    }
+    g_event_in.world = Now();
+    g_event_in.loop = player;
+    Put(SlotOf(player).loop);
+}
+
+void EventPassOut(PlayerNo player) {
+    if (g_event_in.loop != player || !HasEvent(player)) {
+        return;
+    }
+    WholeOut();
+    SlotOf(player).loop = Now();
+    Put(g_event_in.world);
+    g_event_in.loop.reset();
+}
+
+void TickEvent(PlayerNo player, int (*run)()) {
+    if (!HasEvent(player) || g_event_in.loop != player) {
+        return;
+    }
+    Shelter();
+    const EventSlot &slot = SlotOf(player);
+    if (const CActiveMonster *monster = slot.event_no == DNG_EVENT_MONSTER_TALK ? ActiveMonster->GetActiveMonster(slot.thing) : nullptr;
+        slot.event_no == DNG_EVENT_MONSTER_TALK && (monster == nullptr || monster->state == ACTIVE_MONSTER_NONE || monster->life <= 0)) {
+        CallEventOff(player, "the monster they talk to is gone");
+        return;
+    }
+    if (CBattleCharaInfo *const info = GetBattleCharaInfo(); info != nullptr && info->GetNowHp_i() <= 0) {
+        CallEventOff(player, "they have fallen");
+        return;
+    }
+    if (slot.starting) {
+        Start(player);
+        return;
+    }
+    if (slot.loop.mode != DNG_STATUS_EVENT) {
+        return; // (its menu is open: the event waits for the menu's answer)
+    }
+    WholeIn(player);
+    run();
+    if (SwitchOn(TestSwitch::kTakerTwice) && DngStatus.mode == DNG_STATUS_EVENT) {
+        run();
+    }
+    if (DngStatus.mode == DNG_STATUS_EVENT_MENU) {
+        SlotOf(player).menu_no = SlotOf(player).menu_no % 99 + 1;
+        LogLine("players: player %d's own event %d waits for their menu (kind %d)", player.number(), SlotOf(player).event_no, static_cast<int>(MenuArg.open_type));
+    }
+    if (DngStatus.mode == DNG_STATUS_FIELD) {
+        LogLine("players: player %d's own event %d is over", player.number(), SlotOf(player).event_no);
+        Over(player);
+        return;
+    }
+    WholeOut();
+}
+
+int EventMenuNo(PlayerNo player) {
+    const EventSlot &slot = SlotOf(player);
+    return slot.runs && (g_event_in.loop == player ? static_cast<int>(DngStatus.mode) : slot.loop.mode) == DNG_STATUS_EVENT_MENU ? slot.menu_no : 0;
+}
+
+void PutEventMenu(PlayerNo player) {
+    if (EventMenuNo(player) == 0 || g_event_in.whole) {
+        return;
+    }
+    WholeIn(player);
+    const auto kind = MenuArg.open_type;
+    const auto asked = std::to_array(MenuArg.param);
+    WholeOut();
+    MenuArg.open_type = kind;
+    std::ranges::copy(asked, MenuArg.param);
+}
+
+void AnswerEventMenu(PlayerNo player, int menu_no, int item_no) {
+    if (EventMenuNo(player) != menu_no || menu_no == 0) {
+        LogLine("players: player %d's menu %d is answered, its event waits for none such: nothing", player.number(), menu_no);
+        return;
+    }
+    (g_event_in.loop == player ? DngStatus.mode : SlotOf(player).loop.mode) = DNG_STATUS_EVENT;
+    const bool out = g_event_in.whole != player;
+    if (out) {
+        WholeIn(player); // (what the script asked for is in its slot, the same on every copy)
+    }
+    const bool use = MenuArg.open_type == MENU_OPEN_USE_ITEM || MenuArg.open_type == MENU_OPEN_USE_ITEM_B;
+    if (const Spent spent = use ? SpendAsked(item_no) : Spent::kNotAsked; spent == Spent::kSpent) {
+        LockPaid(SlotOf(player));
+    } else if (spent == Spent::kNone) {
+        LogLine("players: player %d's item %d is not there any more: nothing picked", player.number(), item_no);
+        item_no = -1;
+    }
+    std::ranges::fill(MenuArg.result, 0);
+    MenuArg.result[0] = item_no; // (as the menu's close leaves it: the script may read it, _GET_MENU_PARAM)
+    if (use) {
+        AnswerEventItem(item_no);
+    }
+    if (out) {
+        WholeOut();
+    }
+    LogLine("players: player %d's own event goes on: its menu is closed (item %d)", player.number(), item_no);
+}
+
+void CallEventOff(PlayerNo player, const char *why) {
+    if (!HasEvent(player) || DngMainScene == nullptr) {
+        return;
+    }
+    const bool pass = PassingPlayer() != player && BeginOwnPass(player);
+    LogLine("players: player %d's own event %d is called off: %s", player.number(), SlotOf(player).event_no, why);
+    ++SlotOf(player).cuts;
+    if (SlotOf(player).starting) { // (nothing of it has run)
+        Over(player);
+        if (pass) {
+            EndOwnPass();
+        }
+        return;
+    }
+    if (g_event_in.whole != player) {
+        WholeIn(player);
+    }
+    PutThingBack(SlotOf(player));
+    EventScript.end = 1;
+    EdEventInfo.request = EVENT_REQUEST_NONE;
+    EdEventInfo.command_mode = EVENT_COMMAND_RUN;
+    EdEventFinish();
+    EdEventEnd();
+    LetThingsGo();
+    if (CCharacter2 *body = DngMainScene->GetCharacter(DngMainScene->player_chara); body != nullptr) {
+        body->DeleteExtMotion();
+        body->Show(1);
+        DngMainScene->SetActive(SCENE_DATA_CHARA, DngMainScene->player_chara); // (the found item's scene has another stand in for it)
+    }
+    if (CCharacter2 *weapon = DngMainScene->GetCharacter(kWeapon); weapon != nullptr) {
+        weapon->Show(1);
+    }
+    Over(player);
+    if (pass) {
+        EndOwnPass();
+    }
+}
+
+void CallEventsOff(const char *why) {
+    for (PlayerNo player : AllPlayers()) {
+        CallEventOff(player, why);
+    }
+}
+
+int EventCuts(PlayerNo player) {
+    return SlotOf(player).cuts;
+}
+
+bool EventViewIn(PlayerNo player) {
+    if (!Stands(player) || g_event_in.loop) { // (asked this tick: the frame is the floor's still)
+        return false;
+    }
+    EventPassIn(player);
+    WholeIn(player);
+    return true;
+}
+
+void EventViewOut() {
+    if (g_event_in.loop) { // (a draw writes nothing of the step's: the loop values stay as the last pass left them)
+        WholeOut();
+        Put(g_event_in.world);
+        g_event_in.loop.reset();
+    }
+}
+
+void WithEventRoom(PlayerNo player, bool made, const std::function<void()> &work) {
+    if (CurrentPlace() != Place::kDungeon || HasEvent(player) || g_event_in.loop || g_event_in.whole) {
+        return;
+    }
+    CScene      &scene = *DngMainScene;
+    const Fields characters = Characters();
+    const auto   stacks = std::to_array(scene.stack);
+    const int    stack_no = scene.stack_no;
+    Exchange(player, characters);
+    for (int i = 0; !made && i < characters.count; ++i) {
+        const Field &field = characters.list[static_cast<std::size_t>(i)];
+        if (field.make != nullptr) {
+            field.make(field.at, field.bytes);
+        }
+    }
+    PutRoom(player);
+    work();
+    std::ranges::copy(stacks, scene.stack);
+    scene.stack_no = stack_no;
+    Exchange(player, characters);
+}
+
+bool EventRoomAnew(PlayerNo player) {
+    CScene          &scene = *DngMainScene; // (the room is in: its memory is made from the floor's own stack, which the scene has no name for now)
+    mgCMemory *const in = std::exchange(scene.stack[kGameMemory], &BuffStageSubChara);
+    const bool made = MakeRoom(player);
+    scene.stack[kGameMemory] = in;
+    return made;
+}
+
+std::vector<const mgCMemory *> EventRoomArenas(PlayerNo player) {
+    const EventRoom               &room = g_event_rooms[player.row()];
+    std::vector<const mgCMemory *> arenas{&room.memory};
+    for (const mgCMemory &stack : room.stacks) {
+        arenas.push_back(&stack);
+    }
+    return arenas;
+}
+
+void StepUnseenCameras(std::optional<PlayerNo> seen) {
+    for (PlayerNo player : AllPlayers()) {
+        if (player != seen && EventViewIn(player)) {
+            if (mgCCamera *camera = DngMainScene->GetCamera(DngMainScene->active_camera); camera != nullptr) {
+                camera->Step(1);
+            }
+            EventViewOut();
+        }
+    }
+}
+
+void EventBarsStep(const std::function<void()> &once) {
+    for (PlayerNo player : AllPlayers()) {
+        if (HasEvent(player) && !g_event_in.loop) {
+            EventPassIn(player);
+            once();
+            EventPassOut(player);
+        }
+    }
+}
+
+void WithEventCharacters(const std::function<void()> &once) {
+    once(); // (the place's, or those of the slot this copy's draw has in)
+    if (!AnyEvent()) {
+        return;
+    }
+    const Fields characters = Characters();
+    for (PlayerNo player : AllPlayers()) {
+        if (Stands(player) && g_event_in.whole != player) {
+            Exchange(player, characters);
+            once();
+            Exchange(player, characters);
+        }
+    }
+}
+
+namespace {
+long long QuadwordsFrom(const mgCMemory &floor, const mgCMemory &memory) {
+    return memory.stack == nullptr || floor.stack == nullptr ? -1 : static_cast<long long>(memory.stack - floor.stack);
+}
+} // namespace
+
+std::optional<EventSeen> EventSeenNow(PlayerNo player) {
+    if (!Stands(player)) {
+        return std::nullopt;
+    }
+    const mgCMemory &memory = g_event_rooms[player.row()].memory;
+    return EventSeen{.memory = QuadwordsFrom(BuffStageSubChara, memory), .size = memory.stack_size};
+}
+
+EventSeen PlaceStackNow() {
+    const mgCMemory *const memory = DngMainScene != nullptr && !g_event_in.whole ? DngMainScene->GetStack(kGameMemory + 1) : nullptr;
+    return memory != nullptr && memory->stack_size > 0 ? EventSeen{.memory = QuadwordsFrom(BuffStageSubChara, *memory), .size = memory->stack_size} : EventSeen{};
+}
+
+void ResetEventSlot(PlayerNo player) {
+    DropEventProgram(g_aside_programs[player.row()]);
+    EventSlot &slot = SlotOf(player);
+    slot.runs = slot.starting = slot.gave = false;
+    slot.event_no = slot.thing = -1;
+    slot.menu_no = slot.cuts = 0;
+    slot.loop = LoopValues{};
+    std::ranges::fill(slot.directory, 0);
+    std::memset(slot.whole, 0, kWholeBytes);
+}
+
+void ResetEventRoom(PlayerNo player) {
+    EventRoom &room = g_event_rooms[player.row()];
+    for (mgCMemory &stack : room.stacks) {
+        stack.stSetBuffer(nullptr, 0); // (as ClearStack leaves the stacks after its own)
+    }
+    room.memory.stSetBuffer(nullptr, 0);
+}
+
+void ResetEventIn() {
+    g_event_in = EventSlotIn{};
+}
+
+void EventSlotStart() {
+    state::AddPlayerPart("own event", EventPart);
+}
+
+} // namespace coop
+
+void CoopSeamEventCharaStep(void (*step)(float, float *, int), float power, float *wind, int first) {
+    coop::WithEventCharacters([&] { step(power, wind, first); });
+}
+
+void CoopSeamEventCharaShadow(void (*draw)(float (&)[4], float (&)[4], float (&)[4]), float (&dir)[4], float (&pos)[4], float (&normal)[4]) {
+    coop::WithEventCharacters([&] { draw(dir, pos, normal); });
+}
+
+void CoopSeamEventCharaDraw(void (*draw)(mgCTextureManager *), mgCTextureManager *tex_man) {
+    coop::WithEventCharacters([&] { draw(tex_man); });
+}
+
+void CoopSeamEventCharaEffectDraw(void (*draw)()) {
+    coop::WithEventCharacters([&] { draw(); });
+}
+
+// CScene::AssignStack (scene.cpp), before it hands a stack what the one before it leaves: the floor's own stack 5 begins behind the rooms of the
+// players' own events. The game takes it for a floor's fishing and the item page, which here run beside an event, and for an event of everyone's.
+void CoopSeamSceneStack(const CScene *scene, int index, unsigned __int128 **source, int *remaining) {
+    if (index != coop::kGameMemory + 1 || scene != DngMainScene || scene->stack[coop::kGameMemory] != &BuffStageSubChara || PortLoopNo != LOOP_DUNGEON ||
+        !coop::SessionOpen() || coop::SwitchOn(coop::TestSwitch::kEventStackPlace) || *source == nullptr || *remaining <= 0) {
+        return;
+    }
+    const int ahead = coop::rooms::PlaceAt(*remaining);
+    *source += ahead;
+    *remaining -= ahead;
+}
+
+// ThinkHost (monster.cpp), a monster's turn, first: the one a player talks to stands and is only animated, as the game has it while its event
+// holds the floor (DNG_PAUSE_ENEMY_STEP); the others go on.
+int CoopSeamMonsterTalks(CActiveMonster *monster, int number) {
+    for (coop::PlayerNo player : coop::AllPlayers()) {
+        if (coop::EventNumber(player) == DNG_EVENT_MONSTER_TALK && coop::EventThing(player) == number) {
+            monster->Step();
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// _GET_BEFORE_CAMERA_* (event_func.cpp), after the game's own read: the camera before the event's, as CoopSeamScriptCameraRead for the active
+// one. In an own event: the one its player had as it began, the same on every copy.
+void CoopSeamScriptCameraBefore(float *vector, int ref) {
+    if (const std::optional<coop::PlayerNo> player = coop::EventScriptOf()) {
+        const coop::PlayerEye &eye = coop::EventEyeBefore(*player);
+        std::memcpy(vector, ref != 0 ? eye.ref : eye.pos, sizeof eye.pos);
+    }
+}
+
+// IsEventRun (dng_main.cpp), the floor cleared: the monsters are counted, and the chests that hide one. A mimic whose chest is open and whose
+// monster is not placed yet (51 frames, dungeon.luau spawn_monster_from_chest) is neither; the game never looks then, for that event holds
+// the floor. Here the floor goes on, so it is one enemy till its event is over.
+void CoopSeamMimicsComing(int *num) {
+    for (coop::PlayerNo player : coop::AllPlayers()) {
+        if (const int chest = coop::EventNumber(player) == DNG_EVENT_TREASURE_BOX ? coop::EventThing(player) : -1; chest >= 0) {
+            const CTreasureBox &box = TreasureBoxMan->box[chest];
+            *num += box.state == TREASURE_BOX_STATE_NONE && (box.flags & TREASURE_BOX_FLAG_MIMIC) != 0 ? 1 : 0;
+        }
+    }
+}
+
+// _ADD_WHP and _ADD_HP_RATE2 (event_func.cpp), last: the script takes what forcing a chest costs. Its lock is paid with it. (A trap that goes
+// off costs the same and opens nothing: with the lock paid before it there is no lock left to clear.)
+void CoopSeamEventPaid() {
+    if (const std::optional<coop::PlayerNo> player = coop::EventScriptOf()) {
+        coop::LockPaid(coop::SlotOf(*player));
+    }
+}
