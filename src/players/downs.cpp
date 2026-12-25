@@ -477,7 +477,7 @@ void CoopSeamDefeatExit(void (*move)(), int exit_flag) {
     LogLine("players: everyone down: the way out is the dungeon's town\n");
 }
 
-// From CoopSeamFloorEffects (form_effects.cpp), once the game has loaded the floor's own effects and before its stage takes the memory left: the
+// From CoopSeamFloorEffects (form_guard.cpp), once the game has loaded the floor's own effects and before its stage takes the memory left: the
 // Ridepod's smoke with them, by the game's own loader, on every copy and in every game alike (a floor may get its players later). It
 // takes a texture block of the floor's effects only if one is free (the loader's own check): else there is no smoke. The shield a monster
 // form blocks behind (form_guard.cpp) the same way: with none free the form blocks with no light.

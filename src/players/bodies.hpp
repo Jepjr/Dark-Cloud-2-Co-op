@@ -32,7 +32,7 @@ void ResetViewPass(PlayerNo player); // (passes.cpp: no view pass runs for the p
 void ResetShot(PlayerNo player);     // (photo.cpp: no picture record of a shot of the player's)
 void ResetKeptPictures(PlayerNo player); // (pictures.cpp: no picture of the player's waits for the step)
 void ResetBody(PlayerNo player);
-// What else binds its line of the swap set as a floor's fields are bound, said once at the copy's start (one: form_effects.cpp): the bodies reach
+// What else binds its line of the swap set as a floor's fields are bound, said once at the copy's start (one: form_guard.cpp): the bodies reach
 // none of its code.
 void AsFloorBinds(void (*act)());
 // The monster a badge (Character::badge) stands in the world as: the form it was last played as, saved with it (decision 191), or its first

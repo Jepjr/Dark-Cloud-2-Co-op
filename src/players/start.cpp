@@ -16,7 +16,6 @@
 #include "coop/players/finds.hpp"
 #include "coop/players/fish_body.hpp"
 #include "coop/players/items_between.hpp"
-#include "coop/players/form_effects.hpp"
 #include "coop/players/form_guard.hpp"
 #include "coop/players/form_shot.hpp"
 #include "coop/players/leave.hpp"
@@ -129,7 +128,6 @@ void PlayersStart() {
     EventSlotStart();
     DownsStart();
     FormGuardStart();
-    FormEffectsStart();
     trade::Start();
     between::Start();
     AsksStart();

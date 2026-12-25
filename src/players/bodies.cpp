@@ -8,6 +8,7 @@
 // wait aside; then its entries go to co-op's table and come back into 0-5 for its passes only (shape a). Slots 120-127 stay free
 // for the aliases monsters see (stage 6 task 6). A player taken in while the place goes on gets a body the same way, into a room
 // nobody uses, at a frame's end (LoadJoinersBody; s8-joiner-body). Loading is M2's (debug\wt\m2-swap\src\testhooks\m2probe.cpp).
+#include "coop/players/hero_effects.hpp"
 #include "coop/players/players.hpp"
 
 #include <algorithm>
@@ -1360,6 +1361,7 @@ void LeaveBody(PlayerNo player) {
     CallEventOff(player, "it has left"); // (its own event too: event_slot.hpp)
     ShotLeaves(player); // (its Spheda shot ends with it, while its body is here: DC1 DCO-885)
     StopRidepodVoice(player); // (while it still is in the place, and the globals hold whom they held)
+    EndEffectsOf(player); // (a throw, a spell under way: hero_effects.hpp)
     PrimsEnter(player);
     ColPrimMan.Delete(0); // (the game's own: every prim of "the player", this player's while its prims are in)
     if (swap::Holds(player)) {

@@ -542,6 +542,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
             }
         }
         NearFrame(at, tick);
+        EffectsFrame(at, tick);
         for (LocalRow::Setup &setup : g_row.faces) {
             if (!setup.done && at >= setup.tick) {
                 FacePlayer(setup, at);

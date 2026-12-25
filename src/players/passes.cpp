@@ -18,6 +18,7 @@
 #include "coop/players/body_files.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/hero_effects.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/monster_near.hpp"
 #include "coop/players/pads.hpp"
@@ -119,9 +120,11 @@ template <class Fn> void Run(Fn &&block, std::optional<PlayerNo> player, bool dr
         ShotPassIn(*player);  // (its Spheda shot's own loop values: shot.hpp)
         EventPassIn(*player); // (its own event's: event_slot.hpp)
         NearEnter(*player);   // (how near each monster is to it: monster_near.hpp)
+        EffectsEnter(*player); // (whose the effects it makes are: hero_effects.hpp)
     }
     block(player);
     if (player && !draw) {
+        EffectsLeave(*player);
         NearLeave();
         EventPassOut(*player);
         ShotPassOut(*player);
@@ -280,6 +283,7 @@ bool BeginOwnPass(PlayerNo player) {
     ShotPassIn(player);
     EventPassIn(player);
     NearEnter(player);
+    EffectsEnter(player);
     return true;
 }
 
@@ -289,6 +293,7 @@ void EndOwnPass() {
     }
     const PlayerNo player = *g_passing.player;
     const Asked    asked = g_passing.asked;
+    EffectsLeave(player);
     NearLeave();
     EventPassOut(player);
     ShotPassOut(player);

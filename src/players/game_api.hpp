@@ -23,8 +23,10 @@
 // The camera item's shot (photo.cpp): USER_PICTURE_INFO, CInventUserData::IsPhotoSpace and photo_work, SetTookPhotoData,
 // TAKE_PHOTO_SHUTTER and TAKE_PHOTO_STORE (photo.hpp); a picture its own menu brought in or took out (s9-photos-together):
 // Copy_USER_PICTURE_INFO, INVENT_PHOTO_SORT (inventmn.hpp), CInventUserData::DeletePhotoData and PictureSeiton.
-// A form's effects and its aim (form_shot.cpp, form_effects.cpp; s14-form-ranged): CEffectScriptMan's Initialize, LoadBaseEffSpt, SearchBaseNo,
+// A form's effects and its aim (form_shot.cpp, form_guard.cpp; s14-form-ranged): CEffectScriptMan's Initialize, LoadBaseEffSpt, SearchBaseNo,
 // Step, base and head, GetMonsterHengeParam, mgCMemory's stGetRest, CActionChara's HumanGunMoveIF, velocity and dir_gun, ColPrimMan's GetPrim, CColPrim's SetDamage and SetCoord, SetDamageParam, the action scripts' table (script, ACTION_EXT_SET_TRG_ANGLE).
+// Whose a hero's effect is (hero_effects.cpp): _EFF_SCRIPT's user_id, value, state, level, texb and colprim, CEffectScriptMan's Step and DeleteEffSpt,
+// EFF_SPT_STATE_*, CColPrim's owner, BattleAreaScene's pause_flag with DNG_PAUSE_MONSTER_AI.
 // The bags beside the save (bags.cpp; s6-bags-save): SaveDocument's image.unique_counter (save_json.hpp), FilesWrite (the
 // game's own writer of a save: a new file renamed into place; platform\files.hpp).
 // The bag upgrade's twin (bags.cpp WithBagInGame): CSaveData's GetBitFlag and SetBitFlag, SAVE_FLAG_ITEM_BOARD_EXPANDED.

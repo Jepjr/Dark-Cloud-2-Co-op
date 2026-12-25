@@ -169,7 +169,7 @@ void GuardLines(long long tick) {
         std::snprintf(line, sizeof line, "row: guard %d tick=%lld prog=%d flag=%d life=%d shield=%d reels=%d all=%d strikes=%d fx=%d own=%d mons=%d work=%lld gap=%lld form=%d", setup.player, tick,
                       static_cast<int>(body->prog), static_cast<int>(body->guard_flag), life, coop::FormShields(*player) ? 1 : 0,
                       reels, coop::FormShieldsUp(), coop::FormStrikesUp(*player), FormEffectsUp(), coop::FormShieldLevel(true),
-                      coop::FormShieldLevel(false), room.used, room.gap, coop::FormEffectsOf(*player));
+                      coop::FormShieldLevel(false), room.used, room.gap, coop::EffectsOf(*player, coop::kMonsterEffects));
         Say(line);
     }
 }

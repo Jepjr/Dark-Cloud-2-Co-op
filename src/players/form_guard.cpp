@@ -34,11 +34,12 @@
 #include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
-#include "coop/players/form_effects.hpp"
 #include "coop/players/form_shot.hpp"
 #include "coop/players/form_strikes.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/hero_effects.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/swap_set.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
@@ -350,6 +351,11 @@ void ResetFormGuard(PlayerNo player) {
 void FormGuardStart() {
     state::AddPlayerPart("form guard", FormGuardPart);
     AsEventBegins(EndFormShields);
+    AsFloorBinds([] { // (what the shot keeps of a body, form_shot.hpp FormShotKept, is each player's own on a floor)
+        int         size = 0;
+        void *const kept = FormShotKept(&size);
+        swap::Bind(kept, size, "form shot");
+    });
 }
 
 } // namespace coop
@@ -381,17 +387,19 @@ void CoopSeamFormScript(CActionChara *body, int before) {
         BeforeScript(player, *body);
         FormShotBefore(*body, g_form_pass.blocks, [] { EndStrike(*PassingPlayer()); });
     } else if (form) {
-        MarkFormEffects(player);
         FormShotAfter(*body);
         AfterScript(player, *body);
     }
-    if (before == 0) {
-        StepFormEffects(player); // (a shot its form fired before its hero came back flies on)
-    }
+}
+
+// LoadDungeonMain, once the game has loaded the floor's own effects and before its stage takes the memory left (recipe 2020): ours after them.
+void CoopSeamFloorEffects(CEffectScriptMan *effects) {
+    LoadDownsEffects(effects);
+    LoadFormEffects(*effects);
 }
 
 // DngStep (recipe 2171), in every game, before the monsters' effects are paused and the floor's step: a shield no player's block made is a
-// boss's, so it is of the monsters' level, as its own load would have made it.
+// boss's, so it is of the monsters' level, as its own load would have made it. Then each player's own effects step (hero_effects.hpp).
 void CoopSeamFloorEffectsStep() {
     for (_EFF_SCRIPT *effect = EffectOf(ShieldName(), -1); effect != nullptr;
          effect = effect->next != nullptr ? EffectOf(ShieldName(), -1, effect->next) : nullptr) {
@@ -399,4 +407,5 @@ void CoopSeamFloorEffectsStep() {
             effect->level = kMonsterLevel;
         }
     }
+    StepHeroEffects();
 }

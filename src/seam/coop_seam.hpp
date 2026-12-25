@@ -860,9 +860,14 @@ int CoopSeamPlayerLies(CActionChara *body, int script);
 void CoopSeamFormScript(CActionChara *body, int before);
 // LoadDungeonMain, after the floor's own effects are loaded: the Ridepod's smoke with them (players\downs.cpp).
 class CEffectScriptMan;
+struct _EFF_SCRIPT;
 void CoopSeamFloorEffects(CEffectScriptMan *effects);
-// DngStep, before it pauses the monsters' effects and steps the floor's: a boss's own shield is of the monsters' (players\form_guard.cpp).
+// DngStep, before it pauses the monsters' effects and steps the floor's: a boss's own shield is of the monsters' (players\form_guard.cpp), and each
+// player's own effects step in its pass and stand still for the floor's step (players\hero_effects.cpp). Stepped: that step is over.
 void CoopSeamFloorEffectsStep();
+void CoopSeamFloorEffectsStepped();
+// CEffectScriptMan::UnlinkEffectScript, before it deletes the effect's hit by the effect's owner: the hit of a player's effect is under it again.
+void CoopSeamEffectEnds(_EFF_SCRIPT *effect);
 // LoopDungeonMain, before its exit flag: the defeat of everyone down goes to the dungeon's town (DngMenuMove), half of each purse.
 void CoopSeamDefeatExit(void (*once)(), int exit_flag);
 // MainKeyCore, before the game's own Spheda step: the same step for each member in its pass; non-zero: a shot began that is the floor's.

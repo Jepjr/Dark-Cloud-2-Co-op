@@ -273,9 +273,9 @@
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/ending_captions.hpp"
 #include "coop/players/fish_body.hpp"
-#include "coop/players/form_effects.hpp"
 #include "coop/players/form_guard.hpp"
 #include "coop/players/form_shot.hpp"
+#include "coop/players/hero_effects.hpp"
 #include "coop/players/seal.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/players/story_call.hpp"
@@ -458,6 +458,7 @@ LocalRow g_row;
 
 #include "coop/testhooks/players_moments.ipp"
 #include "coop/testhooks/players_near.ipp"
+#include "coop/testhooks/players_effects.ipp"
 #include "coop/testhooks/players_keys.ipp"
 #include "coop/testhooks/players_fish.ipp"
 #include "coop/testhooks/players_support.ipp"
