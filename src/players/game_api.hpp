@@ -168,6 +168,7 @@
 #include "platform/game_loop_state.hpp"
 #include "platform/input.hpp"
 #include "platform/model_assets.hpp" // EstimateCharacterMemory: a model's document read ahead (body_files.cpp)
+int CoopReadPictures(const std::filesystem::path &gltf); // ... and its pictures (model_pictures.ipp, the last line of model_assets.cpp: recipe 2400)
 #include "pot.hpp"
 #include "quick_loadout.hpp" // PortQuickLoadoutTarget (body_files.cpp)
 #include "save_json.hpp"

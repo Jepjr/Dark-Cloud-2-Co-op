@@ -41,7 +41,7 @@ CoopSeamSelectionKnown	SelectModel (model_assets.cpp)	first	players	test_weapon_
 CoopSeamSelection	SelectModel (model_assets.cpp)	first	players	test_weapon_switch_floor
 CoopSeamSelectionMade	SelectModel (model_assets.cpp)	told	players	test_weapon_switch_floor
 CoopSeamSelectionOwn	BuildActions (model_assets.cpp)	told	players	test_weapon_switch_floor
-CoopSeamModelAsked	MenuItemCharaDataLoad, MenuItemRoboDataLoad (menuchr.cpp)	told	players	test_menu_hitches_floor
+CoopSeamModelAsked	MenuItemCharaDataLoad, MenuItemRoboDataLoad, MenuItemChrLoad, MenuMonsterLoadBG (menuchr.cpp)	told	players	test_menu_hitches_floor
 CoopSeamEventFileAsked	_SET_LOADBG_FILE (event_background.cpp)	told	players	test_spheda_shot_beside
 CoopSeamDngBody	LoadDungeonMain	told	players	test_badge_pair_floor
 CoopSeamDngReady	LoadDungeonMain	told	players	players_two_pads_floor
@@ -380,7 +380,7 @@ CoopSeamFishFed	CAquaFish::ParamStep	told	view	test_aquarium_acts_together
 CoopSeamFishTrained	CAquaFish::ParamStep	told	view	test_aquarium_acts_together
 CoopSeamFishHp	CGameDataUsed::AddFishHp	told	view	test_aquarium_acts_together
 CoopSeamFramePart	MenuMainKey, MenuItemInitCore, MenuItemKey, MenuItemCharaDataLoad, ReadMainCharaBG, KeyMainCharaBG, InitMainCharaBGCore, LoopDungeonMain, the main loop, mgEndFrame (menumain.cpp, menusys.cpp, menuchr.cpp, dng_main.cpp, mainloop.cpp, mglib.cpp)	told	testhooks	test_aquarium_acts_together
-CoopSeamModelPart	model_assets Read, EnterTextureSet (model_assets.cpp)	told	testhooks	test_aquarium_acts_together
+CoopSeamModelPart	model_assets Read, EnterTextureSet, ImageExtent (model_assets.cpp); Prefetch (datapacks.cpp)	told	testhooks	test_aquarium_acts_together
 CoopSeamPictureReady	mgEndFrame (mglib.cpp)	told	testhooks	test_menu_hitches_floor
 CoopSeamFishDead	CAquarium::Step	told	view	test_aquarium_acts_together
 CoopSeamFishBred	CAquarium::CombineFish	told	view	test_aquarium_acts_together

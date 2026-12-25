@@ -173,7 +173,7 @@ bool                  CoopSeamSelectionKnown(const std::shared_ptr<const void> &
 std::shared_ptr<void> CoopSeamSelection(const std::shared_ptr<const void> &source, std::optional<std::size_t> index);
 void                  CoopSeamSelectionMade(const std::shared_ptr<const void> &source, const std::filesystem::path &gltf, std::optional<std::size_t> index, std::shared_ptr<void> selected);
 void                  CoopSeamSelectionOwn(bool own);
-// MenuItemCharaDataLoad, MenuItemRoboDataLoad (menuchr.cpp): the menu asked for this model's file, and enters the model in a later frame.
+// MenuItemCharaDataLoad, MenuItemRoboDataLoad, MenuItemChrLoad, MenuMonsterLoadBG (menuchr.cpp): the menu asked for this model's file, and enters the model in a later frame.
 void CoopSeamModelAsked(const char *file);
 // _SET_LOADBG_FILE (event_background.cpp): an event's script asked for this file in the background, and enters it in a later tick.
 void CoopSeamEventFileAsked(const char *file);

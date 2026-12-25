@@ -10,6 +10,9 @@
 // first step reads the played heroes' models and the weapons in their bags too, counts their memory and reads their sound banks
 // (s12-weapon-switch-hitch; DC1's DCO-246, asked at the floor's start and not as the panel opens: the panel is its player's copy's
 // alone). What is read stays for the process, as the port's own documents do. What is not here yet the frame reads, once.
+// A model's pictures are files of their own: read and decoded here too, into the port's own cache of decoded pictures (its bound, 512 MB;
+// s9-equip-stand: a weapon equipped in the menu read them in that frame, seconds on a PC with a busy disk). And the hero's body
+// is another file for each class of melee weapon: the body of each weapon in the bag is read with it.
 // Only time hangs on it: what the thread has not read the frame reads, as before.
 #pragma once
 

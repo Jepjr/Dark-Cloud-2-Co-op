@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -105,8 +106,8 @@ std::size_t Bytes(const nlohmann::json &value) {
     return bytes;
 }
 
-// The list is read: what is kept now, in the log.
-void SayKept() {
+// The list is read: what is kept now, in the log, and how many of the models' picture files the reader had the port read so far.
+void SayKept(int pictures) {
     std::vector<std::shared_ptr<const void>> kept;
     std::size_t                              counted = 0;
     std::size_t                              selected = 0;
@@ -129,8 +130,8 @@ void SayKept() {
         const auto &game = *std::static_pointer_cast<const nlohmann::json>(parsed);
         described += game.contains("models") ? Bytes(game.at("models")) : 0;
     }
-    LogLine("players: %d model files' gameplay files kept, about %d KB; %d counted, %d descriptions kept, at most %d KB more\n", static_cast<int>(kept.size()),
-            static_cast<int>(bytes / 1024), static_cast<int>(counted), static_cast<int>(selected), static_cast<int>(described / 1024));
+    LogLine("players: %d model files' gameplay files kept, about %d KB; %d counted, %d descriptions kept, at most %d KB more; %d pictures read ahead\n", static_cast<int>(kept.size()),
+            static_cast<int>(bytes / 1024), static_cast<int>(counted), static_cast<int>(selected), static_cast<int>(described / 1024), pictures);
 }
 
 // Whether the profile the menu's load uses ("info", menuchr.cpp menu_infocfgname) runs an effect's script: the port counts its memory by
@@ -156,6 +157,7 @@ bool CountsAlone(const std::filesystem::path &file) {
 }
 
 void ReadAsked(const std::stop_token &stop) {
+    int                          pictures = 0;
     std::unique_lock<std::mutex> held(g_files.lock);
     while (g_files.asked_one.wait(held, stop, [] { return !g_files.asked.empty(); }) && !stop.stop_requested()) {
         const std::filesystem::path file = std::move(g_files.asked.front());
@@ -170,10 +172,13 @@ void ReadAsked(const std::stop_token &stop) {
         if (!SwitchOn(TestSwitch::kWeaponSwitchInFrame) && CountsAlone(file)) {
             model_assets::EstimateCharacterMemory(file, "info", no_profile);
         }
+        if (!SwitchOn(TestSwitch::kMenuPicturesInFrame)) {
+            pictures += CoopReadPictures(file);
+        }
         held.lock();
         if (g_files.asked.empty()) {
             held.unlock();
-            SayKept();
+            SayKept(pictures);
             held.lock();
         }
     }
@@ -244,6 +249,20 @@ struct Carried {
     HeroId                             person;
 };
 
+// The hero's body as this weapon would have it: a hero has a body file for each class of melee weapon, and equipping one of another class
+// enters it whole (menusys.cpp LEAVE_PAGE; c02_base0 to 3). The game's own name of it, asked with the weapon in the hand, which is put back.
+void AddBodyFor(std::vector<std::filesystem::path> &files, HeroId person, const CGameDataUsed &weapon) {
+    CGameDataUsed &hand = GetUserDataMan()->GetCharaDataPtr(person.chr_no())->equip[CHARA_EQUIP_MELEE];
+    unsigned char  held[sizeof(CGameDataUsed)];
+    std::memcpy(held, static_cast<const void *>(&hand), sizeof held);
+    std::memcpy(static_cast<void *>(&hand), static_cast<const void *>(&weapon), sizeof held);
+    const auto model = MainCharaModelName(person.chr_no(), 0);
+    std::memcpy(static_cast<void *>(&hand), held, sizeof held);
+    if (model && !model->empty()) {
+        files.emplace_back(dc2::character::ModelAssetPath("mainchr", *model, false));
+    }
+}
+
 void AddCarried(void *arg) { // (the player's bag is in the game's record: WithBagInGame)
     Carried &carried = *static_cast<Carried *>(arg);
     for (const CGameDataUsed &item : GetUserDataMan()->used_data) {
@@ -251,6 +270,9 @@ void AddCarried(void *arg) { // (the player's bag is in the game's record: WithB
         int row = -1;
         if (PortQuickLoadoutTarget(&item, &chr, &row) && (chr == carried.person.chr_no() || (chr == USER_CHARA_ROBO && carried.person.chr_no() == USER_CHARA_MAX))) {
             AddFile(carried.files, item.item_no);
+            if (chr == carried.person.chr_no() && row == CHARA_EQUIP_MELEE && !SwitchOn(TestSwitch::kMenuPicturesInFrame)) {
+                AddBodyFor(carried.files, carried.person, item);
+            }
         }
     }
 }

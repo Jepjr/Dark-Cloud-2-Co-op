@@ -156,7 +156,9 @@ void CoopSeamModelPart(int part) {
                                              "build: a mesh's bounds and drawn faces",
                                              "build: the frames' tree",
                                              "build: the motion",
-                                             "document: a gameplay file read and parsed in the frame"};
+                                             "document: a gameplay file read and parsed in the frame",
+                                             "textures: a picture's size read from its file in the frame",
+                                             "textures: pictures read and decoded in the frame"};
     if (part >= 0 && part < static_cast<int>(std::size(kParts))) {
         CoopSeamFramePart(kParts[part]);
     }
