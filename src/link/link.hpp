@@ -222,6 +222,8 @@ void SetPadsWatch(void (*watch)());
 // nothing for `ms` from now, both ways (transport Endpoint::Cut), or `sends_only` (DC2_ROW_QUIT_LOST: the others deaf to it, it
 // hears them), `lost` handed each datagram it takes; no link open: nothing.
 void CutForTest(long long ms, bool sends_only = false, std::function<void(const wire::Datagram &)> lost = nullptr);
+// ... and which frame each side of it lacks first (DC2_ROW_CABLE_FRAMES): this copy never hears the others' inputs for `from` and some 30 frames on.
+void DeafForTest(session::Tick from);
 // A test's busy hearer (DC2_ROW_WORDS_WAIT: s9-words-kept): this copy keeps the words it hears and gives none to its group, as one
 // whose input is full of them, or late, has not yet: but, in each player's order, those up to its first word that is not where it
 // stands, which its group decides a meeting by (s9-hearer-gone; a cut is a parting in place since s9-drop-kept, and its return a meeting).

@@ -14,6 +14,12 @@ void CutForTest(long long ms, bool sends_only, std::function<void(const wire::Da
     }
 }
 
+void DeafForTest(session::Tick from) {
+    if (g_link.lockstep) {
+        g_link.lockstep->DeafForTest(from);
+    }
+}
+
 void WordsWaitForTest(bool on) {
     g_link.words_wait = on;
 }

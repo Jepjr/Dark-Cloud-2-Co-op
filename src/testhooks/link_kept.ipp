@@ -24,6 +24,7 @@ struct CutRow {
     bool        floor_done = false;
     int         mode_copy = 0; // DC2_ROW_MODE
     long long   mode_from = 0;
+    long long   mode_last = -1;
     int         mode_part = 0;
     int         sides_copy = 0, sides_map = 0; // DC2_ROW_SIDES_KEPT
     long long   sides_from = 0, sides_later = 0;
@@ -79,7 +80,7 @@ void ReadCutRow() {
         row.chest_say = true;
     }
     if (const char *mode = std::getenv("DC2_ROW_MODE"); mode != nullptr) {
-        std::sscanf(mode, "%d:%lld", &row.mode_copy, &row.mode_from);
+        std::sscanf(mode, "%d:%lld:%lld", &row.mode_copy, &row.mode_from, &row.mode_last);
     }
     if (const char *sides = std::getenv("DC2_ROW_SIDES_KEPT"); sides != nullptr) {
         std::sscanf(sides, "%d:%d:%lld:%lld", &row.sides_copy, &row.sides_map, &row.sides_from, &row.sides_later);
@@ -471,6 +472,12 @@ void ModeFrame(const coop::link::Now &now) {
         row.mode_part = coop::sync::RowHouse();
         Say("row: mode makes frame=" + std::to_string(frame) + " part=" + std::to_string(row.mode_part) + " put=" +
             std::to_string(coop::sync::RowMakes(row.mode_part, 3, coop::sync::RowSpot::kFirst) ? 1 : 0));
+    }
+    if (row.mode_last >= 0 && frame == row.mode_last - 1) {
+        coop::sync::RowHold(row.mode_part, coop::sync::RowHeld(row.mode_part) + 1);
+    }
+    if (row.mode_last >= 0 && (frame == row.mode_last || (frame == row.mode_from + kModeActs && !now.cut_off))) {
+        Say("row: mode paints frame=" + std::to_string(frame) + " done=" + std::to_string(coop::sync::RowPaints(row.mode_part, frame != row.mode_last) ? 1 : 0));
     }
     if (frame == row.mode_from + kModeActs) {
         Say("row: mode acts copy=" + std::to_string(coop::testhooks::ThisCopy()) + " frame=" + std::to_string(frame) + " put=" +

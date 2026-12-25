@@ -330,6 +330,12 @@ bool ThingsLooked() {
     return !ModeOpen();
 }
 
+// The twins of what is built with the mode open and counted twice: each has nothing looked at while it is open, as before; the first two also leave out the look
+// at a cut copy's parting (ThingsCut) and at a way out's (link DoorWords), which stand where a third player is apart already.
+static bool OpenUnlooked() {
+    return SwitchOn(TestSwitch::kCutModeTwice) || SwitchOn(TestSwitch::kDoorModeTwice) || SwitchOn(TestSwitch::kHeldModeTwice);
+}
+
 namespace {
 bool Alike(const TownPart &a, const TownPart &b) {
     return a.id == b.id && a.state == b.state && a.angle == b.angle && a.pos == b.pos && a.color == b.color && a.house_no == b.house_no;
@@ -396,11 +402,23 @@ void LookThings(ThingsSaid &say) {
     }
     LookPictures(say);
     LookFish(say);
+    bool moved = std::memcmp(g_things.held, save->build_parts_num, sizeof g_things.held) != 0;
     if (ModeOpen()) { // (the Georama mode takes a part held as it is put down, and saves the town as it ends)
+        // Together, what is built is found on the frame it is built: a friend's copy may be cut off at any frame, and what was built before that one is in both worlds.
+        // Nobody knows the frame as it comes (the silence hold's first is not it), so every one is looked at. Asked of the table, the same on every copy of the group.
+        // The builder's step saves the town itself when a part held or its cursor's lock moved (players georama_own.cpp CoopSeamTownEdit: a paint), and the record
+        // then has the change already: the save's own count tells it.
+        // Apart, all of it is told as the mode ends, once: a part taken up and put down is one moved then, and one gone and a new one if looked at in between.
+        if (const int town = TownStood(); town >= 0 && !Apart() && !OpenUnlooked()) {
+            const bool saved = g_things.towns[town].saves != save->edit_data[town].save_count && !SwitchOn(TestSwitch::kModeSaveUnlooked);
+            if (SaveStanding(town) || moved || saved) {
+                g_things.by_mode = true;
+                LookNow(say);
+            }
+        }
         g_things.by_mode = true;
         return;
     }
-    bool moved = std::memcmp(g_things.held, save->build_parts_num, sizeof g_things.held) != 0;
     for (int town = 0; town < kTownsKept; ++town) {
         moved = moved || g_things.towns[town].saves != save->edit_data[town].save_count;
     }

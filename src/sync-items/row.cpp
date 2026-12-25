@@ -147,6 +147,21 @@ bool RowMakes(int part, int made, RowSpot spot) {
     return RowPut(LoadedMap(), part, here.at, here.on);
 }
 
+bool RowPaints(int part, bool again) {
+    if (TownStood() < 0) {
+        return false;
+    }
+    CEditMap &map = LoadedMap();
+    const int slot = NthOf(map, part, 0);
+    float     colour[4] = {again ? 0.25f : 0.75f, 0.5f, 0.5f, 1.0f};
+    if (slot < 0 || map.edit_parts[slot].SetColor(0, colour) == 0) {
+        return false;
+    }
+    map.edit_parts[slot].UpdateColor();
+    EditDataSave(); // (players georama_own.cpp CoopSeamTownEdit: the cursor's lock began)
+    return true;
+}
+
 RowPutting RowBuild(int part, RowSpot spot) {
     RowPutting put;
     if (TownStood() < 0) {

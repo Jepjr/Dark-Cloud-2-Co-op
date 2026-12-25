@@ -701,7 +701,7 @@ bool WordsAnswered(Link &l) {
     if (!l.words.shadow) {
         return true;
     }
-    // The Georama mode is open: what it changed is found as it ends, and is to be heard too. Not waited for where nobody here ends it (LooksOpen).
+    // The Georama mode is open: with somebody apart, what it changed is found as it ends, and is to be heard too. Not waited for where nobody here ends it (LooksOpen).
     const bool open = LooksOpen(l);
     if (!sync::ThingsLooked() && !open) {
         return false;

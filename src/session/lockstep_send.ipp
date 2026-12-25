@@ -599,7 +599,8 @@ void Lockstep::OnFrame(const wire::Datagram &datagram, long long at_ms) {
     for (const FrameMessage::Frames &frames : message->players) {
         for (std::size_t i = 0; i < frames.inputs.size(); ++i) {
             const Tick frame = frames.first + static_cast<Tick>(i);
-            if (frame < next_ || frame >= next_ + kKept || Gone(frames.player, frame) || away_.Has(frames.player)) {
+            if (frame < next_ || frame >= next_ + kKept || Gone(frames.player, frame) || away_.Has(frames.player) ||
+                (deaf_from_ >= 0 && frame >= deaf_from_ && frame < deaf_from_ + 32)) {
                 continue; // (taken already, or further ahead than any copy of the group can be, or past its player's out here)
             }
             Slot &slot = SlotOf(frame, frames.player);

@@ -47,9 +47,9 @@
 //                           and stand for its first input, as a copy on another PC that starts later (s7-cross-rerun's the dev PC half)
 //   DC2_ROW_HEROES="<number> ..." each player's character, player 1's first, as the lobby's picks give them (0 Max, 1 Monica): without it
 //                           player 1 plays the moment's own (s9-floors-land)
-//   DC2_ROW_WORLD_MAP="<f>:<p>:<map>[:<floor>] ..." player p's world map closes on that map (with a floor: on that floor of the dungeon
+//   DC2_ROW_WORLD_MAP="<f>:<p>:<map>[:<floor>[:<copy>]] ..." player p's world map closes on that map (with a floor: on that floor of the dungeon
 //                           of that number, from 0) at the group's frame f on every copy it stands on, as the act its menu's close sends (view menu.cpp CoopSeamMenuMove), in a replay of that frame
-//                           again: "row: link world map player=<p> map=<map> frame=<f>" (s9-floors-land)
+//                           again: "row: link world map player=<p> map=<map> frame=<f>" (s9-floors-land); with a copy: on that copy alone, as a cut player leaves (s14-cut-look)
 //   DC2_ROW_QUIT=<c>:<t>    copy c ends at the row's tick t as a closed window does (std::exit: its exit handlers, the link's Leave
 //                           first; s7-leave); <c>:offer: at the first frame after its link made an offer (s7-join-edges); <c>:f<n>:
 //                           at the group's frame n, the same moment on every copy whatever its own tick (s8-notices); <c>:said+<n>: n ticks after a
@@ -83,6 +83,9 @@
 //                           nothing it sends leaves and nothing comes in, both ways, probe answers too (link::CutForTest;
 //                           s7-drop-hold); up to four, each in its turn once the copy came back from the one before (a
 //                           copy that comes back three times)
+//   DC2_ROW_CABLE_FRAMES=<x>:<y> the first cable (DC2_ROW_CABLE, its tick some 20 frames before) goes out as copy c comes to frame <x>, and which inputs are lost is set,
+//                           not left to what is on its way: c lacks the others' from <x> on (it parts there), they lack its from <y> on (the silence hold's
+//                           first). At most the input delay between them, or a copy stands before its own (link::DeafForTest)
 //   DC2_ROW_DOORS_FOR_ALL=1      a town's door takes every player, as a story's jump into a house (s9-part-house)
 //   DC2_ROW_PARTED=<c>:<map>:<bit>:<item>[:<spent>[:<both>:<use>[:<after>]]] copy c's cut off (DC2_ROW_CABLE) is a parting in place (s9-drop-kept): at its first frame cut off (or <after> frames on) it opens a chest as its script does
 //                           (map <map>'s flag <bit> set, one of item <item> to its player's bag): "row: parted opens copy=<c>
@@ -118,9 +121,10 @@
 //   DC2_ROW_CHEST=<c>:<from>:<shown|given|cut>  copy c, cut off past frame <from> (cut: not yet; its cable goes out as the scene marks it opened, for DC2_ROW_CHEST_OUT=<ms>, 5000), stands by the nearest shut chest ("row: chest placed"; the row's presses
 //                            open it), its cable back as the scene marks it opened or as its item is given ("row: chest cable back"); says each chest
 //   DC2_ROW_CHEST_SAY=1      each floor chest opened, as it changes: "row: chest frame=<f> box=<i> cut=<0|1> state=<s> lid=<0|1> item=<n> has=<a/b> event=<0|1>"
-//   DC2_ROW_MODE=<c>:<from>  copy c's cable out with the Georama mode open (the row's pads open and end it): at frame <from> three of a part made and
+//   DC2_ROW_MODE=<c>:<from>[:<last>] copy c's cable out with the Georama mode open (the row's pads open and end it): at frame <from> three of a part made and
 //                           one put, then one made and one put on each side of the cut: "row: mode acts copy= frame= put="; every copy "row:
-//                           mode frame= open=<0|1> town<n>=<parts>:<their ids' sum> held=" as it changes
+//                           mode frame= open=<0|1> town<n>=<parts>:<their ids' sum> held=" as it changes; with <last>: one more made at the frame before it, and at it
+//                           the town's first such part painted and the town saved, painted again by the side that stays just before its act: "row: mode paints frame= done="
 //   DC2_ROW_SIDES_KEPT=<c>:<map>:<from>:<later> copy c's cable out: at the group's frame <from> the side cut off marks map <map>'s chest 0 opened, the other chest
 //                           1, and at <later> chest 2: "row: sides acts copy= frame= cut="; "row: sides later copy= frame="; every copy "row: sides frame= chests=<0><1><2>"
 //   DC2_ROW_WAY_TAKEN=1     each copy, once with its group at a dungeon's floor list, counts its group as come there by a way out taken together,
@@ -534,6 +538,8 @@ struct LinkRow {
     bool        slept = false;
     bool        stalled_ask = false;
     long long   cable_back_ms = -1; // when this copy's last cable is in again (Endpoint::NowMs)
+    long long   cable_parts = -1;   // DC2_ROW_CABLE_FRAMES
+    long long   cable_holds = -1;
     int         turn_copy = 0;      // DC2_ROW_CAMERA_TURN
     long long   turn_tick = -1;
     bool        turned_said = false;

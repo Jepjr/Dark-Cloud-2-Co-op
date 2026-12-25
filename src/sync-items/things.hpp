@@ -6,7 +6,7 @@
 // means nothing between groups: this table says which id lies in which place, on every copy alike.
 // Ids: what both groups have alike (a town's first parts, put by the game as it loads) is named by what it is; what a player puts
 // is the next of a chain that each group runs on its own from the moment it parts.
-// Found by looking (LookThings, after each step: only when a town was saved or a count of parts held moved), put in on one tick
+// Found by looking (LookThings, after each step: when a town was saved, a count of parts held moved, or a town being built changed), put in on one tick
 // by every copy of a hearing group (PutThing). Nothing here knows the link: it says what to tell, and is told.
 #pragma once
 
@@ -36,7 +36,7 @@ using ThingsSaid = std::vector<WorldThing>;
 // What changed since the last look gets its ids.
 void LookThings(ThingsSaid &say);
 
-// Whether LookThings has seen every change: not while the Georama mode is open (it keeps its changes until it ends).
+// Whether LookThings has seen every change: not while the Georama mode is open (with somebody apart it keeps its changes until it ends).
 bool ThingsLooked();
 
 // This copy is cut off from its group (s9-drop-kept) while the Georama mode is open: what was made, put and taken up by now is in both
@@ -103,6 +103,7 @@ struct RowPutting {
 };
 RowPutting  RowBuild(int part, RowSpot spot);
 bool        RowMakes(int part, int made, RowSpot spot); // ... so many made and one put, the mode open still: nothing saved
+bool        RowPaints(int part, bool again); // ... the town's first such part painted, and the town saved, as a builder's own step does; again: another colour, whose bytes are lower
 void        RowHold(int part, int count);
 int         RowHeld(int part);
 std::string RowThings(int part);

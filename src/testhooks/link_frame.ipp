@@ -131,8 +131,9 @@ void WorldMapFrame(const coop::link::Now &now) {
     std::istringstream setups(maps != nullptr ? maps : "");
     for (std::string setup; came && setups >> setup;) {
         long long frame = 0;
-        int       number = 0, map = 0, floor = 0;
-        if (std::sscanf(setup.c_str(), "%lld:%d:%d:%d", &frame, &number, &map, &floor) < 3 || static_cast<long long>(now.next) != frame) {
+        int       number = 0, map = 0, floor = 0, alone = 0; // (alone: on that copy only, as a player's way is while it is cut off: the others hear nothing of it)
+        if (std::sscanf(setup.c_str(), "%lld:%d:%d:%d:%d", &frame, &number, &map, &floor, &alone) < 3 || static_cast<long long>(now.next) != frame ||
+            (alone != 0 && alone != coop::testhooks::ThisCopy())) {
             continue;
         }
         if (const auto player = coop::PlayerNo::FromNumber(number); player && coop::BodyOf(*player) != nullptr) {
@@ -615,6 +616,9 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
         Say("row: link rate copy=" + std::to_string(copy) + " tick=" + std::to_string(row_tick) + " kbit=0");
         coop::link::RateForTest(0);
     }
+    if (g_link_row.cable_parts >= 0 && now.next < g_link_row.cable_parts && now.next + 20 >= g_link_row.cable_parts) { // (each frame: its lockstep may be new)
+        coop::link::DeafForTest(g_link_row.cables[0].copy == copy ? g_link_row.cable_parts : g_link_row.cable_holds);
+    }
     if (g_link_row.cables_done < 4) {
         LinkRow::Cable &cable = g_link_row.cables[g_link_row.cables_done];
         if (cable.copy == copy && cable.wait >= 0 && cable.tick == LinkRow::kWaiting && row_tick > 0 && coop::testhooks::RowWaitDue(cable.wait, row_tick)) {
@@ -622,7 +626,8 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
         }
         if (cable.copy != copy || cable.tick < 0) {
             g_link_row.cables_done = 4; // (no more for this copy: the list is in its order)
-        } else if (row_tick >= cable.tick && (cable.coming_back ? now.arriving : with) && now.rejoins >= g_link_row.cables_done) { // (each after the copy came back)
+        } else if (row_tick >= cable.tick && (g_link_row.cables_done > 0 || now.next >= g_link_row.cable_parts) &&
+                   (cable.coming_back ? now.arriving : with) && now.rejoins >= g_link_row.cables_done) { // (each after the copy came back)
             ++g_link_row.cables_done;
             Say("row: link cable out copy=" + std::to_string(copy) + " tick=" + std::to_string(row_tick) + " ms=" + std::to_string(cable.ms) +
                 " frame=" + std::to_string(now.next - 1));

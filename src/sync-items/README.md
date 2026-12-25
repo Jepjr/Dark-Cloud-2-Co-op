@@ -2,7 +2,7 @@ sync-items: things with an id never given twice, between groups apart (s9-items-
 A building one group puts down stands once in every group's town, and one taken up is gone from all. DC1's answer: coop_items.cpp.
 Today: a Georama town's parts, its river, the parts held, the album's pictures and the aquarium's fish. The link tells and is told (link\link_words.ipp).
 - table.hpp: the table (g_things: SHARED, summed, in the anchor and the state set). Entry i of a town is part i of the game's record.
-- things.cpp: LookThings. A town is looked at only when the game saved it or a part held moved. A part that is the same keeps its
+- things.cpp: LookThings. A town is looked at when the game saved it or a part held moved, and each frame while it is built and nobody is apart. A part that is the same keeps its
   id through the game's packing; one left and a new one of the same part are one moved; the rest are gone or new. What a town has alike
   in every group (its first parts, put as it loads) is named by what it is; what a player puts is the next of a chain that each group
   runs on its own once it parts. Cut off with the Georama mode open, what it did by then is in both worlds: looked at there, told to nobody

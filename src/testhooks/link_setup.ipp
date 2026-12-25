@@ -163,6 +163,9 @@ void Configure() {
             cable = cable != nullptr ? cable + 1 : nullptr;
         }
     }
+    if (const char *frames = std::getenv("DC2_ROW_CABLE_FRAMES"); frames != nullptr) {
+        std::sscanf(frames, "%lld:%lld", &g_link_row.cable_parts, &g_link_row.cable_holds);
+    }
     coop::link::DoorsForAllForTest(std::getenv("DC2_ROW_DOORS_FOR_ALL") != nullptr);
     if (const char *parted = std::getenv("DC2_ROW_PARTED"); parted != nullptr) {
         std::sscanf(parted, "%d:%d:%d:%d:%d:%d:%d:%d", &g_link_row.parted_copy, &g_link_row.parted_map, &g_link_row.parted_bit, &g_link_row.parted_item,

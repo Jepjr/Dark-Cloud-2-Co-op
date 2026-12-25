@@ -451,6 +451,7 @@ public:
     bool Serves(PlayerNo player);
     // This copy, the leader, is in the minority of its group's sums: its own out is on its way (it offers nothing more).
     bool LeadsOut() const { return lead_out_; } bool OutvotedForTest(); // (... a row's: its out taken now, lockstep_cut.ipp)
+    void DeafForTest(Tick from) { deaf_from_ = from; } // (a row's: the others' inputs for `from` and some 30 frames on never come, lockstep_send.ipp OnFrame)
     // A member held for its silence, by this copy or by its leader's word (its own player, or another copy's): the first frame at rest, or
     // nothing (not held, or released).
     std::optional<Tick> SilenceHeld(PlayerNo player) const;
@@ -651,6 +652,7 @@ private:
     Tick                 released_[kMaxPlayers];      // a held copy's: the last frame of the last hold it played, -1 none
     std::vector<std::vector<Command>> carried_[kMaxPlayers]; // a held copy's own commands its hold overwrote, a frame's each, the oldest first: with its first frames after
     Tick                 apart_from_[kMaxPlayers], in_again_[kMaxPlayers]; // a copy apart: its totals from this frame not compared; in again: nor those to its In's frame
+    Tick                 deaf_from_ = -1; // DeafForTest's; -1: none
     std::optional<Desync> first_desync_;
     // The verdict (lockstep_verdict.ipp): each player's copy's sums weighed past this frame only (the most there is: named out to
     // catch up, till it is in again); this copy's own out as a leader in the minority asked; a repaired desync's last frame.
