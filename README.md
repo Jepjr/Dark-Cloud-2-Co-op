@@ -26,7 +26,7 @@ I think a lot of people have divisive opinions on Dark Cloud 2 but it's the one 
 
 ## Install
 
-Version 0.1.0 is a proof of concept. Testing has been very light and hasn't gone very far into the game, so keep your own
+Version 0.1.1 is a proof of concept. Testing has been very light and hasn't gone very far into the game, so keep your own
 copies of any saves you care about. It is meant for playing with people you trust.
 
 You need Windows 10 or 11 (64-bit), a graphics card with Vulkan, and your own disc image: either the European disc
@@ -63,7 +63,6 @@ and bag as the host's game has them.
 
 ## Known issues
 
-- If one game is busy for a moment, while saving for instance, the friend can be cut off.
 - If your friend loses connection while you are building in Georama and goes to another area before the connection is
   back, the parts you made before the drop are counted twice for them, so they hold a few too many. The town itself is not
   affected.
@@ -77,9 +76,9 @@ I'm already developing separately but compatibly the Monster Badge mod which wil
 
 ## Building
 
-The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 328 recipe files that the
-build applies to its own copy of the port. 0.1.0 is built against ChronicleTwo `d81b691` (named in `upstream.pin`) with the
-Kazarov commit that one carries, `584cd2e`. The build scripts and the 568 tests, which run the game without a window, are not
+The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 338 recipe files that the
+build applies to its own copy of the port. 0.1.1 is built against ChronicleTwo `d81b691` (named in `upstream.pin`) with the
+Kazarov commit that one carries, `584cd2e`. The build scripts and the 589 tests, which run the game without a window, are not
 in this repository, so you can't build it from here.
 
 ## Credits
