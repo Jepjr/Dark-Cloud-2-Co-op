@@ -60,6 +60,20 @@ void FindOnWay(LocalRow::Setup &setup, long long tick) {
     }
 }
 
+// DC2_ROW_FIND_ON_ACTS: the same, in the step that runs the first of player setup.tick's own menu's acts that name a place its menu saw free, before they run.
+void FindOnActs(coop::PlayerNo flier, const coop::PlayerActs &acts) {
+    const auto free = [](const coop::ActPlace &place) { return place.kind == coop::ActPlaceKind::kBoard && place.hero == coop::ActPlace::kSeenFree; };
+    for (LocalRow::Setup &setup : g_row.act_finds) {
+        for (int i = 0; i < acts.count && !setup.done && flier.number() == setup.tick; ++i) {
+            const coop::PlayerAct &act = acts.list[static_cast<std::size_t>(i)];
+            if (act.kind < coop::ActKind::kFishPut && (free(act.a) || free(act.b) || free(act.c))) {
+                Say("row: a place seen free by player " + std::to_string(flier.number()) + " in act " + std::to_string(static_cast<int>(act.kind)));
+                FindItem(setup, static_cast<long long>(coop::link::Status().next));
+            }
+        }
+    }
+}
+
 // DC2_ROW_FLIGHT: an item (value) of the player's own menu on its way to the first free place of its bag, as a menu ended from outside leaves it
 // (spec s10-menu-ended-hand); value 0: what is on its way lands, as an ending lands it.
 void LeaveFlight(LocalRow::Setup &setup, long long tick) {
@@ -156,7 +170,7 @@ void SayKeys(long long tick) {
     }
     for (coop::PlayerNo player : coop::AllPlayers()) {
         const auto bag = coop::LiveBagOf(player);
-        if (!bag || (g_row.fills.empty() && g_row.finds.empty() && g_row.way_finds.empty())) {
+        if (!bag || (g_row.fills.empty() && g_row.finds.empty() && g_row.way_finds.empty() && g_row.act_finds.empty())) {
             continue;
         }
         int holds = 0, over = 0;

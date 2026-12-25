@@ -149,7 +149,7 @@
 // <n> tick=<t>"); DC2_ROW_FIND="<tick>:<player>:<item>" gives it the item by the game's own GetItem ("row: found player <n> item=<i>
 // tick=<t> fit=<how many went into the board's own places>"); with either, "row: keys <n> tick=<t> holds=<c> over=<o>" as how many of DC2_ROW_ITEM a board holds changes (o: in the
 // overflow places). DC2_ROW_FIND_ON_WAY="<flier>:<player>:<item>" gives it while an item the flier's own menu moves is on its way to a
-// place of the flier's board; DC2_ROW_FLIGHT="<frame>:<player>:<item>" leaves the item on its way to the player's first free place, as a menu ended from outside
+// place of the flier's board; DC2_ROW_FIND_ON_ACTS, the same form: just before the flier's menu's acts run that name a bag's place that menu saw free; DC2_ROW_FLIGHT="<frame>:<player>:<item>" leaves the item on its way to the player's first free place, as a menu ended from outside
 // does (test_items_pages.py), item 0: it lands; DC2_ROW_FIND_ON_LEAVE="0:<player>:<item>" in the step a way out is asked. DC2_ROW_KEY_LIST=1: once "row: key item <i> kind=<k> most=<m> stack=<s> discard=<the page lets it be thrown
 // away> has=<how many the world has> name=<n>" an item, and "row: key world tick=<t> list=<item>:<n>,... <player>=<item>:<n>,..." as it changes.
 // The fishing rod in any hero's hands (test_fishing_rod.py): DC2_ROW_ROD="<tick>:<player>:<item>" gives the player the item as DC2_ROW_FIND does,
@@ -376,6 +376,7 @@ struct LocalRow {
     std::string        rods_said[coop::kMaxPlayers]; // each player's "row: rod" last said
     std::vector<Setup> leave_finds; // DC2_ROW_FIND_ON_LEAVE (tick: not read)
     std::vector<Setup> flights;   // DC2_ROW_FLIGHT (value: the item, 0: what is on its way lands)
+    std::vector<Setup> act_finds; // DC2_ROW_FIND_ON_ACTS (tick: the number of the player whose acts they are)
     std::vector<Setup> way_finds; // DC2_ROW_FIND_ON_WAY (tick: the number of the player whose item is on its way)
     bool               key_list = false, key_list_said = false; // DC2_ROW_KEY_LIST, and whether its items are said
     std::string        key_world_said; // "row: key world" last said

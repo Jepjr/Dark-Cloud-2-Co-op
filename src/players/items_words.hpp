@@ -109,11 +109,41 @@ inline std::vector<std::array<std::uint32_t, kCells>> ReseatIn(Rows &rows, Playe
             }
             if (parcel->receipt == End::kNone) {
                 std::copy_n(&WordAt(rows, giver, slot * kParcelWords), kCells, left.emplace_back().begin());
+            } else if (!SwitchOn(TestSwitch::kItemsReseatBack)) { // (it landed: it is of no away bag any more, told before the id, so no group takes the id's end for its way back)
+                WordAt(rows, giver, slot * kParcelWords + kFrom) = 0;
             }
             WordAt(rows, giver, slot * kParcelWords + kId) = 0;
         }
     }
     return left;
+}
+
+// What a word heard, now in the rows, does to this group's copy of the away bag its parcel is from: nothing, the item leaves it, or it is back in it (its
+// parcel is over and it had not landed).
+enum class AwayMove : std::uint8_t { kNone, kOut, kBack };
+inline AwayMove AwayMoveOf(Rows &rows, PlayerNo giver, int slot) {
+    return WordAt(rows, giver, slot * kParcelWords + kFrom) == 0 ? AwayMove::kNone : WordAt(rows, giver, slot * kParcelWords + kId) != 0 ? AwayMove::kOut : AwayMove::kBack;
+}
+
+// One weapon of an away bag given twice: two groups decided takes of it before either heard of the decision of the other (a lower player came in, or a decider quit, as
+// words were on their way). Asked where this parcel's item is in the away bag no more. The parcel of the two that does not stand, alike in every group: the higher giver's.
+inline std::optional<Parcel> GivenTwice(Rows &rows, PlayerNo giver, int slot) {
+    const std::optional<Parcel> one = ParcelAt(rows, giver, slot);
+    const std::uint32_t *const  words = &WordAt(rows, giver, slot * kParcelWords);
+    for (PlayerNo also : AllPlayers()) {
+        for (int i = 0; one && words[kFrom] != 0 && also != giver && i < kParcels && !SwitchOn(TestSwitch::kItemsTwiceGiven); ++i) {
+            const std::uint32_t *const theirs = &WordAt(rows, also, i * kParcelWords);
+            if (const std::optional<Parcel> two = ParcelAt(rows, also, i); two && theirs[kFrom] == words[kFrom] && std::equal(words, words + kCells, theirs)) {
+                return also.number() > giver.number() ? two : one;
+            }
+        }
+    }
+    return std::nullopt;
+}
+// That parcel is over, with nothing back to the away bag.
+inline void ParcelVoid(Rows &rows, const Parcel &parcel) {
+    WordAt(rows, parcel.giver, parcel.slot * kParcelWords + kFrom) = 0;
+    WordAt(rows, parcel.giver, parcel.slot * kParcelWords + kId) = 0;
 }
 
 // Who decides the player's take: the one it named as it was asked, whoever is the lowest by now (lowest: in the session, as this group knows it). In the

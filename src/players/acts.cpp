@@ -42,9 +42,13 @@
 // and the last item's) are its function statics: the acts carry the badge's entries. The page's form list (its two lines
 // at MOS_SELECT_ACTION_CLASS_CHANGE) cannot be moved into a routine unchanged (its first declares a local the page reads
 // after them): kClass calls the same game routine with the page's arguments.
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "coop/core/switches.hpp"
 #include "coop/players/acts.hpp"
@@ -195,14 +199,87 @@ ActPlace PlaceOf(const PlayerUserData::Flight &flight) {
     return ActPlace{static_cast<ActPlaceKind>(flight.dest_kind), flight.dest_no, flight.dest_hero};
 }
 
+// The first free place of the bag in the game, or of those beyond a full one (the places the game's own finds go over to); nullptr: none is free.
+CGameDataUsed *FreeInBag() {
+    CUserDataManager *const user = GetUserDataMan();
+    for (int i = 0; i < GetNowBagMax(ITEM_BOARD_ALL); ++i) {
+        if (user->used_data[i].item_no <= 0) {
+            return &user->used_data[i];
+        }
+    }
+    return nullptr;
+}
+
+// Where an item goes whose menu chose the place earlier than it is written there: the world goes on under a menu here, so a find or a friend's item may
+// lie there by now. That place while it is free, or holds the same kind with room for `pile` more; else the first free one; nullptr: none is. Every write
+// to a place chosen before asks it (the list: DCO2-NEW-coop-s10-items-edges-2.md).
+CGameDataUsed *PlaceNow(CGameDataUsed *chosen, int item_no, int pile = 0) {
+    if (chosen == nullptr || chosen->item_no <= 0 || (pile > 0 && chosen->item_no == item_no && chosen->CheckStackRemain() >= pile)) {
+        return chosen;
+    }
+    return FreeInBag();
+}
+
+// The bag's places as the player's menu meant them. A command chooses the bag's first free place at the press (Unequip, Remove Active Item, a bait off the
+// rod) and its lines run some frames later: they read that place as the "nothing" it was, so a find there by then would be lifted into the hero's slot. Where
+// its menu saw a place free as the batch first names it, and it is not, the whole batch names a free one no line of it names instead (none: as it was
+// named). Decided once, before the first line runs: what is there then is somebody else's, what is there later may be the batch's own.
+// hero of a board place: 0 from here on.
+PlayerActs Chosen(const PlayerActs &acts) {
+    PlayerActs              chosen = acts;
+    CUserDataManager *const user = GetUserDataMan();
+    std::vector<ActPlace *> named;
+    for (int i = 0; user != nullptr && i < chosen.count && i < PlayerActs::kMost; ++i) {
+        PlayerAct &act = chosen.list[static_cast<std::size_t>(i)];
+        for (ActPlace *const place : {&act.a, &act.b, &act.c}) {
+            if (act.kind < ActKind::kFishPut && place->kind == ActPlaceKind::kBoard && place->no >= 0 && place->no < kBoardPlaces) { // (from kFishPut on an act has a note, and its board
+                named.push_back(place);                                                                                              // place, if any, is no menu's free one)
+            }
+        }
+    }
+    bool                          met[kBoardPlaces] = {}, taken[kBoardPlaces] = {}; // (named before in the batch; named at all, or given to it)
+    std::array<int, kBoardPlaces> instead{};
+    for (const ActPlace *const place : named) {
+        taken[place->no] = true;
+    }
+    for (ActPlace *const place : named) {
+        const int  no = place->no;
+        const bool seen_free = std::exchange(place->hero, 0) == ActPlace::kSeenFree;
+        if (!std::exchange(met[no], true)) {
+            instead[static_cast<std::size_t>(no)] = no;
+            for (int i = 0; seen_free && user->used_data[no].item_no > 0 && !SwitchOn(TestSwitch::kChosenPlaceTaken) && i < GetNowBagMax(ITEM_BOARD_ALL); ++i) {
+                if (user->used_data[i].item_no <= 0 && !taken[i]) {
+                    taken[i] = true;
+                    instead[static_cast<std::size_t>(no)] = i;
+                    break;
+                }
+            }
+        }
+        place->no = instead[static_cast<std::size_t>(no)];
+    }
+    return chosen;
+}
+
 // An item on its way lands: the game's own landing block (menucls1.cpp CMenuMoveItem::CheckMove's, moved whole into a routine
-// of its own by recipe 1221) on the flight, its landing place's address now.
-void Land(PlayerUserData::Flight &flight, CGameDataUsed &item, OwnPlaces &own) {
+// of its own by recipe 1221) on the flight, its landing place's address now. Its place was emptied as it took off, or holds the pile it joins: if another
+// item is there by now it goes to a free one (PlaceNow), and nothing on its way writes nothing. None free: it stays on its way. (A bait's one goes over the last.)
+void Land(PlayerNo player, PlayerUserData::Flight &flight, CGameDataUsed &item, OwnPlaces &own) {
     MENU_ITEM_MOVE_INFO entry;
     entry.active = flight.active;
     entry.mode = flight.mode;
     entry.dest = PlaceAddress(PlaceOf(flight), own);
     dc2::memory::CopyTrackedBytes(&entry.item, &item, sizeof(CGameDataUsed));
+    if (entry.active != 0 && entry.dest != nullptr && entry.dest->item_no > 0 && entry.mode != MENU_MOVE_ITEM_ONE && !SwitchOn(TestSwitch::kFlightLandsOver)) {
+        if (item.item_no <= 0) {
+            flight.active = 0;
+            return;
+        }
+        CGameDataUsed *const chosen = std::exchange(entry.dest, PlaceNow(entry.dest, item.item_no, item.GetNum()));
+        if (entry.dest != nullptr && rod::KeptOf(player) == chosen && !SwitchOn(TestSwitch::kRodPlaceStays)) {
+            rod::PutKept(player, entry.dest); // (the weapon its rod took the place of: the game puts it back from where it is)
+        }
+        entry.mode = MENU_MOVE_ITEM_STACK; // (onto its own kind, or into the free place, whole)
+    }
     if (entry.active != 0 && entry.dest != nullptr) {
         CoopGameMenuMoveItemLand(&entry);
         dc2::memory::CopyTrackedBytes(&item, &entry.item, sizeof(CGameDataUsed));
@@ -225,19 +302,8 @@ MOS_CHANGE_PARAM *BadgeOf(const ActPlace &place, const ActPlace *seen = nullptr)
     return listed && (seen == nullptr || seen->no == badge->class_level) ? badge : nullptr;
 }
 
-// The first free place of the bag in the game, or of those beyond a full one (the places the game's own finds go over to); nullptr: none is free.
-static CGameDataUsed *FreeInBag() {
-    CUserDataManager *const user = GetUserDataMan();
-    for (int i = 0; i < GetNowBagMax(ITEM_BOARD_ALL); ++i) {
-        if (user->used_data[i].item_no <= 0) {
-            return &user->used_data[i];
-        }
-    }
-    return nullptr;
-}
-
 // The item to the bag's first free place. nullptr: none is free.
-static CGameDataUsed *ToBag(CGameDataUsed &item) {
+CGameDataUsed *ToBag(CGameDataUsed &item) {
     CGameDataUsed *const place = FreeInBag();
     if (place != nullptr) {
         place->CopyGameData(&item);
@@ -275,7 +341,11 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             if (a != nullptr && b != nullptr && act.quantity == 1) {
                 a->CopyGameData(b); // the game's own (the item page's put-back: a Ridepod pack's energy with it)
             } else if (a != nullptr && b != nullptr && act.quantity == 2) {
-                if (b->item_no > 0) {
+                if (b->item_no > 0 && act.a.kind == ActPlaceKind::kBoard && !SwitchOn(TestSwitch::kFlightLandsOver)) {
+                    a = PlaceNow(a, b->item_no, 1); // (the bait that comes off the rod: its place was chosen as the command was given)
+                    a = a == nullptr ? PlaceNow(&SpectolTransBefore, b->item_no, 1) : a; // (none free: set aside, it goes home as the menu shuts)
+                }
+                if (a != nullptr && b->item_no > 0) {
                     a->CopyDataItem(b->item_no); // the game's own (the bait commands: one more of the kind, or the first of it)
                 }
             } else if (a != nullptr && b != nullptr) {
@@ -296,7 +366,10 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             if (act.a.kind == ActPlaceKind::kFlight && a != nullptr && b != nullptr) { // SetMoveItemInfo's copy of the request
                 PlayerUserData::Flight &flight = record.flights[static_cast<std::size_t>(act.a.no)];
                 if (flight.active != 0) { // (one its menu never landed here: its player left with it on its way. It lands as the
-                    Land(flight, *a, own); // game lands every item it sets on its way, before the menu's next takes its place)
+                    Land(player, flight, *a, own); // game lands every item it sets on its way, before the menu's next takes its place)
+                    if (flight.active != 0 && a->item_no > 0 && SpectolTransBefore.item_no <= 0) { // (no place free: set aside, it goes home as the menu shuts)
+                        SpectolTransBefore.CopyGameData(a);
+                    }
                 }
                 dc2::memory::CopyTrackedBytes(a, b, sizeof(CGameDataUsed));
                 flight.active = 1;
@@ -308,7 +381,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             break;
         case ActKind::kLand:
             if (act.a.kind == ActPlaceKind::kFlight && a != nullptr) {
-                Land(record.flights[static_cast<std::size_t>(act.a.no)], *a, own);
+                Land(player, record.flights[static_cast<std::size_t>(act.a.no)], *a, own);
             }
             break;
         case ActKind::kTrim:
@@ -323,10 +396,9 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             }
             break;
         case ActKind::kSpectrum:
-            // (Its menu chose the place at the YES, seconds before. The world goes on under a menu here, so a find or a friend's item may lie there by now: then
-            // the first free place. None free: it stays set aside, whole, and goes home as the menu shuts.)
-            if (b != nullptr && b->item_no > 0 && !SwitchOn(TestSwitch::kSpectrumLandsOver)) {
-                b = FreeInBag();
+            // (Its menu chose the place at the YES, seconds before: PlaceNow. None free: it stays set aside, whole, and goes home as the menu shuts.)
+            if (b != nullptr && !SwitchOn(TestSwitch::kSpectrumLandsOver)) {
+                b = PlaceNow(b, ITEM_ID_SPECTOL);
                 if (b == nullptr && a != nullptr && a->item_no > 0) {
                     coop::LogLine("players: player %d's bag is full: item %d stays set aside, no spectrum made\n", player.number(), static_cast<int>(a->item_no));
                 }
@@ -480,7 +552,7 @@ std::optional<ActPlace> MenuPlaceOf(const void *address) {
         }
     }
     if (const std::optional<int> no = in(user->used_data, kBoardPlaces)) {
-        return ActPlace{ActPlaceKind::kBoard, *no, 0};
+        return ActPlace{ActPlaceKind::kBoard, *no, user->used_data[*no].item_no <= 0 ? ActPlace::kSeenFree : 0};
     }
     for (int hero = 0; hero < kHeroes; ++hero) {
         if (const std::optional<int> no = in(user->chara_data[hero].equip, kEquipSlots)) {
@@ -569,10 +641,20 @@ std::optional<KeptForm> KeptFormOf(PlayerNo player) {
     return std::nullopt; // (no badge of its box makes it)
 }
 
-void RunActs(PlayerNo player, const PlayerActs &acts) {
-    if (acts.count <= 0) {
+// LOCAL, lifetime: process. A row's own act before a player's acts run (OnActsForTest); none in a player's copy.
+static void (*g_on_acts)(PlayerNo player, const PlayerActs &acts) = nullptr;
+void OnActsForTest(void (*act)(PlayerNo player, const PlayerActs &acts)) {
+    g_on_acts = act;
+}
+
+void RunActs(PlayerNo player, const PlayerActs &asked) {
+    if (asked.count <= 0) {
         return;
     }
+    if (g_on_acts != nullptr) {
+        g_on_acts(player, asked);
+    }
+    const PlayerActs acts = Chosen(asked);
     PlayerUserData &record = SessionRow(player).user;
     OwnPlaces       own;
     std::memcpy(static_cast<void *>(&own.hand), record.hand.data(), sizeof own.hand);
@@ -655,7 +737,7 @@ static CGameDataUsed *ItemsHome(PlayerNo player, bool said = true) {
         for (PlayerUserData::Flight &flight : record.flights) {
             if (const int item_no = ItemNoOf(flight.item); flight.active != 0) {
                 WithItem(flight.item, [&](CGameDataUsed &item) {
-                    Land(flight, item, own);
+                    Land(to.player, flight, item, own);
                     flight.active = flight.active != 0 && ToBag(item) == nullptr ? 1 : 0; // (its place is none now: to the bag)
                 });
                 if (flight.active == 0 && to.said) {
@@ -722,6 +804,7 @@ struct MenusAsHome::Was {
     struct Of {
         HeldPlace                         hand{}, aside{};
         decltype(PlayerUserData::flights) flights{};
+        CGameDataUsed                    *rods = nullptr; // (where the weapon its rod took the place of is)
         std::vector<unsigned char>        board;
     } of[kMaxPlayers];
     // (every place an item on its way may land in)
@@ -761,6 +844,7 @@ MenusAsHome::MenusAsHome() {
         of.hand = row.hand;
         of.aside = row.aside;
         of.flights = row.flights;
+        of.rods = rod::KeptOf(player);
         if (const std::optional<LiveBag> bag = LiveBagOf(player)) {
             board(of.board, bag->board);
         }
@@ -788,6 +872,7 @@ MenusAsHome::~MenusAsHome() {
         row.hand = of.hand;
         row.aside = of.aside;
         row.flights = of.flights;
+        rod::PutKept(player, of.rods);
         if (const std::optional<LiveBag> bag = LiveBagOf(player); bag && !of.board.empty()) {
             std::memcpy(bag->board, of.board.data(), of.board.size());
         }

@@ -19,7 +19,7 @@
 // while the owner's last answer to that asker has another id. The item is followed by what it is, not by its place (things have ids).
 // A weapon taken from a profile that is away (s10-items-away; decision 167): nobody is asked, but one player's group decides: the take names the
 // lowest player in the session as it is asked, so one take is decided once, whoever comes in meanwhile. (Two takes of one weapon may name two, if a lower player comes in
-// beside the second taker in the frames before the first is answered: open, DCO2-NEW-coop-s10-items-edges.) That player quits:
+// beside the second taker in the frames before the first is answered: then the lower giver's stands and the other is taken back, items_words.hpp GivenTwice.) That player quits:
 // the take is over, and may be asked anew. A take is its taker's record (whose bag, the weapon, who decides), the
 // answer the deciding player's, and the weapon goes as a parcel of that player's that names the profile it came from. A group that hears
 // the parcel's id takes the weapon out of its own copy of that bag, and puts it back as it hears the id go (it had no room).

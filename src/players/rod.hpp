@@ -40,6 +40,9 @@ CGameDataUsed *FindRod(const RodNote &note, CGameDataUsed *first);
 void           Spend(CGameDataUsed &rod, const RodNote &note);
 void           SpendPoints(PlayerNo player, const PlayerAct &act, CGameDataUsed *place); // the act, on its tick (acts.cpp)
 
+// Where the player's weapon is while its rod is on (the game's FishGamePreEquip, each player's own), or nullptr; and set, as that weapon goes to another place.
+CGameDataUsed *KeptOf(PlayerNo player);
+void           PutKept(PlayerNo player, CGameDataUsed *place);
 // The player's fishing, if it is the one that runs, ends by the game's own way out in its pass.
 void StopFishing(PlayerNo player);
 // The player leaves this place's group (a leave, a drop, a cut: bodies.cpp LeaveBody and StepOut): its fishing ends and the weapon its rod took

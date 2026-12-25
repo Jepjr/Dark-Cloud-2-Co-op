@@ -293,8 +293,9 @@ enum class ActPlaceKind : unsigned char {
 struct ActPlace {
     ActPlaceKind kind = ActPlaceKind::kNone;
     int          no = 0;   // the slot within its kind (a board place, an equipment slot ...)
-    int          hero = 0; // the hero whose place it is (USER_CHARA: 0 Max, 1 Monica), for equipment, active items and a hero
-    friend bool operator==(const ActPlace &, const ActPlace &) = default;
+    int          hero = 0; // the hero whose place it is (USER_CHARA: 0 Max, 1 Monica), for equipment, active items and a hero; of a board place: kSeenFree or 0
+    static constexpr int kSeenFree = 1; // (its menu saw the place empty as it named it: acts.cpp Chosen)
+    friend bool operator==(const ActPlace &, const ActPlace &) = delete; // (one place, seen free or not: compare the kind and the number)
 };
 // What an act on the aquarium's fish carries beside its places (fish_acts.cpp; s9-aquarium-acts): the fish by its id in the aquarium's table,
 // and the second parent's, the menu's random state as its routine began (a roll is the menu's, made alike by every copy), a number (the
@@ -329,7 +330,6 @@ struct PlayerAct {
                            // list, a class change's form's place in its list, a reward's table entry, an item's number, 0 to 255
     static constexpr int kNoteBytes = 40;      // a fish's act's alone (FishNoteOf; or its id and 32 bytes of name), zero in every other
     std::array<unsigned char, kNoteBytes> note{};
-    friend bool operator==(const PlayerAct &, const PlayerAct &) = default;
 };
 // A player's acts in the order its menu made them (at most kMost between two of its inputs: a menu frame makes one or two, a
 // lift up to ten: the set-aside's copy and two deletes, two copies, two takes, two inits).

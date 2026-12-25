@@ -133,6 +133,8 @@ void Configure() {
     g_row.fish_end = std::getenv("DC2_ROW_FISH_END") != nullptr ? std::atoll(std::getenv("DC2_ROW_FISH_END")) : 0;
     g_row.flights = ReadSetups("DC2_ROW_FLIGHT");
     g_row.way_finds = ReadSetups("DC2_ROW_FIND_ON_WAY");
+    g_row.act_finds = ReadSetups("DC2_ROW_FIND_ON_ACTS");
+    coop::OnActsForTest(g_row.act_finds.empty() ? nullptr : &FindOnActs);
     g_row.leave_finds = ReadSetups("DC2_ROW_FIND_ON_LEAVE");
     coop::link::OnLeaveForTest(g_row.leave_finds.empty() ? nullptr : &FindOnLeave);
     g_row.loads = ReadSetups("DC2_ROW_PLACE_LOAD");

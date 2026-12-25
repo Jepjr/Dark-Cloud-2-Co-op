@@ -119,8 +119,6 @@ void SpendPoints(PlayerNo player, const PlayerAct &act, CGameDataUsed *place) {
     Spend(*rod, note);
 }
 
-namespace {
-// Where the player's weapon is while its rod is on (the game's FishGamePreEquip, each player's own), or nullptr.
 CGameDataUsed *KeptOf(PlayerNo player) {
     CGameDataUsed *kept = nullptr;
     if (const unsigned char *const at = swap::ValueNamed(player, "FishGamePreEquip"); at != nullptr) {
@@ -128,6 +126,13 @@ CGameDataUsed *KeptOf(PlayerNo player) {
     }
     return kept;
 }
+void PutKept(PlayerNo player, CGameDataUsed *place) {
+    if (const unsigned char *const at = swap::ValueNamed(player, "FishGamePreEquip"); at != nullptr) {
+        std::memcpy(const_cast<unsigned char *>(at), &place, sizeof place); // (the place is not const: swap_set.cpp PlaceOf)
+    }
+}
+
+namespace {
 // The hand of the player's menu, as every copy's step has it (acts.cpp RunActs), and whether a place of the bag is free (the game's own test).
 CGameDataUsed *HandOf(PlayerNo player) {
     return reinterpret_cast<CGameDataUsed *>(SessionRow(player).user.hand.data());

@@ -476,6 +476,8 @@ void          AsksStart();
 // step false: at a held frame (HoldFrame), its passes are no world step (WorldSteps counts none).
 void RunWorldAsks(bool step = true);
 // A player's own menu's acts on its items (acts.cpp; plan.md a11; DCO2-NEW-coop-s7-own-menu-acts).
+// What a row does before a player's acts run, in its pass, on every copy (DC2_ROW_FIND_ON_ACTS).
+void OnActsForTest(void (*act)(PlayerNo player, const PlayerActs &acts));
 // The place the game's menu names by an address, on the copy that draws the menu (the menu's hand is a place), or nothing (an
 // address no act names: a copy the menu keeps for itself); and a use's target (the game's ITEM_USE_TARGET type and object).
 std::optional<ActPlace> MenuPlaceOf(const void *address);

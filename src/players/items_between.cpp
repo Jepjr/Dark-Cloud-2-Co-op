@@ -441,7 +441,7 @@ void IntoAway(std::uint32_t profile, CGameDataUsed item) {
     }
 }
 // Another group's word that this item left the bag: the same one goes from this group's.
-void OutOfAway(std::uint32_t profile, const CGameDataUsed &item) {
+bool OutOfAway(std::uint32_t profile, const CGameDataUsed &item) {
     AwayLook look{item.item_no, SumOf(&item), -1, {}, false};
     if (!WithAwayBagInGame(profile, OutRun, &look)) {
         if (const std::optional<PlayerNo> player = PlayerOfProfile(profile); player && InPlace(*player)) { // (it came here before the word did)
@@ -449,6 +449,22 @@ void OutOfAway(std::uint32_t profile, const CGameDataUsed &item) {
         }
     }
     coop::LogLine("items: taken elsewhere away=%08x item=%d found=%d", profile, item.item_no, look.found ? 1 : 0);
+    return look.found;
+}
+// The weapon was given twice (GivenTwice): one stands, the other's parcel is over, and if it landed the weapon leaves that taker's bag, in the group the taker
+// is in (the others have that bag by its words).
+void OnlyOne(PlayerNo giver, int slot) {
+    const std::optional<Parcel> twice = GivenTwice(g_between, giver, slot);
+    if (!twice) {
+        return;
+    }
+    const CGameDataUsed item = ItemOf(*twice);
+    AwayLook            look{item.item_no, SumOf(&item), -1, {}, false};
+    if (twice->receipt == End::kGiven && InPlace(twice->to)) {
+        WithBagInGame(twice->to, OutRun, &look);
+    }
+    ParcelVoid(g_between, *twice);
+    coop::LogLine("items: given twice player=%d by=%d item=%d: the other's stands (out of the bag: %d)", twice->to.number(), twice->giver.number(), item.item_no, look.found ? 1 : 0);
 }
 
 bool TakeAnswered(PlayerNo taker, std::uint32_t id) {
@@ -776,12 +792,17 @@ void PutWord(PlayerNo player, int index, std::uint32_t word) {
     }
     // A parcel from a bag that is away: this group's copy of that bag follows (its id is the last word of it told).
     const std::uint32_t from = At(player, index - kId + kFrom);
+    const int           slot = index / kParcelWords;
     CGameDataUsed       item;
     std::memcpy(static_cast<void *>(&item), &At(player, index - kId), sizeof item);
-    if (from != 0 && word != 0) {
-        OutOfAway(from, item);
-    } else if (from != 0) {
-        IntoAway(from, item);
+    switch (AwayMoveOf(g_between, player, slot)) {
+        case AwayMove::kNone: break;
+        case AwayMove::kOut:
+            if (!OutOfAway(from, item) && !PlayerOfProfile(from)) { // (its player is back: the weapon may be anywhere, and nothing says it was given twice)
+                OnlyOne(player, slot);
+            }
+            break;
+        case AwayMove::kBack: IntoAway(from, item); break;
     }
 }
 
