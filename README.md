@@ -1,0 +1,91 @@
+# Dark Cloud 2 Co-op
+
+[![Release](https://img.shields.io/github/v/release/Jepjr/Dark-Cloud-2-Co-op?style=flat-square)](https://github.com/Jepjr/Dark-Cloud-2-Co-op/releases)
+[![ChronicleTwo](https://img.shields.io/badge/ChronicleTwo-d81b691-blue?style=flat-square)](https://github.com/TheMoonPeople/ChronicleTwo/commit/d81b691b00f38214c9a2bc49ad9d091a663b7807)
+[![Disc](https://img.shields.io/badge/disc-PAL%20%7C%20USA-orange?style=flat-square)](#dark-cloud-2-co-op)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey?style=flat-square)](#dark-cloud-2-co-op)
+
+Online co-op for Dark Cloud 2 (Dark Chronicle in Europe), for two players on two PCs. It is built on
+[ChronicleTwo](https://github.com/TheMoonPeople/ChronicleTwo), the PC port that TheMoonPeople are making from their
+decompilation of the game.
+
+I think a lot of people have divisive opinions on Dark Cloud 2 but it's the one I played first and have nostalgia for. It lends itself better to co-op than Dark Cloud 1 since both characters are more developed than DC1s roster. It also has the most room for improvement since it has more systems that can be developed that have mixed criticisms.
+
+## Features
+
+- Go your own ways in one world. One of you can be walking around Palm Brinks while the other is down a dungeon floor, and you meet up again by going to the same place. Nobody waits while the other opens a chest or talks to someone.
+- Your friend can join a game you have already started.
+- One of you is Max and the other Monica, each with your own bag, menus and camera. Digging through your inventory doesn't pause anyone else.
+- Fight through a floor side by side. What either of you uncovers goes on both maps, with your friend's arrow on it.
+- Go down, and your friend can stand over you with a Resurrection Powder.
+- Swap heroes partway through a game if you both agree.
+- Pass things to your friend straight from the Items page, or ask for something of theirs.
+- Keep building in Sindain while your friend is off somewhere else, and they find the new parts standing when they walk back in. Or build together and watch each other place them.
+- Go fishing or play Spheda on your own time. Your aquarium and rod points stay yours.
+- Inventions, the ideas behind them and key items count for both of you, whoever found them.
+
+## Install
+
+Version 0.1.0 is a proof of concept. Testing has been very light and hasn't gone very far into the game, so keep your own
+copies of any saves you care about. It is meant for playing with people you trust.
+
+You need Windows 10 or 11 (64-bit), a graphics card with Vulkan, and your own disc image: either the European disc
+(SCES-51190), which has been shown to work best, or the USA disc (SCUS-97213). Both players need the same disc and the same
+version of the mod. No game files are included.
+
+1. Download the zip from the [Releases](https://github.com/Jepjr/Dark-Cloud-2-Co-op/releases) page and unzip it anywhere.
+2. Run `Play Dark Cloud 2 Co-op.bat`.
+3. The first time, it asks to download the game's tables and scripts from ChronicleTwo, about 27 MB. Type `y`, or type the
+   path of a ChronicleTwo folder you already have at the same commit.
+4. Choose your disc image. Reading it takes a few minutes and only happens once.
+
+Your saves, settings and logs stay in the mod's folder. The programs aren't signed, so if Windows says it protected your PC,
+click **More info** and then **Run anyway**.
+
+## Playing together
+
+Choose **Multiplayer** on the title screen. The host picks **Host New Game** or **Host Continue** and the lobby shows a code.
+Your friend picks **Join**, then **Code**, and types it in. In the lobby you each name a profile and pick a character, and your
+profile keeps your bag in the host's save.
+
+A code has not been tried between two homes yet. Over the internet the sure way is a VPN such as Tailscale and **Join** by
+**IP address**, which also works on a home network. If a code gets no answer, the host can press Select in the lobby and type
+in the code on the friend's screen. While you host, the game asks your router to open its port; to stop that, put
+`{ "netplay_upnp": false }` in `coop_settings.json` in the mod's folder. Steam joins aren't in this version.
+
+In the game, L3 asks to swap heroes. On the Items page, R1 turns to your friend's bag. In town, Select opens Georama.
+
+If you go down in a dungeon, press Triangle to call for help; your friend revives you by pressing Cross beside you. A door with
+a story scene still to come asks your friend first, and leaving a dungeon floor asks them whether to come along.
+
+If the connection drops or the two games stop agreeing, the friend can join again from the title and finds their character
+and bag as the host's game has them.
+
+## Known issues
+
+- If one game is busy for a moment, while saving for instance, the friend can be cut off.
+- If your friend loses connection while you are building in Georama and goes to another area before the connection is
+  back, the parts you made before the drop are counted twice for them, so they hold a few too many. The town itself is not
+  affected.
+
+To report a problem, open an [issue](https://github.com/Jepjr/Dark-Cloud-2-Co-op/issues) and attach `log.txt` and the `logs`
+folder from both players, and `saves\crashes` if the game closed.
+
+## Plans
+
+I'm already developing separately but compatibly the Monster Badge mod which will work to both improve the monster badge system and give room for players 3 and 4. I also want to make a separate Georama mod to improve town liveliness, personality, and impact.
+
+## Building
+
+The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 328 recipe files that the
+build applies to its own copy of the port. 0.1.0 is built against ChronicleTwo `d81b691` (named in `upstream.pin`) with the
+Kazarov commit that one carries, `584cd2e`. The build scripts and the 568 tests, which run the game without a window, are not
+in this repository, so you can't build it from here.
+
+## Credits
+
+ChronicleTwo and its engine, Kazarov, are by TheMoonPeople. I direct the project and the code is written with Claude Code. The
+commit history here was tidied up from the working one: each commit holds its files as they are now, and its author date is
+the day that part was first merged.
+
+<sub>Dark Cloud 2 is © Sony Interactive Entertainment and Level-5. This is a fan project, not affiliated with either.</sub>
