@@ -232,6 +232,14 @@ public:
     void InLoad(bool loads);
     // ... and it goes on, where it looks for no datagram for long (an event's movie, run inside one frame). Receive says it by itself.
     void GoesOn();
+    // The beat (s14-busy-beat; DC1 netplay.cpp Keepalive, kBeatAfterMs, DCO-883): from now on, while `while_here` lives, the reader thread says
+    // a kBeat to each of these players this copy has said nothing to for kBeatAfterMs, every kBeatEveryMs, by the one sender: so a copy
+    // whose game thread only stands (a save, a slow frame) is never as quiet as one whose program or network stopped. All of them are named, those
+    // behind a relay too (DC1 DCO-896: peer 0 alone). It says how long the game stands, so the hearer never takes it for the game's word.
+    // DC1's 30 ms is under two of its ticks; two of our frames are 67.
+    static constexpr long long kBeatAfterMs = 60;
+    static constexpr long long kBeatEveryMs = 20;
+    void BeatTo(wire::PlayerSet hearers, std::weak_ptr<const void> while_here);
     // The system's word that a datagram this socket sent found no one at `port`: counted, on that port's link alone. The reader thread's as it
     // reads the word; and a selftest's own, given in the system's place: Windows gives some 200 of them a second for the whole PC, so
     // a case that waited for one hung on every other program there (s14-system-word). Never the game's.
@@ -320,6 +328,8 @@ private:
     void                  StunStep();
     bool                  TakeOutside(const unsigned char *data, std::size_t size, const Address &from);
     void                  ReleaseLocked();
+    void                  Beat();
+    wire::PlayerSet       SendToPlayersLocked(wire::Kind kind, PlayerNo from, wire::PlayerSet to, const void *payload, std::size_t size);
     std::optional<PeerIx> LinkOfLocked(const Address &from) const;
     bool                  SessionLocked(PlayerNo from, std::uint32_t session);
     void                  Run();
@@ -383,6 +393,11 @@ private:
     std::size_t          queued_bytes_ = 0;
 
     std::shared_ptr<SteamHelper> steam_; // (under lock_)
+
+    wire::PlayerSet           beat_to_;                // BeatTo's (under lock_, with the three below)
+    std::weak_ptr<const void> beat_while_;
+    long long                 said_ms_[kMaxPlayers] = {}; // when this copy last said something to each player, its beats and logs aside
+    long long                 beat_ms_ = 0;            // ... and its last beat
 
     std::mutex                              answer_lock_; // taken alone, or before lock_ (the answer sends): never after it
     std::function<void(const Received &)> answers_[static_cast<int>(Duty::kCount)]; // (under answer_lock_)

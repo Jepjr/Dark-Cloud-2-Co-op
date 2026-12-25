@@ -188,7 +188,9 @@ inline constexpr long long kQuietMs = 500;
 // (DC1's 750 ms, the 50 ms bar's one exception). The group's leader's copy alone holds (B4: one copy decides). A copy whose
 // leader's copy is silent past its silence time within its wait goes apart in place and plays on (DC1 DCO-877, the same rule
 // and time for every copy): its players a group of their own, nobody named gone, its way back the one way in (link); its quiet
-// counts within its wait, so a stall of its own (its reader's backlog unread) is never its leader's silence. From `from`, the
+// counts within its wait, so a stall of its own (its reader's backlog unread) is never its leader's silence. A copy whose game thread alone
+// stands (a save, a slow frame) is not silent: its reader thread says it lives (Endpoint::BeatTo, s14-busy-beat). It is waited for, kHoldAfterMs
+// at most: then its member's copy is held, and its leader's left by the time its game last said a word (twin beat-as-game), one in a load at load_gone_ms. From `from`, the
 // first frame of the member's the leader lacks, its input is at rest (AtRest of its last) in every copy's step: the leader's
 // silence word (kSilenceHold) says so with every frame message, through the frame the leader's own input reaches, and the gone
 // rule goes on beside play. Its copy, back (a frozen process: its own clock stood too), hears the word: if it took no frame from
@@ -564,6 +566,7 @@ private:
     }
 
     transport::Endpoint &endpoint_;
+    std::shared_ptr<const bool> here_ = std::make_shared<const bool>(true); // (its beats end with it: Endpoint::BeatTo)
     Ctl                 &ctl_;
     Members              members_;
     LockstepSettings     settings_;

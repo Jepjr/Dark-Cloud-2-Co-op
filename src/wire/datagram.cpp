@@ -131,9 +131,7 @@ std::optional<Probe> ReadProbe(const Datagram &datagram) {
     return probe;
 }
 
-std::optional<Datagram> BuildProbe(Kind kind, std::optional<PlayerNo> from, const Probe &probe, PlayerSet to) {
-    unsigned char buffer[kMaxPayload];
-    Writer        w(buffer);
+void WriteProbe(Writer &w, const Probe &probe) {
     w.put(probe.nonce);
     w.put(probe.stood_ms);
     w.put(static_cast<std::uint8_t>(probe.loads ? 1 : 0));
@@ -141,6 +139,12 @@ std::optional<Datagram> BuildProbe(Kind kind, std::optional<PlayerNo> from, cons
     for (std::uint16_t i = 0; i < probe.filler; ++i) {
         w.put(kProbeFill);
     }
+}
+
+std::optional<Datagram> BuildProbe(Kind kind, std::optional<PlayerNo> from, const Probe &probe, PlayerSet to) {
+    unsigned char buffer[kMaxPayload];
+    Writer        w(buffer);
+    WriteProbe(w, probe);
     if (!w.ok()) {
         return std::nullopt;
     }

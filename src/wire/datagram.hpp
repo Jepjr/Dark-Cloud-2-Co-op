@@ -87,6 +87,8 @@ enum class Kind : std::uint8_t {
     kLoadRecord,  // a copy's record of its last load: the numbers each arena it began counted on from (state load_record.hpp,
                   // s9-return-in), to every other copy of the session once a load ends; a copy that loads a place where that one stands
                   // counts from it (DC1's place checkpoint)
+    kBeat,        // a copy whose game says nothing for a moment (a save, a slow frame) lives: said by its reader thread, taken by the
+                  // hearer's, a Probe's bytes (how long its game stands, whether it loads). No word of its game (s14-busy-beat; DC1's kBusyBeat)
     kCount
 };
 // The partner log's kinds: bulk, taken on the reader thread alone (transport Endpoint::Duty::kLog). They are no sign of life: a
@@ -196,7 +198,8 @@ private:
     std::vector<unsigned char> bytes_;
 };
 
-// kProbe and kProbeAnswer: a number the asker chose, and filler to try a size of datagram on the path.
+class Writer;
+// kProbe, kProbeAnswer and kBeat (which nobody asked: nonce 0): a number the asker chose, and filler to try a size of datagram on the path.
 struct Probe {
     std::uint32_t nonce = 0;
     std::uint16_t filler = 0; // bytes that follow, all kProbeFill
@@ -208,6 +211,7 @@ struct Probe {
 inline constexpr std::uint8_t kProbeFill = 0xA5;
 inline constexpr std::size_t  kProbeHead = 11; // a probe's payload before its filler: nonce, stood_ms, loads, filler
 std::optional<Probe>          ReadProbe(const Datagram &datagram);
+void                          WriteProbe(Writer &w, const Probe &probe);
 std::optional<Datagram>       BuildProbe(Kind kind, std::optional<PlayerNo> from, const Probe &probe, PlayerSet to = {}); // (to: a player behind a relay)
 
 // kHelloAsk: the asker's number for this ask, and filler (kProbeFill) to kHelloAskSize bytes of payload. A copy answers an ask

@@ -573,6 +573,9 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
         const long long stall_ms = stall.ms >= 0 ? stall.ms : now.counts.silence_said_ms - stall.ms; // (below 0: that much past its silence time)
         Say("row: link stall copy=" + std::to_string(copy) + " tick=" + std::to_string(row_tick) + " ms=" + std::to_string(stall_ms) +
             " frame=" + std::to_string(now.next - 1));
+        if (stall.ms < 0) {
+            coop::link::FreezeForTest(stall_ms); // (its silence time is meant, and only a whole program that stops is silent)
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(stall_ms));
         Say("row: link stall over copy=" + std::to_string(copy) + " tick=" + std::to_string(row_tick));
     }

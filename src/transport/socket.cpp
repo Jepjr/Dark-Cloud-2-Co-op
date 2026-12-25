@@ -11,6 +11,7 @@
 
 #include "coop/core/switches.hpp"
 #include "coop/transport/steam.hpp"
+#include "coop/wire/writer.hpp"
 #include "coop/core/log_line.hpp"
 
 #if !defined(_WIN32)
@@ -707,6 +708,10 @@ void Endpoint::SendToAddress(Address to, const wire::Datagram &datagram) {
 
 wire::PlayerSet Endpoint::SendToPlayers(wire::Kind kind, PlayerNo from, wire::PlayerSet to, const void *payload, std::size_t size) {
     std::lock_guard<std::mutex> hold(lock_);
+    return SendToPlayersLocked(kind, from, to, payload, size);
+}
+
+wire::PlayerSet Endpoint::SendToPlayersLocked(wire::Kind kind, PlayerNo from, wire::PlayerSet to, const void *payload, std::size_t size) {
     if (!own_.Has(from) || size > wire::kMaxPayload) {
         return to;
     }
@@ -725,9 +730,43 @@ wire::PlayerSet Endpoint::SendToPlayers(wire::Kind kind, PlayerNo from, wire::Pl
         if (const std::optional<wire::Datagram> datagram = wire::Datagram::Build(kind, from, reached, payload, size)) {
             SendLocked(links_[i].address, *datagram);
             unsent = unsent.Without(reached);
+            for (PlayerNo player : AllPlayers()) {
+                // (a load's rest words are its reader thread's: past their last frame they say nothing new, and the beat alone says it loads)
+                if (reached.Has(player) && kind != wire::Kind::kBeat && kind != wire::Kind::kRest && !wire::LogKind(kind)) {
+                    said_ms_[player.row()] = Now();
+                }
+            }
         }
     }
     return unsent;
+}
+
+void Endpoint::BeatTo(wire::PlayerSet hearers, std::weak_ptr<const void> while_here) {
+    std::lock_guard<std::mutex> hold(lock_);
+    beat_to_ = hearers;
+    beat_while_ = std::move(while_here);
+}
+
+// The reader thread's, each time round (every 5 ms at most; a frozen copy's never).
+void Endpoint::Beat() {
+    std::lock_guard<std::mutex> hold(lock_);
+    const long long               now = Now();
+    const std::optional<PlayerNo> own = FirstOwnLocked();
+    if (beat_to_.empty() || !own || now - beat_ms_ < kBeatEveryMs || beat_while_.expired() || SwitchOn(TestSwitch::kBeatUnsaid)) {
+        return;
+    }
+    wire::PlayerSet due;
+    for (PlayerNo player : AllPlayers()) {
+        due = beat_to_.Has(player) && now - said_ms_[player.row()] >= kBeatAfterMs ? due.With(wire::PlayerSet::Of(player)) : due;
+    }
+    if (due.empty()) {
+        return;
+    }
+    beat_ms_ = now;
+    unsigned char buffer[wire::kProbeHead];
+    wire::Writer  w(buffer);
+    wire::WriteProbe(w, AnswerLocked(wire::Probe{}));
+    (void)SendToPlayersLocked(wire::Kind::kBeat, *own, due, w.data(), w.size());
 }
 
 Sent Endpoint::Probe(PeerIx link, std::uint32_t nonce) {
@@ -803,7 +842,7 @@ std::optional<Received> Endpoint::Receive() {
 
 // Whether a kind is a word of its copy's game thread, so its game goes on; the others are its reader thread's, or a log's.
 constexpr bool GameSends(wire::Kind kind) {
-    return kind != wire::Kind::kProbeAnswer && kind != wire::Kind::kRest && kind != wire::Kind::kOfferPiece && !wire::LogKind(kind);
+    return kind != wire::Kind::kProbeAnswer && kind != wire::Kind::kBeat && kind != wire::Kind::kRest && kind != wire::Kind::kOfferPiece && !wire::LogKind(kind);
 }
 
 // A datagram from a link, counted, and the gap since its last one learned (LinkStatus): the longest of each block of kGapBlockMs.
@@ -949,6 +988,18 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
             if (!h.to.empty() && h.to.Only(own_).empty()) {
                 return; // (for players elsewhere only: passed on above)
             }
+            if (h.kind == wire::Kind::kBeat) { // (heard above, as any datagram; its game goes on only as long ago as it says)
+                const std::optional<wire::Probe> beat = h.from ? wire::ReadProbe(*datagram) : std::nullopt;
+                if (!beat) {
+                    ++counts_.refused;
+                    return;
+                }
+                LinkStatus     &said = h.relayed ? behind_[h.from->row()] : row.status;
+                const long long stood = SwitchOn(TestSwitch::kBeatAsGame) ? 0 : static_cast<long long>(beat->stood_ms);
+                said.last_game_ms = std::max(said.last_game_ms, Now() - stood);
+                said.loads = beat->loads;
+                return; // (the reader thread's alone: a game thread that stands finds no pile of them)
+            }
         }
     }
     // (a log's are the kLog duty's alone: a game thread in a load would leave them filling the queue its frames wait in)
@@ -1028,6 +1079,7 @@ void Endpoint::Run() {
             }
         }
         StunStep();
+        Beat();
         if (read == 0) {
             if (clock_->Emulated()) {
                 clock_->IdleMs(1, here_); // (a test's clock: time passes only as its threads sleep on it)

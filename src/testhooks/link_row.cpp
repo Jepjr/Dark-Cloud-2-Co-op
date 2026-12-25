@@ -66,8 +66,8 @@
 //   DC2_ROW_EXIT_SLOW=<c>:<ms> copy c's teardown held <ms> at its process's end (an exit handler set before the link's, so it runs
 //                           after the link's Leave: a slow teardown)
 //   DC2_ROW_STALL=<c>:<t>:<ms>[,<c>:<t>:<ms>...] copy c's game thread held <ms>, at its row tick t once it is with its group (not arriving,
-//                           not behind): a PC's hitch, its reader thread still reading and answering probes (s7-drop-hold);
-//                           <ms> below 0: that much past the silence time its leader last said for it (s7-hold-lift)
+//                           not behind): a PC's hitch, its reader thread still reading and saying that it lives (s7-drop-hold, s14-busy-beat);
+//                           <ms> below 0: that much past the silence time its leader last said for it, its reader thread held too (s7-hold-lift)
 //   DC2_ROW_CATCHUP=<c>:<ms> copy c's every frame takes <ms> at least while it is behind its group: a slow PC's catch-up, 33.3 / <ms>
 //                           times its group's pace (s7-slow-catchup); at each one's end "row: link catchup slowed copy=<c> tick=<t>
 //                           frames=<n> ms=<ms>" (from its first slowed frame's end to its last's)

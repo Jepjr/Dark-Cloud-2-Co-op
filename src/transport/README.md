@@ -4,6 +4,8 @@ transport: sockets, Steam relay, UPnP, link shaping; includes core, wire; no gam
   on by its header to the players this copy has routes to. A port range for each copy (PortsOfCopy). An Address is a UDP
   address or a SteamID (Address::Steam): Endpoint::UseSteam gives it a SteamHelper, and the one sender sends a Steam link's
   datagrams through it; what the helper hears comes into the same Handle as a socket's.
+- Endpoint::BeatTo (s14-busy-beat; DC1's Keepalive, DCO-883, DCO-896): the reader thread says kBeat, every 20 ms, to each player the lockstep
+  names that this copy has said nothing to for 60 ms (a load's rest words are not counted: the beat says that it loads), through SendToPlayers' own body: one sender, no thread more. Heard, and never its game's word.
 - Endpoint::SetAnswer, the reader thread's duties: kRest (a busy copy's rest word), kOffer (an arriver served), kLog (the copies'
   logs: session\partner_log.hpp). A log's datagrams (wire::LogKind) are that duty's alone: never queued for the game's thread,
   never counted as heard, so a copy whose frames stopped is as silent as before.
