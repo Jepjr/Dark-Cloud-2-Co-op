@@ -495,6 +495,13 @@ struct KeptForm {
 std::optional<KeptForm> KeptFormOf(PlayerNo player);
 // Every copy's step: the member's acts the tick's row holds, each the game's own routine in its pass (asks.cpp).
 void RunActs(PlayerNo player, const PlayerActs &acts);
+// A press's acts (player_table.hpp ActSeen): whether one begins a press, how many acts from `from` on are one press's, and the bag's place an
+// act takes from (nullptr: none, or no place of the bag).
+bool            BeginsPress(const PlayerAct &act);
+int             PressLength(const PlayerActs &acts, int from);
+const ActPlace *ActTakesFrom(const PlayerAct &act);
+// MenuSeiton's top (view own_part.cpp CoopSeamBagSort): the kind a sort's act starts from goes in the game's own, and the world's back after it.
+void SortStarts(short *first);
 // What the player's own menu has off its bag (in its hand, on its way between two places, set aside by Spectrumise) back in it, outside any pass: where the
 // session ends under that menu (link leave_release.cpp; s10-ending-hand), for a save (loan.cpp) and before its seat's bag is another's (bags.cpp).
 void MenuItemsHome(PlayerNo player);

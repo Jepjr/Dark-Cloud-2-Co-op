@@ -34,6 +34,39 @@ void FillBag(LocalRow::Setup &setup, long long tick) {
     Say("row: filled player " + std::to_string(setup.player) + " tick=" + std::to_string(tick));
 }
 
+// DC2_ROW_BAG="<tick>:<player>:<place>:<item>*<n>,<item>*<n>...": the player's bag emptied, then those piles in it from that place on, each a pile of its own.
+void PutBag(long long tick) {
+    const char *text = std::getenv("DC2_ROW_BAG");
+    int         at = 0, number = 0, place = 0, read = 0;
+    if (g_row.bag_put || text == nullptr || std::sscanf(text, "%d:%d:%d:%n", &at, &number, &place, &read) < 3 || tick < at) {
+        return;
+    }
+    const auto player = coop::PlayerNo::FromNumber(number);
+    if (!player || coop::BodyOf(*player) == nullptr) {
+        return;
+    }
+    g_row.bag_put = true;
+    struct Piles {
+        const char *text;
+        int         place;
+    } piles{text + read, place};
+    coop::WithBagInGame(*player, [](void *arg) {
+        Piles            &all = *static_cast<Piles *>(arg);
+        CUserDataManager *user = GetUserDataMan();
+        for (CGameDataUsed &one : user->used_data) {
+            one.Init();
+        }
+        int item = 0, count = 0;
+        for (; all.text != nullptr && std::sscanf(all.text, "%d*%d", &item, &count) == 2 && all.place < user->GetItemBoardMaxNum(ITEM_BOARD_MAIN); ++all.place) {
+            user->CopyGameData(&user->used_data[all.place], item);
+            user->used_data[all.place].AddNum(count - user->used_data[all.place].GetNum(), 1);
+            all.text = std::strchr(all.text, ',');
+            all.text = all.text != nullptr ? all.text + 1 : nullptr;
+        }
+    }, &piles);
+    Say("row: bag put player " + std::to_string(number) + " tick=" + std::to_string(tick));
+}
+
 // DC2_ROW_FIND: the player gets the item by the game's own GetItem, as a chest gives it; " fit=<n>": GetItem's answer, how many went into
 // the board's own places (the rest into its overflow places, by the game's GetOverItem).
 void FindItem(LocalRow::Setup &setup, long long tick) {

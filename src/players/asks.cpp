@@ -230,10 +230,13 @@ void KeepAsks(PlayerNo player, const PlayerAsks &asks) {
     kept.active = asks.active >= 0 ? asks.active : kept.active; // (its last close's hero: the one its menu left active)
     kept.skip = kept.skip || asks.skip;
     kept.eye_end = kept.eye_end || asks.eye_end;
-    for (int i = 0; i < asks.acts.count; ++i) {
-        if (kept.acts.count >= PlayerActs::kMost) {
+    for (int i = 0, press = 0; i < asks.acts.count; ++i) {
+        press = i == 0 || BeginsPress(asks.acts.list[static_cast<std::size_t>(i)]) ? PressLength(asks.acts, i) : press - 1; // (what is left of its press)
+        const int room = PlayerActs::kMost - kept.acts.count;
+        if (SwitchOn(TestSwitch::kPressCut) ? room <= 0 : room < press) { // (a press whole, or none of it: a lift told in part has its item twice, or not at all)
             coop::LogLine("players: player %d: %d acts of its menu with %d not run yet: dropped\n", player.number(),
                           asks.acts.count - i, kept.acts.count);
+            SessionRow(player).user.acts_run += SwitchOn(TestSwitch::kPressCut) ? 0u : static_cast<std::uint32_t>(asks.acts.count - i); // (its menu waits for no act that never runs)
             break;
         }
         kept.acts.list[static_cast<std::size_t>(kept.acts.count++)] = asks.acts.list[static_cast<std::size_t>(i)];

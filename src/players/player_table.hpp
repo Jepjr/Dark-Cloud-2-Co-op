@@ -282,6 +282,7 @@ enum class ActKind : unsigned char {
     kRodPoints, // (its fishing rod's points page kept: a the rod's place, its note RodNote: rod.hpp)
     kEventMenu, // (its own event's menu is closed: c.no which, the item picked in a.no + 100 * b.no, one more than its number, 0 none; event_slot.hpp)
     kAgain, // (its place is to be loaded again, its numbers as kLeave's: leave.hpp LoadAgain; asked by the link, link_again.ipp)
+    kSort, // (the bag sorted on an item page: quantity the kind of item its order starts from, the game's sort_top_type as its menu had it)
     kFuse, kBoil, kName, // (written into an item in place, its note WriteNote: a spectrum put into a weapon, a fish boiled, a new name; menu_writes.hpp)
     kCount
 };
@@ -321,6 +322,14 @@ struct MakeNote {
     std::int16_t            count = 0;
     std::array<Material, 4> material{};
 };
+// What its menu saw as it told an act (view AskAct): whether the act begins a press (the acts of one menu frame: they all run, or none:
+// acts.cpp RunActs, asks.cpp KeepAsks), and the item, and how many, in the bag's place the act takes from (ActTakesFrom): 0, 0 none.
+// An act with a note is a press of its own, and says none.
+struct ActSeen {
+    bool first = false;
+    int  item = 0;
+    int  count = 0; // (0 to 255)
+};
 struct PlayerAct {
     ActKind  kind = ActKind::kSwap;
     ActPlace a;            // a swap's destination; a use's item; a copy's, an init's, a delete's place; a take's, a land's flight
@@ -331,6 +340,7 @@ struct PlayerAct {
                            // list, a class change's form's place in its list, a reward's table entry, an item's number, 0 to 255
     static constexpr int kNoteBytes = 40;      // a fish's act's (FishNoteOf; or its id and 32 bytes of name) and a menu's write's (menu_writes.hpp), zero in every other
     std::array<unsigned char, kNoteBytes> note{};
+    ActSeen                               seen;
 };
 // A player's acts in the order its menu made them (at most kMost between two of its inputs: a menu frame makes one or two, a
 // lift up to ten: the set-aside's copy and two deletes, two copies, two takes, two inits).

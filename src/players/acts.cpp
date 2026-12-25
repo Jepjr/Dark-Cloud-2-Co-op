@@ -313,6 +313,42 @@ CGameDataUsed *ToBag(CGameDataUsed &item) {
     return place;
 }
 
+constexpr int kSortKinds = 36; // (menucommon.cpp sort_type_count, its file's own)
+// SHARED, lifetime: tick (one call long, as pictures.cpp's of the album). The bag's sort's act that runs: the kind its order starts from, and where the game keeps it.
+struct BagSort {
+    int    first = 0; // (0: none runs)
+    short *at = nullptr;
+    short  world = 0;
+};
+BagSort g_bag_sort;
+
+// Whether a press finds the bag as its menu saw it: each bag's place it takes from, as the press first names it, holds the item its menu
+// saw there (a copy's: as many too, since the lines after it count on them). The world may be another by the press's tick: a sort of the same
+// menu not run yet, a gift, a friend's hand.
+bool PressFits(PlayerNo player, const PlayerActs &acts, int from, int count) {
+    CUserDataManager *const user = GetUserDataMan();
+    bool                    named[kBoardPlaces] = {};
+    for (int i = from; user != nullptr && i < from + count; ++i) {
+        const PlayerAct       &act = acts.list[static_cast<std::size_t>(i)];
+        const ActPlace *const  place = ActTakesFrom(act);
+        if (place != nullptr && place->no >= 0 && place->no < kBoardPlaces && !named[place->no] && act.seen.item > 0) {
+            const CGameDataUsed &there = user->used_data[place->no];
+            const int            many = std::min(there.item_no > 0 ? user->used_data[place->no].GetNum() : 0, 255);
+            if (there.item_no != act.seen.item || (act.kind == ActKind::kCopy && many != act.seen.count)) {
+                coop::LogLine("players: player %d's press is refused: place %d has item %d x%d, its menu saw item %d x%d\n", player.number(), place->no,
+                              static_cast<int>(there.item_no), many, act.seen.item, act.seen.count);
+                return false;
+            }
+        }
+        for (const ActPlace *const one : {&act.a, &act.b, &act.c}) {
+            if (one->kind == ActPlaceKind::kBoard && one->no >= 0 && one->no < kBoardPlaces) {
+                named[one->no] = true;
+            }
+        }
+    }
+    return true;
+}
+
 // One act, in the player's pass (its bag is the game's board): the game's own routine, or its own line, on the places named.
 void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
     PlayerUserData &record = SessionRow(player).user;
@@ -321,7 +357,9 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
     switch (act.kind) {
         case ActKind::kSwap:
             if (a != nullptr && b != nullptr) {
-                CoopGameMenuDataSwap(a, b, act.quantity); // the game's own (menusys.cpp MenuDataSwap)
+                // (A lift takes no more than is there: the game's routine gives the hand the number it is told.)
+                const bool lifts = b->item_no <= 0 && a->item_no > 0 && !SwitchOn(TestSwitch::kPressUnbound);
+                CoopGameMenuDataSwap(a, b, lifts ? std::min(act.quantity, a->GetNum()) : act.quantity); // the game's own (menusys.cpp MenuDataSwap)
             }
             break;
         case ActKind::kExchange:
@@ -466,6 +504,15 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             }
             break;
         case ActKind::kLeave: LeaveByMenu(player, act.quantity, act.a.no + 100 * act.b.no, act.c.no - 1); break;
+        case ActKind::kSort: { // the game's own (menucommon.cpp MenuSeiton) on the bag as it is now, from the order the menu's started at
+            g_bag_sort = BagSort{act.quantity};
+            MenuSeiton(GetUserDataMan()->used_data, MENU_BAG_PLACE_MAX);
+            if (g_bag_sort.at != nullptr) {
+                *g_bag_sort.at = g_bag_sort.world; // (the world's own start is no player's: a town's bag-full page)
+            }
+            g_bag_sort = BagSort{};
+            break;
+        }
         case ActKind::kAgain: LeaveToLoadAgain(player, act.a.no + 100 * act.b.no); break;
         case ActKind::kParts:
         case ActKind::kPay:
@@ -651,6 +698,42 @@ void OnActsForTest(void (*act)(PlayerNo player, const PlayerActs &acts)) {
     g_on_acts = act;
 }
 
+void SortStarts(short *first) {
+    if (first == nullptr || g_bag_sort.first <= 0) {
+        return;
+    }
+    g_bag_sort.at = first;
+    g_bag_sort.world = std::exchange(*first, static_cast<short>(g_bag_sort.first < kSortKinds ? g_bag_sort.first : 1));
+}
+
+bool BeginsPress(const PlayerAct &act) {
+    return act.seen.first || act.kind >= ActKind::kFishPut;
+}
+
+int PressLength(const PlayerActs &acts, int from) {
+    int to = from + 1;
+    while (to < acts.count && to < PlayerActs::kMost && !BeginsPress(acts.list[static_cast<std::size_t>(to)])) {
+        ++to;
+    }
+    return to - from;
+}
+
+const ActPlace *ActTakesFrom(const PlayerAct &act) {
+    const ActPlace *place = nullptr;
+    switch (act.kind) {
+        case ActKind::kSwap:
+        case ActKind::kUse:
+        case ActKind::kDelete:
+        case ActKind::kAside:
+        case ActKind::kBuildUp:
+        case ActKind::kSeal: place = &act.a; break;
+        case ActKind::kExchange:
+        case ActKind::kCopy: place = &act.b; break;
+        default: break;
+    }
+    return place != nullptr && place->kind == ActPlaceKind::kBoard ? place : nullptr;
+}
+
 void RunActs(PlayerNo player, const PlayerActs &asked) {
     if (asked.count <= 0) {
         return;
@@ -677,9 +760,13 @@ void RunActs(PlayerNo player, const PlayerActs &asked) {
         SetFishingGamePreEquip(&own.hand);
     }
     g_running.act = true;
-    for (int i = 0; i < acts.count && i < PlayerActs::kMost; ++i) {
-        RunAct(player, acts.list[static_cast<std::size_t>(i)], own);
-        ++record.acts_run;
+    for (int i = 0, press = 0; i < acts.count && i < PlayerActs::kMost; i += press) {
+        press = std::max(1, PressLength(acts, i));
+        const bool runs = SwitchOn(TestSwitch::kPressUnbound) || PressFits(player, acts, i, press);
+        for (int k = i; runs && k < i + press; ++k) {
+            RunAct(player, acts.list[static_cast<std::size_t>(k)], own);
+        }
+        record.acts_run += static_cast<std::uint32_t>(press); // (a refused one is over too: its menu shows the world then)
     }
     g_running.act = false;
     if (CheckFishingWeapon(&own.hand) != 0) {

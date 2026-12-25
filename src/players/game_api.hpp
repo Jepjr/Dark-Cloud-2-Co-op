@@ -138,6 +138,7 @@
 #include "menudraw.hpp" // MenuPosData: the menu the hero change's effect asks about (passes.cpp CoopSeamQuickChangeEffect)
 #include "menumain.hpp"
 #include "menucls1.hpp"
+#include "menucommon.hpp" // MenuSeiton (acts.cpp kSort)
 #include "menusys.hpp"
 #include "nameregi.hpp" // CheckDeleteNameRegisteItem: what the game takes a name ticket for (menu_writes.cpp)
 #include "savedata.hpp"

@@ -369,6 +369,9 @@ class CGameDataUsed;
 void CoopSeamMenuSwap(CGameDataUsed *destination, CGameDataUsed *source, int quantity);
 void CoopSeamMenuSwapEnd(); // (MenuDataSwap's end: its GameDataSwap inside is its own act's)
 void CoopSeamGameSwap(CGameDataUsed *first, CGameDataUsed *second, int mode);
+// MenuSeiton, before its first line and after the static above it: the bag is sorted from the kind of item `first` (told: a player's own page
+// hands the whole sort to every copy as one act; the act's own run puts its start in `first`).
+void CoopSeamBagSort(CGameDataUsed *items, int count, short *first);
 void CoopSeamMenuUse(CGameDataUsed *item, int target_type, void *target);
 // What a player's own menu does to the album (inventmn.cpp; s9-photos-together), told at the top of the game's routine: a place emptied
 // (Init_USER_PICTURE_INFO: thrown away, or moved to the album file), a picture copied into one (Copy_USER_PICTURE_INFO: from the album

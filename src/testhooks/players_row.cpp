@@ -187,6 +187,8 @@
 // on a floor it waits until no event runs. DC2_ROW_EVENT_ASIDE=1: each waits until a menu's Spectrumise has set an item aside.
 // DC2_ROW_FIND_ASIDE=1: so does each of DC2_ROW_FIND. DC2_ROW_FILL_ALL=1: DC2_ROW_FILL's fish take the places beyond the bag's own too.
 // "row: menu holds <n> hand=<item> way=<item> aside=<item> tick=<t>" (test_menu_ended_hand.py): what the player's own menu has off its bag, when it changes.
+// DC2_ROW_ACT_ROOM=<n>: a player's own row holds n acts of its menu at most (test_own_sort.py).
+// DC2_ROW_BAG="<tick>:<player>:<place>:<item>*<n>,..." (test_own_sort.py): the bag emptied, then those piles ("row: bag put player <n> tick=<t>").
 // DC2_ROW_BAG_ORDER=<n> (test_bag_full_sort.py): "row: bag order <n> frame=<f> first=<the first 8 places' items> all=<a sum of every place's>", when it changes.
 // Player 0: nobody's, as a scene a place or a boss's end starts by itself (asked outside every pass, where player 1 is).
 // DC2_ROW_AHEAD="<map name> ..." asks every event of those maps' scripts ahead at tick 30 ("row: ahead script=<map> event=<n>
@@ -402,6 +404,7 @@ struct LocalRow {
     bool               event_aside = false; // DC2_ROW_EVENT_ASIDE
     bool               find_aside = false; // DC2_ROW_FIND_ASIDE
     std::string        menu_holds[coop::kMaxPlayers]; // "row: menu holds", as last said
+    bool               bag_put = false; // DC2_ROW_BAG, done
     int                bag_order = 0;  // DC2_ROW_BAG_ORDER
     std::string        bag_order_said; // "row: bag order", as last said
     std::vector<Setup> floor_ids;  // DC2_ROW_FLOOR_ID (player: the dungeon, from 0; value: its floor)

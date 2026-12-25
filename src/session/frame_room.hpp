@@ -36,7 +36,7 @@ constexpr std::size_t CommandWire(std::size_t size) { // a command's bytes in a 
 }
 inline constexpr int         kPadPorts = 2;   // the game's two pad ports (players pads.cpp kPorts)
 inline constexpr std::size_t kInOutBytes = CommandWire(1 + 8 + 1) + CommandWire(1 + 1 + 8 + 1); // one player's in and its out
-inline constexpr std::size_t kPlainActBytes = 1 + 3 * 3 + 1; // a menu's act with no note (command.cpp Make: under kActNoteFrom)
+inline constexpr std::size_t kPlainActBytes = 1 + 3 * 3 + 1 + 2 + 1; // a menu's act with no note, what its menu saw after it (command.cpp Make: under kActNoteFrom)
 static_assert(FrameRoom(kPadPorts) >= CommandWire(kMaxCommandBytes), "any one command goes in a frame of a copy of two players");
 static_assert(FrameRoom(kPadPorts) >= kMaxPlayers * kInOutBytes, "every player's in and out, which never wait, go in one frame");
 

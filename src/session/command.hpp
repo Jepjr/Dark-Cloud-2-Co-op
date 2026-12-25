@@ -157,7 +157,7 @@ struct EyeEndCommand {
 // coop-s7-own-menu-acts). The kinds are players' (ActPlaceKind); here only their count and the slots' ranges are checked.
 inline constexpr int kActPlaceKinds = 15; // players' ActPlaceKind count (players checks it)
 inline constexpr int kActSlots = 150;     // a place's slot, 0 to kActSlots - 1 (the game's bag has 150 places)
-inline constexpr int kActKinds = 54;      // players' ActKind count: a swap, a use, an exchange, the item page's moves, Spectrumise's two, a build-up, a form, a class change's three, a way out, the Georama parts menu's five, a floor's seal, a rod put away, the aquarium's nine, a fallen player's way out, a revive, a call for help, a support character's ability, a save screen left, an item between players' seven, a rod's points, an own event's menu closed, its place loaded again, an item written in place three ways
+inline constexpr int kActKinds = 55;      // players' ActKind count: a swap, a use, an exchange, the item page's moves, Spectrumise's two, a build-up, a form, a class change's three, a way out, the Georama parts menu's five, a floor's seal, a rod put away, the aquarium's nine, a fallen player's way out, a revive, a call for help, a support character's ability, a save screen left, an item between players' seven, a rod's points, an own event's menu closed, its place loaded again, a bag sorted, an item written in place three ways
 inline constexpr int kActNoteFrom = 24;   // ... the aquarium's and what follows, each with a note after its quantity (players' PlayerAct::note: which fish, which item)
 inline constexpr int kActNoteBytes = 40;
 // The inventions page's three, whose notes are numbers of two bytes, each checked as it is read (players' IdeasNote, MakeNote): ideas, an
@@ -166,6 +166,7 @@ inline constexpr int kActIdea = 37, kActInvent = 38, kActMake = 39;
 inline constexpr int kActIdeaNumbers = 10000; // an idea's number, 0 (none) to kActIdeaNumbers - 1
 inline constexpr int kActMakeMost = 999;      // of one item at once
 inline constexpr int kActMaterials = 4;
+inline constexpr int kActItems = 0x8000; // an item's number in what an act's menu saw (the game's are of two bytes, signed)
 struct ActPlace {
     int kind = 0; // 0 to kActPlaceKinds - 1
     int no = 0;   // 0 to kActSlots - 1
@@ -179,6 +180,9 @@ struct ActCommand {
     ActPlace c;            // a take's landing place
     int      quantity = 0; // a swap's quantity, an exchange's mode, a delete's count, a take's mode, 0 to 255
     std::array<unsigned char, kActNoteBytes> note{}; // (kind from kActNoteFrom on; any bytes: the step takes a fish by its id or none; the inventions page's: checked)
+    int      seen_item = 0;  // (a kind under kActNoteFrom) the item its menu saw where it takes from, 0 to kActItems - 1 (0: none said)
+    int      seen_count = 0; // ... and how many, 0 to 255
+    bool     first = false;  // ... and whether it begins a press (players' ActSeen)
     friend bool operator==(const ActCommand &, const ActCommand &) = default;
 };
 // An own menu's close's fishing: which of the closes' fishing pieces it reached (the dungeon's; the town's end of a running

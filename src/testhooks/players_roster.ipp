@@ -172,6 +172,9 @@ void Configure() {
     const char *save = std::getenv("DC2_ROW_SAVE");
     const char *load = std::getenv("DC2_ROW_LOAD");
     const char *bag_order = std::getenv("DC2_ROW_BAG_ORDER");
+    if (const char *room = std::getenv("DC2_ROW_ACT_ROOM")) {
+        coop::ActRoomForTest(std::atoi(room));
+    }
     g_row.bag_order = bag_order != nullptr ? std::atoi(bag_order) : 0;
     g_row.save_tick = save != nullptr ? std::atoll(save) : -1;
     g_row.load_tick = load != nullptr ? std::atoll(load) : -1;

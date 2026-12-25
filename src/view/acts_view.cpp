@@ -99,6 +99,8 @@ struct ViewPart {
     std::optional<PlayerNo>    player;
     std::vector<Span>          spans;
     std::vector<unsigned char> world;
+    int                        press = -1; // where in its row's acts the part's press began (-1: none told)
+    bool                       refused = false; // ... and no room was left for all of it: none of it goes
 };
 ViewPart g_view_part;
 
@@ -224,16 +226,48 @@ bool ActsPending(PlayerNo player) {
     return Pending(player);
 }
 
+// LOCAL, lifetime: process. A row's own bound on a press's acts (ActRoomForTest); the row's own room in a player's copy.
+struct ActRoom {
+    int most = PlayerActs::kMost;
+};
+static ActRoom g_act_room;
+
+void ActRoomForTest(int most) {
+    g_act_room.most = std::clamp(most, 0, PlayerActs::kMost);
+}
+
 bool AskAct(PlayerNo player, const PlayerAct &act) {
     PlayerOwnRow &own = OwnRow(player);
-    if (own.acts.count >= PlayerActs::kMost) {
+    const bool    in_part = g_view_part.player == player;
+    if (in_part && g_view_part.refused) {
+        return false;
+    }
+    if (own.acts.count >= g_act_room.most) {
         if (SayOnce("full")) {
-            coop::LogLine("own acts: player %d: more than %d acts before its next input: the rest stay its menu's view\n", player.number(),
-                          PlayerActs::kMost);
+            coop::LogLine("own acts: player %d: more than %d acts before its next input: %s\n", player.number(), g_act_room.most,
+                          in_part && !SwitchOn(TestSwitch::kPressCut) ? "none of the press goes" : "the rest stay its menu's view");
+        }
+        if (in_part && !SwitchOn(TestSwitch::kPressCut)) { // (what the press told so far too: all of it goes, or none)
+            const int told = g_view_part.press >= 0 ? own.acts.count - g_view_part.press : 0;
+            own.acts.count -= told;
+            own.acts_until -= static_cast<std::uint32_t>(told);
+            g_view_part.refused = true;
         }
         return false;
     }
-    own.acts.list[static_cast<std::size_t>(own.acts.count++)] = act;
+    PlayerAct &told = own.acts.list[static_cast<std::size_t>(own.acts.count)];
+    told = act;
+    told.seen = ActSeen{!in_part || g_view_part.press < 0, 0, 0};
+    if (in_part) {
+        g_view_part.press = g_view_part.press < 0 ? own.acts.count : g_view_part.press;
+        CUserDataManager *const user = GetUserDataMan();
+        if (const ActPlace *const from = ActTakesFrom(told); from != nullptr && user != nullptr && from->no >= 0 && from->no < PlayerUserData::kPlaces) {
+            CGameDataUsed &there = user->used_data[from->no]; // (as the menu shows it: its view is in)
+            told.seen.item = std::max<int>(there.item_no, 0);
+            told.seen.count = there.item_no > 0 ? std::clamp(there.GetNum(), 0, 255) : 0;
+        }
+    }
+    ++own.acts.count;
     CountAct(player);
     return true;
 }
@@ -294,7 +328,13 @@ void EndActsView() {
             runs.push_back(ActsView::Run{i, {now[i]}});
         }
     }
-    if (Pending(player)) {
+    if (g_view_part.refused) { // (none of its press goes: the menu shows what it showed before it, its hand too)
+        const PlayerUserData &record = SessionRow(player).user;
+        if (CGameDataUsed *hand = MenuHand()) {
+            const bool before = Pending(player) && view.hand.size() == sizeof *hand;
+            std::memcpy(static_cast<void *>(hand), before ? view.hand.data() : record.hand.data(), sizeof *hand);
+        }
+    } else if (Pending(player)) {
         view.runs = std::move(runs);
         view.region = now.size();
         if (const CGameDataUsed *hand = MenuHand()) {

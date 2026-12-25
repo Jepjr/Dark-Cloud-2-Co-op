@@ -142,6 +142,12 @@ std::optional<ActCommand> ReadAct(wire::Reader &r) {
     for (int i = 0; act.kind >= kActNoteFrom && !numbers && i < kActNoteBytes; ++i) {
         act.note[static_cast<std::size_t>(i)] = r.take<std::uint8_t>("act: its note");
     }
+    if (act.kind < kActNoteFrom) {
+        const auto seen = r.take<std::uint16_t>("act: seen"); // (any value: the item, and in its top bit whether it begins a press)
+        act.first = (seen & kActItems) != 0;
+        act.seen_item = seen & (kActItems - 1);
+        act.seen_count = r.take<std::uint8_t>("act: seen count"); // (any value)
+    }
     if (!r.done("act: its end")) {
         return std::nullopt;
     }
@@ -411,6 +417,10 @@ Command Make(const ActCommand &act) {
     w.put(static_cast<std::uint8_t>(act.quantity));
     for (int i = 0; act.kind >= kActNoteFrom && i < kActNoteBytes; ++i) {
         w.put(static_cast<std::uint8_t>(act.note[static_cast<std::size_t>(i)]));
+    }
+    if (act.kind < kActNoteFrom) {
+        w.put(static_cast<std::uint16_t>((act.seen_item & (kActItems - 1)) | (act.first ? kActItems : 0)));
+        w.put(static_cast<std::uint8_t>(act.seen_count));
     }
     c.size_ = static_cast<std::uint8_t>(w.size());
     return c;

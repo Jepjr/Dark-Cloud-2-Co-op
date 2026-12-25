@@ -230,7 +230,8 @@ void AsksAsCommands(const PlayerAsks &asks, std::vector<session::Command> &comma
     for (int i = 0; i < asks.acts.count && i < PlayerActs::kMost; ++i) { // its menu's acts, one command each, in their order
         const PlayerAct  &act = asks.acts.list[static_cast<std::size_t>(i)];
         const auto        place = [](const ActPlace &p) { return session::ActPlace{static_cast<int>(p.kind), p.no, p.hero}; };
-        commands.push_back(session::Make(session::ActCommand{static_cast<int>(act.kind), place(act.a), place(act.b), place(act.c), std::clamp(act.quantity, 0, 255), act.note}));
+        commands.push_back(session::Make(session::ActCommand{static_cast<int>(act.kind), place(act.a), place(act.b), place(act.c), std::clamp(act.quantity, 0, 255), act.note,
+                                                             std::clamp(act.seen.item, 0, session::kActItems - 1), std::clamp(act.seen.count, 0, 255), act.seen.first}));
     }
 }
 
@@ -369,7 +370,7 @@ void PutDue(const session::Due &due, bool again = false) {
         } else if (const std::optional<session::ActCommand> act = session::AsAct(outcome.command); act && asks.acts.count < PlayerActs::kMost) {
             const auto place = [](const session::ActPlace &p) { return ActPlace{static_cast<ActPlaceKind>(p.kind), p.no, p.hero}; };
             asks.acts.list[static_cast<std::size_t>(asks.acts.count++)] =
-                PlayerAct{static_cast<ActKind>(act->kind), place(act->a), place(act->b), place(act->c), act->quantity, act->note};
+                PlayerAct{static_cast<ActKind>(act->kind), place(act->a), place(act->b), place(act->c), act->quantity, act->note, ActSeen{act->first, act->seen_item, act->seen_count}};
         }
     }
     PutFrameInputs(inputs);

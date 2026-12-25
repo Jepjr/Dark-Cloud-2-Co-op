@@ -181,6 +181,7 @@ void                       ResetOwnStaticsPending(); // an anchor's values not h
 // A player's own menu's acts on its items (acts_view.cpp; players acts.cpp runs them; DCO2-NEW-coop-s7-own-menu-acts).
 // The act to the player's own row, handed to a tick with its input as its refresh is (false: no room left, said once).
 bool AskAct(PlayerNo player, const PlayerAct &act);
+void ActRoomForTest(int most); // (a row's: as if a player's row held that many acts at most)
 // Whether acts the player asked for on this copy have not all run yet.
 bool ActsPending(PlayerNo player);
 // The player whose own menu's part runs now, its acts the world's (own_part.cpp); nothing: the game's own menu, or no part.

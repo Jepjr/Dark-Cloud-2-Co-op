@@ -2,10 +2,11 @@
 target port/src/object/menu/menucommon.cpp
 base port/src/object/menu/menucommon.cpp
 from d7950a127ea6c6a53f3f7f7d95e7a81e1b84f5eb
-to 0566d644f95b9ab15d4458422f01601066f96ab7
+to da2cc4db6fa55b516a3fed95807adca848ef428e
 @@ -40,0 +41,1
 +#include "coop/seam/coop_seam.hpp"
-@@ -475,0 +477,1
+@@ -475,0 +477,2
 +    CoopSeamOwnStatic(&sort_top_type, static_cast<int>(sizeof(sort_top_type)), "MenuSeiton sort_top_type");
-@@ -949,0 +952,1
++    CoopSeamBagSort(items, count, &sort_top_type);
+@@ -949,0 +953,1
 +    if (CoopSeamMenuSoundQuiet()) return;

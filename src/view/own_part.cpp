@@ -68,6 +68,7 @@ PendingStatics g_pending_statics;
 struct OwnPartNow {
     std::optional<PlayerNo>                                 player;
     std::vector<std::pair<int, std::vector<unsigned char>>> world; // (index into g_own_statics.list, the world's bytes)
+    bool                                                    sorted = false; // its page sorts the bag: that is one act, its exchanges none
     OwnFadeSwap                                             fade;  // the screen fade its Begin swapped in (own_effects.cpp)
 };
 OwnPartNow g_own_part;
@@ -498,7 +499,7 @@ void CoopSeamMenuSwap(CGameDataUsed *destination, CGameDataUsed *source, int qua
 void CoopSeamGameSwap(CGameDataUsed *first, CGameDataUsed *second, int mode) {
     TraceSeam("game swap");
     const std::optional<PlayerNo> owner = ActOwner();
-    if (!owner || InMenuSwap()) {
+    if (!owner || InMenuSwap() || g_own_part.sorted) {
         return;
     }
     const std::optional<ActPlace> a = MenuPlaceOf(first);
@@ -508,6 +509,20 @@ void CoopSeamGameSwap(CGameDataUsed *first, CGameDataUsed *second, int mode) {
         return;
     }
     AskAct(*owner, PlayerAct{ActKind::kExchange, *a, *b, {}, mode});
+}
+
+// MenuSeiton (menucommon.cpp), after its order's own static is in: a sort on a player's own item page is one act, with the kind its order
+// starts from. Every copy's step runs the same routine on the bag as it is at that tick: the piles it joins, and all its exchanges, however
+// many. In the step's run the act's start goes in. The twin sort-by-swaps: each exchange an act, as many as a press may have, the piles untold.
+void CoopSeamBagSort(CGameDataUsed *items, int count, short *first) {
+    SortStarts(first);
+    const std::optional<PlayerNo> owner = ActOwner();
+    CUserDataManager *const       user = GetUserDataMan();
+    if (!owner || user == nullptr || items != user->used_data || count != MENU_BAG_PLACE_MAX || SwitchOn(TestSwitch::kSortBySwaps)) {
+        return;
+    }
+    g_own_part.sorted = true;
+    AskAct(*owner, PlayerAct{ActKind::kSort, {}, {}, {}, *first});
 }
 
 void CoopSeamMenuSwapEnd() {

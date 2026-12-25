@@ -470,6 +470,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
                 FillBag(setup, at);
             }
         }
+        PutBag(at);
         for (LocalRow::Setup &setup : g_row.flights) {
             if (!setup.done && at >= setup.tick) {
                 LeaveFlight(setup, at);
