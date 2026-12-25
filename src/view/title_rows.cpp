@@ -99,7 +99,7 @@ struct TitleRows {
     bool                           entry_open = false;
     std::optional<std::string>     typed;      // the text the entry gave (none: cancelled)
     bool                           window = false;
-    int                            pane_asked = 0; // the port of the first pane's game this pane last asked to join (JoinFirstPane)
+    std::string                    pane_asked; // the first pane's game this pane last asked to join, as typed (JoinFirstPane)
     std::optional<std::string>     typed_choice;   // a test's word for the text typed on Join (SetJoinTypedChoice)
     std::optional<std::string>     profile_choice; // ... for a new profile's name (SetProfileTypedChoice)
     std::string                    profile;        // the last profile name typed (the entry starts from it)
@@ -210,18 +210,25 @@ void ProfileEntered(const std::optional<std::string> &typed) {
     }
 }
 
-// A split screen's pane past the first (DC1: a second player on this PC joins by its card): the first pane's game hosts, so this
-// one, at the title's rows, asks to join it, once each time it hosts, its stages in the window as its player's own ask has them.
+// A split screen's pane past the first (DC1: a second player on this PC joins by its card): the first pane's player is in a
+// game, hosted here or joined elsewhere, so this one, at the title's rows, asks to join the same, once each time, its stages in the
+// window as its player's own ask has them (a game with no seat left says so there: lobby NoSeatWords).
 void JoinFirstPane(TitleRows &t) {
     const split::Pane &pane = split::ThisPane();
     if (pane.ring == nullptr || pane.view <= 0) {
         return;
     }
-    const int port = SwitchOn(TestSwitch::kSplitNoJoin) ? 0 : pane.ring->HostPort();
-    if (port != t.pane_asked && (port == 0 || (!t.window && !t.entry && lobby::Join().stage == lobby::JoinStage::kNone))) {
-        t.pane_asked = port;
-        if (port != 0) {
-            lobby::AskJoin(session::JoinBy::kAddress, "127.0.0.1:" + std::to_string(port), false);
+    split::Ring::Game game;
+    if (!SwitchOn(TestSwitch::kSplitNoJoin) && !pane.ring->ReadGame(game)) {
+        return; // (being said: the next frame)
+    }
+    // (this pane's own ask, not answered yet, gives way to the first pane's next game: one by a code is asked for ever)
+    const lobby::JoinNow &join = lobby::Join();
+    const bool            gives_way = join.stage == lobby::JoinStage::kAsking && !join.keep;
+    if (game.typed != t.pane_asked && (game.typed.empty() || gives_way || (!t.window && !t.entry && join.stage == lobby::JoinStage::kNone))) {
+        t.pane_asked = game.typed;
+        if (!game.typed.empty()) {
+            lobby::AskJoin(game.by_code ? session::JoinBy::kCode : session::JoinBy::kAddress, game.typed, false);
             t.window = true;
             ui::Sound(ui::Se::Window);
         }

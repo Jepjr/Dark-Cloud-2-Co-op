@@ -3,7 +3,7 @@
 // slots under a seqlock, the newest published, the one being read, the newest the reader took) and its slots' pixels. A view's
 // copy publishes each picture it shows (present\split_view.cpp); a reader takes each view's newest (reader.hpp). No game in it. With
 // them the words between the window (present\split_window.cpp) and its copies (s11-split-window; DC1's Control block): each pane's size,
-// player and controller, the keys held in the window, where the first pane's game listens for the others, the window's close.
+// player and controller, the keys held in the window, the game the first pane's player is in, for the others to join, the window's close.
 #pragma once
 
 #include <atomic>
@@ -123,9 +123,16 @@ public:
     // The layout chosen (panes.hpp's Layout by number; -1: none yet): any view's word, the last one said.
     void SetLayout(int layout);
     int  Layout() const;
-    // The port the first pane's game listens on for the others (0: not hosting).
-    void SetHostPort(int port);
-    int  HostPort() const;
+    // The game the first pane's player is in, as a player's Join would have it typed: its host's address, or its code (`by_code`); ""
+    // in none. DC1's NetplayLocalJoinAddress: this PC's own when it hosts, else the host it joined. Said by the first pane's copy
+    // alone; read whole or not at all (false: being said now).
+    struct Game {
+        bool        by_code = false;
+        std::string typed;
+        bool        operator==(const Game &) const = default;
+    };
+    void SetGame(const Game &game);
+    bool ReadGame(Game &game) const;
 
     struct Header; // (ring.cpp's: the mapping's layout)
 

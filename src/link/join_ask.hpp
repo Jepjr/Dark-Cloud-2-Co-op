@@ -2,6 +2,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include "coop/session/lobby_wire.hpp"
 #include "coop/transport/socket.hpp"
@@ -23,6 +24,8 @@ void HelloFrame(transport::Endpoint &endpoint);
 // Whether Start opened the link (the title takes New Game: view).
 void                                 JoinerTalkTake(std::unique_ptr<transport::Endpoint> endpoint, const transport::Address &host);
 void                                 JoinerTalkFrame();
+// The host this copy sits with in its lobby (nothing: in no lobby, or not seated there yet).
+std::optional<transport::Address>    JoinedHost();
 std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::Endpoint> endpoint);
 // The host's room in its game under way (s8-drop-in; DC1 FEATURES.md:66 "the lobby shows up on the joiner's screen only. The host
 // keeps playing", coop_lobby_step.ipp PlayingReceive): a friend's say as the session's lockstep reads it (HostPlayHeard, on the

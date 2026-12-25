@@ -323,6 +323,12 @@ void JoinerTalkFrame() {
     }
 }
 
+std::optional<transport::Address> JoinedHost() {
+    const Joined &j = g_talk.joiner;
+    const bool    seated = j.endpoint && lobby::Room().role == lobby::RoomRole::kJoiner && lobby::Room().room.yours != 0;
+    return seated ? std::optional<transport::Address>(j.host) : std::nullopt;
+}
+
 std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::Endpoint> endpoint) {
     const long now = ++g_talk.frames;
     if (lobby::Room().role != lobby::RoomRole::kHost) {
@@ -580,6 +586,9 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
 
 void LobbySessionEnded(const char *why) {
     lobby::RoomSessionEnded(why);
+    if (lobby::Join().stage == lobby::JoinStage::kSame && !SwitchOn(TestSwitch::kJoinKeptOver)) {
+        lobby::EndJoin(); // (the join that began it is over with it: a split screen's pane is free to follow the first pane again)
+    }
     if (!SwitchOn(TestSwitch::kLobbyRoomKept)) { // (the twin: the start's names and the talk kept too, as before)
         ForgetProfiles(); // (the start's names for the bags: DC1 ProfileBagsSeatsClear)
         g_talk = Talk{};

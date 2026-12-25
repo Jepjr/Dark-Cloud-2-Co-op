@@ -16,6 +16,9 @@
 //                                (split::ChooseLayout); every copy says the layout it reads whenever it changes
 //   DC2_ROW_SPLIT_BESIDE=<c>:<f1>:<f2>  copy c is a pane of a window nobody draws (a ring of its own, no picture in it), alone in it
 //                                but for frames f1 to f2: a second pane is there. The other copy is in no split screen
+//   DC2_ROW_SPLIT_FOLLOW=<c>     copy c is the first pane of a window nobody draws, alone in it, until its player has joined a game and left
+//                                it; from then on it is the second pane, and the first one's word is again what it was in that game (two
+//                                copies, always: a host elsewhere and both panes would be three)
 // Frames are the copy's own from its start, or a made moment's row ticks (moment.cpp RowsFrame).
 // DC2_SPLIT_VERIFY=1 (the views') makes the reader check every picture's bytes; the twin split-heartbeat-only sees a copy gone
 // only by its silence (switches.inc).
@@ -57,6 +60,8 @@ struct SplitRow {
     int                                  beside_copy = 0; // DC2_ROW_SPLIT_BESIDE
     long long                            beside_from = -1, beside_to = -1;
     std::unique_ptr<coop::split::Ring>   beside;
+    int                                  follow_copy = 0; // DC2_ROW_SPLIT_FOLLOW
+    coop::split::Ring::Game              followed;        // the first pane's word while it was in its game
     bool                                 stopped = false;
     std::FILE                           *log = nullptr;
     std::mutex                           lock; // (the reader's thread and the game's both write the log)
@@ -104,8 +109,11 @@ void Configure() {
         beside != nullptr && std::sscanf(beside, "%d:%lld:%lld", &row.beside_copy, &row.beside_from, &row.beside_to) != 3) {
         row.beside_copy = 0;
     }
+    if (const char *follow = std::getenv("DC2_ROW_SPLIT_FOLLOW")) {
+        row.follow_copy = std::atoi(follow);
+    }
     const char *log = std::getenv("DC2_ROW_LOG");
-    if ((row.beside_copy > 0 || !row.choices.empty() || row.read_until >= 0 || row.kill_copy > 0 || row.window_w > 0) && log != nullptr) {
+    if ((row.beside_copy > 0 || row.follow_copy > 0 || !row.choices.empty() || row.read_until >= 0 || row.kill_copy > 0 || row.window_w > 0) && log != nullptr) {
         row.log = std::fopen(log, "a");
     }
 }
@@ -163,18 +171,44 @@ void ChooseFrame(SplitRow &row, int view, long long frame) {
     }
 }
 
-void BesideFrame(SplitRow &row, long long frame) {
-    const auto own = static_cast<std::uint32_t>(GetCurrentProcessId());
+// This copy the first pane of a ring of its own, no picture in it.
+bool StandsBeside(SplitRow &row, std::uint32_t own) {
     if (row.beside == nullptr) {
         coop::split::Ring::Refused why = coop::split::Ring::Refused::kNone;
         std::uint64_t              theirs = 0;
         row.beside = coop::split::Ring::Open("beside" + std::to_string(own), 64, &why, &theirs);
         if (row.beside == nullptr || !row.beside->ClaimView(0, own)) {
             Say(std::string("split: no ring to stand in: ") + coop::split::Ring::Why(why));
-            row.beside_copy = 0;
-            return;
+            row.beside_copy = row.follow_copy = 0;
+            return false;
         }
         coop::split::SetThisPane({row.beside.get(), 0});
+    }
+    return true;
+}
+
+void FollowFrame(SplitRow &row, long long frame) {
+    const auto              own = static_cast<std::uint32_t>(GetCurrentProcessId());
+    coop::split::Ring::Game now;
+    if (!StandsBeside(row, own) || !row.beside->ReadGame(now) || now == row.followed) {
+        return;
+    }
+    if (!now.typed.empty()) {
+        row.followed = now;
+        Say("split: the first pane is in the game " + now.typed + (now.by_code ? " by code" : " by address") + " at frame " + std::to_string(frame));
+        return;
+    }
+    row.follow_copy = 0; // (it left: the other pane's turn)
+    row.beside->ClaimView(1, own);
+    row.beside->SetGame(row.followed);
+    coop::split::SetThisPane({row.beside.get(), 1});
+    Say("split: this copy is the second pane from frame " + std::to_string(frame));
+}
+
+void BesideFrame(SplitRow &row, long long frame) {
+    const auto own = static_cast<std::uint32_t>(GetCurrentProcessId());
+    if (!StandsBeside(row, own)) {
+        return;
     }
     if (frame == row.beside_from || frame == row.beside_to) {
         row.beside->ClaimView(1, own);
@@ -199,6 +233,9 @@ void coop::testhooks::SplitRowFrame(long long frame) {
     }
     if (copy == row.beside_copy) {
         BesideFrame(row, frame);
+    }
+    if (copy == row.follow_copy) {
+        FollowFrame(row, frame);
     }
     if (view >= 0 && !row.choices.empty()) {
         ChooseFrame(row, view, frame);

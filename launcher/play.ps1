@@ -1,11 +1,19 @@
-# Run by "Play Dark Cloud 2 Co-op.bat" (the mod folder's top; this file is in launcher\). DC1's launcher\launcher.cpp, for DC2:
+# Run by "Play Dark Cloud 2 Co-op.bat" (the mod folder's top; this file is in launcher\) and by "Split screen.bat" here (-Split, with
+# -Layout: one window, a game in it for each player): one place finds the disc's data for both. DC1's launcher\launcher.cpp, for DC2:
 # the disc is read once into this folder (disc\), saves and settings stay in this folder, never in the plain port's own places.
 # A disc is told by the boot file its SYSTEM.CNF names; only Dark Cloud 2 (USA) and Dark Chronicle (Europe) are taken.
 # Test switches (the selftest alone): DC2_PLAY_TEST (no window or pause), DC2_PLAY_ISO (the image, no file picker),
 # DC2_PLAY_EXTRACTOR (stands for dc2data.exe), DC2_PLAY_NOSTART (the game is not started).
+param([switch]$Split, [string]$Layout = '')
 $ErrorActionPreference = 'Stop'
 $mod = Split-Path -Parent $PSScriptRoot
-$data = Join-Path $mod 'disc\data'
+# The disc's data: this folder's own (made below when there is none), else an install's that this folder is in the mods\ of: USA, then PAL.
+function Test-Data([string]$at) { (Test-Path -LiteralPath "$at.json") -and (Test-Path -LiteralPath "$at.zip") }
+$own = Join-Path $mod 'disc\data'
+$root = Split-Path -Parent $mod
+if ($root) { $root = Split-Path -Parent $root }   # ('' above a drive's own folder)
+$data = @($own) + @(if ($root) { 'usa', 'pal' | ForEach-Object { Join-Path $root "$_\data" } }) | Where-Object { Test-Data $_ } | Select-Object -First 1
+if (-not $data) { $data = $own }
 
 function Stop-Here([string]$why) { Write-Host ''; Write-Host $why; exit 1 }
 
@@ -68,7 +76,7 @@ if (-not ((Test-Path -LiteralPath (Join-Path $mod 'assets\data.zip')) -and (Test
     finally { if ($fetched -and (Test-Path -LiteralPath $fetched)) { Remove-Item -LiteralPath $fetched -Force } }
 }
 
-if (-not ((Test-Path -LiteralPath "$data.json") -and (Test-Path -LiteralPath "$data.zip"))) {
+if (-not (Test-Data $data)) {
     $iso = $env:DC2_PLAY_ISO
     if (-not $iso -and -not $env:DC2_PLAY_TEST) {
         Write-Host 'First start: choose your own Dark Cloud 2 (USA) or Dark Chronicle (Europe) disc image (.iso).'
@@ -99,7 +107,10 @@ if (-not (Test-Path -LiteralPath $config)) {
     [IO.File]::WriteAllText($config, "{`n    `"video`": {`n        `"fullscreen`": false,`n        `"width`": 960,`n        `"height`": 720`n    }`n}`n")
 }
 $gameArgs = "--data `"$data`" --save `"$(Join-Path $mod 'saves')`""
-if ($env:DC2_PLAY_TEST) { Write-Host "start: $gameArgs" }
+if ($Split) { # (the game's exe as the window: src\present\split_window.cpp)
+    $env:DC2_SPLIT_WINDOW = 'new'; $env:DC2_SPLIT_LAYOUT = $Layout; $env:DC2_RENDER_THREAD = 'off'
+}
+if ($env:DC2_PLAY_TEST) { Write-Host "start: $gameArgs"; Write-Host "split: $env:DC2_SPLIT_WINDOW $env:DC2_SPLIT_LAYOUT" }
 # The game's own lines go to log.txt, the last three starts kept (DC1's launcher); a desync's files go beside it.
 if (-not $env:DC2_PLAY_NOSTART) {
     foreach ($n in 2, 1) {

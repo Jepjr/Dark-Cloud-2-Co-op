@@ -11,8 +11,9 @@ namespace coop::split {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x32435053; // 'SPC2'
-constexpr std::uint32_t kVersion = 4; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby)
+constexpr std::uint32_t kVersion = 5; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in)
 constexpr int           kPadBytes = 256;
+constexpr int           kGameBytes = 32; // (an address with its port is 21 letters at most, a code 11)
 
 struct Slot {
     std::atomic<std::uint32_t> state; // even: stable; odd: being written
@@ -54,7 +55,9 @@ struct Ring::Header {
     std::atomic<std::uint32_t> window_pid;
     std::atomic<std::uint32_t> focused;
     std::atomic<std::uint32_t> closing;
-    std::atomic<std::uint32_t> host_port;
+    std::atomic<std::uint32_t> game_lock; // odd while the game is being written
+    std::uint32_t              game_by_code;
+    char                       game[kGameBytes];
     std::atomic<std::uint32_t> layout; // the layout chosen, by its number + 1; 0 none yet
 };
 
@@ -303,8 +306,27 @@ void          Ring::SetFocused(bool focused) { header_->focused.store(focused ? 
 bool          Ring::Focused() const { return header_->focused.load() != 0; }
 void          Ring::Close() { header_->closing.store(1); }
 bool          Ring::Closing() const { return header_->closing.load() != 0; }
-void          Ring::SetHostPort(int port) { header_->host_port.store(static_cast<std::uint32_t>(port)); }
-int           Ring::HostPort() const { return static_cast<int>(header_->host_port.load()); }
+
+void Ring::SetGame(const Game &game) { // (the first pane's copy alone writes it)
+    header_->game_lock.fetch_add(1);
+    header_->game_by_code = game.by_code ? 1 : 0;
+    std::memset(header_->game, 0, sizeof header_->game);
+    std::memcpy(header_->game, game.typed.data(), std::min(game.typed.size(), sizeof header_->game - 1));
+    header_->game_lock.fetch_add(1);
+}
+
+bool Ring::ReadGame(Game &game) const {
+    char                typed[kGameBytes];
+    const std::uint32_t lock = header_->game_lock.load();
+    const bool          by_code = header_->game_by_code != 0;
+    std::memcpy(typed, header_->game, sizeof typed);
+    typed[sizeof typed - 1] = 0;
+    if ((lock & 1u) != 0 || header_->game_lock.load() != lock) {
+        return false;
+    }
+    game = Game{by_code, typed};
+    return true;
+}
 
 std::uint32_t Ring::Request(int view, std::int64_t ns) { // (one reader a ring: the one writer of a request)
     Header::View &v = header_->view[view];

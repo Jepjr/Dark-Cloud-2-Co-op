@@ -16,6 +16,7 @@
 #include "coop/link/join_ask.hpp"
 #include "coop/link/outside_door.hpp"
 #include "coop/lobby/host.hpp"
+#include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
 #include "coop/players/session_settings.hpp"
 #include "coop/session/hello.hpp"
@@ -52,11 +53,24 @@ std::array<int, kSessionStepSettings> StepSettingsNow() {
     return now;
 }
 
-// Where a split screen's other panes join (view\title_rows.cpp): the first pane's game's port, 0 when it hosts no more.
-void SplitHostAt(int port) {
-    if (const split::Pane &pane = split::ThisPane(); pane.ring != nullptr && pane.view == 0) {
-        pane.ring->SetHostPort(port);
+// Where a split screen's other panes join (view\title_rows.cpp): the host of the first pane's game, this PC or the one it joined,
+// by the way it joined it (a code stays a code, so no pane shows an internet address); nothing when it is in none. DC1's
+// NetplayLocalJoinAddress. Said as it changes.
+void SplitGameAt(const std::optional<transport::Address> &host, session::JoinBy by) {
+    const split::Pane &pane = split::ThisPane();
+    split::Ring::Game  said, now;
+    if (pane.ring == nullptr || pane.view != 0 || !pane.ring->ReadGame(said)) {
+        return;
     }
+    if (host) {
+        now.by_code = by == session::JoinBy::kCode;
+        now.typed = now.by_code ? session::JoinCode(*host) : host->Text();
+    }
+    if (now == said) {
+        return;
+    }
+    pane.ring->SetGame(now);
+    lobby::SessionLine(host ? "split: the other panes join " + host->LogText() + (now.by_code ? " by its code" : "") : std::string("split: no game for the other panes"));
 }
 
 } // namespace
@@ -99,7 +113,8 @@ void HostListenFrame() {
     if (!lobby::HostWanted()) {
         if (!LobbyBegun()) { // (after Start the door is the session's, DoorPlayFrame, until that ends)
             DoorHostClosed();
-            SplitHostAt(0);
+            // (a joiner's: the game it joined, once it sits there, so its own seat is taken first; session's end: none)
+            SplitGameAt(SwitchOn(TestSwitch::kSplitHostedOnly) ? std::nullopt : JoinedHost(), lobby::Join().by);
         }
         if (g_host_held.endpoint) { // (hosting ended before Start: every seated joiner told the room closed, then the Endpoint closes)
             HostTalkClose(*g_host_held.endpoint);
@@ -142,7 +157,7 @@ void HostListenFrame() {
         at.ip = 0x7F000001u;
     }
     at.port = static_cast<std::uint16_t>(g_host_held.endpoint->port());
-    SplitHostAt(g_host_held.endpoint->port());
+    SplitGameAt(transport::Address{.ip = 0x7F000001u, .port = at.port}, session::JoinBy::kAddress);
     DoorHostOpened(*g_host_held.endpoint, at, options.loopback_only);
     lobby::SessionLine("hosting at " + at.LogText() + ", code " + (at.home() ? session::JoinCode(at) : std::string("-")) + ", its port " +
                        (g_host_held.endpoint->alone() ? "claimed alone" : "shared"));
