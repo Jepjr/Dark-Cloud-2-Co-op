@@ -59,6 +59,7 @@
 #include "coop/players/georama_own.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/leave.hpp"
+#include "coop/players/menu_writes.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/rod.hpp"
@@ -518,6 +519,9 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kSaved: LeaveSaveScreen(player); break;
         case ActKind::kRodPoints: rod::SpendPoints(player, act, a); break;
         case ActKind::kEventMenu: AnswerEventMenu(player, act.c.no, act.a.no + 100 * act.b.no - 1); break;
+        case ActKind::kFuse:
+        case ActKind::kBoil:
+        case ActKind::kName: writes::Run(player, act, a, b); break;
         case ActKind::kCount: break;
     }
 }

@@ -31,6 +31,7 @@ void Configure() {
             g_row.log = file;
         }
     }
+    g_row.spectrums = ReadSetups("DC2_ROW_SPECTRUM"); // (a copy that plays alone too)
     if (g_row.seated < 1) { // (a join row's copy says its lines too: ListLinesUnseated)
         g_row.seated = 0;
         return;

@@ -157,6 +157,7 @@
 // the world's steps by the game's own way out; "row: rod <n> tick=<t> melee=<Max's>,<Monica's> bait=<item>x<n> bag=<place>:<item>x<n>,..." as it changes.
 // DC2_ROW_ROD_POINTS="<tick>:<player>:<points>" (test_rod_points.py) gives the player's Fishing Rod, on or in its bag, so many points by the game's own
 // AddFusionPoint, as a catch does; "row: rodpoints <n> tick=<t> rods=<b<place> or m<hero>>:<points>/<its five parameters>;..." as they change.
+// DC2_ROW_SPECTRUM="<tick>:<player>:<place>" and DC2_ROW_WORKS=1 (test_menu_writes.py): players_works.ipp.
 // The Georama house (s9-part-house): DC2_ROW_HOUSE="<tick>:<player>:<villager or 0>" puts a villagers' house into a Georama town
 // and the player at its door, on every copy: "row: house id=<part's id> part=<slot> at <x> <z> door=<x> <y> <z> target=<map>
 // player <n> tick=<t>"; "row: house nowhere (<why>)".
@@ -371,6 +372,8 @@ struct LocalRow {
     std::vector<Setup> finds;   // DC2_ROW_FIND (value: the item)
     std::vector<Setup> rods;    // DC2_ROW_ROD (value: the item)
     std::vector<Setup> rod_points;   // DC2_ROW_ROD_POINTS (value: the points)
+    std::vector<Setup> spectrums;    // DC2_ROW_SPECTRUM (value: the place in the bag)
+    std::string        works_said[coop::kMaxPlayers + 1], works_page_said; // "row: works" last said, 0 a copy that plays alone
     std::string        rod_points_said[coop::kMaxPlayers]; // each player's "row: rodpoints" last said
     long long          fish_end = 0;   // DC2_ROW_FISH_END (the world's steps a fishing runs; 0: none is ended)
     long long          fish_from = -1; // the world's steps as the fishing that runs began (-1: none runs)
@@ -459,6 +462,7 @@ LocalRow g_row;
 #include "coop/testhooks/players_fish.ipp"
 #include "coop/testhooks/players_support.ipp"
 
+#include "coop/testhooks/players_works.ipp"
 #include "coop/testhooks/players_bags.ipp"
 #include "coop/testhooks/players_lines.ipp"
 

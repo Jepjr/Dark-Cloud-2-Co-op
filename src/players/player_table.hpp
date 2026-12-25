@@ -282,6 +282,7 @@ enum class ActKind : unsigned char {
     kRodPoints, // (its fishing rod's points page kept: a the rod's place, its note RodNote: rod.hpp)
     kEventMenu, // (its own event's menu is closed: c.no which, the item picked in a.no + 100 * b.no, one more than its number, 0 none; event_slot.hpp)
     kAgain, // (its place is to be loaded again, its numbers as kLeave's: leave.hpp LoadAgain; asked by the link, link_again.ipp)
+    kFuse, kBoil, kName, // (written into an item in place, its note WriteNote: a spectrum put into a weapon, a fish boiled, a new name; menu_writes.hpp)
     kCount
 };
 // kTemp: the menu's set-aside (MenuMoveTempGameDataUsed); kLift: the lift's own copy of one of its two items (no 0, 1); kFlight:
@@ -328,7 +329,7 @@ struct PlayerAct {
     int      quantity = 0; // a swap's quantity, an exchange's mode, a delete's count, a take's mode, a set-aside's count (the game's
                            // arguments), a build-up's place in its weapon's list (CheckBuildUp's), a form's place in its badge's
                            // list, a class change's form's place in its list, a reward's table entry, an item's number, 0 to 255
-    static constexpr int kNoteBytes = 40;      // a fish's act's alone (FishNoteOf; or its id and 32 bytes of name), zero in every other
+    static constexpr int kNoteBytes = 40;      // a fish's act's (FishNoteOf; or its id and 32 bytes of name) and a menu's write's (menu_writes.hpp), zero in every other
     std::array<unsigned char, kNoteBytes> note{};
 };
 // A player's acts in the order its menu made them (at most kMost between two of its inputs: a menu frame makes one or two, a

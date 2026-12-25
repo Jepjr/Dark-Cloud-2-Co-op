@@ -248,6 +248,10 @@ CoopSeamHaveItemTrim	CheckEnableHaveItemNum (menusys.cpp)	told	view	test_link_ow
 CoopSeamSpectrumAside	TransSpectolDataSave (menusys.cpp)	told	view	test_link_own_spectrum_town
 CoopSeamSpectrum	CBaseMenuClass::IsSpectolTrans (menusys.cpp)	told	view	test_link_own_spectrum_town
 CoopSeamBuildUp	BuildUpWeaponTrans (menusys.cpp)	told	view	test_link_own_spectrum_town
+CoopSeamFuse	CBaseMenuClass::IsSpectolFusion (menusys.cpp)	told	view	test_menu_fusion_town
+CoopSeamBoil	the Boil command (menusys.cpp)	told	view	test_menu_boil_town
+CoopSeamItemNamed	NameRegistKey (nameregi.cpp)	told	view	test_menu_name_town
+CoopSeamEscape	the item page's Escape question (menusys.cpp)	told	view	test_menu_escape_floor
 CoopSeamMenuSoundQuiet	MenuSePlay (menucommon.cpp)	first	view	test_link_own_item_floor
 CoopSeamMenuActSound	MenuUseItemCheckFunc (menucls1.cpp)	first	view	test_link_own_item_floor
 CoopSeamHeroLoanParty	CheckQuickChange, GetEnableCharaChangeFlag, IsCheckParty (userdata.cpp); CMenuChrCngMenu (menuchr.cpp); the item menu pages (menusys.cpp); the weapon board, the status board (menudraw.cpp); the item use target (menucls1.cpp)	first	players	test_players_loan_floor

@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
@@ -151,6 +152,28 @@ std::string NameOffset(const std::vector<Span> &spans, std::size_t offset) {
     return "?";
 }
 
+// What a menu writes in the save that no act names, on purpose: put back as its part ends, and nobody loses anything by it. Any other such write is a
+// player's work undone, and says so (EndActsView; test_menu_writes.py reads it).
+bool PutBackIsRight(const std::vector<Span> &spans, std::size_t offset) {
+    CSaveData *const save = GetSaveData();
+    std::size_t      first = 0;
+    for (const Span &span : spans) {
+        if (offset < first + span.size) {
+            const unsigned char *const at = span.at + (offset - first);
+            // The menus' own memory (which page and place each was left at): one record in the save, each player's menu its own.
+            const auto *const menus = reinterpret_cast<const unsigned char *>(&save->menu_system_data);
+            if (at >= menus && at < menus + sizeof save->menu_system_data) {
+                return true;
+            }
+            // A photo's "not yet looked at" mark, taken off as the album shows it: the mark alone comes back, never the photo.
+            const auto &photos = save->user_data.invent_data.photo;
+            return std::any_of(std::begin(photos), std::end(photos), [&](const USER_PICTURE_INFO &photo) { return at == reinterpret_cast<const unsigned char *>(&photo.is_new); });
+        }
+        first += span.size;
+    }
+    return false;
+}
+
 CGameDataUsed *MenuHand() {
     return MenuCommonInfo != nullptr ? &MenuCommonInfo->have_item : nullptr;
 }
@@ -278,10 +301,21 @@ void EndActsView() {
             const auto *bytes = reinterpret_cast<const unsigned char *>(hand);
             view.hand.assign(bytes, bytes + sizeof *hand);
         }
-    } else if (!runs.empty() && SayOnce("write " + NameOffset(g_view_part.spans, runs.front().at))) {
+    } else {
         // A write of the part no act carries (the census's: DCO2-NEW-coop-s7-own-menu-acts): its menu's view alone.
-        coop::LogLine("own acts: player %d: its own part wrote the world outside an act (%s, %zu runs): its menu's view alone\n",
-                      player.number(), NameOffset(g_view_part.spans, runs.front().at).c_str(), runs.size());
+        for (const ActsView::Run &run : runs) {
+            std::size_t at = run.at;
+            while (at < run.at + run.bytes.size() && PutBackIsRight(g_view_part.spans, at)) {
+                ++at;
+            }
+            if (at < run.at + run.bytes.size()) {
+                if (SayOnce("write " + NameOffset(g_view_part.spans, at))) {
+                    coop::LogLine("own acts: player %d: its own part wrote the world outside an act (%s, %zu runs): its menu's view alone\n",
+                                  player.number(), NameOffset(g_view_part.spans, at).c_str(), runs.size());
+                }
+                break;
+            }
+        }
     }
     Write(g_view_part.spans, world);
     g_view_part = ViewPart{};

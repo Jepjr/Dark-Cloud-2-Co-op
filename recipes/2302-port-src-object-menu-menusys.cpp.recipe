@@ -1,0 +1,11 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from 6c6f258004b6e32014d92b5687a308957720a6f1
+to 2a9f7b95f3146e5f482603f852c004497831ffe5
+@@ -1587,0 +1588,1
++                CoopSeamFuse(SpectolInfo[0]);
+@@ -5641,0 +5643,1
++                CoopSeamEscape(ask_para.item);
+@@ -12245,0 +12248,1
++                        CoopSeamBoil(ask_para.item);

@@ -443,6 +443,14 @@ void CoopSeamHaveItemTrim();
 void CoopSeamSpectrumAside(CGameDataUsed *item, int count);
 void CoopSeamSpectrum(CGameDataUsed *aside, CGameDataUsed *place);
 void CoopSeamBuildUp(CGameDataUsed *weapon, int item_no);
+// ... and what the menu writes into an item in place, each told before it runs (view own_writes.cpp): a spectrum put into a weapon (IsSpectolFusion,
+// as its effect is over), a fish boiled, a new name (name nullptr: the item as it was before the game's lines). The Ridepod's own name has none: the
+// game offers Rename on weapons and Ridepod parts alone (GetItemCommandMsg), and the core is neither.
+void CoopSeamFuse(CGameDataUsed *weapon);
+void CoopSeamBoil(CGameDataUsed *fish);
+void CoopSeamItemNamed(CGameDataUsed *item, const char *name);
+// ... and the Escape Powder a YES of the item page takes for the way out of a dungeon, before its line.
+void CoopSeamEscape(CGameDataUsed *powder);
 // The Seal-Breaking Scroll read on the item page (its Break Seal command), before its two lines: told as the moves' lines are.
 void CoopSeamBreakSeal(CGameDataUsed *scroll);
 // DngMenuClose and TownMenuClose, at their fishing pieces (recipes 1271, 1272: the close's sub-game lines moved unchanged into

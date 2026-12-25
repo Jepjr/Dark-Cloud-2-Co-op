@@ -176,6 +176,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
     ScriptStateFrame(frame, row_tick);
     Configure();
     if (g_row.seated == 0) {
+        WorksRows(row_tick, row_tick); // (a copy that plays alone)
         SayTownParts(row_tick); // (a join row's players are the link's to seat: its town says its parts all the same)
         return;
     }
@@ -458,6 +459,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
             }
         }
         SayRodPoints(tick);
+        WorksRows(at, tick);
         for (LocalRow::Setup &setup : g_row.rods) {
             if (!setup.done && at >= setup.tick) {
                 FindBesideRod(setup, at);

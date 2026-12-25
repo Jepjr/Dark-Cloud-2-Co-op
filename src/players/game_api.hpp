@@ -137,6 +137,7 @@
 #include "menumain.hpp"
 #include "menucls1.hpp"
 #include "menusys.hpp"
+#include "nameregi.hpp" // CheckDeleteNameRegisteItem: what the game takes a name ticket for (menu_writes.cpp)
 #include "savedata.hpp"
 #include "editanalyze.hpp"
 #include "save_slots.hpp" // SaveSlotSetPendingSpawn (leave.cpp KeepPlace)
