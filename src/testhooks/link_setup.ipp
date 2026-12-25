@@ -198,6 +198,9 @@ void Configure() {
         g_link_row.build_photos = std::strstr(build, ":photos") != nullptr;
         g_link_row.build_fish = std::strstr(build, ":fish") != nullptr;
     }
+    if (const char *culture = std::getenv("DC2_ROW_CULTURE"); culture != nullptr) {
+        std::sscanf(culture, "%lld:%d", &g_link_row.culture_frame, &g_link_row.culture_wanted);
+    }
     if (const char *freeze = std::getenv("DC2_ROW_FREEZE"); freeze != nullptr) {
         std::sscanf(freeze, "%d:%lld:%lld", &g_link_row.freeze_copy, &g_link_row.freeze_tick, &g_link_row.freeze_ms);
     }

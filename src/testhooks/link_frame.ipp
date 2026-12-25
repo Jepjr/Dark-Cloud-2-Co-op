@@ -381,6 +381,22 @@ void BuildFrame(const coop::link::Now &now) {
         Say("row: things frame=" + std::to_string(frame) + " apart=" + (apart ? "1" : "0") + said);
     }
 }
+
+// A town's culture points (DC2_ROW_CULTURE; test_culture_kept.py), by the frame alone as above.
+void CultureFrame(const coop::link::Now &now) {
+    LinkRow &row = g_link_row;
+    if (row.culture_wanted <= 0) {
+        return;
+    }
+    const long long frame = now.next - 1;
+    if (frame == row.culture_frame) {
+        Say("row: culture up " + coop::sync::RowCultureUp(row.culture_wanted) + " frame=" + std::to_string(frame));
+    }
+    if (const std::string said = coop::sync::RowCulture(); said != row.culture_said) {
+        row.culture_said = said;
+        Say("row: culture " + (said.empty() ? std::string("in no town") : said) + " frame=" + std::to_string(frame));
+    }
+}
 } // namespace
 
 #include "coop/testhooks/link_kept.ipp"
@@ -473,6 +489,7 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
     CutRowFrame(now, row_tick);
     WorldMapFrame(now);
     BuildFrame(now);
+    CultureFrame(now);
     AlbumFrame(now);
     InventFrame(now);
     AquariumFrame(now);

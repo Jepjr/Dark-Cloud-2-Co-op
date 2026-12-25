@@ -235,6 +235,7 @@ TownLayout      &LayoutOf(int town);
 int              TownLoaded(); // the Georama town whose map is loaded and in hand, or -1
 int              TownStood();  // (the same, and played now)
 CEditMap        &LoadedMap();
+bool             SaveStanding(int town); // the loaded town, `town`, into its record as it stands; whether that changed it (things.cpp)
 std::vector<int> PlacesLoaded(CEditMap &map); // its parts' places, in the record's order
 PartBytes PartAsBytes(const TownLayout &layout, int place);
 int       VillagerOf(const PartBytes &bytes); // 0: nobody

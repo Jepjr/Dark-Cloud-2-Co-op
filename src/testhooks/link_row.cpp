@@ -140,6 +140,9 @@
 //                           The parting ends on each copy once both groups' words are in, whatever the cable's time (each makes one of
 //                           a part, sync-items kRowDone, at frame 178, its last word; link::ReturnWaitsForTest holds copy c till then):
 //                           "row: parting over frame=<f> in=2", or at frame 1100 "row: parting never over frame=1100 in=<how many>"
+//   DC2_ROW_CULTURE=<f>:<n> at frame f every copy in a Georama town puts parts with culture points down till the town has n, and saves it as the
+//                           Georama mode ends (sync-items RowCultureUp): "row: culture up put= town=<points> frame=<f>"; and as it changes "row: culture
+//                           at=<town> record=<the save's points> town=<by what stands there> met=<conditions met> frame=<f>" (test_culture_kept.py)
 //   DC2_ROW_BUILD=<c>:<part>:<n>:moves the same parting, another scene (sync-items row.cpp RowMove): at frame 100, together, a small
 //                           part and two houses (part <part>; 0: the first a villager can live in), a villager in the second; at 175 each group moves the first house
 //                           to a spot of its own and destroys 3 of a part 3 are held of; at 176 copy c puts a third house, takes the
@@ -500,6 +503,9 @@ struct LinkRow {
     long long   kept_from = 0; // (no hold before this frame counts: an arrival's)
     bool        kept_done = false;
     std::string kept_said;
+    long long   culture_frame = 0; // DC2_ROW_CULTURE
+    int         culture_wanted = 0;
+    std::string culture_said;
     int         build_copy = 0;     // DC2_ROW_BUILD
     int         build_part = 0;
     int         build_held = 0;

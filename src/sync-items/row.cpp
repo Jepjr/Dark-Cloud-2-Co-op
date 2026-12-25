@@ -364,6 +364,55 @@ std::string RowParts() {
            " record=" + std::to_string(PortTownLayout(GetSaveData()->edit_data[TownStood()]).parts.size());
 }
 
+std::string RowCultureUp(int wanted) {
+    if (TownStood() < 0) {
+        return "";
+    }
+    CEditMap &map = LoadedMap();
+    int       put = 0;
+    for (int part = 2; part < kPartKinds && map.CultureAnalyze(0) < wanted; ++part) {
+        const CEditPartsInfo *info = map.GetePartsInfoAtID(part);
+        if (info == nullptr || info->cpoint[1] <= 0 ||
+            (info->attr & (EDIT_PARTS_ATR_NO_REFUND | EDIT_PARTS_ATR_RIVER | EDIT_PARTS_ATR_WALL | EDIT_PARTS_ATR_BURN)) != 0) {
+            continue; // (one that burns may go on the way out: BurnEditParts)
+        }
+        constexpr int kOfOne = 4; // (of one part: the town keeps room for the row's others)
+        for (int nth = 0; nth < kOfOne && map.CultureAnalyze(0) < wanted; ++nth) {
+            std::vector<Spot> spots = SpotsFor(map, part);
+            const int         had = map.CultureAnalyze(0);
+            if (spots.empty()) {
+                break;
+            }
+            GetSaveData()->AddBuildPartsNum(part, 1);
+            if (!RowPut(map, part, spots.front().at, spots.front().on)) {
+                break;
+            }
+            ++put;
+            if (map.CultureAnalyze(0) <= had) { // (its points count only beside another part)
+                break;
+            }
+        }
+    }
+    map.GroundBalance(1); // (as the mode does after each putting)
+    map.UpdateHouse();
+    EditDataSave();
+    return "put=" + std::to_string(put) + " town=" + std::to_string(map.CultureAnalyze(0));
+}
+
+std::string RowCulture() {
+    const int town = TownStood();
+    if (town < 0) {
+        return "";
+    }
+    const CEditData &data = GetSaveData()->edit_data[town];
+    std::string      met;
+    for (int i = 0; i < EDIT_ANALYZE_CONDITION_MAX; ++i) {
+        met += data.analyze.condition[i] != 0 ? (met.empty() ? "" : ",") + std::to_string(i) : std::string();
+    }
+    return "at=" + std::to_string(town) + " record=" + std::to_string(data.culture_point) + " town=" + std::to_string(LoadedMap().CultureAnalyze(0)) +
+           " met=" + (met.empty() ? "none" : met);
+}
+
 std::string RowThings(int part) {
     std::string line;
     char        text[80];

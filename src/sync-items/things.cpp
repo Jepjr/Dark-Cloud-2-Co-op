@@ -330,6 +330,44 @@ bool ThingsLooked() {
     return !ModeOpen();
 }
 
+namespace {
+bool Alike(const TownPart &a, const TownPart &b) {
+    return a.id == b.id && a.state == b.state && a.angle == b.angle && a.pos == b.pos && a.color == b.color && a.house_no == b.house_no;
+}
+bool Alike(const TownHouse &a, const TownHouse &b) {
+    return a.npc_no == b.npc_no;
+}
+bool Alike(const EditPlaceLog &a, const EditPlaceLog &b) {
+    return a.parts_no == b.parts_no && a.base_no == b.base_no;
+}
+bool Alike(const TownGrid &a, const TownGrid &b) {
+    return a.num_x == b.num_x && a.num_z == b.num_z && a.pos == b.pos && a.cells == b.cells;
+}
+bool Alike(const TownLayout &a, const TownLayout &b) {
+    const auto same = [](const auto &one, const auto &two) { return std::ranges::equal(one, two, [](const auto &x, const auto &y) { return Alike(x, y); }); };
+    return same(a.parts, b.parts) && same(a.houses, b.houses) && same(a.place_log, b.place_log) && same(a.grids, b.grids);
+}
+} // namespace
+
+// The game's own save of a town (editdata.cpp SaveData), but its layout alone goes into the record: SaveData sets the record's culture points to 0, which the
+// game reckons again only in its own save (editloop.cpp EditDataSave). Till then a load of the town, a save and the words to another group had the 0.
+// The town is compared whole with the record: false too when the game's own save put the change there before (the save's count tells that: LookThings).
+bool SaveStanding(int town) {
+    if (SwitchOn(TestSwitch::kCultureZeroed)) {
+        LoadedMap().SaveData(&GetSaveData()->edit_data[town]);
+        return true;
+    }
+    static const std::unique_ptr<CEditData> aside = std::make_unique<CEditData>(); // LOCAL, lifetime: process. Written before each read.
+    LoadedMap().SaveData(aside.get());
+    TownLayout &now = PortTownLayout(*aside);
+    TownLayout &had = PortTownLayout(GetSaveData()->edit_data[town]);
+    if (Alike(now, had)) {
+        return false;
+    }
+    had = std::move(now);
+    return true;
+}
+
 void LookThingsOpen(ThingsSaid &say) {
     const int town = TownStood();
     if (!g_things.begun || !ModeOpen() || town < 0) {
@@ -338,7 +376,7 @@ void LookThingsOpen(ThingsSaid &say) {
     }
     LookPictures(say);
     LookFish(say);
-    LoadedMap().SaveData(&GetSaveData()->edit_data[town]); // (the game's own, as the mode's end does: the record of this copy's world alone)
+    SaveStanding(town); // (as the mode's end does: the record of this copy's world alone)
     g_things.by_mode = true;
     LookNow(say);
 }

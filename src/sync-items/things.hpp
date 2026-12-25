@@ -121,6 +121,10 @@ std::string RowStand(int part);
 // test_town_again.py's: the parts that stand in the town played now, how many of them stand where another of the same kind does, and how
 // many its record has; empty in no town.
 std::string RowParts();
+// test_culture_kept.py's: parts with culture points put into the town played now till it has as many points as asked, and the town saved as the
+// Georama mode ends (how many were put, and the town's points); and its points in the record, by what stands there, and the conditions met.
+std::string RowCultureUp(int wanted);
+std::string RowCulture();
 // test_items_moved_town's: what is done together, then by two groups apart, in its order (row.cpp says each; cut: by the group of
 // the player cut off), as one line; and the town of it as one line: parts, houses, parts not shown, held, and who lives in one.
 enum class RowAct : std::uint8_t { kTogether, kMoves, kBuilds, kMakes, kRaises };

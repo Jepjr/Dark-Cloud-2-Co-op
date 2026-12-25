@@ -563,7 +563,7 @@ void OneASpot(ThingsSaid &say, int town) {
         taken = RemoveEditParts(GetMainScene(), order[i], spot) != 0 || taken;
     }
     if (taken) {
-        map.SaveData(&GetSaveData()->edit_data[town]);
+        SaveStanding(town);
         LookNow(say);
     }
     if (!Apart()) { // (everyone is here: what was put down apart is settled)
@@ -744,7 +744,7 @@ void SettleTown(ThingsSaid &say, bool album_in_hands) {
     g_things.settle = false;
     const int stood = TownStood();
     if (stood >= 0) { // (what stands in the loaded town is the record's before another group's things go into it)
-        LoadedMap().SaveData(&GetSaveData()->edit_data[stood]);
+        SaveStanding(stood);
     }
     LookNow(say);
     Going going{say};
@@ -786,7 +786,7 @@ void ThingsTownLoaded(ThingsSaid &say) {
         return;
     }
     LookNow(say); // (the record as it was loaded: what a player put just before is the player's)
-    LoadedMap().SaveData(&GetSaveData()->edit_data[town]);
+    SaveStanding(town);
     LookNow(say, town);
     OneASpot(say, town);
 }
