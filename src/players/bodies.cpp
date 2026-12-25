@@ -1895,6 +1895,37 @@ int CoopSeamEachBodyFirst(void (*place)(CScene *), CScene *scene) {
     return 1;
 }
 
+// The game put its own player (the resident: its values are in the globals between steps) and this copy's camera at a loaded town autosave's
+// spot, on every copy after the same frame: whoever else is in the place stands beside it, as at the place's start, not left where that was.
+void CoopSeamKeptSpotTaken() {
+    const std::optional<ResidentNo> resident = Resident();
+    CCharacter2 *const              first = resident && !InPass() && ResidentHolds() ? BodyOf(resident->player()) : nullptr;
+    if (first == nullptr) {
+        return; // (the plain game)
+    }
+    sceVu0FVECTOR at{};
+    first->GetPosition(at);
+    for (PlayerNo player : AllPlayers()) {
+        CCharacter2 *const body = InPlace(player) && !IsResident(player) ? BodyOf(player) : nullptr;
+        if (body == nullptr) {
+            continue;
+        }
+        sceVu0FVECTOR spot{};
+        std::copy_n(at, 4, spot);
+        FreeSpotBeside(player, at, spot); // (none free: the spot itself, ground at least)
+        body->SetPosition(spot);
+        body->SetRotation(first->rotation);
+        body->ResetDAPosition();
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (const CCharacter2 *body = InPlace(player) ? BodyOf(player) : nullptr; body != nullptr) {
+            sceVu0FVECTOR stands{};
+            BodyOf(player)->GetPosition(stands);
+            Say("players: the save's kept spot: player %d at %.1f %.1f %.1f", player.number(), stands[0], stands[1], stands[2]);
+        }
+    }
+}
+
 mgCMemory *CoopSeamTrailStack(mgCMemory *game) {
     const std::optional<PlayerNo> player = PassingPlayer();
     if (!player || !InPlace(*player)) { // the plain game, or a menu that is nobody's pass

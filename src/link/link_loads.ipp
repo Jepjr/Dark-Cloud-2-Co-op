@@ -74,9 +74,6 @@ void JoinTaken(Link &l) {
         for (PlayerNo player : AllPlayers()) {
             if (l.took[player.row()] && roster::In(player) && JoinPlace(player)) {
                 joined = true;
-                if (!l.start.own.Has(player)) {
-                    KeptOver(l);
-                }
                 lobby::SessionLine("player " + std::to_string(player.number()) + " in the game at frame " + std::to_string(l.ran.value_or(-1)));
             }
         }

@@ -582,7 +582,6 @@ bool StateReturn(Link &l) {
         return false;
     }
     l.events_ahead.clear(); // (the world's now)
-    KeptOver(l); // (its player stands where that world has it)
     l.place_record.Over(); // (its place's loads counted from the group's record; the put made its numbers the group's: link_floor.ipp)
     l.counted_from = {};
     if (record->load != 0) { // (so whoever counts from this copy counts from the giver's, as DC1's joiner lands at the place's checkpoint)

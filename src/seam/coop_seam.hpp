@@ -645,6 +645,13 @@ int CoopSeamAnchorDocument(const SaveDocument *document);
 // PlayTimeReset (play_time.cpp), at each reset of the port's play-time credit (the sixths of a saved unit its ticks have not
 // yet made; one static of the port's): co-op is told where the credit lives. The one way in's anchor carries it (s8-join).
 void CoopSeamPlayTimeCredit(int *credit);
+struct AutosaveSpawn;
+// SaveSlotSetPendingSpawn (save_slots.cpp), at each call: co-op is told where the port keeps the spot a loaded town autosave puts
+// its player at. The one way in's anchor carries it (s7-autosave-spot).
+void CoopSeamKeptSpot(std::optional<AutosaveSpawn> *spot);
+// AutosaveTown (mainloop.cpp), once the game's player and camera are put at that spot: co-op stands the others of the place beside
+// it (players\bodies.cpp), as a place's start does.
+void CoopSeamKeptSpotTaken();
 struct SV_CONFIG_OPTION;
 // A player's own HUD (plan.md stage 6 task 8; design-principles B2; view\hud.cpp). DngMainDraw's HUD part (the lock-on, the
 // gauges, the damage numbers and notices, the status board, the minimap, the message strip and windows, the camera item's

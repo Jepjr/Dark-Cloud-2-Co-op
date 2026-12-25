@@ -18,7 +18,6 @@ bool Between(Link &l);                                      // (link_leave.ipp)
 void StateRefused(Link &l, const std::string &why, bool never = false, const state::LoadRecord *by = nullptr);
 void AgainRefused(Link &l, const state::LoadRecord &record);                          // (link_again.ipp)
 bool AgainStopped(Link &l, PlayerNo goer);                                             // (link_again.ipp)
-void KeptOver(Link &l);                                                               // (link_again.ipp)
 void AgainStarts(Link &l);                                                            // (link_again.ipp)
 const state::LoadRecord *AgainRecord(const Link &l, const std::optional<PlaceKey> &place); // (link_again.ipp)
 void NeverHoldLook(Link &l);                                 // (link_state.ipp)

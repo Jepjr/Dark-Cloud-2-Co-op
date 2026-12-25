@@ -21,6 +21,8 @@
 // exit sets them, title.cpp; a dungeon's start neither). A saved moment's anchor.txt does not carry it yet (testhooks
 // moment.cpp, a sweep's change): a moment's loader starts its area from its own, as before. With it go the maps jumped to last
 // (map_numbers.hpp: mapjump.cpp's own statics, which its next jump writes into the save; s8-state-town).
+// The spot a loaded town autosave puts its player at once the town's first frame can be walked (AnchorSpot; s7-autosave-spot): the
+// game's loader reads it from a row marked autosave alone, which the anchor's document is not.
 // Each player's bag beside the document and every profile's kept bag ride in the link's part (players BagsCarried,
 // DCO2-NEW-coop-s7-profile-bags). Not carried yet (named, s8-join's ledger): the other SHARED
 // statics of lifetime session (the state set's carry, a later stage), and the game's own statics outside the save that no
@@ -51,6 +53,16 @@ struct AnchorScene {
     friend bool operator==(const AnchorScene &, const AnchorScene &) = default;
 };
 
+// The game's AutosaveSpawn (save_json.hpp) without its counter: where the leader's load left it waiting (save_slots.cpp pending_spawn).
+struct AnchorSpot {
+    int   map_no = -1;
+    float position[4] = {};
+    float rotation[4] = {};
+    float camera_pos[4] = {};
+    float camera_ref[4] = {};
+    friend bool operator==(const AnchorSpot &, const AnchorSpot &) = default;
+};
+
 // What an anchor's coop part may be: the bags (as many bytes as a bags file: players bags.cpp), what other mods keep with the save, and the
 // rest (the Roster's rows, the things, the story).
 inline constexpr std::size_t kMostCarriedBags = 32u << 20;
@@ -67,6 +79,7 @@ struct Anchor {
     std::string                pad;               // the pad object's input state and its locks: hex "<state>:<lock>:<lock2>"
     std::optional<AnchorScene> scene;             // the scene's block (none: a saved moment's, not carried yet)
     MapNumbers                 maps;              // the maps jumped to last (with the scene's block: s8-state-town)
+    std::optional<AnchorSpot>  spot;              // the kept spot still waiting (none: no town autosave was loaded, or it was taken)
     std::vector<unsigned char> coop;              // co-op's own carried part (the link's)
     friend bool operator==(const Anchor &, const Anchor &) = default;
 };

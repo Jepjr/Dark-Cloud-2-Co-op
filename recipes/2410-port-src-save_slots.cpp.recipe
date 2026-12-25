@@ -1,0 +1,7 @@
+# port/src/save_slots.cpp from Chronicle's port/src/save_slots.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/save_slots.cpp
+base port/src/save_slots.cpp
+from 123a02c0f1c3fde80f8c90bec6450659f52257a9
+to 19ec6cfa15f39a004b87b5b53e97c6f016d3eaab
+@@ -460,0 +461,1
++    CoopSeamKeptSpot(&pending_spawn);

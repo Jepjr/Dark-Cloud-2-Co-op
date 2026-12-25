@@ -17,10 +17,39 @@ std::string TakeText(wire::Reader &r, std::size_t most, const char *name) {
     return from != nullptr ? std::string(reinterpret_cast<const char *>(from), n) : std::string();
 }
 
+constexpr int         kMostSpotMap = 255; // save_slots.cpp ValidSpawn's bound
+constexpr std::size_t kSpotBytes = 1 + sizeof(std::int32_t) + 16 * sizeof(float);
+
+void PutSpot(wire::Writer &w, const std::optional<AnchorSpot> &spot) {
+    w.put(static_cast<std::uint8_t>(spot.has_value()));
+    if (spot) {
+        w.put(static_cast<std::int32_t>(spot->map_no));
+        for (const auto *vector : {&spot->position, &spot->rotation, &spot->camera_pos, &spot->camera_ref}) {
+            for (const float value : *vector) {
+                w.put(value);
+            }
+        }
+    }
+}
+std::optional<AnchorSpot> TakeSpot(wire::Reader &r) {
+    if (r.within(r.take<std::uint8_t>("anchor spot"), 0, 1, "anchor spot") == 0) {
+        return std::nullopt;
+    }
+    AnchorSpot spot;
+    spot.map_no = r.within(r.take<std::int32_t>("anchor spot map"), 0, kMostSpotMap, "anchor spot map");
+    for (auto *vector : {&spot.position, &spot.rotation, &spot.camera_pos, &spot.camera_ref}) {
+        for (float &value : *vector) {
+            value = r.take<float>("anchor spot at");
+            r.fits(std::isfinite(value), "anchor spot at", 0);
+        }
+    }
+    return spot;
+}
+
 } // namespace
 
 std::vector<unsigned char> AnchorBytes(const Anchor &anchor) {
-    std::vector<unsigned char> bytes(anchor.document.size() + anchor.pad.size() + anchor.arg.size() + anchor.coop.size() + 80);
+    std::vector<unsigned char> bytes(anchor.document.size() + anchor.pad.size() + anchor.arg.size() + anchor.coop.size() + 80 + kSpotBytes);
     wire::Writer               w(bytes.data(), bytes.size());
     PutText(w, anchor.document);
     w.put(anchor.rand);
@@ -39,6 +68,7 @@ std::vector<unsigned char> AnchorBytes(const Anchor &anchor) {
     for (const int number : {anchor.maps.main, anchor.maps.sub, anchor.maps.interior, anchor.maps.old_interior}) {
         w.put(static_cast<std::int32_t>(number));
     }
+    PutSpot(w, anchor.spot);
     w.put(static_cast<std::uint32_t>(anchor.coop.size()));
     w.bytes(anchor.coop.data(), anchor.coop.size());
     bytes.resize(w.ok() ? w.size() : 0);
@@ -82,6 +112,7 @@ std::optional<Anchor> AnchorFromBytes(const std::vector<unsigned char> &bytes) {
     for (int *number : {&anchor.maps.main, &anchor.maps.sub, &anchor.maps.interior, &anchor.maps.old_interior}) {
         *number = r.within(r.take<std::int32_t>("anchor map number"), -1, kMostMap, "anchor map number");
     }
+    anchor.spot = TakeSpot(r);
     const auto coop = static_cast<std::size_t>(r.within(r.take<std::uint32_t>("anchor coop"), 0, static_cast<std::int64_t>(kMostCoop), "anchor coop"));
     const unsigned char *part = r.bytes(coop, "anchor coop");
     anchor.coop.assign(part != nullptr ? part : nullptr, part != nullptr ? part + coop : nullptr);

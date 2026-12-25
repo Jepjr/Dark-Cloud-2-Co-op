@@ -199,7 +199,6 @@ struct Link {
     PlaceKey                             again_place;    // ... and the place that way out leads to
     std::uint32_t                        again_stands = 0; // ... where that state's giver stood as it was refused
     session::Tick                        again_next = 0; // ... the frame from which it is asked for again; 0: not asked yet
-    bool                                 again_kept = false; // ... its player's place is kept over that load (KeptOver)
     std::string                          again_why;      // ... what it waits for, said last
     state::PlaceRecord                   place_record;   // the record this copy's load calls of one place count from (link_floor.ipp)
     std::pair<std::uint32_t, std::uint32_t> counted_from; // ... whose (the player's number) and which load's the last load call counted from; 0: its own history (OneBuild)

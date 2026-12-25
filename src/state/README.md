@@ -26,7 +26,8 @@ game's own save document (taken at its autosave writer by CoopSeamAnchorDocument
 random state, the mode and its argument, DebugFlag, the play-time count and the port's play-time credit (told by
 CoopSeamPlayTimeCredit, recipe 1112), the pad object's state, and a co-op part its maker adds (the link's Roster rows). MakeAnchor makes one; TakeAnchorMode loads its document by the game's own loader (a file in this copy's saves folder,
 removed after) and gives the mode; TakeAnchorArea sets its random state, pads and scene block at the area's start (the main
-scene's music keep flags and map numbers, the leader's before its LoopInit: s7-continue-music); AnchorBytes is its wire form, packed
+scene's music keep flags and map numbers, the leader's before its LoopInit: s7-continue-music); the spot a loaded town autosave keeps goes with the mode
+(told by CoopSeamKeptSpot; a state carries it too, snapregions.txt: s7-autosave-spot, row test_lobby_continue_kept_spot); AnchorBytes is its wire form, packed
 (SnapshotPack, s8-pack-anchor); AnchorUnpack (a thread of its own) and AnchorFromBytes read it back through the checked reader. Rows test_link_join_floor, test_lobby_start_worlds_equal
 and every saved moment.
 ## What the step sees as live (step_live.hpp; s7-villager)

@@ -178,7 +178,7 @@ int TownAgain() {
 
 // Its town is loaded again: the player is to stand where it stands now, or in front of the door of the house it is in, turned from it, as the
 // game's own way out puts one (mapjump.cpp ExitInterior). By the port's own way for a save made in a town (mainloop.cpp AutosaveTown), on the
-// first frame it has the control outdoors. It is alone in its group then; with others KeptPlaceOver came first, as they are not told of it.
+// first frame it has the control outdoors. Who comes in meanwhile has it too, by the anchor or the state (s7-autosave-spot).
 void KeepPlace(PlayerNo player) {
     const float  *const pos = reinterpret_cast<const float *>(swap::NamedValue(player, "OldPos"));
     const float  *const turn = reinterpret_cast<const float *>(swap::NamedValue(player, "OldRot"));
@@ -326,10 +326,6 @@ void AgainDropped() {
     if (AgainAsked() && g_leave.said == Said::kNot) {
         g_leave = Leave{};
     }
-}
-
-void KeptPlaceOver() {
-    SaveSlotSetPendingSpawn(std::nullopt);
 }
 
 bool LeaveToStory() {

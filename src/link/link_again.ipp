@@ -105,14 +105,6 @@ void AgainStarts(Link &l) {
     const std::optional<PlaceKey> place = sync::PlaceLoading();
     const bool                    there = !place || l.again_place.Same(*place);
     l.again.Starts(there, !there && (place->floor != 0 || place->door == 0));
-    l.again_kept = l.again_kept || l.again.UnderWay();
-}
-
-// This copy's player is with others from here, by a state or by their coming: a place put outside the step would be this copy's alone.
-void KeptOver(Link &l) {
-    if (std::exchange(l.again_kept, false)) {
-        KeptPlaceOver();
-    }
 }
 
 // The record a load of ours counts from, before that of whoever stood there first: its state was refused, so it is the one to be met, for as

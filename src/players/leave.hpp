@@ -53,9 +53,6 @@ void LeaveToLoadAgain(PlayerNo player, int map);
 // Whether the way out asked is that one; and given up, on every copy alike, before anyone went.
 bool AgainAsked();
 void AgainDropped();
-// A state went in, or another player came in: this copy's player stands where that world has it, not where it stood before its load (asked
-// after a load of that kind alone: a save's own place, made in a town, waits there too).
-void KeptPlaceOver();
 // Whether a way out stands asked, answered and not gone yet: its taker is between two places.
 bool LeaveUnderWay();
 // Whether an event runs here whose player is that one: who went by its question stands in it until it is over (its body is the

@@ -288,6 +288,8 @@ CoopSeamPauseSound	PauseFrame, PauseEnd (nowload.cpp)	first	view	test_link_voice
 CoopSeamModeNext	MainLoop, after InitArg = NextInitArg	first	link	test_lobby_start_worlds_equal
 CoopSeamAnchorDocument	SaveSlotWriteAutosave (memcard.cpp)	first	state	test_link_join_floor
 CoopSeamPlayTimeCredit	PlayTimeReset (play_time.cpp)	told	state	test_lobby_start_worlds_equal
+CoopSeamKeptSpot	SaveSlotSetPendingSpawn (save_slots.cpp)	told	state	test_lobby_continue_kept_spot
+CoopSeamKeptSpotTaken	AutosaveTown (mainloop.cpp)	told	players	test_lobby_continue_kept_spot
 CoopSeamPauseSkip	PauseKeys (nowload.cpp)	first	view	test_link_pause_skip_floor
 CoopSeamMenuMouseOwn	MenuMouseTake, MenuMouseButtons (menu_mouse.cpp)	first	view	test_link_menu_mouse_floor
 CoopSeamMenuMouseRest	MenuMouseTake (menu_mouse.cpp)	first	view	test_link_menu_mouse_floor

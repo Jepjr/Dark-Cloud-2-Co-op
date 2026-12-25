@@ -2,6 +2,8 @@
 // one function: a moment and a join make and take it here.
 #include "coop/state/anchor.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -37,6 +39,37 @@ Taking g_taking;
 // CONST: where the port keeps its play-time credit (play_time.cpp's one static; CoopSeamPlayTimeCredit tells it at MainLoop's
 // start and the same address at each reset after): MakeAnchor reads the credit through it, TakeAnchorMode sets it.
 int *g_credit = nullptr;
+// CONST: where the port keeps a loaded town autosave's spot (save_slots.cpp's one static; CoopSeamKeptSpot tells the same address at each
+// set): MakeAnchor reads it. Not told yet: nothing was ever loaded, so none waits.
+const std::optional<AutosaveSpawn> *g_spot = nullptr;
+
+std::optional<AnchorSpot> SpotWaiting() {
+    if (g_spot == nullptr || !*g_spot) {
+        return std::nullopt;
+    }
+    const AutosaveSpawn &from = **g_spot;
+    AnchorSpot           spot{.map_no = from.map_no};
+    std::ranges::copy(from.position, spot.position);
+    std::ranges::copy(from.rotation, spot.rotation);
+    std::ranges::copy(from.camera_pos, spot.camera_pos);
+    std::ranges::copy(from.camera_ref, spot.camera_ref);
+    return spot;
+}
+
+void SpotWaits(const std::optional<AnchorSpot> &spot) {
+    if (!spot) {
+        SaveSlotSetPendingSpawn(std::nullopt);
+        return;
+    }
+    AutosaveSpawn to;
+    to.counter = 1; // (none is no spawn: save_slots.cpp ValidSpawn)
+    to.map_no = spot->map_no;
+    std::ranges::copy(spot->position, to.position);
+    std::ranges::copy(spot->rotation, to.rotation);
+    std::ranges::copy(spot->camera_pos, to.camera_pos);
+    std::ranges::copy(spot->camera_ref, to.camera_ref);
+    SaveSlotSetPendingSpawn(to);
+}
 
 // The pad object's input state (pad, previous_pad, the repeat timers) and its locks.
 std::pair<unsigned char *, std::size_t> PadInput() {
@@ -126,6 +159,7 @@ std::optional<Anchor> MakeAnchor(std::string *why) {
     anchor.count = GetPlayTimeCountFlag() != 0 ? 1 : 0;
     anchor.credit = g_credit != nullptr ? *g_credit : 0;
     anchor.pad = PadText();
+    anchor.spot = SpotWaiting();
     if (const CScene *scene = GetMainScene(); scene != nullptr) {
         anchor.scene = AnchorScene{scene->skip_load_bgm, scene->skip_play_bgm, scene->now_map_no, scene->old_map_no};
         anchor.maps = ReadMapNumbers();
@@ -147,6 +181,7 @@ std::optional<Anchor> MakeTownAnchor(int town, std::string *why) {
     anchor->loop = LOOP_EDIT;
     anchor->arg.assign(reinterpret_cast<const unsigned char *>(&arg), reinterpret_cast<const unsigned char *>(&arg) + sizeof arg);
     anchor->count = 1;
+    anchor->spot.reset(); // (the leader's own load's: this town's start is the friend's alone)
     anchor->scene = AnchorScene{.now_map_no = save->prev_map_no};
     anchor->maps = MapNumbers{};
     return anchor;
@@ -245,6 +280,9 @@ bool TakeAnchorMode(const Anchor &anchor, int *loop_no, INIT_LOOP_ARG *arg, std:
                 static_cast<int>(own.vibration), static_cast<int>(own.message_speed), static_cast<int>(own.damage_off),
                 static_cast<int>(own.caption_off), static_cast<int>(own.rot_normal), static_cast<int>(fast_time));
     }
+    if (!SwitchOn(TestSwitch::kAnchorSpotOwn)) { // (the load above left none: its row is no autosave)
+        SpotWaits(anchor.spot);
+    }
     *loop_no = anchor.loop;
     std::memcpy(static_cast<void *>(arg), anchor.arg.data(), sizeof(INIT_LOOP_ARG));
     DebugFlag = anchor.debug; // (outside the save: MainLoop clears it, the retail debug menu sets it)
@@ -331,4 +369,8 @@ int CoopSeamAnchorDocument(const SaveDocument *document) {
 
 void CoopSeamPlayTimeCredit(int *credit) {
     coop::state::g_credit = credit;
+}
+
+void CoopSeamKeptSpot(std::optional<AutosaveSpawn> *spot) {
+    coop::state::g_spot = spot;
 }
