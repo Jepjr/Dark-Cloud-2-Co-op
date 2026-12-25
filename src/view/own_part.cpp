@@ -7,8 +7,8 @@
 // the items' timers, all in the save), which goes to the step with the player's input (players PlayerAsks; over a link a
 // command with its frame's input) and which every copy's step runs in the player's pass on one tick (players RunWorldAsks).
 // The game's statics a part keeps for itself (MenuMainKey's refresh_cnt, which the step's own runs of the menu's keys also
-// count: the hero change) hold the player's own values inside its part and the world's outside it, so a copy's own menu
-// frames never move a count the step reads. With no member (the plain game) every call here is the game's own.
+// count: the hero change; MenuSeiton's sort_top_type, which each Select on an item page starts from: the bag-full page's too, a town's
+// own) hold the player's own values inside its part and the world's outside it, so a copy's own menu never moves a count the step reads. With no member (the plain game) every call here is the game's own.
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -47,12 +47,13 @@ OwnStatics g_own_statics;
 
 // The own statics an anchor carries, in this order: their world's values (outside every own part, as the step's own runs of
 // their routines count them), so a copy that takes an anchor counts on from the leader's count and not its own (a copy that
-// comes back had its first time's; s7-drop-hold). A static not handed in yet holds its initializer: zero.
+// comes back had its first time's; s7-drop-hold). A static not handed in yet holds its initializer: `first`, its bytes.
 struct Carried {
-    const char *name;
-    int         size;
+    const char   *name;
+    int           size;
+    unsigned char first[2];
 };
-constexpr Carried kCarried[] = {{"MenuMainKey refresh_cnt", 1}};
+constexpr Carried kCarried[] = {{"MenuMainKey refresh_cnt", 1, {0, 0}}, {"MenuSeiton sort_top_type", 2, {1, 0}}};
 
 // SHARED, lifetime: link (an anchor's take to its static's first hand-in; emptied at the link's open and close:
 // ResetOwnStaticsPending). The world's values an anchor gave statics this copy's routines had not handed in yet: written at the
@@ -414,6 +415,9 @@ void CoopSeamReadQueue(std::shared_ptr<dc2::io::FileReadState> *slots, int count
 // A game's static that a player's own part keeps for itself (the line after its declaration): inside an own part the
 // player's own value, outside it the world's. Handed in at each run of its routine; taken in at once inside a part.
 void CoopSeamOwnStatic(void *address, int size, const char *name) {
+    if (SwitchOn(TestSwitch::kSortCounterCopied) && name != nullptr && std::strcmp(name, "MenuSeiton sort_top_type") == 0) {
+        return; // (the copy's own, as it was)
+    }
     auto *at = static_cast<unsigned char *>(address);
     int   index = IndexOf(at);
     if (index < 0) {
@@ -837,7 +841,7 @@ std::vector<unsigned char> OwnStaticsWorld() {
         } else if (!pending.empty()) {
             bytes.insert(bytes.end(), pending.begin(), pending.end());
         } else {
-            bytes.insert(bytes.end(), static_cast<std::size_t>(carried.size), 0); // (its initializer: never run here)
+            bytes.insert(bytes.end(), carried.first, carried.first + carried.size); // (its initializer: never run here)
         }
     }
     return bytes;

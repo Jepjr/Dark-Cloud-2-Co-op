@@ -178,6 +178,30 @@ bool AnyAside() {
     return false;
 }
 
+// DC2_ROW_BAG_ORDER=<n>: how player n's bag stands on this copy, by its item numbers place by place, when it changes (over a link by its frame: a copy with its own menu open has more ticks than frames).
+void BagOrderLine(long long tick) {
+    const auto player = coop::PlayerNo::FromNumber(g_row.bag_order);
+    if (!player || coop::BodyOf(*player) == nullptr) {
+        return;
+    }
+    std::string now;
+    coop::WithBagInGame(*player, [](void *arg) {
+        CUserDataManager *user = GetUserDataMan();
+        std::string      &text = *static_cast<std::string *>(arg);
+        unsigned          all = 2166136261u;
+        for (int i = 0; i < user->GetItemBoardMaxNum(ITEM_BOARD_MAIN); ++i) {
+            const int item = user->used_data[i].item_no;
+            all = (all ^ static_cast<unsigned>(item)) * 16777619u;
+            text += i < 8 ? (i > 0 ? "," : "") + std::to_string(item) : "";
+        }
+        text += " all=" + std::to_string(all);
+    }, &now);
+    if (std::exchange(g_row.bag_order_said, now) != now) {
+        const coop::link::Now link_now = coop::link::Status();
+        Say("row: bag order " + std::to_string(player->number()) + " frame=" + std::to_string(link_now.linked && link_now.ran ? static_cast<long long>(link_now.next) : tick) + " first=" + now);
+    }
+}
+
 void MenuHoldsLines(long long tick) {
     for (coop::PlayerNo player : coop::AllPlayers()) {
         const coop::PlayerUserData &user = coop::SessionRow(player).user;

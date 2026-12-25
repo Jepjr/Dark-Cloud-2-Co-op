@@ -225,7 +225,7 @@ CoopSeamFrameStepPass	PortQuickLoadoutPad (quick_loadout.cpp)	first	players	test
 CoopSeamCharaPortOpened	MenuCharaSoundEnter (menuchr.cpp)	told	players	test_hero_trade_voice_floor
 CoopSeamActiveIconsCopied	CopyActiveIconTexture (menu_icons.cpp)	told	view	test_hud_weapon_icons_floor
 CoopSeamMenuRefresh	MenuMainInit, MenuMainKey (menumain.cpp)	first	view	test_link_menu_refresh_town
-CoopSeamOwnStatic	MenuMainKey (menumain.cpp)	told	view	test_link_menu_refresh_town
+CoopSeamOwnStatic	MenuMainKey (menumain.cpp), MenuSeiton (menucommon.cpp)	told	view	test_link_menu_refresh_town
 CoopSeamMenuActive	MenuExitCore (menumain.cpp)	first	view	test_link_hold_menus_town
 CoopSeamMenuPadReset	DisablePadReset (menumain.cpp)	first	view	test_link_own_menu_floor
 CoopSeamMenuSwap	MenuDataSwap (menusys.cpp)	told	view	test_link_own_equip_floor

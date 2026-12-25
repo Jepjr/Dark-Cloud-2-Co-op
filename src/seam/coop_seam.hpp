@@ -336,7 +336,7 @@ void CoopSeamCameraStepped(mgCCamera *camera);
 // first time registers it).
 void CoopSeamViewStatic(void *address, int size, const char *name);
 // A static of the game's that a player's own part keeps for itself (MenuMainKey's refresh_cnt: the own menu's frames count it,
-// and so do the step's own runs of the menu's keys, the hero change): inside a player's own part (its menu, its panel) co-op
+// and so do the step's own runs of the menu's keys, the hero change; MenuSeiton's sort_top_type, the order the next sort starts from): inside a player's own part (its menu, its panel) co-op
 // holds the player's own value in it, outside the world's, never summed (told, from the line after its declaration, each
 // time its routine runs; the first time registers it).
 void CoopSeamOwnStatic(void *address, int size, const char *name);
