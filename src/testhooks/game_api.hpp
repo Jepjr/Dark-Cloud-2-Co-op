@@ -116,7 +116,7 @@
 #include "vlgr_info.hpp"
 #include "dng_debug.hpp" // dngGetDebugInfo: a hero asks a monster's talk (players_own_event.ipp)
 #include "sphida.hpp"   // GetSphidaPtr, CSphida: the Spheda course (players_spheda.ipp)
-#include "snd_mngr.hpp" // SND_STREAM_STATE_END: the voice row (av_row.cpp)
+#include "snd_mngr.hpp" // SND_STREAM_STATE_END: the voice row (av_row.cpp); sndGetSeDefVol: the music line (players_menus.ipp)
 #include "sound.hpp"    // CSnd's stream routines: the voice row
 #include "stubs/dngmenu.hpp" // CMenuTreePt, DngAskMessageDrawFlag: the floor list's line (players_ready.ipp)
 #include "stubs/editloop.hpp"

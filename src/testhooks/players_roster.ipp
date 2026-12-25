@@ -108,6 +108,9 @@ void Configure() {
     g_row.editors = ReadSetups("DC2_ROW_EDITOR");
     g_row.townsfolk = ReadSetups("DC2_ROW_TOWNSFOLK");
     g_row.fishers = ReadSetups("DC2_ROW_FISH");
+    if (std::getenv("DC2_ROW_FISH_HELD") != nullptr) {
+        coop::OnFishingHeldForTest(&AskWhileHeld);
+    }
     g_row.exits = ReadSetups("DC2_ROW_PLACE_EXIT");
     g_row.doors = ReadSetups("DC2_ROW_DOOR");
     g_row.events = ReadSetups("DC2_ROW_EVENT"); // (DC2_ROW_SCRIPT: the script it is in, read as it is set off)

@@ -24,6 +24,7 @@
 #include "coop/players/items_between.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/rod.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/session_settings.hpp"
 #include "coop/players/support.hpp"
@@ -111,6 +112,13 @@ void RunFishing(PlayerNo player, const PlayerFishing &fishing) {
         ((exit || start) && (PortLoopNo != LOOP_EDIT || g_fishing_pieces.town_exit == nullptr || g_fishing_pieces.town_start == nullptr))) {
         coop::LogLine("players: player %d: its menu's close's fishing (pieces %d) came in another loop (%d): nothing run\n",
                       player.number(), fishing.pieces, static_cast<int>(PortLoopNo));
+        return;
+    }
+    if (start && FishingHeld() && !SwitchOn(TestSwitch::kOwnStartSwallowed)) {
+        // (the group's state goes in next, with the fishing loaded for it: this copy's one sub game is that one's. An own fishing that ran ends as
+        // the state comes, its rod put away (FishingAsGiver); one asked in between ends the same way, before it starts.)
+        rod::PutAway(player);
+        coop::LogLine("players: player %d's own fishing is not started: its group's state comes with another's: the rod is put away\n", player.number());
         return;
     }
     const int end_code = MenuArg.end_code;

@@ -148,6 +148,19 @@ void StopFishing(PlayerNo player) {
     }
 }
 
+void PutAway(PlayerNo player) {
+    if (KeptOf(player) == nullptr) {
+        return;
+    }
+    CGameDataUsed *const hand = HandOf(player);
+    const bool           by_hand = KeptOf(player) == hand; // (put on by hand, its menu still open: the weapon is in that menu's hand)
+    ReEquipFishingGameWeapon();                            // the game's own
+    CGameDataUsed *const place = by_hand ? FreePlace(GetUserDataMan()->used_data, GetNowBagMax(ITEM_BOARD_ALL), IsFree) : nullptr;
+    if (place != nullptr) {
+        GameDataSwap(place, hand, 0); // (AsPutAway reckons the same place)
+    }
+}
+
 void Leaves(PlayerNo player) {
     if (SwitchOn(TestSwitch::kRodLeavesOn)) {
         return;
@@ -158,13 +171,7 @@ void Leaves(PlayerNo player) {
     }
     const bool in = BeginOwnPass(player);
     if (in) {
-        CGameDataUsed *const hand = HandOf(player);
-        const bool           by_hand = KeptOf(player) == hand; // (put on by hand, its menu still open: the weapon is in that menu's hand)
-        ReEquipFishingGameWeapon();                            // the game's own
-        CGameDataUsed *const place = by_hand ? FreePlace(GetUserDataMan()->used_data, GetNowBagMax(ITEM_BOARD_ALL), IsFree) : nullptr;
-        if (place != nullptr) {
-            GameDataSwap(place, hand, 0); // (AsPutAway reckons the same place)
-        }
+        PutAway(player);
         EndOwnPass();
     }
     coop::LogLine("players: player %d leaves with its fishing rod on: %s\n", player.number(), in ? "put away" : "not put away (no pass)");

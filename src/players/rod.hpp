@@ -48,6 +48,8 @@ void StopFishing(PlayerNo player);
 // The player leaves this place's group (a leave, a drop, a cut: bodies.cpp LeaveBody and StepOut): its fishing ends and the weapon its rod took
 // the place of goes back to its own hero, the rod into the player's bag, by the game's own put-back in its pass.
 void Leaves(PlayerNo player);
+// ... the weapon's part of it alone, inside the player's own pass: its rod, if one is on, put away.
+void PutAway(PlayerNo player);
 
 // The record as it is with every player's rod put away, for a look at what changed (sync-world tell.cpp): each rod that is on and the weapon in
 // the bag, or in the menu's hand, change places as Leaves changes them (rod_away.hpp), and back at the end. So a group that put a leaver's rod away and the leaver who still fishes name the same places.

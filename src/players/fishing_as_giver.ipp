@@ -37,6 +37,8 @@ struct HeldFishing {
     std::weak_ptr<void>     kept;
 };
 HeldFishing g_held_fishing; // LOCAL, lifetime: link (one arrival's state: above)
+// LOCAL, lifetime: process. A row's act as a fishing is held (OnFishingHeldForTest); nothing in a session's play.
+void (*g_on_fishing_held_for_test)() = nullptr;
 
 struct FishingStage {
     int loop = 0, mode = 0, moves = 0, fish = -1, bait = -1;
@@ -65,7 +67,9 @@ GiverFishing FishingNow() {
     // (its music lies in the scene's own memory, and the port's bank of it is this copy's: at other numbers than the state's the bank is dead, its volume
     // read as 0 the next time the fishing starts its music, a fish on the hook or the next start: scenesnd.cpp PlayBGM; job 13084's frame 1153)
     const std::vector<state::LoadCounts> music = state::BegunInside(&g_place.scene->GetActiveBgmInfo()->stack, nullptr);
-    arenas.insert(arenas.end(), music.begin(), music.end());
+    if (!SwitchOn(TestSwitch::kFishingMusicOwn)) {
+        arenas.insert(arenas.end(), music.begin(), music.end());
+    }
     out.player = fisher->number();
     out.rod = info->rod_no;
     out.bait = stage.bait;
@@ -197,6 +201,11 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
             }
         });
     });
+    if (loaded) {
+        if (g_on_fishing_held_for_test != nullptr) {
+            g_on_fishing_held_for_test();
+        }
+    }
     Say("players: player %d's fishing loaded as the giver's: rod %d, bait %d, moves %d, fish %d: %s in %.0f ms; %zu arenas begun, %zu at the giver's numbers, %zu refused%s%s", as.player, as.rod,
         as.bait, static_cast<int>(as.moves), as.fish, loaded ? "whole" : "not to be had yet", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(),
         counted ? counted->begun : 0, counted ? counted->set : 0, counted ? counted->refused : 0, counted && counted->refused != 0 ? ": " : "", counted ? counted->first_refused.c_str() : "");
@@ -215,11 +224,15 @@ bool FishingHeld() {
     return g_held_fishing.fisher && !SubGameTakerNow();
 }
 
+void OnFishingHeldForTest(void (*act)()) {
+    g_on_fishing_held_for_test = act;
+}
+
 void HeldFishingStep() {
     if (!g_held_fishing.fisher) {
         return;
     }
-    if (SubGameTakerNow()) { // (the state is in, or a player here fishes: it is that one's)
+    if (SubGameTakerNow()) { // (the state is in: it is its taker's. No player here starts one meanwhile: asks.cpp RunFishing)
         g_held_fishing = {};
     } else if (g_held_fishing.kept.expired()) {
         EndHeldFishing();

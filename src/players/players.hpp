@@ -306,6 +306,7 @@ void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game);
 bool FishingServed();
 bool FishingHeld();
 void HeldFishingStep();
+void OnFishingHeldForTest(void (*act)()); // a row's act in the frame one is held, before that frame's step
 // What of the place here no body's load makes as the giver's, so its state can not go in (GiverArenas::TurnsUnlike). None: empty.
 std::string PlaceUnlike(const BodiesToLoad &bodies);
 // The game body's storage as this copy's first menu of the place found it in MenuArg (none: no menu yet), and back after another copy's

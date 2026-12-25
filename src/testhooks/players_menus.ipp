@@ -36,7 +36,7 @@ void MusicLine(long long tick) {
     std::snprintf(heard, sizeof heard, "%.3f", coop::HeardMusicScale());
     Say("row: music tick=" + std::to_string(tick) + " load=" + std::to_string(bgm->load_no) + " play=" + std::to_string(bgm->play_no) +
         " pause=" + (pause ? "1" : "0") + " movie=" + (movie ? "1" : "0") + " vol=" + std::to_string(bgm->vol) + " heard=" + heard +
-        " played=" + std::to_string(coop::PlayedMusicVolume()));
+        " played=" + std::to_string(coop::PlayedMusicVolume()) + " bank=" + std::to_string(sndGetSeDefVol(bgm->snd_id, 0)));
     for (coop::PlayerNo player : coop::AllPlayers()) { // the menu sounds of each player's passes this copy played and left out
         const coop::PassSoundsSeen sounds = coop::PassSoundsOf(player);
         if (sounds.played + sounds.left > 0) {

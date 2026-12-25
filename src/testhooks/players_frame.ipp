@@ -366,6 +366,18 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         if (!g_row.fishers.empty()) {
             FishRow(g_row.fishers.front(), at, tick);
         }
+        for (std::size_t i = 1; i < g_row.fishers.size(); ++i) { // (the others only ask, once; value 1: the fishing that runs ends, the game's own way out)
+            LocalRow::Setup &setup = g_row.fishers[i];
+            if (const auto player = coop::PlayerNo::FromNumber(setup.player); player && !setup.done && at >= setup.tick) {
+                setup.done = true;
+                if (setup.value == 1.0f) {
+                    coop::AsSubGameTaker([] { return sgBreakSubGame(); });
+                    Say("row: fish ended player " + std::to_string(player->number()) + " tick=" + std::to_string(tick));
+                } else {
+                    AskFishing(*player, tick);
+                }
+            }
+        }
         for (LocalRow::Setup &setup : g_row.townsfolk) {
             if (!setup.done && at >= setup.tick) {
                 setup.done = true;

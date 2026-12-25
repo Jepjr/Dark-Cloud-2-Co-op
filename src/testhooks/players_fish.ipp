@@ -17,6 +17,7 @@ struct RowFisher {
     float     yaw = 0.0f;
     long long posed = -1; // the frame the feet were last read on
     float     wanted[2][2]{}, stands[2][2]{};
+    bool      asked_held = false; // DC2_ROW_FISH_HELD: its one ask is made
 };
 RowFisher g_row_fisher;
 
@@ -127,6 +128,27 @@ void AskFishing(coop::PlayerNo player, long long tick) {
     asks.fishing.bait = 0x11F; // (fishing.cpp EsaInfo's first)
     coop::KeepAsks(player, asks);
     Say("row: fish asked player " + std::to_string(player.number()) + " tick=" + std::to_string(tick));
+}
+
+// DC2_ROW_FISH_HELD=<player>: that player puts its rod on and asks to fish, once, in the very frame another's fishing is loaded here for a state to
+// come (test_link_return_own_start_town), its own weapon in the bag as the menu's equip leaves it.
+void AskWhileHeld() {
+    const char *const text = std::getenv("DC2_ROW_FISH_HELD");
+    const auto        player = coop::PlayerNo::FromNumber(text != nullptr ? std::atoi(text) : 0);
+    if (!player || std::exchange(g_row_fisher.asked_held, true)) {
+        return;
+    }
+    if (coop::BeginOwnPass(*player)) {
+        CUserDataManager *const user = GetUserDataMan();
+        CGameDataUsed *const    end = user->used_data + GetNowBagMax(ITEM_BOARD_ALL);
+        CGameDataUsed *const    place = std::find_if(user->used_data, end, [](const CGameDataUsed &one) { return one.item_no <= 0; });
+        if (place != end) {
+            place->CopyGameData(coop::rod::Slot());
+            SetFishingGamePreEquip(place);
+        }
+        coop::EndOwnPass();
+    }
+    AskFishing(*player, -1);
 }
 
 void FishRow(const LocalRow::Setup &setup, long long at, long long tick) {

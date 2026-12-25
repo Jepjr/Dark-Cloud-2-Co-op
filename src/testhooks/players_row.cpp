@@ -44,7 +44,8 @@
 // the world's music as the step holds it (the main scene's music: its loaded pack and its song; on a floor the battle-music
 // pause bit) and whether this copy's mixer plays a movie's sound (its movie port's stream, MovieStartAudio), then " vol=<v>
 // heard=<s> played=<p>" (s7-sound-owner: the scene's music volume, the world's; the scale this copy plays the music at, view
-// HeardMusicScale; the volume its mixer plays the music's port at, 256 whole, view PlayedMusicVolume): MusicLine. With it,
+// HeardMusicScale; the volume its mixer plays the music's port at, 256 whole, view PlayedMusicVolume) and " bank=<v>" (the volume this
+// copy's own sound bank has the music's first song at, 0: the bank is not to be read): MusicLine. With it,
 // each tick after a player's passes played menu sounds, "row: pass sound <n> tick=<t> played=<p> left=<l> se=<last>" (how
 // many this copy played and left out, view PassSoundsOf).
 // The menu pace rows (test_menu_pace.py): each press a world step took, "row: took <n> tick=<t> w=<steps> down=<hex>".
@@ -171,7 +172,7 @@
 // with a walk in their route> tick=<t>", a line a town, as the game's own schedule has them at every progress, by day and night.
 // The support character rows (test_support.py): DC2_ROW_SUPPORT, DC2_ROW_GAUGE, DC2_ROW_WEAR, DC2_ROW_NPC_HOURS, DC2_ROW_LEVEL: players_support.ipp.
 // The blink row (test_faces.py): DC2_ROW_EYES=1: players_lines.ipp EyeLines.
-// The fisher's row (test_fishing_body.py): DC2_ROW_FISH="<tick>:<player>:0", DC2_ROW_FISH_SHOTS=1: players_fish.ipp.
+// The fisher's row (test_fishing_body.py): DC2_ROW_FISH="<tick>:<player>:0", DC2_ROW_FISH_SHOTS=1, DC2_ROW_FISH_HELD=<player>: players_fish.ipp.
 // The story door rows (test_story_doors.py; s9-story-doors): DC2_ROW_STORY="<tick>:<flag>:<value>;..." sets the save's story flags by the
 // game's own call (a script's set_save_flag), on every copy: "row: story flag=<f> value=<v> was=<w> tick=<t>"; and says each tick "row: story
 // tick=<t> map=<m> event=<n> <flag>=<v> ... fade=<the screen's cover> music=<its share> hidden=<characters not shown>". DC2_ROW_DOOR=
@@ -395,7 +396,7 @@ struct LocalRow {
     std::string        editor_said;
     std::vector<Setup> townsfolk; // DC2_ROW_TOWNSFOLK (value: none)
     const CList<mgCTexAnimeData> *eyes_said[coop::kMaxPlayers][MG_TEX_ANIME_GROUP_MAX]{}; // DC2_ROW_EYES: the record last said of each player's groups
-    std::vector<Setup> fishers;   // DC2_ROW_FISH (value: none; its first alone)
+    std::vector<Setup> fishers;   // DC2_ROW_FISH (value: none; its first plays, the others only ask to fish at their tick, value 1: end the fishing that runs)
     std::string        hands_said; // ... and the hands the town's draw drew (SayHands)
     std::string        parts_said; // DC2_ROW_TOWN_PARTS: what was last said, and when
     long long          parts_tick = -1;
