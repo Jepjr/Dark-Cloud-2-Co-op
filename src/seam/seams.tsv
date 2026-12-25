@@ -176,6 +176,10 @@ CoopSeamScriptCameraBefore	_GET_BEFORE_CAMERA_POS, _REF, _NEXT_POS, _NEXT_REF (e
 CoopSeamMimicsComing	IsEventRun (dng_main.cpp), after MimicCount	told	players	test_own_event_mimic
 CoopSeamEventPaid	_ADD_WHP, _ADD_HP_RATE2 (event_func.cpp), last	told	players	test_own_event_forced
 CoopSeamEventCharaAsked	_LOAD_CHARA, _LOAD_ITEM (event_func.cpp), before the load	told	players	test_same_floor_own_loaded
+CoopSeamEventOwners	EdEventLoopInit (event_func.cpp), first	told	players	test_own_event_both
+CoopSeamDngTextureTable	memoryInit (dng_main.cpp), after SetTableBuffer	told	players	test_own_event_both
+CoopSeamTextureElsewhere	mgCTextureManager::SearchHash (mg_texture.cpp)	first	players	test_own_event_both
+CoopSeamEventSoundLoad	_SND_LOAD_SOUND (event_func.cpp), before sndInitPort	first	view	test_own_event_both
 CoopSeamSceneStack	CScene::AssignStack (scene.cpp)	told	players	test_own_event_page
 CoopSeamMonsterTalks	ThinkHost (monster.cpp), a monster's turn	first	players	test_own_event_talk
 CoopSeamEventCharaStep	DngStep (dng_main.cpp)	first	players	test_own_event_chest

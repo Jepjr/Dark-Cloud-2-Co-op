@@ -2,8 +2,9 @@
 // test_own_event.py; s10-own-event). Jep, 2026-12-23.
 // Every running slot, as it changes: "row: own event tick=<t> player=<n> event=<number> thing=<chest or monster, -1 none> menu=<the menu it
 // waits for, 0 none> floor=<the floor's own mode>", and "row: own event tick=<t> player=<n> none" once it is over.
-// Beside it, as it changes: "row: own things tick=<t> player=<n> memory=<from>+<size>" (event_slot.hpp EventSeen), and "row: own place tick=<t>
-// memory=<from>+<size> fishing=<0/1>": the place's own stack 5.
+// Beside it, as it changes: "row: own things tick=<t> player=<n> block=<first> memory=<from>+<size> own=<pictures> elsewhere=<pictures> words=<open words>
+// tables=<message tables not this copy's>"
+// (event_slot.hpp EventSeen), and "row: own place tick=<t> memory=<from>+<size> fishing=<0/1>": the place's own stack 5.
 // With DC2_ROW_OWN, as it changes, what of a body the game's check for a floor's event looks at first (dng_main.cpp IsEventRun): "row: may ask <n> tick=<t>
 // free=<its program lets it> holds=<what it carries> landed=<0/1> eye=<0/1>".
 // DC2_ROW_OWN=<tick>:<player>:<what>;...   (or a wait in the tick's place, script_reads.cpp) on every copy alike, each said "row: own set <what> player=<n> tick=<t> ...":
@@ -30,6 +31,7 @@ struct OwnRowSay {
     bool                   read = false;
     std::vector<OwnRowSet> sets;
     std::string            said[coop::kMaxPlayers], asks[coop::kMaxPlayers], things[coop::kMaxPlayers], place;
+    int                    fish_mark = -1;
 };
 // LOCAL, lifetime: process. The rows' own bookkeeping.
 OwnRowSay g_own_row;
@@ -204,7 +206,9 @@ void OwnEventFrame(long long at, long long tick) {
     }
     for (coop::PlayerNo player : coop::AllPlayers()) {
         const auto        seen = PortLoopNo == LOOP_DUNGEON ? coop::EventSeenNow(player) : std::nullopt;
-        const std::string things = !seen ? std::string() : "memory=" + std::to_string(seen->memory) + "+" + std::to_string(seen->size);
+        const std::string things = !seen ? std::string() : "block=" + std::to_string(seen->block) + " memory=" + std::to_string(seen->memory) + "+" + std::to_string(seen->size) +
+                                                              " own=" + std::to_string(seen->own) + " elsewhere=" + std::to_string(seen->elsewhere) + " words=" + std::to_string(seen->words) +
+                                                              " tables=" + std::to_string(seen->tables);
         if (!things.empty() && things != row.things[player.row()]) {
             Say("row: own things tick=" + std::to_string(tick) + " player=" + std::to_string(player.number()) + " " + things);
         }
@@ -229,9 +233,20 @@ void OwnEventFrame(long long at, long long tick) {
     }
 }
 
+// A fishing's mark as its own draw looks for it, by its name in any block (fishingobj.cpp), as the answer changes (DC2_ROW_FISH_MARK).
+void SayFishMark(long long tick) {
+    if (std::getenv("DC2_ROW_FISH_MARK") == nullptr || !coop::SubGameTakerNow()) {
+        return;
+    }
+    if (const int found = mgTexManager.GetTexture("fish_juji", -1) != nullptr ? 1 : 0; found != std::exchange(g_own_row.fish_mark, found)) {
+        Say("row: fish mark=" + std::to_string(found) + " tick=" + std::to_string(tick) + " loop=" + std::to_string(PortLoopNo));
+    }
+}
+
 // The place's event taker and what an event's loop last read as "the player"; a player's own event (event_slot.hpp) is a line of its own,
 // its player the taker.
 void SayEvent(long long tick) {
+    SayFishMark(tick);
     const coop::EventRunStats runs = coop::GetEventRunStats();
     const auto                sub = coop::SubGameTakerNow();
     const auto                say = [&](std::optional<coop::PlayerNo> taker) {

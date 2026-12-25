@@ -368,6 +368,7 @@ struct LocalRow {
     std::vector<Setup> faces;   // DC2_ROW_FACE
     std::vector<Setup> chests;  // DC2_ROW_PLACE_CHEST
     int                chest = -1; // ... the chest it last stood a player by
+    int                chest_of[TREASURE_BOX_MAX]{}; // ... and which player each was given to (0: nobody)
     std::vector<Setup> talks;   // DC2_ROW_PLACE_TALK (value over 0: facing one who poses for a photo, that far from it)
     std::vector<Setup> exits;   // DC2_ROW_PLACE_EXIT
     std::vector<Setup> fills;   // DC2_ROW_FILL (value: the places left free)

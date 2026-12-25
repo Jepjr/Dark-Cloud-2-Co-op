@@ -104,6 +104,9 @@ class CGamePad;
 class mgCTextureManager;
 class mgCTexture;
 class mgCMemory;
+namespace dc2::memory {
+class ArenaBuffer;
+}
 class CMonsterMan;
 // The three cuts (plan.md stage 6 tasks 3-4, K3; shape a of M2, SD 102). Each pass seam is handed the game's own block, moved
 // unchanged by a recipe into a static function, and runs it once for each player in the place: the place's first player in the
@@ -303,8 +306,19 @@ void CoopSeamScriptCameraBefore(float *vector, int ref);
 void CoopSeamMimicsComing(int *num);
 // _ADD_WHP and _ADD_HP_RATE2 (event_func.cpp), last: an event's script takes what forcing a chest costs.
 void CoopSeamEventPaid();
+// EdEventLoopInit (event_func.cpp), first: where that file keeps a running event's effect scripts, their heap and its sword trail; they are in
+// each own event's slot (players event_slot.cpp).
+void CoopSeamEventOwners(dc2::memory::ArenaBuffer *effects, mgCMemory **heap, dc2::memory::ArenaBuffer *sword);
+// memoryInit (dng_main.cpp), after the texture table has its size, before it is emptied: blocks past the game's for the players' own events.
+void CoopSeamDngTextureTable(mgCMemory *memory);
+// mgCTextureManager::SearchHash (mg_texture.cpp), at each texture of the name: 1, it is another player's own event's, so the look goes on (asked:
+// the block asked for, below 0 any).
+int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int asked);
 // CScene::AssignStack (scene.cpp), before the next stack gets what one leaves: a floor's stack 5 begins behind the own events' memory (players event_rooms.hpp).
 void CoopSeamSceneStack(const CScene *scene, int index, unsigned __int128 **source, int *remaining);
+// _SND_LOAD_SOUND (event_func.cpp), before the port is emptied: 1, a player's own event loads it, on that one's copy, into its own memory (view
+// own_sound.cpp); sound_id: the number the script gets.
+int CoopSeamEventSoundLoad(int port, unsigned int *pack, int *sound_id);
 // _LOAD_CHARA and _LOAD_ITEM (event_func.cpp), before the load: an event's script loads this character; one who comes while a player's own
 // event runs loads the same (players event_loads.hpp).
 void CoopSeamEventCharaAsked(int stack_no, const char *path, const char *name, int chara_no, int mode);

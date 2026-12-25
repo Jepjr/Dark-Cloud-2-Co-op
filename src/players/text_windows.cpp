@@ -22,6 +22,7 @@
 // own, DC1's DCO-212, so even two copies in one language reveal a window at their own players' speeds, and the step reads the
 // sayer's word: the sayer's own speed paces its talk on every copy); a game alone runs as the game does (and the twin
 // mes-window-own: the step reads each copy's own window, as before).
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -31,6 +32,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/pads.hpp"
 #include "coop/players/player_table.hpp"
@@ -41,8 +43,8 @@
 namespace coop {
 namespace {
 
-constexpr int           kSaid = 32;               // windows a place keeps the words of (a serial's slot: serial % kSaid; DC1's kMade)
-constexpr int           kOwn = 16;                // window objects a place makes the step read (the event's four, the book's, the catch's: 6)
+constexpr int           kOwn = 8 + 4 * kMaxPlayers; // windows a place makes the step read (the event's four, the book's, the catch's; four of each own event)
+constexpr int           kSaid = 2 * kOwn;         // windows a place keeps the words of (a serial's slot: serial % kSaid; DC1's kMade)
 constexpr std::uint32_t kSerials = 1u << 24;      // a serial is 1 to kSerials - 1 (the session's kShownSerials)
 constexpr int           kRevealing = 0, kPageEnd = 1, kReadToEnd = 2;
 
@@ -64,10 +66,12 @@ struct TextWindows {
 };
 TextWindows g_text;
 
-// A window object and the serial it holds (WindowIds).
+// A window object and the serial it holds (WindowIds). A player's own event has the event's windows in its slot, at the same address
+// (event_slot.hpp): owner says whose these are (its player's number; 0: the place's).
 struct HeldWindow {
     const ClsMes *mes = nullptr;
     std::uint32_t serial = 0;
+    int           owner = 0;
 };
 
 // SHARED, lifetime: floor. Which window object holds which serial, and the window and message a make began with
@@ -125,10 +129,17 @@ std::uint32_t TextMark(const ClsMes &mes) {
     return static_cast<std::uint32_t>(text.value());
 }
 
+// Whose windows the globals hold now.
+int OwnerNow() {
+    const std::optional<PlayerNo> player = EventScriptOf();
+    return player ? player->number() : 0;
+}
+
 // The slot of g_ids holding the window, or -1.
 int SlotOf(const ClsMes *mes) {
+    const int owner = OwnerNow();
     for (int slot = 0; slot < kOwn; ++slot) {
-        if (mes != nullptr && g_ids.windows[static_cast<std::size_t>(slot)].mes == mes) {
+        if (mes != nullptr && g_ids.windows[static_cast<std::size_t>(slot)].mes == mes && g_ids.windows[static_cast<std::size_t>(slot)].owner == owner) {
             return slot;
         }
     }
@@ -199,6 +210,7 @@ void TextPart(state::Fields &fields) {
     }
     for (const HeldWindow &held : g_ids.windows) {
         fields.Field("held", &held.serial, sizeof held.serial);
+        fields.Field("owner", &held.owner, sizeof held.owner);
     }
     fields.Field("next", &g_ids.next, sizeof g_ids.next);
 }
@@ -258,7 +270,7 @@ std::vector<TextWindowNow> TextWindowsNow() {
     std::vector<TextWindowNow> now;
     for (const HeldWindow &held : g_ids.windows) {
         const SaidWindow *w = held.mes != nullptr ? Find(held.serial) : nullptr;
-        if (w == nullptr) {
+        if (w == nullptr || held.owner != OwnerNow()) {
             continue;
         }
         auto      *mes = const_cast<ClsMes *>(held.mes);
@@ -332,7 +344,7 @@ void CoopSeamMesMade(ClsMes *mes) {
         slot = g_ids.next;
         g_ids.next = (g_ids.next + 1) % kOwn;
     }
-    g_ids.windows[static_cast<std::size_t>(slot)] = HeldWindow{mes, serial};
+    g_ids.windows[static_cast<std::size_t>(slot)] = HeldWindow{mes, serial, OwnerNow()};
     g_own.said[static_cast<std::size_t>(slot)] = OwnSaid{}; // (this copy's: said by the sayer's alone)
     const std::optional<PlayerNo> sayer = SayerOf(g_text.said[serial % kSaid]);
     Say("players: text window %u made (message %d, said to player %d, language %d, %d characters, %d pages, text %08x)",

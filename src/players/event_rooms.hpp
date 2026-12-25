@@ -1,7 +1,7 @@
-// event_rooms.hpp: where each player's own event lies on a floor, in numbers alone (event_slot.cpp; s10-event-stack). No game header.
-// Jep, 2026-12-24.
+// event_rooms.hpp: where each player's own event lies on a floor, in numbers alone (event_slot.cpp; s10-own-event). No game header: the selftest
+// rooms-selftest.cpp builds it for 2, 4 and 8 players. Jep, 2026-12-24.
 // Memory: what the floor's stack 4 leaves is one room a row, then the rest, which is the place's own stack 5 (a floor's fishing, the item page, an
-// event of everyone's).
+// event of everyone's). Texture blocks: row 0's event has the game's own; the later rows' lie past the table's end as the game made it.
 #pragma once
 
 #include <algorithm>
@@ -10,6 +10,9 @@
 
 namespace coop::rooms {
 
+inline constexpr int kCharaBlocks = 12, kImageBlocks = 3, kBlocks = kCharaBlocks + kImageBlocks; // one event's: one a character (12 to 23), and its images and effects
+inline constexpr int kGameCharaBlock = 28; // of character 12 (dng_main.cpp SetVillagerTexb(24, 16), counted from character 8)
+inline constexpr int kGameImageBlock = 0x51; // (dng_main.cpp SetEventTexb(0x51, 3))
 // 4 MB in quadwords. The largest own event measured, a clown's chest, takes 640 KB; a floor leaves some 78 MB.
 inline constexpr int kMostQuadwords = 4 * 1024 * 1024 / 16;
 
@@ -23,6 +26,27 @@ constexpr int RoomAt(int rest, int row) {
 // Where the place's own stack begins: behind every row's room, whether an event runs in it or not, so neither ever lies on the other.
 constexpr int PlaceAt(int rest) {
     return RoomAt(rest, kMaxPlayers);
+}
+
+constexpr int BlocksPast() {
+    return (kMaxPlayers - 1) * kBlocks;
+}
+// `past`: the first block past the game's table.
+constexpr int CharaBlock(int past, int row) {
+    return row == 0 ? kGameCharaBlock : past + (row - 1) * kBlocks;
+}
+constexpr int ImageBlock(int past, int row) {
+    return row == 0 ? kGameImageBlock : CharaBlock(past, row) + kCharaBlocks;
+}
+// Whose event's block it is; -1: none's.
+constexpr int RowOfBlock(int past, int block) {
+    for (int row = 0; row < (past > 0 ? kMaxPlayers : 1); ++row) {
+        if ((block >= CharaBlock(past, row) && block < CharaBlock(past, row) + kCharaBlocks) ||
+            (block >= ImageBlock(past, row) && block < ImageBlock(past, row) + kImageBlocks)) {
+            return row;
+        }
+    }
+    return -1;
 }
 
 } // namespace coop::rooms

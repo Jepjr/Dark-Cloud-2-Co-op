@@ -1,0 +1,7 @@
+# port/src/render/mg_texture.cpp from Chronicle's port/src/render/mg_texture.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_texture.cpp
+base port/src/render/mg_texture.cpp
+from 7afd0a65fa391536c8def15d3306d86537c0d5b3
+to ee5a7fbbe02ed614d05c7f2b2224e1a615911acf
+@@ -393,0 +394,1
++            if (CoopSeamTextureElsewhere(this, node->texture->block, mode)) continue;

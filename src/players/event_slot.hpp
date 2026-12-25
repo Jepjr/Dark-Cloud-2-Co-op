@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -19,6 +20,9 @@
 struct SYSTEM_SCRIPT_INFO;
 class mgCCamera;
 class mgCMemory;
+namespace dc2::io {
+struct FileReadState;
+}
 
 namespace coop {
 
@@ -75,25 +79,45 @@ void EventPassOut(PlayerNo player);
 // Around the draw of a copy that shows the player: the whole slot in. False: it has none.
 bool EventViewIn(PlayerNo player);
 void EventViewOut();
-// The own events a copy's draw does not show: their cameras move once a frame there too, as where the draw shows them.
-void StepUnseenCameras(std::optional<PlayerNo> seen);
-// One who comes (event_loads.cpp), with no own event here yet: the work with the scene as the player's event has it, its room's stacks and
-// characters in; what the work loads stands in the slot after it. made: such things stand there already. EventRoomAnew, inside the work: the
+// The own events a copy's draw does not show: their cameras and message windows move once a frame there too, as where the draw shows them.
+void StepUnseenEvents(std::optional<PlayerNo> seen);
+// The effects a script of the other own events made (a monster's magic), in the world for everyone.
+void DrawUnseenEventEffects();
+// One who comes (event_loads.cpp), with no own event here yet: the work with the scene as the player's event has it, its room's stacks, texture blocks
+// and characters in; what the work loads stands in the slot after it. made: such things stand there already. EventRoomAnew, inside the work: the
 // room's memory from the start, as the event's start makes it. EventRoomArenas: the room's memory, then its stacks 5 to 8.
 void                           WithEventRoom(PlayerNo player, bool made, const std::function<void()> &work);
 bool                           EventRoomAnew(PlayerNo player);
 std::vector<const mgCMemory *> EventRoomArenas(PlayerNo player);
-// What a row reads of a running own event, on this copy: its memory, in quadwords from the floor's stack 4, and that one's size.
+// The game's one queue of background reads (view own_part.cpp CoopSeamReadQueue): each own event reads through one of its own.
+void EventReadQueue(std::shared_ptr<dc2::io::FileReadState> *slots, int count);
+void DropEventReads(PlayerNo player);
+// The look with that event's queue in the game's slots, whatever is in now; what was there is back after it.
+void WithEventReads(PlayerNo player, const std::function<void()> &look);
+// What a row reads of a running own event, on this copy: its first texture block; its memory, in quadwords from the floor's stack 4, and that one's
+// size; how many of its models' pictures are its own, and how many another event's or gone; the words open (window * 100000 + message, 99999
+// for a text the script gave itself, -1 none);
+// how many of its windows' message tables are not the place's of this copy.
 struct EventSeen {
+    int       block = -1;
     long long memory = -1;
     int       size = 0;
+    int       own = 0, elsewhere = 0;
+    int       words = -1;
+    int       tables = 0;
 };
 std::optional<EventSeen> EventSeenNow(PlayerNo player); // nullopt: none runs
-EventSeen                PlaceStackNow(); // the place's own stack 5
+EventSeen                PlaceStackNow(); // the place's own stack 5: its memory and size alone
+// An area starts (CoopSeamAreaStart), before it makes its texture table: the blocks past the game's went with the last floor's. A town's table has
+// pictures of its own in blocks of those numbers.
+void EventAreaStarts();
 // DngStep's status bar, once more for each slot's own.
 void EventBarsStep(const std::function<void()> &once);
 // Once with the scene as it is, and once with each other running slot's characters in it: the floor's step and draw of an event's characters.
 void WithEventCharacters(const std::function<void()> &once);
+
+// A row's copy whose session opens as its floor's load begins stands for one that loaded the floor before its session: the texture table's size is asked so, once.
+void FloorBeforeSessionForTest();
 
 void ResetEventSlot(PlayerNo player); // the registry's lines (start.cpp)
 void ResetEventRoom(PlayerNo player);

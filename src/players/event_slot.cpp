@@ -9,9 +9,9 @@
 #include <cstddef>
 #include <cstring>
 #include <iterator>
+#include <memory>
 #include <new>
 #include <span>
-#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -43,12 +43,11 @@ constexpr int kLockBit = 2, kShutBits = kLockBit | 4; // a chest's lock and trap
 constexpr int kStoneTaken = 256; // the floor's flag the geostone's script sets after its message (set_dungeon_floor_info(.., 5, 256))
 constexpr float kMimicNear = 60.0f;
 constexpr int kWeapon = 2; // the body's weapon in the scene, which an event's script may hide
-// An own event loads into a room of its own (EventRoom).
+// A floor's own events load into rooms of their own, one a player's row (EventRoom): every player may have one at once (own-event.md, "Do four fit").
 constexpr int         kGameMemory = 4, kEventStacks = 4; // the scene's stacks 5 to 8 are an event's, on what stack 4 leaves (dng_main.cpp)
-// How many own events run at once on a floor. One until landing 0's numbers say how the event arena and the texture blocks are shared out
-// (own-event.md, "do four fit"); then kMaxPlayers.
-constexpr int         kAtOnce = 1;
-constexpr std::size_t kWholeBytes = 256 * 1024;
+constexpr int         kSharedBlocks = 4; // the scene counts an event's blocks from character 8 on: 8 to 11 are the place's (Spheda's course)
+constexpr int         kFloorWindows = 2; // the scene's windows on a floor: an event's own, and the system's one it borrows
+constexpr std::size_t kWholeBytes = 320 * 1024;
 constexpr int         kMostFields = 64;
 
 // What the floor's loop and a player's own step read of an event.
@@ -85,15 +84,40 @@ struct EventRoom {
     mgCMemory stacks[kEventStacks];
 };
 EventRoom g_event_rooms[kMaxPlayers];
+// SHARED, lifetime: process (each area's start ends it, EventAreaStarts, and a floor's then sets it, CoopSeamDngTextureTable: both before the place's
+// own start, where the registry's floor lines are reset). The first of the texture blocks past the game's, which the rows after the first have for
+// their events; 0: none here, so one event runs at once, in the game's. sum: none: the table's size.
+int g_event_blocks = 0;
+// CONST once handed in (EventReadQueue): the slots of the game's one queue of background reads.
+struct ReadSlots {
+    std::shared_ptr<dc2::io::FileReadState> *at = nullptr;
+    int                                      count = 0;
+};
+ReadSlots g_read_slots;
+// SHARED, lifetime: floor. By the player's row, what its event's script has asked to be read, the same files on every copy; its event's end
+// drops each, and so does another copy's state put in here (the registry's line): none is given with a read under way. An event empties the
+// queue as it starts to read (StartReadBG): with one queue for all it dropped what another's had asked for. sum: none: each is a file a script
+// every copy runs names.
+std::vector<std::shared_ptr<dc2::io::FileReadState>> g_event_reads[kMaxPlayers];
+// CONST once handed in (CoopSeamEventOwners). What event_func.cpp keeps to itself of a running event: its effect scripts, their heap, its sword trail.
+struct EventOwners {
+    dc2::memory::ArenaBuffer *effects = nullptr, *sword = nullptr;
+    mgCMemory               **heap = nullptr;
+};
+EventOwners g_event_owners;
 // SHARED, lifetime: process. By the player's row; its event's end drops each. sum: none: the event's own part sums what steps.
 AsideProgram g_aside_programs[kMaxPlayers];
 
 // SHARED, lifetime: tick. What is in the globals now: a slot's loop values (and the place's meanwhile), and whether the whole slot is.
 struct EventSlotIn {
     std::optional<PlayerNo> loop, whole;
+    std::optional<PlayerNo> room; // whose characters and texture blocks the scene has now
     LoopValues              world;
 };
 EventSlotIn g_event_in;
+
+// LOCAL, lifetime: process. A row's: the next floor's load counts as one before any session (FloorBeforeSessionForTest).
+bool g_floor_before_session = false;
 
 struct Field {
     unsigned char *at = nullptr;
@@ -135,6 +159,20 @@ template <class T> void AddEmpty(Fields &fields, T &value) {
     fields.list[static_cast<std::size_t>(fields.count - 1)].make = [](unsigned char *at, std::size_t bytes) { std::memset(at, 0, bytes); };
 }
 
+// A window but for its two message tables (buff, buff_system), which stay the place's: each is an address of this process's heap, and a state mends
+// those at the windows alone (state own_words.cpp), so one who came in the middle of an event read the giver's at that event's next message.
+// No own event of a floor binds a table: the floor's load does, on every copy for itself.
+void AddWindow(Fields &fields, ClsMes &window) {
+    if (SwitchOn(TestSwitch::kEventTablesAside)) {
+        AddBytes(fields, &window, sizeof window);
+        return;
+    }
+    auto *const at = reinterpret_cast<unsigned char *>(&window), *const tables = reinterpret_cast<unsigned char *>(&window.buff);
+    auto *const after = reinterpret_cast<unsigned char *>(&window.buff_system + 1); // (the two lie side by side: nd_meswin.hpp)
+    AddBytes(fields, at, static_cast<std::size_t>(tables - at));
+    AddBytes(fields, after, static_cast<std::size_t>(at + sizeof window - after));
+}
+
 // The scene's places of an event's characters: the first of a slot's fields, so the floor's loops over them can have them alone.
 Fields Characters() {
     Fields fields;
@@ -154,6 +192,16 @@ Fields Whole() {
     Add(fields, RandomCircle.hit); // (the circle the script uses up, the same way)
     AddBytes(fields, &scene.stack[kGameMemory], sizeof scene.stack[0] * (1 + kEventStacks));
     Add(fields, scene.stack_no);
+    Add(fields, scene.villager_texb);
+    Add(fields, scene.event_texb);
+    for (int window = 0; window < kFloorWindows && !SwitchOn(TestSwitch::kEventWindowOne); ++window) {
+        AddWindow(fields, *scene.GetMessage(window));
+    }
+    if (g_event_owners.effects != nullptr) {
+        AddEmpty(fields, *g_event_owners.effects); // (what of it is live lies in its own event's stack)
+        AddEmpty(fields, *g_event_owners.sword);
+        AddEmpty(fields, *g_event_owners.heap);
+    }
     Add(fields, EdEventInfo);
     Add(fields, EventObjHandleMother);
     Add(fields, cmr_seq_tbl);
@@ -230,6 +278,15 @@ void Exchange(PlayerNo player, const Fields &fields) {
     }
 }
 
+// Where in a slot's bytes that field lies.
+std::size_t OffsetOf(const Fields &fields, const void *value) {
+    std::size_t at = 0;
+    for (int i = 0; i < fields.count && fields.list[static_cast<std::size_t>(i)].at != value; ++i) {
+        at += (fields.list[static_cast<std::size_t>(i)].bytes + 15) & ~std::size_t{15};
+    }
+    return at;
+}
+
 // The game's current directory changes places with the slot's: a circle's script sets one, and waits some ticks before it reads there.
 void ExchangeDirectory(PlayerNo player) {
     const std::string now = GetCurrentDir();
@@ -239,11 +296,22 @@ void ExchangeDirectory(PlayerNo player) {
     now.copy(slot.directory, sizeof slot.directory - 1);
 }
 
+// The queue of background reads changes places with the event's own.
+void ExchangeReads(PlayerNo player) {
+    if (g_read_slots.at != nullptr) {
+        auto &its = g_event_reads[player.row()];
+        its.resize(static_cast<std::size_t>(g_read_slots.count));
+        std::swap_ranges(its.begin(), its.end(), g_read_slots.at);
+    }
+}
+
 void WholeIn(PlayerNo player) {
-    Exchange(player, Whole());
+    const Fields fields = Whole();
+    Exchange(player, fields);
     ExchangeDirectory(player);
+    ExchangeReads(player);
     ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
-    g_event_in.whole = player;
+    g_event_in.whole = g_event_in.room = player;
 }
 
 void WholeOut() {
@@ -252,7 +320,14 @@ void WholeOut() {
         ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
         Exchange(player, Whole());
         ExchangeDirectory(player);
+        ExchangeReads(player);
+        g_event_in.room.reset();
     }
+}
+
+// The room the player's own event has here: its row's, or the first where the floor has no texture blocks for more (EventCanStart: one at once).
+int RoomRow(PlayerNo player) {
+    return g_event_blocks > 0 && !SwitchOn(TestSwitch::kEventRoomOne) ? static_cast<int>(player.row()) : 0;
 }
 
 // The room's memory anew: its row's part of what the floor's stacks leave (event_rooms.hpp), where the game gives one event all of it (scene.cpp
@@ -268,7 +343,7 @@ bool MakeRoom(PlayerNo player) {
     }
     from->Align64();
     from->stSetLocked(true); // (as AssignStack leaves it)
-    const int row = static_cast<int>(player.row());
+    const int row = RoomRow(player);
     const int rest = from->stGetRest(), size = rooms::RoomSize(rest);
     if (size <= 0 || !g_event_rooms[row].memory.stShareBuffer(*from, std::span(from->stGetTop() + rooms::RoomAt(rest, row), static_cast<std::size_t>(size)))) {
         return false;
@@ -277,13 +352,17 @@ bool MakeRoom(PlayerNo player) {
     return true;
 }
 
-// The room in the scene: what the event's script names as stacks 5 to 8.
+// The room in the scene: what the event's script names as stacks 5 to 8, and where its characters' textures and its images go.
 void PutRoom(PlayerNo player) {
-    CScene    &scene = *DngMainScene;
-    EventRoom &room = g_event_rooms[player.row()];
-    scene.stack[kGameMemory] = &room.memory;
+    CScene   &scene = *DngMainScene;
+    const int row = RoomRow(player);
+    scene.stack[kGameMemory] = &g_event_rooms[row].memory;
     for (int i = 0; i < kEventStacks; ++i) {
-        scene.stack[kGameMemory + 1 + i] = &room.stacks[i];
+        scene.stack[kGameMemory + 1 + i] = &g_event_rooms[row].stacks[i];
+    }
+    if (row > 0) {
+        scene.villager_texb = rooms::CharaBlock(g_event_blocks, row) - kSharedBlocks;
+        scene.event_texb = rooms::ImageBlock(g_event_blocks, row);
     }
 }
 
@@ -299,12 +378,14 @@ void MakeWhole(PlayerNo player) {
         }
         aside += (field.bytes + 15) & ~std::size_t{15};
     }
+    PutRoom(player);
     std::ranges::fill(SlotOf(player).directory, 0);
     GetCurrentDir().copy(SlotOf(player).directory, sizeof SlotOf(player).directory - 1);
-    PutRoom(player);
+    DropEventReads(player);
+    ExchangeReads(player);
     DropEventProgram(g_aside_programs[player.row()]);
     ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
-    g_event_in.whole = player;
+    g_event_in.whole = g_event_in.room = player;
 }
 
 // The slot that is in is over: what it owns goes, and the place's values are back.
@@ -327,7 +408,12 @@ void DropWhole(PlayerNo player) {
     std::memset(SlotOf(player).whole, 0, kWholeBytes); // (an old name of a loaded thing in it would count as in use for one who comes: reached.hpp)
     SetCurrentDir(SlotOf(player).directory);
     std::ranges::fill(SlotOf(player).directory, 0);
+    if (g_read_slots.at != nullptr) {
+        InitReadBG(); // (the event's queue is in: the game's own way to drop one, a read under way told so)
+    }
+    ExchangeReads(player);
     g_event_in.whole.reset();
+    g_event_in.room.reset();
 }
 
 // What the event is about: the chest, the circle, the monster (by their numbers on the floor).
@@ -350,18 +436,22 @@ int Running() {
     return static_cast<int>(std::ranges::count_if(g_event_slots, [](const EventSlot &slot) { return slot.runs; }));
 }
 
-// The characters the event loaded go, with their textures; its windows shut.
-void LetThingsGo() {
-    for (int slot = kFirstCharacter; slot < kFirstCharacter + kCharacters; ++slot) {
-        DropEventCharacter(slot);
-    }
-    for (int window = 0; window < 2; ++window) {
-        if (ClsMes *mes = GetEventMessage(window); mes != nullptr) {
+void ShutWindows(int windows) {
+    for (int window = 0; window < windows; ++window) {
+        if (ClsMes *mes = DngMainScene->GetMessage(window); mes != nullptr) {
             mes->mes_no = -1;
             mes->text_ptr = nullptr;
             mes->open = 0;
         }
     }
+}
+
+// The characters the event loaded go, with their textures; its windows shut.
+void LetThingsGo() {
+    for (int slot = kFirstCharacter; slot < kFirstCharacter + kCharacters; ++slot) {
+        DropEventCharacter(slot);
+    }
+    ShutWindows(kFloorWindows);
 }
 
 // The slot is over, in its player's pass or not: the loop values the globals hold are the place's from here.
@@ -488,6 +578,7 @@ void Start(PlayerNo player) {
         return;
     }
     MakeWhole(player);
+    ShutWindows(kFloorWindows); // (the place's words stay in the place's)
     TreasureBoxMan->near_box = slot.event_no == DNG_EVENT_TREASURE_BOX ? slot.thing : -1;
     RandomCircle.hit = slot.event_no == DNG_EVENT_RANDOM_CIRCLE ? slot.thing : -1;
     std::ranges::copy(slot.talk, EdEventInfo.monster_talk);
@@ -581,7 +672,7 @@ void DropEventCharacter(int slot) {
 }
 
 bool EventCanStart(PlayerNo player) {
-    return !HasEvent(player) && !ShooterNow() && Running() < kAtOnce;
+    return !HasEvent(player) && !ShooterNow() && ((g_event_blocks > 0 && !SwitchOn(TestSwitch::kEventOneAtOnce)) || Running() == 0);
 }
 
 bool EventThingTaken(PlayerNo player, int event_no) {
@@ -791,7 +882,7 @@ void WithEventRoom(PlayerNo player, bool made, const std::function<void()> &work
     CScene      &scene = *DngMainScene;
     const Fields characters = Characters();
     const auto   stacks = std::to_array(scene.stack);
-    const int    stack_no = scene.stack_no;
+    const int    stack_no = scene.stack_no, villagers = scene.villager_texb, images = scene.event_texb;
     Exchange(player, characters);
     for (int i = 0; !made && i < characters.count; ++i) {
         const Field &field = characters.list[static_cast<std::size_t>(i)];
@@ -800,9 +891,13 @@ void WithEventRoom(PlayerNo player, bool made, const std::function<void()> &work
         }
     }
     PutRoom(player);
+    g_event_in.room = player;
     work();
+    g_event_in.room.reset();
     std::ranges::copy(stacks, scene.stack);
     scene.stack_no = stack_no;
+    scene.villager_texb = villagers;
+    scene.event_texb = images;
     Exchange(player, characters);
 }
 
@@ -815,7 +910,7 @@ bool EventRoomAnew(PlayerNo player) {
 }
 
 std::vector<const mgCMemory *> EventRoomArenas(PlayerNo player) {
-    const EventRoom               &room = g_event_rooms[player.row()];
+    const EventRoom               &room = g_event_rooms[RoomRow(player)];
     std::vector<const mgCMemory *> arenas{&room.memory};
     for (const mgCMemory &stack : room.stacks) {
         arenas.push_back(&stack);
@@ -823,11 +918,14 @@ std::vector<const mgCMemory *> EventRoomArenas(PlayerNo player) {
     return arenas;
 }
 
-void StepUnseenCameras(std::optional<PlayerNo> seen) {
+void StepUnseenEvents(std::optional<PlayerNo> seen) {
     for (PlayerNo player : AllPlayers()) {
         if (player != seen && EventViewIn(player)) {
             if (mgCCamera *camera = DngMainScene->GetCamera(DngMainScene->active_camera); camera != nullptr) {
                 camera->Step(1);
+            }
+            for (int window = 0; window < kFloorWindows; ++window) { // (DngHudDraw steps the two that are in as it draws)
+                DngMainScene->GetMessage(window)->Step();
             }
             EventViewOut();
         }
@@ -850,32 +948,129 @@ void WithEventCharacters(const std::function<void()> &once) {
         return;
     }
     const Fields characters = Characters();
+    const auto   room = g_event_in.room;
     for (PlayerNo player : AllPlayers()) {
         if (Stands(player) && g_event_in.whole != player) {
             Exchange(player, characters);
+            g_event_in.room = player;
             once();
             Exchange(player, characters);
         }
     }
+    g_event_in.room = room;
+}
+
+void DrawUnseenEventEffects() {
+    if (g_event_owners.effects == nullptr || !AnyEvent()) {
+        return;
+    }
+    const std::size_t at = OffsetOf(Whole(), g_event_owners.effects);
+    const auto        room = g_event_in.room;
+    for (PlayerNo player : AllPlayers()) {
+        if (!Stands(player) || g_event_in.whole == player) {
+            continue;
+        }
+        dc2::memory::ArenaBuffer effects;
+        std::memcpy(static_cast<void *>(&effects), SlotOf(player).whole + at, sizeof effects);
+        if (const std::span<u8> bytes = effects.Bytes(); bytes.size() == sizeof(CEffectScriptMan)) {
+            g_event_in.room = player;
+            std::launder(reinterpret_cast<CEffectScriptMan *>(bytes.data()))->Draw();
+        }
+    }
+    g_event_in.room = room;
 }
 
 namespace {
+
+// A model's pictures: how many lie in that row's blocks, and how many somewhere no own event of that row put them.
+void CountPictures(const mgCFrame *frame, int row, EventSeen &seen) {
+    for (; frame != nullptr; frame = frame->brother) {
+        for (int i = 0; frame->visual != nullptr && i < frame->visual->GetMaterialNum(); ++i) {
+            const mgMaterial *const material = frame->visual->GetMaterial(i);
+            if (material == nullptr || material->texture == nullptr) {
+                continue;
+            }
+            const int whose = rooms::RowOfBlock(g_event_blocks, material->texture->block);
+            seen.own += whose == row ? 1 : 0;
+            seen.elsewhere += material->texture->block < 0 || (whose >= 0 && whose != row) ? 1 : 0;
+        }
+        CountPictures(frame->child, row, seen);
+    }
+}
+
 long long QuadwordsFrom(const mgCMemory &floor, const mgCMemory &memory) {
     return memory.stack == nullptr || floor.stack == nullptr ? -1 : static_cast<long long>(memory.stack - floor.stack);
 }
+
 } // namespace
 
 std::optional<EventSeen> EventSeenNow(PlayerNo player) {
-    if (!Stands(player)) {
+    if (!Stands(player) || g_event_in.loop || g_event_in.whole) {
         return std::nullopt;
     }
-    const mgCMemory &memory = g_event_rooms[player.row()].memory;
-    return EventSeen{.memory = QuadwordsFrom(BuffStageSubChara, memory), .size = memory.stack_size};
+    const int        row = RoomRow(player);
+    const mgCMemory &memory = g_event_rooms[row].memory;
+    EventSeen        seen{.block = rooms::CharaBlock(g_event_blocks, row), .memory = QuadwordsFrom(BuffStageSubChara, memory), .size = memory.stack_size};
+    std::array<std::array<dc2::text::MessageTable, 2>, kFloorWindows> tables; // (the place's, compared alone: another process's is no address here)
+    for (int window = 0; window < kFloorWindows; ++window) {
+        const ClsMes &mes = *DngMainScene->GetMessage(window);
+        tables[static_cast<std::size_t>(window)] = {mes.buff, mes.buff_system};
+    }
+    WholeIn(player);
+    for (int window = 0; window < kFloorWindows; ++window) {
+        const ClsMes &mes = *DngMainScene->GetMessage(window);
+        const auto   &place = tables[static_cast<std::size_t>(window)];
+        seen.tables += (mes.buff == place[0] ? 0 : 1) + (mes.buff_system == place[1] ? 0 : 1);
+    }
+    for (int slot = kFirstCharacter; slot < kFirstCharacter + kCharacters; ++slot) {
+        if (CCharacter2 *body = DngMainScene->GetCharacter(slot); body != nullptr) {
+            CountPictures(body->CObjectFrame::frame, row, seen);
+        }
+    }
+    for (int window = 0; window < kFloorWindows; ++window) {
+        if (const ClsMes *mes = DngMainScene->GetMessage(window); mes != nullptr && mes->open != 0 && mes->mes_no != -1) { // (its text_ptr is a town talk's alone)
+            seen.words = window * 100000 + (mes->mes_no < 0 ? 99999 : static_cast<int>(mes->mes_no));
+        }
+    }
+    WholeOut();
+    return seen;
 }
 
 EventSeen PlaceStackNow() {
-    const mgCMemory *const memory = DngMainScene != nullptr && !g_event_in.whole ? DngMainScene->GetStack(kGameMemory + 1) : nullptr;
+    const mgCMemory *const memory = DngMainScene != nullptr && !g_event_in.room ? DngMainScene->GetStack(kGameMemory + 1) : nullptr;
     return memory != nullptr && memory->stack_size > 0 ? EventSeen{.memory = QuadwordsFrom(BuffStageSubChara, *memory), .size = memory->stack_size} : EventSeen{};
+}
+
+void EventReadQueue(std::shared_ptr<dc2::io::FileReadState> *slots, int count) {
+    if (!g_event_in.whole) { // (the game hands in the same slots each time)
+        g_read_slots = ReadSlots{count > 0 ? slots : nullptr, std::max(count, 0)};
+    }
+}
+
+void WithEventReads(PlayerNo player, const std::function<void()> &look) {
+    const bool in = g_event_in.whole == player; // (its queue is in the slots already)
+    if (!in) {
+        ExchangeReads(player);
+    }
+    look();
+    if (!in) {
+        ExchangeReads(player);
+    }
+}
+
+// What an event still waited to read goes with it.
+void DropEventReads(PlayerNo player) {
+    std::ranges::fill(g_event_reads[player.row()], nullptr);
+}
+
+void EventAreaStarts() {
+    if (!SwitchOn(TestSwitch::kEventBlocksStay)) {
+        g_event_blocks = 0;
+    }
+}
+
+void FloorBeforeSessionForTest() {
+    g_floor_before_session = true;
 }
 
 void ResetEventSlot(PlayerNo player) {
@@ -886,6 +1081,7 @@ void ResetEventSlot(PlayerNo player) {
     slot.menu_no = slot.cuts = 0;
     slot.loop = LoopValues{};
     std::ranges::fill(slot.directory, 0);
+    DropEventReads(player);
     std::memset(slot.whole, 0, kWholeBytes);
 }
 
@@ -921,13 +1117,51 @@ void CoopSeamEventCharaDraw(void (*draw)(mgCTextureManager *), mgCTextureManager
 
 void CoopSeamEventCharaEffectDraw(void (*draw)()) {
     coop::WithEventCharacters([&] { draw(); });
+    coop::DrawUnseenEventEffects(); // (the one whose event is on the screen has its effects drawn by the game: EdEventDraw)
+}
+
+// EdEventLoopInit (event_func.cpp), first, as a place's loop starts: where that file keeps a running event's effect scripts, their heap and its
+// sword trail. They go into the slots with the rest.
+void CoopSeamEventOwners(dc2::memory::ArenaBuffer *effects, mgCMemory **heap, dc2::memory::ArenaBuffer *sword) {
+    coop::g_event_owners = {.effects = effects, .sword = sword, .heap = heap};
+}
+
+// memoryInit (dng_main.cpp), after the game gave its texture table its size and before it is emptied: the same table with blocks past the
+// game's for the own events of the rows after the first. The game's own free ones are its monsters' effects' (monster.cpp clears them to 0xAA).
+// On every floor, a session open or not: a player may open one while they stand there, and what lies behind the table must lie alike on the copy of
+// who comes, which loads that floor with the session open.
+void CoopSeamDngTextureTable(mgCMemory *memory) {
+    coop::g_event_blocks = 0;
+    const bool open = coop::SessionOpen() && !std::exchange(coop::g_floor_before_session, false);
+    if (open || !coop::SwitchOn(coop::TestSwitch::kEventBlocksSession)) {
+        coop::g_event_blocks = mgTexManager.block_max;
+        mgTexManager.SetTableBuffer(mgTexManager.texture_max, mgTexManager.block_max + coop::rooms::BlocksPast(), memory);
+    }
+}
+
+// SearchHash (mg_texture.cpp), each texture of the name asked for: 1 passes one of another player's own event by. A model and an image find theirs by
+// name in any block, the oldest first, and every event names its own alike ("ev12"): the second player's chest showed the first one's pictures,
+// and lost them with that one's end. A look-up in a named block is that block's.
+int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int asked) {
+    if (asked >= 0 || manager != &mgTexManager || !coop::SessionOpen() || coop::SwitchOn(coop::TestSwitch::kEventPicturesAny)) {
+        return 0;
+    }
+    const int whose = coop::rooms::RowOfBlock(coop::g_event_blocks, block);
+    if (whose < 0) {
+        return 0;
+    }
+    if (const auto in = coop::g_event_in.room) {
+        return whose != coop::RoomRow(*in) ? 1 : 0;
+    }
+    return whose > 0 || coop::HasEvent(*coop::PlayerNo::FromRow(0)) ? 1 : 0; // (row 0's blocks are an event of everyone's too)
 }
 
 // CScene::AssignStack (scene.cpp), before it hands a stack what the one before it leaves: the floor's own stack 5 begins behind the rooms of the
 // players' own events. The game takes it for a floor's fishing and the item page, which here run beside an event, and for an event of everyone's.
+// A session open or not: who opens the page alone may have it open still as a friend comes, and that one opens a chest.
 void CoopSeamSceneStack(const CScene *scene, int index, unsigned __int128 **source, int *remaining) {
     if (index != coop::kGameMemory + 1 || scene != DngMainScene || scene->stack[coop::kGameMemory] != &BuffStageSubChara || PortLoopNo != LOOP_DUNGEON ||
-        !coop::SessionOpen() || coop::SwitchOn(coop::TestSwitch::kEventStackPlace) || *source == nullptr || *remaining <= 0) {
+        coop::SwitchOn(coop::TestSwitch::kEventStackPlace) || *source == nullptr || *remaining <= 0) {
         return;
     }
     const int ahead = coop::rooms::PlaceAt(*remaining);

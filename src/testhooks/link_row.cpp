@@ -235,6 +235,8 @@
 //   DC2_ROW_POSES=1         every 10th frame how each body and monster is posed (link_notes.ipp PoseLine; s9-same-floor)
 //   DC2_LINK_JOIN_LATE=1    a join row's other copies open at the moment's tick as the link rows' do, not at its area start
 //                           (s7-join-edges): no anchor is kept, so an offer's anchor is to come, at the next mode start
+//   DC2_ROW_FLOOR_FIRST=1   a join row's copy 1 has its floor's memory made as before any session (players FloorBeforeSessionForTest;
+//                           s10-own-event): its session is open by then, a player's own who opens one on a floor is not
 //   DC2_LINK_LATE_SEAT=1    a join row whose copy 1 has no link row for its friend, as a host that started alone (s8-drop-in): from
 //                           its row tick 100 the hook seats copy c's first player as the lobby's room does in play (link::TakeArriver, its hero
 //                           DC2_ROW_HEROES'), once the world has a town to start it in: "row: link late seat player=2 hero=<chr>
@@ -331,6 +333,7 @@
 #include "coop/link/leave_release.hpp"
 #include "coop/link/link.hpp"
 #include "coop/players/bags.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/event_loads.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/items_between.hpp"

@@ -183,6 +183,7 @@ int CoopReadPictures(const std::filesystem::path &gltf); // ... and its pictures
 #include "luau_runtime.hpp" // MakeHandle, HandleModule, ModuleForScript: the same
 #include "runscript.hpp" // CRunScript, RunArguments, InvokeRunFunction: the same
 #include "stubs/event.hpp" // EventScript: the same
+#include "effscript.hpp" // CEffectScriptMan::Draw: a script's effects in an own event's slot (event_slot.cpp); with it dng_main.hpp's BuffStageSubChara, dataread.hpp's GetCurrentDir and SetCurrentDir, mgCMemory's stShareBuffer
 #include "sphida.hpp"
 #include "subgame.hpp"
 #include "userdata.hpp"

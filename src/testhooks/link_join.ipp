@@ -7,6 +7,9 @@ void coop::testhooks::LinkJoinLeadAtArea() {
     }
     g_link_row.opened = true; // (a join row's other copies: linked from their moment's area start, its anchor's)
     Open();
+    if (std::getenv("DC2_ROW_FLOOR_FIRST") != nullptr) {
+        coop::FloorBeforeSessionForTest();
+    }
 }
 
 bool coop::testhooks::LinkJoinRow() {

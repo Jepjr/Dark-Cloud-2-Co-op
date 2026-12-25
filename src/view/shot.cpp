@@ -169,7 +169,7 @@ void CoopSeamShotDraw(int begins) {
     if (!view) {
         return;
     }
-    StepUnseenCameras(*view);
+    StepUnseenEvents(*view);
     if (EventViewIn(*view)) { // (the whole screen is its player's event's: the camera, the windows, the characters)
         return;
     }
@@ -189,9 +189,7 @@ int CoopSeamShotUnseen() {
 }
 
 void CoopSeamShotWindow(void (*draw)()) {
-    const std::optional<PlayerNo> view = ViewPlayer();
-    const bool                    left_out = AnyEvent() && !(view && HasEvent(*view)); // (the window is an own event's of another player)
-    if (!Unseen() && !left_out) {
+    if (!Unseen()) { // (an own event's window is in its slot: the one that is in is this view's)
         draw();
     }
 }

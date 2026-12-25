@@ -2,8 +2,10 @@
 target port/src/object/dun/dng_main.cpp
 base port/src/object/dun/dng_main.cpp
 from ff1c40a8fec58f1e37dcd350f4a0d0db2a918f1d
-to 565ac466fbe31080257e643a5187697a382e1113
-@@ -1016,0 +1017,21
+to da9e25f5fe17ab033c47446e0788053a72ed37d2
+@@ -360,0 +361,1
++    CoopSeamDngTextureTable(MainBuffer);
+@@ -1016,0 +1018,21
 +static void DngEventCharaStep(float power, float *wind, int i) {
 =2222 89e2aabe6c527f08
 =2223 606bdf2e6716d915
@@ -25,7 +27,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 +    }
 +}
 +
-@@ -1087,0 +1109,16
+@@ -1087,0 +1110,16
 +static void DngEventCharaShadow(sceVu0FVECTOR &dir, sceVu0FVECTOR &pos, sceVu0FVECTOR &normal) {
 =1952 f55324ff98cb6d02
 ~1765 8d56c6b93274fe28|        |
@@ -42,7 +44,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 +    }
 +}
 +
-@@ -1098,0 +1136,12
+@@ -1098,0 +1137,12
 +static void DngEventCharaEffectDraw() {
 =1952 f55324ff98cb6d02
 =1953 1f704a9b848c2a5b
@@ -55,7 +57,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 +    }
 +}
 +
-@@ -1382,0 +1432,13
+@@ -1382,0 +1433,13
 +static void DngEventCharaDraw(mgCTextureManager *tex_man) {
 =1952 f55324ff98cb6d02
 =1953 1f704a9b848c2a5b
@@ -69,7 +71,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 +    }
 +}
 +
-@@ -1386,0 +1449,13
+@@ -1386,0 +1450,13
 +static void DngEventCharaLateDraw(mgCTextureManager *tex_man) {
 =1952 f55324ff98cb6d02
 ~1911 1357ad486d5f9de9|        |
@@ -83,7 +85,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 +    }
 +}
 +
-@@ -1764,13 +1839,1
+@@ -1764,13 +1840,1
 - 3b3f3a494f3f479f
 - 8d56c6b93274fe28
 - 1ba8bb1f6547f5b9
@@ -98,7 +100,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 - 86afdf70a95436e8
 - 2a44168318e224e1
 +        CoopSeamEventCharaShadow(DngEventCharaShadow, dir, pos, normal);
-@@ -1806,10 +1869,1
+@@ -1806,10 +1870,1
 - 3b3f3a494f3f479f
 - f6f036b1f17802c1
 - 1ba8bb1f6547f5b9
@@ -110,7 +112,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 - 86afdf70a95436e8
 - 2a44168318e224e1
 +        CoopSeamEventCharaDraw(DngEventCharaDraw, tex_man);
-@@ -1910,10 +1964,1
+@@ -1910,10 +1965,1
 - 3b3f3a494f3f479f
 - 1357ad486d5f9de9
 - 1ba8bb1f6547f5b9
@@ -122,7 +124,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 - 86afdf70a95436e8
 - 2a44168318e224e1
 +        CoopSeamEventCharaDraw(DngEventCharaLateDraw, tex_man);
-@@ -1952,9 +1997,1
+@@ -1952,9 +1998,1
 - f55324ff98cb6d02
 - 1f704a9b848c2a5b
 - 04125a0691647494
@@ -133,7 +135,7 @@ to 565ac466fbe31080257e643a5187697a382e1113
 - 2a44168318e224e1
 - 28d86778615f6af4
 +    CoopSeamEventCharaEffectDraw(DngEventCharaEffectDraw);
-@@ -2222,18 +2259,1
+@@ -2222,18 +2260,1
 - 89e2aabe6c527f08
 - 606bdf2e6716d915
 - d67df876df9b9699
@@ -153,5 +155,5 @@ to 565ac466fbe31080257e643a5187697a382e1113
 - 2a44168318e224e1
 - 28d86778615f6af4
 +    CoopSeamEventCharaStep(DngEventCharaStep, power, wind, i);
-@@ -2413,0 +2434,1
+@@ -2413,0 +2435,1
 +    CoopSeamMimicsComing(&num);

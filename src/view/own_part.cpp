@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "coop/core/switches.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -411,6 +412,7 @@ void CoopSeamReadQueue(std::shared_ptr<dc2::io::FileReadState> *slots, int count
         OwnReadsOut(); // (the world's back first: an index inside a part would leave its reads in the world's place)
     }
     g_read_queue = ReadQueue{count > 0 ? slots : nullptr, count > 0 ? count : 0};
+    EventReadQueue(slots, count);
 }
 
 // A game's static that a player's own part keeps for itself (the line after its declaration): inside an own part the

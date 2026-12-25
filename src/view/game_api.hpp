@@ -68,6 +68,7 @@ void ResetEyeView(CActionChara *chara);
 // own_effects.cpp: the floor's effect manager FxScriptMan (dng_main.hpp), CEffectScriptMan's list (slot, now, head, tail,
 // work_memory) and AllClearEffSpt, _EFF_SCRIPT, EFF_SPT_OWNER_MAX and EFF_SPT_OWNER_SLOT_MAX; mgCMemory's SetHeapMem and name.
 #include "effscript.hpp"
+#include "event_func.hpp" // EdEventInfo's sound numbers, EVENT_SND_BUFFER_SIZE; sndInitPort, sndLoadSound: an own event's bank (own_sound.cpp)
 #include "menudraw.hpp"
 #include "menumain.hpp"
 #include "menu_mouse.hpp" // MenuMouseSample: the pointer at rest that the world's step reads (menu.cpp CoopSeamMenuMouseRest)

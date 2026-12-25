@@ -40,6 +40,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/link/leave_release.hpp"
 #include "coop/link/link.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -408,6 +409,7 @@ void CoopSeamStart(int *loop_no, INIT_LOOP_ARG *arg) {
 }
 
 void CoopSeamAreaStart(int loop_no) {
+    coop::EventAreaStarts();
     Configure();
     if ((moment.making || moment.loading) && moment.anchor_frame < 0 && coop::state::AreaMode(loop_no)) {
         const int frame = mgPortFrameCount();

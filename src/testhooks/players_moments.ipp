@@ -117,8 +117,8 @@ void PlaceAtChest(LocalRow::Setup &setup, long long tick) {
     float         at[4]{};
     for (int i = 0; body != nullptr && TreasureBoxMan != nullptr && i < TREASURE_BOX_MAX; ++i) {
         CTreasureBox &box = TreasureBoxMan->box[i];
-        if (box.state != TREASURE_BOX_STATE_UNOPENED) {
-            continue;
+        if (box.state != TREASURE_BOX_STATE_UNOPENED || (g_row.chest_of[i] != 0 && g_row.chest_of[i] != setup.player)) {
+            continue; // (open; or one another player was stood by: two asked at once stand at two)
         }
         float pos[4]{};
         box.GetPosition(pos);
@@ -137,6 +137,7 @@ void PlaceAtChest(LocalRow::Setup &setup, long long tick) {
         return;
     }
     g_row.chest = chosen;
+    g_row.chest_of[chosen] = setup.player;
     body->SetPosition(at[0] + 15.0f, at[1], at[2]);
     if (setup.value > 0) { // (its value: the one item the chest holds, as the floor's deal puts one there)
         CTreasureBox &box = TreasureBoxMan->box[chosen];

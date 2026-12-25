@@ -121,7 +121,7 @@ void AskFishing(coop::PlayerNo player, long long tick) {
         Say("row: fish rod holder=" + std::to_string(holder) + " held=" + std::to_string(held));
     }
     coop::PlayerAsks asks;
-    asks.fishing.pieces = coop::PlayerFishing::kTownStart;
+    asks.fishing.pieces = PortLoopNo == LOOP_DUNGEON ? coop::PlayerFishing::kDng : coop::PlayerFishing::kTownStart;
     asks.fishing.fishing = true;
     asks.fishing.rod = rod;
     asks.fishing.bait = 0x11F; // (fishing.cpp EsaInfo's first)

@@ -49,6 +49,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_event_takers", Lifetime::kFloor, ResetEventTakers},
     {"g_event_slots", Lifetime::kFloor, ResetEventSlot}, // (a leaver's own event is called off with its body: LeaveBody)
     {"g_event_rooms", Lifetime::kFloor, ResetEventRoom},
+    {"g_event_reads", Lifetime::kFloor, DropEventReads, nullptr, nullptr, nullptr, DropEventReads},
     {"g_event_loads", Lifetime::kFloor, ResetEventLoads},
     {"g_trail", Lifetime::kFloor, entrance::ResetTrail},
     {"g_walks", Lifetime::kFloor, entrance::ResetWalk},

@@ -57,6 +57,14 @@
 namespace coop {
 namespace {
 
+// LOCAL, lifetime: process. By the player's row, where the banks its own event's script loads lie on the copies that seat it
+// (CoopSeamEventSoundLoad); emptied at each load.
+struct EventSounds {
+    alignas(64) u_long128 bytes[EVENT_SND_BUFFER_SIZE];
+    mgCMemory memory;
+};
+EventSounds g_event_sounds[kMaxPlayers];
+
 constexpr int kDriverPorts = 16;    // the driver's ports (sound.cpp MIDI_PORT_COUNT; the mixer's)
 
 // The music volume a menu's lines read and write: the scene's active music (BGM_INFO vol, volf) and its environment sound
@@ -411,6 +419,29 @@ int CoopSeamPadSpeakerOff() {
 // this copy's alone, whether the pause is a player's own or the game's.
 void CoopSeamPauseSays(int on) {
     coop::g_sound_part.ui = on != 0;
+}
+
+// _SND_LOAD_SOUND (event_func.cpp), before it empties the port: the bank of a player's own event is that one's copy's alone, as its sounds are, in
+// memory of its own. Right for one player a copy alone: two whom one copy seats (a split screen) still share the one port, which the later empties, so
+// the first one's event falls silent (the ledger's open line on port 8). The number the script
+// keeps is the same on every copy: a port emptied first gives its first bank (snd_mngr.cpp SoundLoadBundleData). Port 4 has the floor's battle
+// theme: the place's, as ever.
+int CoopSeamEventSoundLoad(int port, unsigned int *pack, int *sound_id) {
+    const std::optional<coop::PlayerNo> player = coop::EventScriptOf();
+    if (!player || port == SND_PORT_EVENT) {
+        return 0;
+    }
+    if (coop::OwnRow(*player).seat) {
+        coop::EventSounds &own = coop::g_event_sounds[player->row()];
+        sndInitPort(port);
+        own.memory.stSetBuffer(own.bytes, EVENT_SND_BUFFER_SIZE);
+        own.memory.stReset();
+        sndLoadSound(port, pack, &own.memory);
+    }
+    *sound_id = (port & 255) << 24;
+    EdEventInfo.snd_id[port] = *sound_id;
+    EdEventInfo.last_snd_id = *sound_id;
+    return 1;
 }
 
 // sndSePlaySeID (snd_mngr.cpp), first: 1 leaves the sound out on this copy. A menu sound of the system set played in a player's

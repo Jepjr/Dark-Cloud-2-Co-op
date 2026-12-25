@@ -28,7 +28,7 @@ constexpr int kFirstStack = 5, kLastStack = 8; // the scene's stacks an event's 
 
 struct EventLoads {
     int       count = 0; // past kMostLoads: too many to tell, or one that does not fit its words: none is told
-    int       asked = 0; // the files it has asked for in the background (an ask empties the game's queue first, so what lies there is its own)
+    int       asked = 0; // the files it has asked for in the background (they lie in its own queue: event_slot.hpp WithEventReads)
     EventLoad list[kMostLoads];
 };
 // SHARED, lifetime: floor. By the player's row: what its running event has loaded. sum: none: each is a file a script every copy runs names.
@@ -159,19 +159,22 @@ void NoteEventFileAsked() {
 }
 
 bool EventReadsUnderWay() {
-    bool asked = SceneFilesAsked() && SceneRuns() && !OwnEventsAlone(); // (one cut off in it is offered a state in it: link StateMayFit)
+    bool       reads = false;
+    const auto look = [&reads] {
+        for (int i = 0; i < BG_READ_MAX; ++i) { // (looked at, never polled: the game's poll moves a read on, on this copy alone)
+            const dc2::io::FileRead read = dc2::io::FindBackgroundRead(i);
+            reads = reads || (read && !read.Done());
+        }
+    };
+    if (SceneFilesAsked() && SceneRuns() && !OwnEventsAlone()) { // (one cut off in it is offered a state in it: link StateMayFit)
+        look();
+    }
     for (PlayerNo player : AllPlayers()) {
-        asked = asked || (HasEvent(player) && g_event_loads[player.row()].asked > 0);
-    }
-    if (!asked) {
-        return false;
-    }
-    for (int i = 0; i < BG_READ_MAX; ++i) { // (looked at, never polled: the game's poll moves a read on, on this copy alone)
-        if (const dc2::io::FileRead read = dc2::io::FindBackgroundRead(i); read && !read.Done()) {
-            return true;
+        if (HasEvent(player) && g_event_loads[player.row()].asked > 0) {
+            WithEventReads(player, look); // (each event reads through a queue of its own)
         }
     }
-    return false;
+    return reads;
 }
 
 std::vector<unsigned char> EventLoadsNow() {

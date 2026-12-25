@@ -1,9 +1,9 @@
 # port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/object/event/event_func.cpp
 base port/src/object/event/event_func.cpp
-from 745c44949357dbff584b36efd62243b03695f71f
-to cf22bdc5abed26f595bfd9428f2d5ef82984bb6f
-@@ -18713,0 +18714,5
+from 779c98ec2e1a02b6912ca17061aa83bd1a8f2f0f
+to 3b5a7a58ebb8f36da130ab4116f4b2f2c7e12c4f
+@@ -18715,0 +18716,5
 +    // The heap before goes first, so the new one always lies at the same place of the state (its programs hold memory of it).
 +    if (auto *before = GetEventEffectScript(); before != nullptr && event_effect_heap != nullptr) {
 +        before->AllClearEffSpt();
