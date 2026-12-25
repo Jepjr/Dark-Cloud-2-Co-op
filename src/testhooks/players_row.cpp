@@ -20,11 +20,10 @@
 // its actor in ("row: life player <n> tick=<t> hp=<h>"): 0 is its fall (test_downs.py), above 0 what a powder gives back.
 // DC2_ROW_HIT="<tick>:<player>:<kind>": one of the game's own attacks, 20 strong, at the player's body for 3 ticks (1 a middling one, 2 one that
 // ignores a block, 3 one that ignores it and throws, 0 none, only the lines); from 5 ticks before it to 40 after, each tick
-// "row: guard <n> tick=<t> prog=<p> flag=<g> life=<l> shield=<s> reels=<1 its stagger motion, 2 its throw, 0 neither> all=<shields up, whoever's>
-// strikes=<effects its own strikes made> fx=<every form's effects> own=<a player's shield's level, -1 none> mons=<a boss's> work=<the effects' room taken, in
-// quadwords> gap=<the largest gap left>".
+// "row: guard <n> tick=<t> prog=<p> flag=<g> life=<l> shield=<shields of light up in the floor, whoever's> reels=<1 its stagger motion, 2 its throw, 0 neither>
+// pose=<1 in its model's own block motion> strikes=<effects its own strikes made> fx=<every form's effects> form=<those its own form made>".
 // DC2_ROW_FORM_EFFECT="<tick>:<player>:<monster>": a Himarra's goo is made in flight over the player, as another
-// form's shot; monster 0: a boss's shield, in a monster's name ("row: form effect tick=<t> ...").
+// form's shot ("row: form effect tick=<t> ...").
 // DC2_ROW_FORM_LIFE="<tick>:<player>:<rate>": the same for its monster form's badge ("row: form life player <n> tick=<t> badge=<b> hp=<h>").
 // With DC2_ROW_HP, each time the game's loop changes, "row: loop tick=<t> loop=<PortLoopNo>" (LOOP_DUNGEON, LOOP_EDIT: a town, LOOP_MENU: the title).
 // The own fade row (test_link.py; s7-own-fade): each tick a player's own menu is open on its copy, "row: own fade <n> tick=<t>
@@ -341,7 +340,7 @@ struct LocalRow {
     std::vector<Setup> drops;  // DC2_ROW_DROP
     std::vector<Setup> lives;  // DC2_ROW_HP (value: the hero's life as a rate of its most)
     std::vector<Setup> hits; // DC2_ROW_HIT (value: the hit's kind)
-    std::vector<Setup> form_effects; // DC2_ROW_FORM_EFFECT (value: the monster's number, 0 a boss's shield)
+    std::vector<Setup> form_effects; // DC2_ROW_FORM_EFFECT (value: the monster's number)
     std::vector<Setup> form_lives; // DC2_ROW_FORM_LIFE (value: the badge's life as a rate of its most)
     std::vector<Setup> items;  // DC2_ROW_DROP_ITEM
     std::vector<Setup> actives; // DC2_ROW_ACTIVE_ITEM

@@ -112,9 +112,6 @@ bool FloorEventRuns() {
     return PortLoopNo == LOOP_DUNGEON && (DngStatus.mode == DNG_STATUS_EVENT || DngStatus.mode == DNG_STATUS_EVENT_MENU);
 }
 
-// LOCAL, lifetime: process. Set once at the copy's start (AsEventBegins, from PlayersStart), the same act on every copy.
-void (*g_as_event_begins)() = nullptr;
-
 // An event starts on a floor where none runs (its setup, the game's RunEvent; one inside another's loop is that one's): the chests opened before.
 void NoteChestsBefore() {
     if (PortLoopNo != LOOP_DUNGEON || TreasureBoxMan == nullptr || FloorEventRuns()) {
@@ -519,10 +516,6 @@ ChestEvent ChestEventNow() {
     return ChestEvent{runs, runs && g_chest_openings.givings != g_chest_openings.givings_at_begin, g_chest_openings.opened_before, EventChests()};
 }
 
-void AsEventBegins(void (*act)()) {
-    g_as_event_begins = act;
-}
-
 void TakerStart() {
     state::AddPlayerPart("event takes", EventTakesPart);
 }
@@ -607,9 +600,6 @@ void CoopSeamDngEventSetup(void (*setup)(SYSTEM_SCRIPT_INFO *), SYSTEM_SCRIPT_IN
 // not start is nobody's.
 int CoopSeamEventStart(int (*run)(int, CScene *), int *event_no, CScene *scene) {
     EventBankWanted(); // (its last frame's sound bundle read ahead while it runs, single player too: body_files.cpp HeroBundles)
-    if (g_as_event_begins != nullptr) {
-        g_as_event_begins();
-    }
     NoteChestsBefore();
     NoteEventNumber(*event_no); // (whether its question is a way out: leave.hpp)
     support::TalkScriptStarts();

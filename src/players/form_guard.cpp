@@ -1,4 +1,4 @@
-// form_guard.cpp: every monster form blocks with R1 as Max and Monica do, behind a shield of light (s14-form-block).
+// form_guard.cpp: every monster form blocks with R1 as Max and Monica do, in its own block pose (s14-form-block, s14-form-shield-only).
 // Jep, 2026-12-22.
 // The block is the engine's: one flag of the body (CActionChara::guard_flag) that CheckDamage reads for any actor. A hero's script
 // raises it in its program 900 and lowers it as R1 is let go (max.luau run_guard_and_catch). No form's script has a 900, and none of the
@@ -11,24 +11,19 @@
 //   while held the flag is not raised again: a hit that ignores the block takes it down for the rest of the hold, as a hero's (901).
 //   it goes down in every other case (let go, a stagger, a throw, stone, the fall, another program): the flag is set from the one question
 //     each pass, so no ending is listed. A new body starts with it down (CActionChara::Initialize); a scene runs no pass, and the first after it asks
-//     again; the shield goes as the scene begins (EndFormShields).
-// It takes the form's own block pose: raised once where its model has that motion, then held; let go, it walks on at once, as a hero.
-// The shield is the game's own giltoni_shield at the size the game draws it (the owner, 2026-12-22), loaded with every floor (downs.cpp
-// CoopSeamFloorEffects), made by every copy's step, so nothing is sent. Its script raises it, holds it 30 ticks, fades it and ends: a block held
-// longer raises the next. It is known by its base and its owner, the player's alias slot, so a floor cleared or a copy joined needs no word.
-// A strike's effect is not known so: every form's are made in slot 0's name and share one texture block. The run of the script that makes one
-// marks it as that player's (kStrikeValue): the mark is in the effect, so it goes with it and no later effect in its memory has it.
-// A boss that raises the same shield (gaspard, gaspard_boss, sun) finds the base loaded, at the floor's level: its shield gets the monsters' own
-// level before the floor's effects step (CoopSeamFloorEffectsStep), so it is paused and cleared with them as in the plain game.
-// With no member in the place (the plain game) only that last runs. The twins: form-guard-off (R1 does nothing for a form, as before),
-// form-strike-all, form-guard-stays, form-shield-stays (switches.inc).
+//     again.
+// It takes the form's own block pose: raised once where its model has that motion, then held; let go, it walks on at once, as a hero. The model
+// is asked, by the motions' names. All 57 forms have one that shows a block (debug\notes\issues.d, s14-form-shield-only: the table); a model
+// with none would stand. No light is shown: the shield of the first version is kept in debug\notes\kept\form-shield, and nothing loads it.
+// A strike's effect is not known by its base and owner: every form's are made in slot 0's name and share one texture block. The run of the
+// script that makes one marks it as that player's (kStrikeValue): the mark is in the effect, so it goes with it and no later effect in its
+// memory has it.
+// The twins: form-guard-off (R1 does nothing for a form, as before), form-strike-all, form-guard-stays (switches.inc).
 #include "coop/players/form_guard.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <iterator>
-#include <optional>
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
@@ -40,7 +35,6 @@
 #include "coop/players/hero_effects.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/swap_set.hpp"
-#include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
 
@@ -53,13 +47,11 @@ char          kRaise[] = "\x83\x4B\x81\x5B\x83\x68in", kRaiseToo[] = "\x83\x4B\x
 char          kHold[] = "\x83\x4B\x81\x5B\x83\x68", kHoldToo[] = "\x83\x4B\x81\x5B\x83\x68\x83\x8B\x81\x5B\x83\x76"; // CONST. ... holding it
 constexpr int kStrikeValue = EFF_SPT_VALUE_MAX - 1;   // the value of an effect a strike made that holds its mark (the one there is, himarra_spin_attack, reads value 0 alone)
 constexpr int kStrikeMark = 0x46470000;               // ... with the player's number in it
-constexpr int kMonsterLevel = 3;                      // the level a monster's script loads its effects at (runscript_opcodes.cpp _LOAD_EFFECT_SCRIPT)
 char          kSpin[] = "\x83\x71\x83\x7D\x81\x5B\x83\x89\x89\xF1\x93\x5D\x8D\x55\x8C\x82"; // CONST. ... its himarra_spin_attack
 
 struct FormGuard {
     bool interrupted = false; // a program that is not the main one runs (a stagger, a throw, stone, the fall)
     bool raised = false;      // its pose is raised: held from now on
-    int  shield = -1;         // its shield's owner in the floor's effects (the player's alias slot); -1 it has none
 };
 // SHARED, lifetime: floor. Each player's block, by row: written by its own passes, the same on every copy.
 std::array<FormGuard, kMaxPlayers> g_form_guards{};
@@ -84,21 +76,15 @@ const EFF_SPT_BASE *BaseOf(char *name) {
     return found != std::end(fx->base) ? *found : nullptr;
 }
 
-// The first running effect of that name from `from` on (nullptr: the list's head) in that owner's name (-1: anyone's), or nullptr: known by
-// its base's own texture block.
-_EFF_SCRIPT *EffectOf(char *name, int owner, _EFF_SCRIPT *from = nullptr) {
+// Every effect of that name in slot 0's name, gone: known by its base's own texture block.
+void EndEffects(char *name) {
     const EFF_SPT_BASE *const base = BaseOf(name);
-    for (_EFF_SCRIPT *effect = base == nullptr ? nullptr : from != nullptr ? from : FxScriptMan->head; effect != nullptr; effect = effect->next) {
-        if (effect->texb == base->texb && (owner < 0 || effect->user_id == owner)) {
-            return effect;
+    for (_EFF_SCRIPT *effect = base != nullptr ? FxScriptMan->head : nullptr; effect != nullptr;) {
+        _EFF_SCRIPT *const next = effect->next;
+        if (effect->texb == base->texb && effect->user_id == 0) {
+            FxScriptMan->DeleteEffSpt(effect);
         }
-    }
-    return nullptr;
-}
-
-void EndEffects(char *name, int owner) {
-    while (_EFF_SCRIPT *const effect = EffectOf(name, owner)) {
-        FxScriptMan->DeleteEffSpt(effect);
+        effect = next;
     }
 }
 
@@ -119,7 +105,7 @@ void MarkStrike(PlayerNo player) {
 // What the player's strike made, gone. The twin: every form's effect, whoever's and whatever, as before.
 void EndStrike(PlayerNo player) {
     if (SwitchOn(TestSwitch::kFormStrikeAll)) {
-        EndEffects(kSpin, 0);
+        EndEffects(kSpin);
         return;
     }
     for (_EFF_SCRIPT *effect = FxScriptMan != nullptr ? FxScriptMan->head : nullptr; effect != nullptr;) {
@@ -129,38 +115,6 @@ void EndStrike(PlayerNo player) {
         }
         effect = next;
     }
-}
-
-// Whether that owner's shield is a player's.
-bool OwnShield(int owner) {
-    return std::ranges::any_of(g_form_guards, [&](const FormGuard &guard) { return guard.shield >= 0 && guard.shield == owner; });
-}
-
-char *ShieldName() {
-    return const_cast<char *>(kFormShield); // (the game's own routines take a name so, and only read it)
-}
-
-// The shield in front of the body, made if none stands: at its target point, forward by twice its width and a little, turned as it is.
-void ShowShield(PlayerNo player, CActionChara &body) {
-    FormGuard                    &guard = g_form_guards[player.row()];
-    const std::optional<BodySlot> owner = AliasOf(player);
-    if (!owner || BaseOf(ShieldName()) == nullptr || EffectOf(ShieldName(), owner->slot()) != nullptr) {
-        return;
-    }
-    const int slot = FxScriptMan->CreateEffSpt(ShieldName(), owner->slot(), 1);
-    if (slot < 0) {
-        return;
-    }
-    guard.shield = owner->slot();
-    sceVu0FVECTOR at, turn;
-    body.GetEntryObjectPos(CHARA_ENTRY_GROUP_TARGET, 0, at);
-    body.GetRotation(turn);
-    const float ahead = 2.0f * body.body_width + 4.0f;
-    at[0] += ahead * sinf(turn[1]);
-    at[2] += ahead * cosf(turn[1]);
-    at[3] = 1.0f;
-    FxScriptMan->SetScriptVect1(at, owner->slot(), slot);
-    FxScriptMan->SetScriptVect2(turn, owner->slot(), slot);
 }
 
 // The form's own block pose, or its standing if its model has none.
@@ -178,16 +132,6 @@ void Pose(PlayerNo player, CActionChara &body, bool begins) {
         body.SetMotion(hold != nullptr ? hold : kStand, 0, 1);
     } else {
         body.SetMotion(raise, CHARA_MOTION_HOLD | CHARA_MOTION_RESTART, 1);
-    }
-}
-
-// The shields of players whose block ended with no pass of their own form (its hero is in, it lies down, it went elsewhere).
-void TidyShields() {
-    for (PlayerNo player : AllPlayers()) {
-        const CActionChara *const body = InPlace(player) ? BodyOf(player) : nullptr;
-        if (body == nullptr || body->move_type != ACTION_MOVE_MONSTER || !body->guard_flag || LiesDown(player) || BreaksDown(player)) {
-            EndFormShield(player);
-        }
     }
 }
 
@@ -265,11 +209,6 @@ void AfterScript(PlayerNo player, CActionChara &body) {
         }
     }
     g_form_pass = {};
-    if (body.guard_flag != 0) {
-        ShowShield(player, body);
-    } else {
-        EndFormShield(player);
-    }
 }
 
 // The checksum's per-player part "form guard".
@@ -288,26 +227,9 @@ void FormGuardPart(PlayerNo player, state::Fields &fields) {
         const unsigned char raised = 1;
         fields.Field("raised", &raised, sizeof raised);
     }
-    if (guard.shield >= 0) {
-        fields.Field("shield", &guard.shield, sizeof guard.shield);
-    }
 }
 
 } // namespace
-
-bool FormShields(PlayerNo player) {
-    const std::optional<BodySlot> owner = AliasOf(player);
-    return owner && EffectOf(ShieldName(), owner->slot()) != nullptr;
-}
-
-int FormShieldsUp() {
-    int count = 0;
-    for (_EFF_SCRIPT *effect = EffectOf(ShieldName(), -1); effect != nullptr;
-         effect = effect->next != nullptr ? EffectOf(ShieldName(), -1, effect->next) : nullptr) {
-        ++count;
-    }
-    return count;
-}
 
 int FormStrikesUp(PlayerNo player) {
     int count = 0;
@@ -317,40 +239,12 @@ int FormStrikesUp(PlayerNo player) {
     return count;
 }
 
-int FormShieldLevel(bool own) {
-    for (const _EFF_SCRIPT *effect = EffectOf(ShieldName(), -1); effect != nullptr;
-         effect = effect->next != nullptr ? EffectOf(ShieldName(), -1, effect->next) : nullptr) {
-        if (OwnShield(effect->user_id) == own) {
-            return effect->level;
-        }
-    }
-    return -1;
-}
-
-void EndFormShields() {
-    for (PlayerNo player : AllPlayers()) {
-        EndFormShield(player);
-    }
-}
-
-void EndFormShield(PlayerNo player) {
-    int &owner = g_form_guards[player.row()].shield;
-    if (SwitchOn(TestSwitch::kFormShieldStays)) {
-        return;
-    }
-    if (owner >= 0) {
-        EndEffects(ShieldName(), owner);
-    }
-    owner = -1;
-}
-
 void ResetFormGuard(PlayerNo player) {
-    g_form_guards[player.row()] = {}; // (a floor's effects end with it; a leaver's shield went first: EndFormShield)
+    g_form_guards[player.row()] = {};
 }
 
 void FormGuardStart() {
     state::AddPlayerPart("form guard", FormGuardPart);
-    AsEventBegins(EndFormShields);
     AsFloorBinds([] { // (what the shot keeps of a body, form_shot.hpp FormShotKept, is each player's own on a floor)
         int         size = 0;
         void *const kept = FormShotKept(&size);
@@ -376,9 +270,6 @@ void CoopSeamFormScript(CActionChara *body, int before) {
         return;
     }
     const PlayerNo player = *PassingPlayer();
-    if (before != 0) {
-        TidyShields();
-    }
     if (body == nullptr || body != BodyOf(player)) {
         return;
     }
@@ -396,16 +287,4 @@ void CoopSeamFormScript(CActionChara *body, int before) {
 void CoopSeamFloorEffects(CEffectScriptMan *effects) {
     LoadDownsEffects(effects);
     LoadFormEffects(*effects);
-}
-
-// DngStep (recipe 2171), in every game, before the monsters' effects are paused and the floor's step: a shield no player's block made is a
-// boss's, so it is of the monsters' level, as its own load would have made it. Then each player's own effects step (hero_effects.hpp).
-void CoopSeamFloorEffectsStep() {
-    for (_EFF_SCRIPT *effect = EffectOf(ShieldName(), -1); effect != nullptr;
-         effect = effect->next != nullptr ? EffectOf(ShieldName(), -1, effect->next) : nullptr) {
-        if (!OwnShield(effect->user_id)) {
-            effect->level = kMonsterLevel;
-        }
-    }
-    StepHeroEffects();
 }

@@ -98,8 +98,8 @@
 // A breakdown shown (downs.cpp): FxScriptMan (dng_main.hpp) and CEffectScriptMan's LoadBaseEffSpt, CreateEffSpt, DeleteEffSpt, Step, slot,
 // head, tail, texb_used, texb_num, _EFF_SCRIPT's prev and next (effscript.hpp); CActionChara's SetMotion, muteki_time, damage_req with
 // ACTION_DAMAGE_REQ_*; PadCtrl and PAD_BTN_CONFIRM.
-// A monster form's block (form_guard.cpp): CEffectScriptMan's base, SearchBaseNo, SetScriptVect1, SetScriptVect2, EFF_SPT_BASE's base_no and texb,
-// now, DeleteEffSpt; _EFF_SCRIPT's texb, user_id, value and level; CActionChara's guard_flag, prog, prog_no, menu_flag, AllDeleteDamage, GetEntryObjectPos; CCharacter2's
+// A monster form's block (form_guard.cpp): CEffectScriptMan's base, SearchBaseNo, EFF_SPT_BASE's base_no and texb,
+// now, DeleteEffSpt; _EFF_SCRIPT's texb, user_id and value; CActionChara's guard_flag, prog, prog_no, menu_flag, AllDeleteDamage; CCharacter2's
 // GetKeyListPtr, now_key, motion_status with CHARA_MOTION_* (character.hpp); GetMonsterHengeParam.
 // A player's own event (event_slot.cpp; s10-own-event): ExchangeEventProgram, DropEventProgram and AnswerEventItem, which recipe 2180's last line of
 // luau_runtime.cpp puts in that file (event_program.hpp); EventScriptSetup, RandomCircle and DNG_EVENT_RANDOM_CIRCLE (dng_main.hpp).

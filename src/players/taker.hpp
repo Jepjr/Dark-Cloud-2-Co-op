@@ -85,7 +85,5 @@ bool SceneFilesAsked();
 // The record registry's line (start.cpp) and the checksum's part (TakerStart).
 void ResetEventTakers(PlayerNo player);
 void TakerStart();
-// What else ends as any event begins, said once at the copy's start (one: form_guard.cpp): the events reach none of its code.
-void AsEventBegins(void (*act)());
 
 } // namespace coop

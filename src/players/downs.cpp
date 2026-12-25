@@ -36,14 +36,12 @@
 #include "coop/players/downs.hpp"
 
 #include <array>
-#include <chrono>
 #include <optional>
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
-#include "coop/players/form_guard.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/leave.hpp"
@@ -479,13 +477,8 @@ void CoopSeamDefeatExit(void (*move)(), int exit_flag) {
 
 // From CoopSeamFloorEffects (form_guard.cpp), once the game has loaded the floor's own effects and before its stage takes the memory left: the
 // Ridepod's smoke with them, by the game's own loader, on every copy and in every game alike (a floor may get its players later). It
-// takes a texture block of the floor's effects only if one is free (the loader's own check): else there is no smoke. The shield a monster
-// form blocks behind (form_guard.cpp) the same way: with none free the form blocks with no light.
+// takes a texture block of the floor's effects only if one is free (the loader's own check): else there is no smoke.
 void coop::LoadDownsEffects(CEffectScriptMan *effects) {
     const int loaded = effects->LoadBaseEffSpt(kSmokeName, nullptr, -1);
-    const auto from = std::chrono::steady_clock::now();
-    const int  shield = SwitchOn(TestSwitch::kFormShieldUnloaded) ? 0 : effects->LoadBaseEffSpt(const_cast<char *>(kFormShield), nullptr, -1);
-    const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - from).count();
-    LogLine("players: a form's shield: loaded %d us=%lld\n", shield, static_cast<long long>(took));
     LogLine("players: the Ridepod's smoke: loaded %d, texture blocks %d of %d\n", loaded, effects->texb_used, effects->texb_num);
 }

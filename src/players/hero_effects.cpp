@@ -4,7 +4,7 @@
 // are the player's only inside its pass. The game steps them all at once, outside every pass, where slot 0 is the place's first player: a later
 // player's bomb lay in the first one's hand and flew from there, and its hit was the first one's.
 // So what a pass makes is its player's: marked as the pass ends (kOwnerValue; what was there before and unmarked is nobody's: a splash under a
-// monster), and it steps in that player's own pass, just before the floor's step of the rest (StepHeroEffects). What it makes itself
+// monster), and it steps in that player's own pass, just before the floor's step of the rest (CoopSeamFloorEffectsStep). What it makes itself
 // is made in that pass, so it is marked too. For the floor's step they stand still; CoopSeamFloorEffectsStepped gives each its state back.
 //   a scene: the step does not run, or runs as ever; one that clears the floor's effects clears these, and their hits (CoopSeamEffectEnds).
 //   a leave: they go with the player's body (EndEffectsOf), as its other hits do. A death: its passes go on, so they fly to their end.
@@ -125,8 +125,8 @@ int EffectsOf(PlayerNo player, int level) {
 
 using namespace coop;
 
-// Before the monsters' effects are paused and the floor's step (form_guard.cpp CoopSeamFloorEffectsStep).
-void coop::StepHeroEffects() {
+// DngStep (recipe 2171), before the monsters' effects are paused and the floor's step.
+void CoopSeamFloorEffectsStep() {
     if (!OnFloor()) {
         return;
     }

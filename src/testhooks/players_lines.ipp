@@ -100,26 +100,8 @@ void HitPlayer(LocalRow::Setup &setup, long long tick) {
         " made=" + std::to_string(made ? 1 : 0));
 }
 
-// The room of the floor's running effects (their heap, in quadwords): what is taken, and the largest gap left.
-struct EffectRoom {
-    long long used = 0, gap = 0;
-};
-
-EffectRoom RoomOfEffects() {
-    EffectRoom             room;
-    const mgCMemory *const memory = FxScriptMan != nullptr ? FxScriptMan->work_memory : nullptr;
-    for (const mgMEMORY_BLOCK *block = memory != nullptr ? memory->heap_top : nullptr; block != nullptr; block = block->next) {
-        room.used += block->size;
-        if (block->next != nullptr) {
-            const auto *const end = reinterpret_cast<const u_long128 *>(block) + block->size;
-            room.gap = std::max(room.gap, static_cast<long long>(reinterpret_cast<const u_long128 *>(block->next) - end));
-        }
-    }
-    return room;
-}
-
 // DC2_ROW_FORM_EFFECT: a Himarra's goo (loaded with the dungeon, there while its form is in) made in slot 0's name high over the player, as
-// another form's shot in flight; 0: the shield a boss raises, in a monster's name.
+// another form's shot in flight.
 void FormEffect(LocalRow::Setup &setup, long long tick) {
     setup.done = true;
     const auto          player = coop::PlayerNo::FromNumber(setup.player);
@@ -137,8 +119,6 @@ void FormEffect(LocalRow::Setup &setup, long long tick) {
         FxScriptMan->CreateEffSpt(goo, 0, 0);
         FxScriptMan->SetScriptVect1(at, -1, -1);
         FxScriptMan->SetScriptVect2(turn, -1, -1);
-    } else {
-        FxScriptMan->CreateEffSpt(const_cast<char *>(coop::kFormShield), DNG_CHARA_SLOT_MONSTER, 0);
     }
     Say("row: form effect tick=" + std::to_string(tick) + " monster=" + std::to_string(monster) + " made=" + std::to_string(FxScriptMan->now != nullptr ? 1 : 0));
 }
@@ -148,6 +128,17 @@ int FormEffectsUp() {
     int count = 0;
     for (const _EFF_SCRIPT *effect = FxScriptMan != nullptr ? FxScriptMan->head : nullptr; effect != nullptr; effect = effect->next) {
         count += effect->texb == coop::kFormEffectBlock && effect->user_id == 0 ? 1 : 0;
+    }
+    return count;
+}
+
+// How many shields of light (the game's giltoni_shield, which a form's block once raised) stand in the floor, whoever's.
+int ShieldsUp() {
+    char      name[] = "\x83\x4D\x83\x8B\x83\x67\x81\x5B\x83\x6A\x83\x56\x81\x5B\x83\x8B\x83\x68";
+    const int number = FxScriptMan != nullptr ? FxScriptMan->SearchBaseNo(name) : -1;
+    int       count = 0;
+    for (const _EFF_SCRIPT *effect = number >= 0 ? FxScriptMan->head : nullptr; effect != nullptr; effect = effect->next) {
+        count += std::ranges::any_of(FxScriptMan->base, [&](const EFF_SPT_BASE *base) { return base != nullptr && base->base_no == number && base->texb == effect->texb; }) ? 1 : 0;
     }
     return count;
 }
@@ -164,12 +155,10 @@ void GuardLines(long long tick) {
         coop::EndOwnPass();
         const std::string_view motion = body->GetNowMotionName() != nullptr ? body->GetNowMotionName() : "";
         const int              reels = motion == "\x83\x5F\x83\x81\x81\x5B\x83\x57\x8C\xE3" ? 1 : motion == "\x90\x81\x82\xC1\x94\xF2\x82\xD1" ? 2 : 0; // (reaction.luau)
-        const EffectRoom       room = RoomOfEffects();
-        char                   line[256];
-        std::snprintf(line, sizeof line, "row: guard %d tick=%lld prog=%d flag=%d life=%d shield=%d reels=%d all=%d strikes=%d fx=%d own=%d mons=%d work=%lld gap=%lld form=%d", setup.player, tick,
-                      static_cast<int>(body->prog), static_cast<int>(body->guard_flag), life, coop::FormShields(*player) ? 1 : 0,
-                      reels, coop::FormShieldsUp(), coop::FormStrikesUp(*player), FormEffectsUp(), coop::FormShieldLevel(true),
-                      coop::FormShieldLevel(false), room.used, room.gap, coop::EffectsOf(*player, coop::kMonsterEffects));
+        const int              pose = motion.starts_with("\x83\x4B\x81\x5B\x83\x68") ? 1 : 0; // (every block motion's name begins so)
+        char                   line[220];
+        std::snprintf(line, sizeof line, "row: guard %d tick=%lld prog=%d flag=%d life=%d shield=%d reels=%d pose=%d strikes=%d fx=%d form=%d", setup.player, tick,
+                      static_cast<int>(body->prog), static_cast<int>(body->guard_flag), life, ShieldsUp(), reels, pose, coop::FormStrikesUp(*player), FormEffectsUp(), coop::EffectsOf(*player, coop::kMonsterEffects));
         Say(line);
     }
 }

@@ -478,7 +478,7 @@ CoopSeamMake	CMenuInvent::IsMakeObject (inventmn.cpp)	told	view	test_inventions_
 CoopSeamMakeOwned	the make command of CMenuInvent's keys (inventmn.cpp)	first	view	test_inventions_most_page_floor
 CoopSeamWalkSpeed	HumanMoveIF, MonsterMoveIF (actionchara.cpp); CharaControl (editctrl.cpp)	told	players	test_mod_number_walk_town
 CoopSeamDamageTaken	CActionChara::CheckDamage (actionchara.cpp)	told	players	test_mod_number_hit_and_locked_walk_floor
-CoopSeamFloorEffectsStep	DngStep (dng_main.cpp), before the floor's effects are paused and step	told	players	test_form_block_strike_floor
+CoopSeamFloorEffectsStep	DngStep (dng_main.cpp), before the floor's effects are paused and step	told	players	test_hero_effects_bomb_floor
 CoopSeamFloorEffectsStepped	DngStep (dng_main.cpp), after the floor's effects step	told	players	test_hero_effects_bomb_floor
 CoopSeamEffectEnds	CEffectScriptMan::UnlinkEffectScript (effscript.cpp), before the effect's hit is deleted	told	players	test_hero_effects_bomb_floor
 CoopSeamFormScript	CActionChara::RunScript (actionchara.cpp), around its run of the script	told	players	test_form_block_floor

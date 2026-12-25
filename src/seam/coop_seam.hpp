@@ -887,8 +887,8 @@ void CoopSeamFormScript(CActionChara *body, int before);
 class CEffectScriptMan;
 struct _EFF_SCRIPT;
 void CoopSeamFloorEffects(CEffectScriptMan *effects);
-// DngStep, before it pauses the monsters' effects and steps the floor's: a boss's own shield is of the monsters' (players\form_guard.cpp), and each
-// player's own effects step in its pass and stand still for the floor's step (players\hero_effects.cpp). Stepped: that step is over.
+// DngStep, before it pauses the monsters' effects and steps the floor's: each player's own effects step in its pass and stand still for the
+// floor's step (players\hero_effects.cpp). Stepped: that step is over.
 void CoopSeamFloorEffectsStep();
 void CoopSeamFloorEffectsStepped();
 // CEffectScriptMan::UnlinkEffectScript, before it deletes the effect's hit by the effect's owner: the hit of a player's effect is under it again.

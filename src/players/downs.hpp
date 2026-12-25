@@ -50,7 +50,7 @@ void DownLeave(PlayerNo player, int pay);
 std::optional<int> ReviveHero(PlayerNo reviver, int fallen);
 void CallForHelp(PlayerNo player);
 
-// The effects a breakdown and a block show, loaded with the floor's own (form_guard.cpp CoopSeamFloorEffects).
+// The effect a breakdown shows, loaded with the floor's own (form_guard.cpp CoopSeamFloorEffects).
 void LoadDownsEffects(CEffectScriptMan *effects);
 
 // The record registry's lines (start.cpp) and the checksum's part (DownsStart).
