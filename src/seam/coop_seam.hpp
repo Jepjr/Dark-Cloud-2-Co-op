@@ -13,6 +13,7 @@
 #include <new>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -936,6 +937,12 @@ class Mixer;
 class SqFile;
 }
 void                         CoopSeamFishingBanks(CScene *scene);
+// ... and, there too, where fishing.cpp's own words lie, for a copy that gives or takes a state with a fishing in it (players
+// fishing_as_giver.ipp): the loop's mode, the hero's, whether the cast's moves are read and not loaded, whether the bite's fish is read, the
+// bait by its place in its list, that list, the bite's fish, and the memory its files are read into.
+struct FISH_DATA;
+void                         CoopSeamFishingRead(const int *loop, const int *mode, const int *moves, int *fish_read, const int *bait, const int *baits, FISH_DATA *fish,
+                                                 std::span<unsigned char> (*into)());
 void                         CoopSeamSoundReader(std::string (*read)(const std::string &uri, std::string_view kind));
 bool                         CoopSeamSoundTextReady(const std::string &uri, std::string_view kind);
 std::string                  CoopSeamSoundText(const std::string &uri, std::string_view kind);

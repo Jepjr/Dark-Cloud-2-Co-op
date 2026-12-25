@@ -175,6 +175,7 @@
 #include "scenesnd.hpp"
 #include "scenevillager.hpp" // SCENE_TALK_SLOT_END: the villagers a photo poses (photo.cpp)
 #include "event.hpp"
+#include "fishing.hpp" // FISHING_CHARA_MODE_* (fishing_as_giver.ipp)
 #include "fishingobj.hpp" // GetHariPos (fish_body.cpp)
 #include "event_background.hpp" // dc2::event::ReadFile: an event's file (entrance.cpp)
 #include "event_func.hpp" // EVENT_BUTTON_*: the way out a script asks for (leave.cpp); EVENT_EXT_*: an arrival asked ahead (story_place.cpp)
@@ -185,6 +186,12 @@
 #include "subgame.hpp"
 #include "userdata.hpp"
 #include "inventmn.hpp"
+
+// A state with a fishing in it (fishing_as_giver.ipp): fishing.cpp's own routines, which no header of the game's declares: the cast's moves read, and
+// loaded as the cast begins. Its others: sgLoopSubGame, sgBreakSubGame, GetNowSubGameInfo, FISHING_CHARA_MODE_*, ReadBGSync.
+int LoadExMotionBG(SubGameInfo *info);
+int InitCasting(CScene *scene);
+int FishLoadBG(FISH_DATA *fish, std::span<u8> buffer); // ... and the bite's fish read
 
 // recipe 1220: menusys.cpp's MenuDataSwap (file-static), reachable for the step's run of an own menu's act (acts.cpp).
 int CoopGameMenuDataSwap(CGameDataUsed *destination, CGameDataUsed *source, int quantity);

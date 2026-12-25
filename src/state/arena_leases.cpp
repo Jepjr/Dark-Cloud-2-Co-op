@@ -1440,6 +1440,8 @@ struct LoadNoting {
 // statics, ask CoopSeamArenaBegun; closed in this first load, a copy wrote there in a list that had ended (0xc0000374).
 [[clang::no_destroy]] LoadNoting g_load{.on = true, .depth = 1}; // LOCAL, lifetime: process (made anew at each load start). Under g_load_lock: a begin may come on any thread that resets an arena.
 std::mutex              g_load_lock; // LOCAL, lifetime: process. Taken inside the register's lock by the seam, alone elsewhere.
+// What each arena counted on from at its last begin, in a load or in play (BegunInside).
+[[clang::no_destroy]] std::map<const void *, coop::state::ArenaCounts> g_begun; // LOCAL, lifetime: process. Under g_load_lock, never destroyed, as g_load.
 coop::state::LoadRecord g_record; // LOCAL, lifetime: process. Its loads' record, merged as each load ends (MergeLoadRecord), for the one sender.
 
 // The twin seam-state-ends: they end among the statics, as they did.
@@ -1455,15 +1457,16 @@ SeamStateEnds g_seam_state_ends; // CONST: it holds nothing
 
 } // namespace
 
-void coop::state::LoadRecordBegins() {
+bool coop::state::LoadRecordBegins() {
     const std::lock_guard lock(g_load_lock);
     if (g_load.depth > 0) {
         ++g_load.depth;
-        return;
+        return false;
     }
     g_load = {};
     g_load.on = true;
     g_load.depth = 1;
+    return true;
 }
 
 void coop::state::LoadRecordCounts(const LoadRecord *from) {
@@ -1477,7 +1480,7 @@ void coop::state::LoadRecordCounts(const LoadRecord *from) {
     TexturesNamed(g_load.on ? from : nullptr); // (its textures into the record's slots: own_textures.hpp, s9-texture-map-jump)
 }
 
-std::optional<coop::state::LoadCounted> coop::state::LoadRecordEnds() {
+std::optional<coop::state::LoadCounted> coop::state::LoadRecordEnds(bool merges) {
     const std::lock_guard lock(g_load_lock);
     if (g_load.depth == 0 || --g_load.depth > 0) {
         return std::nullopt;
@@ -1488,12 +1491,52 @@ std::optional<coop::state::LoadCounted> coop::state::LoadRecordEnds() {
     }
     g_load.counted.begun = g_load.noting.arenas.size();
     g_load.counted.refused = g_load.refused.size();
-    g_load.noting.textures = WorldTextureSlots(g_load.noting.pool); // (the place's textures as its load ends: own_textures.hpp)
     TexturesNamed(nullptr);
-    MergeLoadRecord(g_record, g_load.noting); // (one place is several load calls: the record is all of them, job 61876)
+    if (merges) {
+        g_load.noting.textures = WorldTextureSlots(g_load.noting.pool); // (the place's textures as its load ends: own_textures.hpp)
+        MergeLoadRecord(g_record, g_load.noting); // (one place is several load calls: the record is all of them, job 61876)
+    }
     LoadCounted counted = std::move(g_load.counted);
     g_load = {};
     return counted;
+}
+
+std::optional<coop::state::LoadCounted> coop::state::LoadCountedFrom(const LoadRecord &from, const std::function<void()> &load) {
+    if (!LoadRecordBegins()) {
+        return LoadRecordEnds(false); // (the place's own load runs: its record would take these arenas; the inner end answers nothing)
+    }
+    LoadRecordCounts(&from);
+    load();
+    return LoadRecordEnds(false);
+}
+
+std::vector<coop::state::LoadCounts> coop::state::BegunInside(const void *own, const void *under) {
+    class Bound final : public LeaseReader {
+    public:
+        std::vector<LeaseRow> rows;
+        void                  Row(const LeaseRow &row) override {
+            if (row.bound != 0) {
+                rows.push_back(row);
+            }
+        }
+        void One(const Lease &) override {}
+        void Record(const LeaseRecord &) override {}
+        void Need(const LeaseNeed &) override {}
+    } bound;
+    ReadLeases(bound); // (before g_load_lock, which the seam takes inside the register's)
+    std::vector<LoadCounts> out;
+    const std::lock_guard   lock(g_load_lock);
+    for (const LeaseRow &row : bound.rows) {
+        const bool inside = std::any_of(bound.rows.begin(), bound.rows.end(), [&](const LeaseRow &root) {
+            return (root.owner == own || (root.owner == under && row.owner != under)) && row.start >= root.start && row.start - root.start < root.bytes;
+        });
+        if (inside) {
+            const auto begun = g_begun.find(row.owner);
+            out.push_back({At(row.owner), begun != g_begun.end() ? begun->second : ArenaCounts{1, 1, 1}}); // (bound once and never begun again: as at its first use)
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const LoadCounts &a, const LoadCounts &b) { return a.arena < b.arena; });
+    return out;
 }
 
 const coop::state::LoadRecord &coop::state::OwnLoadRecord() {
@@ -1508,6 +1551,7 @@ void CoopSeamArenaBegun(const void *arena, std::uint64_t *generation, std::uint6
     using namespace coop::state;
     const std::lock_guard lock(g_load_lock);
     if (!g_load.on) {
+        g_begun[arena] = {*generation, *next_lease, *next_text};
         return;
     }
     const std::uint64_t at = At(arena);
@@ -1532,6 +1576,7 @@ void CoopSeamArenaBegun(const void *arena, std::uint64_t *generation, std::uint6
         }
     }
     const ArenaCounts now{*generation, *next_lease, *next_text};
+    g_begun[arena] = now;
     if (const auto known = g_load.at.find(at); known != g_load.at.end()) {
         g_load.noting.arenas[known->second].counts = now; // (its last begin's numbers: what the place's things count from)
     } else {

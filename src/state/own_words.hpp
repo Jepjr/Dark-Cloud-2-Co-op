@@ -174,9 +174,16 @@ struct LoadCounted {
     std::size_t ended = 0;                       // dead bindings inside its set arenas ended at their begins (load_record.hpp)
     std::string first_refused;
 };
-void                       LoadRecordBegins();
+bool                       LoadRecordBegins(); // (false: inside a load that runs already)
 void                       LoadRecordCounts(const LoadRecord *from);
-std::optional<LoadCounted> LoadRecordEnds();
+std::optional<LoadCounted> LoadRecordEnds(bool merges = true);
+// A load beside the place's own (a fishing's, for a state with one in it: players fishing_as_giver.ipp), counted from `from` and in no record of
+// this copy's. None: a load of the place runs, and `load` did not.
+std::optional<LoadCounted> LoadCountedFrom(const LoadRecord &from, const std::function<void()> &load);
+// `own` and the arenas that lie in its memory, and those that lie in `under`'s, not `under` itself (a fishing begins its own arena, where its rod
+// lies: job 67288; the menu's, where it reads its files, it does not), each with the numbers it counted on from at its last begin, in a load or
+// in play: a copy whose load begins them at these numbers makes what lies in them now with the numbers it has here.
+std::vector<LoadCounts> BegunInside(const void *own, const void *under);
 // This copy's record over its loads (each arena's numbers at its newest begin; load 0: none yet).
 const LoadRecord &OwnLoadRecord();
 // The giver's record made this copy's own, as a put made the giver's numbers its own: the next of this process's.

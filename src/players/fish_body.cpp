@@ -707,6 +707,10 @@ FisherBodyIn::~FisherBodyIn() {
     }
 }
 
+bool FishesByLead() {
+    return g_fish_body.player.has_value();
+}
+
 void ResetFishBody(PlayerNo player) {
     if (g_fish_body.player == player) {
         g_fish_body = FishBody{}; // (its body goes with it, or with the place: nothing of it is put back)

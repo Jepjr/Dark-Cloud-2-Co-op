@@ -725,6 +725,9 @@ int CoopSeamSubGameLoop(int (*loop)(), int *finished) {
 // and its own menu's close leaves the fishing alone (TownMenuFishingExit read the sub game as its own and ended it). With no
 // taker yet (the asking pass that starts it), outside every pass, or the twin fishing-one-fisher: the game's own answer.
 int CoopSeamSubGameAside() {
+    if (FishingHeld()) { // (loaded for a state not put yet: nobody's here)
+        return 1;
+    }
     if (!OwnFishing()) {
         return 0;
     }

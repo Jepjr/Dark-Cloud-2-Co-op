@@ -282,6 +282,7 @@ void RecordsStart() {
     sync::StartThings();
     state::SetTownBuilt(AnyoneBuilds); // (who builds is players'; state and sync-items include none of it)
     sync::SetTownBuilt(AnyoneBuilds);
+    state::SetFishingServed(FishingServed); // (what a fishing has loaded is players')
     sync::SetTownReloads(TownReloads);
     sync::SetSharedAquarium(SharedAquarium); // (where the shared aquarium is is players'; sync-items includes none of it)
     SetFishTable(FishTable{sync::FishFind, sync::FishIdOf, sync::FishChanged, sync::FishLeft, sync::FishMoved}); // (the table is sync-items'; an act names a fish by it)

@@ -195,6 +195,7 @@ CoopSeamSubGameSystemApart	sgDrawSubGameSystem (subgame.cpp)	first	view	test_fis
 CoopSeamTownSubGame	EditLoop	first	view	test_fishing_own_walks_on
 CoopSeamTownStep	EditLoop	told	players	test_fishing_own_walks_on
 CoopSeamFishingBanks	sgInitFishing (fishing.cpp)	told	players	test_fishing_own_walks_on
+CoopSeamFishingRead	sgInitFishing (fishing.cpp)	told	players	test_link_return_state_fishing_town
 CoopSeamSoundReader	SoundLoadBundleData (snd_mngr.cpp)	told	players	test_fishing_own_walks_on
 CoopSeamSoundTextReady	SoundLoadBundleData (snd_mngr.cpp)	first	players	test_fishing_own_walks_on
 CoopSeamSoundText	SoundLoadBundleData (snd_mngr.cpp)	first	players	test_fishing_own_walks_on

@@ -624,6 +624,7 @@ void CoopSeamTownScenePass(void (*pass)(CScene *), CScene *scene, int draw) {
 // has its first tick in the frame that starts it, as it has in single player. In the first pass, after that question, they were a
 // frame late for it. The twin fishing-start-late: there, as before.
 void CoopSeamTownStep() {
+    coop::HeldFishingStep();
     if (!coop::SwitchOn(coop::TestSwitch::kFishingStartLate)) {
         coop::BeginWorldStep();
     }

@@ -35,6 +35,7 @@
 #include "coop/players/body_files.hpp"
 #include "coop/players/comes_in.hpp"
 #include "coop/players/entrance.hpp"
+#include "coop/players/fish_body.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/georama_own.hpp"
@@ -1872,6 +1873,11 @@ void ArrivalPasses(void (*place)(CScene *), CScene *scene) {
     Say("players: a door's arrival placed %d members", placed);
 }
 } // namespace
+
+void CoopSeamFishingRead(const int *loop, const int *mode, const int *moves, int *fish_read, const int *bait, const int *baits, FISH_DATA *fish,
+                         std::span<unsigned char> (*into)()) {
+    g_fishing_words = {loop, mode, moves, bait, baits, fish_read, fish, into};
+}
 
 void CoopSeamEachBody(void (*place)(CScene *), CScene *scene) {
     if (!ArrivalEachBody()) {

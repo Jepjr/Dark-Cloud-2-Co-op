@@ -139,6 +139,15 @@ void RunFishing(PlayerNo player, const PlayerFishing &fishing) {
 }
 } // namespace
 
+void StartFishing(PlayerNo player, int rod, int bait) {
+    PlayerFishing fishing;
+    fishing.pieces = PlayerFishing::kTownStart;
+    fishing.fishing = true;
+    fishing.rod = rod;
+    fishing.bait = bait;
+    RunFishing(player, fishing);
+}
+
 void RunWorldAsks(bool step) {
     for (PlayerNo player : AllPlayers()) { // the windows' words kept, before any pass reads a window (text_windows.cpp)
         HearShown(player, KeptOf(player).shown);

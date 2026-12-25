@@ -426,6 +426,23 @@ std::vector<mgCTexture *> coop::state::OrderAsGiver(const std::vector<mgCTexture
     return out;
 }
 
+void coop::state::SlotsAsGiver(const std::vector<GiverTexture> &giver, LoadRecord &record) {
+    const mgCTextureManager &pool = mgTexManager;
+    record.pool = static_cast<std::uint16_t>(pool.texture_max);
+    record.textures.clear();
+    const auto first = reinterpret_cast<std::uintptr_t>(pool.texture_buf);
+    for (const GiverTexture &one : giver) {
+        char name[sizeof(mgCTexture::name)] = {};
+        int  width = 0, height = 0, bpp = 0, block = 0;
+        if (one.at < first || (one.at - first) % sizeof(mgCTexture) != 0 || (one.at - first) / sizeof(mgCTexture) >= static_cast<std::size_t>(pool.texture_max) ||
+            std::sscanf(one.key.c_str(), "texture %31s %dx%dx%d block %d", name, &width, &height, &bpp, &block) != 5) {
+            continue;
+        }
+        record.textures.push_back({static_cast<std::uint16_t>((one.at - first) / sizeof(mgCTexture)), static_cast<std::int16_t>(block), static_cast<std::uint16_t>(width),
+                                   static_cast<std::uint16_t>(height), static_cast<std::uint8_t>(bpp), name});
+    }
+}
+
 std::string coop::state::TexturesUnlike(int block, const std::vector<GiverTexture> &giver) {
     const std::string of = " block " + std::to_string(block);
     std::string       first;

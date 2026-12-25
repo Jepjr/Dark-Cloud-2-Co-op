@@ -16,11 +16,18 @@ struct GiverBody {
     s32  bank = -1;
     s32  in = 0;
 };
-constexpr std::size_t kWornBytes = sizeof(GiverBody) * kMaxPlayers;
 
 enum class Way { kAreaStart, kHeroChange }; // the game's two loads of a whole body: SetupMainUnit, the quick change's
 
 static_assert(std::is_trivially_copyable_v<CGameDataUsed>, "what is worn goes as bytes");
+
+} // namespace
+
+#include "coop/players/fishing_as_giver.ipp"
+
+namespace {
+
+constexpr std::size_t kWornBytes = sizeof(GiverBody) * kMaxPlayers + sizeof(GiverFishing); // (the bodies, then the one fishing of the place)
 
 GiverBody GiverOf(const std::vector<unsigned char> &bytes, PlayerNo player) {
     GiverBody body;
@@ -336,6 +343,9 @@ void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
     if (InPass() || g_place.scene == nullptr || !WorldInField()) {
         return; // (a scene of this copy's own: the next call)
     }
+    if (bodies.fishing) {
+        OwnFishingEnds();
+    }
     if (MissingBodyComes(bodies)) {
         return; // (the rest in the next frame)
     }
@@ -412,6 +422,9 @@ void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
         Say("players: player %d's body loaded as the giver's: hero %d (here %d), %d loads in %.0f ms: %s; arenas, allocations and records before and after each: %s", player.number(), worn.hero, was, loads, ms,
             unlike.empty() ? "as the giver's" : loaded ? "not the giver's" : "no load", totals.c_str());
     }
+    if (bodies.fishing) { // (after the bodies: it lies in the game's own body's memory, past the body)
+        bodies.fishing = !FishingAsGiver(bodies);
+    }
     if ((any || bodies.brought) && g_place.place == Place::kDungeon) { // (a town's bodies have no banks)
         BanksAsGiver(bodies.worn);
     }
@@ -435,6 +448,10 @@ std::string PlaceUnlike(const BodiesToLoad &bodies) {
         const std::vector<const mgCMemory *> arenas = ArenasOf(MenuStorage{&room.buffer, room.stacks, room.texb});
         own.insert(own.end(), arenas.begin(), arenas.end());
     }
+    const GiverFishing fishing = FishingOf(bodies.worn); // (loaded here before the put, at the giver's numbers)
+    for (std::size_t i = 0; fishing.player != 0 && i < fishing.begun; ++i) {
+        own.push_back(reinterpret_cast<const void *>(static_cast<std::uintptr_t>(fishing.arenas[i].arena)));
+    }
     if (!bodies.events.empty() && g_place.place == Place::kDungeon) { // (an own event's things are loaded as the giver's too: LoadEventsAsGiver)
         const std::vector<const mgCMemory *> events = EventLoadArenas(bodies.events);
         own.insert(own.end(), events.begin(), events.end());
@@ -452,6 +469,8 @@ std::vector<unsigned char> BodiesWorn() {
         const GiverBody body = BodyNow(player);
         std::memcpy(bytes.data() + static_cast<std::size_t>(player.row()) * sizeof body, static_cast<const void *>(&body), sizeof body);
     }
+    const GiverFishing fishing = FishingNow();
+    std::memcpy(bytes.data() + sizeof(GiverBody) * kMaxPlayers, static_cast<const void *>(&fishing), sizeof fishing);
     return bytes;
 }
 
@@ -481,8 +500,14 @@ BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMa
             return bodies;
         }
     }
+    const GiverFishing fishing = FishingOf(bytes);
+    if (!WellFormed(fishing)) {
+        Say("players: the giver's word of its fishing is malformed (player %d, rod %d)", fishing.player, fishing.rod);
+        return bodies;
+    }
     bodies.worn = bytes;
     bodies.arenas = std::move(arenas);
+    bodies.fishing = g_place.place == Place::kTown && (fishing.player != 0 || TownFishes());
     bodies.events = std::move(events);
     bodies.mid_place = mid_place;
     const bool alone = SwitchOn(TestSwitch::kBodiesInPlaceAlone);

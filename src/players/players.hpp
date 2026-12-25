@@ -290,15 +290,22 @@ struct BodiesToLoad {
     std::shared_ptr<const state::GiverArenas> arenas;
     std::vector<EventLoad>                    events; // what the giver's own events have loaded (event_loads.hpp)
     bool                                      due[kMaxPlayers] = {};
+    bool                                      fishing = false; // the giver's fishing is due here, or the end of this copy's own (fishing_as_giver.ipp)
+    std::shared_ptr<void>                     held;            // ... loaded, held till the put: let go with this
     std::array<bool, kMaxPlayers>             mid_place{};     // the giver's BodiesMidPlace
     bool                                      brought = false; // a body that was not here came for it
     bool Any() const {
-        return !events.empty() || std::any_of(std::begin(due), std::end(due), [](bool one) { return one; });
+        return fishing || !events.empty() || std::any_of(std::begin(due), std::end(due), [](bool one) { return one; });
     }
 };
 BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place, std::vector<EventLoad> events,
                            std::shared_ptr<const state::GiverArenas> arenas);
 void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game);
+// Whether the fishing that runs is one another copy can load as it stands (state_carry.hpp SetFishingServed); whether one was loaded here for a
+// state not put yet, which nothing of the game may see run (taker.cpp CoopSeamSubGameAside); and each world step's look whether it is still for one.
+bool FishingServed();
+bool FishingHeld();
+void HeldFishingStep();
 // What of the place here no body's load makes as the giver's, so its state can not go in (GiverArenas::TurnsUnlike). None: empty.
 std::string PlaceUnlike(const BodiesToLoad &bodies);
 // The game body's storage as this copy's first menu of the place found it in MenuArg (none: no menu yet), and back after another copy's
@@ -464,6 +471,8 @@ void SetFrameStartHook(void (*hook)());
 // player's go with it. Twin asks-frame-only: each tick's asks in
 // place of the kept ones, as before (a frame that runs no taker drops them).
 void          KeepAsks(PlayerNo player, const PlayerAsks &asks);
+// The town's fishing started as a menu's close starts it, in the player's pass, which is the caller's (a state's: fishing_as_giver.ipp).
+void          StartFishing(PlayerNo player, int rod, int bait);
 bool          LoadoutKept(PlayerNo player);
 PlayerLoadout TakeLoadout(PlayerNo player); // (the quick loadout's slot: view\menu.cpp CoopSeamPlayerLoadoutKey)
 bool          TakeEyeEnd(PlayerNo player);  // (its close's eye end: view\camera.cpp, in the player's key pass)

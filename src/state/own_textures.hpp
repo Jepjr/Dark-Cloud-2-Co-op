@@ -68,6 +68,10 @@ std::vector<mgCTexture *> OrderAsGiver(const std::vector<mgCTexture *> &order, i
 // The giver's textures of that block that are not in their slots here, the first told; none: empty.
 std::string TexturesUnlike(int block, const std::vector<GiverTexture> &giver);
 
+// The giver's textures by slot, for a load that counts from its numbers (load_record.hpp TextureSlot; own_words.hpp LoadCountedFrom).
+struct LoadRecord;
+void SlotsAsGiver(const std::vector<GiverTexture> &giver, LoadRecord &record);
+
 // After a body's whole load here: what the giver's block has under a name that load entered none of is left of a part taken off
 // since (new shoes are loaded beside the old ones: menuchr.cpp:5305). No part worn draws it. Its slot is taken by a picture without
 // pixels; the game's next load of that name finds it another picture and enters its own there (mg_texture.cpp EnterCatalog).

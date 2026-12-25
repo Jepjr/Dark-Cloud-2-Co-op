@@ -29,6 +29,9 @@ std::uint64_t Named(std::initializer_list<long long> parts) {
 // CONST: the code's own, set once at the copy's start (SetTownBuilt), the same on every copy of a build.
 bool (*g_town_built)() = nullptr;
 
+// CONST: the code's own, set once at the copy's start (SetFishingServed), the same on every copy of a build.
+bool (*g_fishing_served)() = nullptr;
+
 bool TownBuilt() {
     return g_town_built != nullptr && g_town_built();
 }
@@ -37,8 +40,8 @@ const char *g_unserved = nullptr; // LOCAL, lifetime: process. The town's part n
 
 // What the town does that no state is put in, or null: each uses files, or a pool's textures, this copy alone has loaded.
 const char *TownUnserved(const CScene &scene) {
-    if (SubGameRunning() != 0) {
-        return "a sub game (fishing) runs";
+    if (SubGameRunning() != 0 && (g_fishing_served == nullptr || !g_fishing_served())) {
+        return "a sub game runs that no other copy can load as it stands";
     }
     // (each builder's editor is that player's record and the town's mode stays the walk's: s9-georama-own; the game's one editor is the town's mode)
     if (TownBuilt() && (PortTownLoopMode != EDIT_LOOP_WALK || SwitchOn(TestSwitch::kBuilderBarsState))) {
@@ -71,6 +74,10 @@ std::uint64_t TownNow(const CScene &scene) {
 
 void SetTownBuilt(bool (*built)()) {
     g_town_built = built;
+}
+
+void SetFishingServed(bool (*served)()) {
+    g_fishing_served = served;
 }
 
 std::uint64_t PlaceNow() {

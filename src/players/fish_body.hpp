@@ -27,6 +27,7 @@ private:
     bool in_ = false;
 };
 
+bool FishesByLead(); // someone does now
 void ResetFishBody(PlayerNo player); // (the registry's line: start.cpp)
 
 // What a row reads, from the frames as they are drawn (test_fishing_body.py), in the game's units.
