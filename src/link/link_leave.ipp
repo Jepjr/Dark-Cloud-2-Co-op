@@ -183,6 +183,9 @@ void LeaveFrame(Link &l) {
         }
         if (session::AbsentHere(l.stands, sync::Had().apart, player)) { // (a menu of their event: one nobody took is answered by who is here, players OutsidePlayer)
             LetEventMenuGo(player);
+            if (!l.stands.Has(player)) { // (a copy cut off: nobody is stepped out there, so no EndsItNoMore ends their talk)
+                HandEventOn(player);
+            }
         }
     }
     const std::optional<PlayerNo> goer = LeaveAsked();

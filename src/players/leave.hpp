@@ -63,6 +63,12 @@ bool InItsEvent(PlayerNo player);
 // nothing, and the event is over here by the game's own end (JumpStays), as for who stays when another goes. On its own copy it goes on. A
 // scene of the story keeps its menu, its player and its body. Between two steps, on every copy of the group alike.
 void LetEventMenuGo(PlayerNo player);
+// That player's buttons come no more, and their body stands here in a talk, a chest's words or a book, or in a scene of the story: it is who is
+// here's from the next step (pads.hpp OutsidePlayer: who leads those of the group who are here), its words on the screen too, so it ends by
+// their press, as for the group that stays (DC1 DCO-706: a copy keeps its own player's talk alone). A scene of the story keeps its cast: it is
+// nobody's, run as before by the holder's values and answered by who is here; one whose player is not the holder stays as it is. A door goes by
+// itself and stays its player's. An open menu is LetEventMenuGo's. Between two steps, on every copy of the group alike.
+void HandEventOn(PlayerNo player);
 // Whether a dungeon's floor list is open here as an event's menu, a floor's or a town's (event_func.cpp _GOTO_DNG_MAP): the one answer to it. A
 // floor is being chosen and nothing else goes on: no key's menu, no scene, and not the world map's list, which is its player's own menu.
 bool AtFloorList();

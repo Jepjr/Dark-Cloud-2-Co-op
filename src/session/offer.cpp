@@ -490,8 +490,8 @@ void Offers::Answer(const transport::Received &received) {
         arrival_[asker.row()] = ask->arrival;
         if (made) {
             SendHeadLocked(asker);
-        } else {
-            waiting_[asker.row()] = true;
+        } else if (!std::exchange(waiting_[asker.row()], true)) { // (once an ask: it is sent again till it is answered)
+            coop::LogLine("session: offers: player %d's copy asks to come in (arrival %u): noted\n", asker.number(), static_cast<unsigned>(ask->arrival));
         }
         ++counts_.asks;
         return;

@@ -455,6 +455,7 @@ std::vector<TextWindowNow> TextWindowsNow();
 int                        TextLanguage();
 // The record registry's lines (a place's start): the windows' words, their objects' serials and this copy's side to {}. The copy's start: their checksum part.
 void ResetTextWindows();
+void WindowsHandedOn(PlayerNo from); // (their event is another's now, HandEventOn: the windows said to them are nobody's, so who answers says them)
 void ForgetTextWords(); // (another copy's state is in: what this copy said of its windows was said to the world it left)
 void TextWindowsStart();
 void SetLockstepInputs(bool on); // (pads.cpp; the link's open and close. The link takes the asks: link.cpp TakeOwnAsks)

@@ -280,10 +280,12 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
             continue;
         }
         if (!head && (back || all_bounded) && l.offers->AnchorFrom() && !young) {
+            NotServed(l, arriver, "no state goes in and the anchor is too old", elsewhere, barred);
             continue;
         }
         const bool mode_open = session::AnchorServes(apart, place, elsewhere, barred);
         if (!head && ((meets && !mode_open) || (back && !l.offers->AnchorFrom()))) {
+            NotServed(l, arriver, meets && !mode_open ? "it meets and no state goes in" : "no state goes in and no anchor is kept", elsewhere, barred);
             continue; // (one that meets is never brought here by a load, but mode_open: it waits for a state that may go in)
         }
         // Still in the group, its player goes out first, on the same tick (the one order: out, then in), as a catch-up's out (B6).
@@ -294,6 +296,7 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
             }
         }
         head = head ? head : l.offers->Make(arriver, pads_from, lockstep.members().Now().in, FarLink(l, arriver));
+        l.passed_over[arriver.row()] = nullptr; // (its next ask says its reasons anew)
         l.comings.Offered(arriver, arrival, l.offers->ArrivalOf(arriver));
         // Its pick, or the hero its gone row kept for it (a drop keeps it, s7-leave-release's leave step; DC1 DCO-516), else a free one.
         const std::optional<Character> character = roster::FreeCharacter(arriver, l.start.heroes[arriver.row()].value_or(Character::Hero(GameHeroNow())));

@@ -92,6 +92,16 @@ bool PassedOver(Link &l, PlayerNo arriver, std::uint64_t place) {
     return true;
 }
 
+// An ask no offer can be made for now, though nothing of it is wrong: said with the reason, each time that changes (as PassedOver's).
+void NotServed(Link &l, PlayerNo arriver, const char *why, bool elsewhere, const session::Barred &barred) {
+    if (std::exchange(l.passed_over[arriver.row()], why) != why) {
+        const std::optional<session::Tick> anchor = l.offers->AnchorFrom();
+        coop::LogTold(g_told, "row: link ask not served player=" + std::to_string(arriver.number()) + " why=" + why + " stands=" + (elsewhere ? "elsewhere" : "here") +
+                                  " barred=" + (barred.any() ? "1" : "0") + " anchor=" + (anchor ? std::to_string(*anchor) : "none") +
+                                  " next=" + std::to_string(l.lockstep->Next()));
+    }
+}
+
 // Whether this copy's way back is a rejoin alone (session Lockstep::RejoinsOnly).
 // there: who stands where this copy does. With company it goes back to the group that named it gone in one place alone: elsewhere that group's offer is a
 // load, away from whom it plays with, which its player asked for by nothing (twin company-anywhere). They stand in one place later: it asks then.

@@ -872,6 +872,31 @@ void coop::LetEventMenuGo(PlayerNo player) {
     LogLine("players: player %d is cut off: their event's menu closes here and the event ends\n", player.number());
 }
 
+void coop::HandEventOn(PlayerNo player) {
+    const bool script = Slot(Taken::kEvent) == player && !Shoots(player);
+    const bool town = Slot(Taken::kTownEvent) == player && (EditEvent.type == EDIT_EVENT_TYPE_TREASURE_BOX || EditEvent.type == EDIT_EVENT_TYPE_BOOK);
+    const bool menu = (PortLoopNo == LOOP_DUNGEON && DngStatus.mode == DNG_STATUS_EVENT_MENU) || (PortLoopNo == LOOP_EDIT && PortTownLoopMode == EDIT_LOOP_WALK_MENU);
+    const bool story = g_event_takers.story;
+    if ((!script && !town) || Plain() || g_event_takers.let_go || (menu && !story) || LeaveUnderWay() || SwitchOn(TestSwitch::kCutTalkKept)) {
+        return;
+    }
+    const std::optional<PlayerNo> here = OutsidePlayer();
+    if (!here || *here == player || !InPlace(*here) || (story && !swap::Holds(player))) {
+        return;
+    }
+    if (script) {
+        Slot(Taken::kEvent) = story ? std::nullopt : here;
+    }
+    if (town) {
+        Slot(Taken::kTownEvent) = here;
+    }
+    if (g_event_takers.asker == player) { // (else its jump would be the absent player's: CoopSeamEventLoop)
+        g_event_takers.asker.reset();
+    }
+    WindowsHandedOn(player);
+    LogLine("players: player %d is cut off: their %s here is player %d's to answer\n", player.number(), story ? "scene" : "talk", here->number());
+}
+
 void coop::OpenDngEventMenu(void (*own)()) {
     InPassOf(EventMenuTaker(), own);
 }

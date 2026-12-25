@@ -279,6 +279,12 @@ void ResetTextWindows() {
     g_own = OwnSide{};
 }
 
+void WindowsHandedOn(PlayerNo from) {
+    for (SaidWindow &w : g_text.said) {
+        w.player = w.player == from.number() ? 0 : w.player;
+    }
+}
+
 void ForgetTextWords() {
     g_own = OwnSide{};
     for (PlayerNo player : AllPlayers()) {
