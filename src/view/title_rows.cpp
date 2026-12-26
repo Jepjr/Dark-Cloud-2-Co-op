@@ -267,7 +267,8 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
         return 1;
     }
     JoinFirstPane(t);
-    if (!t.window && lobby::Join().stage == lobby::JoinStage::kOver) { // the host's lobby ended for this copy: why, over the rows
+    if (const lobby::JoinStage stage = lobby::Join().stage; !t.window && (stage == lobby::JoinStage::kOver || (stage == lobby::JoinStage::kGivenUp && !SwitchOn(TestSwitch::kGivenUpUnsaid)))) {
+        // (the host's lobby ended for this copy, or its join did before it was in: why, over the rows)
         t.window = true;
         ui::Sound(ui::Se::Window);
     }

@@ -54,6 +54,10 @@ void FollowApplied(Link &l, const session::Due &due) {
                 if (ReleaseOut(*out, due.frame, ended) && live) {
                     SayGone(*out, ended);
                 }
+                if (Link::Coming &step = l.newcomer[out->player.row()]; session::SaidQuit(out->why) && step == Link::Coming::kOffered) {
+                    step = Link::Coming::kNone; // (it quit before it stood anywhere: its offer goes with it, or an anchor is made for it at each area start)
+                    l.offers->Done(out->player);
+                }
                 const bool parted = out->why == session::OutWhy::kParted; // (a body refused at its In too: it comes by its next one)
                 l.took[out->player.row()] = l.took[out->player.row()] && !parted && roster::In(out->player); // (a return's In takes it again)
                 l.went[out->player.row()] = l.went[out->player.row()] && !session::SaidQuit(out->why); // (named left once: LeftElsewhere)
@@ -500,6 +504,13 @@ void StartFrames() {
     state::StepTimeStart();   // the step's time is the frames' from here (step_time.hpp)
 }
 
+// A join that ends before this copy is in: the link closed, the join's word kept for the title's join window. The title is the caller's.
+void JoinEnds(const char *why, const char *words) {
+    Close(why);
+    LobbyTalkEnd(); // (else its room stood begun: the title's lobby page would begin a New Game at once, unlinked: the review)
+    lobby::JoinGivenUp(words);
+}
+
 // An arrival given up before its anchor was taken (s7-join-edges; DC1 coop-joingiveup and its first wait): said, the link
 // closed, the join's word kept for the title's join window (lobby JoinGivenUp), and the copy's next mode its title (DC1: a
 // session's end returns the copy to its title, its session reset to a booted copy's, coop-quittitle: it may join again).
@@ -509,11 +520,38 @@ bool GiveUpJoin(Link &l, int *loop_no, INIT_LOOP_ARG *arg) {
     g_gave_up = GiveUp{left ? "left" : "silent", ms};
     coop::LogLine("link: arriving: the join given up %lld ms after the open: %s\n", ms,
                   left ? "its leader's copy left (its word)" : "nothing heard from its leader's copy for a minute while asking (DC1's first wait)");
-    Close(left ? "the join given up: its leader left" : "the join given up: its leader silent");
-    LobbyTalkEnd(); // (else its room stood begun: the title's lobby page would begin a New Game at once, unlinked: the review)
-    lobby::JoinGivenUp(left ? "The host left before you joined." : "The host stopped answering.");
+    JoinEnds(left ? "the join given up: its leader left" : "the join given up: its leader silent",
+             left ? "The host left before you joined." : "The host stopped answering.");
     SessionForget(loop_no, arg); // (a copy that had come back to its session has its records still)
     return false;
+}
+
+// The leader's save did not load here (DC1 DCO-4165, JoinLoadUnread): this copy never came in, so the group is told that its player leaves, as
+// one who quits, and its seat and its hero are free at once; heard by nobody, its silence says it, as before. Then the join ends as one given
+// up; the title is the caller's. The twin unread-plays-on: the link closed and nothing more, so its mode went on with no session.
+void SaveUnread(Link &l, const char *why) {
+    if (SwitchOn(TestSwitch::kUnreadPlaysOn)) {
+        Close(why);
+        return;
+    }
+    if (l.ctl && l.arrival && l.arrival->head()) {
+        const session::OfferHead &head = *l.arrival->head();
+        const wire::PlayerSet     group = head.group.in.With(head.in_now).Without(l.start.own);
+        unsigned char             buffer[32];
+        wire::Writer              w(buffer);
+        session::WriteLeaveWord(w, session::LeaveWord{l.start.own, std::max<session::Tick>(head.from, 0), session::LeaveWhy::kLeft});
+        l.ctl->Say(group, wire::Kind::kLeave, w);
+        const long long until = transport::Endpoint::NowMs() + kFlushMs;
+        while (!l.ctl->AnsweredByHeard(group) && transport::Endpoint::NowMs() < until) {
+            while (l.ctl->Receive()) { // (what else comes is for a copy that arrives: nobody's now)
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        coop::LogLine("link: arriving: its players leave, said to the group %02x: %s\n", static_cast<unsigned>(group.bits()),
+                      l.ctl->Answered(group) ? "heard" : "not answered");
+    }
+    g_gave_up = GiveUp{"unread", transport::Endpoint::NowMs() - l.arrival_began_ms};
+    JoinEnds(why, "Your game could not load the host's save.");
 }
 
 // A verdict of the lockstep's or the desync files' (its writer thread's too), once, in one file: the row's log while a row
@@ -697,7 +735,10 @@ bool TakeOffer(int *loop_no, INIT_LOOP_ARG *arg) {
     const std::optional<lead::Globals> globals = anchor && state::TakeAnchorMode(*anchor, loop_no, arg, &why) ? TakeRows(l, anchor->coop) : std::nullopt;
     if (!globals) {
         coop::LogLine("link: arriving: offer %u not taken: %s\n", head.number, anchor ? why.c_str() : "its bytes are not an anchor");
-        Close("the leader's anchor did not load");
+        SaveUnread(l, "the leader's anchor did not load");
+        if (!SwitchOn(TestSwitch::kUnreadPlaysOn)) {
+            SessionForget(loop_no, arg); // (its next mode the title, whatever the anchor's document set)
+        }
         return false;
     }
     TakeGlobals(*globals);
@@ -741,7 +782,10 @@ void AreaStart(int loop_no) {
         l.taken->pad = head.town ? state::PadText() : l.taken->pad; // (its own pad: nothing is replayed)
         state::TakeAnchorArea(*l.taken);
         if (!head.town && !TakeSwapValues(l.taken->coop)) { // (a town's save starts a place of its own: nobody's values go with it)
-            Close("the leader's anchor did not load: its players' values are not this copy's");
+            SaveUnread(l, "the leader's anchor did not load: its players' values are not this copy's");
+            if (!SwitchOn(TestSwitch::kUnreadPlaysOn)) {
+                EndSession("the leader's anchor did not load"); // (the place is loaded: its mode ends for the title)
+            }
             return; // (else it would play on with the group and part from it at once)
         }
         l.taken.reset(); // (its frames started as it took the anchor's document: TakeOffer)

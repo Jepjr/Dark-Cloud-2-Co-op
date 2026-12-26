@@ -116,12 +116,13 @@ bool Arriving();
 // An arriver's copy: waits for its leader's offer whole (behind the game's own loading card: a mode change's, or the boot's),
 // then takes its anchor's mode (state TakeAnchorMode: the game's own loader; *loop_no and the argument the anchor's) and the
 // Roster's rows. The one way an arriving copy takes its place: CoopSeamModeNext (the lobby's joiner, its New Game) and a row's
-// start (a join at boot) call it. False when this copy is not arriving, or the anchor did not load (said; the link closed).
+// start (a join at boot) call it. False when this copy is not arriving, or its join ended here:
+// The anchor did not load (DC1 DCO-4165): the group told that its player leaves, and the rest as given up, below.
 // Given up (s7-join-edges; DC1 coop-joingiveup): its leader's copy said it leaves, or nothing came from the copies it asks for a
 // minute while it asked (DC1's first wait): said, the link closed, the join's word for the title's join window (lobby
 // JoinGivenUp), and *loop_no the title (state TitleMode); false.
 bool TakeOffer(int *loop_no, INIT_LOOP_ARG *arg);
-// The last arrival given up on this copy (TakeOffer): "left" (its leader's word) or "silent", and its milliseconds from the
+// The last arrival given up on this copy (TakeOffer): "left" (its leader's word), "silent" or "unread" (the anchor), and its milliseconds from the
 // open; nothing when none was.
 struct GiveUp {
     const char *why = "";
