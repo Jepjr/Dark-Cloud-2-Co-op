@@ -127,6 +127,9 @@ void KeptFrame(const coop::link::Now &now) {
 // A player's world map closed on a map of the town's (DC2_ROW_WORLD_MAP): once each time the group's frame comes, which a replay does again.
 void WorldMapFrame(const coop::link::Now &now) {
     const bool came = std::exchange(g_link_row.world_map_next, static_cast<long long>(now.next)) != static_cast<long long>(now.next);
+    if (const char *taken = std::getenv("DC2_ROW_TAKEN"); came && taken != nullptr && std::atoll(taken) == static_cast<long long>(now.next)) {
+        coop::link::TakenForTest(); // (in play the link took each of them in: else no body of theirs joins a town whose mode starts anew)
+    }
     const char        *maps = std::getenv("DC2_ROW_WORLD_MAP");
     std::istringstream setups(maps != nullptr ? maps : "");
     for (std::string setup; came && setups >> setup;) {

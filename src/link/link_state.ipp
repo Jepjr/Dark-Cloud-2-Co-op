@@ -566,19 +566,26 @@ bool StateReturn(Link &l) {
     }
     const auto  began = std::chrono::steady_clock::now();
     std::string why = "the twin state-refused";
+    const bool  never_in_house = SwitchOn(TestSwitch::kHouseStateRefused) && DoorBehind() != 0; // (a case: what no load mends)
+    if (never_in_house) {
+        why = "1 own things not here, the first the switch house-state-refused";
+    }
     state::PrizeTableAs(prizes);
     LastWords(l); // (before the put: after it the record is the group's, and its changes are none of this copy's)
     EndOwnMenuHere(); // (as a return's mode change ends it: its storage is the place's)
     KeepOwnView();
     const std::optional<MenuStorage> storage = GameMenuStorage();
     BodyTreesSay("before the put", false);
-    const bool put = !SwitchOn(TestSwitch::kStateRefused) && !(SwitchOn(TestSwitch::kStateRefusedOnce) && l.refusals == 0) && state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why);
+    const bool put = !never_in_house && !SwitchOn(TestSwitch::kStateRefused) && !(SwitchOn(TestSwitch::kStateRefusedOnce) && l.refusals == 0) && state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why);
     KeepGameMenuStorage(storage);
     OwnViewBack();
     if (!put) {
         // (snapshot_bytes.cpp: what the giver has, this copy has not, of a load: held; all made in play, "things made in play not here":
-        // a later set may have none of them, so asked on, at the leader's pace, StateMayFit)
-        StateRefused(l, why, lasting && why.find(" own things not here") != std::string::npos);
+        // a later set may have none of them, so asked on, at the leader's pace, StateMayFit). What a load made here (the town's pictures, its
+        // records) is set out by this copy's own history, as its counts are: loaded again, once, by the giver's record, which names each
+        // place (s10-shop-meets; before, it held and nothing was asked for). Twin own-things-stay.
+        const bool own_things = lasting && why.find(" own things not here") != std::string::npos;
+        StateRefused(l, why, own_things, SwitchOn(TestSwitch::kOwnThingsStay) ? nullptr : &*record);
         return false;
     }
     l.events_ahead.clear(); // (the world's now)

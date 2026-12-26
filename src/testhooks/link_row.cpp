@@ -47,6 +47,8 @@
 //                           and stand for its first input, as a copy on another PC that starts later (s7-cross-rerun's the dev PC half)
 //   DC2_ROW_HEROES="<number> ..." each player's character, player 1's first, as the lobby's picks give them (0 Max, 1 Monica): without it
 //                           player 1 plays the moment's own (s9-floors-land)
+//   DC2_ROW_TAKEN=<f>       at the group's frame f everyone in the place is as one the link took in, as in play: for a row that starts all in and
+//                           whose copy loads its town by a change of mode (s10-shop-meets)
 //   DC2_ROW_WORLD_MAP="<f>:<p>:<map>[:<floor>[:<copy>]] ..." player p's world map closes on that map (with a floor: on that floor of the dungeon
 //                           of that number, from 0) at the group's frame f on every copy it stands on, as the act its menu's close sends (view menu.cpp CoopSeamMenuMove), in a replay of that frame
 //                           again: "row: link world map player=<p> map=<map> frame=<f>" (s9-floors-land); with a copy: on that copy alone and once, no replay again, as a player leaves who is cut off or in another group (s14-cut-look)
