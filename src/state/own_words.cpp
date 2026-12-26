@@ -402,7 +402,11 @@ void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &so
     if (info->load_buff != nullptr) {
         info->load_buff->stSetBuffer(nullptr, 0);
     } else if (mgCMemory *const stack = lies ? info->scene->GetStack(5) : nullptr; stack != nullptr) {
-        stack->stReset();
+        if (coop::SwitchOn(coop::TestSwitch::kFishingLoadsAnywhere)) {
+            stack->stReset();
+        } else {
+            info->scene->AssignStack(5); // (as the fishing's own start did: whoever still has a thing there lets go of it first)
+        }
     }
 }
 

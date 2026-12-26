@@ -1366,6 +1366,10 @@ void CoopSeamMenuMemoryOver(const mgCMemory &memory);
 // so no state names a thing in them (state own_words.cpp).
 struct SubGameInfo;
 void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &sounds, mgCMemory &fish, mgCMemory &moves, mgCMemory &read);
+// StepLoadThread (fishing.cpp), round its one turn of the loader's thread (1 before, 0 after); and StepDataLoading, that thread, at its start and after each turn it
+// gave away: it goes on in the fishing's own step alone, where the scene's player is the one who fishes (players taker.cpp).
+void CoopSeamFishingLoads(int own_step);
+void CoopSeamFishingLoader(int (*turn)());
 struct Mot_List;
 // RegisterActions (model_assets.cpp), after character_motion::Register: co-op is told a motion set's anchor, whose registration
 // stamp (Mot_List::unk_1C, character_motion.cpp Register) is a number of this copy's process, checked by every pose (state\own_words.hpp).

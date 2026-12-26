@@ -715,6 +715,24 @@ int CoopSeamSubGameLoop(int (*loop)(), int *finished) {
     return 1;
 }
 
+// SHARED, lifetime: tick. The fishing's own step gives its loader a turn now.
+static bool g_fishing_loads = false;
+
+void CoopSeamFishingLoads(int own_step) {
+    g_fishing_loads = own_step != 0;
+    if (g_fishing_loads && !Plain() && !SwitchOn(TestSwitch::kFishingLoadsAnywhere)) {
+        SwitchGamePadThread(); // (the turn the read of a pad gave it each frame, given here: it is loaded as soon as ever)
+    }
+}
+
+// The loader is a thread of the pads' priority, so every read of a pad gave it a turn too (gamepad.cpp SwitchGamePadThread), outside every player's pass. What it loads
+// "the player" (fishing.cpp: MainChara, on a floor the rod's moves) then went on the body that rests in the scene, whoever fished. The plain game has one player.
+void CoopSeamFishingLoader(int (*turn)()) {
+    while (!Plain() && !g_fishing_loads && !SwitchOn(TestSwitch::kFishingLoadsAnywhere)) {
+        turn();
+    }
+}
+
 // SubGameRunning, GetSubGameNo, sgGetItemOver (subgame.cpp), first: the one sub game is its taker's alone (s9-fishing-own; DC1
 // DCO-02, each player fishes for itself). Where the globals hold another player's values (its step pass, or the view pass of the
 // copy that draws it) none runs: its walk, talk, doors, menu, quick change and town HUD are the game's own as with nobody fishing,

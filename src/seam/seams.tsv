@@ -356,6 +356,8 @@ CoopSeamStateHolds	CSceneMap::Initialize, CSceneMap::OwnEditMap (scene.cpp), CSc
 CoopSeamMesTable	ClsMes::SetBuff, ClsMes::SetBuff_system (nd_meswin.cpp)	told	state	test_snapshot_carry
 CoopSeamMenuMemoryOver	MenuExitCore (menumain.cpp)	told	state	test_limited_floor_go
 CoopSeamFishingOver	sgExitFishing (fishing.cpp)	told	state	test_link_return_after_fishing_town
+CoopSeamFishingLoads	StepLoadThread (fishing.cpp)	told	players	test_fishing_floor_friend_page
+CoopSeamFishingLoader	StepDataLoading (fishing.cpp)	first	players	test_fishing_floor_friend_page
 CoopSeamMotionSet	RegisterActions (model_assets.cpp), after character_motion::Register	told	state	test_same_floor_follow
 CoopSeamTownPartsLoaded	EditDataLoad (editloop.cpp), at its end	told	link	test_items_apart_town
 CoopSeamCardDevice	CreateDevice (Kazarov renderer.cpp)	told	lobby	test_card_lost_boot

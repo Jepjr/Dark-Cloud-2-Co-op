@@ -5,8 +5,11 @@
 //                         and before it each part of the fishing's load that ended in the frame: "row: fish part <name> tick=<t>
 //                         at_us=<clock> us=<since the last part's end, or the clock's wait's> faults=<page faults> kernel_ms=<ms>"
 //   DC2_ROW_FISH_PACED=1  from the row's tick 0 a copy with no session runs on the real-time clock, as DC2_ROW_PACED does a linked one
+// With DC2_ROW_FISH_SAY also "loads: <part>: in the pass of player <n>" as each part ends, 0 outside every pass (test_fishing_floor.py).
 // The lines are written at the frame's end, after its time is taken: none of their writing is in the frame they tell of.
 #include "coop/seam/coop_seam.hpp"
+#include "coop/core/log_line.hpp"
+#include "coop/players/players.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/testhooks/players_row.hpp"
 #include "coop/testhooks/sleep_probe.hpp"
@@ -15,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -79,6 +83,10 @@ void Configure() {
 
 // sgLoopFishing and its loader (fishing.cpp): that part of the fishing's start has ended.
 void CoopSeamFishingPart(const char *name) {
+    if (std::getenv("DC2_ROW_FISH_SAY") != nullptr) {
+        const std::optional<coop::PlayerNo> as = coop::InPass() ? coop::PassingPlayer() : std::nullopt;
+        coop::LogLine("loads: %s: in the pass of player %d", name, as ? as->number() : 0);
+    }
     if (!g_fish_load.on || !g_fish_load.started) {
         return;
     }
