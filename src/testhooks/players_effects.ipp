@@ -3,8 +3,9 @@
 // DC2_ROW_TURN=<tick>:<player>:<degrees>;...   the player faces that many degrees from where player 1 faced at the first of these.
 // DC2_ROW_EFFECTS=1: every tick on a floor
 //   "row: hand <n> tick=<t> at=<x>,<z> yaw=<degrees>"                      each player: its "item" frame, as the thrown item's script reads it
-//   "row: effect <kind> tick=<t> maker=<n, 0 nobody's> hit=<n> at=<x>,<z> target=<scene number, -1 none>"   kind: item (a Final Bomb in a hand or in
-//        the air), bomb (its blast), magic (Monica's bolt); hit: whose hit it holds, 0 nobody's, -1 it holds none
+//   "row: effect <kind> tick=<t> maker=<n, 0 nobody's> hit=<n> at=<x>,<z> target=<scene number, -1 none> no=<number>"   kind: item (a Final Bomb in a
+//        hand or in the air), bomb (its blast), magic (Monica's bolt), glow (her charge); hit: whose hit it holds, 0 nobody's, -1 it holds none; no: its
+//        number among those made in a hero's name, by which a script calls it (-1: it has none)
 //   "row: bomb hits tick=<t> of=<n>,<n>,..."                                whose each blast's hit on the floor is ("-": there is none)
 //   "row: magic left <n> tick=<t> now=<l> of=<l>"                          once: the durability of each player's second weapon (Monica's armband)
 struct EffectsRowSay {
@@ -18,6 +19,7 @@ EffectsRowSay g_effects_row;
 constexpr int kFinalBomb = 391; // the item (thrown_item.luau)
 constexpr char kBlast[] = "\x82\x65\x83\x7B\x83\x80\x82\x67";   // CONST. its blast's effect, final_bomb_hit
 constexpr char kBlastHit[] = "\x82\x65\x83\x7B\x83\x80";        // CONST. ... and the name of that one's hit
+constexpr char kGlow[] = "\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x97\xAD\x82\xDF"; // CONST. Monica's charge, monica_magic_charge
 constexpr const char *kMagic[] = {"\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x89\xCE", "\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x95X",
                                   "\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x97\x8B", "\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x95\x97"}; // CONST. Monica's four bolts
 
@@ -41,6 +43,9 @@ const char *KindOf(const _EFF_SCRIPT &effect) {
     }
     if (OfBase(effect, kBlast)) {
         return "bomb";
+    }
+    if (effect.colprim == nullptr && OfBase(effect, kGlow)) {
+        return "glow";
     }
     const bool magic = effect.colprim != nullptr && std::ranges::any_of(kMagic, [&](const char *name) { return OfBase(effect, name); });
     return magic ? "magic" : nullptr; // (a bolt's hit effect may lie in its block: it holds no hit)
@@ -118,8 +123,8 @@ void EffectsFrame(long long at, long long tick) {
             std::copy_n(effect->colprim->pos[0], 4, where);
         }
         const int hit = effect->colprim != nullptr && effect->colprim->active ? HitOf(*effect->colprim) : -1;
-        std::snprintf(line, sizeof line, "row: effect %s tick=%lld maker=%d hit=%d at=%.1f,%.1f target=%d", kind, tick, MakerNow(*effect), hit, where[0], where[2],
-                      static_cast<int>(effect->target_id));
+        std::snprintf(line, sizeof line, "row: effect %s tick=%lld maker=%d hit=%d at=%.1f,%.1f target=%d no=%d", kind, tick, MakerNow(*effect), hit, where[0], where[2],
+                      static_cast<int>(effect->target_id), static_cast<int>(effect->slot));
         Say(line);
     }
     std::string of;

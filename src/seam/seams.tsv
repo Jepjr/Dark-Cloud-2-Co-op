@@ -486,4 +486,6 @@ CoopSeamDamageTaken	CActionChara::CheckDamage (actionchara.cpp)	told	players	tes
 CoopSeamFloorEffectsStep	DngStep (dng_main.cpp), before the floor's effects are paused and step	told	players	test_hero_effects_bomb_floor
 CoopSeamFloorEffectsStepped	DngStep (dng_main.cpp), after the floor's effects step	told	players	test_hero_effects_bomb_floor
 CoopSeamEffectEnds	CEffectScriptMan::UnlinkEffectScript (effscript.cpp), before the effect's hit is deleted	told	players	test_hero_effects_bomb_floor
+CoopSeamEffectsPast	CEffectScriptMan::ClearEffectFromChrid (effscript.cpp), for each effect of its walk	first	players	test_hero_effects_form_change_floor
+CoopSeamEffectAnothers	CEffectScriptMan::DeleteEffSpt(group, slot) (effscript.cpp)	first	players	test_hero_effects_old_glow_floor
 CoopSeamFormScript	CActionChara::RunScript (actionchara.cpp), around its run of the script	told	players	test_form_block_floor

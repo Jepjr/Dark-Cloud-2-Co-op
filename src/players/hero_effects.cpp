@@ -11,7 +11,9 @@
 //   a new floor: the game's own clearing of effects and hits.
 // An effect's hit bears the player's alias between passes, so the game's delete of it as its effect ends (owner 0's) missed it wherever that was
 // not in the pass: a Final Bomb's hit stayed for good. CoopSeamEffectEnds gives it back its 0 first.
-// With no member in the place (the plain game) nothing here runs. The twin: effects-unowned (switches.inc).
+// The game ends a hero's effects by that name, all of them (a form taken or left, menuchr.cpp DeleteMonsterEffect) or one by its number (a script's glow,
+// kept in the script after the glow is over; the item in a hand): in a player's pass another player's are left out (Anothers).
+// With no member in the place (the plain game) nothing here runs. The twins: effects-unowned, form-clears-all (switches.inc).
 #include "coop/players/hero_effects.hpp"
 
 #include <algorithm>
@@ -60,6 +62,13 @@ void MarkNew(int number) {
 
 bool Steps(const _EFF_SCRIPT &effect) {
     return effect.state != EFF_SPT_STATE_STOP && effect.state != EFF_SPT_STATE_HIDE_STOP;
+}
+
+// Whether another player made it than the one whose pass this is.
+bool Anothers(const _EFF_SCRIPT *effect) {
+    const std::optional<PlayerNo> player = effect != nullptr && OnFloor() ? PassingPlayer() : std::nullopt;
+    const std::optional<PlayerNo> maker = player ? MakerOf(*effect) : std::nullopt;
+    return maker && maker != player && !SwitchOn(TestSwitch::kFormClearsAll);
 }
 
 // The game's own step of the list, in the player's pass, with all but the player's standing still. While the floor's monsters are paused so are
@@ -152,6 +161,20 @@ void CoopSeamFloorEffectsStepped() {
             mark = kOwnerMark | (mark & kNumberMask);
         }
     });
+}
+
+// CEffectScriptMan::ClearEffectFromChrid, for each effect of its walk (recipe 2420): 1: another player's, and the walk is past it.
+int CoopSeamEffectsPast(_EFF_SCRIPT *&effect) {
+    if (!Anothers(effect)) {
+        return 0;
+    }
+    effect = effect->next;
+    return 1;
+}
+
+// CEffectScriptMan::DeleteEffSpt by a number (recipe 2420): 1: another player's has that number now, and it stays.
+int CoopSeamEffectAnothers(const _EFF_SCRIPT *effect) {
+    return Anothers(effect) ? 1 : 0;
 }
 
 // CEffectScriptMan::UnlinkEffectScript, before it ends the effect's hit by its owner, 0: the hit of a player's effect is that again.

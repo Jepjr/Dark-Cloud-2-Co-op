@@ -899,6 +899,10 @@ void CoopSeamFloorEffectsStep();
 void CoopSeamFloorEffectsStepped();
 // CEffectScriptMan::UnlinkEffectScript, before it deletes the effect's hit by the effect's owner: the hit of a player's effect is under it again.
 void CoopSeamEffectEnds(_EFF_SCRIPT *effect);
+// CEffectScriptMan's clear of a character's effects (1: this one is another player's, and the walk is past it) and its delete by number (1: another
+// player's has it now): in a player's pass only that player's end.
+int CoopSeamEffectsPast(_EFF_SCRIPT *&effect);
+int CoopSeamEffectAnothers(const _EFF_SCRIPT *effect);
 // LoopDungeonMain, before its exit flag: the defeat of everyone down goes to the dungeon's town (DngMenuMove), half of each purse.
 void CoopSeamDefeatExit(void (*once)(), int exit_flag);
 // MainKeyCore, before the game's own Spheda step: the same step for each member in its pass; non-zero: a shot began that is the floor's.

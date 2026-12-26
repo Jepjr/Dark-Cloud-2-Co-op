@@ -1,0 +1,9 @@
+# port/src/script/effscript.cpp from Chronicle's port/src/script/effscript.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/script/effscript.cpp
+base port/src/script/effscript.cpp
+from 352584c4d2ae788de7492f6e2d3a8e2d9c1ed20b
+to 4c813665b1880c2dd14ca02214b4d38a11509113
+@@ -454,0 +455,1
++            if (CoopSeamEffectsPast(script)) continue;
+@@ -486,0 +488,1
++    if (CoopSeamEffectAnothers(this->slot[group][slot])) return 0;
