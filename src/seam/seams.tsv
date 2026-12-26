@@ -60,6 +60,8 @@ CoopSeamLoadFloor	LoadDungeonMapFile (dng_event.cpp)	told	link	test_come_along_f
 CoopSeamLoadTown	EditMapJump, EditGotoInterior, EditExitInterior (editloop.cpp)	told	link	test_town_record
 CoopSeamVillagerTime	CScene::GetNowVillagerTime (scenevillager.cpp)	told	link	test_time_of_day_menu_town
 CoopSeamSubVillagers	CScene::LoadSubVillager (scenevillager.cpp)	told	link	test_time_of_day_menu_town
+CoopSeamTownPart	EditMapJump (editloop.cpp)	first	link	test_town_part_from_town
+CoopSeamPartLoads	EditLoop, SubMapLoadStep (editloop.cpp); CScene::LoadMapBGStep (sceneload.cpp)	told	link	test_town_part_from_town
 CoopSeamPlaceLoaded	EditInit (editloop.cpp)	told	link	test_town_record
 CoopSeamLoadStart	MainLoop, before LoopExit; EditGotoInterior, EditExitInterior, EditMapJump (editloop.cpp); LoadDungeonMapFile, LoadMonsterFile (dng_event.cpp)	told	link	test_load_slow_house_town_usa
 CoopSeamLoadWork	MainLoop, before LoopExit; EditGotoInterior, EditExitInterior, EditMapJump (editloop.cpp); LoadDungeonMapFile, LoadMonsterFile (dng_event.cpp)	told	testhooks	test_load_slow_house_town_usa

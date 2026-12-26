@@ -177,7 +177,8 @@
 // game's own call (a script's set_save_flag), on every copy: "row: story flag=<f> value=<v> was=<w> tick=<t>"; and says each tick "row: story
 // tick=<t> map=<m> event=<n> <flag>=<v> ... fade=<the screen's cover> music=<its share> hidden=<characters not shown>". DC2_ROW_DOOR=
 // "<tick>:<player>:<map number>" stands the player at the place's own door to that map ("row: door target=<name> map=<no> at <x> <y> <z>
-// event=<n> player <n> tick=<t>"; "row: door nowhere ...", after one "row: door seen ..." line for each door there is).
+// event=<n> player <n> tick=<t>"; "row: door nowhere ...", after one "row: door seen ..." line for each door there is). DC2_ROW_DOOR_TAKEN=1:
+// from there the link counts everyone here as taken in, as in a session, so a town loaded again after the door seats them (s10-part-given).
 // The ending rows (test_ending.py; s10-ending): DC2_ROW_ENDING: players_frame.ipp EndingLines.
 // DC2_ROW_CLOCK="<tick>:1:<hour>" sets the world's clock (the save's hour), on every copy: "row: clock set=<hour> tick=<t>" (s10-time-of-day).
 // DC2_ROW_EVENT="<tick>:<player>:<event>" has the player set off that event of the town's script, as a talk or a spot does: the game's
@@ -210,12 +211,12 @@
 // flags as they are and all set (then every opening is asked to its end), and puts the save back: "row: floors asked dungeon=<n> set=<0|1>
 // floors=<n> first_us=<all the first asks> most_us=<the longest one> again_us=<all the second asks> kept=<n>".
 // Every 10th tick of a row with one of them: "row: story tick=<t> map=<name> event=<n> <flag>=<v>...".
-// The read queue row (test_link.py; s7-own-menu-reads): DC2_ROW_PLACE_LOAD="<steps>:<player>:0" stands the player on the town's
+// The read queue row (test_link.py; s7-own-menu-reads): DC2_ROW_PLACE_LOAD="<steps>:<player>:<0|1|2>" (2: on ground that sub map 14 alone has) stands the player on the town's
 // load point of a sub map it has not loaded, where its walk streams that sub map ("row: placed player <n> at load sub=<s>
 // tick=<t> now=<n>"), after the world's step <steps> since the row's start (a count the same on every copy: beside an own menu
 // a copy's ticks run at the menu's pace), every 10th tick "row: sub map tick=<t> now=<n>" (the scene's sub map), and at each
-// change of the town's background map load "row: sub map load step=<s> world=<steps since the row's start> tick=<t>"
-// (CScene::bg_load_step: the next step plus one, 0 when none loads).
+// change of the town's background map load "row: sub map load step=<s> world=<steps since the row's start> tick=<t> file=<1: the scene holds a file of it>"
+// (CScene::bg_load_step: the next step plus one, 0 when none loads), and each tick "row: body <n> tick=<t> at x y z". 1: on the player's own copy alone, 0: on every copy.
 // The fixed camera row (test_link.py; s7-own-camera-fade): each tick a player's own fade runs outside a menu on this copy (a
 // camera's cross-fade, view own_effects.cpp), "row: own fade left <n> tick=<t> world=<mode>/<end> own=<mode> alpha=<a>
 // drawn=<d>" (d: the frames it was drawn over this copy's screen, DrawLeftFade).

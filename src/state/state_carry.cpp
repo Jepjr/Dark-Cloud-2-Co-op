@@ -7,6 +7,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/stands.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/core/town_map.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/own_textures.hpp"
@@ -59,7 +60,15 @@ const char *TownUnserved(const CScene &scene) {
     return nullptr;
 }
 
-// The maps loaded, outdoors and the house or the sub map, and the scene under way (its script's own characters): the same files.
+// The town by its one name, and the house its players are in (-1: outdoors). Which part Palm Brinks has read is no other place (s10-part-given).
+int TownHere() {
+    return TownMap(GetMainMapNo(), GetSubMapNo(), InInterior() != 0);
+}
+int HouseHere() {
+    return InInterior() != 0 ? GetSubMapNo() : -1;
+}
+
+// The maps loaded, outdoors and the house, and the scene under way (its script's own characters): the same files.
 std::uint64_t TownNow(const CScene &scene) {
     const char *const unserved = TownUnserved(scene);
     if (unserved != g_unserved) {
@@ -67,7 +76,7 @@ std::uint64_t TownNow(const CScene &scene) {
         coop::LogLine("state: the town, main map %d, sub map %d: %s%s\n", GetMainMapNo(), GetSubMapNo(),
                       unserved != nullptr ? unserved : "a state is put here again", unserved != nullptr ? ": no state is put here" : "");
     }
-    return unserved != nullptr ? 0 : Named({PortLoopNo, GetMainMapNo(), GetSubMapNo(), InInterior(), PortTownControlMode, scene.event_run != 0 ? scene.event_no : -1});
+    return unserved != nullptr ? 0 : Named({PortLoopNo, TownHere(), HouseHere(), InInterior(), PortTownControlMode, scene.event_run != 0 ? scene.event_no : -1});
 }
 
 } // namespace
@@ -78,6 +87,18 @@ void SetTownBuilt(bool (*built)()) {
 
 void SetFishingServed(bool (*served)()) {
     g_fishing_served = served;
+}
+
+// A part of the town was read beside the play and is whole: the scene lets go of all it was made from, as every other load's end does (its info is a
+// local there: CScene::LoadMap). Kept, its two owners (the effect file, and the bytes of the other files: sceneload.hpp SCN_LOADMAP_INFO2) are pointers
+// into this copy's own heap within the scene, which goes along in a state as it is: the comer's next part, or its end, then let go of things that are
+// not there, and crashed (s10-part-given).
+void PartFileDone() {
+    CScene *const scene = GetMainScene();
+    if (scene == nullptr || scene->bg_load_step != 0 || SwitchOn(TestSwitch::kPartFileStays)) {
+        return;
+    }
+    scene->bg_load_info = SCN_LOADMAP_INFO2{};
 }
 
 std::uint64_t PlaceNow() {
@@ -104,7 +125,7 @@ std::uint64_t PlaceStood() {
         }
         return PlaceNow();
     }
-    return Named({PortLoopNo, GetMainMapNo(), GetSubMapNo(), InInterior(), EDIT_CONTROL_PLAYER, -1}); // (as TownNow names it walked)
+    return Named({PortLoopNo, TownHere(), HouseHere(), InInterior(), EDIT_CONTROL_PLAYER, -1}); // (as TownNow names it walked)
 }
 
 bool MenuOpening() {

@@ -226,6 +226,12 @@ void CoopSeamLoadTown(int map_no, int interior_no);
 // of another group stands, those that group has loaded. CScene::LoadSubVillager, around its load: 1, then 0 (src\link; s10-time-of-day).
 void CoopSeamVillagerTime(int *night);
 void CoopSeamSubVillagers(int sub);
+// EditMapJump (editloop.cpp), after its load's start, before it takes its map's number apart: the town to load, 11 to 14 being Palm Brinks with that
+// part of it. src\link: the part the group there has (s10-part-given).
+void CoopSeamTownPart(int *map_no);
+// EditLoop's walk (editloop.cpp) around its LoadSubMap of a part, CScene::LoadMapBGStep (sceneload.cpp) around each step of it, SubMapLoadStep
+// (editloop.cpp) around its end: 1 begins, 0 ends, 2 ends and the part is whole. src\link: it is this copy's load as any, so in its record.
+void CoopSeamPartLoads(int at);
 // EditInit (editloop.cpp), after its EditMapJump and the place's set-up, before the arrival event (RunEvent(event_no), 100 by default): the
 // place is loaded. src\link: the load's record ends here, so the arrival event's begins are past it, as after a town menu's EditMapJump,
 // whose load ends before RunEvent(100) (s9-town-record).

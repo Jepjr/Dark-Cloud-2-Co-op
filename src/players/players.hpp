@@ -209,8 +209,14 @@ bool           AquariumOwnInGame();
 // for a player not joined or with no place yet.
 struct PlayerPlace {
     Place kind = Place::kNone;
-    int   map_no = -1;
-    friend constexpr bool operator==(const PlayerPlace &, const PlayerPlace &) = default;
+    int   map_no = -1; // a town's by its one name (core town_map.hpp)
+    int   part = 0;    // ... and in Palm Brinks the part read over it (11 to 14; 0: none): what the menu names, no other place
+    int   Named() const {
+        return part != 0 ? part : map_no;
+    }
+    friend constexpr bool operator==(const PlayerPlace &a, const PlayerPlace &b) {
+        return a.kind == b.kind && a.map_no == b.map_no;
+    }
 };
 std::optional<PlayerPlace> WhereIs(PlayerNo player);
 bool                       WorldInField(); // the world is in its field: no scene plays, no event runs, taken by a player or by nobody

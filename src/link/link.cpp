@@ -28,6 +28,7 @@
 #include "coop/core/build_id.hpp"
 #include "coop/core/stands.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/core/town_map.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/ending_captions.hpp"

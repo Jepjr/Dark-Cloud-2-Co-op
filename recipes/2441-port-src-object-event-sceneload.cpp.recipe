@@ -1,0 +1,9 @@
+# port/src/object/event/sceneload.cpp from Chronicle's port/src/object/event/sceneload.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/sceneload.cpp
+base port/src/object/event/sceneload.cpp
+from e7c2107f225e5642ca508db3351a735282e20e00
+to 03119d0782d97f5df2f8c961b1d73841e70bfb49
+@@ -353,0 +354,1
++        CoopSeamPartLoads(1);
+@@ -354,0 +356,1
++        CoopSeamPartLoads(0);

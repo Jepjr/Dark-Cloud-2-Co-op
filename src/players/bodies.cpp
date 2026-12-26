@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "coop/core/switches.hpp"
+#include "coop/core/town_map.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
@@ -943,7 +944,7 @@ static void AwayNoMore(PlayerNo player, const std::optional<ResidentNo> &residen
     PlayerAway &away = SessionRow(player).away;
     const PlayerAway here = resident ? SessionRow(resident->player()).away : away;
     away = PlayerAway{.map = away.map, .stands = away.stands, .number = away.number, .door = here.door, .floor = here.floor, .build = here.build,
-                       .house = here.house, .villagers = here.villagers};
+                       .house = here.house, .villagers = here.villagers, .part = here.part};
     trade::Moved();
     if (g_place.place == Place::kDungeon) {
         support::FloorReveals(player);
@@ -997,6 +998,38 @@ static void StandAtFloorStart(PlayerNo player, CCharacter2 *beside) {
     Say("players: player %d comes to the floor %s, at %.1f %.1f %.1f", player.number(), stands ? "at its start" : "beside who is there (no start)", at[0], at[1], at[2]);
 }
 
+// Whether the place has ground there, at the feet or a little below: the game's own look under a body that walks (gameutil.cpp MoveCheck), as
+// wide as its feet, so one that stands past an edge has ground.
+static bool GroundAt(const float *at) {
+    constexpr float               kEye = 12.0f, kDrop = 40.0f, kRound = 10.0f;
+    const std::unique_ptr<CCPoly[]> polys(new CCPoly[256]);
+    sceVu0FVECTOR                 from = {at[0], at[1] + kEye, at[2], 1.0f}, ground{};
+    CCPoly                        found{};
+    mgVu0FBOX                     box{};
+    for (int axis = 0; axis < 3; ++axis) {
+        box.min[axis] = at[axis] - (axis == 1 ? kDrop : kRound);
+        box.max[axis] = at[axis] + (axis == 1 ? kEye : kRound);
+    }
+    box.min[3] = box.max[3] = 1.0f;
+    const int count = g_place.scene->GetColPoly(polys.get(), box, 256);
+    return count > 0 && GetFootPoly(from, kEye + kDrop, &found, ground, polys.get(), count, 1) != 0;
+}
+
+// The ground it went from may be gone as it comes back (another part of the town is read now: DCO2-NEW-coop-s10-part-given): it stands
+// beside who is here then, as one who comes into a running place does. By the place's own ground, so alike on every copy.
+static void StandOnGround(PlayerNo player, const float *at, CCharacter2 *beside) {
+    if (beside == nullptr || GroundAt(at) || SwitchOn(TestSwitch::kDoorPlaceStays)) {
+        return;
+    }
+    sceVu0FVECTOR here{}, spot{};
+    beside->GetPosition(here);
+    std::copy_n(here, 4, spot);
+    FreeSpotBeside(player, here, spot); // (none free: the spot itself, ground at least)
+    BodyRow(player).object->SetPosition(spot);
+    BodyRow(player).object->ResetDAPosition();
+    Say("players: player %d's place has no ground now (%.1f %.1f %.1f): it stands beside who is here, at %.1f %.1f %.1f", player.number(), at[0], at[1], at[2], spot[0], spot[1], spot[2]);
+}
+
 // A player who went out of this place by a door comes back to it (StepOut): its body, its fields and its resources are here as it
 // left them, so it stands again where it went in, turned about, as the game's own way out puts a player (mapjump.cpp
 // ExitInteriorChara), and its battle view is the game's own rebuild for the person it plays. One who went by another door than the
@@ -1024,6 +1057,8 @@ static bool JoinAtDoor(PlayerNo player) {
     body.object->ResetDAPosition();
     if (floor) {
         StandAtFloorStart(player, BodyRow(resident->player()).object);
+    } else if (inside == 0) {
+        StandOnGround(player, door.at, BodyRow(resident->player()).object);
     }
     BattleParamater.SetChrNo(GetUserDataMan()->active_chr_no);
     swap::Leave(player, false);
@@ -1052,7 +1087,7 @@ void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
     const PlayerAway was = SessionRow(player).away;
     const PlayerAway now{.away = true, .map = keeps_where ? was.map : 0, .stands = keeps_where ? was.stands : 0, .number = was.number,
                          .floor = keeps_where ? was.floor : 0, .build = keeps_where ? was.build : 0, .house = keeps_where ? was.house : 0,
-                         .villagers = keeps_where ? was.villagers : 0};
+                         .villagers = keeps_where ? was.villagers : 0, .part = keeps_where ? was.part : 0};
     if (!InPlace(player) || body.object == nullptr) {
         if (roster::In(player)) { // (in the group, its body still to come here: elsewhere now all the same, so no place of this group's
             SessionRow(player).away = now; // loads one, and its next In does)
@@ -1466,8 +1501,6 @@ CActionChara *BodyOf(PlayerNo player) {
     return InPlace(player) ? BodyRow(player).object : nullptr;
 }
 
-constexpr int kTownOfParts = 10; // the map whose name the menu takes from its sub map (Palm Brinks: its houses are sub maps)
-
 // The place's map as the game's menu takes it for the place's name (MenuMainKey's start: the scene's map, and in Palm Brinks
 // the part of it the scene is in).
 std::optional<PlayerPlace> WhereIs(PlayerNo player) {
@@ -1475,13 +1508,18 @@ std::optional<PlayerPlace> WhereIs(PlayerNo player) {
         return std::nullopt;
     }
     if (const PlayerAway &away = SessionRow(player).away; away.away) {
-        return PlaceOfWord(away.map);
+        std::optional<PlayerPlace> place = PlaceOfWord(away.map);
+        if (place && place->kind == Place::kTown && place->map_no == kTownOfParts && IsTownPart(static_cast<int>(away.part))) {
+            place->part = static_cast<int>(away.part);
+        }
+        return place;
     }
-    int           map_no = g_place.scene->GetNowMapNo();
-    if (map_no == kTownOfParts && g_place.scene->now_sub_map_no >= 0) {
-        map_no = g_place.scene->now_sub_map_no;
+    const int main = g_place.scene->GetNowMapNo();
+    if (g_place.place != Place::kTown) {
+        return PlayerPlace{g_place.place, main};
     }
-    return PlayerPlace{g_place.place, map_no};
+    const int sub = GetSubMapNo(); // (the scene's own number of it stays from the town before: MapJump sets this one alone back)
+    return PlayerPlace{g_place.place, TownMap(main, sub, InInterior() != 0), main == kTownOfParts && IsTownPart(sub) ? sub : 0};
 }
 
 std::uint32_t PlaceWord(const std::optional<PlayerPlace> &place) {
@@ -1493,11 +1531,11 @@ std::uint32_t PlaceWord(const std::optional<PlayerPlace> &place) {
 PlaceKey TownKeyAhead(int map_no, int interior_no) {
     const int main = map_no >= 0 ? map_no : GetMainMapNo();
     if (interior_no < 0) {
-        return PlaceKey{PlaceWord(PlayerPlace{Place::kTown, main}), 0, 0};
+        return PlaceKey{PlaceWord(PlayerPlace{Place::kTown, TownMap(main, -1, false)}), 0, 0};
     }
     const std::optional<ResidentNo> resident = Resident();
     const std::uint32_t             door = resident ? SessionRow(resident->player()).away.door : 0;
-    return PlaceKey{PlaceWord(PlayerPlace{Place::kTown, main == kTownOfParts ? interior_no : main}), (door & kWayBehind) != 0 ? 0 : door, 0};
+    return PlaceKey{PlaceWord(PlayerPlace{Place::kTown, TownMap(main, interior_no, true)}), (door & kWayBehind) != 0 ? 0 : door, 0};
 }
 
 bool HouseOfTown(const PlaceKey &house, const PlaceKey &town) {
@@ -1505,8 +1543,7 @@ bool HouseOfTown(const PlaceKey &house, const PlaceKey &town) {
     if (!in || !of || in->kind != Place::kTown || of->kind != Place::kTown || house.floor != 0 || town.floor != 0 || house.door == 0 || town.door != 0) {
         return false;
     }
-    constexpr int kLastPartOfTown = 14; // (its parts outdoors: leave.cpp kLastPart)
-    return in->map_no == of->map_no || (of->map_no >= kTownOfParts && of->map_no <= kLastPartOfTown && GetMapType(in->map_no) == MAP_TYPE_INTERIOR);
+    return in->map_no == of->map_no || (of->map_no >= kTownOfParts && of->map_no <= kLastPart && GetMapType(in->map_no) == MAP_TYPE_INTERIOR);
 }
 
 std::optional<PlayerPlace> PlaceOfWord(std::uint32_t word) {

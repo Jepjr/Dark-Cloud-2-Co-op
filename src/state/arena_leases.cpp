@@ -676,11 +676,13 @@ void MarkMadeInPlay(std::vector<OwnRow> &rows) {
 thread_local bool     g_held_dead = false; // LOCAL, lifetime: process. An arena's turn was set at a begin and nothing allocated since: the game's thread's own, so no other runs its routines.
 // (never destroyed, as g_load below: the game's static arenas end after our statics, and their end asks the begin's seam)
 [[clang::no_destroy]] std::set<const void *> g_turns_set; // LOCAL, lifetime: process. Under g_turns_lock: arenas whose turn co-op set since the pictures were last ended.
+[[clang::no_destroy]] std::set<const void *> g_models_turns; // LOCAL, lifetime: process. As above: since the scene's lists of models were last ended.
 std::mutex            g_turns_lock;       // LOCAL, lifetime: process. Taken inside the register's lock and g_load_lock; nothing is taken inside it.
 
 void TurnSet(const void *arena) {
     const std::lock_guard lock(g_turns_lock);
     g_turns_set.insert(arena);
+    g_models_turns.insert(arena);
 }
 
 #include "arena_turns.ipp"
@@ -1365,15 +1367,43 @@ public:
 // - a character's pictures (model_assets.cpp character_images) hold a turn alone (mg_memory.cpp ArenaLifetime::Capture), live again as it
 //   is set, and no routine of the game ends them by arena: the next one that reads that map ends them first (CoopSeamHeldImages).
 // At a put the scripts' map is the giver's, put with the pages. An old animation that reads live there names the giver's own allocation.
+// - the scene's lists of the model packs and picture files a map brought (mdslist.cpp CMdsListSet) hold a turn alone too. The game takes a map's
+//   out by name as it lets the map go, while they are live; one left there reads live again, so the next load of that map finds its pack
+//   "loaded" and leaves it out: a part of Palm Brinks came without its houses (s10-part-given). Ended at the first allocation, as the scripts.
 // A lifetime that has a value and is never live: its arena is an address the register has no row of.
 dc2::memory::ArenaLifetime EndedLifetime() {
-    struct Words {
-        const void   *owner;
-        std::uint64_t generation, heap_block;
-    };
+    using Words = LifetimeWords;
     static constexpr char kNoArena = 0; // (its address alone is used)
     static_assert(sizeof(Words) == sizeof(dc2::memory::ArenaLifetime));
     return std::bit_cast<dc2::memory::ArenaLifetime>(Words{&kNoArena, 0, 0});
+}
+
+void EndHeldModels() {
+    std::set<const void *> arenas;
+    {
+        const std::lock_guard lock(g_turns_lock);
+        arenas.swap(g_models_turns);
+    }
+    CScene *const scene = GetMainScene();
+    if (scene == nullptr || coop::SwitchOn(coop::TestSwitch::kModelsStayLive)) {
+        return;
+    }
+    int        ended = 0;
+    const auto end = [&](dc2::memory::ArenaLifetime &lifetime) {
+        if (arenas.contains(std::bit_cast<LifetimeWords>(lifetime).owner)) { // (the arena is empty: whatever was of it is of an earlier turn)
+            ended += lifetime.IsLive() ? 1 : 0;
+            lifetime = EndedLifetime();
+        }
+    };
+    for (CMdsList &list : scene->mds_list_set.mds_list) {
+        end(list.resource_lifetime);
+    }
+    for (CIMGList &list : scene->mds_list_set.img_list) {
+        end(list.resource_lifetime);
+    }
+    if (ended != 0) {
+        coop::LogLine("arenas: %d model packs and picture files of an earlier visit read live: ended\n", ended);
+    }
 }
 
 } // namespace
@@ -1389,6 +1419,7 @@ void CoopSeamArenaAllocates() {
         mgTexManager.GetTextureBlock(block); // (lets a block's dead animation go: LiveAnimationBlock)
     }
     mgTexManager.GetTextureBlock(MG_TEXTURE_BLOCK_FIX);
+    EndHeldModels();
 }
 
 void CoopSeamHeldImages(int (*end)(const void *arena, const dc2::memory::ArenaLifetime *ended)) {
@@ -1450,6 +1481,7 @@ struct SeamStateEnds {
         if (coop::SwitchOn(coop::TestSwitch::kSeamStateEnds)) {
             g_load.~LoadNoting();
             g_turns_set.~set();
+            g_models_turns.~set();
         }
     }
 };

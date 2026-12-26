@@ -33,6 +33,7 @@ void Configure() {
         }
     }
     g_row.spectrums = ReadSetups("DC2_ROW_SPECTRUM"); // (a copy that plays alone too)
+    g_row.loads = ReadSetups("DC2_ROW_PLACE_LOAD");
     if (g_row.seated < 1) { // (a join row's copy says its lines too: ListLinesUnseated)
         g_row.seated = 0;
         return;
@@ -141,7 +142,6 @@ void Configure() {
     coop::OnActsForTest(g_row.act_finds.empty() ? nullptr : &FindOnActs);
     g_row.leave_finds = ReadSetups("DC2_ROW_FIND_ON_LEAVE");
     coop::link::OnLeaveForTest(g_row.leave_finds.empty() ? nullptr : &FindOnLeave);
-    g_row.loads = ReadSetups("DC2_ROW_PLACE_LOAD");
     g_row.circles = ReadSetups("DC2_ROW_PLACE_CIRCLE");
     g_row.fades = ReadSetups("DC2_ROW_FADE_TALK");
     if (const char *debug_off = std::getenv("DC2_ROW_DEBUG_OFF")) {

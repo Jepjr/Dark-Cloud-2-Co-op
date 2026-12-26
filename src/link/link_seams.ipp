@@ -343,6 +343,34 @@ void CoopSeamVillagerTime(int *night) {
     }
 }
 
+// The town a load goes to, with the part of it the group there has (link_again.ipp PartComing).
+void CoopSeamTownPart(int *map_no) {
+    const int own = std::exchange(*map_no, link::PartComing(link::g_link, *map_no));
+    if (*map_no != own && IsTownPart(own)) { // (no ground may lie where that load puts its player)
+        StartsAtTownStart();
+    }
+}
+
+// A part of the town read beside the play, on the frames it takes: noted into this copy's record, which who comes here loads by. Said once it is whole.
+void CoopSeamPartLoads(int at) {
+    if (at == 2) {
+        state::PartFileDone();
+    }
+    if (SwitchOn(TestSwitch::kPartUncounted)) {
+        return;
+    }
+    if (at == 1) {
+        state::LoadRecordBegins();
+        return;
+    }
+    if (at == 2 && link::g_link.endpoint) {
+        state::WorldTexturesInOrder(); // (as every load's end)
+    }
+    if (const std::optional<state::LoadCounted> counted = state::LoadRecordEnds(); counted && at == 2 && link::g_link.lockstep) {
+        link::LoadRecordEnd(link::g_link, *counted, true);
+    }
+}
+
 // A mode change's town is loaded, its arrival event not yet run (EditInit): the record ends here, not at the mode change's end, so the
 // event's begins are past it on every copy, as a town menu's EditMapJump ends its load before its RunEvent(100). Before, a copy that came
 // by a mode change counted the event inside its load (each begin set to the record's numbers) and one that jumped counted it after (job

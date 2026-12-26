@@ -28,6 +28,9 @@ void SetTownBuilt(bool (*built)());
 // Whether the sub game that runs is a fishing another copy can load as it stands (players bodies.hpp FishingServed), handed in with it.
 void SetFishingServed(bool (*served)());
 
+// A part of the town read beside the play is whole: the scene lets go of the file it was made from.
+void PartFileDone();
+
 // Whether the floor is in the frame a menu opens in: the world's mode is the menu's until the game has made it, so no state is
 // taken at that frame (beside an open own menu the mode between two frames is the world's).
 bool MenuOpening();

@@ -73,6 +73,7 @@ enum class WorldWhat : std::uint8_t {
     kStory,        // a story scene's question to those in other places (players story_call.hpp): 0 its call, 1 and up its answer to that
                    // row's player's call
     kVillagers,    // in a town, whether the villagers loaded there are the day's or the night's (PlayerAway::villagers; s10-time-of-day)
+    kPart,         // in Palm Brinks, the part of the town read there (PlayerAway::part; s10-part-given)
     kItems,        // its items on their way to other players, its receipts, its ask and its answers (players items_between.hpp WordOf)
     kPaidFor,      // what it paid for a thing the world has one of (players key_items.hpp PaidCells): which cell of its notes, and its value
     kCount
@@ -140,6 +141,7 @@ inline constexpr WorldWhatLine kWorldWhatLines[kWorldWhats] = {
     {"find", 0x200},
     {"story call", 1 + kMaxPlayers},
     {"villagers", 1},
+    {"part of the town", 1},
     {"items between", 4 * 30 + 4 * (kMaxPlayers + 1) + 5 + 6 + 2 * kMaxPlayers}, // (players items_between.hpp kWords; words.cpp checks it)
     {"paid for", 4 * 6},
 };

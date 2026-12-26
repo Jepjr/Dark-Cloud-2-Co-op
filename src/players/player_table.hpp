@@ -455,6 +455,9 @@ struct PlayerAway {
     // ... and, in a town, which villagers its group has loaded: the main map's, and times 4 the house's or part's, each 0 none, 1 the day's,
     // 2 the night's (the game's villager_time and sub_villager_time, plus one): who comes there loads the same ones (s10-time-of-day).
     std::uint32_t villagers = 0;
+    // ... and, in Palm Brinks, the part of it that group has read (11 to 14; 10: none; 0: elsewhere, or not known), in a house the one its door stands
+    // in: who comes there loads the town with it (s10-part-given; core town_map.hpp).
+    std::uint32_t part = 0;
 };
 // A place as one key (s9-town-record, design-principles G2): a dungeon's floor (its record's place in the save plus one), else a town's map
 // as WhereIs names it (PlaceWord) and the house's door behind it there (0: outdoors). Where a player stands by its own words (KeyOf) and

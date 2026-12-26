@@ -104,6 +104,18 @@ public:
     int Giver() const { // the player's number whose place is being loaded; 0: none
         return step_ == Step::kLoads ? giver_ : 0;
     }
+    int For() const { // whose record the load asked for, or due, is by; 0: none
+        return giver_;
+    }
+    // A state of that giver's was refused as it has this part of the town read and this copy another: a load by its record is due though one was made,
+    // where the part is another than at the last such refusal. So each such load follows a change of the giver's own, and there is no loop of them
+    // (s10-part-given).
+    void PartRefused(PlayerNo giver, int part) {
+        if (part_[giver.row()] != part) {
+            part_[giver.row()] = part;
+            loaded_[giver.row()] = false;
+        }
+    }
     bool Due() const {
         return step_ == Step::kDue;
     }
@@ -126,6 +138,7 @@ private:
     LoadRecord    record_;
     std::uint64_t held_place_ = 0; // where the hold stands
     std::uint32_t held_stands_ = 0; // ... and where that state's giver stood
+    int           part_[kMaxPlayers] = {}; // the part of the town each giver had as its state was refused for that last (0: never)
     bool          loaded_[kMaxPlayers] = {}; // by whose record this copy loaded its place since it met that player or came to that town
 };
 

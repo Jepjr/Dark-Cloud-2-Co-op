@@ -167,6 +167,42 @@ void coop::testhooks::ListLinesUnseated(long long row_tick) {
     }
 }
 
+namespace {
+// DC2_ROW_PLACE_LOAD's stands and lines, each frame in a town (a join row's too, whose players are the link's to seat).
+void PartLoads(bool moment, long long row_tick, long long frame) {
+    if (g_row.steps_from < 0 && (moment ? row_tick >= 0 : true)) {
+        g_row.steps_from = static_cast<long long>(coop::WorldSteps());
+    }
+    for (LocalRow::Setup &setup : g_row.loads) { // (by the world's steps: one world frame on every copy, its own menu's or not)
+        if (!setup.done && g_row.steps_from >= 0 && static_cast<long long>(coop::WorldSteps()) - g_row.steps_from >= setup.tick) {
+            PlaceAtLoad(setup, moment ? row_tick : frame);
+        }
+    }
+    if (CScene *scene = GetMainScene(); !g_row.loads.empty() && scene != nullptr && g_row.steps_from >= 0 &&
+                                        scene->bg_load_step != g_row.load_step) {
+        g_row.load_step = scene->bg_load_step;
+        Say("row: sub map load step=" + std::to_string(g_row.load_step) + " world=" +
+            std::to_string(static_cast<long long>(coop::WorldSteps()) - g_row.steps_from) + " tick=" + std::to_string(moment ? row_tick : frame) +
+            " file=" + (scene->bg_load_info.files[0].effect_directory || scene->bg_load_info.map_read_storage ? "1" : "0"));
+    }
+    if (CScene *scene = GetMainScene(); !g_row.loads.empty() && scene != nullptr && (moment ? row_tick >= 0 : true) &&
+                                        (moment ? row_tick : frame) % 10 == 0) {
+        Say("row: sub map tick=" + std::to_string(moment ? row_tick : frame) + " now=" + std::to_string(scene->now_sub_map_no));
+    }
+    for (coop::PlayerNo player : coop::AllPlayers()) { // (each tick, moved or not: a tick with no line is one nobody looked at)
+        CActionChara *const body = !g_row.loads.empty() ? coop::BodyOf(player) : nullptr;
+        if (body == nullptr) {
+            continue;
+        }
+        float at[4]{};
+        char  line[128];
+        body->GetPosition(at);
+        std::snprintf(line, sizeof line, "row: body %d tick=%lld at %.1f %.1f %.1f", player.number(), moment ? row_tick : frame, at[0], at[1], at[2]);
+        Say(line);
+    }
+}
+} // namespace
+
 void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
     LinkRowFrameEnds(); // (the frame's end's first row work: the moment's hook calls this before any line)
     RowLanguageDataFrame(row_tick);
@@ -179,6 +215,9 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         EndFishing(); // (a host who fishes alone before a friend comes: DC2_ROW_FISH_END)
         WorksRows(row_tick, row_tick); // (a copy that plays alone)
         SayTownParts(row_tick); // (a join row's players are the link's to seat: its town says its parts all the same)
+        if (coop::CurrentPlace() == coop::Place::kTown) {
+            PartLoads(std::getenv("DC2_MOMENT_LOAD") != nullptr, row_tick, frame);
+        }
         return;
     }
     ModSaveRowFrame(row_tick, Say);
@@ -398,29 +437,15 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         for (LocalRow::Setup &setup : g_row.doors) {
             if (!setup.done && at >= setup.tick) {
                 PlaceAtDoor(setup, at);
+                if (std::getenv("DC2_ROW_DOOR_TAKEN") != nullptr) {
+                    coop::link::TakenForTest(); // (a town loaded after the door seats its players, as in play)
+                }
             }
         }
         if (const char *ahead = std::getenv("DC2_ROW_AHEAD"); ahead != nullptr && at == 30) {
             AskAhead(ahead);
         }
-        if (g_row.steps_from < 0 && (moment ? row_tick >= 0 : true)) {
-            g_row.steps_from = static_cast<long long>(coop::WorldSteps());
-        }
-        for (LocalRow::Setup &setup : g_row.loads) { // (by the world's steps: one world frame on every copy, its own menu's or not)
-            if (!setup.done && g_row.steps_from >= 0 && static_cast<long long>(coop::WorldSteps()) - g_row.steps_from >= setup.tick) {
-                PlaceAtLoad(setup, moment ? row_tick : frame);
-            }
-        }
-        if (CScene *scene = GetMainScene(); !g_row.loads.empty() && scene != nullptr && g_row.steps_from >= 0 &&
-                                            scene->bg_load_step != g_row.load_step) {
-            g_row.load_step = scene->bg_load_step;
-            Say("row: sub map load step=" + std::to_string(g_row.load_step) + " world=" +
-                std::to_string(static_cast<long long>(coop::WorldSteps()) - g_row.steps_from) + " tick=" + std::to_string(moment ? row_tick : frame));
-        }
-        if (CScene *scene = GetMainScene(); !g_row.loads.empty() && scene != nullptr && (moment ? row_tick >= 0 : true) &&
-                                            (moment ? row_tick : frame) % 10 == 0) {
-            Say("row: sub map tick=" + std::to_string(moment ? row_tick : frame) + " now=" + std::to_string(scene->now_sub_map_no));
-        }
+        PartLoads(moment, row_tick, frame);
         for (LocalRow::Setup &setup : g_row.fades) {
             if (!setup.done && at >= setup.tick) {
                 FadeVillager(setup, at);

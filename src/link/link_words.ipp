@@ -665,7 +665,7 @@ void WordsAsCommands(Link &l, PlayerNo player, std::vector<session::Command> &co
     for (const session::WorldCommand &words : l.words.kept.ToGive(player, l.lockstep->members().Now().leader, GroupAt(l, l.lockstep->Next()), sync::Had(),
                                                                   l.lockstep->Next(), room, sync::ThingsMayCome(), large)) {
         const bool where = !words.thing && std::all_of(words.words.begin(), words.words.begin() + words.count, [](const WorldWord &word) {
-            return word.what == WorldWhat::kWhere || word.what == WorldWhat::kFloorStood || word.what == WorldWhat::kVillagers;
+            return word.what == WorldWhat::kWhere || word.what == WorldWhat::kFloorStood || word.what == WorldWhat::kVillagers || word.what == WorldWhat::kPart;
         });
         const std::uint32_t own_floor = SessionRow(player).away.floor;
         if (!words.thing && std::any_of(words.words.begin(), words.words.begin() + words.count, [&](const WorldWord &word) {

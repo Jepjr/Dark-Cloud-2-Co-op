@@ -18,6 +18,7 @@ std::vector<unsigned char> BesideState(const Link &l) {
     const std::vector<unsigned char> mods(listed.begin(), listed.end()), events = EventLoadsNow();
     wire::Growing                    w; // (its size is what is written: no sum beside it to forget a part in)
     w.put(PlaceHere());
+    w.put(static_cast<std::uint8_t>(PartHere()));
     w.put(static_cast<std::uint32_t>(pad.size()));
     w.bytes(pad.data(), pad.size());
     session::PlaceRows::Write(w, l.took, l.stands);
@@ -355,7 +356,7 @@ std::uint64_t StandsHere(const Link &l) {
         return l.lockstep->CutOff() ? 0 : session::kAsksAsItBuilds;
     }
     const std::uint64_t place = l.load || l.bodies_wait || SwitchOn(TestSwitch::kReturnByAnchor) ? 0 : PlaceHere();
-    if (l.again.Held() && place == l.again.HeldPlace()) {
+    if (l.again.Held() && place != 0 && HoldPlace() == l.again.HeldPlace()) {
         return 0; // (the hold: no state fits here, NeverHoldLook)
     }
     return place == l.refused_place && SwitchOn(TestSwitch::kRefusedWaits) ? 0 : place;
@@ -364,13 +365,13 @@ std::uint64_t StandsHere(const Link &l) {
 // Where the player this copy's group is to ask stands (0: none, a rejoin's).
 std::uint32_t GiverStands(const Link &l) {
     const std::optional<PlayerNo> with = MeetingWith(l);
-    return with ? SessionRow(*with).away.stands : 0;
+    return with ? SessionRow(*with).away.stands ^ SessionRow(*with).away.part << 24 : 0; // (with the part of the town it has)
 }
 
 // The hold's end, each frame an arrival asks: this copy's place or its giver's player's changed.
 void NeverHoldLook(Link &l) {
-    if (l.again.Held() && (PlaceHere() != l.again.HeldPlace() || GiverStands(l) != l.again.HeldStands())) {
-        coop::LogLine("link: coming back: the hold on asking ends: %s changed\n", PlaceHere() != l.again.HeldPlace() ? "this copy's place" : "where the giver stands");
+    if (l.again.Held() && (HoldPlace() != l.again.HeldPlace() || GiverStands(l) != l.again.HeldStands())) {
+        coop::LogLine("link: coming back: the hold on asking ends: %s changed\n", HoldPlace() != l.again.HeldPlace() ? "this copy's place" : "where the giver stands");
         if (g_told) {
             g_told("row: link never hold over");
         }
@@ -409,7 +410,7 @@ void StateRefused(Link &l, const std::string &why, bool never, const state::Load
     l.refused_place = PlaceHere();
     ++l.refusals;
     if (never) {
-        l.again.Hold(PlaceHere(), GiverStands(l));
+        l.again.Hold(HoldPlace(), GiverStands(l));
         coop::LogLine("link: coming back: no frame here makes offer %u's state fit (%s): a hold, nothing asked till a place changes\n", number, why.c_str());
         if (g_told) {
             g_told("row: link never hold offer=" + std::to_string(number));
@@ -503,6 +504,7 @@ bool StateReturn(Link &l) {
     const auto                 most = static_cast<std::int64_t>(job->beside.size());
     wire::Reader               r("state beside", job->beside.data(), job->beside.size());
     const auto                 place = r.take<std::uint64_t>("state place");
+    const int                  part = r.within(r.take<std::uint8_t>("state part"), 0, kLastPart, "state part");
     const auto                 pad_size = static_cast<std::size_t>(r.within(r.take<std::uint32_t>("state pad"), 1, static_cast<std::int64_t>(kMostPad), "state pad"));
     const unsigned char *const pad = r.bytes(pad_size, "state pad");
     const session::PlaceRows   rows = session::PlaceRows::Read(r);
@@ -545,6 +547,13 @@ bool StateReturn(Link &l) {
             return false; // another gives the offer back: MeetingFrame)
         }
         StateRefused(l, "it is of another place");
+        return false;
+    }
+    if (part != PartHere() && !SwitchOn(TestSwitch::kPartOwn)) { // (its map and pictures are not here: loaded, by the giver's record, before it goes in)
+        if (const std::optional<PlayerNo> giver = AgainGiver(l)) {
+            l.again.PartRefused(*giver, part);
+        }
+        StateRefused(l, "part " + std::to_string(part) + " of the town is read there, " + std::to_string(PartHere()) + " here", lasting, &*record);
         return false;
     }
     switch (BodiesLoading(l, *job, worn, mid_place, *events, *record)) {

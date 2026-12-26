@@ -13,6 +13,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/core/town_map.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
@@ -152,6 +153,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kItems: return between::WordFits(word.index, v);
         case WorldWhat::kFloorStood: return true; // (place 0, no floor: its value the house's door in a town, 0 outdoors)
         case WorldWhat::kVillagers: return v % 4 <= 2 && v / 4 <= 2;
+        case WorldWhat::kPart: return v == 0 || v == static_cast<std::uint32_t>(kTownOfParts) || IsTownPart(static_cast<int>(v));
         case WorldWhat::kPaidFor: return keys::PaidFits(word.index, v);
         case WorldWhat::kFound: return IsItem(word.index) && v <= static_cast<std::uint32_t>(SAVE_DUNGEON_FLOOR_NUM);
         case WorldWhat::kCount: break;
@@ -221,6 +223,10 @@ bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
     }
     if (word.what == WorldWhat::kVillagers) {
         SessionRow(owner).away.villagers = word.value;
+        return true;
+    }
+    if (word.what == WorldWhat::kPart) {
+        SessionRow(owner).away.part = word.value;
         return true;
     }
     if (word.what == WorldWhat::kTrade) {
@@ -531,7 +537,7 @@ std::vector<unsigned char> AwayBytes() {
 std::vector<unsigned char> AwayBytes(const PlayerAway (&rows)[kMaxPlayers]) {
     std::vector<unsigned char> bytes;
     for (const PlayerAway &away : rows) {
-        for (const std::uint32_t value : {away.away ? 1u : 0u, away.map, away.stands, away.number, away.door, away.floor, away.build, away.house, away.villagers}) {
+        for (const std::uint32_t value : {away.away ? 1u : 0u, away.map, away.stands, away.number, away.door, away.floor, away.build, away.house, away.villagers, away.part}) {
             for (int shift = 0; shift < 32; shift += 8) {
                 bytes.push_back(static_cast<unsigned char>(value >> shift));
             }
@@ -544,7 +550,7 @@ void TakeAway(const unsigned char *bytes) {
     for (PlayerNo player : AllPlayers()) {
         PlayerAway   &row = SessionRow(player).away;
         std::uint32_t away = 0;
-        for (std::uint32_t *value : {&away, &row.map, &row.stands, &row.number, &row.door, &row.floor, &row.build, &row.house, &row.villagers}) {
+        for (std::uint32_t *value : {&away, &row.map, &row.stands, &row.number, &row.door, &row.floor, &row.build, &row.house, &row.villagers, &row.part}) {
             *value = 0;
             for (int shift = 0; shift < 32; shift += 8) {
                 *value |= static_cast<std::uint32_t>(*bytes++) << shift;

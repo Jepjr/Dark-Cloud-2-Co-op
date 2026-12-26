@@ -54,6 +54,12 @@ const char *AgainHeld(const Link &l, wire::PlayerSet goes) {
     return why;
 }
 
+// The part of the town the giver whose state was refused has now (0: not told, or elsewhere).
+int PartOfGiver(const Link &l) {
+    const std::optional<PlayerNo> giver = PlayerNo::FromNumber(l.again.For());
+    return giver && !SwitchOn(TestSwitch::kPartOwn) ? static_cast<int>(SessionRow(*giver).away.part) : 0;
+}
+
 // Each frame while a load is due: the way out asked for once it may start. Whether a story scene would begin there is asked in the act's step, by
 // every copy of the group, and costs them a run of the town's arrival script: after one not taken the next is kAgainFrames later, ten seconds.
 constexpr session::Tick kAgainFrames = 300;
@@ -66,7 +72,7 @@ void AgainFrame(Link &l) {
     const char             *why = nullptr;
     if (l.again.Asks(l.again.Held(), under_way, true)) {
         why = OwnMenuUp(l) ? "a menu of its player's" : DoorWaits(l) ? "its meeting's offer" : Between(l) || l.loading != 0 || l.load || l.behind ? "another load or way" : AgainHeld(l, l.start.own);
-        const std::optional<WayAgain> way = why == nullptr ? AgainWay() : std::nullopt;
+        const std::optional<WayAgain> way = why == nullptr ? AgainWay(PartOfGiver(l)) : std::nullopt;
         const std::optional<PlaceKey> place = way ? sync::KeyAhead(way->place) : std::nullopt;
         if (place && next < l.again_next) {
             return; // (asked a moment ago, and not taken: a story scene would begin there, or an event was first)
@@ -115,4 +121,36 @@ const state::LoadRecord *AgainRecord(const Link &l, const std::optional<PlaceKey
         return nullptr;
     }
     return place && l.again_place.Same(*place) && !SwitchOn(TestSwitch::kLoadOwnCount) ? l.again.Record() : nullptr;
+}
+
+// ---- Palm Brinks' part (s10-part-given; core town_map.hpp) ----
+// The town has one part of itself read at a time, and a state goes in only over the giver's: so who comes loads the town with that one, by the game's
+// own way for a save made in a part (EditMapJump's 11 to 14), and nobody there does anything. DC1's answer: netplay_catchup.cpp:91, the giver's
+// place by name, :1705 LeaveForState. Alike on every copy of the comer's group: it goes by the words of who stands there, as the villagers do.
+int PartComing(const Link &l, int map_no) {
+    if (!l.lockstep || !sync::Had().apart.Any() || TownMap(map_no, -1, false) != kTownOfParts || SwitchOn(TestSwitch::kPartOwn)) {
+        return map_no;
+    }
+    const std::optional<PlaceKey> place = sync::PlaceLoading();
+    if (!place || place->floor != 0) {
+        return map_no;
+    }
+    const std::optional<PlayerNo> there = AgainRecord(l, place) != nullptr ? PlayerNo::FromNumber(l.again.Giver()) : StandsAt(*place);
+    const int                     part = there ? static_cast<int>(SessionRow(*there).away.part) : 0;
+    if (part != 0 && part != map_no) {
+        coop::LogTold(g_told, "row: link part of player=" + std::to_string(there->number()) + " part=" + std::to_string(part) + " own=" + std::to_string(map_no));
+    }
+    return part != 0 ? part : map_no;
+}
+
+// The part of the town read here, outdoors (10: none; 0: not that town, or in a house: a house is read in the part's place).
+int PartHere() {
+    const int part = CurrentPlace() == Place::kTown && DoorBehind() == 0 ? TownAround() : 0;
+    return part == kTownOfParts || IsTownPart(part) ? part : 0;
+}
+
+// Where a hold stands, and where its giver does: with the part each has, as another part may let the state in.
+std::uint64_t HoldPlace() {
+    const std::uint64_t place = PlaceHere();
+    return place == 0 ? 0 : std::max<std::uint64_t>(1, place ^ static_cast<std::uint64_t>(PartHere()) * 0x9E3779B97F4A7C15ull);
 }

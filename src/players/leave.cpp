@@ -2,6 +2,7 @@
 #include "coop/players/leave.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <numbers>
@@ -9,6 +10,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/core/town_map.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/game_api.hpp"
@@ -165,7 +167,7 @@ PlayerAct WayAct(ActKind kind, int loop, int map, int floor) {
 // The town around the players as a load names it: one that is loaded by parts by its part, in a house by the part its door stands in (the
 // save's part before the house, mapjump.cpp:369; none was read yet: the whole town). -1: a house come into from another house (the number before it
 // is that house's), so the part is not known.
-constexpr int kInParts = 10, kLastPart = 14; // (title.cpp's Continue: map 10 is loaded by the part the save names)
+constexpr int kInParts = kTownOfParts; // (title.cpp's Continue: map 10 is loaded by the part the save names)
 int TownAgain() {
     const int  town = GetMainMapNo();
     const bool house = InInterior() != 0;
@@ -302,8 +304,8 @@ int TownAround() {
     return TownAgain();
 }
 
-std::optional<WayAgain> AgainWay() {
-    const int town = CurrentPlace() == Place::kTown ? TownAgain() : -1;
+std::optional<WayAgain> AgainWay(int part) {
+    const int own = CurrentPlace() == Place::kTown ? TownAgain() : -1, town = own >= kInParts && own <= kLastPart && part > 0 ? part : own;
     return town >= 0 ? std::optional(WayAgain{WayAct(ActKind::kAgain, LOOP_EDIT, town, -1), PlaceAhead{.map = town}}) : std::nullopt;
 }
 
@@ -649,6 +651,22 @@ void CoopSeamDngLeave(void (*move)()) {
     FloorLeft();
 }
 
+void coop::StartsAtTownStart() {
+    if (SwitchOn(TestSwitch::kPartPlaceStays)) {
+        return;
+    }
+    // The script's own place_player_at_entrance_b (palm_brinks_town.luau:123), whose ground is the town's own map's.
+    AutosaveSpawn spawn;
+    spawn.counter = 1; // (none is no spawn: save_slots.cpp ValidSpawn)
+    spawn.map_no = kInParts;
+    std::ranges::copy(std::array{200.0f, 0.0f, -20.8f, 1.0f}, spawn.position);
+    spawn.rotation[1] = 1.89f;
+    std::ranges::copy(std::array{225.0f, 30.0f, 160.0f, 1.0f}, spawn.camera_pos);
+    std::ranges::copy(std::array{225.0f, 30.0f, 280.0f, 1.0f}, spawn.camera_ref);
+    SaveSlotSetPendingSpawn(spawn);
+    LogLine("players: another part of the town than the load's own: its player starts at the town's start\n");
+}
+
 void CoopSeamTownLeave(void (*move)(int &), int &finish) {
     if (g_leave.kind != LeaveKind::kMenu || g_leave.said != Said::kGoes || CurrentPlace() != Place::kTown) {
         return;
@@ -660,7 +678,8 @@ void CoopSeamTownLeave(void (*move)(int &), int &finish) {
         INIT_LOOP_ARG arg;
         arg.map_no = g_leave.result[1];
         arg.event_no = 100;
-        if (g_leave.who) {
+        // (whose own part of the town goes for another stands on nothing where it stood in it: the town's start, as a load puts one)
+        if (const int own = TownAgain(); g_leave.who && (own == arg.map_no || !IsTownPart(own) || SwitchOn(TestSwitch::kPartPlaceStays))) {
             KeepPlace(*g_leave.who);
         }
         g_leave = Leave{};

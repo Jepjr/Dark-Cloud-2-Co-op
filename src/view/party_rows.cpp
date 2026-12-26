@@ -107,7 +107,7 @@ void DrawRows(PlayerNo view) {
             row.hp_max = vitals->hp_max;
             row.life = Kept(ui::LifeRow(kLeft + kLifeX, top + kLifeY, kLifeScale, vitals->hp, vitals->hp_max));
         } else if (place) {
-            std::snprintf(row.place_text, sizeof row.place_text, "%s", ui::PlaceTitle(place->map_no));
+            std::snprintf(row.place_text, sizeof row.place_text, "%s", ui::PlaceTitle(place->Named()));
             row.place = Kept(ui::Text(kLeft + kPlaceX, top + kPlaceY, row.place_text, ui::kWhite, ui::TextSize::Words));
         }
         top += kPitch;

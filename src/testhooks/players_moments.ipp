@@ -375,7 +375,10 @@ void PlaceAtVillager(LocalRow::Setup &setup, long long tick) {
 // by the scene player's place): m04's (sub map 13) unless it is loaded, else m05's (14).
 void PlaceAtLoad(LocalRow::Setup &setup, long long tick) {
     setup.done = true;
-    const auto    player = coop::PlayerNo::FromNumber(setup.player);
+    const auto player = coop::PlayerNo::FromNumber(setup.player);
+    if (setup.value == 1.0f && player && !coop::testhooks::PlaysHere(*player)) { // (that player's own copy alone: the other is not with it)
+        return;
+    }
     CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
     CScene       *scene = GetMainScene();
     if (body == nullptr || scene == nullptr) {
@@ -383,8 +386,10 @@ void PlaceAtLoad(LocalRow::Setup &setup, long long tick) {
         return;
     }
     char      m04[] = "m04";
-    const int sub = scene->GetMapID(m04) != 1 ? 13 : 14;
-    if (sub == 13) {
+    const int sub = setup.value == 2.0f ? 0 : scene->GetMapID(m04) != 1 ? 13 : 14;
+    if (sub == 0) {
+        body->SetPosition(-3340.0f, 350.0f, 2167.0f); // (the woods by the station: ground of m05 alone)
+    } else if (sub == 13) {
         body->SetPosition(-2259.0f, 185.0f, 851.0f);
     } else {
         body->SetPosition(-2700.0f, 256.0f, 1207.0f);

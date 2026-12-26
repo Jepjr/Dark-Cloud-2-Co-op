@@ -129,7 +129,7 @@
 #include "monster.hpp"
 #include "dng_main.hpp"
 #include "gamepad.hpp"
-#include "gameutil.hpp" // CheckHit, CheckHitVertical: where a joiner stands (bodies.cpp FreeSpotBeside)
+#include "gameutil.hpp" // CheckHit, CheckHitVertical, GetFootPoly: where a joiner stands (bodies.cpp FreeSpotBeside, GroundAt)
 #include "input/camera_control_state.hpp"
 #include "mainloop.hpp"
 #include "maintex.hpp" // SetDamageParam: the strength of a hit (form_shot.cpp)

@@ -42,7 +42,12 @@ struct WayAgain {
     PlayerAct  act;
     PlaceAhead place;
 };
-std::optional<WayAgain> AgainWay();
+// part: the part of Palm Brinks to load it with (10: none; 0: as here).
+std::optional<WayAgain> AgainWay(int part);
+// Palm Brinks is loaded with another part than the load asked for: where that load puts its player (back where it stood, the station, the train
+// house's door, a save point) may have ground in its own part alone, so it starts at the town's own start, by the way of KeepPlace: on the first
+// frame it has the control, before which no body falls. A stand-in until a copy holds the part of every player (s10-part-walk): then it goes.
+void StartsAtTownStart();
 // The town around this copy's players, as a load names it: in Palm Brinks its part (10 to 14; 10: the whole). -1: a house beyond a house, not known.
 int TownAround();
 // Why it may not start now, for that player of the goer's copy; none: it may. The same on every copy of the group between two steps: looked at

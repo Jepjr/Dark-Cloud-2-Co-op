@@ -12,8 +12,10 @@
 #include "coop/core/log_line.hpp"
 #include "coop/players/finds.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/core/town_map.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
+#include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/rod.hpp"
@@ -107,7 +109,7 @@ struct Shadow {
     std::uint32_t              calls[kMaxPlayers][story_call::kWords]; // ... of a story scene's question across places
     std::uint32_t              items[kMaxPlayers][between::kWords]; // ... of its items between players
     std::uint32_t              keeper[kHeroesKept];              // whose each person's numbers were (its number; 0: nobody's)
-    std::uint32_t              where[1 + 5 * kMaxPlayers]; // the map, then each member's arrival, exact place, floor and its build or its house, and the villagers loaded (kNotSaid: said at the next look)
+    std::uint32_t              where[1 + 6 * kMaxPlayers]; // the map, then each member's arrival, exact place, floor and its build or its house, the villagers loaded and the town's part (kNotSaid: said at the next look)
 
     Record View() {
         Record record;
@@ -602,6 +604,8 @@ PlayerAway StandsAs(PlayerNo player) {
     }
     const CScene *const scene = CurrentPlace() == Place::kTown ? GetMainScene() : nullptr;
     row.villagers = scene == nullptr ? 0 : VillagersOf(scene->villager_time) + 4 * VillagersOf(scene->sub_villager_time);
+    const int part = scene != nullptr ? TownAround() : 0;
+    row.part = part == kTownOfParts || IsTownPart(part) ? static_cast<std::uint32_t>(part) : 0;
     // (after the arrival's number, which takes the floor before it back; a member's row keeps its last floor in a town)
     const bool floor = CurrentPlace() == Place::kDungeon && row.floor != 0;
     row.floor = floor ? row.floor : 0;
@@ -665,7 +669,7 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
     const std::uint32_t map = StandsAs(*AllPlayers().begin()).map;
     const bool          moved = std::exchange(s.where[0], map) != map;
     for (PlayerNo player : AllPlayers()) {
-        std::uint32_t *const said = &s.where[1 + 5 * player.row()];
+        std::uint32_t *const said = &s.where[1 + 6 * player.row()];
         // (a member with no body here yet stands here too: at a dungeon's floor list only the game's own body is loaded)
         if (BodyOf(player) == nullptr && (stands == 0 || !roster::In(player) || SessionRow(player).away.away)) {
             continue;
@@ -687,6 +691,10 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
         if (said[4] != as.villagers) {
             said[4] = as.villagers;
             own.push_back(WorldWord{WorldWhat::kVillagers, 0, as.villagers});
+        }
+        if (said[5] != as.part) {
+            said[5] = as.part;
+            own.push_back(WorldWord{WorldWhat::kPart, 0, as.part});
         }
         if (said[2] != stood[0] || said[3] != stood[1]) {
             said[2] = stood[0];
