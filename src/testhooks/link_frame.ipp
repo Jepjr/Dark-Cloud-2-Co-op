@@ -136,6 +136,9 @@ void WorldMapFrame(const coop::link::Now &now) {
             (alone != 0 && alone != coop::testhooks::ThisCopy())) {
             continue;
         }
+        if (alone != 0 && !g_link_row.world_map_taken.insert(setup).second) {
+            continue; // (that copy's own way, gone already: a replay of the giver's frames holds no second one)
+        }
         if (const auto player = coop::PlayerNo::FromNumber(number); player && coop::BodyOf(*player) != nullptr) {
             if (floor > 0) {
                 coop::link::TakenForTest(); // (the dungeon's first event runs on the tick its mode starts: they stand there by then, as in play)

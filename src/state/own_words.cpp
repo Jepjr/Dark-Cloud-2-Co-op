@@ -10,6 +10,7 @@
 #include <string>
 #include <type_traits>
 
+#include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/game_api.hpp"
@@ -41,8 +42,8 @@ constexpr std::uint64_t kWhole = ~std::uint64_t{0};
 constexpr std::uint64_t kTex0Key = 0x3FFFull | (0x3FFFull << 37);
 
 // LOCAL, lifetime: process. Where a window's message table was put (its own two fields), and each table's key, made once.
-std::vector<const dc2::text::MessageTable *> g_holders;
-std::map<std::uint64_t, std::string>         g_tables; // LOCAL, lifetime: process. By the table's address, which the game never frees.
+[[clang::no_destroy]] std::vector<const dc2::text::MessageTable *> g_holders; // (never destroyed, this and the next: a static arena's end asks MainStackBegun)
+[[clang::no_destroy]] std::map<std::uint64_t, std::string> g_tables; // LOCAL, lifetime: process. By the table's address, which the game never frees.
 std::vector<const Mot_List *>                g_motions; // LOCAL, lifetime: process. Every motion set's anchor registered here (a live one: MotionKey).
 
 std::uint64_t At(const void *address) {
@@ -348,14 +349,17 @@ void CoopSeamMotionSet(const Mot_List *anchor) {
     }
 }
 
-// A menu's windows lie in the memory it was given, which the world's bytes carry on after the menu. A window left holding a table there
-// was an own thing of this copy for ever: the floor list's file is loaded by its opening alone, so no copy that had not opened the list
-// could take this one's state in (s10-limited-floor). What the game gives back holds nothing.
-void CoopSeamMenuMemoryOver(const mgCMemory &memory) {
-    if (memory.stack == nullptr || memory.stack_size <= 0 || coop::SwitchOn(coop::TestSwitch::kMenuTablesStay)) {
-        return;
+namespace {
+
+// The windows that lie in memory the game gives back hold no table any more; how many held one. The world's bytes carry that memory on
+// after its place or menu, and a window left holding a table there was an own thing of this copy for ever: no copy that had not loaded
+// that file could take this one's state in.
+int WindowsOver(const mgCMemory &memory) {
+    if (memory.stack == nullptr || memory.stack_size <= 0) {
+        return 0;
     }
     const std::uint64_t start = At(memory.stack), end = start + static_cast<std::uint64_t>(memory.stack_size) * sizeof(*memory.stack);
+    int                 held = 0;
     std::erase_if(g_holders, [&](const dc2::text::MessageTable *holder) {
         if (At(holder) < start || At(holder) >= end) {
             return false;
@@ -363,9 +367,33 @@ void CoopSeamMenuMemoryOver(const mgCMemory &memory) {
         if (g_tables.contains(Read(At(holder)))) { // (a window gone earlier, its memory another's: no table's address there)
             const std::uint64_t none = 0;
             std::memcpy(reinterpret_cast<void *>(At(holder)), &none, sizeof none);
+            held++;
         }
         return true;
     });
+    return held;
+}
+
+} // namespace
+
+// A menu that ended (the floor list's file is loaded by its opening alone: s10-limited-floor).
+void CoopSeamMenuMemoryOver(const mgCMemory &memory) {
+    if (!coop::SwitchOn(coop::TestSwitch::kMenuTablesStay)) {
+        WindowsOver(memory);
+    }
+}
+
+// A place that ended: every mode of the game starts the main stack over (dng_main.cpp, editloop.cpp, title.cpp), and in it lay all that
+// the one before had made. A floor's event window (dng_main.cpp EventMess) held the dungeon's messages on in the town, so a host who had
+// been on a floor gave no world a friend's copy could take (s10-held-table). The main stack alone: another arena may be begun as it is
+// bound elsewhere, and the memory it names till then can be a living place's.
+void coop::state::MainStackBegun(const void *arena) {
+    if (arena != GetMainStack() || SwitchOn(TestSwitch::kFloorWindowStays)) {
+        return;
+    }
+    if (const int held = WindowsOver(*GetMainStack()); held > 0) {
+        LogLine("state: %d message tables let go with the windows of the place before\n", held);
+    }
 }
 
 void CoopSeamMesTable(const dc2::text::MessageTable *holder) {

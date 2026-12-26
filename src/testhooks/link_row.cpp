@@ -49,7 +49,7 @@
 //                           player 1 plays the moment's own (s9-floors-land)
 //   DC2_ROW_WORLD_MAP="<f>:<p>:<map>[:<floor>[:<copy>]] ..." player p's world map closes on that map (with a floor: on that floor of the dungeon
 //                           of that number, from 0) at the group's frame f on every copy it stands on, as the act its menu's close sends (view menu.cpp CoopSeamMenuMove), in a replay of that frame
-//                           again: "row: link world map player=<p> map=<map> frame=<f>" (s9-floors-land); with a copy: on that copy alone, as a cut player leaves (s14-cut-look)
+//                           again: "row: link world map player=<p> map=<map> frame=<f>" (s9-floors-land); with a copy: on that copy alone and once, no replay again, as a player leaves who is cut off or in another group (s14-cut-look)
 //   DC2_ROW_QUIT=<c>:<t>    copy c ends at the row's tick t as a closed window does (std::exit: its exit handlers, the link's Leave
 //                           first; s7-leave); <c>:offer: at the first frame after its link made an offer (s7-join-edges); <c>:f<n>:
 //                           at the group's frame n, the same moment on every copy whatever its own tick (s8-notices); <c>:said+<n>: n ticks after a
@@ -325,6 +325,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -443,6 +444,7 @@ struct LinkRow {
     bool        way_taken = false;  // DC2_ROW_WAY_TAKEN
     bool        seated = false;     // ... its friend seated
     std::string seat_waits;         // ... the reason last said
+    std::set<std::string> world_map_taken; // ... its ways of one copy alone that were taken
     long long   world_map_next = -1; // DC2_ROW_WORLD_MAP: the group's next frame at the last look
     int         back_copy = 0;      // DC2_ROW_LEAVE_BACK
     int         close_copy = 0;     // DC2_ROW_CLOSE

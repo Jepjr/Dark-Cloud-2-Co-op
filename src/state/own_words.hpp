@@ -163,6 +163,9 @@ ArenaCounts CountsOf(const void *arena);
 // The arena counts on from there, with no allocation or record: only one whose things were all let go.
 void CountFrom(const void *arena, const ArenaCounts &counts);
 
+// An arena is begun (CoopSeamArenaBegun, before anything lies in it): the main stack's, and the windows of the place before hold no message table.
+void MainStackBegun(const void *arena);
+
 // A load's record (load_record.hpp, s9-return-in): from the load's start to its end, each arena begun is noted with the numbers it counts
 // on from (CoopSeamArenaBegun), on every copy, linked or not, from the process's start on: whoever links later stands in a place loaded
 // before (s9-record-with-join). Noting only reads. LoadRecordCounts: the group's record the load under way counts from (none: its own

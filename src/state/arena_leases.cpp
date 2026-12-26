@@ -1549,6 +1549,7 @@ void coop::state::TakeLoadRecord(const LoadRecord &record) {
 
 void CoopSeamArenaBegun(const void *arena, std::uint64_t *generation, std::uint64_t *next_lease, std::uint64_t *next_text) {
     using namespace coop::state;
+    MainStackBegun(arena);
     const std::lock_guard lock(g_load_lock);
     if (!g_load.on) {
         g_begun[arena] = {*generation, *next_lease, *next_text};
