@@ -467,6 +467,7 @@ LocalRow g_row;
 
 #include "coop/testhooks/players_moments.ipp"
 #include "coop/testhooks/players_near.ipp"
+#include "coop/testhooks/players_draw_walker.ipp"
 #include "coop/testhooks/players_effects.ipp"
 #include "coop/testhooks/players_keys.ipp"
 #include "coop/testhooks/players_fish.ipp"

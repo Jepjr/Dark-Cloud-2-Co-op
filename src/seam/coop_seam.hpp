@@ -1071,6 +1071,9 @@ int  CoopSeamEventJump(int (*once)(), int *request);
 void CoopSeamDngLeave(void (*once)());
 void CoopSeamTownLeave(void (*once)(int &), int &finish);
 void CoopSeamTownFadeDraw(void (*once)());
+// Where the player stands by whom a frame's draw hides what is far (the town's and the floor's map pieces, the floor's circles and its Geostone):
+// at is the game's own player's, put to the place of the player this copy draws, or, while a scene everyone sees is shown, of whose it is (s14-draw-own-walker).
+void CoopSeamDrawWalker(float *at);
 void CoopSeamTownEventStep(void (*once)(int &), int &event_result);
 // IsEventRun's support-character count, a per-actor field (the static made reachable: `int& npc_heal_cnt = CoopSeamNpcHealCnt();`).
 int &CoopSeamNpcHealCnt();

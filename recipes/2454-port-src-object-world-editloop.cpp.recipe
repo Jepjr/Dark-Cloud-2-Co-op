@@ -1,0 +1,7 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from ea9ac2b863a79f6dba09aa6758ca429be75646ca
+to f31df62609d67c6c196ca6a2498c66bd6d69d168
+@@ -3081,0 +3082,1
++            CoopSeamDrawWalker(walk_pos);

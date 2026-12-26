@@ -14,6 +14,7 @@
 #include "coop/players/entrance.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/georama_own.hpp"
+#include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/shot.hpp"
@@ -328,6 +329,30 @@ void ThrowInItsFrame(mgCCamera *camera) {
     }
 }
 
+// Whether the camera that is in looks at that body (a follow camera's point is 30 above it): a scene that puts no camera leaves each copy its own
+// player's view. No camera: it does.
+bool LooksAt(CActionChara &body) {
+    constexpr float kNear = 200.0f;
+    CScene *const    scene = GetMainScene();
+    mgCCamera *const camera = scene != nullptr ? scene->GetCamera(scene->active_camera) : nullptr;
+    float            ref[4]{}, pos[4]{};
+    if (camera != nullptr) {
+        camera->GetRef(ref);
+        body.GetPosition(pos);
+    }
+    return mgDistVector(ref, pos) < kNear;
+}
+
+// Whether this copy shows a scene everyone sees, by the scene's own camera: the town and the floor are then hidden by whose scene it is, as single
+// player hides them by its one player. A player's own event is that one's, on its copy (EventIn: its values are in for the draw).
+bool ShowsScene(CActionChara &own) {
+    if (SwitchOn(TestSwitch::kDrawSceneByRequest)) {
+        const CScene *const scene = GetMainScene();
+        return scene != nullptr && scene->event_run != 0 && !EventTakerNow() && !TownEventTakerNow();
+    }
+    return !EventIn() && SceneShown() && !LooksAt(own);
+}
+
 } // namespace
 
 // After the passes: the camera object holds the view's image.
@@ -619,6 +644,23 @@ void CoopSeamTownFadeDraw(void (*once)()) {
     }
     if (!g_door_fade.hidden || SwitchOn(TestSwitch::kDoorTakesAll)) {
         once();
+    }
+}
+
+// The draw alone reads what comes of it (map.cpp PreDraw: in_screen; dng_event.cpp's two draws), as it does this copy's camera: nothing
+// the step or the sums take. In a split screen each pane's copy hides by its own player.
+void CoopSeamDrawWalker(float *at) {
+    const std::optional<PlayerNo> view = ViewPlayer();
+    CActionChara                 *body = view ? BodyOf(*view) : nullptr;
+    if (body == nullptr || SwitchOn(TestSwitch::kDrawWalkerFirst)) {
+        return;
+    }
+    if (ShowsScene(*body)) { // (nobody's: the game's own stays)
+        const std::optional<PlayerNo> whose = EventTakerNow();
+        body = whose ? BodyOf(*whose) : nullptr;
+    }
+    if (body != nullptr) {
+        body->GetPosition(at);
     }
 }
 

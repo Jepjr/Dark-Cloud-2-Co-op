@@ -568,6 +568,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         g_row.town_menu = town;
         Say("row: town menu tick=" + std::to_string(tick) + " open=" + (town ? "1" : "0"));
     }
+    DrawWalkerFrame(at, tick);
     if (place == coop::Place::kDungeon) {
         for (LocalRow::Setup &setup : g_row.places) {
             if (!setup.done && at >= setup.tick) {

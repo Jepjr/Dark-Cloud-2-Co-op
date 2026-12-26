@@ -87,6 +87,9 @@ bool EventRuns();
 // floor in any mode but its field's (its events never set event_run), or a player's own (event_slot.hpp): what it loaded is in use, so one who
 // comes to the floor waits for its end, behind its own card (link_state.ipp StateMayFit).
 bool SceneRuns();
+// A scene everyone sees plays, or the menu it opened is up, by the place's own mode: not a town's door, which is its opener's, nor a player's own
+// event, but where that one's values are in (event_slot.hpp EventIn: its own copy's draw).
+bool SceneShown();
 // What runs is players' own events alone: one who comes needs none of their ends (event_loads.hpp).
 bool OwnEventsAlone();
 // The world in its field and no scene in it: in a town the loop stays in its walk while an event runs, so WorldInField alone does not say it.

@@ -463,6 +463,11 @@ bool EventRuns() {
     return EventTakerNow().has_value() || TownEventTakerNow().has_value();
 }
 
+bool SceneShown() {
+    return PortLoopNo == LOOP_DUNGEON ? DngStatus.mode == DNG_STATUS_EVENT || DngStatus.mode == DNG_STATUS_EVENT_MENU
+                                      : PortLoopNo == LOOP_EDIT && PortTownControlMode == EDIT_CONTROL_EVENT;
+}
+
 static bool SharedSceneRuns() {
     const CScene *scene = GetMainScene();
     return EventRuns() || TalkSpeaks() || (scene != nullptr && scene->event_run != 0) || (PortLoopNo == LOOP_DUNGEON && DngStatus.mode != DNG_STATUS_FIELD) ||
