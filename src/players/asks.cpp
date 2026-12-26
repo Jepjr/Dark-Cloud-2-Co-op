@@ -102,6 +102,21 @@ struct FishingPieces {
 };
 FishingPieces g_fishing_pieces;
 
+void RunFishing(PlayerNo player, const PlayerFishing &fishing);
+
+// A STAND-IN (DCO2-NEW-coop-s10-second-fisher): the game has room for one fishing, and a second start wrote over the one that runs. Till each player has
+// its own, who starts while another fishes gets its weapon back, and a menu closed without the rod ends nobody else's fishing, on a floor too.
+void AskedFishing(PlayerNo player, const PlayerFishing &fishing) {
+    if (!AnothersSubGame(player) || SwitchOn(TestSwitch::kFishingOverAnother)) {
+        RunFishing(player, fishing);
+        return;
+    }
+    if (fishing.fishing) {
+        coop::LogLine("players: player %d's fishing is not started: player %d fishes: the rod is put away\n", player.number(), SubGameTakerNow()->number());
+        rod::PutAway(player);
+    }
+}
+
 // The close's fishing pieces it reached, in the close's order, with what the close gave them in: the menu's end code and result
 // (MenuArg) and its etc flag's hero reload (the game's own Init and Set of it), each put back as this copy held it after.
 void RunFishing(PlayerNo player, const PlayerFishing &fishing) {
@@ -207,7 +222,7 @@ void RunWorldAsks(bool step) {
             // the game's close runs it after MenuMainExit.
             if (const PlayerFishing fishing = KeptOf(*player).fishing; fishing.pieces != 0) {
                 KeptOf(*player).fishing = PlayerFishing{};
-                RunFishing(*player, fishing);
+                AskedFishing(*player, fishing);
             }
             if (KeptOf(*player).skip) {
                 // The game's own skip, as its pause's key runs it (nowload.cpp PauseKeys), by the gate the game's pause offers it

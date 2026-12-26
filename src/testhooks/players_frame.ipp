@@ -387,6 +387,29 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
                 " tick=" + std::to_string(at));
         }
     }
+    if (place == coop::Place::kTown || place == coop::Place::kDungeon) { // (who fishes: in a town, on a floor)
+        if (!g_row.fishers.empty()) {
+            FishRow(g_row.fishers.front(), at, tick);
+        }
+        // (the others only ask, once; value 1: the fishing that runs ends, the game's own way out; 2: as its player's menu closes without the rod;
+        // 3: asked with the weapon kept in the bag)
+        for (std::size_t i = 1; i < g_row.fishers.size(); ++i) {
+            LocalRow::Setup &setup = g_row.fishers[i];
+            if (const auto player = coop::PlayerNo::FromNumber(setup.player); player && !setup.done && at >= setup.tick) {
+                setup.done = true;
+                if (setup.value == 1.0f) {
+                    coop::AsSubGameTaker([] { return sgBreakSubGame(); });
+                    Say("row: fish ended player " + std::to_string(player->number()) + " tick=" + std::to_string(tick));
+                } else if (setup.value == 2.0f) {
+                    CloseWithoutRod(*player, tick);
+                } else if (setup.value == 3.0f) {
+                    AskWithRod(*player, tick);
+                } else {
+                    AskFishing(*player, tick);
+                }
+            }
+        }
+    }
     if (place == coop::Place::kTown) { // (the event taker rows: the town's talk)
         for (LocalRow::Setup &setup : g_row.talks) {
             if (!setup.done && at >= setup.tick) {
@@ -401,21 +424,6 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         for (LocalRow::Setup &setup : g_row.houses) {
             if (!setup.done && at >= setup.tick) {
                 PlaceAtHouse(setup, at);
-            }
-        }
-        if (!g_row.fishers.empty()) {
-            FishRow(g_row.fishers.front(), at, tick);
-        }
-        for (std::size_t i = 1; i < g_row.fishers.size(); ++i) { // (the others only ask, once; value 1: the fishing that runs ends, the game's own way out)
-            LocalRow::Setup &setup = g_row.fishers[i];
-            if (const auto player = coop::PlayerNo::FromNumber(setup.player); player && !setup.done && at >= setup.tick) {
-                setup.done = true;
-                if (setup.value == 1.0f) {
-                    coop::AsSubGameTaker([] { return sgBreakSubGame(); });
-                    Say("row: fish ended player " + std::to_string(player->number()) + " tick=" + std::to_string(tick));
-                } else {
-                    AskFishing(*player, tick);
-                }
             }
         }
         for (LocalRow::Setup &setup : g_row.townsfolk) {
