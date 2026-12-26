@@ -131,6 +131,11 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
     if (here && stay.empty() && (!l.offers || (l.offers->Waiting().empty() && !l.offers->Open()))) {
         DoorNumbers(go, door); // (nobody else here, nor on the way: the game's own way)
         SayGoes(l, go);
+        // The place its anchor starts at is left, and a way within the town's mode starts no area, so no newer one takes its place. Who came by it
+        // replayed this way as a leaver's and stood on where nobody is, unlike from then on (DCO2-NEW-coop-s10-key-board).
+        if (l.offers && !SwitchOn(TestSwitch::kAnchorOutlivesPlace)) {
+            l.offers->Drop();
+        }
         return Way::kTogether;
     }
     coop::LogTold(g_told, "row: link door player=" + std::to_string(goer.number()) + " next=" + std::to_string(l.lockstep->Next()) +
