@@ -6,6 +6,7 @@
 #pragma once
 
 class CRunScript;
+struct lua_State;
 
 namespace coop {
 
@@ -26,5 +27,13 @@ bool ExchangeEventProgram(const CRunScript *script, AsideProgram &aside);
 void DropEventProgram(AsideProgram &aside);
 // The use-item menu's answer for the program that is in now, written as the menu's own exit writes it (vmhost.used_item reads it).
 void AnswerEventItem(int item_no);
+
+// The loaded script's own table: its VM and its registry reference there (a row's look at its variables, testhooks script_vars.cpp). No VM:
+// the script has nothing loaded.
+struct EventScriptTable {
+    lua_State *vm = nullptr;
+    int        ref = -1;
+};
+EventScriptTable FindEventScriptTable(const CRunScript *script);
 
 } // namespace coop

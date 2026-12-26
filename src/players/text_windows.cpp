@@ -101,6 +101,7 @@ struct OwnSide {
     std::array<OwnSaid, kOwn> said{};
     ClsMes               *viewed = nullptr; // the window the step's view is in, and its own fields
     int                   own_page_wait = 0, own_scroll_wait = 0, own_reveal_num = 0, own_char_num = 0;
+    float                 own_fade = 0.0f;
     std::uint32_t         press_tick = 0; // the world's tick count the press below is of
     bool                  press = false;  // a new press of confirm or cancel by one of this copy's own players
 };
@@ -285,6 +286,18 @@ int TextLanguage() {
     return LanguageCode;
 }
 
+void TextWindowsToPlace(PlayerNo player) {
+    const auto its = [&](const HeldWindow &held) { return held.mes != nullptr && held.owner == player.number(); };
+    for (HeldWindow &held : g_ids.windows) {
+        if (held.owner == 0 && std::ranges::any_of(g_ids.windows, [&](const HeldWindow &own) { return its(own) && own.mes == held.mes; })) {
+            held = HeldWindow{}; // (the place's window the event's takes the place of)
+        }
+    }
+    for (HeldWindow &held : g_ids.windows) {
+        held.owner = its(held) ? 0 : held.owner;
+    }
+}
+
 void ResetTextWindows() {
     g_text = TextWindows{};
     g_ids = WindowIds{};
@@ -354,21 +367,24 @@ void CoopSeamMesMade(ClsMes *mes) {
 
 void CoopSeamMesStepView(ClsMes *mes) {
     const std::uint32_t serial = Neutral() ? SerialOf(mes) : 0;
-    if (serial == 0 || g_own.viewed != nullptr) {
+    const bool          ends = TalkEnds(); // (nobody reads it: its last page is up, all of it shown, whatever its fade)
+    if ((serial == 0 && !ends) || g_own.viewed != nullptr) {
         return;
     }
-    const SaidWindow *w = Find(serial);
+    const SaidWindow *w = ends ? nullptr : Find(serial);
     g_own.viewed = mes;
+    g_own.own_fade = mes->fade;
     g_own.own_page_wait = mes->page_wait;
     g_own.own_scroll_wait = mes->scroll_wait;
     g_own.own_reveal_num = mes->reveal_num;
     g_own.own_char_num = mes->char_num;
     // The step's view: at a page's end, all of it shown, or revealing, as its sayer's copy said (its fade is the window's own:
     // the script opens and closes it alike on every copy).
-    mes->page_wait = w->state == kPageEnd ? 1 : 0;
+    mes->page_wait = !ends && w->state == kPageEnd ? 1 : 0;
     mes->scroll_wait = 0;
     mes->char_num = 1;
-    mes->reveal_num = w->state == kReadToEnd ? 1 : 0;
+    mes->reveal_num = ends || w->state == kReadToEnd ? 1 : 0;
+    mes->fade = ends ? 1.0f : mes->fade;
 }
 
 void CoopSeamMesOwnView(ClsMes *mes) {
@@ -379,6 +395,7 @@ void CoopSeamMesOwnView(ClsMes *mes) {
     mes->scroll_wait = g_own.own_scroll_wait;
     mes->reveal_num = g_own.own_reveal_num;
     mes->char_num = g_own.own_char_num;
+    mes->fade = g_own.own_fade;
     g_own.viewed = nullptr;
 }
 

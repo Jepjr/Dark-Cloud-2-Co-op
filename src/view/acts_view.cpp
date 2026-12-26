@@ -33,7 +33,7 @@ namespace {
 
 // The overlay's region, as spans of the game's memory read as one run of bytes: the save image but its config (the copy's own
 // options, each player's: B2), and the floor's practice record (DNG_BATTLE_AREA::practice_actions, the item use's mark)
-// and its seals (floor_status: the scroll's, ActKind::kSeal).
+// and its seals (floor_status: the scroll's, ActKind::kSeal); in a town the map's point a shop's page opens to its buyer (menushop.cpp ShopBuyMarks).
 struct Span {
     unsigned char *at = nullptr;
     std::size_t    size = 0;
@@ -51,6 +51,11 @@ std::vector<Span> Region() {
         spans.push_back(Span{reinterpret_cast<unsigned char *>(&BattleAreaScene->practice_actions), sizeof BattleAreaScene->practice_actions});
         if (!SwitchOn(TestSwitch::kSealGameOwn)) {
             spans.push_back(Span{reinterpret_cast<unsigned char *>(&BattleAreaScene->floor_status), sizeof BattleAreaScene->floor_status});
+        }
+    }
+    if (CMap *const map = PortLoopNo == LOOP_EDIT && GetMainScene() != nullptr ? GetMainScene()->GetMap(GetMainScene()->active_map) : nullptr; map != nullptr) {
+        if (CFuncPoint *const point = map->func_point.Search("e277"); point != nullptr) {
+            spans.push_back(Span{reinterpret_cast<unsigned char *>(&point->enable), sizeof point->enable});
         }
     }
     return spans;
@@ -145,7 +150,7 @@ std::string NameOffset(const std::vector<Span> &spans, std::size_t offset) {
                     std::snprintf(text, sizeof text, "save+0x%zx", in_save);
                 }
             } else {
-                std::snprintf(text, sizeof text, "%s", i == 2 ? "practice_actions" : "floor_status");
+                std::snprintf(text, sizeof text, "%s", PortLoopNo == LOOP_EDIT ? "the shop's point" : i == 2 ? "practice_actions" : "floor_status");
             }
             return text;
         }

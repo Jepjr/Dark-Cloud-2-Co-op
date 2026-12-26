@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "coop/core/switches.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -211,6 +212,12 @@ void CoopSeamTownEditDraw(void (*draw)()) {
     GameFramePartMark(GameFramePart::kMenus);
     g_hands.clear();
     const std::optional<PlayerNo> view = ViewPlayer();
+    if (view && EventViewIn(*view)) { // (its own talk: the event's camera, windows and screen)
+        draw();
+        EventViewOut();
+        GameFramePartMark(GameFramePart::kDraw);
+        return;
+    }
     if (!view || !Builds(*view) || PortTownControlMode != EDIT_CONTROL_PLAYER || !MemberViewEnter(*view)) {
         draw();
         GameFramePartMark(GameFramePart::kDraw);

@@ -284,6 +284,7 @@ enum class ActKind : unsigned char {
     kAgain, // (its place is to be loaded again, its numbers as kLeave's: leave.hpp LoadAgain; asked by the link, link_again.ipp)
     kSort, // (the bag sorted on an item page: quantity the kind of item its order starts from, the game's sort_top_type as its menu had it)
     kFuse, kBoil, kName, // (written into an item in place, its note WriteNote: a spectrum put into a weapon, a fish boiled, a new name; menu_writes.hpp)
+    kBuy, kSell, // (a shop's page of its own talk: bought, or sold from the place a, its note ShopNote: shop_acts.hpp)
     kCount
 };
 // kTemp: the menu's set-aside (MenuMoveTempGameDataUsed); kLift: the lift's own copy of one of its two items (no 0, 1); kFlight:

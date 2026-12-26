@@ -20,8 +20,7 @@ struct Hold {
 };
 Hold g_hold;
 
-// The channels of the world's voices: the game's own, 1, then each player's Ridepod's (core stream_channels.hpp).
-constexpr int kWorldStream = 1;
+// The channels of the world's voices: the game's own, 1, then each player's Ridepod's or talk's (core stream_channels.hpp).
 constexpr int kVoiceStreamsEnd = kFirstRidepodStream + kMaxPlayers;
 
 // `act` on each voice stream the pause stopped.

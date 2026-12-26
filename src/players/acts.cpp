@@ -65,6 +65,7 @@
 #include "coop/players/rod.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/seal.hpp"
+#include "coop/players/shop_acts.hpp"
 #include "coop/players/support.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/taker.hpp"
@@ -569,6 +570,8 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kFuse:
         case ActKind::kBoil:
         case ActKind::kName: writes::Run(player, act, a, b); break;
+        case ActKind::kBuy:
+        case ActKind::kSell: shop::Run(player, act, a); break;
         case ActKind::kCount: break;
     }
 }

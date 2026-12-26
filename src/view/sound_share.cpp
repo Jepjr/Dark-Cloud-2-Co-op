@@ -23,6 +23,7 @@
 #include "coop/core/stream_channels.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -241,6 +242,10 @@ bool EnvLoops() {
 bool StreamHere(int channel) {
     if (channel != 1 && (channel < kFirstRidepodStream || channel >= kFirstRidepodStream + kMaxPlayers)) {
         return true;
+    }
+    if (CurrentPlace() == Place::kTown && channel != kWorldStream) { // (a talk's: its player's copy's alone, until the talk is the place's)
+        const std::optional<PlayerNo> talks = PlayerNo::FromRow(channel - kFirstRidepodStream);
+        return talks && HasEvent(*talks) ? OwnRow(*talks).seat.has_value() : !Shared() || FlatHere(std::nullopt);
     }
     if (!Shared()) {
         return true;

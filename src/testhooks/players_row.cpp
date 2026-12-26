@@ -260,12 +260,14 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "coop/core/log_line.hpp"
@@ -295,6 +297,7 @@
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/event_slot.hpp"
+#include "coop/players/shop_acts.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/session_settings.hpp"
 #include "coop/players/story_place.hpp"

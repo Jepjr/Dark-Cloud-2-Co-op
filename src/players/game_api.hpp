@@ -92,7 +92,7 @@
 // Its parts menu's acts (RunPartsAct): CSaveData's AddBuildPartsNum, GetBuildPartsNum, GetEditData, SetBitFlag, save_dungeon; CUserDataManager's
 // DeleteItem, GetItemNotOver; MenuArg's end_code and result; GetPenkiItemNo (editmenu.hpp); CEditMap's GetePartsInfoAtID, GetePlacePartsAtInfoID.
 // Each player's Ridepod voice (ridepod_voice.cpp): VoiceUnit (dng_main.hpp), CRoboVoiceSystem's Step and StopVoice with ROBO_VOICE_*
-// (dng_object.hpp), EzBgmChannel (audio/sound_runtime.hpp) and its StreamChannel's Position, State, Advance, Stop and Close (audio/stream.hpp), DefaultMixer's Rate, ClockTickRate.
+// (dng_object.hpp), EzBgmChannel (audio/sound_runtime.hpp) and its StreamChannel's Position, State, IsOpen, Advance, Stop and Close (audio/stream.hpp), DefaultMixer's Rate, ClockTickRate.
 // The rod's holder (rod.cpp; s9-fishing-monica-rod): ITEM_ID_FISHING_ROD, ITEM_ID_LURE_ROD (gamedata.hpp), CHARA_DATA's equip, WEAPON_USED's attribute,
 // SearchEquipType, IsItemtypeWhoisEquip, CheckFishingWeapon, SetFishingGamePreEquip (userdata.hpp), MenuUserParam (menusys.hpp), CheckTrushWeapon.
 // A breakdown shown (downs.cpp): FxScriptMan (dng_main.hpp) and CEffectScriptMan's LoadBaseEffSpt, CreateEffSpt, DeleteEffSpt, Step, slot,
@@ -139,6 +139,8 @@
 #include "menumain.hpp"
 #include "menucls1.hpp"
 #include "menucommon.hpp" // MenuSeiton (acts.cpp kSort)
+#include "menushop.hpp" // CShop: what a shop has and takes (shop_acts.cpp)
+#include "stubs/menushop.hpp" // NowSellMode: the same
 #include "menusys.hpp"
 #include "nameregi.hpp" // CheckDeleteNameRegisteItem: what the game takes a name ticket for (menu_writes.cpp)
 #include "savedata.hpp"
@@ -215,5 +217,10 @@ void CoopGameAquaFishBred(CGameDataUsed *data1, CGameDataUsed *data2);
 // each moved whole into a routine, reachable (invent_acts.cpp).
 void CoopGameInventMarks(int make_item_no);
 void CoopGameInventPut(int make_item_no, int make_num);
+// recipe 2405: menushop.cpp's lines of a purchase and a sale (CShopMenu::KeyStep) and its count of the bag's room, each moved whole into a routine,
+// reachable; shop: the page's for the call (shop_acts.cpp).
+void CoopGameShopRoom(CUserDataManager *user, CDataCommon *common, int item_no, int &room);
+void CoopGameShopBuy(CShop *shop, CUserDataManager *user, int item_no, int num, int total);
+void CoopGameShopSell(CShop *shop, CGameDataUsed *item, int num, int total);
 // menusys.cpp: a second weapon of the rod's holder in the bag, no header declares it (rod.cpp).
 CGameDataUsed *CheckTrushWeapon(CGameDataUsed *item);

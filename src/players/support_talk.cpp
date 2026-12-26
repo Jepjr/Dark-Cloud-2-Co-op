@@ -16,9 +16,11 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/support.hpp"
@@ -35,7 +37,7 @@ constexpr int kWhole = 1;                        // (MakeMesWin: open at once, a
 // Where a talk's pick stands: its menu is up; the held press's step down; the press given; our words next; our words on.
 enum class Step : int { kNone, kMenu, kDown, kYes, kWords, kShown };
 
-// SHARED, lifetime: floor. The talk's menu that is up: of which townsperson, whether another player had it as the menu came up (the
+// SHARED, lifetime: floor. By whose event it is, each player's own (event_slot.hpp) and last the place's. The talk's menu that is up: of which townsperson, whether another player had it as the menu came up (the
 // twin's alone), and a refused pick's step and picker. Written by the event's script calls, in every copy's step alike. Summed: the
 // world part "talk pick"; sum: carried. Set to {} at each place's start and each event script's (ResetTalkPick, TalkScriptStarts).
 struct TalkPick {
@@ -44,10 +46,16 @@ struct TalkPick {
     int  picker = 0; // (its number; 0: nobody)
     int  had = 0;
 };
-TalkPick g_talk_pick;
+TalkPick g_talk_picks[kMaxPlayers + 1];
+
+// Of the event whose script runs, or whose windows are drawn, now.
+TalkPick &PickNow() {
+    const std::optional<PlayerNo> player = EventScriptOf();
+    return g_talk_picks[player ? player->row() : kMaxPlayers];
+}
 
 void TalkPickPart(state::Fields &fields) {
-    fields.Field("talk pick", &g_talk_pick, sizeof g_talk_pick);
+    fields.Field("talk pick", &g_talk_picks, sizeof g_talk_picks);
 }
 
 // "You can't do that right now. <name> is with another player already.", its line broken as the game breaks its own refusal: at the
@@ -64,7 +72,7 @@ std::string Words(int npc) {
 
 // Who asks along a townsperson another player has, with the menu's pointer on "Add To Party" now; nobody: nothing to refuse.
 std::optional<PlayerNo> RefusedNow() {
-    const TalkPick     &talk = g_talk_pick;
+    const TalkPick     &talk = PickNow();
     const ClsMes *const menu = talk.step == Step::kMenu ? GetEventMessage(kMenuWindow) : nullptr;
     if (menu == nullptr || menu->select != 0 || SwitchOn(TestSwitch::kSupportRefusedSilent)) {
         return std::nullopt;
@@ -76,7 +84,7 @@ std::optional<PlayerNo> RefusedNow() {
 } // namespace
 
 void TalkPress(int button, int *pressed) {
-    TalkPick &talk = g_talk_pick;
+    TalkPick &talk = PickNow();
     if (button == EVENT_BUTTON_CANCEL && *pressed != 0) {
         constexpr int kBoth = PAD_CROSS | PAD_CIRCLE; // (confirm and cancel, whichever the language makes them)
         if ((GamePad__2.GetPadDown() & kBoth) == kBoth && !SwitchOn(TestSwitch::kSupportRefusedCancel) && !SwitchOn(TestSwitch::kSupportRefusedLoose) &&
@@ -107,16 +115,20 @@ bool IsWordsWindow(const ClsMes *window) {
 }
 
 std::optional<PlayerNo> WordsTo(const ClsMes *window) {
-    return g_talk_pick.step == Step::kShown && IsWordsWindow(window) ? PlayerNo::FromNumber(g_talk_pick.picker) : std::nullopt;
+    return PickNow().step == Step::kShown && IsWordsWindow(window) ? PlayerNo::FromNumber(PickNow().picker) : std::nullopt;
 }
 
 void ResetTalkPick() {
-    g_talk_pick = {};
+    std::ranges::fill(g_talk_picks, TalkPick{});
+}
+
+void TalkPickToPlace(PlayerNo player) {
+    g_talk_picks[kMaxPlayers] = std::exchange(g_talk_picks[player.row()], TalkPick{});
 }
 
 void TalkScriptStarts() {
     if (!SwitchOn(TestSwitch::kSupportRefusedLoose)) {
-        ResetTalkPick();
+        PickNow() = {};
     }
 }
 
@@ -131,22 +143,22 @@ using support::Step;
 
 void CoopSeamTalkMenu(int npc, int kind) {
     if (kind == support::kChoicesKind) {
-        support::g_talk_pick = {npc, Step::kMenu, 0, support::TakenByAnother(npc) ? 1 : 0};
+        support::PickNow() = {npc, Step::kMenu, 0, support::TakenByAnother(npc) ? 1 : 0};
     }
 }
 
 void CoopSeamTalkPad(int *down) {
-    if (support::g_talk_pick.step == Step::kDown) {
+    if (support::PickNow().step == Step::kDown) {
         *down = PAD_DOWN | PAD_RIGHT; // (the list's next line, whichever way its window lists them)
     }
 }
 
 int CoopSeamTalkSound() {
-    return support::g_talk_pick.step == Step::kDown ? 1 : 0;
+    return support::PickNow().step == Step::kDown ? 1 : 0;
 }
 
 int CoopSeamTalkCursor(int window, int cursor) {
-    support::TalkPick &talk = support::g_talk_pick;
+    support::TalkPick &talk = support::PickNow();
     if (window == support::kMenuWindow && cursor < 0 && (talk.step == Step::kDown || talk.step == Step::kYes) && !SwitchOn(TestSwitch::kSupportRefusedLoose)) {
         talk = {}; // (the menu closes, and its pick with it)
         return 0;
@@ -159,7 +171,7 @@ int CoopSeamTalkCursor(int window, int cursor) {
 }
 
 int CoopSeamTalkWords(int window, ClsMes *mes) {
-    support::TalkPick &talk = support::g_talk_pick;
+    support::TalkPick &talk = support::PickNow();
     if (window != support::kWordsWindow || talk.step < Step::kWords) {
         return 0;
     }

@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -266,7 +267,11 @@ void coop::testhooks::TextLines(long long row_tick, void (*say)(const std::strin
         g_text_row.names_said = true;
         say(NamesLine(*NameRegiMenuPtr));
     }
-    for (const coop::TextWindowNow &w : coop::TextWindowsNow()) {
+    std::vector<coop::TextWindowNow> windows = coop::TextWindowsNow();
+    for (coop::PlayerNo player : coop::AllPlayers()) { // (and those of each player's own talk)
+        std::ranges::move(coop::TextWindowsOf(player), std::back_inserter(windows));
+    }
+    for (const coop::TextWindowNow &w : windows) {
         char words[160];
         std::snprintf(words, sizeof words, "serial=%u sayer=%d said=%d own=%d page=%d/%d chars=%d text=%08x says=%d",
                       static_cast<unsigned>(w.serial), w.sayer, w.said, w.own, w.page + 1, w.pages, w.chars, static_cast<unsigned>(w.text),

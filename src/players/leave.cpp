@@ -465,7 +465,7 @@ bool EventRuns() {
 
 static bool SharedSceneRuns() {
     const CScene *scene = GetMainScene();
-    return EventRuns() || (scene != nullptr && scene->event_run != 0) || (PortLoopNo == LOOP_DUNGEON && DngStatus.mode != DNG_STATUS_FIELD) ||
+    return EventRuns() || TalkSpeaks() || (scene != nullptr && scene->event_run != 0) || (PortLoopNo == LOOP_DUNGEON && DngStatus.mode != DNG_STATUS_FIELD) ||
            (PortLoopNo == LOOP_EDIT && PortTownControlMode == EDIT_CONTROL_EVENT);
 }
 
@@ -543,6 +543,10 @@ using namespace coop;
 // _CHECK_BUTTON (event_func.cpp): the button a script asks for, 0 the cancel button, 1 the confirm button, and whether the taker's pad
 // pressed it. The scripts read the cancel button first, then the other (message.luau choose_option, select_option).
 void CoopSeamEventButton(int button, int *pressed) {
+    if (TalkEnds()) { // (nobody's press: cancel closes a message, and is a choice's "no")
+        *pressed = button == EVENT_BUTTON_CANCEL ? 1 : 0;
+        return;
+    }
     support::TalkPress(button, pressed);
     if (button != EVENT_BUTTON_CANCEL && button != EVENT_BUTTON_CONFIRM) {
         return;

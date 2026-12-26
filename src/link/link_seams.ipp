@@ -256,13 +256,17 @@ int CoopSeamEventJump(int (*once)(), int *request) {
         *request = link::EndingSaveAsked() ? state::EndingSaveRequest(*request) : *request;
         return 1;
     }
-    if (link::g_jump_look.inside || !l.lockstep || SwitchOn(TestSwitch::kJumpTakesAll)) {
+    if (link::g_jump_look.inside || ((!l.lockstep || SwitchOn(TestSwitch::kJumpTakesAll)) && !EventScriptOf())) {
         return 0;
     }
     const long long began = transport::Endpoint::NowMs();
     link::g_jump_look.inside = true;
     *request = once();
     link::g_jump_look = {};
+    TalkJumps(*request); // (a player's own talk: its jump is judged as any event's)
+    if (!l.lockstep || SwitchOn(TestSwitch::kJumpTakesAll)) {
+        return 1;
+    }
     const std::optional<Jump> jump = JumpAsked(*request);
     if (!jump || l.doors_for_all) {
         return 1;

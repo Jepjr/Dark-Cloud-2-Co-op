@@ -10,7 +10,7 @@ namespace coop {
 namespace {
 
 constexpr PlayerRecord kViewRecords[] = {
-    {"g_menu", Lifetime::kFloor, ResetOwnMenu, "this copy's one menu and pause: the leave ends a leaver's, never another player's", LeaveOwnMenu},
+    {"g_menu", Lifetime::kFloor, ResetOwnMenu, "this copy's one menu and pause: the leave ends a leaver's, never another player's", LeaveOwnMenu, nullptr, OwnMenuPut},
     {"g_parts_shown", Lifetime::kFloor, ResetPartsShown},
     {"g_town_hud", Lifetime::kTick, ResetTownHud},
     {"g_boxes", Lifetime::kSession, ResetTradeBox},
@@ -25,6 +25,7 @@ constexpr PlayerRecord kViewRecords[] = {
     {"g_own_aqua", Lifetime::kSession, ResetOwnAqua},
     {"g_own_rod", Lifetime::kSession, ResetOwnRod},
     {"g_own_invent", Lifetime::kSession, ResetOwnInvent},
+    {"g_own_shop", Lifetime::kSession, OwnShopOpens},
     {"g_menu_swap", Lifetime::kTick, ResetMenuSwap},
     {"g_own_effects", Lifetime::kFloor, ResetOwnEffects},
     {"g_effects_part", Lifetime::kTick, ResetEffectsPart},

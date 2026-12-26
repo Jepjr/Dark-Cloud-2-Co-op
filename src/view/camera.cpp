@@ -515,7 +515,7 @@ void CoopSeamTownControlPass(void (*pass)()) {
             OwnAngleBack(player, camera);
             CameraOut(player, camera);
         },
-        [](PlayerNo player) { return !Builds(player) && !Fishes(player); }); // (a builder's pad is its editor's: players georama_own.cpp;
+        [](PlayerNo player) { return !Builds(player) && !Fishes(player) && !HasEvent(player); }); // (a talk's script moves its player; a builder's pad is its editor's: players georama_own.cpp;
                                                                           // a fisher's is its sub game's: CoopSeamTownSubGame)
     CameraOfView(camera);
 }
@@ -607,6 +607,11 @@ void CoopSeamTownEditSwitch(void (*turn)(int &, int &, CCharacter2 *&, CCameraCo
 void CoopSeamTownFadeDraw(void (*once)()) {
     CScene                       *scene = GetMainScene();
     const std::optional<PlayerNo> taker = TownEventTakerNow(), view = ViewPlayer();
+    if (view && EventViewIn(*view)) { // (its own talk's fade; the town's is not its screen's now)
+        once();
+        EventViewOut();
+        return;
+    }
     if (taker && view) {
         g_door_fade.hidden = *taker != *view;
     } else if (scene->event_run != 0 || scene->fade.alpha <= 0.0f) {

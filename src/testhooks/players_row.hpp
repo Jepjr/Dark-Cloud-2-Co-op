@@ -154,6 +154,9 @@ void SnapshotRaceFrame(long long row_tick, void (*say)(const char *));
 // suspended script coroutines and their stacks. Read only. Each frame's end (in LocalPlayersFrame); unset, nothing runs.
 void ScriptStateFrame(long long frame, long long row_tick);
 
+// The event script's variables (script_vars.cpp; s10-own-event), DC2_ROW_SCRIPT_VARS=<tick>;...: which changed between two looks. Read only.
+void ScriptVarsFrame(long long at, void (*say)(const char *));
+
 // The heap count (heap_count.cpp; stage 8's first measurement, debug\test\measure\heap_count.py): DC2_HEAP_COUNT=<file>, at a
 // quiet frame and 600 later, which words of the game's globals and arenas point into the heap. Read only. Each frame's end (in
 // LocalPlayersFrame, so a copy from the lobby counts too); unset, nothing runs.

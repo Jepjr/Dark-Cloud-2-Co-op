@@ -15,6 +15,7 @@
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/leave.hpp"
+#include "coop/players/players.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/own_textures.hpp"
@@ -245,6 +246,10 @@ std::vector<const mgCMemory *> EventLoadArenas(const std::vector<EventLoad> &loa
 void CoopSeamEventCharaAsked(int stack_no, const char *path, const char *name, int chara_no, int mode) {
     const std::optional<coop::PlayerNo> player = coop::EventScriptOf();
     if (!player) {
+        return;
+    }
+    if (coop::CurrentPlace() == coop::Place::kTown) { // (a train that leaves, the ticket gate: they take the town's one event memory and its places)
+        coop::TalkToPlace(*player);
         return;
     }
     const std::string_view named = path != nullptr ? path : "";

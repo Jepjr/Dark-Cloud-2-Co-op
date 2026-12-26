@@ -37,6 +37,8 @@
 // The scripts' state count (script_state.cpp; the Luau VM the port links, lua.h, read only): lua_next, lua_pushnil, lua_settop (lua_pop),
 // lua_gettop, lua_checkstack, lua_type, lua_tointegerx, lua_tolstring, lua_tothread, lua_status, lua_stackdepth, lua_getinfo, lua_gc (its
 // count alone, which collects nothing); ActiveMonster (CMonsterMan::GetActiveMonster), PortLoopNo, InitArg.
+// The event script's variables (script_vars.cpp, the same VM, read only): lua_rawgeti (lua_getref), lua_getupvalue, lua_topointer, lua_toboolean,
+// lua_tonumberx, lua_type, lua_next, lua_pushnil, lua_settop, lua_checkstack, lua_getinfo, lua_tolstring; EventScript (event.hpp).
 // The heap count (heap_count.cpp): kz::arena::RegionFor, ArenaContains (platform/arena.hpp: a live arena's extent, asked of an
 // address), PortDungeonFieldControl / PortTownFieldControl (the quiet frame), PortLoopNo, InitArg, GetSaveData;
 // lua_gc (lua.h: the VM's own count of its heap, LUA_GCCOUNT and LUA_GCCOUNTB, which collect nothing).
@@ -49,6 +51,8 @@
 #include <lua.h>
 
 #include <nlohmann/json.hpp>
+
+#include "coop/players/event_program.hpp" // FindEventScriptTable, which the port's luau_runtime.cpp defines (script_vars.cpp)
 
 #include "actionchara.hpp"
 #include "audio/mixer.hpp" // audio::DefaultMixer: the music row (players_row.cpp)
@@ -80,8 +84,10 @@
 #include "memcard.hpp"
 #include "menudraw.hpp"
 #include "menumain.hpp"
+#include "menushop.hpp" // SHOP_SELL_MODE_MONEY: the shop rows (players_own_event.ipp)
 #include "menusys.hpp"
 #include "mg_camera.hpp" // mgCCamera's GetPos / GetRef / SetRef: the floor warm-up row (link_row.cpp)
+#include "mg_math.hpp" // mgCreateMatrixPY: where a keeper is asked over a counter (players_own_event.ipp)
 #include "mg_texture.hpp"
 #include "mglib.hpp"
 #include "monster.hpp"

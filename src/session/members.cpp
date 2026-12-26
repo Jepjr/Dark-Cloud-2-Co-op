@@ -148,7 +148,7 @@ void Describe(const Command &command, char *text, std::size_t size) {
                                                      "class-reward", "class-item", "leave", "parts", "pay", "geostone", "parts-answer", "parts-paint", "seal", "rod-away",
                                                      "fish-put", "fish-taken", "fish-moved", "fish-fed", "fish-trained", "fish-hp", "fish-dead", "fish-bred", "fish-named",
                                                      "down-leave", "revive", "help", "ability", "idea", "invent", "make", "saved",
-                                                     "item-give", "item-ask", "item-ask-back", "item-answer", "item-land", "item-back", "item-take", "rod-points", "event-menu", "again", "sort", "fuse", "boil", "name"};
+                                                     "item-give", "item-ask", "item-ask-back", "item-answer", "item-land", "item-back", "item-take", "rod-points", "event-menu", "again", "sort", "fuse", "boil", "name", "buy", "sell"};
         static_assert(sizeof kKinds / sizeof kKinds[0] == kActKinds, "a name for every act kind");
         std::snprintf(text, size, "act %s (%d:%d:%d, %d:%d:%d, %d:%d:%d) x%d", kKinds[act->kind], act->a.kind, act->a.no, act->a.hero, act->b.kind,
                       act->b.no, act->b.hero, act->c.kind, act->c.no, act->c.hero, act->quantity);

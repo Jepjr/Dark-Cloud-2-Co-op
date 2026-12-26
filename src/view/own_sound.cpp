@@ -32,12 +32,16 @@
 // 5. A fallen player's call for help is its hero's hurt voice (HelpVoice): the sound the game's damage routine plays from the hero's own
 //    bank for every hero (actionchara.cpp:3145). DC1 plays the member's attack shout, which it finds by one number for every member; DC2's
 //    attack sounds are keyed in each hero's motions (character.cpp SePlay), no number of theirs is every hero's.
+// 6. A menu with a song of its own (a shop's page: menushop.cpp loads it as the scene's music and puts the scene's back) has the scene's second
+//    music for it (CScene::bgm[1], port 11, which the game never uses): inside its parts that one is the active one, so the page's own lines
+//    load and play it there, and the world's song goes on where it is, unheard on this copy until the menu closes (OwnMenuSong; own-event.md).
 // Twins: help-voice-off (the call is silent), own-music-world (the menu's lines on the world's fields and channel, as before; menu-music-world, the manual's own
 // twin, keeps them so too, so it plays as before), pass-sound-every (every copy plays a pass's menu sounds).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <utility>
 
 #include "coop/core/stream_channels.hpp"
 #include "coop/core/switches.hpp"
@@ -48,6 +52,7 @@
 #include "coop/players/players.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/ridepod_voice.hpp"
+#include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/sound_share.hpp"
@@ -96,6 +101,7 @@ struct OwnMusic {
     MusicVolume own;
     MusicVolume at_open;
     bool        movie = false;
+    bool        song = false; // its menu has a song of its own, the scene's second music
 };
 // LOCAL, lifetime: floor (a place's start drops it; within one, it is taken at the first part of a player's own menu and
 // dropped at its close). Each player's own music on this copy.
@@ -135,7 +141,7 @@ float ScaleOf(int port) {
     if (port < 0) {
         return 1.0f;
     }
-    if (port == DriverPortOf(SND_PORT_BGM) || port == DriverPortOf(SND_PORT_BGM2)) {
+    if (port == DriverPortOf(SND_PORT_BGM)) {
         return g_heard.music;
     }
     return port == DriverPortOf(SND_PORT_ENV) ? g_heard.env : 1.0f;
@@ -170,7 +176,7 @@ void Rescale() {
             env = 0.0f;
             continue;
         }
-        music = std::min(music, Ratio(static_cast<float>(row.own.vol) * row.own.volf, static_cast<float>(row.at_open.vol) * row.at_open.volf));
+        music = row.song ? 0.0f : std::min(music, Ratio(static_cast<float>(row.own.vol) * row.own.volf, static_cast<float>(row.at_open.vol) * row.at_open.volf));
         env = std::min(env, Ratio(row.own.env_volf, row.at_open.env_volf));
     }
     if (music == g_heard.music && env == g_heard.env) {
@@ -179,7 +185,6 @@ void Rescale() {
     g_heard.music = music;
     g_heard.env = env;
     Apply(DriverPortOf(SND_PORT_BGM));
-    Apply(DriverPortOf(SND_PORT_BGM2));
     Apply(DriverPortOf(SND_PORT_ENV));
 }
 
@@ -192,6 +197,7 @@ bool OwnMusicOn() {
 void MusicOut(bool keep) {
     CScene   &scene = *g_music_part.scene;
     OwnMusic &row = g_own_music.rows[g_music_part.player->row()];
+    scene.bgm_no = 0; // (the world's own is the active one)
     if (keep) {
         row.own = VolumeOf(scene);
         row.movie = audio::DefaultMixer().IsPlaying(kMoviePortAudioPort); // (only its menu runs a movie in its part)
@@ -299,13 +305,27 @@ void BeginOwnSound(PlayerNo player) {
     }
     OwnMusic &row = g_own_music.rows[player.row()];
     if (!row.taken) {
-        row = OwnMusic{true, VolumeOf(*scene), VolumeOf(*scene), false};
+        row = OwnMusic{true, VolumeOf(*scene), VolumeOf(*scene), false, row.song};
     }
     CScene::BGM_INFO *bgm = scene->GetActiveBgmInfo();
     g_music_part = MusicPart{player, scene, VolumeOf(*scene), bgm->snd_id, scene->se_env_id};
     PutVolume(*scene, row.own); // the player's own in; the world's waits in the part
     bgm->snd_id = -1;
     scene->se_env_id = -1;
+    if (row.song) {
+        scene->bgm_no = 1;
+    }
+}
+
+void OwnMenuSong(PlayerNo player) {
+    CScene *const scene = GetMainScene();
+    if (scene == nullptr || !OwnMusicOn()) {
+        return;
+    }
+    scene->bgm[1].Init();
+    scene->bgm[1].vol = scene->bgm[1].play_no = 0;
+    scene->bgm[1].volf = 1.0f;
+    g_own_music.rows[player.row()].song = true;
 }
 
 void EndOwnSound() {
@@ -319,7 +339,12 @@ void EndOwnSound() {
 
 // The player's own menu closed (menu.cpp CloseMenu), or the player left: its own music goes, and this copy hears the world's.
 void DropOwnMusic(PlayerNo player) {
-    g_own_music.rows[player.row()] = OwnMusic{};
+    if (std::exchange(g_own_music.rows[player.row()], OwnMusic{}).song) {
+        sndInitPort(SND_PORT_BGM2); // (a page that ended before its own stop)
+        if (CScene *const scene = GetMainScene(); scene != nullptr) {
+            scene->bgm[1].Init();
+        }
+    }
     Rescale();
 }
 
@@ -383,9 +408,16 @@ void CoopSeamPortVolume(int port, int *volume) {
     *volume = coop::Scaled(port, *volume);
 }
 
+// CShopMenu::KeyStep (menushop.cpp), at its page's end, after its song is stopped and before the scene's is put back and the sounds are stepped once more:
+// 1 in a player's own menu, whose scene's song never stopped.
+int CoopSeamShopSongOver() {
+    return coop::g_music_part.player && coop::g_own_music.rows[coop::g_music_part.player->row()].song ? 1 : 0;
+}
+
 // CSound's stream calls (sound.cpp), first: a stream a part of a player's own runs is the player's own channel (a channel the
 // game never opens), so the world's channel, the script voice's, stays as the world left it on every copy.
-// A Ridepod's voice runs on its rider's channel, whoever's part it runs in (players ridepod_voice.hpp).
+// A Ridepod's voice runs on its rider's channel, whoever's part it runs in (players ridepod_voice.hpp); a town's own talk's on its player's,
+// so two talks speak at once and neither ends the other's line (players taker.hpp TalkVoiceNow).
 void CoopSeamStreamChannel(int *channel) {
     if (const std::optional<coop::PlayerNo> rider = coop::RidepodVoiceNow(); channel != nullptr && rider) {
         *channel = coop::RidepodStreamOf(*rider);
@@ -393,6 +425,10 @@ void CoopSeamStreamChannel(int *channel) {
     }
     if (channel != nullptr && coop::g_sound_part.player && !coop::SwitchOn(coop::TestSwitch::kOwnMusicWorld)) {
         *channel = coop::OwnStreamOf(*coop::g_sound_part.player);
+        return;
+    }
+    if (const std::optional<coop::PlayerNo> talks = coop::TalkVoiceNow(); channel != nullptr && *channel == coop::kWorldStream && talks) {
+        *channel = coop::TalkStreamOf(*talks);
     }
 }
 
@@ -448,6 +484,9 @@ int CoopSeamEventSoundLoad(int port, unsigned int *pack, int *sound_id) {
 // pass is that player's: played on the copies that seat it (its own part's run on its copy alone, and the plain game, play it
 // as ever).
 int CoopSeamSoundLeftOut(unsigned int snd_id, int se_no) {
+    if (coop::TalkEnds()) {
+        return 1; // (its rest is unseen and unheard: talk_end.ipp)
+    }
     if (coop::g_sound_part.caller) { // (said here: the game's own sound routine has it)
         coop::LogLine("view: the game plays sound %d of bank %08x: player %d's call for help\n", se_no, snd_id, coop::g_sound_part.caller->number());
     }

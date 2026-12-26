@@ -29,6 +29,7 @@
 #include "coop/players/records.hpp"
 #include "coop/players/ridepod_voice.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/shop_acts.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/monster_near.hpp"
 #include "coop/players/swap_set.hpp"
@@ -47,6 +48,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_takers", Lifetime::kFloor, ResetTakes},
     {"g_near", Lifetime::kFloor, ResetNear},
     {"g_event_takers", Lifetime::kFloor, ResetEventTakers},
+    {"g_refused", Lifetime::kSession, shop::ResetRefused},
     {"g_event_slots", Lifetime::kFloor, ResetEventSlot}, // (a leaver's own event is called off with its body: LeaveBody)
     {"g_event_rooms", Lifetime::kFloor, ResetEventRoom},
     {"g_event_reads", Lifetime::kFloor, DropEventReads, nullptr, nullptr, nullptr, DropEventReads},
@@ -93,7 +95,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
 
 constexpr WholeRecord kPlayersWhole[] = {
     {"g_leave_event", Lifetime::kFloor, ResetEventNumber},
-    {"g_talk_pick", Lifetime::kFloor, support::ResetTalkPick},
+    {"g_talk_picks", Lifetime::kFloor, support::ResetTalkPick},
     {"g_defeat", Lifetime::kFloor, ResetDefeat},
     {"g_form_kept", Lifetime::kFloor, ResetFormShot}, // (the live value; each player's is its swap copy, g_swap's)
     {"g_text", Lifetime::kFloor, ResetTextWindows}, // (one reset for the three: the windows' words, their serials, this copy's side)

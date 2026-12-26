@@ -421,6 +421,8 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
                 PlaceAtTownExit(setup, at);
             }
         }
+        ScriptVarsFrame(at, [](const char *line) { Say(line); });
+        OwnEventFrame(at, tick);
         for (LocalRow::Setup &setup : g_row.houses) {
             if (!setup.done && at >= setup.tick) {
                 PlaceAtHouse(setup, at);

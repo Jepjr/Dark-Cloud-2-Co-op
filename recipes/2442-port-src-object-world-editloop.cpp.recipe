@@ -1,0 +1,179 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 7d669245cd11e7ca12ecd6112507f793f7898766
+to ea9ac2b863a79f6dba09aa6758ca429be75646ca
+@@ -1013,0 +1014,10
++static void TownEventStart(int event_no) {
+=2268 59156fb34b6ecb72
+=1117 9dc47d4d09f21564
++
+=2271 c8b4b908953633ff
+=2272 15b83f6ad7100619
+=2273 c0995773da8957d9
++            }
++}
++
+@@ -1499,0 +1510,76
++static void TownEventBranch(int &finish, int &change_mode, int &open_menu, int &menu_mode, int &return_to_player, int &start_event) {
+=1878 e932dbba92156ead
+=1879 f11fc3a7ee546aab
+=1880 264a57d1acc0f0e7
+=1881 c64d55f93df6c7cb
++                        break;
+=1883 05a08a2e1c0ba10c
+=1884 5b76dcc4d3cc0bdf
+=1881 c64d55f93df6c7cb
++                        break;
+=1887 63d69e77eb061ba0
+=1888 75369381619d9ec7
+=1881 c64d55f93df6c7cb
++                        break;
+=1891 2b608d2681f6ef7c
+=1881 c64d55f93df6c7cb
++                        break;
+=1894 47a2dd39a963bf73
+=1212 bb0e80e724ee30f8
++                        open_menu = 1;
++                        break;
+=1898 af0a515388b5dfc0
++                        finish = 1;
++                        break;
+=1901 f7fa1680fc1223ec
+=1902 f00709c3aeae563d
+=1903 76cb8db2ce0be275
+=1904 8eede5b43f0e0c14
++
+=1906 5ed9f7d8db31771b
+=1907 404dbef55aac5168
++                        }
++
+=1910 a1b09a6ad82496f8
+=1911 0510689bd9e6f868
++                        break;
+=1913 5e098deabd022e62
+=1914 22ce9ff795478c2a
+=1904 8eede5b43f0e0c14
++
+=1906 5ed9f7d8db31771b
+=1907 404dbef55aac5168
++                        }
++
+=1910 a1b09a6ad82496f8
+=1911 0510689bd9e6f868
++                        break;
+=1924 9c65b86094b9e9c4
+=1925 2f102421a7dc57a7
+=1904 8eede5b43f0e0c14
++
+=1906 5ed9f7d8db31771b
+=1907 404dbef55aac5168
++                        }
++
+=1910 a1b09a6ad82496f8
+=1911 0510689bd9e6f868
++                        break;
++                    default:
+=1936 13b5917677421978
+=1937 252621c38a188d22
++                        }
++
++                        break;
++                }
++
+=1943 050621819c91e328
+=1096 360984bf0829b4bd
+=1095 66952dfcf94799d8
++                }
++
+=1948 1338ecc688c4fc39
+=1949 f2ba4bf7e9d0e810
++                }
++}
++
+@@ -1866,0 +1953,1
++                CoopSeamTownTalks(TownEventBranch, TownEventStart, finish, change_mode, open_menu, menu_mode);
+@@ -1878,73 +1965,1
+- e932dbba92156ead
+- f11fc3a7ee546aab
+- 264a57d1acc0f0e7
+- c64d55f93df6c7cb
+- a0b9ed8d21b4c94b
+- 05a08a2e1c0ba10c
+- 5b76dcc4d3cc0bdf
+- c64d55f93df6c7cb
+- a0b9ed8d21b4c94b
+- 63d69e77eb061ba0
+- 75369381619d9ec7
+- c64d55f93df6c7cb
+- a0b9ed8d21b4c94b
+- 2b608d2681f6ef7c
+- c64d55f93df6c7cb
+- a0b9ed8d21b4c94b
+- 47a2dd39a963bf73
+- bb0e80e724ee30f8
+- 37343da6e9e954e2
+- a0b9ed8d21b4c94b
+- af0a515388b5dfc0
+- 207f9602755288f7
+- a0b9ed8d21b4c94b
+- f7fa1680fc1223ec
+- f00709c3aeae563d
+- 76cb8db2ce0be275
+- 8eede5b43f0e0c14
+- e3b0c44298fc1c14
+- 5ed9f7d8db31771b
+- 404dbef55aac5168
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- a1b09a6ad82496f8
+- 0510689bd9e6f868
+- a0b9ed8d21b4c94b
+- 5e098deabd022e62
+- 22ce9ff795478c2a
+- 8eede5b43f0e0c14
+- e3b0c44298fc1c14
+- 5ed9f7d8db31771b
+- 404dbef55aac5168
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- a1b09a6ad82496f8
+- 0510689bd9e6f868
+- a0b9ed8d21b4c94b
+- 9c65b86094b9e9c4
+- 2f102421a7dc57a7
+- 8eede5b43f0e0c14
+- e3b0c44298fc1c14
+- 5ed9f7d8db31771b
+- 404dbef55aac5168
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- a1b09a6ad82496f8
+- 0510689bd9e6f868
+- a0b9ed8d21b4c94b
+- 784066da4f44bf56
+- 13b5917677421978
+- 252621c38a188d22
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- a0b9ed8d21b4c94b
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 050621819c91e328
+- 360984bf0829b4bd
+- 66952dfcf94799d8
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 1338ecc688c4fc39
+- f2ba4bf7e9d0e810
+- 0bf0a088a649c22d
++                TownEventBranch(finish, change_mode, open_menu, menu_mode, return_to_player, start_event);
+@@ -2268,7 +2283,1
+- 59156fb34b6ecb72
+- 9dc47d4d09f21564
+- e3b0c44298fc1c14
+- c8b4b908953633ff
+- 15b83f6ad7100619
+- c0995773da8957d9
+- 86afdf70a95436e8
++            TownEventStart(event_no);

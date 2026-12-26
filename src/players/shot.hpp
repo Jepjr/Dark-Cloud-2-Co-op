@@ -17,6 +17,8 @@ namespace coop {
 
 // Whether shots are their players' own here: on a floor with members (not the plain game, nor the twin spheda-holds-floor).
 bool OwnShots();
+// Whether a town's talks are: in a town with members.
+bool OwnTalks();
 // The player whose shot runs now, or nothing.
 std::optional<PlayerNo> ShooterNow();
 bool Shoots(PlayerNo player);

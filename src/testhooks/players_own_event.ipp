@@ -1,7 +1,7 @@
 // players_own_event.ipp: the own events' rows (part of players_row.cpp, included in place: no unit of its own; debug\test\tests\
 // test_own_event.py; s10-own-event). Jep, 2026-12-23.
 // Every running slot, as it changes: "row: own event tick=<t> player=<n> event=<number> thing=<chest or monster, -1 none> menu=<the menu it
-// waits for, 0 none> floor=<the floor's own mode>", and "row: own event tick=<t> player=<n> none" once it is over.
+// waits for, 0 none> floor=<the floor's own mode; a town's control mode, 1 the walk>", and "row: own event tick=<t> player=<n> none" once it is over.
 // Beside it, as it changes: "row: own things tick=<t> player=<n> block=<first> memory=<from>+<size> own=<pictures> elsewhere=<pictures> words=<open words>
 // tables=<message tables not this copy's>"
 // (event_slot.hpp EventSeen), and "row: own place tick=<t> memory=<from>+<size> fishing=<0/1>": the place's own stack 5.
@@ -10,6 +10,23 @@
 // DC2_ROW_OWN=<tick>:<player>:<what>;...   (or a wait in the tick's place, script_reads.cpp) on every copy alike, each said "row: own set <what> player=<n> tick=<t> ...":
 //   talk    the player stands by the nearest live monster that is no boss, which has words (the game's own talk check answers a monster form
 //           alone; its debug switch, monster_talk, lets a hero ask it): the row's press starts the talk
+//   villager  in a town: the player stands by the town's villager of its own number (the first for player 1, ...) among those whose talk area is
+//           their own spot, so each player has one
+//   shop    in a town: the player stands by the keeper who sells in the open (villager 33 of Palm Brinks, palm_brinks_talk.luau), each player at a side;
+//           with that one not about, the first villager is given the number, and so the keeper's talk
+//   coins   in a town: the player stands by the coin collector (villager 4, as "shop" does) with both rare coins in its bag, the collector's request taken on
+//   garment in a town: the player stands by the tailor (villager 11), its garment finished and not yet given
+//   with    in a town: the player stands by the villager a player was last put by, at its other side, and so the town keeps that villager still: it does so for
+//           player 1 alone (editloop.cpp StayNearVillager), and from player 2 alone a villager walks on
+// After "villager", "shop", "coins" and "garment", every fifth tick of the next sixty: "row: own stand tick=<t> player=<n> villager=<slot> away=<how far> reach=<how near a talk is asked: the villager's own, or 30>"
+//   counter in a house: the player stands before the counter of the first villager who is asked over one (its talk area is not its own spot): that area is in
+//           the counter, so a step from it towards where player 1 came in, each player at a side. Player 1 is put there first
+//   purse   every player has 5,000 of its own and 3 Bread on the first place of its bag's second line (where the shop's page goes from the first of
+//           its goods), and one Shield Kit is left to buy (the game sells 21 in all)
+//   shot    the picture this copy last drew, where the player is at it: <its folder>\own-<tick>.png
+//   kit     its own shop's page says yes to one Shield Kit, as a press on its question does (view own_shop.cpp)
+//   here    nothing: where the player stands is where "home" takes it
+//   home    from that tick on, as soon as no event of its own runs: the player stands again where "here", "villager" or "shop" found it (a press asks no second talk)
 //   stone   the player stands by the floor's geostone (made here on a floor that has none)
 //   chest   the player stands by the chest DC2_ROW_PLACE_CHEST last stood somebody by
 //   lock    that chest is locked, no trap on it
@@ -19,6 +36,11 @@
 //   kill    the monster the player's own event talks to has no life left, as another's last blow leaves it
 //   fade    its screen is faded out to black as the bag-full menu's script does before that menu ("row: own fade left" says it)
 //   clear   the floor's monsters are gone, and the mimics but that chest's: the next look of the game finds the floor cleared (event 1500, everyone's)
+
+// With DC2_ROW_SHOP_SAY, as it changes: "row: own shop tick=<t> money=<player 1's>/<player 2's> kits=<bought> bags=<item>x<how many>,.../<player 2's>",
+// and "row: own kept tick=<t> coins=<the collector's request: 1 taken on, 2 done>/<the collector's place in the party, 128 in> garment=<the tailor's two> stone=<the
+// flag "a geostone was told of"> windows=<the place's message windows open on this copy>",
+// and "row: own words tick=<t> player=<n> window=<which of its talk's messages and choices, from 1> said=<0 revealing, 1 a page's end, 2 read to its end>".
 
 struct OwnRowSet {
     long long   tick = 0;
@@ -30,8 +52,12 @@ struct OwnRowSet {
 struct OwnRowSay {
     bool                   read = false;
     std::vector<OwnRowSet> sets;
-    std::string            said[coop::kMaxPlayers], asks[coop::kMaxPlayers], things[coop::kMaxPlayers], place;
+    std::string            said[coop::kMaxPlayers], asks[coop::kMaxPlayers], things[coop::kMaxPlayers], place, shop, kept, words[coop::kMaxPlayers];
+    int                    windows[coop::kMaxPlayers]{}, serial[coop::kMaxPlayers]{};
     int                    fish_mark = -1;
+    float                  home[coop::kMaxPlayers][4]{};
+    int                    villager[coop::kMaxPlayers]{}, last_villager = 0; // (scene slots; 0: put by none)
+    long long              stood[coop::kMaxPlayers]{};
 };
 // LOCAL, lifetime: process. The rows' own bookkeeping.
 OwnRowSay g_own_row;
@@ -106,6 +132,246 @@ int NearestKind(CActionChara &body) {
     return kind;
 }
 
+void NoteVillager(coop::PlayerNo player, int slot, long long at) {
+    g_own_row.villager[player.row()] = g_own_row.last_villager = slot;
+    g_own_row.stood[player.row()] = at;
+}
+
+std::string StandWith(coop::PlayerNo player, CActionChara &body) {
+    CScene *const      scene = GetMainScene();
+    const int          slot = g_own_row.last_villager;
+    CCharacter2 *const villager = scene != nullptr && slot > 0 && scene->IsActive(1, slot) != 0 ? scene->GetCharacter(slot) : nullptr;
+    if (villager == nullptr) {
+        return "nowhere (nobody was put by a villager)";
+    }
+    float at[4]{};
+    villager->GetPosition(at);
+    body.GetPosition(g_own_row.home[player.row()]);
+    body.SetPosition(at[0], at[1], at[2] + 12.0f);
+    return "villager=" + std::to_string(slot);
+}
+
+void SayStand(coop::PlayerNo player, long long at) {
+    const int       slot = g_own_row.villager[player.row()];
+    const long long since = at - g_own_row.stood[player.row()];
+    if (slot == 0 || since > 60 || since % 5 != 0 || GetMainScene() == nullptr) {
+        return;
+    }
+    CCharacter2 *const  villager = GetMainScene()->GetCharacter(slot);
+    CActionChara *const body = coop::BodyOf(player);
+    if (villager == nullptr || body == nullptr) {
+        return;
+    }
+    float stands[4]{}, own[4]{}, area[4]{};
+    GetMainScene()->villager_mngr.GetTalkRect(slot, area);
+    villager->GetPosition(stands);
+    body->GetPosition(own);
+    char said[120];
+    std::snprintf(said, sizeof said, "row: own stand tick=%lld player=%d villager=%d away=%.1f reach=%.0f", at, player.number(), slot, mgDistVector(stands, own),
+                  area[3] > 0.0f ? area[3] : 30.0f);
+    Say(said);
+}
+
+std::string StandByVillager(coop::PlayerNo player, CActionChara &body, long long tick) {
+    CScene *scene = GetMainScene();
+    int     nth = 0;
+    for (int slot = SCENE_VILLAGER_SLOT_TOP; scene != nullptr && slot < SCENE_TALK_SLOT_END; ++slot) {
+        float        rect[4]{}, at[4]{};
+        CCharacter2 *villager = scene->IsActive(1, slot) != 0 ? scene->GetCharacter(slot) : nullptr;
+        if (villager == nullptr || scene->villager_mngr.GetTalkRect(slot, rect) != 0 || ++nth < player.number()) {
+            continue;
+        }
+        villager->GetPosition(at);
+        body.GetPosition(g_own_row.home[player.row()]);
+        body.SetPosition(at[0] + 12.0f, at[1], at[2]); // (as PlaceAtVillager's)
+        NoteVillager(player, slot, tick);
+        return "villager=" + std::to_string(slot);
+    }
+    return "nowhere (villagers=" + std::to_string(nth) + ")";
+}
+
+// The player beside the town's villager of that number; one not about: the first villager is given it, and so its talk.
+std::string StandByNumber(coop::PlayerNo player, CActionChara &body, int number, long long tick) {
+    CScene *const scene = GetMainScene();
+    int           found = -1, first = -1;
+    std::string   there;
+    for (int slot = SCENE_VILLAGER_SLOT_TOP; scene != nullptr && slot < SCENE_TALK_SLOT_END; ++slot) {
+        float rect[4]{};
+        if (scene->IsActive(1, slot) == 0 || scene->GetCharacter(slot) == nullptr || scene->villager_mngr.GetTalkRect(slot, rect) != 0) {
+            continue;
+        }
+        there += " " + std::to_string(scene->GetCharaNo(slot));
+        first = first < 0 ? slot : first;
+        found = scene->GetCharaNo(slot) == number ? slot : found;
+    }
+    const bool made = found < 0;
+    if (made && first < 0) {
+        return "nowhere (no villager)";
+    }
+    if (made) {
+        found = first;
+        scene->SetCharaNo(found, number);
+    }
+    float stands[4]{};
+    scene->GetCharacter(found)->GetPosition(stands);
+    body.GetPosition(g_own_row.home[player.row()]);
+    body.SetPosition(stands[0] + (player.row() % 2 == 0 ? 12.0f : -12.0f), stands[1], stands[2]);
+    NoteVillager(player, found, tick);
+    return "villager=" + std::to_string(found) + " made=" + (made ? "1" : "0") + " there:" + there;
+}
+
+// The save as the coin collector's talk (palm_brinks_quests.luau) or the tailor's (villager_recruitment.luau) asks for it: the town's first request
+// done, the villager's own taken on, the villager not joined yet, and the coins in the player's own bag or the garment finished.
+constexpr int kCollector = 4, kCollectorAsks = 2, kCoins[] = {201, 202}, kTailor = 11, kTailorAsks = 7, kSmithsLeft = 104, kTailorAt = 8, kStoneTold = 31;
+
+std::string AskReady(coop::PlayerNo player, CActionChara &body, bool coins, long long tick) {
+    CSaveData *const save = GetSaveData();
+    const int        asks = coins ? kCollectorAsks : kTailorAsks;
+    if (save == nullptr) {
+        return "nowhere (no save)";
+    }
+    QUEST_PLAY_DATA *const requests = save->quest_data.play;
+    requests[0].accepted = requests[0].cleared = 1;
+    requests[asks].accepted = 1;
+    requests[asks].cleared = 0;
+    PARTY_CHARA_INFO &person = GetUserDataMan()->party_chara[(coins ? kCollector : kTailor) - 1];
+    person.status = 0; // (this moment's save has both joined already: as one who never has)
+    person.chara_no = -1;
+    person.point = 0;
+    if (coins) {
+        save->SetBitFlag(kSmithsLeft, 1);
+        coop::WithBagInGame(player, [](void *) {
+            for (int coin : kCoins) {
+                GetUserDataMan()->GetItem(coin, 1);
+            }
+        }, nullptr);
+    } else {
+        save->SetShortFlag(kTailorAt, 2);
+    }
+    return StandByNumber(player, body, coins ? kCollector : kTailor, tick);
+}
+
+std::string StandAtCounter(coop::PlayerNo player, CActionChara &body) {
+    CScene *const scene = GetMainScene();
+    for (int slot = SCENE_VILLAGER_SLOT_TOP; scene != nullptr && slot < SCENE_TALK_SLOT_END; ++slot) {
+        CCharacter2 *const keeper = scene->IsActive(1, slot) != 0 ? scene->GetCharacter(slot) : nullptr;
+        float              area[4]{}, at[4]{}, turn[4]{};
+        if (keeper == nullptr || scene->villager_mngr.GetTalkRect(slot, area) == 0) {
+            continue;
+        }
+        const float range = area[3] > 0.0f ? area[3] : 30.0f;
+        keeper->GetPosition(at);
+        keeper->GetRotation(turn);
+        sceVu0FMATRIX to_world;
+        mgUnitMatrix(to_world);
+        mgCreateMatrixPY(to_world, at, turn[1]);
+        area[3] = 1.0f;
+        sceVu0ApplyMatrix(at, to_world, area); // (as the game's own look for a talk: scenevillager.cpp GetTalkEvent)
+        body.GetPosition(g_own_row.home[player.row()]);
+        const float *const came = g_own_row.home[0];
+        const float        dx = came[0] - at[0], dz = came[2] - at[2], away = std::max(std::sqrt(dx * dx + dz * dz), 1.0f);
+        constexpr float    kBefore = 22.0f; // (the area reaches 30: near enough for the press, clear of the counter)
+        const float        side = player.row() % 2 == 0 ? 8.0f : -8.0f;
+        body.SetPosition(at[0] + (dx * kBefore - dz * side) / away, g_own_row.home[player.row()][1], at[2] + (dz * kBefore + dx * side) / away);
+        char said[120];
+        std::snprintf(said, sizeof said, "villager=%d number=%d area=%.0f,%.0f range=%.0f", slot, scene->GetCharaNo(slot), at[0], at[2], range);
+        return said;
+    }
+    return "nowhere (nobody asked over a counter)";
+}
+
+std::string AskKit(coop::PlayerNo player) {
+    if (!coop::OwnRow(player).PlaysNow()) {
+        return "not here";
+    }
+    constexpr int kPrice = 500;
+    coop::AskAct(player, coop::shop::BuyAct({.item = ITEM_ID_SHIELD_KIT, .count = 1, .mode = SHOP_SELL_MODE_MONEY, .total = kPrice}));
+    return "price=" + std::to_string(kPrice);
+}
+
+// Every player's purse and Bread; false: one has none of its own here.
+bool FillPurses() {
+    for (coop::PlayerNo player : coop::AllPlayers()) {
+        const auto bag = coop::roster::In(player) ? coop::LiveBagOf(player) : std::nullopt;
+        if (!bag) {
+            if (coop::roster::In(player)) {
+                return false;
+            }
+            continue;
+        }
+        *bag->gilda = 5000;
+        coop::WithBagInGame(player, [](void *) {
+            constexpr int  kBread = 0x10C, kSecondLine = 6;
+            CGameDataUsed *places = GetUserDataMan()->used_data;
+            GetUserDataMan()->GetItem(kBread, 3);
+            for (CGameDataUsed &place : std::span(GetUserDataMan()->used_data)) {
+                if (place.item_no == kBread) {
+                    std::swap(place, places[kSecondLine]);
+                    return;
+                }
+            }
+        }, nullptr);
+    }
+    return true;
+}
+
+// What each player's bag has, by the item's number.
+std::string ItemsInBag(coop::PlayerNo player) {
+    std::map<int, int> items;
+    coop::WithBagInGame(player, [](void *sum) {
+        for (CGameDataUsed &place : std::span(GetUserDataMan()->used_data)) {
+            if (place.item_no > 0) {
+                (*static_cast<std::map<int, int> *>(sum))[place.item_no] += place.GetNum();
+            }
+        }
+    }, &items);
+    std::string said;
+    for (const auto &[item, many] : items) {
+        said += (said.empty() ? "" : ",") + std::to_string(item) + "x" + std::to_string(many);
+    }
+    return said;
+}
+
+std::string OwnShot(coop::PlayerNo player, long long at) {
+    if (!coop::OwnRow(player).PlaysNow() || std::getenv("DC2_ROW_LOG") == nullptr) {
+        return "not here";
+    }
+    std::vector<std::uint8_t>   pixels;
+    std::uint32_t               width = 0, height = 0;
+    const std::filesystem::path path = std::filesystem::path(std::getenv("DC2_ROW_LOG")).parent_path() / ("own-" + std::to_string(at) + ".png");
+    const bool ok = (gfx::ReadbackTexture(gfx::kPreviousFrame, pixels, width, height) || gfx::ReadbackFrame(pixels, width, height)) &&
+                    gfx::WritePng(path, pixels.data(), width, height);
+    return ok ? "made" : "none";
+}
+
+void SayShop(long long tick) {
+    if (std::getenv("DC2_ROW_SHOP_SAY") == nullptr || GetUserDataMan() == nullptr) {
+        return;
+    }
+    std::string money, bags;
+    for (coop::PlayerNo player : coop::AllPlayers()) {
+        const auto bag = coop::roster::In(player) ? coop::LiveBagOf(player) : std::nullopt;
+        money += (player.row() > 0 ? "/" : "") + std::to_string(bag ? *bag->gilda : 0);
+        bags += (player.row() > 0 ? "/" : "") + (bag ? ItemsInBag(player) : std::string());
+    }
+    std::string said = "money=" + money + " kits=" + std::to_string(GetUserDataMan()->special_item_bought) + " bags=" + bags;
+    if (said != std::exchange(g_own_row.shop, said)) {
+        Say("row: own shop tick=" + std::to_string(tick) + " " + said);
+    }
+    CSaveData *const save = GetSaveData();
+    int              open = 0;
+    for (int window = 0; GetMainScene() != nullptr && window < 4; ++window) {
+        const ClsMes *const mes = GetMainScene()->GetMessage(window);
+        open += mes != nullptr && mes->open != 0 && mes->mes_no != -1 ? 1 : 0;
+    }
+    said = "coins=" + std::to_string(GetQuestRequestStatus(kCollectorAsks)) + "/" + std::to_string(GetUserDataMan()->GetPartyCharaStatus(kCollector)) +
+           " garment=" + std::to_string(GetQuestRequestStatus(kTailorAsks)) + "/" + std::to_string(GetUserDataMan()->GetPartyCharaStatus(kTailor)) +
+           " stone=" + std::to_string(save != nullptr ? save->GetBitFlag(kStoneTold) : -1) + " windows=" + std::to_string(open);
+    if (said != std::exchange(g_own_row.kept, said)) {
+        Say("row: own kept tick=" + std::to_string(tick) + " " + said);
+    }
+}
+
 std::string StandByStone(CActionChara &body) {
     float at[4]{};
     body.GetPosition(at);
@@ -120,9 +386,44 @@ std::string StandByStone(CActionChara &body) {
     return std::string("made=") + (made ? "1" : "0");
 }
 
-std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &body) {
+std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &body, long long at) {
+    if (set.what == "shot") {
+        return OwnShot(player, at);
+    }
     if (set.what == "talk") {
         return StandByMonster(body);
+    }
+    if (set.what == "villager") {
+        return StandByVillager(player, body, at);
+    }
+    if (set.what == "shop") {
+        return StandByNumber(player, body, 33, at);
+    }
+    if (set.what == "coins" || set.what == "garment") {
+        return AskReady(player, body, set.what == "coins", at);
+    }
+    if (set.what == "with") {
+        return StandWith(player, body);
+    }
+    if (set.what == "counter") {
+        return StandAtCounter(player, body);
+    }
+    if (set.what == "purse") {
+        GetUserDataMan()->special_item_bought = 0x14;
+        return FillPurses() ? "money=5000 kits=20" : "none (no bag of its own)";
+    }
+    if (set.what == "kit") {
+        return AskKit(player);
+    }
+    if (set.what == "here") {
+        body.GetPosition(g_own_row.home[player.row()]);
+        const char *const map = GetMainScene() != nullptr ? GetMainScene()->GetMapName(GetMainScene()->active_map) : nullptr;
+        return std::string("noted map=") + (map != nullptr ? map : "none");
+    }
+    if (set.what == "home") {
+        const float *const home = g_own_row.home[player.row()];
+        body.SetPosition(home[0], home[1], home[2]);
+        return "back";
     }
     if (set.what == "stone") {
         return StandByStone(body);
@@ -181,6 +482,34 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
     return "unknown";
 }
 
+// The last message or choice of the player's own talk and what the step reads of it: a row presses on these lines, not on a time.
+void SayTalk(OwnRowSay &row, coop::PlayerNo player, long long tick) {
+    if (std::getenv("DC2_ROW_SHOP_SAY") == nullptr) {
+        return;
+    }
+    if (!coop::HasEvent(player)) {
+        row.windows[player.row()] = 0;
+        row.words[player.row()].clear();
+        return;
+    }
+    int last = 0, said = 0;
+    for (const coop::TextWindowNow &window : coop::TextWindowsOf(player)) {
+        if (static_cast<int>(window.serial) > last) {
+            last = static_cast<int>(window.serial);
+            said = window.said;
+        }
+    }
+    if (last == 0) {
+        return;
+    }
+    row.windows[player.row()] += last != std::exchange(row.serial[player.row()], last) ? 1 : 0;
+    std::string words = "window=" + std::to_string(row.windows[player.row()]) + " said=" + std::to_string(said);
+    if (words != row.words[player.row()]) {
+        Say("row: own words tick=" + std::to_string(tick) + " player=" + std::to_string(player.number()) + " " + words);
+        row.words[player.row()] = std::move(words);
+    }
+}
+
 void OwnEventFrame(long long at, long long tick) {
     OwnRowSay &row = g_own_row;
     if (!row.read) {
@@ -192,12 +521,13 @@ void OwnEventFrame(long long at, long long tick) {
         }
         const auto    player = coop::PlayerNo::FromNumber(set.player);
         CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
-        if (!set.done && at >= set.tick && body != nullptr) {
+        if (!set.done && at >= set.tick && body != nullptr && (set.what != "home" || !coop::HasEvent(*player))) {
             set.done = true;
-            const std::string said = OwnRowDo(set, *player, *body);
+            const std::string said = OwnRowDo(set, *player, *body, at);
             Say("row: own set " + set.what + " player=" + std::to_string(set.player) + " tick=" + std::to_string(at) + " " + said);
         }
     }
+    SayShop(tick);
     const coop::EventSeen place = PortLoopNo == LOOP_DUNGEON ? coop::PlaceStackNow() : coop::EventSeen{};
     const std::string     lies = "memory=" + std::to_string(place.memory) + "+" + std::to_string(place.size) + " fishing=" + std::to_string(coop::SubGameTakerNow() ? 1 : 0);
     if (coop::AnyEvent() && lies != row.place) {
@@ -213,9 +543,11 @@ void OwnEventFrame(long long at, long long tick) {
             Say("row: own things tick=" + std::to_string(tick) + " player=" + std::to_string(player.number()) + " " + things);
         }
         row.things[player.row()] = things;
+        SayTalk(row, player, tick);
+        SayStand(player, at);
         const std::string said = !coop::HasEvent(player) ? std::string("none")
                                                          : "event=" + std::to_string(coop::EventNumber(player)) + " thing=" + std::to_string(coop::EventThing(player)) +
-                                                               " menu=" + std::to_string(coop::EventMenuNo(player)) + " floor=" + std::to_string(DngStatus.mode);
+                                                               " menu=" + std::to_string(coop::EventMenuNo(player)) + " floor=" + std::to_string(PortLoopNo == LOOP_EDIT ? PortTownControlMode : static_cast<int>(DngStatus.mode));
         std::string &last = row.said[player.row()];
         if (said != last && !(last.empty() && said == "none")) {
             Say("row: own event tick=" + std::to_string(tick) + " player=" + std::to_string(player.number()) + " " + said);

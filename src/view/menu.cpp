@@ -23,6 +23,7 @@
 // looks and answers beside a running world (DCO2-NEW-coop-s7-world-hold).
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -61,7 +62,7 @@ struct OwnMenu {
     int  world_mode = 0;               // the world's DngStatus.mode while the menu's own value is in
     int  town_mode = EDIT_LOOP_WALK_MENU; // the town: the menu's own loop mode (a builder's parts menu: EDIT_LOOP_EDIT_MENU)
     int  event_menu = 0;               // the own event's menu this one is (EventMenuNo), 0: another
-    int  event_answered = 0;           // the last one closed here, until its answer has run on every copy
+    std::array<int, kMaxPlayers> event_answered{}; // by row: the last own event's menu closed here (EventMenuNo counts each ask): not opened again while its answer is on its way
     std::optional<PlayerNo> answered;  // the builder whose parts menu closed here, until its answer has run (its record)
     int  world_rate = 0;               // mgFrameRate as the world ran before the menu set its own
     int  world_light = -1;             // the world's active lighting slot
@@ -325,9 +326,10 @@ void CloseMenu() {
         }
         if (g_menu.close_act && !AskAct(*g_menu.owner, *g_menu.close_act)) {
             coop::LogLine("players: own menu: player %d's act at its close: no room for it, nothing asked\n", g_menu.owner->number());
-        } else if (parts || g_menu.event_menu != 0) {
+        } else if (parts) {
             g_menu.answered = g_menu.owner;
-            g_menu.event_answered = g_menu.event_menu;
+        } else if (g_menu.event_menu != 0 && g_menu.close_act) { // (an event's menu that never answered opens again)
+            g_menu.event_answered[g_menu.owner->row()] = SwitchOn(TestSwitch::kShopAnswerForgot) ? 0 : g_menu.event_menu;
         }
     }
     PartsShownEnd();
@@ -345,9 +347,8 @@ void CloseMenu() {
     g_menu.event_menu = 0;
 }
 
-// The game's close of an event's menu (DngEventMenuFrame's), as its player's own: the answer goes to every copy as one act with the close.
-void EventMenuExit() {
-    MenuMainExit();
+// An event's menu closed, as its player's own: the answer goes to every copy as one act with the close.
+void EventMenuAnswers() {
     if (EventMenuNo(*g_menu.owner) != g_menu.event_menu) {
         return; // (its event was called off: there is nothing to answer)
     }
@@ -356,20 +357,35 @@ void EventMenuExit() {
                                  ActPlace{ActPlaceKind::kNone, g_menu.event_menu, 0}, 0};
 }
 
+// The game's close of an event's menu (DngEventMenuFrame's), with its answer.
+void EventMenuExit() {
+    MenuMainExit();
+    EventMenuAnswers();
+}
+
 // The close block of the floor's own menu: the game's, or an event's menu's.
 void (*FloorClose(void (*close)()))() {
     return g_menu.event_menu != 0 ? &EventMenuExit : close;
 }
 
-// The menu a player's own event waits for opens here, as that player's own menu: of the player drawn, else of another who plays here.
+// The menu a player's own event waits for opens here, as that player's own menu: of the player drawn, else of another who plays here. In a town as
+// a builder's parts menu does (OpenPartsMenu): the town's loop runs its own open for it, with the menu's mode.
 bool OpenEventMenu() {
-    if (g_menu.owner || g_menu.pauser || DngStatus.mode != DNG_STATUS_FIELD) {
+    for (PlayerNo player : AllPlayers()) { // (a mark ends with its own ask: one who shopped while cut off counts from the group's number again once back)
+        int &mark = g_menu.event_answered[player.row()];
+        if (mark != EventMenuNo(player) && !SwitchOn(TestSwitch::kShopMarkKept)) {
+            mark = 0;
+        }
+    }
+    const bool town = CurrentPlace() == Place::kTown;
+    const bool world = town ? PortTownControlMode == EDIT_CONTROL_PLAYER && PortTownLoopMode == EDIT_LOOP_WALK : DngStatus.mode == DNG_STATUS_FIELD;
+    if (g_menu.owner || g_menu.pauser || !world) {
         return false;
     }
     std::optional<PlayerNo> asks;
     for (PlayerNo player : AllPlayers()) {
         const int menu = EventMenuNo(player);
-        if (menu != 0 && OwnRow(player).PlaysNow() && (IsView(player) || !asks) && !(g_menu.answered == player && g_menu.event_answered == menu)) {
+        if (menu != 0 && OwnRow(player).PlaysNow() && (IsView(player) || !asks) && g_menu.event_answered[player.row()] != menu) {
             asks = player;
         }
     }
@@ -380,6 +396,10 @@ bool OpenEventMenu() {
     g_menu.opening = true;
     g_menu.event_menu = EventMenuNo(*asks);
     PutEventMenu(*asks);
+    if (town) {
+        g_menu.world_mode = PortTownLoopMode;
+    }
+    OwnShopOpens(*asks);
     OwnRow(*asks).menu.open = true;
     coop::LogLine("players: own menu: the menu of player %d's own event opens\n", asks->number());
     return true;
@@ -525,6 +545,9 @@ void RunTownMenu(TownMenuFrame frame, int &finish) {
     }
     g_work.town_summed = g_work.watch && !closed;
     g_work.town_sum = g_work.town_summed ? WorkSum() : 0;
+    if (closed && g_menu.event_menu != 0) {
+        EventMenuAnswers();
+    }
     EndPart(closed && SwitchOn(TestSwitch::kMenuCloseBody));
     if (closed) {
         CloseMenu();
@@ -586,6 +609,12 @@ void LeaveOwnMenu(PlayerNo player) {
     }
     if (g_menu.pauser == player) {
         g_menu.pauser.reset();
+    }
+}
+
+void OwnMenuPut(PlayerNo player) {
+    if (!SwitchOn(TestSwitch::kShopMarkKept)) { // (its answer went to the group this copy left; the world put in may wait for the menu of that very number)
+        g_menu.event_answered[player.row()] = 0;
     }
 }
 
@@ -938,6 +967,9 @@ void CoopSeamMenuProbe(int where) {
         if (where == 11 && g_menu.opening) {
             g_menu.world_rate = mgFrameRate;
             g_menu.ticks = 0;
+            if (g_menu.event_menu != 0 && MenuArg.open_type == MENU_OPEN_SHOP) {
+                OwnMenuSong(*g_menu.owner);
+            }
             BeginPart(*g_menu.owner);
             MenuBodyStorage(&MenuArg);
             OwnMenuStack(&MenuArg);
@@ -1448,6 +1480,10 @@ void CoopSeamTownMenuRequest(void (*request)(int &, int &, int &, int &, int &, 
         },
         [](PlayerNo) { return true; });
     CameraOfView(camera);
+    if (open_menu == 0 && OpenEventMenu()) { // (a shop's page: its player's own talk asked for it)
+        open_menu = 1;
+        menu_mode = EDIT_LOOP_WALK_MENU;
+    }
     seal::SwapsAgreed();
     trade::Step(MayChangeHero); // the trade's one deciding place, once a tick, after every member's request
 }
@@ -1567,10 +1603,11 @@ void CoopSeamTownMenuOver(void (*own)(int &, CCharacter2 *, SubGameInfo *), int 
             mgFrameRate = g_menu.menu_rate;
         }
         if (finish != 0 || PortTownLoopMode != EDIT_LOOP_WALK || PortTownControlMode != EDIT_CONTROL_PLAYER || g_menu.close_asked ||
-            (g_menu.town_mode == EDIT_LOOP_EDIT_MENU && !InPartsMenu(*g_menu.owner))) {
+            (g_menu.town_mode == EDIT_LOOP_EDIT_MENU && !InPartsMenu(*g_menu.owner)) ||
+            (g_menu.event_menu != 0 && EventMenuNo(*g_menu.owner) != g_menu.event_menu)) {
             // The world left the walk (an event's scene, the loop's end), or the menu's own page asked its close
-            // (CoopSeamChrPageChange), or a parts menu's builder builds no more: the menu ends by the game's own exit.
-            AsOwner(*g_menu.owner, [] { MenuMainExit(); });
+            // (CoopSeamChrPageChange), or a parts menu's builder builds no more, or its own talk was called off: the menu ends by the game's own exit.
+            AsOwner(*g_menu.owner, g_menu.event_menu != 0 ? &EventMenuExit : [] { MenuMainExit(); });
             CloseMenu();
         } else {
             RetakeBackdrop();

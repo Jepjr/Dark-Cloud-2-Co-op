@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
+#include "coop/core/stream_channels.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
@@ -61,6 +62,13 @@ struct EventTakers {
     std::optional<PlayerNo> jumper;          // whose event just ended on a jump (TakeJumper: the same step)
     std::optional<PlayerNo> editor;          // whose event just ended by opening the Georama mode (TakeEditor: the same step)
     std::array<signed char, std::extent_v<decltype(CScene::chara)>> shown{}; // each scene slot as the event began: 1 shown, 0 hidden, -1 empty
+    std::array<signed char, std::extent_v<decltype(CScene::chara)>> own_shown[kMaxPlayers]{}; // the same, as each player's own talk began
+    bool                    own_story[kMaxPlayers]{}; // the player's own talk wrote a save flag: its jump is everyone's
+    std::array<std::uint32_t, SAVE_BIT_FLAG_MAX / 32> own_flags{}; // the save's flags as the tick of an own talk that runs now began
+    bool                    loads = false;   // an own talk became the place's to go on in another script (TalkTickEnds)
+    bool                    ends_talks = false; // the place's script is to be another: this step ends the talks in it, and the next loads it
+    std::optional<PlayerNo> loader;          // ... whose own talk loads it (nothing: the place's event)
+    std::optional<PlayerNo> voice;           // whose own talk last became the place's: its voice stays on that one's channel (TalkVoiceNow)
     unsigned long           begun = ~0ul;    // the step the town's event last started on (CoopSeamTownEventBegin)
     bool                    left = false;    // the event that runs had a taker who left the place (EventTakerLeft)
     bool                    let_go = false;  // its player is cut off: its menu closes and it ends (LetEventMenuGo), and this with it
@@ -124,16 +132,20 @@ void NoteChestsBefore() {
     g_chest_openings.givings_at_begin = g_chest_openings.givings;
 }
 
+void NoteShown(std::array<signed char, std::extent_v<decltype(CScene::chara)>> &shown) {
+    CScene *const scene = PlaceScene();
+    for (std::size_t slot = 0; slot < shown.size(); ++slot) {
+        CCharacter2 *const character = scene != nullptr ? scene->GetCharacter(static_cast<int>(slot)) : nullptr;
+        shown[slot] = character == nullptr ? -1 : character->GetShow() != 0 ? 1 : 0;
+    }
+}
+
 // An event begins: no story yet, and the scene's characters as they stand.
 void NoteEventBegins() {
     g_event_takers.story = false;
     g_event_takers.left = false;
     g_event_takers.asker.reset();
-    CScene *const scene = PlaceScene();
-    for (std::size_t slot = 0; slot < g_event_takers.shown.size(); ++slot) {
-        CCharacter2 *const character = scene != nullptr ? scene->GetCharacter(static_cast<int>(slot)) : nullptr;
-        g_event_takers.shown[slot] = character == nullptr ? -1 : character->GetShow() != 0 ? 1 : 0;
-    }
+    NoteShown(g_event_takers.shown);
 }
 
 constexpr bool Jumps(int request) {
@@ -360,19 +372,98 @@ std::optional<PlayerNo> TakeJumper() {
 }
 
 void ShowAsBefore() {
-    CScene *const scene = PlaceScene();
-    for (std::size_t slot = 1; scene != nullptr && slot < g_event_takers.shown.size(); ++slot) { // (slot 0: the player's, a body's own)
+    CScene *const                 scene = PlaceScene();
+    const std::optional<PlayerNo> own = CurrentPlace() == Place::kTown ? EventScriptOf() : std::nullopt;
+    const auto                   &before = own ? g_event_takers.own_shown[own->row()] : g_event_takers.shown;
+    for (std::size_t slot = 1; scene != nullptr && slot < before.size(); ++slot) { // (slot 0: the player's, a body's own)
         CCharacter2 *const character = scene->GetCharacter(static_cast<int>(slot));
-        const int          shown = g_event_takers.shown[slot];
+        const int          shown = before[slot];
         if (character != nullptr && shown >= 0 && (character->GetShow() != 0) != (shown != 0)) {
             character->Show(shown);
         }
     }
 }
 
+void TalkBegins(PlayerNo player) {
+    NoteShown(g_event_takers.own_shown[player.row()]);
+    g_event_takers.own_story[player.row()] = false;
+}
+
+void TalkTickBegins() {
+    g_event_takers.own_flags = FlagsNow();
+    g_event_takers.loads = false;
+}
+
+void TalkTickEnds(PlayerNo player) {
+    g_event_takers.own_story[player.row()] = g_event_takers.own_story[player.row()] || FlagsNow() != g_event_takers.own_flags;
+    if (std::exchange(g_event_takers.loads, false) && PlaceScene() != nullptr && PlaceScene()->event_run != 0) {
+        g_event_takers.goes_on = true; // (event.cpp StartEventSyori, as in CoopSeamEventLoop)
+    }
+}
+
+void TalkToPlace(PlayerNo player) {
+    NoteEventNumber(EventNumber(player)); // (one of the place's may have run since the talk began)
+    EventToPlace(player, false);
+    support::TalkPickToPlace(player);
+    Slot(Taken::kEvent) = player;
+    g_event_takers.story = g_event_takers.own_story[player.row()] || FlagsNow() != g_event_takers.own_flags;
+    g_event_takers.left = false;
+    g_event_takers.asker.reset();
+    g_event_takers.voice = player;
+    g_event_takers.shown = g_event_takers.own_shown[player.row()];
+}
+
+std::optional<PlayerNo> TalkVoiceNow() {
+    if (CurrentPlace() != Place::kTown) {
+        return std::nullopt;
+    }
+    if (const std::optional<PlayerNo> own = EventScriptOf()) {
+        return own;
+    }
+    const std::optional<PlayerNo> voice = g_event_takers.voice; // (a line begun in the talk is waited for, and closed, by the event it is now)
+    return voice && PassingPlayer() == voice && EventTakerNow() == voice ? voice : std::nullopt;
+}
+
+bool TalkSpeaks() {
+    if (CurrentPlace() != Place::kTown) {
+        return false;
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (HasEvent(player) && EzBgmChannel(TalkStreamOf(player)).IsOpen()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void TalkJumps(int request) {
+    const std::optional<PlayerNo> player = CurrentPlace() == Place::kTown ? EventScriptOf() : std::nullopt;
+    if (!player || !Jumps(request)) {
+        return;
+    }
+    EventToPlace(*player, true); // (who stays has the town's own screen; who goes loads another place)
+    EzBgmChannel(TalkStreamOf(*player)).Stop();
+    EzBgmChannel(TalkStreamOf(*player)).Close();
+    g_event_takers.shown = g_event_takers.own_shown[player->row()];
+    g_event_takers.asker.reset();
+    g_event_takers.story = g_event_takers.own_story[player->row()] || FlagsNow() != g_event_takers.own_flags;
+    g_event_takers.jumper = g_event_takers.story ? std::nullopt : player;
+    EndOwnPass(); // (who goes is decided, and the place left, outside every pass)
+}
+
+void TalksOfOldScriptEnd() {
+    if (std::exchange(g_event_takers.ends_talks, false)) {
+        CallEventsOff("the town goes on in another script", std::exchange(g_event_takers.loader, std::nullopt));
+    }
+}
+
 std::optional<PlayerNo> EventTakerNow() {
     const std::optional<TakerNo> taker = TakerOf(Taken::kEvent);
     return taker ? std::optional<PlayerNo>(taker->player()) : std::nullopt;
+}
+
+bool OwnTalks() {
+    return !Plain() && CurrentPlace() == Place::kTown;
 }
 
 bool OwnShots() {
@@ -402,6 +493,9 @@ int SphidaStepBeside(CSphida *sphida) {
 }
 
 std::optional<PlayerNo> EventStarterNow() {
+    if (const std::optional<PlayerNo> own = EventScriptOf()) { // (inside a player's own event)
+        return own;
+    }
     const std::optional<PlayerNo> taker = EventTakerNow(), asker = g_event_takers.asker;
     return taker && asker && roster::In(*asker) ? asker : taker;
 }
@@ -650,6 +744,9 @@ int CoopSeamEventStart(int (*run)(int, CScene *), int *event_no, CScene *scene) 
     if (!taker) {
         return 0;
     }
+    if (CurrentPlace() == Place::kTown && HasEvent(taker->player())) {
+        CallEventOff(taker->player(), "a scene of theirs starts");
+    }
     const int number = *event_no;
     const SaveFlags before = FlagsNow();
     *event_no = AsTaker(Taken::kEvent, Once::kStart, [&] { return run(number, scene); });
@@ -696,7 +793,8 @@ int CoopSeamEventLoop(int (*loop)(), int *request) {
     if (!asked && scene != nullptr && scene->event_run != 0) {
         g_event_takers.goes_on = true; // (event.cpp StartEventSyori)
     }
-    g_event_takers.story = g_event_takers.story || FlagsNow() != before;
+    g_event_takers.story = g_event_takers.story || FlagsNow() != before; // (before the talks end: a flag of their rest is not this event's)
+    TalksOfOldScriptEnd();
     if (Jumps(*request) && !g_event_takers.story) {
         const std::optional<PlayerNo> asker = g_event_takers.asker;
         g_event_takers.jumper = asker && InPlace(*asker) ? asker : EventTakerNow();
@@ -762,8 +860,66 @@ void CoopSeamTownTalkPass(void (*talk)(CCharacter2 *&), CCharacter2 *&chara) {
         talk(chara);
         return;
     }
-    const std::function<bool(PlayerNo)> only = [](PlayerNo player) { return !AskedNow().event && !Builds(player) && !Fishes(player); };
-    EachMemberPass([&](std::optional<PlayerNo>) { talk(chara); }, only);
+    const std::function<bool(PlayerNo)> only = [](PlayerNo player) { return !AskedNow().event && !Builds(player) && !Fishes(player) && !HasEvent(player); };
+    EachMemberPass(
+        [&](std::optional<PlayerNo> player) {
+            talk(chara);
+            // Its player's own, whoever else walks or talks (event_slot.hpp); one that puts a hero's motions on is that hero's scene: the place's.
+            if (AskedNow().event && TalkIsWithTaken()) {
+                PlaceScene()->event_run = 0;
+                return;
+            }
+            if (player && OwnEvents() && AskedNow().event && StorySceneFor(PlaceScene()->event_no).persons == 0 && BeginTalk(*player)) {
+                TalkBegins(*player);
+            }
+        },
+        only);
+}
+
+// EventLoop, as the event's script stopped for this tick, before what it asks is done: 1, the event waits as it stands. A town's own talk
+// that asks for what the place has one of goes on as the place's event from here. For another script it waits until no other talk runs in
+// this one (a wait nobody else feels), but those that wait to load one themselves; the place's own event waits for none. Then the talks
+// left end, by the old script, before the game reads the new one into its buffer: outside every pass, so the event that loads waits this
+// one tick (own-event-cut.md). A shop's page is its player's own menu, and the talk waits for it alone (event_slot.hpp TalkAsksMenu);
+// every other menu is the place's still.
+int CoopSeamEventAsks(int request) {
+    if (Plain() || CurrentPlace() != Place::kTown) {
+        return 0;
+    }
+    const std::optional<PlayerNo> player = EventScriptOf();
+    const bool                    script = request == EVENT_REQUEST_LOAD_SCRIPT;
+    const auto still_read = [player] {
+        bool any = false;
+        for (PlayerNo talks : AllPlayers()) {
+            any = any || (talks != player && HasEvent(talks));
+        }
+        return any;
+    };
+    if (script && still_read()) {
+        if (!player || !TalkWaitsForScript(*player)) {
+            g_event_takers.ends_talks = true;
+            g_event_takers.loader = player;
+            if (!InPass()) { // (an event nobody took: no pass to wait out)
+                TalksOfOldScriptEnd();
+            }
+        }
+        if (still_read()) {
+            EdEventInfo.command_mode = EVENT_COMMAND_UNK_1; // (the game's own mode that resumes no script and does nothing else)
+            return 1;
+        }
+    }
+    if (player && !script && EdEventInfo.command_mode == EVENT_COMMAND_SUB_MODE && MenuArg.open_type == MENU_OPEN_SHOP && !SwitchOn(TestSwitch::kShopHoldsPlace)) {
+        TalkAsksMenu(*player);
+        return 0;
+    }
+    if (script) {
+        EdEventInfo.command_mode = EVENT_COMMAND_RUN;
+    }
+    if (player && (script || EdEventInfo.command_mode == EVENT_COMMAND_SUB_MODE)) {
+        g_event_takers.loads = g_event_takers.loads || script;
+        TalkToPlace(*player);
+    }
+    return 0;
 }
 
 // EditStep, as the town's own event starts (CEditEvent::StartEvent: a door, a chest, a book): the press's event is over, the

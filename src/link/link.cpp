@@ -33,6 +33,7 @@
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/ending_captions.hpp"
 #include "coop/players/event_loads.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"

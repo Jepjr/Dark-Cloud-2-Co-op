@@ -34,6 +34,7 @@ void ViewStart();
 // (menu.cpp); the town's HUD part holds no player in (hud.cpp).
 void LeaveOwnMenu(PlayerNo player);
 void ResetOwnMenu(PlayerNo player);
+void OwnMenuPut(PlayerNo player); // (another copy's state is in: which event's menu was left here is of the world before)
 void ResetSaveHere(); // (this copy's side of an event's save screen: the record registry's line)
 // The player whose menu the game's menu on this copy is (menu.cpp), or nothing: no player's (the title, the plain game).
 std::optional<PlayerNo> MenuOwner();
@@ -238,6 +239,7 @@ void AskInvention(PlayerNo player, int card, int item_no);
 void AskMaking(PlayerNo player, const MakeNote &note);
 void CloseOwnInvent(PlayerNo player);
 void ResetOwnInvent(PlayerNo player);
+void OwnShopOpens(PlayerNo player); // (own_shop.cpp) its shop's page opens here: what was refused before it is not said on it. Also the record registry's line.
 void ResetRodPage(); // the Bait board on an Item page (rod_page.cpp): the record registry's line
 void ResetActsView(PlayerNo player);
 void ActsViewPut(PlayerNo player); // (another copy's state is in: its count of the acts run is not the one this copy's menus counted on)
@@ -261,6 +263,7 @@ void ResetEffectsPart(PlayerNo player);
 void BeginOwnSound(PlayerNo player);
 void EndOwnSound();
 void DropOwnMusic(PlayerNo player);
+void OwnMenuSong(PlayerNo player); // the menu it opens now plays a song of its own: heard here in place of the world's until it closes
 void ResetOwnMusic(PlayerNo player);
 void ResetMusicPart(PlayerNo player);
 void ResetSoundPart(PlayerNo player);

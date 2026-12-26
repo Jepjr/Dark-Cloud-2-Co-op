@@ -116,6 +116,7 @@ void ResetEyeView(CActionChara *chara);
 // title_rows.cpp (the title's Multiplayer rows): the title's rows (title.hpp TITLE_MENU_*), MenuArg and MENU_OPEN_NAME_REGIST
 // (menumain.hpp), the name entry's keyword (nameregi.hpp SetEventKeyword), the pad's Up and Down (GamePad__2), the menu's
 // buttons (MENU_PUSH_BUTTON_*).
+#include "menushop.hpp" // CShop: a shop's goods, how many are left (own_shop.cpp)
 #include "nameregi.hpp"
 #include "stubs/nameregi.hpp" // NameRegiMenuPtr: the entry open (its text and caret: name_code.cpp, lobby_screen.cpp)
 // name_code.cpp (a code pasted on the name entry): the keys held and the letters typed (InputBindSourceHeld, InputTakeText), and the

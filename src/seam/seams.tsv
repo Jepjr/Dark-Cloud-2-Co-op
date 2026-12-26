@@ -211,6 +211,8 @@ CoopSeamSoundSequence	SoundLoadSequenceJson (sound.cpp)	first	players	test_fishi
 CoopSeamFishingPart	sgLoopFishing, StepDataLoading (fishing.cpp)	told	testhooks	test_fishing_own_walks_on
 CoopSeamSoundPart	LoadBGMPack (scenesnd.cpp), SoundLoadBundleData (snd_mngr.cpp), SoundLoadBankJson (sound.cpp)	told	testhooks	test_fishing_own_walks_on
 CoopSeamTownTalkPass	EditLoop	first	players	test_players_event_taker_town
+CoopSeamTownTalks	EditLoop, after the town's branch	told	view	test_own_event_talk_town
+CoopSeamEventAsks	EventLoop (event.cpp), before the event's request is done	first	players	test_own_event_talk_town
 CoopSeamTownEventBegin	EditStep (editloop.cpp)	told	players	test_part_house_town
 CoopSeamTownEventAsked	EditStep (editloop.cpp)	told	players	test_ready_box_other_press_town
 CoopSeamTownEventLock	EditLoop, EditStep, ResetEditEvent, RestartEditEvent (editloop.cpp)	first	players	test_part_house_town
@@ -481,6 +483,10 @@ CoopSeamInvent	CMenuInvent's create question (inventmn.cpp)	told	view	test_inven
 CoopSeamMakeBegins	CMenuInvent::IsMakeObject (inventmn.cpp)	told	view	test_inventions_make_cut_floor
 CoopSeamMake	CMenuInvent::IsMakeObject (inventmn.cpp)	told	view	test_inventions_make_floor
 CoopSeamMakeOwned	the make command of CMenuInvent's keys (inventmn.cpp)	first	view	test_inventions_most_page_floor
+CoopSeamShopBuy	CShopMenu::KeyStep (menushop.cpp)	told	view	test_own_event_shop_town
+CoopSeamShopSell	CShopMenu::KeyStep (menushop.cpp)	told	view	test_own_event_shop_town
+CoopSeamShopRefused	CShopMenu::KeyStep (menushop.cpp)	first	view	test_own_event_shop_last_town
+CoopSeamShopSongOver	CShopMenu::KeyStep (menushop.cpp)	first	view	test_own_event_shop_town
 CoopSeamWalkSpeed	HumanMoveIF, MonsterMoveIF (actionchara.cpp); CharaControl (editctrl.cpp)	told	players	test_mod_number_walk_town
 CoopSeamDamageTaken	CActionChara::CheckDamage (actionchara.cpp)	told	players	test_mod_number_hit_and_locked_walk_floor
 CoopSeamFloorEffectsStep	DngStep (dng_main.cpp), before the floor's effects are paused and step	told	players	test_hero_effects_bomb_floor

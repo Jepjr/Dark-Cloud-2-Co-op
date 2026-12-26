@@ -1,4 +1,4 @@
-// event_program.ipp: event_program.hpp's three acts, the last line of the port's luau_runtime.cpp (recipe 2180): the instance of a script
+// event_program.ipp: event_program.hpp's acts, the last line of the port's luau_runtime.cpp (recipe 2180): the instance of a script
 // and its registry references are that file's own. Jep, 2026-12-23.
 #include <utility>
 
@@ -35,4 +35,9 @@ bool coop::ExchangeEventProgram(const CRunScript *script, AsideProgram &aside) {
 void coop::AnswerEventItem(int item_no) {
     ++deferred_generation; // (a stored answer of the game's own menu is no longer waited for)
     deferred_output.val.i = item_no;
+}
+
+coop::EventScriptTable coop::FindEventScriptTable(const CRunScript *script) {
+    const std::shared_ptr<Instance> instance = OwnedInstance(script);
+    return instance && state != nullptr ? EventScriptTable{.vm = state, .ref = instance->script_ref} : EventScriptTable{};
 }

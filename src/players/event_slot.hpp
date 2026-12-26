@@ -4,6 +4,8 @@
 // one running event has of its own. The game's start, loop and end run once a tick in that player's pass with the slot's values in the
 // globals; between them the globals are the place's, whose mode stays the field's, so the floor's own frame runs for everyone. It is
 // shot.hpp's way for a Spheda shot, made for any event of a floor's; no rule of the game is here.
+// A town's talk is the same (landing 2): its slot has the scene's fade and windows too. What it cannot have beside others, it asks as the
+// place's event (EventToPlace).
 // Two parts of a slot: its loop values (the mode, the cameras, the pause bits, the status bar), in for every pass of its player, for the
 // player's own step reads them; and the whole (its script's program, sequences, handles, characters), in for the event's tick and for a
 // draw alone.
@@ -58,6 +60,22 @@ bool EventThingTaken(PlayerNo player, int event_no);
 // Its player asked it, in that one's pass: the slot is that player's from here, and its next tick runs the game's setup (an event that does not start
 // then is over).
 void BeginEvent(PlayerNo player, int event_no);
+// Whether the talk just asked of the town's scene is with somebody who talks to another player: a press asks nothing then, whatever the talk is.
+bool TalkIsWithTaken();
+// A town's: the talk the player's press asked of the scene (CScene::RunEvent) is that one's own, and nothing is asked of the scene any more. False:
+// none was asked, or a talk waits for the others' to end.
+bool BeginTalk(PlayerNo player);
+// Its tick, in its player's pass (view talk.cpp CoopSeamTownTalks). TalkAsksMenu: inside it, the menu its script asks for is its player's own
+// (EventMenuNo below), and the talk waits; what the talk is with is free for the others meanwhile.
+void TalkAsksMenu(PlayerNo player);
+void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &run);
+// A talk that asks for what the place has one of (a menu of the town's loop, characters, another script) is the place's event from there, as it
+// stands, in the globals: every copy's, in one step. keeps_fade: the place's own fade stays (its player goes away, the others stay).
+void EventToPlace(PlayerNo player, bool keeps_fade);
+// Whether a talk that asked for another script waits still: the place has one script, and the others' talks run in it.
+bool TalkWaitsForScript(PlayerNo player);
+// Whether the town runs an event of everyone's: the own talks stand still meanwhile, and go on after it.
+bool PlaceHoldsTalks();
 // Its tick, in its player's pass with that one's screen fade in (run: the game's RunMainEvent).
 void TickEvent(PlayerNo player, int (*run)());
 // The menu its script asked for (the bag is full, pick an item) is its player's own: on that player's copy alone (view menu.cpp OpenEventMenu),
@@ -67,9 +85,12 @@ int  EventMenuNo(PlayerNo player);
 void PutEventMenu(PlayerNo player); // what it asked for, into the game's menu argument, as this copy opens it
 void AnswerEventMenu(PlayerNo player, int menu_no, int item_no);
 // It ends where it stands, and what its script had set goes back: its player left, dropped or fell, or an event of everyone's starts.
-// Never the script run on to its end: own-event.md has what each kind keeps.
+// A town's talk whose script has changed something the save keeps is ended by that script first, unseen (talk_end.ipp; own-event-cut.md): what it
+// took it has paid for. No other: own-event.md has what each kind keeps. but: whose stays.
 void CallEventOff(PlayerNo player, const char *why);
-void CallEventsOff(const char *why);
+void CallEventsOff(const char *why, std::optional<PlayerNo> but = std::nullopt);
+// Whether a talk is being ended so now: its script reads each message as shown and closed (CoopSeamMesStepView, CoopSeamEventButton), and no sound is made.
+bool TalkEnds();
 // How many of the player's events were called off on this floor: with each, the fade it left on its player's screen goes too (view CoopSeamDngFadeStep).
 int  EventCuts(PlayerNo player);
 

@@ -35,6 +35,7 @@ void TalkPress(int button, int *pressed);
 std::optional<PlayerNo> WordsTo(const ClsMes *window);
 bool IsWordsWindow(const ClsMes *window);
 void ResetTalkPick();
+void TalkPickToPlace(PlayerNo player); // (its own talk is the place's event from here: event_slot.hpp EventToPlace)
 void TalkScriptStarts(); // (an event's script starts: nothing of an earlier talk's pick)
 void TalkPickStart();
 // Pau's map (159): the player is on the floor from here (its load's first, or one who comes later): the game's own lines with the

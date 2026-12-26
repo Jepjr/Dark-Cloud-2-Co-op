@@ -411,6 +411,14 @@ void CoopSeamMake(int item_no, int count);
 // How many of the item the page's maker has, for the page's most (its own count, which co-op may set): of an item everyone shares, the
 // world's (s10-inventions: a key item another player made is not laid on a board while its own menu is open, so the page offered a second Aquarium).
 void CoopSeamMakeOwned(int item_no, int *owned);
+// A shop's page (menushop.cpp CShopMenu::KeyStep; view own_shop.cpp; s10-own-event-town). Told before the page's own lines: a purchase and a sale, which
+// in a player's own menu are its acts. Refused, after the frame's command and before its refusals: one the step refused, in the game's own numbers
+// (goods: the page's list; back: the mode its words go back to). SongOver: 1, the scene's song never stopped, so the page puts none back.
+void CoopSeamShopBuy(int item_no, int count, int total, int mode);
+void CoopSeamShopSell(CGameDataUsed *item, int count, int total, int mode);
+class CShop;
+void CoopSeamShopRefused(int &refuse, int &item_no, const CShop &goods, short &back);
+int  CoopSeamShopSongOver();
 // What a player's own menu does to the aquarium's fish (s9-aquarium-acts), each told before its lines run, the fish as its place in the
 // save: put in from the bag (menusys.cpp), taken out, moved to another tank, fed (its food's item), trained by a fight, dead (menuaqua.cpp),
 // bred (both parents; recipe 1770 moves the lines of the last four that a step runs into routines), named (nameregi.cpp), and its health's
@@ -1020,6 +1028,12 @@ int  CoopSeamPartsNoneLeft(int part, int owned);
 void CoopSeamPartsLeft(int part, int &count);
 // EditLoop's talk check (moved unchanged into a function): once for each member in its pass, until one asks.
 void CoopSeamTownTalkPass(void (*talk)(CCharacter2 *&), CCharacter2 *&chara);
+// EditLoop's walk, after the town's branch: each player's own talk has its tick (players\event_slot.hpp). once: EditLoop's event branch (once a tick for each
+// talk, in its slot's values: CoopSeamEventLoop's way), start: EditStep's start of an event, each moved unchanged into a function.
+void CoopSeamTownTalks(void (*once)(int &, int &, int &, int &, int &, int &), void (*start)(int), int &finish, int &change_mode, int &open_menu,
+                       int &menu_mode);
+// EventLoop (event.cpp), before what the script asks is done: non-zero, the event waits as it stands (its one place is in use).
+int CoopSeamEventAsks(int request);
 // The town's own event (CEditEvent: a door, a chest, a book) for the player whose press began it (s9-part-house): its start, its
 // control lock and its step (each the game's line moved unchanged into a function).
 void CoopSeamTownEventBegin();

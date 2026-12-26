@@ -52,6 +52,19 @@ std::optional<PlayerNo> TakeJumper();
 std::optional<PlayerNo> TakeEditor();
 // The scene's characters as they were when that event began, shown or hidden: put back where its script left one otherwise (who stays).
 void ShowAsBefore();
+// A town's own talk (event_slot.hpp) with the place's one event: as it begins; around its tick; its event is the place's from here, its player's
+// the taker (EventToPlace); its jump (the link's CoopSeamEventJump, before it is decided who goes): the place's from here, as any jump.
+void TalkBegins(PlayerNo player);
+void TalkTickBegins();
+void TalkTickEnds(PlayerNo player);
+void TalkToPlace(PlayerNo player);
+// Whose talk's voice the game's script channel is now (stream_channels.hpp: each player's own talk speaks on its own), nobody's: the place's.
+std::optional<PlayerNo> TalkVoiceNow();
+// Whether an own talk has a voice line open: no state carries where a line is, so who comes in then waits for its end, some seconds.
+bool TalkSpeaks();
+void TalkJumps(int request);
+// The place's script is another since the last ask: the own talks, which ran in the one before, end (outside every pass).
+void TalksOfOldScriptEnd();
 
 // The save screen an event's menu opened over a link (a save point's menu, the floor list's Save; DCO2-NEW-coop-s10-own-save; DC1 DCO-292: a
 // save screen is its opener's own). The game opens it on every copy, where its music, its fade and the save's map fields are the world's,

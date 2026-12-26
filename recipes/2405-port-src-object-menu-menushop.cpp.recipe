@@ -1,0 +1,214 @@
+# port/src/object/menu/menushop.cpp from Chronicle's port/src/object/menu/menushop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menushop.cpp
+base port/src/object/menu/menushop.cpp
+from f45309a7b0c265a7ecb07712d7b48c95af45f99a
+to 24a2671f298b9e79612e7c73602f768d2b1c6a18
+@@ -47,0 +48,1
++#include "coop/seam/coop_seam.hpp"
+@@ -672,0 +674,111
++static void ShopRoom(CUserDataManager *user, CDataCommon *common, int item_no, int &room) {
+~1061 93bffdb51ceae471|    |
++
+~1063 3a6c90bda5dbf27a|    |
+~1064 a61034e5731997b5|        |
+~1065 d191c37dc76d3b29|            |
++        }
++
+~1068 48fdbce716a65bfc|        |
+~1069 0266ae65083879d9|            |
++        }
++    }
++
+~1073 ca24550ede55602c|    |
+~1074 788acc3caa967b85|        |
++        room = 1;
++    }
++}
++
++static void ShopBuyItem(CUserDataManager *user, int item_no, int num, int total) {
+~1129 8b0867cd20fae2c5|    |
+~1130 a687e868534eac0c|        |
++    }
++
+~1133 3419ca84d2ab3683|    |
++
+~1135 dfd7311459ff0fa5|    |
++        no_get = 1;
++    }
++
+~1116 f7be6a1b6af1f7d3|    |
++        no_get = 1;
++    }
++
+~1143 6b86d7a7f1704aab|    |
+~1144 37f8ee67ff144d8c|        |
++    }
++
+~1147 036859d7d6aa7944|    |
++}
++
++static void ShopBuyMarks(CUserDataManager *user, int item_no) {
+~1097 0492e068ebb14271|    |
+~1151 6f32144e762acca9|        |
++    }
++
+~1154 a5f0f1fac2dced41|    |
+~1155 5f41620867fc8483|    |
++
+~1157 3de92ec948394f24|    |
+~1158 c3ec1c064169fee0|        |
++    }
++
+~1161 9c13069cba8ddedd|    |
+~1162 44048db24debea90|        |
+~1163 93db6de608c44e3b|        |
++
+~1165 1cb5e26c76c057d9|        |
+~1166 582f1f219d1fa764|            |
++
+~1168 6004fa01b13778ef|            |
+~1169 d766bf96de6235dd|                |
++            }
++        }
++    }
++
+~1174 8482b084259c8667|    |
+~1175 d419482ac8d9b924|        |
++    }
++
+~1178 daf44e5a63bbd6de|    |
+~1179 fa970c6f664f0334|        |
++    }
++
+~1116 f7be6a1b6af1f7d3|    |
+~1183 aa96a9f52984d9f0|        |
++    }
++
+~1186 ff96e61993362bf7|    |
+~1187 8c4183e3b8c699c8|        |
++    }
++
+~942 6345fdb0d5c2f8a0|    |
+~1191 7b9de8812660d800|        |
++    }
++}
++
++static void ShopSellItem(CGameDataUsed *item, int num, int total) {
+~1285 a05b50d4c6aae685|    |
+~1286 a9c20d898cb8e320|    |
++}
++
++void CoopGameShopRoom(CUserDataManager *user, CDataCommon *common, int item_no, int &room) {
++    ShopRoom(user, common, item_no, room);
++}
++
++void CoopGameShopBuy(CShop *shop, CUserDataManager *user, int item_no, int num, int total) {
++    CShop *const page = CShopPtr;
+=1798 b56aa75491d256e9
++    ShopBuyItem(user, item_no, num, total);
++    ShopBuyMarks(user, item_no);
++    CShopPtr = page;
++}
++
++void CoopGameShopSell(CShop *shop, CGameDataUsed *item, int num, int total) {
++    CShop *const page = CShopPtr;
+=1798 b56aa75491d256e9
++    ShopSellItem(item, num, total);
++    CShopPtr = page;
++}
++
+@@ -701,0 +814,1
++                if (CoopSeamShopSongOver()) return 1;
+@@ -1061,16 +1174,1
+- 93bffdb51ceae471
+- e3b0c44298fc1c14
+- 3a6c90bda5dbf27a
+- a61034e5731997b5
+- d191c37dc76d3b29
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- 48fdbce716a65bfc
+- 0266ae65083879d9
+- aab81fdfa3632011
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- ca24550ede55602c
+- 788acc3caa967b85
+- cbb2ab09159d793e
+- b8d1918176757f79
++                    ShopRoom(user, common, item_no, room);
+@@ -1129,19 +1227,2
+- 8b0867cd20fae2c5
+- a687e868534eac0c
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 3419ca84d2ab3683
+- e3b0c44298fc1c14
+- dfd7311459ff0fa5
+- 81a9983328e01d41
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- f7be6a1b6af1f7d3
+- 81a9983328e01d41
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 6b86d7a7f1704aab
+- 37f8ee67ff144d8c
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 036859d7d6aa7944
++                    CoopSeamShopBuy(item_no, num, total, NowSellMode);
++                    ShopBuyItem(user, item_no, num, total);
+@@ -1150,43 +1231,1
+- 0492e068ebb14271
+- 6f32144e762acca9
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- a5f0f1fac2dced41
+- 5f41620867fc8483
+- e3b0c44298fc1c14
+- 3de92ec948394f24
+- c3ec1c064169fee0
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 9c13069cba8ddedd
+- 44048db24debea90
+- 93db6de608c44e3b
+- e3b0c44298fc1c14
+- 1cb5e26c76c057d9
+- 582f1f219d1fa764
+- e3b0c44298fc1c14
+- 6004fa01b13778ef
+- d766bf96de6235dd
+- 10b28319899d6b86
+- aab81fdfa3632011
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 8482b084259c8667
+- d419482ac8d9b924
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- daf44e5a63bbd6de
+- fa970c6f664f0334
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- f7be6a1b6af1f7d3
+- aa96a9f52984d9f0
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- ff96e61993362bf7
+- 8c4183e3b8c699c8
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- ff70dde7d1674323
+- 7b9de8812660d800
+- b8d1918176757f79
++                    ShopBuyMarks(user, item_no);
+@@ -1285,2 +1324,2
+- a05b50d4c6aae685
+- a9c20d898cb8e320
++                    CoopSeamShopSell(item, num, total, NowSellMode);
++                    ShopSellItem(item, num, total);
+@@ -1300,0 +1340,2
++            CoopSeamShopRefused(refuse, item_no, *CShopPtr, shop_mode_prev);
++
