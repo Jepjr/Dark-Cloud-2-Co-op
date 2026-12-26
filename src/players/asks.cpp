@@ -157,6 +157,7 @@ void StartFishing(PlayerNo player, int rod, int bait) {
 }
 
 void RunWorldAsks(bool step) {
+    DropSubGameOver();
     for (PlayerNo player : AllPlayers()) { // the windows' words kept, before any pass reads a window (text_windows.cpp)
         HearShown(player, KeptOf(player).shown);
         KeptOf(player).shown = PlayerShowns{};

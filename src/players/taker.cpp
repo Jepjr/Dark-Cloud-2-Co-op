@@ -411,6 +411,12 @@ std::optional<PlayerNo> SubGameTakerNow() {
     return taker ? std::optional<PlayerNo>(taker->player()) : std::nullopt;
 }
 
+void DropSubGameOver() {
+    if (!Plain() && !InPass() && !FishingHeld() && SubGameRunning() == 0 && !SwitchOn(TestSwitch::kFishingTakerStays)) {
+        UseUp(Taken::kSubGame);
+    }
+}
+
 bool OwnFishing() {
     return !Plain() && CurrentPlace() == Place::kTown && !SwitchOn(TestSwitch::kFishingOneFisher);
 }

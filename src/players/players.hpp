@@ -659,6 +659,9 @@ std::optional<PlayerNo> EventTakerNow();
 // Who started the event that runs: who set it off where its scene runs as another player's hero's, else its taker.
 std::optional<PlayerNo> EventStarterNow();
 std::optional<PlayerNo> SubGameTakerNow();
+// A sub game that has ended is nobody's, wherever the game ended it: in its player's own menu's close, or outside every pass (the town's way out at its
+// edge, editloop.cpp GetSquareEvent). Once a step, before the players' asks: whoever starts next is its taker, not who fished last.
+void DropSubGameOver();
 // Each player's own fishing (s9-fishing-own): in a town with members the sub game is its taker's alone, and the others walk
 // beside it. Fishes: the player is that taker now. AsSubGameTaker: the block in the taker's pass (the sub game's loop, once a
 // tick), the taker used up when the sub game has ended (the plain game, or with no taker: the block as it is).
