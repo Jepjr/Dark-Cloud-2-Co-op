@@ -176,6 +176,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
     ScriptStateFrame(frame, row_tick);
     Configure();
     if (g_row.seated == 0) {
+        EndFishing(); // (a host who fishes alone before a friend comes: DC2_ROW_FISH_END)
         WorksRows(row_tick, row_tick); // (a copy that plays alone)
         SayTownParts(row_tick); // (a join row's players are the link's to seat: its town says its parts all the same)
         return;

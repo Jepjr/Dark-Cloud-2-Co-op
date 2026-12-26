@@ -26,6 +26,7 @@ void Configure() {
             g_row.copy_options.push_back(LocalRow::Setup{tick, fast, static_cast<float>(message)});
         }
     }
+    g_row.fish_end = std::getenv("DC2_ROW_FISH_END") != nullptr ? std::atoll(std::getenv("DC2_ROW_FISH_END")) : 0; // (a copy that plays alone too)
     if (log != nullptr && *log) {
         if (std::FILE *file = std::fopen(log, "a"); file != nullptr) {
             g_row.log = file;
@@ -134,7 +135,6 @@ void Configure() {
     g_row.wears = ReadSetups("DC2_ROW_WEAR");
     g_row.npc_hours = ReadSetups("DC2_ROW_NPC_HOURS");
     g_row.levels = ReadSetups("DC2_ROW_LEVEL");
-    g_row.fish_end = std::getenv("DC2_ROW_FISH_END") != nullptr ? std::atoll(std::getenv("DC2_ROW_FISH_END")) : 0;
     g_row.flights = ReadSetups("DC2_ROW_FLIGHT");
     g_row.way_finds = ReadSetups("DC2_ROW_FIND_ON_WAY");
     g_row.act_finds = ReadSetups("DC2_ROW_FIND_ON_ACTS");

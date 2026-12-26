@@ -1355,6 +1355,11 @@ void CoopSeamMesTable(const dc2::text::MessageTable *holder);
 // MenuExitCore (menumain.cpp), told: the menu's memory is given back on its next line. The windows that lay there are gone, so none of
 // them holds a message table from here on (state own_words.cpp).
 void CoopSeamMenuMemoryOver(const mgCMemory &memory);
+// sgExitFishing (fishing.cpp), told at its end, however a fishing ends: nothing of it is asked for again, as the next one loads all of it
+// anew. Its own arenas (the bait's, the sounds', the fish's, the hero's moves', the files read) and the one it loaded into are given back,
+// so no state names a thing in them (state own_words.cpp).
+struct SubGameInfo;
+void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &sounds, mgCMemory &fish, mgCMemory &moves, mgCMemory &read);
 struct Mot_List;
 // RegisterActions (model_assets.cpp), after character_motion::Register: co-op is told a motion set's anchor, whose registration
 // stamp (Mot_List::unk_1C, character_motion.cpp Register) is a number of this copy's process, checked by every pose (state\own_words.hpp).
