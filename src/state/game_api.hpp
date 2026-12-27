@@ -14,7 +14,8 @@
 // (save_slots.hpp), CMemoryCardManager::InitForMC / LoadFromMc / error (memcard.hpp), SaveDocument and SaveJsonWrite /
 // kSaveJsonMaxBytes (save_json.hpp), PortLoopNo, InitArg / INIT_LOOP_ARG, DebugFlag, LOOP_EDIT / LOOP_DUNGEON, GamePad__2's
 // pad, axis_threshold, key_lock and key_lock2 (mainloop.hpp, gamepad.hpp); the main scene's skip_load_bgm, skip_play_bgm,
-// now_map_no and old_map_no (scenesnd.hpp CScene; s7-continue-music); SearchMapNo (mapselect.hpp; s10-ending).
+// now_map_no and old_map_no (scenesnd.hpp CScene; s7-continue-music); SearchMapNo (mapselect.hpp; s10-ending);
+// the place it names: GetMapType and GetMapName there, CSaveDataDungeon::GetFloorInfoPtr (savedatadungeon.hpp; s8-anchor-area-checked).
 // What the step sees as live (step_live.cpp, s7-villager): CObject (object.hpp, through character.hpp) and its CheckDraw,
 // FarClip, show, fade, fade_alpha, far_dist and near_dist; CCharacter2; GetCharacter (event.hpp: the event scene's character
 // slot, as the script's set_character_visible names it) and SCENE_CHARA_SLOT_NUM (scenevillager.hpp).

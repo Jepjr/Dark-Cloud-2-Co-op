@@ -28,7 +28,8 @@ CoopSeamPlayTimeCredit, recipe 1112), the pad object's state, and a co-op part i
 removed after) and gives the mode; TakeAnchorArea sets its random state, pads and scene block at the area's start (the main
 scene's music keep flags and map numbers, the leader's before its LoopInit: s7-continue-music); the spot a loaded town autosave keeps goes with the mode
 (told by CoopSeamKeptSpot; a state carries it too, snapregions.txt: s7-autosave-spot, row test_lobby_continue_kept_spot); AnchorBytes is its wire form, packed
-(SnapshotPack, s8-pack-anchor); AnchorUnpack (a thread of its own) and AnchorFromBytes read it back through the checked reader. Rows test_link_join_floor, test_lobby_start_worlds_equal
+(SnapshotPack, s8-pack-anchor); AnchorUnpack (a thread of its own) and AnchorFromBytes read it back through the checked reader.
+It refuses a dungeon, floor or town the game does not have before anything of it is taken (CheckArea; anchor-bytes-selftest.cpp: s8-anchor-area-checked). Rows test_link_join_floor, test_lobby_start_worlds_equal
 and every saved moment.
 ## What the step sees as live (step_live.hpp; s7-villager)
 The game asks CObject::CheckDraw both in its draw and in its step (a character's step, the scene's step of it, the town walk's

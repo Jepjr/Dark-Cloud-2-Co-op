@@ -46,6 +46,30 @@ std::optional<AnchorSpot> TakeSpot(wire::Reader &r) {
     return spot;
 }
 
+// Whether the game has the floor: its own record table says (savedatadungeon.cpp GetFloorInfoPtr), but for the two it starts in without a
+// record, both in dungeon 0: a New Game's first (title.cpp: floor 20) and the one m06's script goes to (m06.luau go_to_dungeon: 21).
+bool GameHasFloor(int dungeon, int floor) {
+    CSaveData *const save = GetSaveData();
+    return (dungeon == 0 && (floor == 20 || floor == 21)) || (save != nullptr && save->save_dungeon.GetFloorInfoPtr(dungeon, floor) != nullptr);
+}
+
+// The place the argument names must be one of the game's (DC1's DCO-989: the game's own numbers in a message too, not its lengths alone):
+// InitDungeonMain writes floor_id[map_no] with no check of its own. A floor of -1 is the save's. A town by the map list, as the port's own
+// jump asks it (test_hooks.cpp GamePrepareJump). Another mode is no area's: TakeAnchorMode refuses it.
+void CheckArea(wire::Reader &r, const Anchor &anchor) {
+    if (!r.fits(anchor.arg.size() == sizeof(INIT_LOOP_ARG), "anchor arg", static_cast<long long>(anchor.arg.size()))) {
+        return;
+    }
+    INIT_LOOP_ARG arg;
+    std::memcpy(static_cast<void *>(&arg), anchor.arg.data(), sizeof arg);
+    if (anchor.loop == LOOP_DUNGEON) {
+        r.fits(GameHasFloor(arg.map_no, 0), "anchor dungeon", arg.map_no);
+        r.fits(arg.floor_no == -1 || GameHasFloor(arg.map_no, arg.floor_no), "anchor floor", arg.floor_no);
+    } else if (anchor.loop == LOOP_EDIT) {
+        r.fits(GetMapType(arg.map_no) >= 0 && GetMapName(arg.map_no, nullptr) != nullptr, "anchor town", arg.map_no);
+    }
+}
+
 } // namespace
 
 std::vector<unsigned char> AnchorBytes(const Anchor &anchor) {
@@ -100,6 +124,10 @@ std::optional<Anchor> AnchorFromBytes(const std::vector<unsigned char> &bytes) {
     const unsigned char *from = r.bytes(arg, "anchor arg");
     anchor.arg.assign(from != nullptr ? from : nullptr, from != nullptr ? from + arg : nullptr);
     anchor.debug = r.take<std::int32_t>("anchor debug");
+    if (!SwitchOn(TestSwitch::kAnchorAreaUnchecked)) {
+        r.within(anchor.debug, 0, 1, "anchor debug"); // (DebugFlag: mainloop.cpp sets it off, on, or the other of the two)
+        CheckArea(r, anchor);
+    }
     anchor.count = r.within(r.take<std::uint8_t>("anchor count"), 0, 1, "anchor count");
     anchor.credit = r.within(r.take<std::uint8_t>("anchor credit"), 0, kMostCredit, "anchor credit");
     anchor.pad = TakeText(r, kMostText, "anchor pad");
