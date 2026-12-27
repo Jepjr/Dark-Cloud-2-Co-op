@@ -28,6 +28,30 @@ void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame)
     lobby::SessionLine("player " + std::to_string(out.player.number()) + " comes into the game under way at frame " + std::to_string(frame));
 }
 
+// The place its anchor starts at is left (TakeWay): by a door, or from town to town, no area starts, so no other is made till a change of mode.
+void AnchorLeft(Link &l) {
+    l.anchor_left = l.anchor_left || l.offers->AnchorFrom().has_value();
+}
+
+// The leader's copy: one of the common Start whose first ask is heard only after that comes as any friend who comes later, by the town's save.
+// Before, it was offered an anchor to come and stood on its loading card till this copy's next change of mode, however long. An event or a scene
+// here now: its ask waits, looked at anew every half second (a look runs the town's arrival script).
+constexpr session::Tick kTownLook = 15;
+bool ComesByTown(Link &l, PlayerNo arriver) {
+    // (one that asks from a place plays there already: no first ask, and no town's save for it)
+    if (!l.anchor_left || l.offers->AnchorFrom() || l.offers->PlaceOf(arriver) != 0 || SwitchOn(TestSwitch::kFirstAskWaits)) {
+        return false;
+    }
+    const int town = l.lockstep->Next() % kTownLook == 0 ? JoinTown() : -1;
+    if (town >= 0) {
+        l.newcomer[arriver.row()] = Newcomer::kAsks;
+        l.join_town = town;
+        coop::LogTold(g_told, "row: link first ask by town player=" + std::to_string(arriver.number()) + " town=" + std::to_string(town) +
+                                  " next=" + std::to_string(l.lockstep->Next()));
+    }
+    return true;
+}
+
 // The leader's copy: whether an arriver that asked is a friend new in the session, its coming said with this input (never an In).
 bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &commands) {
     Newcomer &step = l.newcomer[arriver.row()];

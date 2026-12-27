@@ -304,6 +304,9 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
                 g_told("row: link rejoin out player=" + std::to_string(arriver.number()) + " next=" + std::to_string(lockstep.Next()));
             }
         }
+        if (!head && !back && ComesByTown(l, arriver)) {
+            continue;
+        }
         head = head ? head : l.offers->Make(arriver, pads_from, lockstep.members().Now().in, FarLink(l, arriver));
         l.passed_over[arriver.row()] = nullptr; // (its next ask says its reasons anew)
         l.comings.Offered(arriver, arrival, l.offers->ArrivalOf(arriver));
@@ -829,6 +832,7 @@ void AreaStart(int loop_no) {
     const std::size_t          size = bytes.size();
     l.offers->Anchor(std::move(bytes), session::LogOf(*l.due), *group, before); // (its frame taken before the area began)
     ++l.anchors;
+    l.anchor_left = false;
     l.anchor_from = l.due->frame;
     coop::LogLine("link: anchor of frame %lld: %zu bytes (its document %zu), made in %lld ms\n", static_cast<long long>(l.due->frame), size,
                   anchor->document.size(), transport::Endpoint::NowMs() - began);

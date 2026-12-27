@@ -134,6 +134,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
         // The place its anchor starts at is left, and a way within the town's mode starts no area, so no newer one takes its place. Who came by it
         // replayed this way as a leaver's and stood on where nobody is, unlike from then on (DCO2-NEW-coop-s10-key-board).
         if (l.offers && !SwitchOn(TestSwitch::kAnchorOutlivesPlace)) {
+            AnchorLeft(l);
             l.offers->Drop();
         }
         return Way::kTogether;
@@ -148,6 +149,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
         }
         l.lockstep->Part(kReturnFlushMs);
         if (l.offers) { // (an offer of the place it leaves is over, and so is every ask of it)
+            AnchorLeft(l);
             l.offers.reset();
             l.offers = std::make_unique<session::Offers>(*l.endpoint, l.start.own, l.start.session);
         }

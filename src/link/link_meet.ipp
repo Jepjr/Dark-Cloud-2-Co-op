@@ -36,6 +36,8 @@ session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused); // (link_s
 void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame);                  // (link_newcomer.ipp)
 bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &commands);             // (link_newcomer.ipp)
 bool AsksAnchors(const Link &l, PlayerNo player);                                                  // (link_newcomer.ipp)
+void AnchorLeft(Link &l);                                                                          // (link_newcomer.ipp)
+bool ComesByTown(Link &l, PlayerNo arriver);                                                       // (link_newcomer.ipp)
 void NewcomerRows(Link &l);                                                                        // (link_newcomer.ipp)
 void TownRecordTaken(Link &l, const std::vector<unsigned char> &rows);                             // (link_newcomer.ipp)
 void StartInTown(Link &l, const session::OfferHead &head);                                         // (link_newcomer.ipp)

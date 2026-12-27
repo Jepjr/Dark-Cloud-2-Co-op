@@ -227,6 +227,7 @@ struct Link {
     bool                                 took[kMaxPlayers] = {}; // the players the link took into the Roster (it joins them to the place)
     long long                            anchors = 0;
     session::Tick                        anchor_from = -1;
+    bool                                 anchor_left = false; // its anchor's place left by a way that starts no area (AnchorLeft), none made since
     session::Tick                        offer_from = -1; // the newest offer's anchor frame (-1: its anchor to come)
     // The return (s7-drop-hold): a copy apart from its group's leader (cut off, or that leader dropped here) asks its
     // leader's copy for an offer at once, as an arriver, and plays on alone meanwhile; its offer whole, its mode ends (the seam
