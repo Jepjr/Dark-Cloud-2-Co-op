@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <limits>
 
+#include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 
 namespace coop::session {
@@ -98,6 +99,12 @@ void KeptWords::Found(const WorldCommand &words, wire::PlayerSet has, bool said_
 }
 
 bool KeptWords::Heard(const WorldCommand &words) {
+    if (kept_.size() >= kMostHeard && !SwitchOn(TestSwitch::kWordsHeardUnbounded)) {
+        if (!std::exchange(heard_said_, true)) {
+            coop::LogLine("session: %zu of the world's words kept, no frame taken meanwhile: no more heard till some go", kept_.size());
+        }
+        return false;
+    }
     return Add(words, {});
 }
 
@@ -116,6 +123,9 @@ std::vector<WorldCommand> KeptWords::Arrives(const WorldCommand &words, WordsHad
     }
     if (words.number != had.HereOf(words.player, words.epoch) + 1) {
         return {};
+    }
+    if (had.count == WordsHad::kMost && !std::exchange(streams_said_, true)) {
+        coop::LogLine("session: the world's words came in %d streams, the most remembered: the oldest go", WordsHad::kMost);
     }
     Given(words);
     if (More(words)) {

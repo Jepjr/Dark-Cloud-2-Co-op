@@ -251,6 +251,8 @@ void TellKept(Link &l, bool any = false) {
 }
 
 // A stream's words through this one are in here: said to the players apart, and to who told them, once a frame (SayIn).
+// At most one a stream of the record (WordsHad::kMost, with those a frame's commands add): only a word that is in is marked, never an epoch
+// a datagram names alone (HeardWords asks Has first).
 void MarkIn(Link &l, const session::WordsMark &mark) {
     const auto at = std::ranges::find_if(l.words.in, [&](const session::WordsMark &one) { return one.player == mark.player && one.epoch == mark.epoch; });
     if (at == l.words.in.end()) {

@@ -118,7 +118,9 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   does every file call, and lives to the process's end (a link's close waits for no file). Pieces are taken in order only: a link that passes datagrams by each
   other moves a burst slowly (each kLogResendMs a few). Selftest case logs (two or three copies in a star; a file held in
   its making holds no frame and no close, twin partner-log-inline; the case holds the file and moves the copies' clock itself,
-  Settings::making and now_ms, so a busy PC moves no result); row test_logs_partner_file_slow_floor.
+  Settings::making and now_ms, so a busy PC moves no result); row test_logs_partner_file_slow_floor. What another copy sends has a
+  most (kLogLineMost, kLogPendingMost, kLogFileMost, kLogRunsMost), as an arriver's frames (offer.hpp kFramesHeldMost) and the words
+  heard while no frame is taken (kept_words.hpp kMostHeard) have: selftest case bounds.
 - port_check.hpp (s7-internet-door; DC1's PortCheck and RouterLines): whether a friend reaches a host's port, from STUN's answer, the
   router's and what was heard, and DC1's two lines for it. Selftest case port.
 - ready.hpp (s9-ready-table; DC1's coop_ready): session::ReadyTable, who was asked to a story scene, what each said and what comes of

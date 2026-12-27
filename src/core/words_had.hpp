@@ -23,7 +23,8 @@
 namespace coop {
 
 struct WordsHad {
-    // Streams remembered: past it the oldest is forgotten (a parting makes one a player whose words were said: an evening's are far fewer).
+    // Streams remembered: past it one is forgotten (MakeRoom). A parting, a return or a drop makes one a player whose words were said, and one for
+    // large things: an evening of 20 partings of four players is 160 (s8-wire-lists-bounded).
     static constexpr int kMost = 256;
     using Numbers = std::array<std::uint32_t, kMaxPlayers>; // by player row
     struct Stream {
@@ -65,8 +66,7 @@ struct WordsHad {
         Stream *stream = const_cast<Stream *>(Find(player, of));
         if (stream == nullptr) {
             if (count == kMost) {
-                std::copy(std::begin(streams) + 1, std::end(streams), std::begin(streams));
-                --count;
+                MakeRoom();
             }
             stream = &streams[count++];
         }
@@ -192,6 +192,22 @@ struct WordsHad {
     }
 
 private:
+    // The oldest stream of the player with the most goes, never one this group numbers its own finds in: a copy that makes epochs up pushes out
+    // its own first, and this group's count never begins again (its words would be taken for ones already in). The same on every copy.
+    void MakeRoom() {
+        const auto own = [this](const Stream &one) { return epoch != 0 && (one.epoch == epoch || one.epoch == LargeEpoch(epoch)); };
+        int        many[kMaxPlayers + 1] = {};
+        for (const Stream &one : streams) {
+            many[one.player] += own(one) ? 0 : 1;
+        }
+        const auto most = static_cast<std::uint32_t>(std::max_element(std::begin(many), std::end(many)) - std::begin(many));
+        Stream    *goes = std::find_if(std::begin(streams), std::end(streams), [&](const Stream &one) { return one.player == most && !own(one); });
+        if (goes == std::end(streams) || SwitchOn(TestSwitch::kWordsOldestGoes)) {
+            goes = std::begin(streams);
+        }
+        std::copy(goes + 1, std::end(streams), goes);
+        --count;
+    }
     std::uint32_t BuildOf(std::uint32_t floor, std::uint32_t number) const {
         std::uint32_t mix = 2166136261u;
         for (const std::uint32_t value : {parted, floor, number}) {

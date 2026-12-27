@@ -603,6 +603,7 @@ void Arrival::Reset() {
     first_piece_ms_ = -1;
     frames_asked_.clear();
     frames_again_.clear();
+    frames_over_.clear();
     frames_.clear();
 }
 
@@ -677,6 +678,7 @@ void Arrival::Ask() {
         for (auto it = frames_asked_.begin(); it != frames_asked_.end();) {
             if (it->first < next_out_) { // (handed out already)
                 frames_again_.erase(it->first);
+                frames_over_.insert(it->first);
                 it = frames_asked_.erase(it);
             } else {
                 out += now - it->second < overdue ? 1 : 0;
@@ -684,6 +686,7 @@ void Arrival::Ask() {
                 ++it;
             }
         }
+        frames_over_.erase(frames_over_.begin(), frames_over_.upper_bound(next_out_ - kLogFramesMost)); // (nothing more in their answers)
         const int per = FramesPerAsk();
         for (Tick start = next_out_; start <= known_through_ + 1 && start < next_out_ + kKept && out < pace_.Window(); start += per) {
             if (frames_.count(start) != 0) {
@@ -804,6 +807,13 @@ void Arrival::Heard(const transport::Received &received) {
                 pace_.Answered(came_ms, came_ms - asked->second, frames_again_.count(piece->at) == 0);
                 frames_asked_.erase(asked);
                 frames_again_.erase(piece->at);
+            } else if (frames_over_.erase(piece->at) == 0 && !SwitchOn(TestSwitch::kOfferFramesUnasked)) {
+                ++counts_.unasked; // (an ask answered twice: the first answer is kept; or never asked: past every ask is said)
+                if (piece->at >= next_out_ + kKept && !std::exchange(unasked_said_, true)) {
+                    coop::LogLine("session: arrival: offer %u: frames from %lld sent and never asked for (%d held at most): not kept\n", head_->number,
+                                  static_cast<long long>(piece->at), kFramesHeldMost);
+                }
+                break;
             }
             for (const LoggedFrame &frame : piece->frames) {
                 if (frame.frame >= next_out_) {

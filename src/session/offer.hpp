@@ -57,6 +57,9 @@ inline constexpr std::uint32_t kMaxAnchorBytes = 64u << 20; // an anchor at most
 inline constexpr std::size_t   kNeedPieceBytes = 1024;
 inline constexpr std::size_t   kMostNeedBytes = (std::size_t{1} << 29) / 4096 / 8;
 inline constexpr int           kLogFramesMost = 64;         // the log's frames in one piece at most
+// The log's frames an arriver holds at most, not taken yet: asks go kKept frames ahead of the next one, each answered by kLogFramesMost at most
+// (an honest arrival's most too: its lockstep takes them each frame, some seconds' worth).
+inline constexpr int           kFramesHeldMost = kKept + kLogFramesMost;
 inline constexpr int           kLogCommandsMost = kFrameCommandsMost; // one sender's commands in one frame (the frame message's bound)
 inline constexpr long long     kAskAgainMs = 60;            // its head's ask not answered in this long is asked again (a lost
                                                             // datagram; the anchor's and the log's asks are paced: AskPace)
@@ -375,6 +378,7 @@ public:
         long long again = 0;      // pieces and frames asked again (an answer overdue: lost, or the pace's probe into silence)
         long long overdue_ms = 0; // the pace's overdue time and window now, and its answers' averaged latency (-1: none)
         int       window = 0;
+        long long unasked = 0;    // answers with frames nobody asked for, or asked again and answered twice: not kept
         long long answer_ms = -1;
     };
     Counts counts() const {
@@ -423,7 +427,9 @@ private:
     Tick                        known_through_ = -1; // the newest frame the leader's log said it holds
     std::map<Tick, long long>   frames_asked_;       // asks of the log by their first frame, when asked
     std::set<Tick>              frames_again_;       // ... of them asked more than once
-    std::map<Tick, LoggedFrame> frames_;
+    std::set<Tick>              frames_over_;        // asks out as their first frame was handed out: an answer may bring those after it
+    bool                        unasked_said_ = false;
+    std::map<Tick, LoggedFrame> frames_;             // kFramesHeldMost at most: only what was asked for is kept
     Counts                      counts_;
 };
 

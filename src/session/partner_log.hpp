@@ -54,6 +54,12 @@ inline constexpr long long     kLogProbeMs = 2000;
 inline constexpr long long     kLogCatchMs = 500;              // a catch-up's piece within this long: the link is the catch-up's
 inline constexpr long long     kLogSlowMakeMs = 1000;          // partner-log.txt's making longer than this is said
 inline constexpr int           kLogKeepFiles = 5;              // partner-log.1.txt to .5.txt: the earlier games'
+// What one copy can make this one keep of its log, whatever it sends (s8-wire-lists-bounded). DC1's receiver has no bound. Worked out, not
+// measured: an honest copy says some 1 KB a second at most (s7-logq: 2 lines each 15 frames, a menu open) and has one run a start of its game.
+inline constexpr std::size_t   kLogLineMost = 64 * 1024;       // a line not ended yet: past it, written cut
+inline constexpr std::size_t   kLogPendingMost = 8u << 20;     // not written yet (a disk that stands): past it no piece is taken; it comes again
+inline constexpr std::uint64_t kLogFileMost = 256u << 20;      // partner-log.txt: some 30 hours of three such copies; past it, no more is written
+inline constexpr int           kLogRunsMost = 256;             // one player's runs in one game of this copy's: a further one is not taken
 inline constexpr std::uint64_t kLogMost = std::uint64_t{1} << 40; // no log is this long (a piece past it is refused)
 
 // kLogPiece's payload: 1 to kLogPieceBytes bytes of the sending copy's log.
@@ -88,6 +94,9 @@ public:
         // The clock of every time above; none: Endpoint::NowMs(). A test's moves with its own frames, so no busy PC moves a
         // result. Any thread's.
         std::function<long long()> now_ms;
+        // The bounds above; a test's are smaller.
+        std::size_t   pending_most = kLogPendingMost;
+        std::uint64_t file_most = kLogFileMost;
     };
     explicit CopyLogs(Settings settings);
     ~CopyLogs(); // Stop
@@ -123,13 +132,15 @@ private:
     struct Incoming {
         std::uint32_t run = 0; // (0: none heard yet)
         std::uint64_t held = 0;
-        std::string   line;    // its last line, not ended yet: written once it is
+        std::string   line;    // its last line, not ended yet: written once it is, or cut at kLogLineMost
+        int           runs = 0; // heard, this one too (kLogRunsMost)
     };
     long long Now() const {
         return settings_.now_ms ? settings_.now_ms() : transport::Endpoint::NowMs();
     }
     void Heard(const transport::Received &received);
     void TakePiece(PlayerNo from, PeerIx link, const LogPiece &piece);
+    bool TakeLines(PlayerNo from, const LogPiece &piece, bool bounded); // lock_ held; a new run: true
     void TakeAck(PeerIx link, const LogAck &ack);
     void SendTo(PeerIx link, Outgoing &to, long long now);
     void Run();
@@ -151,7 +162,8 @@ private:
     std::uint64_t           whole_ = 0; // the end of the last whole line read
     Incoming                in_[kMaxPlayers];
     std::optional<PlayerNo> last_;      // the player whose lines were written last
-    std::string             pending_;   // for partner-log.txt
+    std::string             pending_;   // for partner-log.txt (kLogPendingMost)
+    bool                    line_said_ = false, pending_said_ = false, runs_said_ = false; // each bound said once
     bool                    linked_ = false; // on a link: its own log is read
     bool                    stop_ = false;
 
@@ -162,6 +174,8 @@ private:
     bool          unread_said_ = false;
     std::ofstream file_;
     bool          made_ = false; // partner-log.txt's making tried, once a run
+    std::uint64_t written_ = 0;  // bytes in it (kLogFileMost)
+    bool          full_ = false;
 
     std::thread thread_;
 };

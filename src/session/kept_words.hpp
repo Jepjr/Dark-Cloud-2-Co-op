@@ -63,11 +63,14 @@ public:
     static constexpr Tick        kNextGives = 60;  // how much later each copy that is not the first to give does
     static constexpr std::size_t kMost = 8192;      // commands kept at most (some 600 KB; over half an hour of a fight's, unanswered)
     static constexpr std::size_t kMostLarge = 32768; // ... and of things larger than one, counted by themselves (some 150 pictures)
+    // ... and heard (Heard): LetGo runs as a frame is taken, so a copy that stands would hold all that comes meanwhile. Past it a word is not
+    // kept, nor said to be in, so it is told again. Honestly at most what LetGo leaves and kLargeAhead with a second or two of a fight's.
+    static constexpr std::size_t kMostHeard = 2 * (kMost + kMostLarge);
     static constexpr int         kLargeAhead = 128;  // of those, told a player and not said to be in: less than goes in in kTellAgain
 
     // This copy's group found it (in its record and its table already). has: the players in the group; said_here: this copy says it.
     void Found(const WorldCommand &words, wire::PlayerSet has, bool said_here);
-    // Another group's copy told it. False: kept already.
+    // Another group's copy told it. False: kept already, or no room (kMostHeard).
     bool Heard(const WorldCommand &words);
     // This copy's group puts it in, by whoever's command: kept here too, so whichever copy leads can tell it (DC1's Compare takes all that
     // is in the world's lists, whichever way it came).
@@ -119,6 +122,7 @@ private:
 
     std::deque<Kept> kept_;
     std::size_t      most_ = 0;
+    bool             heard_said_ = false, streams_said_ = false; // each bound said once
 };
 
 } // namespace coop::session

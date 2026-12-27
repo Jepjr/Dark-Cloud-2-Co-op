@@ -274,42 +274,71 @@ void CopyLogs::Heard(const transport::Received &received) {
     }
 }
 
-void CopyLogs::TakePiece(PlayerNo from, PeerIx link, const LogPiece &piece) {
-    LogAck answer{piece.run, 0};
-    bool   first = false, lines = false;
-    {
-        std::lock_guard<std::mutex> hold(lock_);
-        Incoming                   &in = in_[from.row()];
-        char                        text[128];
-        if (piece.run != in.run) { // a new run of that player's game, or the first heard: its own section, from its byte 0
-            in = Incoming{};
-            in.run = piece.run;
-            first = true;
-            std::snprintf(text, sizeof text, "==== player %d's log (run %08x), first heard %s ====\n", from.number(),
-                          static_cast<unsigned>(piece.run), Clock().c_str());
+// A piece's bytes into its player's section, its whole lines to the writer.
+bool CopyLogs::TakeLines(PlayerNo from, const LogPiece &piece, bool bounded) {
+    Incoming  &in = in_[from.row()];
+    const bool first = piece.run != in.run;
+    char       text[128];
+    if (first) { // a new run of that player's game, or the first heard: its own section, from its byte 0
+        const int runs = in.runs + 1;
+        in = Incoming{};
+        in.run = piece.run;
+        in.runs = runs;
+        std::snprintf(text, sizeof text, "==== player %d's log (run %08x), first heard %s ====\n", from.number(),
+                      static_cast<unsigned>(piece.run), Clock().c_str());
+        pending_ += text;
+        last_ = from;
+    }
+    if (in.held < piece.base) {
+        std::snprintf(text, sizeof text, "%s[partner log: %llu bytes the other copy did not keep]\n", in.line.empty() ? "" : "\n",
+                      static_cast<unsigned long long>(piece.base - in.held));
+        in.line += text;
+        in.held = piece.base;
+    }
+    if (piece.offset <= in.held && piece.offset + piece.bytes.size() > in.held) {
+        in.line.append(piece.bytes, static_cast<std::size_t>(in.held - piece.offset), std::string::npos);
+        in.held = piece.offset + piece.bytes.size();
+    }
+    if (bounded && in.line.size() >= kLogLineMost && in.line.find('\n') == std::string::npos) {
+        std::snprintf(text, sizeof text, "\n[partner log: a line over %zu bytes, cut here]\n", kLogLineMost);
+        in.line += text;
+        if (!std::exchange(line_said_, true)) {
+            LogLine("partnerlog: player %d's log has a line over %zu bytes: written cut", from.number(), kLogLineMost);
+        }
+    }
+    if (const std::size_t end = in.line.rfind('\n'); end != std::string::npos) { // its whole lines
+        if (last_ != from) {
+            std::snprintf(text, sizeof text, "---- player %d's log, on ----\n", from.number());
             pending_ += text;
             last_ = from;
         }
-        if (in.held < piece.base) {
-            std::snprintf(text, sizeof text, "%s[partner log: %llu bytes the other copy did not keep]\n", in.line.empty() ? "" : "\n",
-                          static_cast<unsigned long long>(piece.base - in.held));
-            in.line += text;
-            in.held = piece.base;
-        }
-        if (piece.offset <= in.held && piece.offset + piece.bytes.size() > in.held) {
-            in.line.append(piece.bytes, static_cast<std::size_t>(in.held - piece.offset), std::string::npos);
-            in.held = piece.offset + piece.bytes.size();
-        }
-        if (const std::size_t end = in.line.rfind('\n'); end != std::string::npos) { // its whole lines
-            if (last_ != from) {
-                std::snprintf(text, sizeof text, "---- player %d's log, on ----\n", from.number());
-                pending_ += text;
-                last_ = from;
+        pending_.append(in.line, 0, end + 1);
+        in.line.erase(0, end + 1);
+    }
+    return first;
+}
+
+void CopyLogs::TakePiece(PlayerNo from, PeerIx link, const LogPiece &piece) {
+    LogAck     answer{piece.run, 0};
+    bool       first = false, lines = false;
+    const bool bounded = !SwitchOn(TestSwitch::kCopyLogUnbounded);
+    {
+        std::lock_guard<std::mutex> hold(lock_);
+        const Incoming             &in = in_[from.row()];
+        if (bounded && piece.run != in.run && in.runs >= kLogRunsMost) { // (not answered: its copy asks on by a piece a probe)
+            if (!std::exchange(runs_said_, true)) {
+                LogLine("partnerlog: player %d's game began %d logs: no further one is kept", from.number(), kLogRunsMost);
             }
-            pending_.append(in.line, 0, end + 1);
-            in.line.erase(0, end + 1);
+            return;
         }
-        answer.held = in.held;
+        if (bounded && pending_.size() >= settings_.pending_most) { // (answered by what is held: the piece comes again)
+            if (!std::exchange(pending_said_, true)) {
+                LogLine("partnerlog: %zu bytes wait for partner-log.txt's disk: no more taken till they are written", pending_.size());
+            }
+        } else {
+            first = TakeLines(from, piece, bounded);
+        }
+        answer.held = piece.run == in.run ? in.held : 0;
         lines = !pending_.empty();
     }
     if (lines) {
@@ -450,8 +479,17 @@ void CopyLogs::WriteOut(const std::string &text) {
             LogLine("partnerlog: %s took %lld ms to make", Said(newest).c_str(), took);
         }
     }
-    if (file_.is_open()) {
-        file_.write(text.data(), static_cast<std::streamsize>(text.size()));
+    if (file_.is_open() && !full_) {
+        const bool        bounded = !SwitchOn(TestSwitch::kCopyLogUnbounded);
+        const std::size_t size = bounded ? static_cast<std::size_t>(std::min<std::uint64_t>(text.size(), settings_.file_most - written_)) : text.size();
+        file_.write(text.data(), static_cast<std::streamsize>(size));
+        written_ += size;
+        if (size < text.size()) { // (what comes after is answered and let go, so no copy sends it again)
+            full_ = true;
+            file_ << "\n[partner log: full at " << settings_.file_most << " bytes: the rest is not kept]\n";
+            LogLine("partnerlog: partner-log.txt is full at %llu bytes: the rest of the other copies' logs is not kept",
+                    static_cast<unsigned long long>(settings_.file_most));
+        }
         file_.flush(); // (at once: a crash of this copy keeps what came)
     }
 }
