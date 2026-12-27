@@ -404,6 +404,7 @@ private:
 
     const Clock           *clock_ = &kRealClock; // (Options::clock)
     std::thread            reader_;
+    std::atomic<bool>      reader_over_{false}; // (for JoinOnClock: Run's last word before it leaves the clock)
     std::atomic<bool>      stop_{false};
     std::atomic<long long> stepped_ms_{-1};     // the game thread's last sign that it goes on (Receive, GoesOn, InLoad)
     std::atomic<bool>      loads_{false};       // InLoad

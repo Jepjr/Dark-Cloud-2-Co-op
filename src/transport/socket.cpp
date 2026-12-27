@@ -265,8 +265,7 @@ Endpoint::~Endpoint() {
     stop_ = true;
     if (reader_.joinable()) {
         clock_->Listening(here_, false);
-        const ClockAway away(*clock_); // (the reader's last sleep is the clock's to end)
-        reader_.join(); // (no read of a socket being closed)
+        JoinOnClock(*clock_, reader_, reader_over_); // (no read of a socket being closed)
     }
     // What the shaping holds is on its way, as a link's datagrams in flight arrive after their sender is gone: each still goes
     // as it falls due, a Steam link's by the helper (a test's shaped link only, its delay and more at most; s7-lockstep: a
@@ -1089,6 +1088,7 @@ void Endpoint::Run() {
             }
         }
     }
+    reader_over_ = true;
     clock_->Leave(); // (entered by Open)
 }
 

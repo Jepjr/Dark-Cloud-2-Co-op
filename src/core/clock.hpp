@@ -7,15 +7,18 @@
 // result, and a Windows timer tick (15.6 ms where nothing asks for 1) turns no 5 ms sleep into 15 ms (12-15: the held case's
 // 20 s watch ran out on the test PC, frames 20 ms each against 6 ms on the dev PC).
 // A thread that reads an emulated clock counts on it from Enter() to Leave(): a thread another thread starts is entered by the
-// one that starts it (before the start), and leaves as it ends; a thread that waits on something that is not the clock (a join,
-// a lock another counted thread holds) is Away for that wait. All three are nothing on the real clock.
+// one that starts it (before the start), and leaves as it ends; one that ends another waits for it in JoinOnClock, below, and
+// never leaves the clock for it. All of it is nothing on the real clock.
 // Header only: core adds no .cpp to any module's closure.
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <compare>
 #include <cstdint>
 #include <thread>
+
+#include "coop/core/switches.hpp"
 
 namespace coop {
 
@@ -56,17 +59,23 @@ public:
 // CONST: the system's clock, no state, built before main (every Endpoint without a clock of its own reads it).
 inline constexpr RealClock kRealClock{};
 
-// This thread waits for something that is not the clock for this long (a join, a lock a counted thread holds): the clock does
-// not wait on it meanwhile.
-class ClockAway {
-public:
-    explicit ClockAway(const Clock &clock) : clock_(clock) { clock_.Leave(); }
-    ~ClockAway() { clock_.Enter(); }
-    ClockAway(const ClockAway &) = delete;
-    ClockAway &operator=(const ClockAway &) = delete;
-
-private:
-    const Clock &clock_;
-};
+// Ends `ending`, a thread that counts on the clock and sets `over` as the last thing before it leaves it. On a test's clock this
+// thread stays on it: it sleeps there until `ending` is over, and then holds the time still while the system ends the thread. Off
+// it for the join (as before 12-26), any third thread asleep on the clock drove it on alone for as long as the system took: on a
+// busy PC 25 s and more of a case that was over (DCO2-NEW-coop-s7-held-slower). On the real clock this is the join, nothing else.
+inline void JoinOnClock(const Clock &clock, std::thread &ending, const std::atomic<bool> &over) {
+    if (clock.Emulated()) {
+        if (SwitchOn(TestSwitch::kClockLeftAtJoin)) {
+            clock.Leave();
+            ending.join();
+            clock.Enter();
+            return;
+        }
+        while (!over) {
+            clock.SleepMs(1);
+        }
+    }
+    ending.join();
+}
 
 } // namespace coop
