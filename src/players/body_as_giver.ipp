@@ -24,10 +24,11 @@ static_assert(std::is_trivially_copyable_v<CGameDataUsed>, "what is worn goes as
 } // namespace
 
 #include "coop/players/fishing_as_giver.ipp"
+#include "coop/players/music_as_giver.ipp"
 
 namespace {
 
-constexpr std::size_t kWornBytes = sizeof(GiverBody) * kMaxPlayers + sizeof(GiverFishing); // (the bodies, then the one fishing of the place)
+constexpr std::size_t kWornBytes = sizeof(GiverBody) * kMaxPlayers + sizeof(GiverFishing) + sizeof(GiverMusic); // (the bodies, then the one fishing of the place, its music last)
 
 GiverBody GiverOf(const std::vector<unsigned char> &bytes, PlayerNo player) {
     GiverBody body;
@@ -471,6 +472,8 @@ std::vector<unsigned char> BodiesWorn() {
     }
     const GiverFishing fishing = FishingNow();
     std::memcpy(bytes.data() + sizeof(GiverBody) * kMaxPlayers, static_cast<const void *>(&fishing), sizeof fishing);
+    const GiverMusic music = MusicNow();
+    std::memcpy(bytes.data() + bytes.size() - sizeof music, static_cast<const void *>(&music), sizeof music);
     return bytes;
 }
 

@@ -145,6 +145,8 @@ public:
     // number of times here, each of them holding that number, and that is not alike but for its numbers (arena_turns.ipp: these are taken
     // as the state goes in, and Unlike reads this copy's as if they were). None: empty.
     std::string TurnsUnlike(const std::vector<const void *> &bodies) const;
+    // Whether what this copy names in the arena is alive once the state is in: begun as often here as there, or its numbers are turned (after TurnsUnlike).
+    bool Meets(const void *arena) const;
     ArenaCounts AheadOf(const void *arena) const;
     const std::vector<GiverTexture> &textures() const {
         return textures_;

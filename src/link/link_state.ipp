@@ -326,6 +326,7 @@ Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, co
         }
     }
     if (!l.bodies.Any()) {
+        l.unsummed = (MusicAsGiver(l.bodies) && !Alone(l)) || l.unsummed; // (as the bodies' load: a state refused after it leaves this copy in its old group)
         BodiesOver(l);
         return Bodies::kLoaded;
     }

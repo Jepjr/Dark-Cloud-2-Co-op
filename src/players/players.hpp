@@ -307,6 +307,9 @@ struct BodiesToLoad {
 BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place, std::vector<EventLoad> events,
                            std::shared_ptr<const state::GiverArenas> arenas);
 void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game);
+// The giver's song, where it is another than this copy's or was loaded anew since (music_as_giver.ipp): last of them, once none is due.
+// True: something was loaded or stopped (what is summed of it is the giver's from here).
+bool MusicAsGiver(const BodiesToLoad &bodies);
 // Whether the fishing that runs is one another copy can load as it stands (state_carry.hpp SetFishingServed); whether one was loaded here for a
 // state not put yet, which nothing of the game may see run (taker.cpp CoopSeamSubGameAside); and each world step's look whether it is still for one.
 bool FishingServed();

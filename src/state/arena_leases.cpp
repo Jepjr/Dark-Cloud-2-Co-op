@@ -1218,6 +1218,11 @@ std::string coop::state::GiverArenas::Unlike(const void *arena) const {
     return std::to_string(named.size()) + " records, the first " + words(first) + ", here " + (there != here.records.end() ? words(*there) : std::string("none there"));
 }
 
+bool coop::state::GiverArenas::Meets(const void *arena) const {
+    const OwnRow *const giver = rows_->Find(arena);
+    return giver == nullptr || giver->row.generation == CountsOf(arena).generation || rows_->turns.arenas.contains(arena);
+}
+
 std::string coop::state::GiverArenas::TurnsUnlike(const std::vector<const void *> &bodies) const {
     struct AllHeads {
         std::set<const void *> arenas;
