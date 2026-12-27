@@ -36,6 +36,10 @@ bool OwnEvents();
 // (own-event.md; the selftest event_numbers reads every floor's scripts). Any other number is the floor's, and is logged.
 bool IsOwnEvent(int event_no);
 
+// A guide (levelling up, the Ridepod's wheels, the magic sword, the random stones) that was asked and did not begin, or was called off: it is not seen yet, so the
+// game asks it again, of whoever next comes to it. Any other event: nothing.
+void GuideNotRead(int event_no);
+
 bool                    HasEvent(PlayerNo player);
 bool                    AnyEvent();
 std::optional<PlayerNo> EventIn(); // whose slot's values the globals hold now

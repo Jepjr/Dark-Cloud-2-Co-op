@@ -34,6 +34,7 @@
 //   here    nothing: where the player stands is where "home" takes it
 //   home    from that tick on, as soon as no event of its own runs: the player stands again where "here", "villager" or "shop" found it (a press asks no second talk)
 //   stone   the player stands by the floor's geostone (made here on a floor that has none)
+//   boulder one of the floor's random stones stands by the player (every floor has them, those it does not show far below it: automap.cpp)
 //   chest   the player stands by the chest DC2_ROW_PLACE_CHEST last stood somebody by
 //   lock    that chest is locked, no trap on it
 //   force   that chest is locked and trapped (the trap that takes life)
@@ -41,6 +42,8 @@
 //   flags   nothing: that chest's lock, trap and mimic bits, said
 //   kill    the monster the player's own event talks to has no life left, as another's last blow leaves it
 //   fade    its screen is faded out to black as the bag-full menu's script does before that menu ("row: own fade left" says it)
+//   level   its weapon goes up a level, as far as its notice says it (the game's guide of levelling up looks at that alone)
+//   unread  nobody has seen a guide of levelling up yet in this save
 //   clear   the floor's monsters are gone, and the mimics but that chest's: the next look of the game finds the floor cleared (event 1500, everyone's)
 
 // The word a name entry that is open here is right with, as it changes: "row: own word tick=<t> <the word>", and "none" once it is shut.
@@ -528,6 +531,29 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
         GetMainScene()->fade.FadeOut(1, 0.0f, 0.0f, 0.0f);
         coop::EndOwnFade(swap);
         return "black";
+    }
+    if (set.what == "boulder") {
+        CMapParts *const stone = AutoMapGen.random_stone[0];
+        if (stone == nullptr) {
+            return "nowhere (this floor's map has none)";
+        }
+        float at[4]{};
+        body.GetPosition(at);
+        stone->SetPosition(at[0] + kBeside, at[1], at[2]);
+        return std::string("found=") + (AutoMapGen.SearchRandomStone(at, 30.0f) != nullptr ? "1" : "0"); // (as the game's own check looks: dng_main.cpp IsEventRun)
+    }
+    if (set.what == "level") {
+        if (!coop::BeginOwnPass(player)) { // (the notice is each player's: bodies.cpp)
+            return "nobody (no pass)";
+        }
+        LevelupInfo.SetLevelUpInfo(320, 224, 0, 2);
+        coop::EndOwnPass();
+        return "seen=" + std::to_string(DngSaveData->GetBitFlag(SAVE_FLAG_GUIDE_LEVEL_UP));
+    }
+    if (set.what == "unread") {
+        const int seen = DngSaveData->GetBitFlag(SAVE_FLAG_GUIDE_LEVEL_UP);
+        DngSaveData->SetBitFlag(SAVE_FLAG_GUIDE_LEVEL_UP, 0);
+        return "seen=" + std::to_string(seen);
     }
     if (set.what == "clear") {
         CTreasureBox *const held = g_row.chest >= 0 ? &TreasureBoxMan->box[g_row.chest] : nullptr;

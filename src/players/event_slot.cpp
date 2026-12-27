@@ -36,8 +36,18 @@
 namespace coop {
 namespace {
 
-// CONST. The floor's own events (dng_main.hpp DNG_EVENT_*): landing 1's.
-constexpr int kOwnEvents[] = {DNG_EVENT_TREASURE_BOX, DNG_EVENT_RANDOM_CIRCLE, DNG_EVENT_GEOSTONE, DNG_EVENT_MONSTER_TALK, DNG_EVENT_RANDOM_STONE};
+// CONST. The floor's own events (dng_main.hpp DNG_EVENT_*): landing 1's, and the guides.
+constexpr int kOwnEvents[] = {DNG_EVENT_TREASURE_BOX, DNG_EVENT_RANDOM_CIRCLE, DNG_EVENT_GEOSTONE, DNG_EVENT_MONSTER_TALK, DNG_EVENT_RANDOM_STONE,
+                              DNG_EVENT_LEVEL_UP_GUIDE, DNG_EVENT_ROBO_BIKE_GUIDE, DNG_EVENT_MAGIC_SWORD_GUIDE};
+// CONST. The guides the game shows once a save, to whoever comes to it first, and the save's flag of each, set before it is read: as it is asked
+// (dng_main.cpp IsEventRun), the random stones' by its script's first lines (random_stone_guide).
+struct Guide {
+    int event_no, flag;
+};
+constexpr Guide kGuides[] = {{DNG_EVENT_LEVEL_UP_GUIDE, SAVE_FLAG_GUIDE_LEVEL_UP},
+                             {DNG_EVENT_ROBO_BIKE_GUIDE, SAVE_FLAG_ROBO_BIKE_EVENT_SEEN},
+                             {DNG_EVENT_MAGIC_SWORD_GUIDE, SAVE_FLAG_GUIDE_MAGIC_SWORD},
+                             {DNG_EVENT_RANDOM_STONE, SAVE_FLAG_GUIDE_RANDOM_STONE}};
 // The scene's places an event's script loads its characters into; 8 to 11 are Spheda's course (shot.cpp).
 constexpr int kFirstCharacter = 12, kCharacters = DNG_CHARA_SLOT_EVENT + DNG_CHARA_EVENT_NUM - kFirstCharacter;
 constexpr int kEventCamera = 1; // the scene's camera an event is seen by (dng_main.cpp EventScriptSetup)
@@ -754,7 +764,17 @@ bool OwnEvents() {
 }
 
 bool IsOwnEvent(int event_no) {
+    if (SwitchOn(TestSwitch::kGuideHoldsFloor) && event_no != DNG_EVENT_RANDOM_STONE && std::ranges::find(kGuides, event_no, &Guide::event_no) != std::end(kGuides)) {
+        return false;
+    }
     return std::ranges::find(kOwnEvents, event_no) != std::end(kOwnEvents);
+}
+
+void GuideNotRead(int event_no) {
+    const Guide *const guide = std::ranges::find(kGuides, event_no, &Guide::event_no);
+    if (guide != std::end(kGuides) && !SwitchOn(TestSwitch::kGuideCutLost)) {
+        DngSaveData->SetBitFlag(guide->flag, 0);
+    }
 }
 
 bool HasEvent(PlayerNo player) {
@@ -1190,6 +1210,7 @@ void CallEventOff(PlayerNo player, const char *why) {
     const bool pass = PassingPlayer() != player && BeginOwnPass(player);
     LogLine("players: player %d's own event %d is called off: %s", player.number(), SlotOf(player).event_no, why);
     ++SlotOf(player).cuts;
+    GuideNotRead(SlotOf(player).event_no);
     if (SlotOf(player).starting) { // (nothing of it has run)
         Over(player);
         if (pass) {

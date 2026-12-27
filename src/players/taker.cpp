@@ -658,7 +658,7 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
         check();
         return;
     }
-    // A press asks beside another player's own event as ever: the exit, a gate, a guide are everyone's and start (CoopSeamDngEventSetup); an own one
+    // A press asks beside another player's own event as ever: the exit, a gate are everyone's and start (CoopSeamDngEventSetup); an own one
     // begins here at once, so nobody's keys or menu wait a tick for it. One there is no room for, or whose chest, monster or stone
     // another player has, asks nothing.
     const bool                          shot = ShooterNow().has_value(); // (the one event script is a shot's: shot.hpp)
@@ -681,7 +681,10 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
             BattleAreaScene->script.event_no = before;
             if (EventCanStart(*player) && !EventThingTaken(*player, asked)) {
                 BeginEvent(*player, asked);
-            } else if (body != nullptr) {
+                return;
+            }
+            GuideNotRead(asked);
+            if (body != nullptr) {
                 body->accele = walks; // (a circle's ask stops who stands in it, each tick: none is asked)
             }
         },
