@@ -9,8 +9,8 @@
 // is refused; a free one loads its model by the screen's own load, as its Monica change does). Cross: ready; Circle: not
 // ready, or out of the lobby when not ready. The host's Start, once every seated player is ready: the room says start (link),
 // and once the link is open the screen ends as the game's own costume choice ends it (MENU_END_COSTUME): New Game begins on
-// every copy. Below the rows: Players 1 to kMaxPlayers, each its number and name in its colour, its hero, its state (a seat past
-// what the game can play, lobby RoomSeats, dimmed "Coming later"). The place plate's line: the host's code, or whose game it is.
+// every copy. Below the rows: Players 1 to kMaxPlayers, each its number and name in its colour, its hero, its state (a seat
+// nobody can take, past lobby RoomSeats, is not drawn: the owner, 12-26). The place plate's line: the host's code, or whose game it is.
 // Layout, the third row (s11-split-lobby; split-lobby 01 and 02, approved by the owner 12-21): for a player who shares a split screen's window
 // alone, coming and going as a pane joins or leaves it; Left, Right: the window's layout (split\panes.hpp ChooseLayout), before the game
 // and in it, under DC1's names. With it the rows stand closer (kWithLayout); without it nothing is moved (kPlain).
@@ -529,16 +529,16 @@ void LobbyScreenDraw() {
     float seat_y = y + at.bar;
     for (int s = 1; s <= kMaxPlayers; ++s) {
         const session::LobbySeat &seat = *SeatOf(s);
+        // a seat nobody can take (past lobby RoomSeats) has no line (the owner, 12-26; DC1 dims it "coming later")
+        if (s > lobby::RoomSeats() && seat.state == SeatState::kOpen && !SwitchOn(TestSwitch::kLobbySeatsPastDrawn)) {
+            continue;
+        }
         const PlayerNo            player = *PlayerNo::FromNumber(s);
         shown.seat[s - 1] = B(ui::CostumeBar(kBarX, seat_y, kBarW, kSeatH, ui::Lit::kOwn));
         char number[4];
         std::snprintf(number, sizeof number, "%d", s);
-        // a seat past what the game can play (lobby RoomSeats): dimmed "Coming later", in the grey of the dimmed hero (DC1
-        // coop_lobby.hpp: seats past the link's capacity drawn dimmed "coming later")
-        const bool  later = s > lobby::RoomSeats() && seat.state == SeatState::kOpen;
-        const auto  open_colour = later ? ui::kDimWords : ui::kWhite;
-        ui::Text(kTextX, seat_y + 3.0f, number, seat.state == SeatState::kOpen ? open_colour : PlayerColour(player), ui::TextSize::Name);
-        const char *state = later ? "Coming later" : seat.state == SeatState::kOpen ? "Open" : seat.state == SeatState::kReady ? "Ready" : "Choosing";
+        ui::Text(kTextX, seat_y + 3.0f, number, seat.state == SeatState::kOpen ? ui::kWhite : PlayerColour(player), ui::TextSize::Name);
+        const char *state = seat.state == SeatState::kOpen ? "Open" : seat.state == SeatState::kReady ? "Ready" : "Choosing";
         std::snprintf(shown.seat_words[s - 1], sizeof shown.seat_words[s - 1], "%s %s %s", seat.name.c_str(),
                       seat.hero >= 0 ? HeroName(seat.hero) : "-", state);
         float      x = kTextX + 14.0f; // each word after the one before; a player with no name or no hero yet has none
@@ -551,7 +551,7 @@ void LobbyScreenDraw() {
             word(seat.name.c_str(), PlayerColour(player));
             word(seat.hero >= 0 ? HeroName(seat.hero) : "", ui::kWhite);
         }
-        shown.state[s - 1] = B(word(state, seat.state == SeatState::kOpen ? open_colour : ui::kDimWords));
+        shown.state[s - 1] = B(word(state, seat.state == SeatState::kOpen ? ui::kWhite : ui::kDimWords));
         seat_y += kSeatStep;
     }
     // the place plate's line, the window, the pointer

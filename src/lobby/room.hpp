@@ -12,8 +12,8 @@
 // the room's list is the profiles the host's save folder keeps (profiles.hpp), a new name listed at once. Monster badges
 // are characters too, not offered here yet: kHeroes is the game's two, Max and Monica.
 // Seats past what the game can play (RoomSeats: one a hero, kHeroes of kMaxPlayers) are never given: a joiner past them hears
-// a room with no seat of its own and its join is answered "coming later" (NoSeatWords); view draws them dimmed "Coming later"
-// (DC1 coop_lobby.hpp kLinkPlayers, LinkSeats: seats past the link's capacity; DCO2-NEW-coop-s7-lobby-seats-title).
+// a room with no seat of its own and its join is answered that the game is full (NoSeatWords); view does not draw them
+// (DC1 coop_lobby.hpp kLinkPlayers, LinkSeats; DC1 dims them "coming later", the owner wants them unseen: DCO2-NEW-coop-s11-seats-shown).
 // The room ends with its lobby (a Circle out, the host's closed word, the host's copy gone: RoomEnd) or with its session (link
 // Close: RoomSessionEnded, DC1 coop_lobby_step.ipp SessionEnded, DCO-715): the in-game Multiplayer row is lit only while one
 // lives. The host's notes (DC1 coop_lobby_messages.ipp Note, 180 frames in its window): "<Name> joined." as a seat is taken

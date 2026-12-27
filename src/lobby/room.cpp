@@ -99,10 +99,7 @@ std::optional<std::string> NoSeatWords(const session::LobbyRoom &room) {
     if (room.yours >= 1 && room.yours <= kMaxPlayers) {
         return std::nullopt;
     }
-    // (DC1 messages.ipp "the host's lobby has no seat for this copy"; its seats past the link's capacity "coming later")
-    const int seats = RoomSeats();
-    return seats < kMaxPlayers ? "This game has no seat for you.\n" + std::to_string(seats) + " players for now: more are coming later."
-                               : std::string("This game has no seat for you.\nEvery seat is taken.");
+    return "This game is full."; // (DC1 messages.ipp "the host's lobby has no seat for this copy"; no word of seats to come: the owner, 12-26)
 }
 
 std::optional<int> HeroHolder(int hero, int seat) {
@@ -179,7 +176,7 @@ void RoomStart() {
 }
 
 std::optional<int> RoomSeat() {
-    for (int s = 1; s <= RoomSeats(); ++s) { // (seats past RoomSeats are never given: "coming later")
+    for (int s = 1; s <= RoomSeats(); ++s) { // (seats past RoomSeats are never given, nor drawn)
         if (SeatOf(s).state == SeatState::kOpen) {
             SeatOf(s) = LobbySeat{SeatState::kChoosing, "", -1};
             Note(SeatName(s) + " joined."); // (DC1 coop_lobby_messages.ipp: its seat taken, then again as it is named)

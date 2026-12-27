@@ -138,8 +138,8 @@ int RowOf(const Row *rows, int count, Act act) {
 
 // The window's frame: the ask, once the name entry gave its text. The host's Hello the same: link opens the joiner's room on
 // that verdict, and the lobby opens on the first room the host says with a seat for this copy (the joiner names its profile
-// in the lobby, its New profile row); a room with no seat ends the room and the window says why (lobby NoSeatWords: "coming
-// later"), the lobby never opened (DC1 coop_lobby_messages.ipp: the first table opens the guest's lobby, none with no seat).
+// in the lobby, its New profile row); a room with no seat ends the room and the window says why (lobby NoSeatWords: the
+// game is full), the lobby never opened (DC1 coop_lobby_messages.ipp: the first table opens the guest's lobby, none with no seat).
 bool WindowKey(int push) {
     const lobby::JoinNow &join = lobby::Join();
     if (join.stage == lobby::JoinStage::kNone) {
