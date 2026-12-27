@@ -90,6 +90,8 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   link then moves the copy's frame clock to where they came (view PaceMove, kPhaseMarginMs past them): the waiter alone, later only.
   Selftest case phase (planted waits; the row's twin no-rephase). And CatchUpPace (s7-slow-catchup): the milliseconds a held copy's
   frame takes as it catches up, from its last 16 words' arrival, never faster than it is.
+  FrameBy (s7-offer-case-steady): where that copy is by now, by the word that puts it furthest. A load's or an arrival's replay goes on
+  past level by it until its first own input would be in time (Lockstep::LateStill, Load::Behind; cases offer, loads, twin load-level-by-word).
 - An out "parted" may name a hero (s8-drop-in): a friend new in the session, in another place from that frame, never waited for. Its offer is
   by a town (OfferHead town, Offers::MakeTown): bytes alone, no log; its lockstep starts parted from everyone else (settings parted).
 - offer.hpp (s8-join, the one way in): a player comes into a group only by one numbered offer from the group's leader's copy.

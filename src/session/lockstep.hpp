@@ -354,6 +354,11 @@ public:
     // held copy's catch-up goes on until it would not, so the first one that counts does not either. Level with the newest frame
     // the group said (the twin level-by-word, as before) is up to two frames and the link behind the group's own frame.
     bool LateThere() const;
+    // The same of a load's or an arrival's replay (Load::Behind): it goes on past level while its first own input would come late:
+    // by where a copy is now (CatchUpPace::FrameBy), or as that copy's input for its next frame, given by it, is not here, so it
+    // stands for it. No further than that copy's frames go (its next and its delay, by its newest message): there it is as near as
+    // the link lets it come, or that copy stands in a load of its own. The twin load-level-by-word: over once level.
+    bool LateStill() const;
     bool HeldHere() const;  // an own player its leader's silence word holds (not released yet)
     bool RestsHere() const; // ... or released, the frame that gives its first own input not taken yet
     // This copy's frame message to the group: its players' frames the group may lack, what it holds, its last totals.

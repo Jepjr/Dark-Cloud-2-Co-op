@@ -319,6 +319,25 @@ Due Lockstep::Take() {
 
 // ---- the input delay (delay.hpp) ----
 
+bool Lockstep::LateStill() const {
+    if (SwitchOn(TestSwitch::kLoadLevelByWord)) {
+        return false;
+    }
+    const double frame_ms = settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
+    for (PlayerNo copy : AllPlayers()) {
+        if (!Elsewhere().Only(InNow()).Has(copy) || !heard_from_[copy.row()] || next_ > heard_next_[copy.row()] + delay_.HeardDelay(copy)) {
+            continue;
+        }
+        const double ahead = (static_cast<double>(next_ - 1 + delay()) - pace_of_[copy.row()].FrameBy(NowMs(), frame_ms)) * frame_ms;
+        const bool   lacks = Counted(members_.At(next_), copy, next_) && Held(next_, copy) == nullptr; // (given by it, not here: this copy stands for it)
+        const double trip = delay_.RoundTrip(copy); // (under 0: an arrival shorter than one round trip has no echo yet, so it is not known to be in time)
+        if (lacks || trip < 0.0 || ahead - trip < static_cast<double>(kPhaseMarginMs)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Lockstep::Live() const {
     return live_at_ >= next_ - 1 && !Behind() && !HeldHere() && !cut_.off;
 }

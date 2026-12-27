@@ -451,7 +451,7 @@ void Load::Stop() {
 }
 
 bool Load::Behind() const {
-    return answering_ && lockstep_.Lead() > 0;
+    return answering_ && (lockstep_.Lead() > 0 || lockstep_.LateStill());
 }
 
 bool Load::End() {

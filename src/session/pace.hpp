@@ -14,6 +14,8 @@
 // other copy's hitches moved the pair later for good, 21 times in 10 s). Game-free: the session-selftest's case `phase`.
 #pragma once
 
+#include <algorithm>
+
 namespace coop::session {
 
 inline constexpr int       kPhaseFrames = 30;    // of the last this many frames the lockstep took (a second),
@@ -85,6 +87,16 @@ public:
         }
         const Word &first = words_[(last_ + kPaceWords - (count_ - 1)) % kPaceWords];
         return static_cast<double>(Newest().at_ms - first.at_ms + kPaceLateMs) / static_cast<double>(Newest().next - first.next);
+    }
+    // Its frame by now, at `frame_ms` a frame, by the word that puts it furthest: one that stood in a link's queue comes late and
+    // says it is less far than it is, so the newest alone does not tell (s7-offer-case-steady). None heard: -1.
+    double FrameBy(long long now, double frame_ms) const {
+        double by = -1.0;
+        for (int i = 0; i < count_; ++i) {
+            const Word &word = words_[(last_ + kPaceWords - i) % kPaceWords];
+            by = std::max(by, static_cast<double>(word.next) + static_cast<double>(now - word.at_ms) / frame_ms);
+        }
+        return by;
     }
     // When its newest word came.
     long long NewestAt() const {
