@@ -597,6 +597,7 @@ bool StateReturn(Link &l) {
         StateRefused(l, why, own_things, SwitchOn(TestSwitch::kOwnThingsStay) ? nullptr : &*record);
         return false;
     }
+    PutEventAnswer(); // (its script may not have read it yet)
     l.events_ahead.clear(); // (the world's now)
     l.place_record.Over(); // (its place's loads counted from the group's record; the put made its numbers the group's: link_floor.ipp)
     l.counted_from = {};

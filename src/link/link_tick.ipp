@@ -107,6 +107,43 @@ session::FrameInput FromRow(const PlayerTickRow &row, const PlayerAsks &asks) {
     return input;
 }
 
+// A player in another place whose copy something here waits for: its quiet link asked, again and again; false while it is heard.
+bool AskedIfThere(Link &l, Link::QuietLink &probe, std::optional<PlayerNo> with) {
+    const std::optional<long long> quiet = with ? l.lockstep->QuietMs(*with) : std::nullopt;
+    if (!quiet || *quiet < session::kQuietMs) {
+        probe = Link::QuietLink{};
+        return false;
+    }
+    const long long now = transport::Endpoint::NowMs();
+    probe.since_ms = probe.since_ms != 0 ? probe.since_ms : now;
+    if (now - probe.probed_ms >= session::kQuietMs) {
+        probe.probed_ms = now;
+        (void)l.ctl->ProbeTo(*with, ++probe.nonce);
+    }
+    return true;
+}
+
+// A player in another place whose talk is half done there by its word (PlayerAway::half), and whose copy answers nothing past the gone rule's time (its
+// PC died, its cable is out): nobody names it gone, and it would hold every save here till it is back. This group's leader says so to it, once, by a
+// command: Silent is each copy's own clock. Its next word of a talk holds again.
+void TalkOfSilent(Link &l, PlayerNo player, std::vector<session::Command> &commands) {
+    if (player != l.lockstep->members().Now().leader) {
+        return;
+    }
+    for (PlayerNo talks : AllPlayers()) {
+        const PlayerAway &away = SessionRow(talks).away;
+        const bool        half = roster::In(talks) && away.away && away.half != 0;
+        const wire::PlayerSet one = wire::PlayerSet::Of(talks);
+        l.talk_let_go = half ? l.talk_let_go : l.talk_let_go.Without(one);
+        if (!AskedIfThere(l, l.talk_quiet[talks.row()], half ? std::optional(talks) : std::nullopt) || l.talk_let_go.Has(talks) || !l.lockstep->Silent(talks) ||
+            SwitchOn(TestSwitch::kSilentTalkHolds)) {
+            continue;
+        }
+        l.talk_let_go = l.talk_let_go.With(one); // (once: it goes in some frames later)
+        commands.push_back(session::Make(session::WorldCommand{player, 1, 1, 0, {}, WorldThing{ThingSay::kTalkSilent, 0, 0, static_cast<std::uint64_t>(talks.row()), {}}}));
+    }
+}
+
 // An own player's question with a player in another place whose copy is not heard at all any more (it crashed; one that quit is named
 // left: LeftElsewhere): ended by this player's own word, so on every copy of its group at one tick (DC1 coop_prompt.cpp:285
 // QuestionGone). The time is the one after which nothing waits for that copy's answer (session ctl.hpp).
@@ -115,18 +152,11 @@ session::FrameInput FromRow(const PlayerTickRow &row, const PlayerAsks &asks) {
 void TradeWithSilent(Link &l, PlayerNo player) {
     const std::optional<PlayerNo>  with = trade::AcrossWith(player);
     const std::optional<long long> quiet = with ? l.lockstep->QuietMs(*with) : std::nullopt;
-    Link::QuietLink               &probe = l.trade_quiet[player.row()];
-    if (!quiet || *quiet < session::kQuietMs) {
-        probe = Link::QuietLink{};
+    const Link::QuietLink         &probe = l.trade_quiet[player.row()];
+    if (!AskedIfThere(l, l.trade_quiet[player.row()], with)) {
         return;
     }
-    const long long now = transport::Endpoint::NowMs();
-    probe.since_ms = probe.since_ms != 0 ? probe.since_ms : now;
-    if (now - probe.probed_ms >= session::kQuietMs) {
-        probe.probed_ms = now;
-        (void)l.ctl->ProbeTo(*with, ++probe.nonce);
-    }
-    if (now - probe.since_ms >= session::Ctl::kSilentWordsMs && trade::EndByWord(player, OwnRow(player).trade, TickRow(player).held)) {
+    if (transport::Endpoint::NowMs() - probe.since_ms >= session::Ctl::kSilentWordsMs && trade::EndByWord(player, OwnRow(player).trade, TickRow(player).held)) {
         coop::LogLine("link: player %d's question with player %d ends: its copy answers nothing for %lld ms\n", player.number(), with->number(), *quiet);
     }
 }

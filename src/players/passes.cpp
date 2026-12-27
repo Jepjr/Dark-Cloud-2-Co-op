@@ -613,7 +613,15 @@ void CoopSeamFrameStepPass(void (*pass)()) {
 }
 
 void CoopSeamTownCharaPass(void (*pass)(CScene *, CPadControl *), CScene *scene, CPadControl *pad) {
-    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(scene, pad); }, false);
+    EachPlayer(
+        [&](std::optional<coop::PlayerNo> player) {
+            const bool stood = scene->event_run != 0; // (asked before: by an earlier player's pass, or by no press)
+            pass(scene, pad);
+            if (!stood) {
+                coop::TalkAsked(player); // (a press at a save point: editctrl.cpp CheckMapEvent)
+            }
+        },
+        false);
 }
 
 void CoopSeamTownScenePass(void (*pass)(CScene *), CScene *scene, int draw) {

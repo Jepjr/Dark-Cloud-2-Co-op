@@ -213,6 +213,7 @@ CoopSeamSoundPart	LoadBGMPack (scenesnd.cpp), SoundLoadBundleData (snd_mngr.cpp)
 CoopSeamTownTalkPass	EditLoop	first	players	test_players_event_taker_town
 CoopSeamTownTalks	EditLoop, after the town's branch	told	view	test_own_event_talk_town
 CoopSeamEventAsks	EventLoop (event.cpp), before the event's request is done	first	players	test_own_event_talk_town
+CoopSeamEventKeyword	_SET_MENU_ETC (event_func.cpp), before the keyword is set	first	players	test_own_event_name_both
 CoopSeamTownEventBegin	EditStep (editloop.cpp)	told	players	test_part_house_town
 CoopSeamTownEventAsked	EditStep (editloop.cpp)	told	players	test_ready_box_other_press_town
 CoopSeamTownEventLock	EditLoop, EditStep, ResetEditEvent, RestartEditEvent (editloop.cpp)	first	players	test_part_house_town
@@ -390,6 +391,7 @@ CoopSeamFishMoved	CAquarium::Step	told	view	test_aquarium_acts_together
 CoopSeamFishFed	CAquaFish::ParamStep	told	view	test_aquarium_acts_together
 CoopSeamFishTrained	CAquaFish::ParamStep	told	view	test_aquarium_acts_together
 CoopSeamFishHp	CGameDataUsed::AddFishHp	told	view	test_aquarium_acts_together
+CoopSeamAutosaveWaits	AutosaveTown (mainloop.cpp)	first	players	test_own_event_autosave_waits
 CoopSeamFramePart	MenuMainKey, MenuItemInitCore, MenuItemKey, MenuItemCharaDataLoad, ReadMainCharaBG, KeyMainCharaBG, InitMainCharaBGCore, LoopDungeonMain, the main loop, mgEndFrame (menumain.cpp, menusys.cpp, menuchr.cpp, dng_main.cpp, mainloop.cpp, mglib.cpp)	told	testhooks	test_aquarium_acts_together
 CoopSeamModelPart	model_assets Read, EnterTextureSet, ImageExtent (model_assets.cpp); Prefetch (datapacks.cpp)	told	testhooks	test_aquarium_acts_together
 CoopSeamPictureReady	mgEndFrame (mglib.cpp)	told	testhooks	test_menu_hitches_floor
@@ -461,6 +463,7 @@ CoopSeamAnothersHero	CUserDataManager::GetNumSameItem, DeleteItem, SearchAllHave
 CoopSeamSaveScreenKey	CSaveMenuClass::KeyStep (menu_save.cpp)	first	view	test_own_save_player_1
 CoopSeamSaveScreenShut	CSaveMenuClass::KeyStep (menu_save.cpp)	first	view	test_own_save_player_1
 CoopSeamSaveScreenClose	Close (menu_save.cpp)	first	view	test_own_save_player_1
+CoopSeamSaveYes	CSaveMenuClass::KeyStep (menu_save.cpp)	told	view	test_own_event_save_waits
 CoopSeamSaveScreenDraw	MenuSaveDraw (menuop.cpp)	first	view	test_own_save_player_1
 CoopSeamEventTable	ReadEventTable (test_hooks.cpp)	first	testhooks	test_event_jump_usa
 CoopSeamFontAccent	GetAlphabeticalFontNo_uc (font.cpp)	first	view	test_names_accent_lobby

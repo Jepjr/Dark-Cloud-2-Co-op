@@ -55,6 +55,8 @@ void ShowAsBefore();
 // A town's own talk (event_slot.hpp) with the place's one event: as it begins; around its tick; its event is the place's from here, its player's
 // the taker (EventToPlace); its jump (the link's CoopSeamEventJump, before it is decided who goes): the place's from here, as any jump.
 void TalkBegins(PlayerNo player);
+// After a town's pass that may ask an event, in it: a talk or a save it asked is its player's own from here, or nothing when whoever it is with speaks to another.
+void TalkAsked(std::optional<PlayerNo> player);
 void TalkTickBegins();
 void TalkTickEnds(PlayerNo player);
 void TalkToPlace(PlayerNo player);
@@ -84,6 +86,8 @@ struct SaveScreen {
 // event's taker), else the holder's, as the game runs an event nobody took (a floor list come into from a town, a scene's own save). The
 // same on every copy. Nothing: nobody holds the globals.
 std::optional<PlayerNo> EventMenuPlayer();
+// Another copy's state is in here (the link): what the event's menu was answered with, before its script has read it, into this copy's own MenuArg.
+void PutEventAnswer();
 // Whether the event that runs, no story scene, had a taker who left the place under it.
 bool EventTakerLeft();
 const SaveScreen &SaveScreenNow();

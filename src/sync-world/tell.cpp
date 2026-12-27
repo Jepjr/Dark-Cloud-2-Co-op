@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/finds.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
@@ -108,6 +109,7 @@ struct Shadow {
     std::uint32_t              trade[kMaxPlayers][trade::kWords]; // each player's words of a hero trade as last said
     std::uint32_t              calls[kMaxPlayers][story_call::kWords]; // ... of a story scene's question across places
     std::uint32_t              items[kMaxPlayers][between::kWords]; // ... of its items between players
+    std::uint32_t              half[kMaxPlayers];                // whether each member's talk is half done, as last said (kNotSaid: said anew)
     std::uint32_t              keeper[kHeroesKept];              // whose each person's numbers were (its number; 0: nobody's)
     std::uint32_t              where[1 + 6 * kMaxPlayers]; // the map, then each member's arrival, exact place, floor and its build or its house, the villagers loaded and the town's part (kNotSaid: said at the next look)
 
@@ -524,6 +526,7 @@ template <typename Part> void EachPart(Shadow &s, Part &&part) {
     whole(s.trade);
     whole(s.calls);
     whole(s.items);
+    whole(s.half);
     whole(s.keeper);
     whole(s.where);
     whole(s.paid);
@@ -552,6 +555,7 @@ void OwnModWords(PlayerNo player, Changed &changed) {
 
 void ShadowSayWhere(Shadow &shadow) {
     std::fill(std::begin(shadow.where), std::end(shadow.where), kNotSaid);
+    std::fill(std::begin(shadow.half), std::end(shadow.half), kNotSaid);
 }
 
 ShadowPtr ShadowCopy(const Shadow &shadow) {
@@ -612,7 +616,20 @@ PlayerAway StandsAs(PlayerNo player) {
     row.build = floor ? row.build : 0;
     // (no floor: in a town, the door of the house its group stands behind, 0 outdoors: a place's key, players PlaceKey; s9-town-record)
     row.house = !floor && CurrentPlace() == Place::kTown ? DoorBehind() : 0;
+    row.half = TalkIsHalf(player) ? PlayerAway::kHalfOfWorld | PlayerAway::kHalfOwn : 0; // (a new friend's save has the half that talk did so far)
     return row;
+}
+
+// Whether a member's talk is half done, in both streams its changes are said in, each in its order (link NumberWords): the first of what a look found,
+// or, as none is any more, the last of a look at everything.
+static void TalkChanges(Shadow &s, Changed &into, bool begins) {
+    for (PlayerNo player : AllPlayers()) {
+        const std::uint32_t half = TalkIsHalf(player) ? 1 : 0;
+        if (BodyOf(player) != nullptr && (half != 0) == begins && std::exchange(s.half[player.row()], half) != half) {
+            into.world.push_back(WorldWord{WorldWhat::kTalkHalf, static_cast<std::uint16_t>(player.row()), half});
+            into.own[player.row()].push_back(WorldWord{WorldWhat::kOwnTalkHalf, 0, half});
+        }
+    }
 }
 
 void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
@@ -626,6 +643,7 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
     Plain        plain;
     GamePlain(plain);
     live.plain = &plain;
+    TalkChanges(s, changed, true);
     const auto look = [&](auto &part, const void *now, std::initializer_list<WorldWhat> kinds) {
         if (Same(part, now)) {
             return;
@@ -719,6 +737,9 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
                 changed.own[player.row()].push_back(WorldWord{WorldWhat::kItems, static_cast<std::uint16_t>(i), word});
             }
         }
+    }
+    if (slow) { // (the heroes' numbers are in: nothing the talk changed is left to find)
+        TalkChanges(s, changed, false);
     }
 }
 

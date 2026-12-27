@@ -443,6 +443,15 @@ void FollowWords(Link &l, const session::Due &due, bool anchored = false) {
     bool told = false;
     for (const session::Outcome &outcome : due.applied ? due.applied->outcomes : std::vector<session::Outcome>{}) {
         const std::optional<session::WorldCommand> world = session::AsWorld(outcome.command);
+        if (world && outcome.refusal == session::Refusal::kNone && world->thing && world->thing->say == ThingSay::kTalkSilent) {
+            if (world->thing->id < static_cast<std::uint64_t>(kMaxPlayers)) { // (this group's leader's own to it: TalkOfSilent)
+                const PlayerNo talks = *PlayerNo::FromRow(static_cast<int>(world->thing->id));
+                SessionRow(talks).away.half = 0;
+                coop::LogLine("link: frame %lld: player %d's half-done talk elsewhere holds no save here: its copy answers nothing\n", static_cast<long long>(due.frame),
+                              talks.number());
+            }
+            continue;
+        }
         if (world && outcome.refusal == session::Refusal::kNone && world->thing && OwnThing(world->thing->say) && world->thing->say != ThingSay::kApart) {
             if (world->player == outcome.sender) { // (a player's own pictures, its own word in its own input: s9-photos-together)
                 sync::PutOwnPicture(world->player, *world->thing);

@@ -62,18 +62,25 @@ bool EventThingTaken(PlayerNo player, int event_no);
 void BeginEvent(PlayerNo player, int event_no);
 // Whether the talk just asked of the town's scene is with somebody who talks to another player: a press asks nothing then, whatever the talk is.
 bool TalkIsWithTaken();
-// A town's: the talk the player's press asked of the scene (CScene::RunEvent) is that one's own, and nothing is asked of the scene any more. False:
+// A town's: the talk, or the save, the player's press asked of the scene (CScene::RunEvent) is that one's own, and nothing is asked of the scene any more. False:
 // none was asked, or a talk waits for the others' to end.
 bool BeginTalk(PlayerNo player);
 // Its tick, in its player's pass (view talk.cpp CoopSeamTownTalks). TalkAsksMenu: inside it, the menu its script asks for is its player's own
-// (EventMenuNo below), and the talk waits; what the talk is with is free for the others meanwhile.
+// (EventMenuNo below), and the talk waits; a shop's keeper is free for the others meanwhile.
 void TalkAsksMenu(PlayerNo player);
+// What the script of the event that is in asks of its next name entry: kept in its slot. False: no own event is in, so the game's one place is it.
+bool KeepEventKeyword(const char *keyword, const char *topic, int code);
 void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &run);
 // A talk that asks for what the place has one of (a menu of the town's loop, characters, another script) is the place's event from there, as it
 // stands, in the globals: every copy's, in one step. keeps_fade: the place's own fade stays (its player goes away, the others stay).
 void EventToPlace(PlayerNo player, bool keeps_fade);
 // Whether a talk that asked for another script waits still: the place has one script, and the others' talks run in it.
 bool TalkWaitsForScript(PlayerNo player);
+// Whether that player's town talk has changed something the save keeps and is not over. Not in a shop's open page: a shop's talk pays nothing itself,
+// what it notes first ("has been here") is whole, and its player may be in it for minutes.
+bool TalkIsHalf(PlayerNo player);
+// A player (but this one) with such a talk, here or in another place (PlayerAway::half): a save taken now has half of it.
+std::optional<PlayerNo> TalkHalfDone(std::optional<PlayerNo> but = std::nullopt);
 // Whether the town runs an event of everyone's: the own talks stand still meanwhile, and go on after it.
 bool PlaceHoldsTalks();
 // Its tick, in its player's pass with that one's screen fade in (run: the game's RunMainEvent).
@@ -82,6 +89,7 @@ void TickEvent(PlayerNo player, int (*run)());
 // beside the floor's frame, and its close is an act every copy's step runs (ActKind::kEventMenu). EventMenuNo: which one the event waits for
 // (1 to 99, another for each), 0 none. The script goes on at the answer; item_no: what a use-item menu picked, -1 nothing.
 int  EventMenuNo(PlayerNo player);
+void PutSaveMarks(PlayerNo player); // in a part of its menu: what its save's script wrote for the file, into the record as the part has it
 void PutEventMenu(PlayerNo player); // what it asked for, into the game's menu argument, as this copy opens it
 void AnswerEventMenu(PlayerNo player, int menu_no, int item_no);
 // It ends where it stands, and what its script had set goes back: its player left, dropped or fell, or an event of everyone's starts.

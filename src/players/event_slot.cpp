@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <memory>
@@ -26,6 +27,7 @@
 #include "coop/players/key_items.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/player_table.hpp"
+#include "coop/players/roster.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -53,6 +55,12 @@ constexpr int         kGameMemory = 4, kEventStacks = 4; // the scene's stacks 5
 constexpr int         kSharedBlocks = 4; // the scene counts an event's blocks from character 8 on: 8 to 11 are the place's (Spheda's course)
 constexpr int         kFloorWindows = 2; // the scene's windows on a floor: an event's own, and the system's one it borrows
 constexpr int         kTalk = 1000; // a town's talk (editloop.cpp TownPlayerTalk)
+constexpr int         kSpot = 400; // a town's event asked at a spot of its map or at its save crystal (editctrl.cpp CheckMapEvent; CScene::GetMapEvent)
+// The towns' and dungeon entries' maps whose event 400 is the save and nothing else (their scripts, src\luau\map: `script[400]` opens menu 7, with a fade or
+// around a value it keeps: SaveMarks). In every other map the 400 is a scene, a way out or a place's own business: the place's.
+constexpr std::string_view kSaveMaps[] = {"d01e01", "d04b01", "d05b01", "d06e01", "g02", "g03", "g04", "g05", "i02h01", "m01", "m06", "s02", "s04",
+                                          "s05", "s08", "s09", "s10", "s11", "s12", "s31", "s34", "s42", "s65", "s68", "s70"};
+constexpr int         kSpotCounter = 4; // the counter that says where a save of Heim Rada's map stands its players again (m01.luau open_menu_at_exit)
 constexpr int         kTownWindows = 4; // the scene's windows in a town (EditInit): an event's own, and the three of the system it borrows
 constexpr std::size_t kWholeBytes = 320 * 1024;
 constexpr int         kMostFields = 64;
@@ -63,6 +71,13 @@ struct LoopValues {
     u32   pause = 0;
     s8    bar_show = 0, bar_show_old = 0;
     float bar_rate = 0.0f, bar_speed = 0.0f, projection = 0.0f;
+};
+
+// What a save's script writes into the save's record for the file alone, around the menu it opens (s70.luau, s08.luau, d01e01.luau: no music at its load;
+// m01.luau: the spot). Two may save at once, and the place goes on: each event's are its own, in the record in its ticks and in its menu.
+struct SaveMarks {
+    u8  no_music = 0;
+    s16 spot = 0;
 };
 
 // SHARED, lifetime: floor. By its player's row: the event that runs, its loop values and, while it is not in, the rest of it as the game's
@@ -84,6 +99,10 @@ struct EventSlot {
     CSceneEventData asked; // a town's talk: whom its press found
     int             holds = 0; // the holds its script has on that villager now (CVillagerData::stay counts everyone's: another may speak to the same one)
     bool            menu = false; // a town's talk waits for its player's own menu
+    bool            frees = false; // ... and whom it is with is free for the others meanwhile (a shop's keeper; one who waits for an item or a word is not)
+    char            keyword[64]{}, topic[128]{}; // what a name entry its script opens asks for (SetEventKeyword), and the word it is right with
+    int             keyword_code = 0;
+    SaveMarks       marks; // a save's (event_no 400)
     int             waits = 0; // the step it asked for another script on, and waits for the others' talks to end (0: it does not)
     char            directory[64]{}; // the game's current directory for files, its or the place's: whichever is not in (dataread.cpp holds 63)
     alignas(16) unsigned char whole[kWholeBytes]{};
@@ -533,7 +552,10 @@ void LetThingsGo() {
 void Empty(EventSlot &slot) {
     slot.runs = slot.starting = slot.gave = slot.menu = slot.kept = slot.told = false;
     slot.event_no = slot.thing = -1;
-    slot.waits = slot.holds = 0;
+    slot.waits = slot.holds = slot.keyword_code = 0;
+    slot.frees = false;
+    std::ranges::fill(slot.keyword, 0);
+    std::ranges::fill(slot.topic, 0);
     slot.loop = LoopValues{};
 }
 
@@ -650,11 +672,13 @@ void EventPart(PlayerNo player, state::Fields &fields) {
     fields.Field("runs", &runs, sizeof runs);
     fields.Field("event", &slot.event_no, sizeof slot.event_no);
     fields.Field("thing", &slot.thing, sizeof slot.thing);
-    const int gave = (slot.gave ? 1 : 0) | (slot.starting ? 2 : 0) | (slot.menu ? 4 : 0) | (slot.kept ? 8 : 0) | (slot.told ? 16 : 0);
+    const int gave = (slot.gave ? 1 : 0) | (slot.starting ? 2 : 0) | (slot.menu ? 4 : 0) | (slot.kept ? 8 : 0) | (slot.told ? 16 : 0) | (slot.frees ? 32 : 0);
     fields.Field("gave", &gave, sizeof gave);
     fields.Field("cuts", &slot.cuts, sizeof slot.cuts);
     fields.Field("waits", &slot.waits, sizeof slot.waits);
     fields.Field("holds", &slot.holds, sizeof slot.holds);
+    const int marks = slot.marks.no_music << 16 | static_cast<u16>(slot.marks.spot);
+    fields.Field("marks", &marks, sizeof marks);
     fields.Field("menu", &slot.menu_no, sizeof slot.menu_no);
     fields.Field("mode", &slot.loop.mode, sizeof slot.loop.mode);
     fields.Field("pause", &slot.loop.pause, sizeof slot.loop.pause);
@@ -670,6 +694,22 @@ void PutTalkBack(PlayerNo player) {
             villager->req_motion = villager->place->motion; // (StepVillager sets it and puts the villager where it stood)
         }
     }
+}
+
+SaveMarks MarksNow() {
+    const CSaveData &save = *GetSaveData();
+    return {save.skip_load_bgm, save.short_flag[kSpotCounter]};
+}
+
+void PutMarks(const SaveMarks &marks) {
+    CSaveData &save = *GetSaveData();
+    save.skip_load_bgm = marks.no_music;
+    save.short_flag[kSpotCounter] = marks.spot;
+}
+
+bool SavesHere(const CScene &scene) {
+    const char *const map = const_cast<CScene &>(scene).GetMapName(scene.active_map);
+    return !SwitchOn(TestSwitch::kSaveHoldsPlace) && map != nullptr && std::ranges::find(kSaveMaps, std::string_view(map)) != std::end(kSaveMaps);
 }
 
 #include "coop/players/talk_end.ipp"
@@ -806,7 +846,8 @@ bool TalkIsWithTaken() {
         return false;
     }
     for (PlayerNo talks : AllPlayers()) {
-        if (HasEvent(talks) && !SlotOf(talks).menu && SlotOf(talks).thing == scene.event_data.chara_slot) { // (a shop's page open: the keeper is free)
+        const EventSlot &slot = SlotOf(talks);
+        if (HasEvent(talks) && !(slot.menu && slot.frees) && slot.thing == scene.event_data.chara_slot) {
             return true;
         }
     }
@@ -815,7 +856,8 @@ bool TalkIsWithTaken() {
 
 bool BeginTalk(PlayerNo player) {
     CScene &scene = *PlaceScene();
-    if (scene.event_run == 0 || scene.event_no != kTalk || !OwnEvents()) {
+    const int event_no = scene.event_no;
+    if (scene.event_run == 0 || !OwnEvents() || (event_no != kTalk && !(event_no == kSpot && SavesHere(scene)))) {
         return false;
     }
     const CSceneEventData asked = scene.event_data;
@@ -824,9 +866,10 @@ bool BeginTalk(PlayerNo player) {
         return false;
     }
     scene.event_run = 0;
-    BeginEvent(player, kTalk);
+    BeginEvent(player, event_no);
     EventSlot &slot = SlotOf(player);
-    slot.thing = asked.chara_slot;
+    slot.thing = event_no == kTalk ? asked.chara_slot : -1; // (a save point has room for everyone)
+    slot.marks = MarksNow();
     slot.asked = asked;
     return slot.runs;
 }
@@ -885,7 +928,12 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
     CScene              &scene = *PlaceScene();
     CVillagerData *const villager = VillagerOf(slot);
     const int            stay = villager != nullptr ? villager->stay : 0;
-    RecordAside();
+    const bool           saves = slot.event_no == kSpot;
+    const SaveMarks      marks = MarksNow();
+    RecordAside(); // (outside the marks put in for the script: they are no change of the save's)
+    if (saves) {
+        PutMarks(slot.marks);
+    }
     if (slot.starting) {
         slot.starting = false;
         MakeWhole(player);
@@ -898,6 +946,9 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
         start(slot.event_no);
         if (PortTownControlMode == WalkMode()) {
             LogLine("players: player %d's own talk did not start", player.number());
+            if (saves) {
+                PutMarks(marks);
+            }
             Over(player);
             return;
         }
@@ -907,6 +958,10 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
     }
     if (g_event_in.whole != player) {
         return; // (it is the place's now, or its player has gone with its jump)
+    }
+    if (saves) {
+        slot.marks = MarksNow();
+        PutMarks(ModeNow() == WalkMode() ? SaveMarks{marks.no_music, slot.marks.spot} : marks); // (over: the spot stays, as the game leaves it)
     }
     slot.kept = slot.kept || RecordChanged();
     slot.holds += villager != nullptr ? villager->stay - stay : 0;
@@ -932,7 +987,36 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
 }
 
 void TalkAsksMenu(PlayerNo player) {
-    SlotOf(player).menu = g_event_in.whole == player;
+    EventSlot &slot = SlotOf(player);
+    slot.menu = g_event_in.whole == player;
+    slot.frees = MenuArg.open_type == MENU_OPEN_SHOP;
+}
+
+// Two entries may be open at once, each on its own copy, and the game keeps one question: each event's lies in its slot till its menu opens.
+bool KeepEventKeyword(const char *keyword, const char *topic, int code) {
+    if (!g_event_in.whole || SwitchOn(TestSwitch::kKeywordOne)) {
+        return false;
+    }
+    EventSlot &slot = SlotOf(*g_event_in.whole);
+    std::snprintf(slot.keyword, sizeof slot.keyword, "%s", keyword != nullptr ? keyword : "");
+    std::snprintf(slot.topic, sizeof slot.topic, "%s", topic != nullptr ? topic : "");
+    slot.keyword_code = code;
+    return true;
+}
+
+bool TalkIsHalf(PlayerNo player) {
+    const EventSlot &slot = SlotOf(player);
+    return HasEvent(player) && slot.kept && slot.event_no != kSpot && !(slot.menu && slot.frees); // (two may save at once: neither waits)
+}
+
+std::optional<PlayerNo> TalkHalfDone(std::optional<PlayerNo> but) {
+    for (PlayerNo talks : AllPlayers()) {
+        const PlayerAway &away = SessionRow(talks).away;
+        if (talks != but && (TalkIsHalf(talks) || (roster::In(talks) && away.away && away.half != 0 && !SwitchOn(TestSwitch::kTalkHalfUnsaid)))) {
+            return talks;
+        }
+    }
+    return std::nullopt;
 }
 
 bool PlaceHoldsTalks() {
@@ -955,12 +1039,22 @@ bool TalkWaitsForScript(PlayerNo player) {
     return wait;
 }
 
+// The question of an event's name entry, into the game's own.
+static void KeywordIn(EventSlot &slot) {
+    if (!SwitchOn(TestSwitch::kKeywordOne)) {
+        SetEventKeyword(slot.keyword, slot.topic, slot.keyword_code);
+    }
+}
+
 void EventToPlace(PlayerNo player, bool keeps_fade) {
     if (g_event_in.whole != player) {
         return;
     }
     EventSlot   &slot = SlotOf(player);
     const Fields fields = Whole();
+    if (MenuArg.open_type == MENU_OPEN_NAME_REGIST) {
+        KeywordIn(slot);
+    }
     CFadeInOut   fade; // (the place's own, aside in the slot)
     std::memcpy(static_cast<void *>(&fade), slot.whole + OffsetOf(fields, &PlaceScene()->fade), sizeof fade);
     Exchange(player, fields); // (the place's values in once more, for what they own to go where it was made)
@@ -1036,6 +1130,12 @@ int EventMenuNo(PlayerNo player) {
     return (g_event_in.loop == player ? ModeNow() : slot.loop.mode) == DNG_STATUS_EVENT_MENU ? slot.menu_no : 0;
 }
 
+void PutSaveMarks(PlayerNo player) {
+    if (HasEvent(player) && SlotOf(player).event_no == kSpot && !OnFloor()) {
+        PutMarks(SlotOf(player).marks);
+    }
+}
+
 void PutEventMenu(PlayerNo player) {
     if (EventMenuNo(player) == 0 || g_event_in.whole) {
         return;
@@ -1046,6 +1146,9 @@ void PutEventMenu(PlayerNo player) {
     WholeOut();
     MenuArg.open_type = kind;
     std::ranges::copy(asked, MenuArg.param);
+    if (kind == MENU_OPEN_NAME_REGIST) {
+        KeywordIn(SlotOf(player));
+    }
 }
 
 void AnswerEventMenu(PlayerNo player, int menu_no, int item_no) {
@@ -1391,6 +1494,10 @@ void EventSlotStart() {
 
 } // namespace coop
 
+int CoopSeamEventKeyword(const char *keyword, const char *topic, int code) {
+    return coop::KeepEventKeyword(keyword, topic, code) ? 1 : 0;
+}
+
 void CoopSeamEventCharaStep(void (*step)(float, float *, int), float power, float *wind, int first) {
     coop::WithEventCharacters([&] { step(power, wind, first); });
 }
@@ -1496,4 +1603,10 @@ void CoopSeamEventPaid() {
     if (const std::optional<coop::PlayerNo> player = coop::EventScriptOf()) {
         coop::LockPaid(coop::SlotOf(*player));
     }
+}
+
+// AutosaveTown (mainloop.cpp), before it writes: 1, a talk here, this copy's player's or a friend's, is half done, so it is written on the first
+// frame without one (view menu.cpp CoopSeamSaveYes has why). It asks nobody anything, so nobody waits. The twin save-mid-talk: written at once.
+int CoopSeamAutosaveWaits() {
+    return !coop::SwitchOn(coop::TestSwitch::kSaveMidTalk) && coop::TalkHalfDone() ? 1 : 0;
 }

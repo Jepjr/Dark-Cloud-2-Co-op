@@ -101,6 +101,8 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kStoryBit:
         case WorldWhat::kMapBit:
         case WorldWhat::kFloorBit:
+        case WorldWhat::kTalkHalf:
+        case WorldWhat::kOwnTalkHalf:
         case WorldWhat::kTownMet: return v <= 1;
         case WorldWhat::kTownTold:
         case WorldWhat::kCostume: return v == 1;
@@ -179,6 +181,12 @@ std::uint32_t CellOf(const unsigned char *from, int index) {
     return value;
 }
 
+// A mark of a player's half-done talk elsewhere, on or off.
+void PutHalf(PlayerNo player, std::uint32_t mark, bool on) {
+    std::uint32_t &half = SessionRow(player).away.half;
+    half = on ? half | mark : half & ~mark;
+}
+
 // A player's own word: into its bag where it lives, or into the person it plays. False: it has none here, or another player
 // of this group plays that person (one owner: never over the numbers of a hearing group's own player).
 bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
@@ -227,6 +235,10 @@ bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
     }
     if (word.what == WorldWhat::kPart) {
         SessionRow(owner).away.part = word.value;
+        return true;
+    }
+    if (word.what == WorldWhat::kOwnTalkHalf) {
+        PutHalf(owner, PlayerAway::kHalfOwn, word.value != 0);
         return true;
     }
     if (word.what == WorldWhat::kTrade) {
@@ -300,6 +312,7 @@ void PutWorld(const Record &record, const WorldWord &word) {
                 PutWorld(record, WorldWord{what, word.index, word.value});
             }
             break;
+        case WorldWhat::kTalkHalf: PutHalf(*PlayerNo::FromRow(i), PlayerAway::kHalfOfWorld, word.value != 0); break;
         case WorldWhat::kCounter: record.counters[i] = static_cast<s16>(word.value); break;
         case WorldWhat::kProgress: Greatest(*record.progress, word.value); break;
         case WorldWhat::kClock: Greatest(g_had.clock, word.value); break; // (into the record by SettleClock)
@@ -537,7 +550,7 @@ std::vector<unsigned char> AwayBytes() {
 std::vector<unsigned char> AwayBytes(const PlayerAway (&rows)[kMaxPlayers]) {
     std::vector<unsigned char> bytes;
     for (const PlayerAway &away : rows) {
-        for (const std::uint32_t value : {away.away ? 1u : 0u, away.map, away.stands, away.number, away.door, away.floor, away.build, away.house, away.villagers, away.part}) {
+        for (const std::uint32_t value : {away.away ? 1u : 0u, away.map, away.stands, away.number, away.door, away.floor, away.build, away.house, away.villagers, away.part, away.half}) {
             for (int shift = 0; shift < 32; shift += 8) {
                 bytes.push_back(static_cast<unsigned char>(value >> shift));
             }
@@ -550,7 +563,7 @@ void TakeAway(const unsigned char *bytes) {
     for (PlayerNo player : AllPlayers()) {
         PlayerAway   &row = SessionRow(player).away;
         std::uint32_t away = 0;
-        for (std::uint32_t *value : {&away, &row.map, &row.stands, &row.number, &row.door, &row.floor, &row.build, &row.house, &row.villagers, &row.part}) {
+        for (std::uint32_t *value : {&away, &row.map, &row.stands, &row.number, &row.door, &row.floor, &row.build, &row.house, &row.villagers, &row.part, &row.half}) {
             *value = 0;
             for (int shift = 0; shift < 32; shift += 8) {
                 *value |= static_cast<std::uint32_t>(*bytes++) << shift;

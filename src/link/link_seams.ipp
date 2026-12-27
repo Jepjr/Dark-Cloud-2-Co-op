@@ -107,6 +107,7 @@ void CoopSeamFramePads() {
             }
         }
         link::TradeWithSilent(l, player);
+        link::TalkOfSilent(l, player, commands);
         const PlayerAsks asks = link::TakeOwnAsks(player); // (none on a loop of a menu alone: they wait for the next frame's input)
         link::AsksAsCommands(asks, commands);
         link::ReadyAsCommand(player, commands);

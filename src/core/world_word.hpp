@@ -55,6 +55,9 @@ enum class WorldWhat : std::uint8_t {
     kFloorGate,    // a gate opened with its key: which, and the floor's build
     kFloorShown,   // what the floor's Map or Magic Crystal shows of it: which, and the floor's build
     kFloorSeen,    // the small map's cells shown: which sixteen, half the build's number, and a bit a cell
+    kTalkHalf,     // whether that row's player has a town's own talk half done (players event_slot.hpp TalkIsHalf): the world's mark of it, among the flags
+                   // such a talk sets; kOwnTalkHalf is the one among its player's own words. Each is the first of its stream then, and the last as the talk is
+                   // over, so no copy has a part of the half without a mark (s10-own-event-town-menus)
     // a player's own, said by its copy: its owner's value
     kGilda,        // its money
     kBagCell,      // four bytes of its bag: the place times 27, and which
@@ -76,6 +79,7 @@ enum class WorldWhat : std::uint8_t {
     kPart,         // in Palm Brinks, the part of the town read there (PlayerAway::part; s10-part-given)
     kItems,        // its items on their way to other players, its receipts, its ask and its answers (players items_between.hpp WordOf)
     kPaidFor,      // what it paid for a thing the world has one of (players key_items.hpp PaidCells): which cell of its notes, and its value
+    kOwnTalkHalf,  // whether a town's talk of its own is half done, around what that talk changed of its bag and its numbers (kTalkHalf)
     kCount
 };
 inline constexpr int kWorldWhats = static_cast<int>(WorldWhat::kCount);
@@ -129,6 +133,7 @@ inline constexpr WorldWhatLine kWorldWhatLines[kWorldWhats] = {
     {"floor gate", 5},
     {"floor shown", 2},
     {"floor map seen", 64},
+    {"talk half done", kMaxPlayers},
     {"gilda", 1},
     {"bag cell", 150 * 27},
     {"hero cell", 2 * 227},
@@ -144,6 +149,7 @@ inline constexpr WorldWhatLine kWorldWhatLines[kWorldWhats] = {
     {"part of the town", 1},
     {"items between", 4 * 30 + 4 * (kMaxPlayers + 1) + 5 + 6 + 2 * kMaxPlayers}, // (players items_between.hpp kWords; words.cpp checks it)
     {"paid for", 4 * 6},
+    {"its talk half done", 1},
 };
 constexpr const char *WorldWhatName(WorldWhat what) {
     return what < WorldWhat::kCount ? kWorldWhatLines[static_cast<int>(what)].name : "?";
@@ -222,6 +228,7 @@ enum class ThingSay : std::uint8_t {
     kFish,
     kFishPart,
     kFishGone,
+    kTalkSilent, // a player apart whose copy answers nothing any more (id: its row): its half-done talk holds no save (its leader's copy to its own group alone)
     kCount
 };
 // Said in a stream of their own beside the plain words' (words_had.hpp LargeEpoch), so no word waits behind some hundreds of them.
@@ -235,7 +242,7 @@ constexpr bool FishThing(ThingSay say) {
 }
 // A player's own word to its own group (its input), never told between groups.
 constexpr bool OwnThing(ThingSay say) {
-    return say == ThingSay::kApart || (say >= ThingSay::kOwnShot && say <= ThingSay::kOwnPictureSort);
+    return say == ThingSay::kApart || say == ThingSay::kTalkSilent || (say >= ThingSay::kOwnShot && say <= ThingSay::kOwnPictureSort);
 }
 inline constexpr std::size_t kThingBytes = 40;
 struct WorldThing {

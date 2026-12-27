@@ -1087,7 +1087,7 @@ void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
     const PlayerAway was = SessionRow(player).away;
     const PlayerAway now{.away = true, .map = keeps_where ? was.map : 0, .stands = keeps_where ? was.stands : 0, .number = was.number,
                          .floor = keeps_where ? was.floor : 0, .build = keeps_where ? was.build : 0, .house = keeps_where ? was.house : 0,
-                         .villagers = keeps_where ? was.villagers : 0, .part = keeps_where ? was.part : 0};
+                         .villagers = keeps_where ? was.villagers : 0, .part = keeps_where ? was.part : 0, .half = keeps_where ? was.half : 0};
     if (!InPlace(player) || body.object == nullptr) {
         if (roster::In(player)) { // (in the group, its body still to come here: elsewhere now all the same, so no place of this group's
             SessionRow(player).away = now; // loads one, and its next In does)

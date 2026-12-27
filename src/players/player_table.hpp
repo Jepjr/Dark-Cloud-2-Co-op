@@ -459,6 +459,10 @@ struct PlayerAway {
     // ... and, in Palm Brinks, the part of it that group has read (11 to 14; 10: none; 0: elsewhere, or not known), in a house the one its door stands
     // in: who comes there loads the town with it (s10-part-given; core town_map.hpp).
     std::uint32_t part = 0;
+    // ... and while it has a town's own talk half done there, by its group's words, a bit for each stream they come in (kHalfOfWorld: core kTalkHalf,
+    // kHalfOwn: kOwnTalkHalf): a save here waits (event_slot.hpp TalkHalfDone).
+    static constexpr std::uint32_t kHalfOfWorld = 1, kHalfOwn = 2;
+    std::uint32_t                  half = 0;
 };
 // A place as one key (s9-town-record, design-principles G2): a dungeon's floor (its record's place in the save plus one), else a town's map
 // as WhereIs names it (PlaceWord) and the house's door behind it there (0: outdoors). Where a player stands by its own words (KeyOf) and

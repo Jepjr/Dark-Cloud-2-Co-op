@@ -346,6 +346,8 @@ struct Link {
         std::uint32_t nonce = 0;
     };
     QuietLink                            trade_quiet[kMaxPlayers]; // by this copy's player
+    QuietLink                            talk_quiet[kMaxPlayers];  // ... a half-done talk elsewhere, by its player (TalkOfSilent), and whose was let go
+    wire::PlayerSet                      talk_let_go;
     bool                                 left_said[kMaxPlayers] = {}; // ... and quit there: named left by this copy, the leader's (LeftElsewhere)
     bool                                 doors_for_all = false; // a test's (DoorsForAllForTest)
     bool                                 return_waits = false; // a test's: no return yet (ReturnWaitsForTest)

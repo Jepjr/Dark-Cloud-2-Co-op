@@ -82,6 +82,13 @@ struct EventTakers {
         SceneFor                                      scene;
         std::array<std::uint32_t, SAVE_BIT_FLAG_MAX / 32> flags{};
     } told;
+    // What the menu the place's event opened last was answered with, in its player's MenuArg, which its script reads some ticks after the menu's close. MenuArg
+    // is each copy's own, so it goes with the state here and into the MenuArg of the copy that takes one (PutEventAnswer). sum: none: a save's is each PC's own.
+    struct {
+        std::optional<PlayerNo> player;
+        int                     open_type = 0;
+        int                     param[std::extent_v<decltype(MENU_INIT_ARG::param)>]{}, result[std::extent_v<decltype(MENU_INIT_ARG::result)>]{};
+    } answer;
 };
 EventTakers g_event_takers;
 
@@ -387,6 +394,20 @@ void ShowAsBefore() {
 void TalkBegins(PlayerNo player) {
     NoteShown(g_event_takers.own_shown[player.row()]);
     g_event_takers.own_story[player.row()] = false;
+}
+
+// Its player's own, whoever else walks or talks (event_slot.hpp); one that puts a hero's motions on is that hero's scene: the place's.
+void TalkAsked(std::optional<PlayerNo> player) {
+    if (Plain() || CurrentPlace() != Place::kTown || !AskedNow().event) {
+        return;
+    }
+    if (TalkIsWithTaken()) {
+        PlaceScene()->event_run = 0;
+        return;
+    }
+    if (player && OwnEvents() && !HasEvent(*player) && StorySceneFor(PlaceScene()->event_no).persons == 0 && BeginTalk(*player)) {
+        TalkBegins(*player);
+    }
 }
 
 void TalkTickBegins() {
@@ -864,24 +885,31 @@ void CoopSeamTownTalkPass(void (*talk)(CCharacter2 *&), CCharacter2 *&chara) {
     EachMemberPass(
         [&](std::optional<PlayerNo> player) {
             talk(chara);
-            // Its player's own, whoever else walks or talks (event_slot.hpp); one that puts a hero's motions on is that hero's scene: the place's.
-            if (AskedNow().event && TalkIsWithTaken()) {
-                PlaceScene()->event_run = 0;
-                return;
-            }
-            if (player && OwnEvents() && AskedNow().event && StorySceneFor(PlaceScene()->event_no).persons == 0 && BeginTalk(*player)) {
-                TalkBegins(*player);
-            }
+            TalkAsked(player);
         },
         only);
+}
+
+// The menus a talk opens that show and ask its player alone. Every other is the place's: the ways out and the race take everyone with them.
+static bool IsOwnMenu(int open_type) {
+    switch (open_type) {
+        case MENU_OPEN_SHOP: return !SwitchOn(TestSwitch::kShopHoldsPlace);
+        case MENU_OPEN_SAVE: return true; // (asked by an own event alone at a save point: event_slot.cpp SavesHere)
+        case MENU_OPEN_NAME_REGIST:
+        case MENU_OPEN_MONSTER_BOOK:
+        case MENU_OPEN_USE_ITEM:
+        case MENU_OPEN_USE_ITEM_B:
+        case MENU_OPEN_MAIN_TOWN_ITEM_OVER:
+        case MENU_OPEN_MAIN_DUNGEON_ITEM_OVER: return !SwitchOn(TestSwitch::kMenuHoldsPlace);
+        default: return false;
+    }
 }
 
 // EventLoop, as the event's script stopped for this tick, before what it asks is done: 1, the event waits as it stands. A town's own talk
 // that asks for what the place has one of goes on as the place's event from here. For another script it waits until no other talk runs in
 // this one (a wait nobody else feels), but those that wait to load one themselves; the place's own event waits for none. Then the talks
 // left end, by the old script, before the game reads the new one into its buffer: outside every pass, so the event that loads waits this
-// one tick (own-event-cut.md). A shop's page is its player's own menu, and the talk waits for it alone (event_slot.hpp TalkAsksMenu);
-// every other menu is the place's still.
+// one tick (own-event-cut.md). A menu that is its player's own is waited for by the talk alone (event_slot.hpp TalkAsksMenu).
 int CoopSeamEventAsks(int request) {
     if (Plain() || CurrentPlace() != Place::kTown) {
         return 0;
@@ -908,7 +936,7 @@ int CoopSeamEventAsks(int request) {
             return 1;
         }
     }
-    if (player && !script && EdEventInfo.command_mode == EVENT_COMMAND_SUB_MODE && MenuArg.open_type == MENU_OPEN_SHOP && !SwitchOn(TestSwitch::kShopHoldsPlace)) {
+    if (player && !script && EdEventInfo.command_mode == EVENT_COMMAND_SUB_MODE && IsOwnMenu(MenuArg.open_type)) {
         TalkAsksMenu(*player);
         return 0;
     }
@@ -959,6 +987,35 @@ static std::optional<PlayerNo> EventMenuTaker() {
     }
     const std::optional<PlayerNo> door = TownEventTakerNow();
     return door || Plain() ? door : EventTakerNow();
+}
+
+static bool EventMenuUp() {
+    return PortLoopNo == LOOP_DUNGEON ? DngStatus.mode == DNG_STATUS_EVENT_MENU : PortLoopNo == LOOP_EDIT && PortTownLoopMode == EDIT_LOOP_WALK_MENU;
+}
+
+// In the pass of the event's player, around its menu's frame.
+static void NoteEventAnswer(bool was_up) {
+    const std::optional<PlayerNo> player = InPass() ? PassingPlayer() : OutsidePlayer();
+    if (!was_up || EventMenuUp() || !player) {
+        return;
+    }
+    auto &answer = g_event_takers.answer;
+    answer.player = player;
+    answer.open_type = static_cast<int>(MenuArg.open_type);
+    std::ranges::copy(MenuArg.param, answer.param);
+    std::ranges::copy(MenuArg.result, answer.result);
+}
+
+void coop::PutEventAnswer() {
+    const auto &answer = g_event_takers.answer;
+    if (!answer.player || !InPlace(*answer.player) || !EventTakerNow() || EventMenuUp() || SwitchOn(TestSwitch::kMenuAnswerKept)) {
+        return;
+    }
+    InPassOf(answer.player, [&] {
+        MenuArg.open_type = static_cast<decltype(MenuArg.open_type)>(answer.open_type);
+        std::ranges::copy(answer.param, MenuArg.param);
+        std::ranges::copy(answer.result, MenuArg.result);
+    });
 }
 
 // SHARED, lifetime: floor. The save screen an event's menu opened (taker.hpp), written by the step alone, the same on every copy.
@@ -1033,7 +1090,9 @@ void CoopSeamTownEventMenu(void (*once)(int &, CCharacter2 *, SubGameInfo *), in
             g_event_takers.let_go = EventTakerNow().has_value() || SwitchOn(TestSwitch::kLetGoKept);
             return;
         }
+        const bool was_up = EventMenuUp();
         once(finish, chara, current_subgame);
+        NoteEventAnswer(was_up);
     });
 }
 
@@ -1082,7 +1141,9 @@ void CoopSeamDngEventMenuKey(void (*once)(int &), int &key) {
 
 void CoopSeamDngEventMenu(void (*once)(int), int key) {
     InPassOf(EventMenuTaker(), [&] {
+        const bool was_up = EventMenuUp();
         once(g_event_takers.let_go ? 1 : key); // (LetEventMenuGo: the frame's own close, as at any menu's end)
+        NoteEventAnswer(was_up);
         if (g_event_takers.let_go) {
             SaveScreenTo(SaveScreenStep::kNone);
         }

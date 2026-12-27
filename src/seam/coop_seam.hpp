@@ -680,6 +680,8 @@ void CoopSeamKeptSpot(std::optional<AutosaveSpawn> *spot);
 // AutosaveTown (mainloop.cpp), once the game's player and camera are put at that spot: co-op stands the others of the place beside
 // it (players\bodies.cpp), as a place's start does.
 void CoopSeamKeptSpotTaken();
+// ... and before it writes: 1, not in this frame (a player's talk here is half done).
+int CoopSeamAutosaveWaits();
 struct SV_CONFIG_OPTION;
 // A player's own HUD (plan.md stage 6 task 8; design-principles B2; view\hud.cpp). DngMainDraw's HUD part (the lock-on, the
 // gauges, the damage numbers and notices, the status board, the minimap, the message strip and windows, the camera item's
@@ -1034,6 +1036,8 @@ void CoopSeamTownTalks(void (*once)(int &, int &, int &, int &, int &, int &), v
                        int &menu_mode);
 // EventLoop (event.cpp), before what the script asks is done: non-zero, the event waits as it stands (its one place is in use).
 int CoopSeamEventAsks(int request);
+// _SET_MENU_ETC (event_func.cpp), before a script's question for its next name entry is noted: non-zero, it is kept with that player's own event.
+int CoopSeamEventKeyword(const char *keyword, const char *topic, int code);
 // The town's own event (CEditEvent: a door, a chest, a book) for the player whose press began it (s9-part-house): its start, its
 // control lock and its step (each the game's line moved unchanged into a function).
 void CoopSeamTownEventBegin();
@@ -1050,6 +1054,8 @@ class CSaveMenuClass;
 int CoopSeamSaveScreenKey(CSaveMenuClass &menu);
 int CoopSeamSaveScreenShut(CSaveMenuClass &menu);
 int CoopSeamSaveScreenClose();
+// Its step, once the buttons are read: what is pushed. A yes waits here while a friend's talk is half done, and is given as it is over.
+void CoopSeamSaveYes(CSaveMenuClass &menu, int *pushed);
 int CoopSeamSaveScreenDraw();
 void CoopSeamTownEventMenuOpen(void (*once)(int), int menu_mode);
 void CoopSeamTownEventMenu(void (*once)(int &, CCharacter2 *, SubGameInfo *), int &finish, CCharacter2 *chara, SubGameInfo *current_subgame);

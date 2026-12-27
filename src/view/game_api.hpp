@@ -59,6 +59,7 @@ void ResetEyeView(CActionChara *chara);
 #include "mapjump.hpp" // GetMainMapNo
 #include "object/world/town_control.hpp"
 #include "savedata.hpp"
+#include "save_slots.hpp" // SaveSlotNew (a yes that waits: menu.cpp CoopSeamSaveYes)
 #include "subgame.hpp"
 #include "actionchara.hpp"
 #include "dng_main.hpp"

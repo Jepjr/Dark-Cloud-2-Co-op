@@ -103,6 +103,7 @@
 #include "platform/input_script.hpp"
 #include "menucls1.hpp"     // CDC2Mes: the text cut row (text_row.cpp)
 #include "menuaqua.hpp"     // MenuDCMsg: the names line (text_row.cpp)
+#include "quest.hpp" // QuestRequestSetFlag: who asks for a word or an item in Palm Brinks (players_own_event.ipp)
 #include "nameregi.hpp"     // CNameRegiMenu, Nameregi_Target: the same
 #include "stubs/nameregi.hpp" // NameRegiMenuPtr, NameRegistMax: the same
 #include "storage/password.hpp" // a fish's password: the same

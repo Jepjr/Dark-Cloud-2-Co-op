@@ -262,6 +262,7 @@ void BeginPart(PlayerNo owner, bool real_pad = true) {
         g_part.body->GetPosition(g_part.at);
         g_part.body->GetRotation(g_part.turned);
     }
+    PutSaveMarks(owner);
     PartsShownIn();
     if (real_pad) {
         g_part.pad_kept = true;
@@ -799,6 +800,7 @@ namespace {
 struct SaveScreenHere {
     bool left = false;
     bool world = false;
+    bool waits = false; // its player has said yes, and a friend's talk is half done (CoopSeamSaveYes)
 };
 SaveScreenHere g_save_here;
 
@@ -857,6 +859,9 @@ void coop::ResetSaveHere() {
 // another, and it was written over (DCO2-NEW-coop-s10-own-save). Its player is the one the event's menu runs as when it opens
 // (EventMenuPlayer); it closes once that player has left. The twin save-screen-every-copy: as before.
 int CoopSeamSaveScreenKey(CSaveMenuClass &menu) {
+    if (g_part.open) {
+        return 0; // (its player's own menu, on this copy alone: nobody else waits for it)
+    }
     const bool closing = menu.CBaseMenuClass::mode == MENU_ASK_MODE_CLOSE;
     if (SaveScreenNow().step == SaveScreenStep::kClosing) {
         if (closing) {
@@ -886,6 +891,43 @@ int CoopSeamSaveScreenKey(CSaveMenuClass &menu) {
     }
     SaveScreenTo(SaveScreenStep::kLeft); // (its player left it, or left the place)
     return 0;
+}
+
+// A save taken while a friend's talk is half done keeps that half for good: Parn paid, and neither the paint nor Parn. DC1 holds a plain talk's
+// flags from the save till the talk is over (DCO-213); here a talk pays in items and members too, which cannot be told from the others' changes
+// since, so the save waits. It waits at the game's own question, with Yes under the cursor: No and the back button leave it, nothing saved. The
+// file is made in the step after the yes, from the world as it stands then (memcard.cpp SaveToMc), so it is looked at in that step.
+// The place's own save screen has no wait: the talks stand still under it (PlaceHoldsTalks), and none would end. The twin save-mid-talk: no wait.
+void CoopSeamSaveYes(CSaveMenuClass &menu, int *pushed) {
+    if (!g_part.open || !g_menu.owner || menu.mode != SAVE_MENU_MODE_SAVE || SwitchOn(TestSwitch::kSaveMidTalk)) {
+        return;
+    }
+    const std::optional<PlayerNo> talker = TalkHalfDone(*g_menu.owner);
+    if (menu.phase == SAVE_LIST_PHASE_SAVING && talker) { // (what CSaveMenuClass::EnvSetSave set, back to the question)
+        menu.phase = SAVE_LIST_PHASE_CONFIRM_SAVE;
+        MenuMesForm[2]->draw_flag = true;
+        menu.cursor_form->draw_flag = true;
+        SetMenuReturnMsgCtrl(true);
+        SaveSlotNew = false;
+        g_save_here.waits = true;
+        coop::LogLine("players: own save: player %d's save waits for player %d's talk\n", g_menu.owner->number(), talker->number());
+        *pushed = 0;
+        return;
+    }
+    if (!g_save_here.waits) {
+        return;
+    }
+    const bool asks = menu.phase == SAVE_LIST_PHASE_CONFIRM_SAVE;
+    if (!asks || *pushed == MENU_PUSH_BUTTON_CANCEL || MenuDCMsg[2]->GetMsgCursor() != 0) {
+        g_save_here.waits = false;
+        coop::LogLine("players: own save: player %d's save %s\n", g_menu.owner->number(), asks ? "is left, nothing saved" : "waits no more");
+        return;
+    }
+    *pushed = talker ? 0 : MENU_PUSH_BUTTON_DECIDE;
+}
+
+bool coop::OwnSaveWaits() {
+    return g_save_here.waits;
 }
 
 int CoopSeamSaveScreenShut(CSaveMenuClass &menu) {
@@ -967,7 +1009,7 @@ void CoopSeamMenuProbe(int where) {
         if (where == 11 && g_menu.opening) {
             g_menu.world_rate = mgFrameRate;
             g_menu.ticks = 0;
-            if (g_menu.event_menu != 0 && MenuArg.open_type == MENU_OPEN_SHOP) {
+            if (g_menu.event_menu != 0 && (MenuArg.open_type == MENU_OPEN_SHOP || MenuArg.open_type == MENU_OPEN_SAVE)) {
                 OwnMenuSong(*g_menu.owner);
             }
             BeginPart(*g_menu.owner);
