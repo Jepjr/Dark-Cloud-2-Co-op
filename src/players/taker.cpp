@@ -651,7 +651,8 @@ void TakerStart() {
 using namespace coop;
 
 // MainKeyCore's event check (the game's IsEventRun, moved unchanged into a function): once for each member in its pass, lowest
-// first, until one asks an event (the game's own check asks one a tick); the asker is its taker (NoteAsked, passes.cpp).
+// first, until one asks an event (the game's own check asks one a tick); the asker is its taker (NoteAsked, passes.cpp). Who is in an
+// event of its own is asked last, and only for what is everyone's: with all of them in one, the floor cleared and a monster's scene still start.
 void CoopSeamPlayerEventCheck(void (*check)()) {
     if (Plain()) {
         check();
@@ -662,6 +663,7 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
     // another player has, asks nothing.
     const bool                          shot = ShooterNow().has_value(); // (the one event script is a shot's: shot.hpp)
     const std::function<bool(PlayerNo)> only = [](PlayerNo player) { return !AskedNow().event && !Shoots(player) && !HasEvent(player); };
+    const std::function<bool(PlayerNo)> last = [](PlayerNo player) { return !AskedNow().event && !Shoots(player) && HasEvent(player); };
     EachMemberPass(
         [&](std::optional<PlayerNo> player) {
             if (shot) {
@@ -684,6 +686,9 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
             }
         },
         only);
+    if (!SwitchOn(TestSwitch::kEventHoldsClear)) {
+        EachMemberPass([&](std::optional<PlayerNo>) { QuietEventCheck(check); }, last);
+    }
 }
 
 // MainKeyCore's event start (the game's EventScriptSetup, moved into a function): in the taker's pass, so its eye view reset,
