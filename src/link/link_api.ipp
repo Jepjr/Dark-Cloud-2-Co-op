@@ -20,6 +20,14 @@ void DeafForTest(session::Tick from) {
     }
 }
 
+void LooksForTest(int count) {
+    for (int i = 0; g_link.lockstep && i < count; ++i) {
+        sync::Changed changed;
+        changed.world.push_back(WorldWord{WorldWhat::kMonsterKills, 7, 0});
+        link::KeepLook(g_link, std::move(changed), {}, link::NumbersNow());
+    }
+}
+
 void WordsWaitForTest(bool on) {
     g_link.words_wait = on;
 }

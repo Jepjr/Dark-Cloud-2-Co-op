@@ -74,7 +74,8 @@ Refusal Take(const Group &at, Group &next, PlayerNo sender, const Command &comma
                 // (one in another place whose copy quit there, or that a cut copy names gone by the gone rule, Lockstep::Lost: its group's leader names it left, so every copy lets it go on one
                 // tick; the table stays. One out on this same tick was named already)
                 // (nor does it change for a friend who comes into the session in a place of its own: s8-drop-in)
-                const bool comes = out->why == OutWhy::kParted && out->hero;
+                // (nor for one named gone whose copy lives after all: out as parted then, Lockstep::PartsAfter)
+                const bool comes = out->why == OutWhy::kParted && (out->hero || out->lacks >= 0);
                 if (leads && (out->why == OutWhy::kLeft || out->why == OutWhy::kDropped || comes) && !at.in.Has(out->player)) {
                     return Refusal::kNone;
                 }

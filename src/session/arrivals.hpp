@@ -94,6 +94,24 @@ private:
 inline bool AskEnds(bool rejoins_only, bool nobody_serves, bool offered, bool otherwise) {
     return !rejoins_only && (nobody_serves || otherwise) && (!offered || SwitchOn(TestSwitch::kOfferedAskEnded));
 }
+// Whether a copy cut off, whose old group says after all that it parted, keeps the ask it sent before that word (AskEnds: not yet otherwise). That ask is
+// noted where it was asked and is served there, so it is not given up while it may be: one of those asked, who is heard and has not quit, has not said yet
+// where it stands (unknown), or is whom this copy would meet and ask anew (met). Given up, it was served all the same: the group there stood 750 ms for a
+// player who was not coming, and the word of its place comes behind all that was kept for this copy (s14-named-gone; twin parted-ask-ends). It ends with
+// a door of its own (went_on: it was asked by another arrival), and once everybody asked is known to be elsewhere, has quit or is heard no more.
+inline bool AskStands(bool cut_off, bool went_on, wire::PlayerSet asked, std::optional<PlayerNo> met, wire::PlayerSet unknown) {
+    return cut_off && !went_on && (met ? asked.Has(*met) : !asked.Only(unknown).empty()) && !SwitchOn(TestSwitch::kPartedAskEnds);
+}
+// The place a player said (0: none), and the number of its arrival there.
+struct SaidPlace {
+    std::uint32_t stands = 0, number = 0;
+    bool          operator==(const SaidPlace &) const = default;
+};
+// Whether a word of a place says to a copy cut off where that player stands now (AskStands: else it is unknown). One heard before the cut (before), from an
+// earlier parting, does not: the two went on together since. Counted, the ask was given up all the same (s14-named-gone; twin old-place-known).
+inline bool SaysWhere(const SaidPlace &word, const SaidPlace &before) {
+    return word.stands != 0 && (word != before || SwitchOn(TestSwitch::kOldPlaceKnown));
+}
 // Whether an arrival (session Arrival) has an offer whose giver still plays.
 template <typename ArrivalT, typename LockstepT>
 bool OfferStands(const ArrivalT &arrival, const LockstepT &lockstep) {

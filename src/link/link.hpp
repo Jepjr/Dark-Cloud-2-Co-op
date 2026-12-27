@@ -229,6 +229,8 @@ void DeafForTest(session::Tick from);
 // whose input is full of them, or late, has not yet: but, in each player's order, those up to its first word that is not where it
 // stands, which its group decides a meeting by (s9-hearer-gone; a cut is a parting in place since s9-drop-kept, and its return a meeting).
 void WordsWaitForTest(bool on);
+// A test's long absence (testhooks link_kept.ipp DC2_ROW_LOOKS): so many looks more kept, each of one change that changes nothing (no kill more).
+void LooksForTest(int count);
 // A row's (DC2_ROW_WAY_TAKEN): this copy's group came to where it stands by a way out taken together, as two of three do whose third is elsewhere.
 void WayTakenForTest();
 // Two who pick one floor before either can hear of the other there (DC2_ROW_FLOOR_WORD_LATE; s10-floor-word-late): this copy gives its group the

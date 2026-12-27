@@ -839,7 +839,7 @@ void Lockstep::OnGone(const wire::Datagram &datagram) {
             if (const Departure &gone = departed_[player.row()]; InNow().Has(player) && gone.out < 0) {
                 silence_said_[player.row()] = true;
                 Drop(player, 0, SwitchOn(TestSwitch::kCutOneSided) ? std::nullopt : std::optional(OutWhy::kParted), word->out + 1);
-            } else if (gone.why == OutWhy::kParted && gone.lacks >= 0) {
+            } else if (PartsAfter(player, word->out + 1); gone.why == OutWhy::kParted && gone.lacks >= 0) {
                 SendGoneWord(player, wire::PlayerSet::Of(player), gone.out);
             }
         }

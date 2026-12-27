@@ -219,6 +219,27 @@ void AskOver(Link &l) {
     l.again.HoldOver(); // (the hold ends with the ask it came from)
 }
 
+// Whether this copy's ask to come back goes on now that its old group has it as parted (session AskStands): asked of everybody else, so whoever leads
+// there serves it, a new leader too. A place said before the cut, from an earlier parting, is not known to be where one stands now (SaysWhere, said_before).
+bool AskStands(const Link &l) {
+    wire::PlayerSet unknown = session::MayAnswer(*l.lockstep, PartedFrom(l)); // (who quit, or is heard no more, serves nothing)
+    for (PlayerNo player : AllPlayers()) {
+        const PlayerAway &away = SessionRow(player).away;
+        unknown = session::SaysWhere({away.stands, away.number}, l.said_before[player.row()]) ? unknown.Without(wire::PlayerSet::Of(player)) : unknown;
+    }
+    return session::AskStands(l.lockstep->CutOff(), SessionRow(*l.returning).away.number != l.arrival->StoodBy(), l.leader, MeetingWith(l), unknown);
+}
+
+// Such an ask, as the place of the one it meets is known: the meeting's from here, so its door waits and it ends as any meeting's (MeetingFrame).
+void AskMeets(Link &l) {
+    if (!l.arrival || !l.rejoin || l.meeting || RejoinsOnly(l) || !AskStands(l)) {
+        return;
+    }
+    if (const std::optional<PlayerNo> met = MeetingWith(l)) {
+        MeetingBegins(l, *met);
+    }
+}
+
 void MeetingEnds(Link &l, const char *why) {
     coop::LogLine("link: frame %lld: the meeting with player %d ends before it: %s\n", static_cast<long long>(l.lockstep->Next()),
                   l.meeting->asked.number(), why);

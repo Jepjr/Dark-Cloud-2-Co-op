@@ -58,6 +58,11 @@ void FollowApplied(Link &l, const session::Due &due) {
                     step = Link::Coming::kNone; // (it quit before it stood anywhere: its offer goes with it, or an anchor is made for it at each area start)
                     l.offers->Done(out->player);
                 }
+                if (const roster::Entry row = roster::Of(out->player); out->why == session::OutWhy::kParted && row.state == roster::Member::kGone && !row.said_quit) { // (named gone, and its copy lives:
+                    TakeIntoRoster(l, out->player, std::nullopt); // the session's again, as the hero kept for it, in a place of its own; Lockstep::PartsAfter)
+                    StepOut(out->player, true);
+                    l.went[out->player.row()] = true;
+                }
                 const bool parted = out->why == session::OutWhy::kParted; // (a body refused at its In too: it comes by its next one)
                 l.took[out->player.row()] = l.took[out->player.row()] && !parted && roster::In(out->player); // (a return's In takes it again)
                 l.went[out->player.row()] = l.went[out->player.row()] && !session::SaidQuit(out->why); // (named left once: LeftElsewhere)
@@ -263,7 +268,7 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
             commands.push_back(session::Make(session::OutCommand{arriver, why_out}));
             continue;
         }
-        if (((apart && elsewhere) || (company && (elsewhere || !l.offers->StillAsks(arriver, arrival)))) && PassedOver(l, arriver, place)) {
+        if ((apart || company) && (elsewhere || !l.offers->StillAsks(arriver, arrival)) && PassedOver(l, arriver, place)) {
             // (it went to another place, or plays in one with others, whom no load of ours takes it from: it is taken in where this group stands, never brought
             // there by a load. Nor by an ask it made before it went on: nobody awaits that offer, and its player would stand at rest here till its hold ends)
             continue;

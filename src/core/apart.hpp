@@ -21,7 +21,7 @@ namespace coop {
 enum class Apart : std::uint8_t {
     kHere,    // in the group, or never apart
     kParted,  // went to another place (a door, its copy's own going, a cut parted in place): out as parted, words told to it
-    kDropped, // out by the gone rule, not parted (it comes back by the one way in, as anyone)
+    kDropped, // out by the gone rule, not parted (it comes back by the one way in, as anyone; its copy cut off and heard again, it parts after all: session PartsAfter)
     kQuit,    // out as it said it quits (left, ended)
     kComing,  // in again, and its last In found it parted: it comes by a meeting, until its copy stands with the group (ComesByMeeting)
 };
@@ -59,6 +59,9 @@ public:
     }
     std::uint32_t Coming() const {
         return Bits(Apart::kComing);
+    }
+    std::uint32_t Dropped() const { // (their copies may live, and part after all: what is found meanwhile is kept for them, session KeptLooks)
+        return Bits(Apart::kDropped);
     }
     bool Any() const {
         return Parted() != 0;

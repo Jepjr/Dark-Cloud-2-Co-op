@@ -346,6 +346,7 @@ Apart OutState(session::OutWhy why) {
 void FollowApart(Link &l, const session::Due &due, bool anchored) {
     WordsHad                    &had = sync::Had();
     const bool                   cut = FirstCut(l);
+    const wire::PlayerSet        were = PlayersOf(had.apart.Parted()); // (who stood elsewhere already: their words are of now)
     std::optional<session::Tick> told_from; // (a cut's parting in place: the first of this group's frames its copy lacks)
     std::vector<ApartStep>       steps;
     if (l.lockstep->CutOff()) {
@@ -389,6 +390,10 @@ void FollowApart(Link &l, const session::Due &due, bool anchored) {
     if (cut) {
         sync::ThingsCut(); // (a town being built: what stands in it by now is in both worlds)
         DoorNumbers(l.start.own, SessionRow(*LowestOf(l.start.own)).away.door); // (an arrival where it stands: the group it left was there first)
+        for (PlayerNo player : AllPlayers()) {
+            const PlayerAway &away = SessionRow(player).away;
+            l.said_before[player.row()] = were.Has(player) ? session::SaidPlace{} : session::SaidPlace{away.stands, away.number};
+        }
     }
     LookFrom(l, GroupAt(l, due.frame), due.frame);
     if (cut && l.words.shadow) {

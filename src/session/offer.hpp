@@ -321,6 +321,9 @@ public:
     void StandsBy(std::uint32_t arrival) {
         stands_by_ = arrival;
     }
+    std::uint32_t StoodBy() const {
+        return stands_by_;
+    }
     // Its offer's state did not go in here: that offer let go, another asked for, its place said with the ask.
     void Refuse();
     // The offer this copy's arrival before this one took: over with it, so never served or taken again (s8-state-offer: a copy

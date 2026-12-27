@@ -446,6 +446,10 @@ public:
     bool ComesBack(PlayerNo player) const {
         return !Quit(player) && !Lost(player);
     }
+    // What this copy's group changed through this frame was told a player apart, or is not known here (it arrived since): PartsAfter (the link's to say).
+    void ToldThrough(Tick frame) {
+        told_through_ = std::max(told_through_, frame);
+    }
     void AskedBy(PlayerNo from); // (an ask to be taken in, of one of the group this copy was cut from: that one can serve nobody)
     // An ask of a player's to come back is here (AskedBack): whether it may be offered now, nothing decided of it left to take (link MakeOffers).
     bool Serves(PlayerNo player);
@@ -513,6 +517,8 @@ private:
     bool        CutOver() const;
     void        CutLost(), AskQuiet(), HeardAgain(const transport::Received &received);
     void        HeardLacks(Tick frame, PlayerNo from, Tick apart), OwnWorld(Tick from);
+    void        PartsAfter(PlayerNo player, Tick lacks); // named gone here, and its copy lives: out as parted after all
+    Tick        told_through_ = -1;                      // ToldThrough
     void        GoApart(PlayerNo leader, long long quiet_ms, long long silence_ms); // its leader silent: apart in place
     void        JudgeRestarts(); // a player's copy heard under a new session: its earlier copy gone (s7-join-edges)
     void        JudgeNotComing(); // a player taken in that went on, or quit, before it heard of it: out again (s9-meet-leave)

@@ -28,6 +28,8 @@ struct CutRow {
     int         mode_part = 0;
     int         sides_copy = 0, sides_map = 0; // DC2_ROW_SIDES_KEPT
     long long   sides_from = 0, sides_later = 0;
+    long long   looks_from = -1; // DC2_ROW_LOOKS
+    int         looks = 0;
     bool        chest_say = false; // DC2_ROW_CHEST_SAY
     int         chest_copy = 0;    // DC2_ROW_CHEST
     long long   chest_from = 0;
@@ -84,6 +86,9 @@ void ReadCutRow() {
     }
     if (const char *sides = std::getenv("DC2_ROW_SIDES_KEPT"); sides != nullptr) {
         std::sscanf(sides, "%d:%d:%lld:%lld", &row.sides_copy, &row.sides_map, &row.sides_from, &row.sides_later);
+    }
+    if (const char *looks = std::getenv("DC2_ROW_LOOKS"); looks != nullptr) {
+        std::sscanf(looks, "%lld:%d", &row.looks_from, &row.looks);
     }
     if (const char *ground = std::getenv("DC2_ROW_GROUND"); ground != nullptr) {
         row.ground = ground;
@@ -606,6 +611,10 @@ void CutRowFrame(const coop::link::Now &now, long long row_tick) {
     FloorFrame(now);
     ModeFrame(now);
     SidesFrame(now);
+    if (g_cut_row.looks > 0 && !now.cut_off && now.next - 1 >= g_cut_row.looks_from) { // (once: a long absence's looks, on the copy that stayed)
+        coop::link::LooksForTest(std::exchange(g_cut_row.looks, 0));
+        Say("row: looks added frame=" + std::to_string(now.next - 1));
+    }
     OwnBagsFrame(now);
     PoisonFrame(now);
     ViewsFrame(now);

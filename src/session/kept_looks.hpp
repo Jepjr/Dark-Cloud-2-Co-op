@@ -24,6 +24,7 @@ inline constexpr Tick kLooksKept = kHoldMost + 64;
 template <class Found>
 class KeptLooks {
 public:
+    static constexpr std::size_t kDroppedMost = 8192;
     struct Look {
         Tick  frame = 0;
         Found found;
@@ -44,11 +45,13 @@ public:
         return step_;
     }
     // held: the twin looks-by-own-hold's: the first frame of a player this copy itself holds.
-    void Keep(Found found, std::optional<Tick> held = std::nullopt) {
+    // dropped: somebody of the group is named gone. Its copy may live and part once it is heard again, however late, so none goes meanwhile, but
+    // past kDroppedMost (half an hour of a fight's, as KeptWords::kMost): the oldest then.
+    void Keep(Found found, std::optional<Tick> held = std::nullopt, bool dropped = false) {
         constexpr Tick kTwoSeconds = 64;
         looks_.push_back(Look{step_, std::move(found)});
         const Tick keep = !SwitchOn(TestSwitch::kLooksByOwnHold) ? step_ - kLooksKept : std::min(step_, held.value_or(step_)) - kTwoSeconds;
-        while (looks_.front().frame < keep) {
+        while (looks_.front().frame < keep && (!dropped || looks_.size() > kDroppedMost)) {
             gone_ = std::max(gone_, looks_.front().frame);
             looks_.pop_front();
         }

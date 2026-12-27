@@ -88,6 +88,8 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   its first frame cut off, when the last step's late looks are still of everyone together; rows test_drop_kept_town, twin cut-no-parting, and
   test_drop_kept_floor, twin floor-unsaid). Every copy keeps its looks as far back as a hold can last, whoever it holds itself (session kept_looks.hpp):
   a copy that comes back takes the parting's frame again and numbers alike (s14-return-looks; row test_drop_kept_list_long, twin looks-by-own-hold).
+  One cut off past the gone rule is named gone there, and parts in place all the same once it is heard again and says it was cut (session Lockstep::PartsAfter):
+  while somebody is named gone every look is kept, up to kDroppedMost (s14-named-gone; row test_drop_kept_named_gone, twin dropped-stays-gone).
   Nobody is offered a state while an out or an In of its own is decided and not taken (MakeOffers, Lockstep::Serves; twins offer-before-out, offer-over-in). Row test_world_words_hearer_gone_town, twin words-forgotten.
   A town's buildings and the parts held go the same way, each by its id (sync-items; FindThings, NumberThings): in once they are in the
   shared table, where they wait while an event, the Georama mode or a house has the town in hand.

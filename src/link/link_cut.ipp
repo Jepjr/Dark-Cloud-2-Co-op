@@ -25,22 +25,30 @@ bool CutBefore(const Link &l) {
     return l.lockstep->CutOff() && !FirstCut(l);
 }
 
+// Whether somebody of the group is named gone, its copy perhaps alive (Lockstep::PartsAfter): on every copy alike.
+bool SomebodyDropped() {
+    return sync::Had().apart.Dropped() != 0 && !SwitchOn(TestSwitch::kDroppedStaysGone);
+}
+
 // What a look found, kept for a cut to come (session kept_looks.hpp). Not on a copy cut off before this frame: it tells its own as it finds it.
 void KeepLook(Link &l, sync::Changed changed, sync::ThingsSaid things, const WordsHad::Numbers &before) {
     if (CutBefore(l) || (changed.empty() && things.empty())) {
         return;
+    }
+    if (sync::Had().apart.Any()) {
+        l.lockstep->ToldThrough(l.words.kept_looks.step()); // (numbered as it is found, for who is apart: PartsAfter)
     }
     std::optional<session::Tick> held;
     for (PlayerNo player : AllPlayers()) { // (the twin's alone: the players this copy itself holds)
         const std::optional<session::Tick> from = SwitchOn(TestSwitch::kLooksByOwnHold) && !l.start.own.Has(player) ? l.lockstep->SilenceHeld(player) : std::nullopt;
         held = from ? std::min(held.value_or(*from), *from) : held;
     }
-    l.words.kept_looks.Keep(Link::Words::Look{std::move(changed), std::move(things), sync::Had().epoch, before, NumbersNow(true)}, held);
+    l.words.kept_looks.Keep(Link::Words::Look{std::move(changed), std::move(things), sync::Had().epoch, before, NumbersNow(true)}, held, SomebodyDropped());
 }
 
 // Everyone together: the look that nothing is said of, kept alone.
 void LookTogether(Link &l, bool slow) {
-    if (CutBefore(l) || (!FirstCut(l) && Elsewhere(l).empty())) {
+    if (CutBefore(l) || (!FirstCut(l) && Elsewhere(l).empty() && !SomebodyDropped())) {
         l.words.beside.reset();
         return;
     }
@@ -184,8 +192,11 @@ void TellKeptFrom(Link &l, session::Tick from, wire::PlayerSet group) {
         coop::LogLine("link: a parting tells from frame %lld, and this copy has no look of the frames through %lld: %zu kept\n", static_cast<long long>(from),
                       static_cast<long long>(gone), looks);
     }
-    bool first = true;
+    l.lockstep->ToldThrough(l.words.kept_looks.step());
+    bool        first = true;
+    std::size_t bytes = 0; // (of the looks told, for the row's line)
     for (auto &[frame, look] : l.words.kept_looks.Take(from)) {
+        bytes += sizeof look + look.changed.world.capacity() * sizeof(WorldWord) + look.things.capacity() * sizeof(WorldThing);
         for (PlayerNo player : AllPlayers()) {
             const std::uint32_t last = look.before[player.row()];
             if (first && look.epoch != 0) {
@@ -203,5 +214,5 @@ void TellKeptFrom(Link &l, session::Tick from, wire::PlayerSet group) {
         NumberThings(l, look.things, group);
     }
     const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - walk).count();
-    coop::LogTold(g_told, "row: world words kept from=" + std::to_string(from) + " said=" + std::to_string(l.words.said - said) + " looks=" + std::to_string(looks) + " us=" + std::to_string(us));
+    coop::LogTold(g_told, "row: world words kept from=" + std::to_string(from) + " said=" + std::to_string(l.words.said - said) + " looks=" + std::to_string(looks) + " us=" + std::to_string(us) + " bytes=" + std::to_string(bytes));
 }

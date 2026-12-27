@@ -187,11 +187,12 @@ void CoopSeamFramePads() {
     }
     link::CompanyStays(l);
     if (l.arrival && l.rejoin && !l.meeting && !l.arrival->Whole() && (l.cut_asks || lockstep.CutFrom()) && transport::Endpoint::NowMs() - l.back_ms > link::kReturnFlushMs &&
-        session::AskEnds(link::RejoinsOnly(l), lockstep.NobodyServes(), session::OfferStands(*l.arrival, lockstep), !link::Apart(l) || link::MeetingWith(l))) {
+        session::AskEnds(link::RejoinsOnly(l), lockstep.NobodyServes(), session::OfferStands(*l.arrival, lockstep), (!link::Apart(l) || link::MeetingWith(l)) && !link::AskStands(l))) {
         coop::LogLine("link: frame %lld: the rejoin's ask is over: %s\n", static_cast<long long>(lockstep.Next()),
                       lockstep.NobodyServes() ? "no copy is left to serve it, this one plays on as a host" : "its old group has this copy as parted, so they meet");
         link::AskOver(l);
     }
+    link::AskMeets(l);
     link::MeetDeclined(l);
     link::MeetingFrame(l);
     link::BuilderGivesBack(l);
@@ -204,9 +205,13 @@ void CoopSeamFramePads() {
     // that; the review: asked no more, a 70 s cable cut left the copy apart for good).
     if (l.arrival && l.rejoin && l.arrival->GivenUp() != session::Arrival::End::kNone) {
         const bool left = l.arrival->GivenUp() == session::Arrival::End::kLeft;
+        const bool stands = !left && !l.meeting && link::AskStands(l);
         coop::LogLine("link: frame %lld: the return's ask given up (%s)\n", static_cast<long long>(lockstep.Next()),
                       left ? "every copy it asked left: it plays on alone" : "nobody answered a minute: it asks anew");
         link::AskOver(l);
+        if (stands && !l.load && l.loading == 0) {
+            link::RejoinAsk(l); // (parted by now, the place of the one it asks not known yet, so not Apart: it would ask no more, its old ask still noted there)
+        }
     }
     link::Part(l, link::FramePart::kAfter);
     coop::GameFramePartsBegin(); // (the town frame's own parts from here: link_frame_parts.ipp)

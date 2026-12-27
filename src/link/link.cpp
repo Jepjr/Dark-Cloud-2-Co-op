@@ -247,6 +247,7 @@ struct Link {
     std::unique_ptr<StateJob>            unpacking;
     std::unique_ptr<StateJob>            anchor_unpacking; // an arriver's anchor (link_anchor.ipp)
     std::optional<PlayerNo>              returning;
+    session::SaidPlace                   said_before[kMaxPlayers]; // a cut copy's: the place each of its old group last said, from an earlier parting (AskStands; 0: none)
     std::uint64_t                        refused_place = 0;
     int                                  refusals = 0;
     RefusedThere                         refused_there[kMaxPlayers]; // the leader's: by arriver (link_state.ipp StateMayFit)

@@ -129,6 +129,8 @@
 //                           the town's first such part painted and the town saved, painted again by the side that stays just before its act: "row: mode paints frame= done="
 //   DC2_ROW_SIDES_KEPT=<c>:<map>:<from>:<later> copy c's cable out: at the group's frame <from> the side cut off marks map <map>'s chest 0 opened, the other chest
 //                           1, and at <later> chest 2: "row: sides acts copy= frame= cut="; "row: sides later copy= frame="; every copy "row: sides frame= chests=<0><1><2>"
+//   DC2_ROW_LOOKS=<from>:<n> on the copy not cut off, at the group's frame <from>: <n> looks more kept for who is named gone, as a long absence's
+//                           (link::LooksForTest): "row: looks added frame="; then "row: world words kept from= said= looks= us= bytes=" as it parts
 //   DC2_ROW_WAY_TAKEN=1     each copy, once with its group at a dungeon's floor list, counts its group as come there by a way out taken together,
 //                           as two of three do whose third is elsewhere (link::WayTakenForTest): "row: link way taken copy=<c> tick=<t>" (s14-floor-list)
 //   DC2_ROW_WORDS_WAIT=<c>  copy c keeps the world's words it hears and gives none to its group (link::WordsWaitForTest: a busy
