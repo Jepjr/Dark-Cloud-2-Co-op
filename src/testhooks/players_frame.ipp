@@ -821,6 +821,9 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
             const coop::PlayerMenu &menu = coop::OwnRow(player).menu; // (only while it is so, as the eye line)
             if (menu.open) {
                 Say("row: menu " + std::to_string(player.number()) + " tick=" + std::to_string(tick));
+                if (coop::MenuOwner() == player && MenuCommonInfo != nullptr && MenuCommonInfo->now_mode == MENU_MODE_ITEM) { // (which page: its drawing copy alone knows)
+                    Say("row: item page " + std::to_string(player.number()) + " tick=" + std::to_string(tick));
+                }
             }
             if (menu.paused) {
                 Say("row: pause " + std::to_string(player.number()) + " tick=" + std::to_string(tick));

@@ -172,6 +172,8 @@ void OwnGuardBegin(PlayerNo player, const char *site);
 void OwnGuardEnd(const char *site);
 void DrawGuard(bool begins); // ... over this copy's draw of the world (testhooks moment.cpp hands it to state's WatchDraws)
 void ResetOwnPart(PlayerNo player);
+void OwnStacksIn(PlayerNo player); // (round a player's own part on a floor: the scene's stacks 4 and 5 are its menu's own: own_stacks.cpp)
+void OwnStacksOut();
 void ResetOwnReads(PlayerNo player); // (a player's own read queue: the record registry's line)
 // The world's values of the game's statics an own part keeps for itself (CoopSeamOwnStatic: MenuMainKey's refresh_cnt, MenuSeiton's sort_top_type), as an
 // anchor carries them (link's part of it, s7-drop-hold): their bytes in one order, OwnStaticsWorldBytes long, and taken from an

@@ -275,6 +275,7 @@ bool BeginOwnPart(PlayerNo player) {
     BeginOwnEffects(player); // (the effects its part makes and steps are its own: own_effects.cpp)
     g_own_part.fade = BeginOwnFade(player); // (and the screen fade its part fades and steps: own_effects.cpp)
     BeginOwnSound(player);   // (the music volume its menu writes and the streams it opens are its own: own_sound.cpp)
+    OwnStacksIn(player);     // (the memory its page loads into on a floor is its own)
     OwnReadsIn(player);      // (the files its part reads go through its own queue)
     BeginOwnTextures();      // (the textures it enters are its own, none of the world's slots)
     if (g_picture_out_test.player == player.number() && OwnRow(player).menu.open && GetUserDataMan() != nullptr) {
@@ -290,6 +291,7 @@ void EndOwnPart() {
     }
     EndOwnTextures();
     OwnReadsOut();
+    OwnStacksOut();
     EndOwnRod(*g_own_part.player);
     EndOwnAqua(*g_own_part.player); // (with its own tank still in, and before the acts' view is taken)
     OwnOut();
