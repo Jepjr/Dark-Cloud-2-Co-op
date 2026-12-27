@@ -12,6 +12,7 @@ downward, and the build checks it. The game reaches co-op only through the calls
 | `sync-items`, `sync-story`, `sync-world` | What players in different places share |
 | `view`, `lobby`, `link` | What a player sees; joining; the session on the game's frame |
 | `split`, `present` | Split screen (not offered in 0.1) |
+| `mod-host` | Co-op's side of the door for other mods (`mods/door/door.hpp`); only in a build with a mod |
 | `testhooks` | What the automated test runs drive and read |
 | `fixmath` | The same math results on every PC (from musl and others, with their notices) |
 | `helper` | The Steam helper (not offered in 0.1) |

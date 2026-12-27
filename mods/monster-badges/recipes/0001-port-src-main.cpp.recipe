@@ -1,0 +1,9 @@
+# port/src/main.cpp from Chronicle's port/src/main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/main.cpp
+base port/src/main.cpp
+from a3e586e2c5fd518e77d03770b6e6aae7c6378dcc
+to 44e72525c06e0bcb8441f5e4484cbf899ad5fee0
+@@ -31,0 +32,1
++#include "mods/monster-badges/hooks.hpp"
+@@ -433,0 +435,1
++    HookBadgesStart();

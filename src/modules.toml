@@ -87,6 +87,13 @@ uses = []
 game = false
 beneath = true
 
+# co-op's side of the mods' own door (mods\door\door.hpp, the one header of theirs it may include): the host that seats the players.
+# build.ps1 takes this folder only into a build with -Mods, so a build without a mod has nothing of it.
+[mod-host]
+uses = ["core", "state", "players"]
+game = false
+door = true
+
 [testhooks]
 uses = ["*"]
 game = true
