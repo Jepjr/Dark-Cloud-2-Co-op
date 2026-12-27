@@ -1,0 +1,15 @@
+# port/src/platform/archive_mount.cpp from Chronicle's port/src/platform/archive_mount.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/archive_mount.cpp
+base port/src/platform/archive_mount.cpp
+from 1fe3e9c2354e80e0112a8c43552d9a76572b7ffc
+to fded3b88f778fc6b0f8361f1b806263061780899
+@@ -16,0 +17,1
++#include "coop/seam/coop_seam.hpp"
+@@ -85,0 +87,3
++#ifndef __SWITCH__
++        CoopSeamArchiveOpened(label_, kazarov::archive_headers_read(archive), count);
++#endif
+@@ -131,1 +135,2
+- 011c64c48c6679a3
+=46 311d2c96a29176b3
++            CoopSeamArchiveFailed(Display(index), error.what());

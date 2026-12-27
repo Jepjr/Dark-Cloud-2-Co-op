@@ -1,0 +1,154 @@
+# tools/kazarov/src/rust/zip_archive.rs from Chronicle's tools/kazarov/src/rust/zip_archive.rs (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/rust/zip_archive.rs
+base tools/kazarov/src/rust/zip_archive.rs
+from e768ae103061c5892fb40348ae217a7d51e1bea4
+to c61e82237eb117e8eaf0e3e30f1b4158a30d1e65
+@@ -13,0 +14,2
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU64, Ordering};
+@@ -148,1 +150,4
+- fe8e0fe49f386c7a
++    /// The local header's place, from the central directory.
++    local: u64,
++    /// The data's place, once the local header has been read and checked.
++    data: OnceLock<u64>,
+@@ -160,0 +166,4
++    /// Where the central directory starts: every entry lies before it.
++    directory_offset: u64,
++    /// Local headers read since the opening, which reads none.
++    headers_read: AtomicU64,
+@@ -233,0 +243,2
++            directory_offset: 0,
++            headers_read: AtomicU64::new(0),
+@@ -236,1 +247,1
+- 732cdea88d2c1251
++        (archive.entries, archive.directory_offset) = archive.parse().map_err(context)?;
+@@ -256,1 +267,1
+- 71b790f1ecb56182
++    fn parse(&self) -> CoreResult<(Vec<Entry>, u64)> {
+@@ -399,16 +410,4
+- 9c2430355958f59c
+- c324db092039f3ee
+- 71863775c9e2fd19
+- 86afdf70a95436e8
+- 19cde9a989316408
+- 7da14d9fc45d0e85
+- b9ae589847796e48
+- 99645930dc64916b
+- c7085f865027c9be
+- 65459193f88fae38
+- 78fd37adc743d5db
+- 38b928870f1ce54c
+- 86afdf70a95436e8
+- 25cbdfe27efb1f6a
+- 0d8893a081d0c83e
+- 1e4d1fb4c9029a64
++            // The local header is read at the entry's first use (data_of); what the central directory says is checked here.
++            if local
++                .checked_add((LOCAL_HEADER + name_length) as u64)
++                .and_then(|at| at.checked_add(compressed))
+@@ -425,1 +424,2
+- ed9d649546a71c0f
++                local,
++                data: OnceLock::new(),
+@@ -430,1 +430,45
+- 8b8dc37ee6d3bf2b
++        Ok((entries, directory_offset))
++    }
++
++    /// The place of an entry's data. Its local header is read and checked the first time it is asked for; only a
++    /// good answer is kept, so a damaged header fails at every use.
++    fn data_of(&self, entry: &Entry) -> CoreResult<u64> {
++        if let Some(&data) = entry.data.get() {
++            return Ok(data);
++        }
++        let data = self
++            .read_local_header(entry)
++            .map_err(|e| fail(format!("{}: {e}", self.path.display())))?;
++        Ok(*entry.data.get_or_init(|| data))
++    }
++
++    fn read_local_header(&self, entry: &Entry) -> CoreResult<u64> {
++        let name = &entry.name;
++        self.headers_read.fetch_add(1, Ordering::Relaxed);
++        let local_header = self.bytes(entry.local, LOCAL_HEADER as u64)?;
++        if u32_at(&local_header, 0) != LOCAL_SIGNATURE || u16_at(&local_header, 8) != entry.method
++        {
+~401 71863775c9e2fd19|            |
++        }
+~403 19cde9a989316408|        |
+~404 7da14d9fc45d0e85|        |
++        if self
++            .bytes(entry.local + LOCAL_HEADER as u64, local_name_length)?
++            .as_ref()
++            != name.as_bytes()
++        {
+~410 38b928870f1ce54c|            |
++        }
++        let data = entry.local + LOCAL_HEADER as u64 + local_name_length + local_extra_length;
++        if data
++            .checked_add(entry.compressed)
++            .is_none_or(|end| end > self.directory_offset)
++        {
+~417 673d14650b65ce0f|            |
++        }
++        Ok(data)
++    }
++
++    /// Local headers read since the opening.
++    pub fn headers_read(&self) -> u64 {
++        self.headers_read.load(Ordering::Relaxed)
+@@ -468,2 +512,2
+- 32b777399cb06c73
+- dc1eb55c6c9d1851
++    pub fn data_offset(&self, index: usize) -> CoreResult<u64> {
++        self.data_of(self.entry(index)?)
+@@ -482,0 +527,1
++        let data = self.data_of(entry)?;
+@@ -485,1 +530,1
+- 270d27085fb01dd8
++            read_exact_at(file, out, data)?;
+@@ -487,1 +532,1
+- 201ac7cf2bed03fb
++            out.copy_from_slice(&self.bytes(data, entry.compressed)?);
+@@ -489,1 +534,1
+- b074c57bdc56fca0
++            let source = self.bytes(data, entry.compressed)?;
+@@ -529,1 +574,1
+- 33ed7bccfeeca347
++                    let bytes = self.bytes(self.data_of(entry)?, entry.size)?;
+@@ -1200,0 +1246,22
++    #[test]
++    fn a_wrong_local_header_is_refused_at_the_read_not_at_the_opening() {
+=1203 88e225945a8395f4
+=1312 12ec5d6abb0ca85f
++        // The first entry's local header starts the file.
+=1319 924bded0d1b3a65d
++        bytes[0] ^= 0xff;
++        fs::write(&output, &bytes).unwrap();
+=1205 23884fb8315b826f
++        assert_eq!(archive.headers_read(), 0, "the opening reads no local header");
++        let error = archive.read(0).unwrap_err().to_string();
++        assert!(error.contains("invalid local header"), "{error}");
++        assert!(error.contains(archive.name(0)), "{error}");
++        assert!(archive.data_offset(0).is_err(), "a wrong header is not kept as good");
+=1325 abeeb39c2400a652
++        let offset = archive.data_offset(1).unwrap();
++        let before = archive.headers_read();
++        assert_eq!(archive.data_offset(1).unwrap(), offset);
++        archive.read(1).unwrap();
++        assert_eq!(archive.headers_read(), before, "a good header is read once");
++    }
++
+@@ -1218,1 +1285,1
+- 265048757aebaac1
++            assert_eq!(archive.data_offset(index).unwrap() % ALIGNMENT, 0);
+@@ -1221,1 +1288,1
+- 87323a39aefca067
++                let at = archive.data_offset(index).unwrap() as usize;
+@@ -1317,1 +1384,1
+- 6b300fbcdd5bec99
++        let at = archive.data_offset(index).unwrap() as usize;
+@@ -1417,1 +1484,1
+- 7640f641b594a2bf
++        archive.entries = archive.parse().unwrap().0;

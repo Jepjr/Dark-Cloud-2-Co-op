@@ -648,6 +648,11 @@ void CoopSeamDataPack(const CoopPathChar *location);
 // BuildIndex (luau_runtime.cpp): the scripts the game runs, each by its name and its file, from the one folder it takes them from
 // (not called when it has none). The Hello compares them (lobby\hello_fill.cpp).
 void CoopSeamScripts(const std::unordered_map<std::string, std::filesystem::path> &modules);
+// An asset archive's mount (archive_mount.cpp), as it opens: the file headers read by then, of all its files (none: each is read at
+// its file's first use; s12-cold-start); and a file of it that could not be read, by name. Said in the game's log from our side
+// (lobby\archive_log.cpp): the port's log macros in that file would grow its globals.
+void CoopSeamArchiveOpened(const std::string &archive, std::uint64_t headers_read, std::uint64_t files);
+void CoopSeamArchiveFailed(const std::string &file, const char *why);
 // Each player's bag is saved with the save, in co-op's own file beside it (plan.md stage 6 task 9, K7; players\bags.cpp).
 // One commit of a save and its bags: the bags are taken when the game builds the save's image, and written only once the
 // game's own write of that image succeeded.

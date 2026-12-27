@@ -1,0 +1,25 @@
+# port/src/platform/archive_mount.cpp from Chronicle's port/src/platform/archive_mount.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/archive_mount.cpp
+base port/src/platform/archive_mount.cpp
+from fded3b88f778fc6b0f8361f1b806263061780899
+to 402cca0ebb032df2604c5f9c6bba610a931bdd28
+@@ -77,1 +76,0
+- 9dad111da22ceefa
+@@ -166,1 +165,7
+- 3fa0bf9c56785451
+=159 e8048c3e524186a6
++        try {
++            offset = kazarov::archive_entry_data_offset(**archive_, index);
+=47 311d2c96a29176b3
+=136 215b2749ef702e3d
++            return false;
++        }
+@@ -188,1 +193,7
+- 3fa0bf9c56785451
+=159 e8048c3e524186a6
++        try {
++            offset = kazarov::archive_entry_data_offset(**archive_, index);
+=47 311d2c96a29176b3
+=136 215b2749ef702e3d
+=178 ee0ad800db167bc8
++        }

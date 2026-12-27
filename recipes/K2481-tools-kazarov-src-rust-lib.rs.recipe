@@ -1,0 +1,21 @@
+# tools/kazarov/src/rust/lib.rs from Chronicle's tools/kazarov/src/rust/lib.rs (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/rust/lib.rs
+base tools/kazarov/src/rust/lib.rs
+from f82914d56eac01273ed2320c5b40d9687bbca7be
+to 6087d229996bfcbc57f2d79ffda7cc90a5729e7b
+@@ -119,2 +119,5
+- 712f6fcaae01bfab
+- 680eb2533094d1b6
++        /// Absolute file offset of the entry's data, 64-byte aligned. The entry's local header is read and checked
++        /// at its first use; a damaged one is the error.
++        fn archive_entry_data_offset(archive: &Archive, index: usize) -> Result<u64>;
++        /// Local headers read since the archive was opened.
++        fn archive_headers_read(archive: &Archive) -> u64;
+@@ -751,1 +754,1
+- 2cd2015ebd071a70
++fn archive_entry_data_offset(archive: &Archive, index: usize) -> Result<u64, core::CoreError> {
+@@ -754,0 +758,4
++fn archive_headers_read(archive: &Archive) -> u64 {
++    archive.headers_read()
++}
++

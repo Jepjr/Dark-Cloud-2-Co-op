@@ -8,6 +8,8 @@ CoopSeamBootCardsSkipped	TitleCopyRightStep (title.cpp)	first	view	test_boot_ski
 CoopSeamMessageFileSameAs	Identify (message_text.cpp)	first	view	usa_save_wording
 CoopSeamDataPack	Load, Clear (datapacks.cpp)	told	lobby	test_hello_same_town
 CoopSeamScripts	BuildIndex (luau_runtime.cpp)	told	lobby	test_hello_refused_scripts_town
+CoopSeamArchiveOpened	ArchiveMount (archive_mount.cpp)	told	lobby	test_boot_opens_by_the_directory
+CoopSeamArchiveFailed	ArchiveMount's reads (archive_mount.cpp)	told	lobby	test_boot_opens_by_the_directory
 CoopSeamStart	MainLoop	first	testhooks	saved_moment_v2
 CoopSeamAreaStart	MainLoop	told	testhooks	saved_moment_v2
 CoopSeamFrameEnd	mgEndFrame	told	testhooks	saved_moment_v2
