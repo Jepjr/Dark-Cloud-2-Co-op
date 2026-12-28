@@ -536,6 +536,9 @@ void WindowOpensAs(int number);
 bool WindowCloses();
 // Once a frame (CoopSeamFramePad): the window to its place after a press changed it, and aside as another copy starts.
 void WindowFrame();
+// Once a world frame, a held one too (everyone here in a menu: a player alone on the Multiplayer page is): this pane's word of the moment and the lobby in
+// play, whose page is up at just such frames.
+void WindowMomentFrame();
 // Everyone of the group here goes into a story scene now, by that player's door or way out: those players, a bit each (s11-way-in-across). Told by link, on
 // every copy alike; a split screen's window shows one view from here on (players scene_word.hpp).
 void WayInBegins(PlayerNo goer, std::uint32_t players);
@@ -639,6 +642,7 @@ struct CodeEntryNow {
 CodeEntryNow      CodeEntryShown();
 void              SetClipboardChoice(std::optional<std::string> text);
 bool              LobbyScreenOpen();
+void              WindowLobbyFrame(); // once a frame: the lobby in play of this copy's split window, asked for, opened, its held players' presses
 bool              MultiplayerPageOpen(); // the game menu's Multiplayer page is up, its friend's code entry too (a host's Steam runs while it is)
 void              LobbyScreenDraw();
 int               LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase); // (the key seam's own part)

@@ -17,6 +17,7 @@
 // Tests alone:
 //   DC2_SPLIT_VERIFY=1          a second's last frame read back: each pane's pixels against the picture taken for it
 //   DC2_SPLIT_SHOT=<n>:<path>   the composed frame written as a PNG at the <n>th second every pane has had a picture
+//   DC2_SPLIT_SHOT=ask:<file>  the same whenever that file is there: its text is the PNG's path, and it is taken away
 //   DC2_SPLIT_KEY=<n>:<scancode>  that key held for the first pane in that second
 //   DC2_SPLIT_DISPLAY=<w>x<h>   a headless window takes the size or fullscreen its display settings ask for, on a display of that size
 // Its display settings are its panes' (split\display_set.hpp): what any pane's player changes on PC SETTINGS' Display page it takes, as
@@ -43,6 +44,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -842,8 +844,10 @@ void RunWindow(SplitWindow &w, bool headless) {
         gfx::RenderList(*list, 1.0f, {.canonical = true});
     }
     int         shot_at = -1, key_at = -1, key = 0;
-    std::string shot;
-    if (const char *text = Env("DC2_SPLIT_SHOT")) {
+    std::string shot, ask;
+    if (const char *text = Env("DC2_SPLIT_SHOT"); text != nullptr && std::strncmp(text, "ask:", 4) == 0) {
+        ask = text + 4;
+    } else if (text != nullptr) {
         shot_at = std::atoi(text);
         shot = std::strchr(text, ':') != nullptr ? std::strchr(text, ':') + 1 : "";
     }
@@ -929,7 +933,11 @@ void RunWindow(SplitWindow &w, bool headless) {
             LogLine("split-window: second frames=%lld presented=%lld worst_us=%lld%s", frames, presented, static_cast<long long>(worst_ns / 1000),
                     said.c_str());
             seconds += every ? 1 : 0;
-            const bool shoot = every && seconds == shot_at;
+            bool shoot = every && seconds == shot_at;
+            if (std::error_code none; every && !ask.empty() && std::filesystem::exists(ask, none)) {
+                std::getline(std::ifstream(ask), shot);
+                shoot = std::filesystem::remove(ask, none) && !shot.empty();
+            }
             if (drawn && bare && (w.verify || shoot)) {
                 ReadBack(w, shoot ? shot.c_str() : nullptr);
             }

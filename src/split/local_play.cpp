@@ -88,6 +88,12 @@ void EndGames(bool windows_too) {
     }
 }
 
+void EndPaneGame(int seat) {
+    for (LocalGame &game : g_local.games) {
+        game.ends = game.ends || (game.seat == seat && !game.window);
+    }
+}
+
 void EndLocalPlay() {
     g_local.window.reset();
     std::erase_if(g_local.games, [](const LocalGame &game) { return game.pid == 0; });

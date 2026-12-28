@@ -524,6 +524,7 @@ class StandingWorld {
 void HeldFrame() {
     const bool town = CurrentPlace() == Place::kTown;
     QuestionsFrame();
+    WindowMomentFrame();
     if (const std::optional<PlayerNo> view = ViewPlayer(); view && !g_menu.pauser) {
         OwnGuardBegin(*view, "held draw");
         if (town) {
@@ -1476,6 +1477,7 @@ void CoopSeamTownMenuWorld() {}
 void CoopSeamFramePad() {
     WorldForSaveScreen(); // (a floor's: its event menu ran its frame)
     QuestionsFrame();
+    WindowMomentFrame();
     WindowFrame();
     const std::optional<PlayerNo> view = ViewPlayer();
     if (!view) {
@@ -1663,6 +1665,7 @@ int CoopSeamTownMenuOnly(void (*own)(int &, CCharacter2 *, SubGameInfo *)) {
     int finish = 0;
     if (held) {
         QuestionsFrame(); // (as on the floor, whose loop goes on to its pads beside an own menu)
+        WindowMomentFrame();
     }
     RunTownMenu(own, finish);
     // (RunTownMenu ran the rest of the game's menu frame, the player's own fade's step and draw.)

@@ -117,10 +117,17 @@ public:
     void         SetLoading(int view, bool loading);
     bool         Loading(int view) const;
     std::int64_t LoadedNs(int view) const; // when its last load ended (NowNs), 0 none yet
+    bool         Plays(int view) const;    // its copy is here and plays: its player in the session, its load over
     // The moment its copy is in (moment.hpp's word) and when it said so, each frame.
     void          SayMoment(int view, std::uint32_t word, std::int64_t ns);
     std::uint32_t Moment(int view) const;
     std::int64_t  MomentNs(int view) const;
+    // The lobby in play (window_lobby.hpp): the view that asks the first one for it and since when (-1: none), and the presses each held view gives it.
+    void          AskLobby(int view, std::int64_t ns);
+    int           LobbyAsk() const;
+    std::int64_t  LobbyAskNs() const;
+    void          GiveLobbyKeys(int view, std::uint32_t pressed);
+    std::uint32_t TakeLobbyKeys(int view); // (once)
     // The window's: its process (0: none yet), whether the keyboard is in it, and that it closes: every copy of it ends.
     void          SetWindow(std::uint32_t pid);
     std::uint32_t WindowPid() const;

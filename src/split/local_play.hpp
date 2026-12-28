@@ -59,6 +59,7 @@ void                          GameGone(std::uint32_t pid);
 bool                          PaneGameThere(int seat); // the pane of the player in this seat: asked, starting or playing
 bool                          AnyGameEnds();           // (the next ones wait till these are gone)
 void                          EndGames(bool windows_too);
+void                          EndPaneGame(int seat); // (one that did not get in)
 // The one end of what this copy started for players here: the lobby's or the session's, however it came (lobby local_seats.cpp LocalSeatsEnd).
 void EndLocalPlay();
 

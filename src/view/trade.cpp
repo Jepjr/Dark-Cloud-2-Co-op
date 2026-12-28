@@ -186,6 +186,7 @@ void QuestionsFrame() {
         OwnRow(player).asked = g_hud_shown && ((BoxOf(player).asker && !own.trade.over) || (own.ready.up && !own.ready.over) ||
                                                (own.along.up && !own.along.over) || (own.down.up && !own.down.over) ||
                                                (own.revive.up && !own.revive.over) || (own.give.up && !own.give.over));
+        OwnRow(player).asked = OwnRow(player).asked || own.under_lobby; // (under the window's lobby: DC1 kActorMenuHeld)
     }
 }
 

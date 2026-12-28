@@ -230,8 +230,8 @@ void PlayedSeats(transport::Endpoint &endpoint) {
         const PlayerNo            player = *PlayerNo::FromNumber(s);
         session::PlayedSeat      &played = g_talk.played[static_cast<std::size_t>(s - 1)];
         const session::LobbySeat &seat = lobby::Room().room.seats[static_cast<std::size_t>(s - 1)];
-        if (s == lobby::Room().room.yours || g_talk.seats[static_cast<std::size_t>(s - 1)].at) {
-            continue; // (the host's own, or a friend's in the lobby now)
+        if (s == lobby::Room().room.yours || g_talk.seats[static_cast<std::size_t>(s - 1)].at || lobby::LocalSeatWaits(s)) {
+            continue; // (the host's own, a friend's in the lobby now, or a new player's here whose game has not come yet)
         }
         const bool in = roster::In(player), here = InGroup(player);
         // (one in another place: the group's gone rule watches its own members alone)
@@ -572,7 +572,8 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
                 const auto   has = endpoint.LinkAddress(link);
                 row = (i < kMaxPlayers ? has == say_from : !has.has_value()) ? std::optional<PeerIx>(link) : std::nullopt;
             }
-            const std::optional<int> open = row ? lobby::RoomSeat() : std::nullopt;
+            const std::optional<int> held = row && (each.from.ip >> 24) == 127 ? lobby::LocalSeatFor(each.say.profile) : std::nullopt; // (as before Start)
+            const std::optional<int> open = held ? held : row ? lobby::RoomSeat() : std::nullopt;
             if (!open) {
                 SayRoom(endpoint, 0, each.from);
                 continue;
@@ -587,6 +588,9 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
                 endpoint.SetLink(*row, each.from); // (the watch's row: this reader thread answers the friend's probes)
             }
             lobby::SessionLine("room: player " + std::to_string(seat) + " in from " + each.from.LogText() + ", in the game under way");
+            if (held) {
+                lobby::LocalSeatCame(seat);
+            }
         }
         std::string why;
         if (!lobby::RoomTake(seat, each.say, &why)) {

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 #include "coop/core/log_line.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -83,4 +84,28 @@ int CoopSeamArenaMap(const void *owner, std::size_t bytes, std::size_t lead, Are
 
 int CoopSeamArenaOutgrown(const void *map) {
     return coop::state::InPinPlaces(map) ? 1 : 0;
+}
+
+namespace {
+// CONST once the first mode began, before any session: whether its memory is set, and meanwhile the game's word that an extra plays.
+struct FirstMode {
+    bool set = false;
+    int  extra = 0;
+};
+FirstMode g_first_mode;
+} // namespace
+
+// The game begins its main memory past the sub games' record (kSubGameQuads, 80,000 bytes) once the title or an extra ran, and at its very start
+// before that. A copy that never saw the title (a second player's game on this PC goes straight to its lobby) had each thing of a place that much
+// lower than the copy it joins, and no state of the one went into the other. The game's own lines set it, at every copy's first mode.
+void CoopSeamMainMemory(int *extra, int after) {
+    if (g_first_mode.set) {
+        return;
+    }
+    if (after == 0) {
+        g_first_mode.extra = std::exchange(*extra, 1);
+    } else {
+        *extra = g_first_mode.extra;
+        g_first_mode.set = true;
+    }
 }

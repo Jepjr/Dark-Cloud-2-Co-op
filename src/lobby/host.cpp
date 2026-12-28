@@ -11,6 +11,7 @@ namespace {
 // LOCAL, lifetime: process. Where this copy's hosting stands, a test's loopback choice.
 struct Hosting {
     HostNow now;
+    int     port = 0; // the last one listened on
     bool    loopback = false;
     bool    multiplayer_opened = false; // the title's Multiplayer page, not yet taken
 };
@@ -56,7 +57,11 @@ void HostOpened(const std::string &at, const std::string &code) {
 }
 
 void HostListening(int port) {
-    g_host.now.port = port;
+    g_host.now.port = g_host.port = port;
+}
+
+int HostPort() {
+    return g_host.port;
 }
 
 void HostFailed(const std::string &why) {

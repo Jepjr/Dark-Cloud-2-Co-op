@@ -4,6 +4,7 @@
 // (split_view.cpp BecomeView, GoOffscreen), and once the split window shows the first of those pictures, this window is hidden under it.
 // The first load is then across the split window, till every player's game is in its own (split_window.cpp AcrossNow).
 // A Multiwindow player's own window is started here too, at once.
+// In play it is the same, asked by the Multiplayer page's lobby as the new player is ready, the session begun already (local_seats.cpp).
 // The split window stays when its session ends, this copy's title across it (DC1 SplitHostQuits, DCO-314), and the next split comes to it.
 #include "coop/present/local_games.hpp"
 
@@ -36,6 +37,7 @@ struct HandingOver {
     int                  sessions = 0;
     std::string          session; // the split window's, once this copy's picture is in it: the next game's players come to that window
     std::vector<Started> games;
+    unsigned             starting = 0; // the seats of the split asked last, a bit each
     HANDLE               window = nullptr;
     HANDLE               job = nullptr; // the players' own windows close with this copy, however it ends (DC1 netplay_local.cpp)
     bool                 offscreen = false;
@@ -61,9 +63,11 @@ void Begin(const split::SplitAsk &ask) {
         split::SetOwnSplit(ok);
     }
     unsigned views = 1;
+    h.starting = 0;
     for (const split::LocalPlayer &player : ask.players) {
         if (ok) {
             views |= 1u << (player.seat - 1);
+            h.starting |= 1u << (player.seat - 1);
             SplitViewRing()->SetPad(player.seat - 1, player.pad);
             ok = Keep(player, false, StartPlayerGame(h.session, ask, player));
         }
@@ -94,7 +98,8 @@ void GiveUp() {
 }
 
 // Each game started here till its process is gone: its controller is free from then on. One whose session is over here is closed, by us when
-// it has not closed itself (DC1 NetplayLocalCloseWindows). True: a pane's game ended that nobody had ended.
+// it has not closed itself (DC1 NetplayLocalCloseWindows). True: a pane's game ended that nobody had ended, one of the
+// split asked last (another player's quit while one more comes in is no failed start).
 bool WatchGames() {
     bool               lost = false;
     const std::int64_t now = split::NowNs();
@@ -104,7 +109,7 @@ bool WatchGames() {
         const bool  ends = its == all.end() || its->ends;
         if (WaitForSingleObject(game.process, 0) == WAIT_OBJECT_0) {
             LogLine("local: a game started here is gone (pid %u): its controller is free", game.pid);
-            lost = lost || (!ends && !its->window);
+            lost = lost || (!ends && !its->window && (g_handing.starting >> (its->seat - 1) & 1u) != 0);
             split::GameGone(game.pid);
             CloseHandle(game.process);
             return true;
@@ -164,8 +169,6 @@ void HandOverStep() {
         }
     } else if (!h.offscreen && split::OwnSplit() && (now == split::HandOver::kFailed || now == split::HandOver::kNone)) {
         GiveUp();
-    } else if (now == split::HandOver::kFailed) { // (this copy is in its split window already: it stays, the lobby in it)
-        split::EndGames(false);
     } else if (now == split::HandOver::kBegun && !h.offscreen && SplitViewRing() != nullptr && SplitViewRing()->WindowPid() != 0 && !gfx::InFrame() &&
                !gfx::detail::RecordingCalls()) {
         AllowSetForegroundWindow(SplitViewRing()->WindowPid());

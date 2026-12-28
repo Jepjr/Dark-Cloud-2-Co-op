@@ -35,6 +35,7 @@ bool HostWanted();
 bool HostLoopback();
 void HostOpened(const std::string &at, const std::string &code);
 void HostListening(int port);
+int  HostPort(); // ... still the game's once Start opened its link there, 0 before any
 void HostFailed(const std::string &why);
 
 // A test's choice: the host listens on loopback alone (two copies on one PC, no firewall question). Unset: every network.

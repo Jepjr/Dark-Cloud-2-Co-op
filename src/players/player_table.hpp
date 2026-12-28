@@ -568,6 +568,7 @@ struct PlayerOwnRow {
     PlayerDownBox         down;   // (its own box while it lies down)
     PlayerDownBox         revive; // (its question beside a fallen player)
     int                   box_keys = 0; // the buttons down as a window of ours was last up, each until it is let go: the window's, never the step's (pads.cpp)
+    bool                  under_lobby = false; // the lobby of its split window is across, another pane's: its pad is that lobby's (pads.cpp PadsAreAway)
     bool                  asked = false; // a question of its own is up here, asked or asking, its answer not given yet: every window that asks
                                          // is in this one value (view\trade.cpp QuestionsFrame), handed on with its pad as its menu's is
     PlayerShot            shot; // the shot this copy's draw made for the player, until its next pad read hands it to the step

@@ -76,6 +76,9 @@ bool CoopSeamEventTable(std::vector<std::uint8_t> *bytes);
 // DC2_MOMENT_LOAD is set.
 // MainLoop, after GamePrepareJump: co-op may choose the first mode (a copy loading a moment starts in its area).
 void CoopSeamStart(int *loop_no, INIT_LOOP_ARG *arg);
+// MainLoop, around the title's own setting of the main memory (`after` 0, then 1): a copy's first mode gets it whichever mode that is, so every
+// copy's main memory begins at one address (state arena_pin.cpp).
+void CoopSeamMainMemory(int *extra, int after);
 // MainLoop, before LoopInit: co-op is told an area (a mode's start) begins.
 void CoopSeamAreaStart(int loop_no);
 // MainLoop, at each mode change, once the next mode and its argument are in place (after InitArg = NextInitArg): co-op may choose

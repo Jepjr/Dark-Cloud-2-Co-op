@@ -3,6 +3,8 @@
 // its line asks Split Screen or Multiwindow (Left, Right, Up, Down; Cross; Circle gives the seat back). Split Screen: that controller
 // then picks its profile, hero and Ready here, and the game splits as the host starts it. Multiwindow: that player's own window opens at
 // once and joins this lobby, its controller with it. Each copy's own (LOCAL): the room has the seats, as it has a friend's.
+// In play the same, on the game menu's Multiplayer page alone (DC1 coop_lobby_playing.ipp StepPlayingSeats, HandOffPlaying): once every new
+// player here is ready their games start and join the game under way as a friend's does; the page closed before that, their seats are free.
 #pragma once
 
 #include <optional>
@@ -31,6 +33,13 @@ enum class LocalSound { kNone, kCursor, kDecide, kCancel, kRefused };
 LocalSound TakeLocalSound();
 // A controller that is not the host's holds Start: the game's own reading of every controller is not the host's Start.
 bool LocalStartHeld();
+
+// View, each frame: the Multiplayer page is up in play, its rows on the screen.
+void LocalSeatsPage(bool open);
+// In play: the new players' games are in their seats and do not play yet (the page stays up till they do).
+bool LocalJoining();
+// Link: this seat is a new player's here whose game has not come for it yet (nobody's to free).
+bool LocalSeatWaits(int seat);
 
 // The host's Start: with players on Split Screen their games start first (true), and the room starts once each is in its seat.
 bool LocalStart();

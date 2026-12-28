@@ -640,6 +640,10 @@ bool InEyeView(PlayerNo player);
 // Whether a window of the player's own is up on this copy (its menu or pause, a box or question of ours, its standing trade ask): its pad
 // is the window's, and the step's is at rest (pads.cpp). What reads this PC's input past the pad asks here too (the quick-loadout panel).
 bool OwnWindowUp(PlayerNo player, const PlayerOwnRow &own);
+// View, each frame: whether this copy's player is under the lobby across its split window: then its game reads a pad at rest, and its new presses
+// (kInput bits) are given back, for that lobby. And a press the game reads as its player's, held till it is 0: the window's lobby opens by the menu's own button.
+int  PadsAreAway(bool away);
+void PutPress(int buttons);
 // The player's first-person pitch (a floor's viewAngleV__2, a town's eye tilt, as the player holds it) while it is in that
 // view, else nothing.
 std::optional<float> EyePitch(PlayerNo player);

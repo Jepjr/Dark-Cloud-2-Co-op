@@ -39,6 +39,7 @@
 #include "coop/split/local_play.hpp"
 #include "coop/split/moment.hpp"
 #include "coop/split/panes.hpp"
+#include "coop/split/window_lobby.hpp"
 
 namespace coop {
 namespace {
@@ -195,9 +196,16 @@ void SayMoment() {
         const PlayerOwnRow &own = OwnRow(*view);
         moment.asks = own.menu.open || own.menu.paused || own.asked;
     }
+    const bool lobby = pane.view == 0 && MultiplayerPageOpen(); // (the lobby in play is the whole window's: DC1 SplitLobbySpanBegin)
+    if (lobby) {
+        moment = {split::MomentKind::kLobby, moment.players, 0, false};
+    }
     if (split::SayMoment(moment)) {
         LogLine("split: view %d says moment kind=%d players=%x reader=%d asks=%d", pane.view, static_cast<int>(moment.kind), moment.players, moment.reader,
                 moment.asks ? 1 : 0);
+    }
+    if (lobby && split::LobbyAsked() >= 0) {
+        split::LobbyAnswered(); // (after its word: who asked is held all the way)
     }
 }
 
@@ -242,10 +250,14 @@ void WayInBegins(PlayerNo goer, std::uint32_t players) {
     g_pane_scene.way = {goer, players};
 }
 
+void WindowMomentFrame() {
+    SayMoment();
+    WindowLobbyFrame();
+}
+
 // Once a frame (CoopSeamFramePad). A copy whose window its player has not moved makes room as another starts.
 void WindowFrame() {
     split::SayMyPlayer(ViewPlayer()); // (a split screen's pane: whose it is, for the others in its window)
-    SayMoment();
     ShareDisplay();
     if (g_window.place) {
         g_window.place = false;

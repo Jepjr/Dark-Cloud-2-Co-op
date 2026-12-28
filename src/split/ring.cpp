@@ -11,7 +11,7 @@ namespace coop::split {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x32435053; // 'SPC2'
-constexpr std::uint32_t kVersion = 9; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats); 9: the device a view's sound plays on (speaker-follows)
+constexpr std::uint32_t kVersion = 10; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats); 9: the device a view's sound plays on (speaker-follows); 10: the lobby in play (split-join-in-play)
 constexpr int           kPadBytes = 256;
 constexpr int           kSoundBytes = 256;
 constexpr int           kGameBytes = 32; // (an address with its port is 21 letters at most, a code 11)
@@ -50,6 +50,7 @@ struct Ring::Header {
         std::atomic<std::int64_t>  loaded_ns; // when its last load ended, 0 none yet
         std::atomic<std::uint32_t> moment;    // the moment its copy is in (moment.hpp), 0 none
         std::atomic<std::int64_t>  moment_ns; // when it said so last
+        std::atomic<std::uint32_t> lobby_keys; // its player's presses for the window's lobby, not taken yet
         std::atomic<std::uint32_t> pad_lock;  // odd while pad is being written
         char                       pad[kPadBytes];
         std::atomic<std::uint32_t> sound_lock; // odd while sound is being written
@@ -66,6 +67,8 @@ struct Ring::Header {
     std::uint32_t              game_by_code;
     char                       game[kGameBytes];
     std::atomic<std::uint32_t> layout; // the layout chosen, by its number + 1; 0 none yet
+    std::atomic<std::uint32_t> lobby_ask; // the view that asks for the window's lobby, + 1; 0 none
+    std::atomic<std::int64_t>  lobby_ask_ns;
     std::atomic<std::uint32_t> displays; // how many times the display settings were said
     struct Display {
         std::atomic<std::uint32_t> lock;  // odd while it is being written
@@ -205,6 +208,7 @@ void Ring::Fresh(int view) {
     v.reading.store(-1);
     v.taken.store(0);
     v.shown.store(0);
+    v.lobby_keys.store(0);
     v.card_mb.store(-1);
     v.ending_ns.store(0);
     v.beat_ns.store(0);
@@ -338,12 +342,23 @@ void          Ring::SetLoading(int view, bool loading) {
 }
 bool          Ring::Loading(int view) const { return header_->view[view].loading.load() != 0; }
 std::int64_t  Ring::LoadedNs(int view) const { return header_->view[view].loaded_ns.load(); }
+bool          Ring::Plays(int view) const {
+    return Pid(view) != 0 && !Left(view) && EndingNs(view) == 0 && Player(view) != 0 && LoadedNs(view) != 0 && !Loading(view);
+}
 void          Ring::SayMoment(int view, std::uint32_t word, std::int64_t ns) {
     header_->view[view].moment.store(word);
     header_->view[view].moment_ns.store(ns);
 }
 std::uint32_t Ring::Moment(int view) const { return header_->view[view].moment.load(); }
 std::int64_t  Ring::MomentNs(int view) const { return header_->view[view].moment_ns.load(); }
+void          Ring::AskLobby(int view, std::int64_t ns) {
+    header_->lobby_ask_ns.store(ns);
+    header_->lobby_ask.store(static_cast<std::uint32_t>(view + 1));
+}
+int           Ring::LobbyAsk() const { return static_cast<int>(header_->lobby_ask.load()) - 1; }
+std::int64_t  Ring::LobbyAskNs() const { return header_->lobby_ask_ns.load(); }
+void          Ring::GiveLobbyKeys(int view, std::uint32_t pressed) { header_->view[view].lobby_keys.fetch_or(pressed); }
+std::uint32_t Ring::TakeLobbyKeys(int view) { return header_->view[view].lobby_keys.exchange(0); }
 void          Ring::SetLayout(int layout) { header_->layout.store(static_cast<std::uint32_t>(layout + 1)); }
 int           Ring::Layout() const { return static_cast<int>(header_->layout.load()) - 1; }
 void          Ring::SetWindow(std::uint32_t pid) { header_->window_pid.store(pid); }

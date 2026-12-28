@@ -42,6 +42,8 @@ struct MomentPane {
 // says nothing, so there its word holds while every other pane's game loads too, and as long after the first of them is out: one that hangs in its load
 // keeps the window from nobody who plays.
 constexpr std::int64_t kWordNs = 5'000'000'000;
+// The lobby in play is the window's, whatever else a player there has up: the view that says kLobby is across, everyone there with a player
+// (window_lobby.hpp). Any other moment:
 // The view shown across the window, -1: the panes. Across when two panes or more are there and the word of their lead, the lowest player's, names
 // the player of every one; a pane with no player yet, or whose player has something of their own up, keeps the panes. The view already across
 // stays while its copy goes on; a new one is the reader's, when that player has a pane, else the lead's. Nobody waits for a view that stands still:

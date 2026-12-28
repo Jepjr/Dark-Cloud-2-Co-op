@@ -22,9 +22,11 @@
 // "<Name> lost connection.": DC1's Note; s7-lobby-leave).
 // In the game (frame 09, answer (b)): the game menu's seventh row, Multiplayer, under its six (in the port's own lettering of
 // the six: ui_native MenuRowWords), opens this screen as a page of the menu, as the menu opens its own pages (the page's init,
-// then the menu's next mode); the game goes on for the others (menu.cpp: a menu is its player's own). There the lobby is to
-// look at: the seats, the heroes, the code; picks are the game's own trade (s8) and the hero model is the player's; Circle
-// ends the page and the menu as a page's end does. The row is dim, its Cross refused as the game refuses a shut row, while
+// then the menu's next mode); the game goes on for the others (menu.cpp: a menu is its player's own). There this player's own
+// picks stand (they are the game's own trade, s8); Circle ends the page and the menu as a page's end does. On the host's a new player
+// here sits down as before the game (Start on a controller nobody plays with: lobby local_seats.cpp), and once ready the page stays till
+// their game plays. In a split screen it is the first pane's, across the window, whichever pane's player opens it, and every player
+// there is held under it and works it (split window_lobby.hpp; DC1 DCO-308, DCO-625). The row is dim, its Cross refused as the game refuses a shut row, while
 // this copy is in no begun room (hosting from a game already running is the join of a game in progress: Left).
 #include <algorithm>
 #include <cmath>
@@ -42,7 +44,10 @@
 #include "coop/lobby/profiles.hpp"
 #include "coop/lobby/room.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/players/player_table.hpp"
 #include "coop/split/panes.hpp"
+#include "coop/split/local_play.hpp"
+#include "coop/split/window_lobby.hpp"
 #include "coop/view/connection.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/ui_native.hpp"
@@ -103,7 +108,8 @@ struct Screen {
     float pointer_wave = 0.0f;
     bool  name_wanted = false; // Cross on New profile: the title asks a name, then opens the lobby again
     long  in_game_circles = 0; // the Circles the page opened from the game menu took (the row's line)
-    bool  in_game = false;  // opened from the game menu's Multiplayer row (a page of the menu, to look at)
+    bool  in_game = false;  // opened from the game menu's Multiplayer row (a page of the menu)
+    bool  seating = false;  // ... and a new player's game was started from it: it closes as that game plays
     // Select: the screen fades out to the friend's code entry (wanted until it is out), which is open; what was typed (none: left)
     bool  code_wanted = false, code_open = false;
     std::optional<std::string> code_typed;
@@ -198,14 +204,14 @@ std::string Words() {
     if (now.room.waits != JoinWait::kNone) { // (ready, in a game under way: why it is not in yet stands as long as it waits)
         return std::string(JoinWaitLineOf(now.room.waits).words);
     }
-    if (g_screen.note_frames > 0 && !now.note.empty() && !g_screen.in_game) { // a seat's note, for a while (DC1 Note)
+    if (g_screen.note_frames > 0 && !now.note.empty()) { // a seat's note, for a while (DC1 Note)
         return now.note;
     }
     if (const std::string held = HolderWords(g_screen.hero); !held.empty()) {
         return held;
     }
     if (g_screen.in_game) {
-        return "(X) Return to the game.";
+        return lobby::LocalStarting() || lobby::LocalJoining() ? "Starting split screen." : "(X) Return to the game.";
     }
     if (lobby::ProfileHolder(now.mine.profile, MySeat())) { // this copy's profile another seat holds: refused (lobby RoomTake)
         return now.mine.profile + " is taken.";
@@ -288,15 +294,15 @@ SeatView ViewOf(int s) {
     view.seat = SeatOf(s);
     view.there = view.seat->state != SeatState::kOpen;
     view.ready = view.seat->state == SeatState::kReady;
-    view.asks = local.stage == lobby::LocalStage::kAsks && !g_screen.in_game;
+    view.asks = local.stage == lobby::LocalStage::kAsks;
     view.mine = s == MySeat();
-    const bool choosing = view.seat->state == SeatState::kChoosing && !g_screen.in_game;
+    const bool choosing = view.seat->state == SeatState::kChoosing;
     view.here = choosing && local.stage == lobby::LocalStage::kChooses;
-    view.picks = choosing && (view.mine || view.here);
+    view.picks = choosing && ((view.mine && !g_screen.in_game) || view.here);
     view.profile = view.seat->name;
     view.hero = view.asks || !view.there ? -1 : view.ready ? view.seat->hero : view.seat->hover;
     view.row = view.mine ? g_screen.row : view.here ? local.row : view.asks ? (local.split ? 0 : 1) : -1;
-    if (view.mine && choosing) {
+    if (view.mine && choosing && !g_screen.in_game) {
         view.hero = g_screen.hero;
         view.profile = !OnNewProfile()                        ? Listed()[static_cast<std::size_t>(g_screen.profile)]
                        : RoomOf().mine.profile.empty() ? std::string("New profile")
@@ -451,7 +457,7 @@ void SaySeats() {
 
 // How somebody comes in, while a seat is open: a controller nobody plays with (DC1's "press Start to join"; a friend has the code above).
 std::string WithJoin(const std::string &words) {
-    if (g_screen.in_game || RoomOf().role != lobby::RoomRole::kHost || (g_screen.note_frames > 0 && !RoomOf().note.empty())) {
+    if (RoomOf().role != lobby::RoomRole::kHost || lobby::LocalStarting() || lobby::LocalJoining() || (g_screen.note_frames > 0 && !RoomOf().note.empty())) {
         return words;
     }
     for (int s = 1; s <= lobby::RoomSeats(); ++s) {
@@ -491,6 +497,13 @@ bool TurnsToCode(CMenuCostumeSel &screen, short load_phase) {
     return true;
 }
 
+// The page in play ends, and the menu with it (its player's Circle, or the new player's game plays).
+void ClosePage(CMenuCostumeSel &screen, const char *why) {
+    lobby::SessionLine(std::string("the menu's lobby page closed (") + why + ")");
+    g_screen.open = false;
+    EndScreen(screen, MENU_END_NONE);
+}
+
 // The page opened from the game menu: Up and Down move between the rows, a pick is refused (the hero is the trade's in the
 // game), all but the window's layout (DC1's Layout row is its lobby's in play), Circle ends the page.
 int InGameKey(CMenuCostumeSel &screen, int keys, int push) {
@@ -501,13 +514,13 @@ int InGameKey(CMenuCostumeSel &screen, int keys, int push) {
     const int move_x = (keys & MENU_SELECT_KEY_RIGHT ? 1 : 0) - (keys & MENU_SELECT_KEY_LEFT ? 1 : 0);
     if (move_x != 0 && g_screen.row == kLayoutRow) {
         StepLayout(move_x);
+    } else if (push & MENU_PUSH_BUTTON_START && lobby::LocalStartHeld()) {
+        // (a new player's: it took a seat, or was told there is none)
     } else if (keys & (MENU_SELECT_KEY_LEFT | MENU_SELECT_KEY_RIGHT) || push & (MENU_PUSH_BUTTON_DECIDE | MENU_PUSH_BUTTON_START)) {
         ui::Sound(ui::Se::Refused);
     } else if (push & MENU_PUSH_BUTTON_CANCEL) {
         ++g_screen.in_game_circles;
-        lobby::SessionLine("the menu's lobby page closed (Circle)");
-        g_screen.open = false;
-        EndScreen(screen, MENU_END_NONE);
+        ClosePage(screen, "its player leaves it");
         ui::Sound(ui::Se::Cancel);
     }
     WaveRows();
@@ -566,6 +579,8 @@ void LobbyScreenOpened() {
     g_screen.notes = seen; // (a note made while this copy was off the screen, in its own name entry, shows on its return)
     Anchor();
     if (in_game) { // the room as it is: this copy's own picks stand
+        g_screen.notes = RoomOf().notes; // (what was noted before the page is no news)
+        split::TakeForwarded();
         g_screen.hero = std::clamp(RoomOf().mine.hero, 0, lobby::kHeroes - 1);
         return;
     }
@@ -609,7 +624,15 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     }
     PlayLocalSound();
     if (lobby::LocalStarting()) { // (the host's Start, waiting for the games of this PC's players)
+        g_screen.seating = g_screen.in_game;
         return 1;
+    }
+    if (g_screen.seating && !lobby::LocalJoining()) { // (did it not start, the page stays, its note in the window)
+        g_screen.seating = false;
+        if (split::HandOverNow() != split::HandOver::kFailed) {
+            ClosePage(*screen, "the new player plays");
+            return 1;
+        }
     }
     screen->loading = 0;
     screen->cursor_show = 1;
@@ -629,8 +652,14 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     if (TurnsToCode(*screen, *load_phase)) {
         return 1;
     }
-    const int keys = MenuCommonInfo->CheckSelectKey();
-    const int push = MenuCommonInfo->CheckPushButton();
+    int keys = MenuCommonInfo->CheckSelectKey();
+    int push = MenuCommonInfo->CheckPushButton();
+    if (g_screen.in_game) { // (the players held under it work it too: DC1 SplitLobbyTakeForwarded)
+        const auto theirs = static_cast<int>(split::TakeForwarded());
+        keys |= (theirs & kInputUp ? MENU_SELECT_KEY_UP : 0) | (theirs & kInputDown ? MENU_SELECT_KEY_DOWN : 0) |
+                (theirs & kInputLeft ? MENU_SELECT_KEY_LEFT : 0) | (theirs & kInputRight ? MENU_SELECT_KEY_RIGHT : 0);
+        push |= (theirs & kInputCross ? MENU_PUSH_BUTTON_DECIDE : 0) | (theirs & kInputCircle ? MENU_PUSH_BUTTON_CANCEL : 0);
+    }
     if (const ConnectionKey key = ConnectionKeys(keys, push); key != ConnectionKey::kNone) {
         if (key == ConnectionKey::kFriendCode) {
             g_screen.code_wanted = true;
@@ -845,6 +874,15 @@ RowPlace PlaceOf(const CMenuInter &inter) {
     return place;
 }
 
+// LOCAL, lifetime: process. The window's lobby on its way: on the first pane's copy how long another pane's player has asked for it, on
+// that player's whether it still asks.
+struct LobbyAsk {
+    int  frames = 0;
+    bool mine = false;
+};
+LobbyAsk      g_ask;
+constexpr int kAskFrames = 150; // CONST. The first pane's player is where no menu opens (an event, another page): asked for no longer
+
 bool RowOpens() {
     const lobby::RoomNow &now = RoomOf();
     return now.role != lobby::RoomRole::kNone && now.begun;
@@ -881,6 +919,11 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
         g_row.on = g_row.on && inter->step == MENU_INTER_STEP_MESSAGE;
         return;
     }
+    if (g_ask.frames > 0 && RowOpens()) { // (another pane's player asked: DC1 PlayingFrame)
+        *select_key = *push = 0;
+        OpenLobbyPage(*inter, *page_stack);
+        return;
+    }
     const int  last = inter->select_num - 1;
     const bool up = (*select_key & MENU_SELECT_KEY_UP) != 0, down = (*select_key & MENU_SELECT_KEY_DOWN) != 0;
     if (!g_row.on) {
@@ -903,7 +946,10 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
     }
     if (*push & (MENU_PUSH_BUTTON_DECIDE | MENU_PUSH_BUTTON_TRIANGLE | MENU_PUSH_BUTTON_SQUARE)) {
         *push = 0;
-        if (RowOpens()) {
+        if (RowOpens() && !split::LobbyIsHere()) { // (the window's lobby is the first pane's: DC1 PlayingOpen)
+            g_ask.mine = split::AskLobby();
+            ui::Sound(g_ask.mine ? ui::Se::Window : ui::Se::Refused);
+        } else if (RowOpens()) {
             OpenLobbyPage(*inter, *page_stack);
         } else {
             ui::Sound(ui::Se::Cancel); // as the game answers a shut row (CMenuInter::PushOk)
@@ -911,6 +957,27 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
     } else if (*push & MENU_PUSH_BUTTON_CANCEL) {
         g_row.on = false; // the game's own close
     }
+}
+
+void WindowLobbyFrame() {
+    const bool open = MultiplayerPageOpen(), held = split::HeldByLobby();
+    lobby::LocalSeatsPage(open);
+    split::ForwardToLobby(static_cast<std::uint32_t>(PadsAreAway(held)));
+    if (g_ask.mine && !held) { // (the first pane's player cannot open it now)
+        ui::Sound(ui::Se::Refused);
+    }
+    g_ask.mine = g_ask.mine && held && split::WindowLobby() < 0;
+    const int asks = open ? -1 : split::LobbyAsked();
+    g_ask.frames = asks < 0 ? 0 : g_ask.frames + 1;
+    if (g_ask.frames > kAskFrames) {
+        lobby::SessionLine("the window's lobby cannot open now: view " + std::to_string(asks) + "'s ask is dropped");
+        split::LobbyAnswered();
+        g_ask.frames = 0;
+    }
+    // (its menu opens by the menu's own button, as its player opens it, so every rule of the game on when it may holds)
+    const std::optional<PlayerNo> view = ViewPlayer();
+    const bool                    menu = view && OwnRow(*view).menu.open;
+    PutPress(g_ask.frames > 0 && !menu && g_ask.frames % 16 < 4 ? kInputTriangle : 0);
 }
 
 void MenuRowPlace(CMenuInter *inter) {

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <utility>
 
 #include "coop/core/stands.hpp"
 #include "coop/players/bodies.hpp"
@@ -123,6 +124,15 @@ struct PadsSaid {
 };
 PadsSaid g_pads_said;
 
+// LOCAL, lifetime: process. This copy's player is under the lobby of another pane (PadsAreAway): its pad's new presses are that lobby's, and a key
+// still down as it ends is the game's once let go.
+struct PadsAway {
+    bool on = false;
+    int  before = 0, presses = 0, until_up = 0;
+    int  put = 0; // a press put in for the player (PutPress)
+};
+PadsAway g_pads_away;
+
 // SHARED, lifetime: session (from link's first frame taken to its close). Who is in this copy's group, as the member table has it at the
 // frame taken last, the same on every copy of that group; nothing unlinked.
 struct LinkGroup {
@@ -152,7 +162,22 @@ bool BoxUp(PlayerNo player, const PlayerOwnRow &own) {
 } // namespace
 
 bool OwnWindowUp(PlayerNo player, const PlayerOwnRow &own) {
-    return own.menu.open || own.menu.paused || BoxUp(player, own);
+    return own.menu.open || own.menu.paused || BoxUp(player, own) || own.under_lobby;
+}
+
+int PadsAreAway(bool away) {
+    if (away != g_pads_away.on) {
+        g_pads_away.on = away;
+        coop::LogLine(away ? "pads: this copy's player is under the window's lobby\n" : "pads: this copy's player has its pad again\n");
+    }
+    for (PlayerNo player : AllPlayers()) {
+        OwnRow(player).under_lobby = away && OwnRow(player).PlaysNow();
+    }
+    return std::exchange(g_pads_away.presses, 0);
+}
+
+void PutPress(int buttons) {
+    g_pads_away.put = buttons;
 }
 
 bool InLinkGroup(PlayerNo player) {
@@ -242,10 +267,7 @@ void CoopSeamPadView(int pad, InputPadState *view) {
         coop::LogLine(merged ? "pads: every controller plays this copy's player (no pad handed to a player past the first)\n"
                              : "pads: one controller a player (a pad past the first is a player's)\n");
     }
-    if (!merged) {
-        return;
-    }
-    for (int more = g_second_port_kept ? 2 : 1; more < kInputPadCount; ++more) {
+    for (int more = !merged ? kInputPadCount : g_second_port_kept ? 2 : 1; more < kInputPadCount; ++more) {
         const InputPadState &held = InputGetPad(more);
         view->buttons |= held.buttons;
         if (Push(held.left_x, held.left_y) > Push(view->left_x, view->left_y)) {
@@ -258,6 +280,16 @@ void CoopSeamPadView(int pad, InputPadState *view) {
             view->right_y = held.right_y;
         }
     }
+    PadsAway &away = g_pads_away;
+    const int now = view->buttons;
+    if (away.on) {
+        away.presses |= now & ~away.before;
+        away.until_up = now;
+        view->left_x = view->look_left_x = view->left_y = view->look_left_y = view->right_x = view->right_y = kInputAxisCentre;
+    }
+    away.before = now;
+    away.until_up &= now;
+    view->buttons = (now & ~away.until_up) | away.put;
 }
 
 namespace coop {

@@ -34,29 +34,38 @@ Moment MomentOf(std::uint32_t word) {
 
 int AcrossPane(const std::vector<MomentPane> &panes, int across, std::int64_t now) {
     const int count = static_cast<int>(panes.size());
-    int       here = 0, lead = -1;
+    int       here = 0, lead = -1, lobby = -1;
+    bool      asks = false;
+    const auto goes_on = [&](int v) {
+        const MomentPane &pane = panes[static_cast<std::size_t>(v)];
+        return pane.there && !pane.still && WordHolds(panes, pane, now);
+    };
     for (int v = 0; v < count; v++) {
         const MomentPane &pane = panes[static_cast<std::size_t>(v)];
         if (!pane.there) {
             continue;
         }
-        if (pane.player <= 0 || pane.said.asks) {
+        if (pane.player <= 0) {
             return -1;
         }
         here++;
+        asks = asks || pane.said.asks;
+        lobby = lobby < 0 && pane.said.kind == MomentKind::kLobby && goes_on(v) ? v : lobby;
         lead = lead < 0 || pane.player < panes[static_cast<std::size_t>(lead)].player ? v : lead;
     }
     if (here < 2) {
         return -1;
     }
-    const MomentPane &leads = panes[static_cast<std::size_t>(lead)];
-    if (leads.said.kind == MomentKind::kNone || !WordHolds(panes, leads, now)) {
+    if (lobby >= 0) {
+        return lobby;
+    }
+    if (asks) {
         return -1;
     }
-    const auto goes_on = [&](int v) {
-        const MomentPane &pane = panes[static_cast<std::size_t>(v)];
-        return pane.there && !pane.still && WordHolds(panes, pane, now);
-    };
+    const MomentPane &leads = panes[static_cast<std::size_t>(lead)];
+    if (leads.said.kind == MomentKind::kNone || leads.said.kind == MomentKind::kLobby || !WordHolds(panes, leads, now)) {
+        return -1;
+    }
     int reader = lead;
     for (int v = 0; v < count; v++) {
         const MomentPane &pane = panes[static_cast<std::size_t>(v)];

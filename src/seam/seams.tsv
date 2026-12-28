@@ -13,6 +13,7 @@ CoopSeamScripts	BuildIndex (luau_runtime.cpp)	told	lobby	test_hello_refused_scri
 CoopSeamArchiveOpened	ArchiveMount (archive_mount.cpp)	told	lobby	test_boot_opens_by_the_directory
 CoopSeamArchiveFailed	ArchiveMount's reads (archive_mount.cpp)	told	lobby	test_boot_opens_by_the_directory
 CoopSeamStart	MainLoop	first	testhooks	saved_moment_v2
+CoopSeamMainMemory	MainLoop, around the title's setting of the main memory	first	state	test_local_player_joins_in_play
 CoopSeamAreaStart	MainLoop	told	testhooks	saved_moment_v2
 CoopSeamFrameEnd	mgEndFrame	told	testhooks	saved_moment_v2
 CoopSeamFrameList	mgEndFrame	first	view	test_link_hold_slow_catchup_floor
