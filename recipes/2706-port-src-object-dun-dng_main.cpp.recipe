@@ -1,0 +1,53 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from fb5f620fe5b30e19ab60e782ca753f27816838a5
+to 384e723e4edf84320aaca4e00b1f96972a020de8
+@@ -3489,0 +3490,27
++static int DngSubGame() {
+=3439 b6ed1b1930fba76b
+=3440 7174aff4774a2ebd
+=3441 b661351163939f67
+=3442 5dedda614f99c240
+=3558 4fe04e85835416d4
+=3559 6f96e447857034a8
++
+=3561 e92203bb6de152cc
+=3562 07aa8273b5594e3f
+=3473 6e9dc80c5ec8a005
+=1240 a6f900ab6ba019a6
+=1241 4d5adcaae943fbe8
+=1242 34c338a5c754b99e
+=1244 a9dd2e61f1eb14a1
+=1245 70ae84429e15a21a
+=1246 b8e3b8669a39e3e2
+=1247 c364e555bbcc893f
++            return 0;
++        }
++
++        return 0;
++    }
++
++    return 1;
++}
++
+@@ -3558,18 +3585,1
+- 4fe04e85835416d4
+- 6f96e447857034a8
+- e3b0c44298fc1c14
+- e92203bb6de152cc
+- 07aa8273b5594e3f
+- 6e9dc80c5ec8a005
+- a6f900ab6ba019a6
+- 4d5adcaae943fbe8
+- 34c338a5c754b99e
+- a9dd2e61f1eb14a1
+- 70ae84429e15a21a
+- b8e3b8669a39e3e2
+- c364e555bbcc893f
+- c061d14b79ed3708
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- db2e875652d12519
+- 28d86778615f6af4
++    if (!CoopSeamFloorSubGame(DngSubGame)) return 0;

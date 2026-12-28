@@ -218,6 +218,8 @@ bool OwnCameraOn() {
     return LockstepInputsOn();
 }
 
+} // namespace
+
 // The camera's own angle back in the object after a pass that put the player's PlayerInput.yaw there for the step (the key
 // pass, the town's control pass): the image a seated player's pass leaves is the camera's, never the step's (OwnCamera keeps
 // it current). A player seated elsewhere: its record here is drawn by nobody, and its next pass puts its yaw in first.
@@ -226,6 +228,8 @@ void OwnAngleBack(std::optional<PlayerNo> player, CCameraControl *camera) {
         camera->angle = OwnFloorRow(*player).camera.yaw;
     }
 }
+
+namespace {
 
 // The own-write guard over a seated player's camera block (DC2_OWN_GUARD, own_part.cpp OwnGuardBegin; design-principles E4):
 // the block runs on the copies that seat the player alone, so it may change nothing the step sums. ViewWrites compares the
@@ -471,7 +475,7 @@ int CoopSeamPlayerKeyPass(int (*pass)(CBattleCharaInfo *, CCameraControl *), CCa
             }
         },
         [](PlayerNo player) { // (a player whose pad asked for a menu this tick: the game's block left before it)
-            return !TickRow(player).asked_menu && !HasEvent(player);
+            return !TickRow(player).asked_menu && !HasEvent(player) && !Fishes(player);
         });
     CameraOfView(camera);
     return answer;
@@ -578,7 +582,7 @@ void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &
 // stood everyone. Here the tick (the game's line, moved unchanged into a function) runs in its taker's pass with that player's
 // own camera in, as the control pass runs a walk (the fishing turns and walks by it); then the town's branch (the game's block,
 // moved unchanged into a function) runs as with nobody fishing, for everyone else: its passes leave the fisher out (Fishes),
-// and in theirs no sub game runs (players taker.cpp CoopSeamSubGameAside). A door that takes the town elsewhere ends the
+// and in theirs no sub game runs (players taker.cpp CoopSeamSubGameOf). A door that takes the town elsewhere ends the
 // fishing by the game's own exit, in the fisher's pass (its rod and float stood in a town no longer drawn). The plain game or no
 // taker: the tick alone.
 void CoopSeamTownSubGame(void (*sub)(), void (*town)(int &, int &, int &, int &, CCharacter2 *&), int &event_result, int &reset_event, int &open_menu,

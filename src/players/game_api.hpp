@@ -236,3 +236,12 @@ void CoopGameShopBuy(CShop *shop, CUserDataManager *user, int item_no, int num, 
 void CoopGameShopSell(CShop *shop, CGameDataUsed *item, int num, int total);
 // menusys.cpp: a second weapon of the rod's holder in the bag, no header declares it (rod.cpp).
 CGameDataUsed *CheckTrushWeapon(CGameDataUsed *item);
+// A fishing's words and arenas (fisher_slot.cpp; s10-fishers-own), which the last lines of fishing.cpp, fishingobj.cpp and subgame.cpp name (recipes 2701 to 2703).
+#include "coop/players/fishing_word_list.hpp"
+namespace coop::words {
+void          AddFishingWords(const WordSink &fields);
+void          AddFishingLineWords(const WordSink &fields);
+void          AddSubGameWords(const WordSink &fields);
+int           SubGameWord();
+FishingArenas FishingArenasOfGame();
+} // namespace coop::words

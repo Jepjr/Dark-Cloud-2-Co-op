@@ -1,5 +1,6 @@
 // fish_body.cpp: see fish_body.hpp. The sums are debug\notes\mockups\make\fishrig.py's, as the design measured them. Jep, 2026-12-19.
 #include "coop/players/fish_body.hpp"
+#include "coop/players/fisher_slot.hpp"
 
 #include <algorithm>
 #include <array>
@@ -670,7 +671,7 @@ std::optional<FishBodySays> FishBodyNow() {
     says.fingers = Length(end - Tips(to, world));
     says.lead = fish.lead_fingers;
     float hook[4]{}, before[4]{};
-    GetHariPos(hook, before);
+    fisher::With(*fish.player, [&] { GetHariPos(hook, before); });
     says.fish = Length(V3{hook[0], hook[1], hook[2]} - end);
     says.ankles = std::max(Length(placed(fish.ankle[0]) - At(to, world, kLFoot)), Length(placed(fish.ankle[1]) - At(to, world, kRFoot)));
     for (int side = 0; side < 2; ++side) {
@@ -718,7 +719,7 @@ void CoopSeamCharaPosed(CCharacter2 *character) {
 // type: the sub game as one starts, -1 for the loop's second half, 0 for the rest.
 int CoopSeamSubGameBody(int (*once)(int, SubGameInfo *), int type, SubGameInfo *info, int *answer) {
     const bool starts = type == SUBGAME_FISHING, second = type < 0;
-    if (g_fish_body.routing || !(starts || (second && SubGameRunning() != 0) || g_fish_body.player)) {
+    if (g_fish_body.routing || !(starts || (second && SubGameRunning() != 0) || g_fish_body.player || (!InPass() && fisher::AnyFishes()))) {
         return 0;
     }
     const std::optional<PlayerNo> fisher = InPass() ? PassingPlayer() : SubGameTakerNow();
@@ -728,6 +729,7 @@ int CoopSeamSubGameBody(int (*once)(int, SubGameInfo *), int type, SubGameInfo *
     }
     g_fish_body.routing = true;
     if (starts) {
+        fisher::Begins();
         Begin(*fisher);
     } else if (g_fish_body.player == fisher && !Stands() && !Bind(*fisher)) {
         End();

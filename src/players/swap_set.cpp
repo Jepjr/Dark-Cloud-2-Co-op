@@ -231,6 +231,16 @@ constexpr Line kTable[] = {
     {"eDirCurRot", kTown, kV, kAsFirst, false, false, false, kFirst},
     {"WallPutPos", kTown, kV, kAsFirst, false, false, false, kFirst},
     {"WallInfo", kTown, kV, kAsFirst, false, false, false, kFirst},
+    // a fishing (fishing.cpp): what its routines count in statics of their own; the file's are each fisher's by its slot (fishing_words.ipp)
+    {"fishing hamon_count", kSession, kV, kZero, false, false, kFresh},
+    {"fishing boze_cnt", kSession, kV, kZero, false, false, kFresh},
+    {"fishing pull_uki_cnt", kSession, kV, kZero, false, false, kFresh},
+    {"fishing act_count", kSession, kV, kZero, false, false, kFresh},
+    {"fishing charge_point", kSession, kV, kZero, false, false, kFresh},
+    {"fishing act_interval", kSession, kV, kZero, false, false, kFresh},
+    {"fishing snd_cnt battle", kSession, kV, kZero, false, false, kFresh},
+    {"fishing font_h", kSession, kV, kZero, false, false, kFresh},
+    {"fishing snd_cnt tension", kSession, kV, kZero, false, false, kFresh},
     {"GeoramaMouseCamera consumed_read", kTown, kV, kZero, false, false, kFresh},
     {"CharaStatus", kTown, kV, kZero, false, false, kFresh}, // (the buggy chase: what the player does with the bomb, pbuggy.cpp)
     {"PreMenuCount", kTown, kW, kZero},

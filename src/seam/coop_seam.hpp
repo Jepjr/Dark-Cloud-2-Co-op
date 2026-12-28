@@ -1081,9 +1081,17 @@ void CoopSeamCharaPosed(CCharacter2 *character);
 // game's block, moved unchanged into a function) for everyone else.
 class CCharacter2;
 int  CoopSeamSubGameAside();
+// The next: non-zero when co-op asked it of a fisher outside whose pass the game asks; the answer is then CoopSeamSubGameSays.
+int  CoopSeamSubGameOf(int (*once)());
+int  CoopSeamSubGameSays();
+// sgDrawSubGameChara and sgDrawSubGameSystem, first: non-zero when co-op drew them, once for each fisher with its words in.
+int  CoopSeamSubGameDraw(int (*draw)());
 int  CoopSeamSubGameSystemApart();
 void CoopSeamTownSubGame(void (*sub)(), void (*town)(int &, int &, int &, int &, CCharacter2 *&), int &event_result, int &reset_event, int &open_menu,
                          int &menu_mode, CCharacter2 *&chara);
+// MainKeyCore's sub game (its loop and its menu's triangle, moved unchanged into a function: 0 where the block left MainKeyCore, 1 where none runs):
+// once, in its taker's pass, and the floor's step goes on for the others (view\menu.cpp).
+int CoopSeamFloorSubGame(int (*sub)());
 // EditLoop's walk, before it asks whether a sub game runs: the world's step begins, its asks run (players passes.cpp).
 void CoopSeamTownStep();
 // The fishing's three sound banks, read ahead on a thread (players bank_files.cpp). sgInitFishing: the fishing starts in this scene.
@@ -1550,6 +1558,14 @@ void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &so
 // gave away: it goes on in the fishing's own step alone, where the scene's player is the one who fishes (players taker.cpp).
 void CoopSeamFishingLoads(int own_step);
 void CoopSeamFishingLoader(int (*turn)());
+// The heads of sgInitFishing, sgRestartFishing, StepDataLoading, sgLoopFishing, InitCasting and InitSuccess (fishing.cpp): the arenas of the fishing
+// of the player whose pass runs, in place of the file's own of that name (EsaStack, SndStack, MotionBuff, ReadStack, FishStack). The port knows an
+// arena by its address, so each player has its own objects; the plain game, and the first row, the file's (players fisher_slot.cpp).
+mgCMemory &CoopSeamFishingBaitArena();
+mgCMemory &CoopSeamFishingSoundsArena();
+mgCMemory &CoopSeamFishingMovesArena();
+mgCMemory &CoopSeamFishingReadArena();
+mgCMemory &CoopSeamFishingFishArena();
 struct Mot_List;
 // RegisterActions (model_assets.cpp), after character_motion::Register: co-op is told a motion set's anchor, whose registration
 // stamp (Mot_List::unk_1C, character_motion.cpp Register) is a number of this copy's process, checked by every pose (state\own_words.hpp).

@@ -36,6 +36,7 @@
 #include "coop/players/chest_event.hpp"
 #include "coop/players/ridepod_voice.hpp"
 #include "coop/players/fish_body.hpp"
+#include "coop/players/fisher_slot.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/story_call.hpp"
@@ -322,6 +323,9 @@ std::optional<TakerNo> TakerOf(Taken what) {
     }
     std::optional<PlayerNo> &taker = Slot(what);
     if (taker && !InPlace(*taker)) { // its taker left the place: nobody's (the holder's values run it)
+        if (what == Taken::kSubGame) {
+            fisher::Reset(*taker); // (its own fishing is nobody else's)
+        }
         taker.reset();
         g_event_takers.let_go = g_event_takers.let_go && what == Taken::kSubGame;
         g_event_takers.left = g_event_takers.left || what == Taken::kEvent;
@@ -550,7 +554,7 @@ int SphidaStepBeside(CSphida *sphida) {
         return 0;
     }
     int started = 0;
-    const std::function<bool(PlayerNo)> only = [&](PlayerNo player) { return started == 0 && !swap::Holds(player); };
+    const std::function<bool(PlayerNo)> only = [&](PlayerNo player) { return started == 0 && !swap::Holds(player) && !Fishes(player); };
     EachMemberPass([&](std::optional<PlayerNo>) { started = sphida->Step(); }, only);
     return started;
 }
@@ -580,11 +584,24 @@ void DropSubGameOver() {
 }
 
 bool OwnFishing() {
-    return !Plain() && CurrentPlace() == Place::kTown;
+    return !Plain() && (CurrentPlace() == Place::kTown || CurrentPlace() == Place::kDungeon);
 }
 
 bool Fishes(PlayerNo player) {
     return OwnFishing() && SubGameTakerNow() == player;
+}
+
+// A rod, a line and a fish stand in the world, whoever this copy draws: once for each fisher, its words in. False: nobody fishes.
+bool ForEachFisher(const std::function<void()> &block) {
+    if (FishingHeld() || !fisher::AnyFishes()) {
+        return false;
+    }
+    for (const PlayerNo player : AllPlayers()) {
+        if (fisher::Fishes(player)) {
+            fisher::With(player, block);
+        }
+    }
+    return true;
 }
 
 int AsSubGameTaker(const std::function<int()> &block) {
@@ -712,7 +729,7 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
     for (PlayerNo player : AllPlayers()) {
         quiet[player.row()] = TakeEventEnded(player) || HasEvent(player);
     }
-    const std::function<bool(PlayerNo)> only = [&quiet](PlayerNo player) { return !AskedNow().event && !quiet[player.row()]; };
+    const std::function<bool(PlayerNo)> only = [&quiet](PlayerNo player) { return !AskedNow().event && !quiet[player.row()] && !Fishes(player); };
     // (Not who shoots at Spheda: a course's floor is cleared already, and a scene of everyone's would call the shot off.)
     const std::function<bool(PlayerNo)> last = [&quiet](PlayerNo player) { return !AskedNow().event && !Shoots(player) && (quiet[player.row()] || HasEvent(player)); };
     EachMemberPass(
@@ -925,21 +942,38 @@ void CoopSeamFishingLoader(int (*turn)()) {
     }
 }
 
-// SubGameRunning, GetSubGameNo, sgGetItemOver (subgame.cpp), first: the one sub game is its taker's alone (s9-fishing-own; DC1
-// DCO-02, each player fishes for itself). Where the globals hold another player's values (its step pass, or the view pass of the
-// copy that draws it) none runs: its walk, talk, doors, menu, quick change and town HUD are the game's own as with nobody fishing,
-// and its own menu's close leaves the fishing alone (TownMenuFishingExit read the sub game as its own and ended it). With no
-// taker yet (the asking pass that starts it), or outside every pass: the game's own answer.
+// SubGameRunning, GetSubGameNo, sgGetItemOver (subgame.cpp), first: a fishing loaded for a state that is not put yet is nobody's here. And with
+// nobody fishing (CoopSeamSubGameOf answers for those) a town's sub game, a race or a buggy ride, is its taker's alone: in another player's pass
+// or view none runs, so its walk, menu and quick change go on. No taker yet, or outside every pass: the game's own answer.
 int CoopSeamSubGameAside() {
-    if (FishingHeld()) { // (loaded for a state not put yet: nobody's here)
+    if (FishingHeld()) {
         return 1;
     }
-    if (!OwnFishing()) {
+    if (!OwnFishing() || fisher::First()) {
         return 0;
     }
     const std::optional<PlayerNo> taker = SubGameTakerNow();
     const std::optional<PlayerNo> as = InPass() ? PassingPlayer() : ViewPassPlayer();
     return taker && as && *as != *taker ? 1 : 0;
+}
+
+// SHARED, lifetime: tick. What the seam below was just answered: written and read by the one line that asks, never kept.
+static int g_sub_game_says = 0;
+
+int CoopSeamSubGameSays() {
+    return g_sub_game_says;
+}
+
+// The same three, sgGetItemOverReset and sgMenuOpenEnable, next: whose fishing they ask for (DC1 DCO-02, each
+// player fishes for itself). In a pass or a view of a player the globals hold that one's own, or none: the game's own answer, so its walk, talk,
+// doors, menu, quick change and town HUD are the game's as they stand. Outside them the place asks whether anybody fishes: the lowest fisher's.
+int CoopSeamSubGameOf(int (*once)()) {
+    const std::optional<PlayerNo> in = fisher::In(), fisher = fisher::First();
+    if (!fisher || FishingHeld() || (in && (fisher::Fishes(*in) || OwnFishing()))) {
+        return 0;
+    }
+    fisher::With(*fisher, [&] { g_sub_game_says = once(); });
+    return 1;
 }
 
 // EditLoop's talk check (the game's block, moved unchanged into a function): once for each member in its pass, lowest first;

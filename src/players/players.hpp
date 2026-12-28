@@ -716,6 +716,7 @@ void DropSubGameOver();
 bool OwnFishing();
 bool Fishes(PlayerNo player);
 int  AsSubGameTaker(const std::function<int()> &block);
+bool ForEachFisher(const std::function<void()> &block); // the block with each fisher's fishing in (a draw's); false: nobody fishes
 // The player whose door (chest, book) the town's own event is, from its start until it is over (s9-part-house); nothing with
 // none running, or in the plain game. TownEventIdle: the town says none runs.
 std::optional<PlayerNo> TownEventTakerNow();

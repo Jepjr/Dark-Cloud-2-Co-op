@@ -132,10 +132,24 @@ void CoopSeamViewTownHud(int start) {
 
 // sgDrawSubGameSystem (the fishing's line gauge, its hit and catch banners), first: the sub game's screen is its taker's, drawn
 // on the copies that draw that player (s9-fishing-own); a copy that draws another player draws its own town HUD there (the
-// HUD's view pass reads no sub game for it: players taker.cpp CoopSeamSubGameAside). The plain game:
+// HUD's view pass reads no sub game for it: players taker.cpp CoopSeamSubGameOf). The plain game:
 // on every copy.
 int CoopSeamSubGameSystemApart() {
     const std::optional<PlayerNo> fisher = SubGameTakerNow();
     const std::optional<PlayerNo> view = ViewPlayer();
     return OwnFishing() && fisher && view && *view != *fisher ? 1 : 0;
+}
+
+// LOCAL, lifetime: tick. A fisher's own draw runs: it is not asked for once more.
+static bool g_fisher_draws = false;
+
+// sgDrawSubGameChara, sgDrawSubGameSystem (subgame.cpp), first: once for each fisher, its fishing in (players fisher_slot.cpp).
+int CoopSeamSubGameDraw(int (*draw)()) {
+    if (g_fisher_draws) {
+        return 0;
+    }
+    g_fisher_draws = true;
+    const bool drawn = ForEachFisher([&] { draw(); });
+    g_fisher_draws = false;
+    return drawn ? 1 : 0;
 }

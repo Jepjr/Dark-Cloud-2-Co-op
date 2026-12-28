@@ -19,6 +19,7 @@
 #include "coop/players/body_files.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
+#include "coop/players/fisher_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/hero_effects.hpp"
 #include "coop/players/key_items.hpp"
@@ -121,6 +122,7 @@ template <class Fn> void Run(Fn &&block, std::optional<PlayerNo> player, bool dr
     g_passing = Passing{true, player};
     if (player && !draw) {
         EventPassIn(*player); // (its own event's: event_slot.hpp)
+        fisher::PassIn(*player);
         NearEnter(*player);   // (how near each monster is to it: monster_near.hpp)
         EffectsEnter(*player); // (whose the effects it makes are: hero_effects.hpp)
     }
@@ -128,6 +130,7 @@ template <class Fn> void Run(Fn &&block, std::optional<PlayerNo> player, bool dr
     if (player && !draw) {
         EffectsLeave(*player);
         NearLeave();
+        fisher::PassOut(*player);
         EventPassOut(*player);
     }
     g_passing = Passing{};
@@ -313,6 +316,7 @@ bool BeginOwnPass(PlayerNo player) {
     }
     g_passing = Passing{true, player, AskedNow()};
     EventPassIn(player);
+    fisher::PassIn(player);
     NearEnter(player);
     EffectsEnter(player);
     return true;
@@ -326,6 +330,7 @@ void EndOwnPass() {
     const Asked    asked = g_passing.asked;
     EffectsLeave(player);
     NearLeave();
+    fisher::PassOut(player);
     EventPassOut(player);
     if (g_pass_statics.out != nullptr) {
         g_pass_statics.out(player);
@@ -384,12 +389,14 @@ bool MemberViewEnter(PlayerNo player) {
     }
     g_view_pass.player = player;
     g_view_pass.guard.emplace();
+    fisher::ViewIn(player);
     NearEnter(player); // (the lock-on's mark, the life gauges, the map's monsters: by how near they are to it)
     return true;
 }
 
 void MemberViewLeave(PlayerNo player) {
     NearLeave();
+    fisher::ViewOut();
     g_view_pass.guard.reset(); // the values back as the pass found them, before they go to the player's copy
     if (g_view_pass.exchanged) {
         swap::Leave(player, false);
@@ -417,7 +424,7 @@ bool BesideViewPass(PlayerNo player, void (*block)(PlayerNo)) {
     }
     {
         const ViewWrites guard;
-        block(player);
+        fisher::With(player, [&] { block(player); });
     }
     if (exchanged) {
         swap::Leave(player, false);

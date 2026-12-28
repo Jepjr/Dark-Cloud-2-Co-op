@@ -1,7 +1,6 @@
 // event_slot.cpp: a player's own event (event_slot.hpp). Jep, 2026-12-23.
-// The exchange is of bytes, at one address: what is in a slot is never used there, so a pointer into itself or from one of its values to
-// another (a sequence into its table, a handle to a character's place in the scene) is right again whenever the slot is in, as a body's
-// scene entries are (bodies.cpp SwapHolds).
+// The exchange is of bytes, at one address (word_slots.hpp), as a body's scene entries are (bodies.cpp SwapHolds): a sequence into its table, a
+// handle to a character's place in the scene.
 #include "coop/players/event_slot.hpp"
 
 #include <algorithm>
@@ -31,11 +30,14 @@
 #include "coop/players/shot.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/players/word_slots.hpp"
 #include "coop/state/arrival_document.hpp"
 #include "coop/state/checksum.hpp"
 
 namespace coop {
 namespace {
+
+using words::Add, words::AddBytes, words::AddEmpty, words::Bytes, words::Field, words::Fields, words::OffsetOf;
 
 // CONST. The floor's own events (dng_main.hpp DNG_EVENT_*), the guides, and a floor's doors, asked by a point of the map (no DNG_EVENT_* names them): a star
 // key's, and the locked room's.
@@ -78,7 +80,6 @@ constexpr std::string_view kSaveMaps[] = {"d01e01", "d04b01", "d05b01", "d06e01"
 constexpr int         kSpotCounter = 4; // the counter that says where a save of Heim Rada's map stands its players again (m01.luau open_menu_at_exit)
 constexpr int         kTownWindows = 4; // the scene's windows in a town (EditInit): an event's own, and the three of the system it borrows
 constexpr std::size_t kWholeBytes = 320 * 1024;
-constexpr int         kMostFields = 64;
 
 // What the floor's loop and a player's own step read of an event.
 struct LoopValues {
@@ -187,46 +188,6 @@ int EventMode() {
     return OnFloor() ? static_cast<int>(DNG_STATUS_EVENT) : static_cast<int>(EDIT_CONTROL_EVENT);
 }
 
-struct Field {
-    unsigned char *at = nullptr;
-    std::size_t    bytes = 0;
-    void (*make)(unsigned char *at, std::size_t bytes) = nullptr; // a new one where the place's was (nullptr: it starts as the place's)
-    void (*drop)(unsigned char *at, std::size_t bytes) = nullptr;
-};
-struct Fields {
-    std::array<Field, kMostFields> list{};
-    int                            count = 0;
-};
-
-void AddBytes(Fields &fields, void *at, std::size_t bytes) {
-    fields.list[static_cast<std::size_t>(fields.count++)] = Field{static_cast<unsigned char *>(at), bytes};
-}
-
-// A value of plain bytes starts as the place's, which no event uses now; one that owns something starts new, so nothing is owned twice.
-template <class T> void Add(Fields &fields, T &value) {
-    using One = std::remove_all_extents_t<T>;
-    Field field{reinterpret_cast<unsigned char *>(&value), sizeof(T)};
-    if constexpr (!std::is_trivially_copyable_v<One>) {
-        field.make = [](unsigned char *at, std::size_t bytes) {
-            for (std::size_t i = 0; i < bytes; i += sizeof(One)) {
-                ::new (static_cast<void *>(at + i)) One();
-            }
-        };
-        field.drop = [](unsigned char *at, std::size_t bytes) {
-            for (std::size_t i = 0; i < bytes; i += sizeof(One)) {
-                std::launder(reinterpret_cast<One *>(at + i))->~One();
-            }
-        };
-    }
-    fields.list[static_cast<std::size_t>(fields.count++)] = field;
-}
-
-// A plain value whose place's one is each copy's own (its menus' last words): it starts empty, the same on every copy.
-template <class T> void AddEmpty(Fields &fields, T &value) {
-    Add(fields, value);
-    fields.list[static_cast<std::size_t>(fields.count - 1)].make = [](unsigned char *at, std::size_t bytes) { std::memset(at, 0, bytes); };
-}
-
 // A window but for its two message tables (buff, buff_system), which stay the place's: each is an address of this process's heap, and a state mends
 // those at the windows alone (state own_words.cpp), so one who came in the middle of an event read the giver's at that event's next message.
 // No own event of a floor binds a table: the floor's load does, on every copy for itself.
@@ -307,23 +268,6 @@ Fields Whole() {
     return fields;
 }
 
-std::size_t Bytes(const Fields &fields) {
-    std::size_t bytes = 0;
-    for (int i = 0; i < fields.count; ++i) {
-        bytes += (fields.list[static_cast<std::size_t>(i)].bytes + 15) & ~std::size_t{15};
-    }
-    return bytes;
-}
-
-// Where in a slot's bytes that field lies.
-std::size_t OffsetOf(const Fields &fields, const void *value) {
-    std::size_t at = 0;
-    for (int i = 0; i < fields.count && fields.list[static_cast<std::size_t>(i)].at != value; ++i) {
-        at += (fields.list[static_cast<std::size_t>(i)].bytes + 15) & ~std::size_t{15};
-    }
-    return at;
-}
-
 EventSlot &SlotOf(PlayerNo player) {
     return g_event_slots[player.row()];
 }
@@ -362,12 +306,7 @@ void Put(const LoopValues &values) {
 
 // The game's globals and the slot's bytes change places.
 void Exchange(PlayerNo player, const Fields &fields) {
-    unsigned char *aside = SlotOf(player).whole;
-    for (int i = 0; i < fields.count; ++i) {
-        const Field &field = fields.list[static_cast<std::size_t>(i)];
-        std::swap_ranges(field.at, field.at + field.bytes, aside);
-        aside += (field.bytes + 15) & ~std::size_t{15};
-    }
+    words::Exchange(fields, SlotOf(player).whole);
 }
 
 // The game's current directory changes places with the slot's: a circle's script sets one, and waits some ticks before it reads there.
@@ -475,16 +414,8 @@ void PutRoom(PlayerNo player) {
 
 // A new slot in the globals, the place's values aside in it.
 void MakeWhole(PlayerNo player) {
-    const Fields   fields = Whole();
-    unsigned char *aside = SlotOf(player).whole;
-    for (int i = 0; i < fields.count; ++i) {
-        const Field &field = fields.list[static_cast<std::size_t>(i)];
-        std::memcpy(aside, field.at, field.bytes);
-        if (field.make != nullptr) {
-            field.make(field.at, field.bytes);
-        }
-        aside += (field.bytes + 15) & ~std::size_t{15};
-    }
+    const Fields fields = Whole();
+    words::Make(fields, SlotOf(player).whole);
     if (OnFloor()) {
         PutRoom(player);
     }
@@ -505,19 +436,11 @@ void DropWhole(PlayerNo player) {
         return;
     }
     BallOut();
-    const Fields         fields = Whole();
-    const unsigned char *aside = SlotOf(player).whole;
+    const Fields fields = Whole();
     ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
     DropEventProgram(g_aside_programs[player.row()]);
     KeepPlaces(player, fields);
-    for (int i = 0; i < fields.count; ++i) {
-        const Field &field = fields.list[static_cast<std::size_t>(i)];
-        if (field.drop != nullptr) {
-            field.drop(field.at, field.bytes);
-        }
-        std::memcpy(field.at, aside, field.bytes);
-        aside += (field.bytes + 15) & ~std::size_t{15};
-    }
+    words::Drop(fields, SlotOf(player).whole);
     std::memset(SlotOf(player).whole, 0, kWholeBytes); // (an old name of a loaded thing in it would count as in use for one who comes: reached.hpp)
     SetCurrentDir(SlotOf(player).directory);
     std::ranges::fill(SlotOf(player).directory, 0);

@@ -39,6 +39,7 @@
 #include "coop/players/downs.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/fish_body.hpp"
+#include "coop/players/fisher_slot.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/item_rule.hpp"

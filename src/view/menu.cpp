@@ -684,8 +684,51 @@ void CoopSeamPlayerOwnPass(void (*pass)()) {
             }
             CameraOut(player, camera);
         },
-        [](PlayerNo player) { return !HasEvent(player); });
+        [](PlayerNo player) { return !HasEvent(player) && !Fishes(player); });
     CameraOfView(camera);
+}
+
+namespace {
+// The menu a player's pass asked for: its own, on the copy that shows it.
+void OpenAsked(PlayerNo player) {
+    if (IsView(player) && OwnRow(player).PlaysNow() && !g_menu.owner) {
+        g_menu.owner = player;
+        g_menu.opening = true;
+        OwnRow(player).menu.open = true;
+        coop::LogLine("players: own menu: player %d's opens\n", player.number());
+    }
+}
+} // namespace
+
+// The game's key step ended at the sub game, so one player's fishing on a floor stood everyone. Here it runs in its taker's pass, that player's own
+// camera in, as a town's (camera.cpp CoopSeamTownSubGame), and the menu it asks for is that player's own; then the step goes on for the others: its
+// passes leave the fisher out, and in theirs no sub game runs.
+int CoopSeamFloorSubGame(int (*sub)()) {
+    const std::optional<PlayerNo> fisher = SubGameTakerNow();
+    if (!Resident() || !fisher || !OwnFishing() || !InPlace(*fisher)) {
+        return sub();
+    }
+    CCameraControl *camera = DungeonCamera();
+    AsSubGameTaker([&] {
+        CameraIn(fisher, camera);
+        if (camera != nullptr && TickRow(*fisher).pad.read) { // (the step's angle is the player's, never the image's)
+            camera->angle = TickRow(*fisher).pad.yaw;
+        }
+        g_held.clear();
+        HoldScreenOfWorld();
+        const auto world = DngStatus.mode;
+        sub();
+        if (DngStatus.mode != world) { // (its triangle: the menu is its player's, the mode stays the world's)
+            PutHeldBack();
+            OpenAsked(*fisher);
+        }
+        g_held.clear(); // (else what it wrote is the fishing's own, its first cross-fade, and stands)
+        OwnAngleBack(fisher, camera);
+        CameraOut(fisher, camera);
+        return 0;
+    });
+    CameraOfView(camera);
+    return 1;
 }
 
 int CoopSeamPlayerMenuRequest(int (*request)()) {
@@ -727,16 +770,13 @@ int CoopSeamPlayerMenuRequest(int (*request)()) {
                 plain = went;
             } else {
                 TickRow(*player).asked_menu = went == 0;
-                if (asked && IsView(*player) && OwnRow(*player).PlaysNow() && !g_menu.owner) {
-                    g_menu.owner = player;
-                    g_menu.opening = true;
-                    OwnRow(*player).menu.open = true;
-                    coop::LogLine("players: own menu: player %d's opens\n", player->number());
+                if (asked) {
+                    OpenAsked(*player);
                 }
             }
             CameraOut(player, camera);
         },
-        [](PlayerNo player) { return !TickRow(player).asked_menu && !HasEvent(player); }); // (a Spheda shot's keys are its script's; a quick-loadout equip asked already this tick)
+        [](PlayerNo player) { return !TickRow(player).asked_menu && !HasEvent(player) && !Fishes(player); }); // (a Spheda shot's keys are its script's; a quick-loadout equip asked already this tick)
     CameraOfView(camera);
     seal::Step(MayChangeHero);  // (a change it makes is the player's own, run with the trade's)
     seal::SwapsAgreed();

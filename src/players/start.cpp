@@ -13,6 +13,7 @@
 #include "coop/players/entrance.hpp"
 #include "coop/players/event_loads.hpp"
 #include "coop/players/event_slot.hpp"
+#include "coop/players/fisher_slot.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/finds.hpp"
 #include "coop/players/chase.hpp"
@@ -59,6 +60,8 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_refused", Lifetime::kSession, shop::ResetRefused},
     {"g_event_slots", Lifetime::kFloor, ResetEventSlot}, // (a leaver's own event is called off with its body: LeaveBody)
     {"g_event_rooms", Lifetime::kFloor, ResetEventRoom},
+    {"g_fisher_slots", Lifetime::kFloor, fisher::Reset}, // (a leaver's fishing ends with its body: rod.cpp Leaves)
+    {"g_fisher_arenas", Lifetime::kFloor, fisher::ResetArenas},
     {"g_own_parts", Lifetime::kFloor, ResetTownPart},
     {"g_event_reads", Lifetime::kFloor, DropEventReads, nullptr, nullptr, nullptr, DropEventReads},
     {"g_event_loads", Lifetime::kFloor, ResetEventLoads},
@@ -124,6 +127,7 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_ball_in", Lifetime::kTick, ResetBallIn},
     {"g_near_held", Lifetime::kTick, ResetNearHeld},
     {"g_event_in", Lifetime::kTick, ResetEventIn},
+    {"g_fisher_in", Lifetime::kTick, fisher::ResetIn},
     {"g_statics", Lifetime::kSession, ResetActorStatics}, // (the live values; each player's are its swap copies, g_swap's)
     {"g_builder", Lifetime::kFloor, ResetBuilder}, // (the live value; each player's is its swap copy, g_swap's)
     {"g_loans", Lifetime::kSession, loan::ResetLoans},
@@ -151,6 +155,7 @@ void PlayersStart() {
     ship_battle::Start();
     ShotStart();
     EventSlotStart();
+    fisher::Start();
     DownsStart();
     FormGuardStart();
     trade::Start();

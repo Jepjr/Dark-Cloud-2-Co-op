@@ -1,0 +1,28 @@
+# port/src/object/subgame/fishing.cpp from Chronicle's port/src/object/subgame/fishing.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/subgame/fishing.cpp
+base port/src/object/subgame/fishing.cpp
+from 3db674f5400e530e88022d9662bfa2e93ec33fbb
+to 863e290735e195847980671306d6bfd4bb89815f
+@@ -1065,0 +1066,2
++    mgCMemory& ReadStack = CoopSeamFishingReadArena();
++    mgCMemory& MotionBuff = CoopSeamFishingMovesArena();
+@@ -1121,0 +1124,3
++    mgCMemory& EsaStack = CoopSeamFishingBaitArena();
++    mgCMemory& MotionBuff = CoopSeamFishingMovesArena();
++    mgCMemory& SndStack = CoopSeamFishingSoundsArena();
+@@ -1376,0 +1382,2
++    mgCMemory& EsaStack = CoopSeamFishingBaitArena();
++    mgCMemory& SndStack = CoopSeamFishingSoundsArena();
+@@ -1618,0 +1626,5
++    mgCMemory& EsaStack = CoopSeamFishingBaitArena();
++    mgCMemory& SndStack = CoopSeamFishingSoundsArena();
++    mgCMemory& MotionBuff = CoopSeamFishingMovesArena();
++    mgCMemory& ReadStack = CoopSeamFishingReadArena();
++    mgCMemory& FishStack = CoopSeamFishingFishArena();
+@@ -1644,0 +1657,1
++    mgCMemory& MotionBuff = CoopSeamFishingMovesArena();
+@@ -2537,0 +2551,1
++    mgCMemory& MotionBuff = CoopSeamFishingMovesArena();
+@@ -3410,0 +3425,2
++    mgCMemory& MotionBuff = CoopSeamFishingMovesArena();
++    mgCMemory& FishStack = CoopSeamFishingFishArena();

@@ -1,0 +1,7 @@
+# port/src/object/subgame/subgame.cpp from Chronicle's port/src/object/subgame/subgame.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/subgame/subgame.cpp
+base port/src/object/subgame/subgame.cpp
+from b1aa2bf39b6e370b447388723b3b421d3083677f
+to cec2aaa8300a8c9399fc74fcd6268e3ddbe79794
+@@ -437,0 +438,1
++#include "coop/players/sub_game_words.ipp"

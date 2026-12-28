@@ -228,7 +228,11 @@ CoopSeamEventLoop	EventLoop (event.cpp)	first	players	test_players_event_taker_f
 CoopSeamSubGameLoop	sgLoopSubGame (subgame.cpp)	first	players	test_players_event_taker_floor
 CoopSeamSubGameBody	sgInitSubGame, sgLoopSubGame2, sgExitSubGame, sgRestartSubGame, sgBreakSubGame (subgame.cpp)	first	players	test_fishing_body
 CoopSeamSubGameAside	SubGameRunning, GetSubGameNo, sgGetItemOver (subgame.cpp)	first	players	test_fishing_own_walks_on
+CoopSeamSubGameOf	SubGameRunning, GetSubGameNo, sgGetItemOver, sgGetItemOverReset, sgMenuOpenEnable (subgame.cpp)	first	players	test_fishing_own_walks_on
+CoopSeamSubGameSays	SubGameRunning, GetSubGameNo, sgGetItemOver, sgMenuOpenEnable (subgame.cpp)	first	players	test_fishing_own_walks_on
+CoopSeamSubGameDraw	sgDrawSubGameChara, sgDrawSubGameSystem (subgame.cpp)	first	view	test_fishing_own_walks_on
 CoopSeamSubGameSystemApart	sgDrawSubGameSystem (subgame.cpp)	first	view	test_fishing_own_walks_on
+CoopSeamFloorSubGame	MainKeyCore (dng_main.cpp)	first	view	test_link_return_after_fishing_floor
 CoopSeamTownSubGame	EditLoop	first	view	test_fishing_own_walks_on
 CoopSeamTownStep	EditLoop	told	players	test_fishing_own_walks_on
 CoopSeamFishingBanks	sgInitFishing (fishing.cpp)	told	players	test_fishing_own_walks_on
@@ -400,6 +404,11 @@ CoopSeamMenuMemoryOver	MenuExitCore (menumain.cpp)	told	state	test_limited_floor
 CoopSeamFishingOver	sgExitFishing (fishing.cpp)	told	state	test_link_return_after_fishing_town
 CoopSeamFishingLoads	StepLoadThread (fishing.cpp)	told	players	test_fishing_floor_friend_page
 CoopSeamFishingLoader	StepDataLoading (fishing.cpp)	first	players	test_fishing_floor_friend_page
+CoopSeamFishingBaitArena	sgExitFishing, sgRestartFishing, StepDataLoading (fishing.cpp), at the head	first	players	test_fishing_own_walks_on
+CoopSeamFishingSoundsArena	sgExitFishing, sgRestartFishing, StepDataLoading (fishing.cpp), at the head	first	players	test_fishing_own_walks_on
+CoopSeamFishingMovesArena	sgInitFishing, sgExitFishing, sgRestartFishing, sgLoopFishing, InitCasting, InitSuccess (fishing.cpp), at the head	first	players	test_fishing_own_walks_on
+CoopSeamFishingReadArena	sgInitFishing, sgExitFishing (fishing.cpp), at the head	first	players	test_fishing_own_walks_on
+CoopSeamFishingFishArena	InitSuccess, sgExitFishing (fishing.cpp), at the head	first	players	test_fishing_own_walks_on
 CoopSeamMotionSet	RegisterActions (model_assets.cpp), after character_motion::Register	told	state	test_same_floor_follow
 CoopSeamTownPartsLoaded	EditDataLoad (editloop.cpp), at its end	told	link	test_items_apart_town
 CoopSeamCardDevice	CreateDevice (Kazarov renderer.cpp)	told	lobby	test_card_lost_boot

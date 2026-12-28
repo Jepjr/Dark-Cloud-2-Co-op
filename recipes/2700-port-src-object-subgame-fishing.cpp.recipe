@@ -1,0 +1,18 @@
+# port/src/object/subgame/fishing.cpp from Chronicle's port/src/object/subgame/fishing.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/subgame/fishing.cpp
+base port/src/object/subgame/fishing.cpp
+from 3bd647507bdbc9c8d06a63982858a9cc2c0e592e
+to 099a538208073122eba29e76f540bb188eadd14b
+@@ -2774,0 +2775,6
++    CoopSeamActorStatic(&hamon_count, static_cast<int>(sizeof(hamon_count)), "fishing hamon_count");
++    CoopSeamActorStatic(&boze_cnt, static_cast<int>(sizeof(boze_cnt)), "fishing boze_cnt");
++    CoopSeamActorStatic(&pull_uki_cnt, static_cast<int>(sizeof(pull_uki_cnt)), "fishing pull_uki_cnt");
++    CoopSeamActorStatic(&act_count, static_cast<int>(sizeof(act_count)), "fishing act_count");
++    CoopSeamActorStatic(&charge_point, static_cast<int>(sizeof(charge_point)), "fishing charge_point");
++    CoopSeamActorStatic(&act_interval, static_cast<int>(sizeof(act_interval)), "fishing act_interval");
+@@ -3128,0 +3135,1
++    CoopSeamActorStatic(&snd_cnt, static_cast<int>(sizeof(snd_cnt)), "fishing snd_cnt battle");
+@@ -3578,0 +3586,1
++    CoopSeamActorStatic(&font_h, static_cast<int>(sizeof(font_h)), "fishing font_h");
+@@ -4188,0 +4197,1
++    CoopSeamActorStatic(&snd_cnt, static_cast<int>(sizeof(snd_cnt)), "fishing snd_cnt tension");

@@ -55,11 +55,11 @@ bool TownFishes() {
     return g_place.place == Place::kTown && SubGameRunning() != 0 && GetSubGameNo() == SUBGAME_FISHING;
 }
 
-GiverFishing FishingNow() {
+// (the fisher's words in)
+GiverFishing FishingOf(PlayerNo fisher) {
     GiverFishing                  out;
-    const std::optional<PlayerNo> fisher = SubGameTakerNow();
     const SubGameInfo *const      info = GetNowSubGameInfo();
-    if (!TownFishes() || !fisher || info == nullptr || info->load_buff == nullptr || info->menu_buff == nullptr) {
+    if (!TownFishes() || info == nullptr || info->load_buff == nullptr || info->menu_buff == nullptr) {
         return out;
     }
     const FishingStage             stage = StageNow();
@@ -68,7 +68,7 @@ GiverFishing FishingNow() {
     // read as 0 the next time the fishing starts its music, a fish on the hook or the next start: scenesnd.cpp PlayBGM; job 13084's frame 1153)
     const std::vector<state::LoadCounts> music = state::BegunInside(&g_place.scene->GetActiveBgmInfo()->stack, nullptr);
     arenas.insert(arenas.end(), music.begin(), music.end());
-    out.player = fisher->number();
+    out.player = fisher.number();
     out.rod = info->rod_no;
     out.bait = stage.bait;
     out.moves = stage.mode == FISHING_CHARA_MODE_CONTROL ? CastMoves::kNone : stage.mode == FISHING_CHARA_MODE_SELECT_POINT ? (stage.moves != 0 ? CastMoves::kRead : CastMoves::kNone) : CastMoves::kLoaded;
@@ -83,6 +83,14 @@ GiverFishing FishingNow() {
     if (out.begun > kMostBegun) {
         Say("players: CHECK %u arenas lie in the fishing's memory, over %zu: the rest are not told", out.begun, kMostBegun);
         out.begun = kMostBegun;
+    }
+    return out;
+}
+
+GiverFishing FishingNow() {
+    GiverFishing out;
+    if (const std::optional<PlayerNo> fisher = SubGameTakerNow()) {
+        fisher::With(*fisher, [&] { out = FishingOf(*fisher); });
     }
     return out;
 }
@@ -215,7 +223,13 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
 // A fisher by the unseen lead (fish_body.cpp) is not served: that body lies in each process's own memory. Nor is
 // a start, or the catch held up (its fish is loaded and shown by one routine that also gives it): both are over by themselves or by a press.
 bool FishingServed() {
-    return TownFishes() && SubGameTakerNow() && !FishesByLead() && StageNow().loop != 0 && StageNow().mode != FISHING_CHARA_MODE_SUCCESS;
+    const std::optional<PlayerNo> fisher = SubGameTakerNow();
+    if (!fisher || !TownFishes() || FishesByLead()) {
+        return false;
+    }
+    FishingStage stage;
+    fisher::With(*fisher, [&] { stage = StageNow(); });
+    return stage.loop != 0 && stage.mode != FISHING_CHARA_MODE_SUCCESS;
 }
 
 bool FishingHeld() {

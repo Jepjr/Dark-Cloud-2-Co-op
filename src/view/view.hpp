@@ -434,6 +434,7 @@ bool SeatedMember(PlayerNo player);
 // takes what the pass left; OfView puts the view's back after the passes. Nothing for no player or no camera. Between passes
 // the view statics hold the view's values, and what code outside a pass writes there is the view's (In takes it first).
 void CameraIn(std::optional<PlayerNo> player, CCameraControl *camera);
+void OwnAngleBack(std::optional<PlayerNo> player, CCameraControl *camera); // (the angle the block turned it to, kept as its own)
 void CameraOut(std::optional<PlayerNo> player, CCameraControl *camera);
 void CameraOfView(CCameraControl *camera);
 // Around every step pass of the player's (players SetPassStatics, given at ViewStart): In puts its view statics in, Out takes
