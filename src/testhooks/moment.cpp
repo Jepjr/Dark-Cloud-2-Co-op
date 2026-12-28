@@ -49,6 +49,7 @@
 #include "coop/state/anchor.hpp"
 #include "coop/state/checksum.hpp"
 #include "coop/state/rand_streams.hpp"
+#include "coop/testhooks/first_port.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/testhooks/players_row.hpp"
 #include "coop/testhooks/testplay.hpp"
@@ -383,6 +384,7 @@ std::string Where() {
 } // namespace
 
 void CoopSeamStart(int *loop_no, INIT_LOOP_ARG *arg) {
+    coop::testhooks::RowFirstPort(); // (before anything opens a port)
     Configure();
     if (!Env("DC2_ROW_LOG").empty()) { // (a row's copy: a fault of the checksum's parts hides every desync, so it ends here, and every row is red by its exit)
         coop::state::OnPartsFault([] {

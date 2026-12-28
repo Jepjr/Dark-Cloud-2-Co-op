@@ -89,8 +89,11 @@ struct PortRange {
 inline constexpr int kFirstPort = 47620;
 inline constexpr int kPortsPerCopy = 8;
 // The range of this PC's copy number n (0 is a player's one game, and what a friend types or forwards).
-constexpr PortRange PortsOfCopy(int n) {
-    return PortRange{kFirstPort + n * kPortsPerCopy, kPortsPerCopy};
+// The ranges start at kFirstPort; a test pair's start at its own (testhooks first_port.hpp), set once as its copy starts.
+// LOCAL, lifetime: process.
+inline int g_first_port = kFirstPort;
+inline PortRange PortsOfCopy(int n) {
+    return PortRange{g_first_port + n * kPortsPerCopy, kPortsPerCopy};
 }
 
 // Link shaping, a copy's own: what it does to every datagram it sends (its own and those it passes on) before the socket.
