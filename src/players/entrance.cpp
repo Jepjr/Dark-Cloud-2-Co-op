@@ -19,6 +19,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/scene_ends.hpp"
 #include "coop/players/story_place.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
@@ -31,7 +32,6 @@ constexpr float kNear = 10.0f;  // no body comes nearer to another than this (DC
 constexpr float kApart = 24.0f; // two bodies nearer than this stand in one another (bodies.cpp FreeSpotBeside)
 constexpr float kLast = 40.0f;  // this near the way's end a body walks to a spot of its own
 constexpr float kPace = 1.2f;   // ... this far a step (the entrances' own last walks: 0.7 to 1.7)
-constexpr float kCut = 60.0f;   // the script moved its body further in one step: its way was cut short (the skip)
 constexpr int   kLongest = 90;  // the last walk's most steps
 constexpr int   kSamples = 900;
 constexpr int   kCalls = 64;
@@ -328,10 +328,8 @@ bool Record(CCharacter2 *body) {
     const Sample sample{{here[0], here[1], here[2]}, YawOf(body), g_trail.calls, body->sound_info.foot_sound_id};
     bool         anew = g_trail.samples == 0;
     if (!anew) {
-        const Sample &before = Newest();
-        if (std::hypot(here[0] - before.pos[0], here[1] - before.pos[1], here[2] - before.pos[2]) > kCut) {
-            g_trail.cut = anew = true;
-        }
+        anew = PutThere(std::to_array(Newest().pos), here); // (the script moved it further than a step: its way was cut short, the skip)
+        g_trail.cut = g_trail.cut || anew;
     }
     g_trail.samples = std::min(g_trail.samples + 1, kSamples); // (a full trail: its last sample goes with the body, which has long stood)
     g_trail.sample[static_cast<std::size_t>(g_trail.samples - 1)] = sample;
@@ -464,9 +462,14 @@ void Step() {
         }
         Opens();
     }
-    if (g_trail.phase == Phase::kRuns && runs) {
+    // (a skipped scene may put its player inside only as it ends: the others go there with it, or they stay outside the floor)
+    const bool ends = g_trail.phase == Phase::kRuns && !runs;
+    if (g_trail.phase == Phase::kRuns &&
+        (runs || (lead != nullptr && g_trail.samples > 0 && WalkersPutThere(g_trail.cut, std::to_array(Newest().pos), PlaceOf(lead))))) {
         const bool anew = Record(lead);
-        LoadPacks();
+        if (runs) {
+            LoadPacks();
+        }
         for (PlayerNo player : AllPlayers()) {
             Walk               &walk = WalkOf(player);
             CActionChara *const body = walk.on ? BodyOf(player) : nullptr;
@@ -478,7 +481,8 @@ void Step() {
                 body->ResetDAPosition();
             }
         }
-    } else if (g_trail.phase == Phase::kRuns) {
+    }
+    if (ends) {
         Over();
     }
     for (int turn = 1; turn <= kMaxPlayers; ++turn) { // (each keeps clear of those before it, where they are by now)
