@@ -54,6 +54,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/own_life.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/trade.hpp"
@@ -278,7 +279,7 @@ bool LiesAnywhere(PlayerNo player) {
 
 bool RevivedFromAnywhere(PlayerNo fallen) {
     return ReviveFromAnywhere() && roster::In(fallen) && (DownWordOf(fallen) & (PlayerAway::kLies | PlayerAway::kDefeat)) == PlayerAway::kLies &&
-            roster::PersonOf(fallen).has_value();
+            life::RecordOf(fallen).has_value();
 }
 
 // The hero of a player at rest while the others play on (its game stopped, or in a long load) is safe, as a broken-down form is (downs.cpp): its player
@@ -397,21 +398,21 @@ std::optional<int> ReviveHero(PlayerNo reviver, int fallen) {
         LogLine("players: player %d's revive of player %d: not beside it now\n", reviver.number(), fallen);
         return std::nullopt;
     }
-    const std::optional<HeroId> hero = roster::PersonOf(*beside); // (a badge's life is not its own yet: no powder is used on one)
+    const std::optional<int> hero = life::RecordOf(*beside);
     if (!hero) {
         return std::nullopt;
     }
     LogLine("players: player %d revives player %d\n", reviver.number(), fallen);
-    return hero->chr_no(); // (down in the Ridepod or the monster form: its own hero, whom it goes back to then)
+    return hero; // (down in the Ridepod or the monster form: its own hero, whom it goes back to then)
 }
 
 std::optional<int> PowderReaches(PlayerNo fallen) {
     CBattleCharaInfo           *info = GetBattleCharaInfo();
-    const std::optional<HeroId> hero = roster::PersonOf(fallen);
+    const std::optional<int>    hero = life::RecordOf(fallen);
     if (!InPlace(fallen) || !g_downs.down[fallen.row()] || g_defeat || info == nullptr || !AtItsEnd(*info) || !hero) {
         return std::nullopt;
     }
-    return hero->chr_no();
+    return hero;
 }
 
 void CallForHelp(PlayerNo player) {

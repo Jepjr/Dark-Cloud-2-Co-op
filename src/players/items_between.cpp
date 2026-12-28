@@ -371,7 +371,7 @@ void Land(PlayerNo receiver, std::uint32_t id) {
     if ((At(parcel->giver, parcel->slot * kParcelWords + kTo) & kToRevive) != 0) { // (in the receiver's pass, as every act)
         const std::optional<int> hero = PowderReaches(receiver);
         if (hero) {
-            UseOnHero(item, *hero);
+            UseOnHero(item, *hero, receiver);
         }
         Receipt(receiver, id, hero ? End::kGiven : End::kUp);
         coop::LogLine("items: powder player=%d from=%d %s", receiver.number(), parcel->giver.number(), hero ? "used" : "goes back: it lies down no more");

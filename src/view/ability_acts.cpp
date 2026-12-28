@@ -7,6 +7,7 @@
 #include <cstring>
 #include <optional>
 
+#include "coop/players/own_life.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/support.hpp"
@@ -46,8 +47,13 @@ void CoopSeamAbilityHeroes(int npc, int open) {
 }
 
 void CoopSeamAbilityRun(void (*ability)(int &used), int *used, int npc) {
+    const std::optional<PlayerNo> owner = AbilityOwner();
+    if (owner && !ActOwner()) { // (a menu that holds the world: what runs here is what counts)
+        support::RunLines(*owner, npc, ability, *used);
+        return;
+    }
     std::optional<support::HeroAlone> alone;
-    if (const std::optional<PlayerNo> owner = AbilityOwner()) {
+    if (owner) {
         alone.emplace(*owner, npc);
     }
     ability(*used);

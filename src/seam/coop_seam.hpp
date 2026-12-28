@@ -1264,6 +1264,8 @@ void CoopSeamSaveImageLoans(int start);
 // CheckItemOver, GetNumStackOverBoard and CheckItemLimmitOver (userdata.cpp), at each place that holds an item they would count:
 // 1, it is one everyone shares, and they count it not (the menu neither opens by itself for it nor is held open).
 int CoopSeamSharedKeyItem(int item_no);
+// PlayerPartyCure and CheckItemDngKey (userdata.cpp), at their end: the routine itself, to run again for each player with a life of its own.
+void CoopSeamHeroesCured(void (*cure)());
 // CUserDataManager's GetNumSameItem, DeleteItem and SearchAllHaveItem (userdata.cpp), at each hero whose places they go through: 1, another player
 // than the one whose bag is in the game holds that hero, so what it wears is neither counted, spent nor found (players\\bags.cpp; s10-inventions).
 // CheckItemLimmitOver (the same) and the Items page's full marks (menusys.cpp) the same: nor is it part of the most a player may own (s9-small-losses).

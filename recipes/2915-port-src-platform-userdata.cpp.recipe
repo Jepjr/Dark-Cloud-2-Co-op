@@ -1,0 +1,9 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from 5bfc5a760b7725579e2e883a4201a3db7a00c1a8
+to a3536450943c0efe3eafd5282102ad5454adcb3a
+@@ -5879,0 +5880,1
++    CoopSeamHeroesCured(CheckItemDngKey);
+@@ -5896,0 +5898,1
++    CoopSeamHeroesCured(PlayerPartyCure);

@@ -41,25 +41,6 @@ void TalkPickStart();
 // Pau's map (159): the player is on the floor from here (its load's first, or one who comes later): the game's own lines with the
 // player's pick in, so the floor shows its unexplored rooms to everyone on it once one of them has Pau.
 void FloorReveals(PlayerNo player);
-// Mina, Dr. Dell and Olivie act on the hero of the player who picked them alone (157), Priest Bruno on those of every player on that
-// player's floor (163): while this stands, every other hero is out of the ability's reach: well (or, for Olivie's, who skips the fallen, fallen), its own condition put back at the end.
-class HeroAlone {
-public:
-    HeroAlone(PlayerNo player, int npc);
-    ~HeroAlone();
-    HeroAlone(const HeroAlone &) = delete;
-    HeroAlone &operator=(const HeroAlone &) = delete;
-
-private:
-    static constexpr int kPersons = Character::kHeroes; // (a badge's own life is not the user data's: none of its here)
-    struct Kept {
-        bool          kept = false;
-        float         life = 0.0f;
-        std::uint16_t conditions = 0;
-        std::int16_t  times[4]{};
-    };
-    Kept kept_[kPersons];
-};
 // The ability used in the player's own menu (ActKind::kAbility), in its pass on every copy: nothing where the world has another pick
 // or too few points. The note's item and count: a gift's.
 struct AbilityNote {

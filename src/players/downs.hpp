@@ -27,7 +27,7 @@ bool LiesDown(PlayerNo player);
 bool          LiesAnywhere(PlayerNo player);
 std::uint32_t DownWordOf(PlayerNo player);
 // Whether a friend may use a Resurrection Powder on the player from the Items page wherever the two are: Revive from anywhere is on, it lies down
-// with no defeat running, and plays a hero (a badge's life is not its own yet).
+// with no defeat running, and has a life a powder reaches (own_life.hpp).
 bool RevivedFromAnywhere(PlayerNo fallen);
 // Whether the player's Ridepod or monster form stands broken down, its hero about to take over; and whether its breakdown message is up,
 // waiting for its player's press (the view's).

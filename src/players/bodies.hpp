@@ -39,6 +39,8 @@ void AsFloorBinds(void (*act)());
 // The monster a badge (Character::badge) stands in the world as: the form it was last played as, saved with it (decision 191), or its first
 // form while the box does not hold it.
 int BadgeForm(const CUserDataManager &user, int badge);
+// The monster number the player's body loads by: a badge's its own form (BadgeForm), a hero's none (it loads as its person).
+short MonsterToLoad(PlayerNo player, const CUserDataManager &user);
 // The monster form the four-body measurement gives a player nobody is (DC2_BODY_ROOM_MEASURE=forms:<n>:<n>; bodies.cpp Measure). Nothing without it.
 std::optional<int> MeasuredForm(PlayerNo player);
 // A free spot for the player's body round `at`, from the side of who faces yaw there (beside.hpp), on the ground there, clear of walls and of every body; false: none, spot untouched.

@@ -310,6 +310,7 @@ CoopSeamHeroLoanChange	GetEnableCharaChangeFlag (userdata.cpp)	first	players	tes
 CoopSeamHeroLoanLend	CMenuChrCngMenu's healing check and power item (menuchr.cpp)	told	players	test_players_loan_floor
 CoopSeamStoryPartyRead	_CHECK_ENABLE_CHARA_CHANGE (event_func.cpp)	told	players	test_players_loan_floor
 CoopSeamSaveImageLoans	BuildDocument (memcard.cpp)	told	players	test_players_loan_saved
+CoopSeamHeroesCured	PlayerPartyCure, CheckItemDngKey (userdata.cpp)	told	players	fast: own-life
 CoopSeamSharedKeyItem	CheckItemOver, GetNumStackOverBoard, CheckItemLimmitOver (userdata.cpp)	first	players	test_key_items_floor
 CoopSeamTitleMenuKey	TitleModeKey (title.cpp)	first	view	test_lobby_title_join_refused
 CoopSeamTitleMenuPlates	TitleModeDraw (title.cpp)	first	view	test_lobby_title_join_refused

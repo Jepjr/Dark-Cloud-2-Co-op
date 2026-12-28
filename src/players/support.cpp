@@ -19,7 +19,7 @@
 // - A story scene's change (160) is its starter's, though the scene runs as its hero's player (taker.cpp StoryHeld): the script's three
 //   calls on the pick (recipe 2031) run with the starter's bits in, and a townsperson a script takes out of the party is nobody's pick.
 // - The abilities (157): the menu tells the one used (view ability_acts.cpp) and every copy's step runs the game's own calls for it
-//   (RunAbility); the four that act on both heroes run with the other hero out of reach (HeroAlone). Priest Bruno reaches the hero of every
+//   (RunAbility); the four that act on both heroes run with the other hero out of reach (own_life.hpp RunLines). Priest Bruno reaches the hero of every
 //   player on the picker's floor (163): the game's own lines get up whoever has no life there, and a floor with nobody down refuses.
 //   A fallen picker's menu is closed: the choice on its own box (view down_box.cpp; MayReviveSelf) is told as the same act.
 // With nobody in every seam is the game's line.
@@ -33,6 +33,7 @@
 #include "coop/players/bodies.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/own_life.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/swap_set.hpp"
@@ -99,19 +100,6 @@ void PutBitsOf(PlayerNo player, unsigned bits) {
 // The player whose pick the globals hold now.
 bool PickIn(PlayerNo player) {
     return g_script.starter ? *g_script.starter == player : swap::Live(player);
-}
-
-// Whether the ability of the player's support character npc reaches the person: the player's own hero, and for Priest Bruno the hero of
-// every player on its floor (163).
-bool Reaches(PlayerNo player, int npc, int person) {
-    for (PlayerNo reached : AllPlayers()) {
-        const bool friends = npc == PARTY_NPC_PRIEST_BRUNO && roster::In(reached) && InPlace(reached);
-        const std::optional<HeroId> hero = reached == player || friends ? roster::PersonOf(reached) : std::nullopt;
-        if (hero && hero->chr_no() == person) {
-            return true;
-        }
-    }
-    return false;
 }
 
 bool Unique() {
@@ -211,46 +199,13 @@ void FloorReveals(PlayerNo player) {
 
 bool MayReviveSelf(PlayerNo player) {
     CUserDataManager           *user = GetUserDataMan();
-    const std::optional<HeroId> hero = roster::PersonOf(player);
-    if (user == nullptr || !hero || BattleAreaScene == nullptr) {
+    const std::optional<int>    record = life::RecordOf(player);
+    if (user == nullptr || !record || BattleAreaScene == nullptr) {
         return false;
     }
     return PickOf(player) == PARTY_NPC_PRIEST_BRUNO && (BattleAreaScene->floor_status & DNG_FLOOR_DISABLE_ITEMS) == 0 && // (the page's boss floor)
-           user->GetHp(hero->chr_no()) < 1.0f && // (whom his lines get up; a form's hero turned to stone they do not)
+           (life::OwnOf(player) != nullptr ? life::OwnOf(player)->now : user->GetHp(*record)) < 1.0f && // (whom his lines get up; a form's hero turned to stone they do not)
            user->UseNpcAbility(PARTY_NPC_PRIEST_BRUNO, kReviveCommand, 0) != 0;
-}
-
-HeroAlone::HeroAlone(PlayerNo player, int npc) {
-    CUserDataManager *user = GetUserDataMan();
-    if (user == nullptr || !roster::In(player)) {
-        return;
-    }
-    for (int person = 0; person < kPersons; ++person) {
-        if (Reaches(player, npc, person)) {
-            continue;
-        }
-        CHARA_DATA &data = user->chara_data[person];
-        Kept       &kept = kept_[person];
-        kept.kept = true;
-        kept.life = data.hp.now;
-        kept.conditions = data.status_attr;
-        std::copy(std::begin(data.status_time), std::end(data.status_time), kept.times);
-        data.hp.now = npc == PARTY_NPC_OLIVIE ? 0.0f : data.hp.max;
-        data.status_attr = 0;
-    }
-}
-
-HeroAlone::~HeroAlone() {
-    CUserDataManager *user = GetUserDataMan();
-    for (int person = 0; user != nullptr && person < kPersons; ++person) {
-        const Kept &kept = kept_[person];
-        if (kept.kept) {
-            CHARA_DATA &data = user->chara_data[person];
-            data.hp.now = kept.life;
-            data.status_attr = kept.conditions;
-            std::copy(std::begin(kept.times), std::end(kept.times), data.status_time);
-        }
-    }
 }
 
 void RunAbility(PlayerNo player, const PlayerAct &act, CGameDataUsed *item) {
@@ -282,11 +237,10 @@ void RunAbility(PlayerNo player, const PlayerAct &act, CGameDataUsed *item) {
         case PARTY_NPC_MINA:
         case PARTY_NPC_PRIEST_BRUNO:
         case PARTY_NPC_OLIVIE: {
-            const HeroAlone alone(player, npc);
             used = npc == PARTY_NPC_DR_DELL || npc == PARTY_NPC_MINA ? 1 : 0; // (as the menu: these two act once it has seen a hero who needs it, the others say it themselves)
             if (void (*const lines)(int &) = npc == PARTY_NPC_DR_DELL ? g_handed.cure : npc == PARTY_NPC_MINA ? g_handed.heal :
                                              npc == PARTY_NPC_PRIEST_BRUNO ? g_handed.revive : g_handed.power) {
-                lines(used);
+                RunLines(player, npc, lines, used);
             }
             break;
         }

@@ -351,14 +351,13 @@ int BadgeForm(const CUserDataManager &user, int badge) {
     return get_monster_tbl_bajjilevel(starters, badge, -1, 0) > 0 ? starters[0] : 0;
 }
 
-namespace {
-
-// The monster number the player's body loads by: a badge's its own form (BadgeForm), a hero's none (it loads as its person).
 s16 MonsterToLoad(PlayerNo player, const CUserDataManager &user) {
     const std::optional<Character> character = roster::CharacterOf(player);
     const std::optional<int>       badge = character ? character->badge() : std::nullopt;
     return badge ? static_cast<s16>(BadgeForm(user, *badge)) : s16{0};
 }
+
+namespace {
 
 // The monster number the player keeps with its own character: the one that loads by, a hero's Monica's own (as PlaceBody leaves it).
 s16 OwnMonster(PlayerNo player, const CUserDataManager &user) {

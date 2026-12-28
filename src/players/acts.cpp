@@ -66,6 +66,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/rod.hpp"
+#include "coop/players/own_life.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/seal.hpp"
 #include "coop/players/shop_acts.hpp"
@@ -602,7 +603,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             if (const std::optional<int> hero = ReviveHero(player, act.quantity)) { // (the fallen one beside it now, as its question saw)
                 CGameDataUsed *powder = GetUserDataMan()->SearchItemOnItemBrd(ITEM_ID_RESURRECTION_POWDER, ITEM_BOARD_ALL);
                 if (powder != nullptr) {
-                    UseOnHero(*powder, *hero); // (full life, one used)
+                    UseOnHero(*powder, *hero, *PlayerNo::FromNumber(act.quantity)); // (full life, one used)
                 }
             }
             break;
@@ -624,8 +625,9 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
 
 } // namespace
 
-void UseOnHero(CGameDataUsed &item, int hero) {
-    OwnPlaces own;
+void UseOnHero(CGameDataUsed &item, int hero, PlayerNo of) {
+    OwnPlaces            own;
+    const life::InRecord own_life(of);
     if (std::optional<CItemUseTarget> target = TargetOf(ActPlace{ActPlaceKind::kHero, 0, hero}, own)) {
         const UseStatics kept = KeepUseStatics();
         MenuItemUse.UseItem(&item, &*target); // the game's own (menucls1.cpp)
