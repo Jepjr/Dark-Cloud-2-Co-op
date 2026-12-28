@@ -20,7 +20,7 @@ view's lobby window (mockup 6, later) will show what it holds.
   the friend's code a host takes (kept in coop_join.json), where that friend's join stands and DC1's words for each, the two lines about
   the host's port; and the two settings, netplay_upnp and netplay_wan_lookup. view\connection.cpp and the title's Join window
   (view\title_rows.cpp) draw it.
-- seat_saves.hpp (s10-own-save-rows): a split screen's pane past the first keeps its profile's saves, in one place for every such seat (DC1's
+- seat_saves.hpp (s10-own-save-rows): a seat past the first on this PC (a split screen's pane, a Multiwindow window) keeps its profile's saves, in one place for every such seat (DC1's
   DCO-292); named at each lobby's Start, the seat's last before that, read by the game's SaveSlotsRoot (seam CoopSeamSeatSaves, recipe 2082).
 - The room in play (s8-drop-in; room.cpp, link\lobby_talk.cpp): once begun, a host's room goes on over the session's link: it seats a friend
   with no screen of the host's own, frees a seat whose copy dropped (its new copy takes it again), and says when the friend waits for a

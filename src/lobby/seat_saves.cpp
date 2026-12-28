@@ -16,6 +16,8 @@
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/small_files.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/split/local_play.hpp"
+#include "coop/split/panes.hpp"
 
 namespace coop::lobby {
 namespace {
@@ -34,6 +36,11 @@ constexpr std::uintmax_t kLineMost = 160; // CONST. A folder name is 40 bytes of
 // SaveSlotNumber).
 constexpr std::size_t kPathMost = 259;
 constexpr int         kSaveNumberMost = 999'999'999;
+
+// Whether this copy is a seat past the first on this PC: a split screen's pane, or a Multiwindow player's own window, which is no pane and has no view.
+bool SeatPastFirst() {
+    return split::ThisPane().view > 0 || split::OwnWindowSeat();
+}
 
 // The room the longest file there needs past the folder: a separator, the game's own longest name of a save (its SaveSlotPath), our bags'
 // ending (players bags.cpp BagsPath) and the game writer's while it writes (files.cpp TempPath: a point, 16 digits, ".tmp").
@@ -99,7 +106,7 @@ void Take(const std::string &profile, const char *whose) {
     SessionLine("split screen: this seat's saves are its " + std::string(whose) + " profile's: local-p2/profiles/" + name);
 }
 
-// The folders this pane's player may have saved in besides their own: every seat's past the first from before a lobby named it (whose those
+// The folders this seat's player may have saved in besides their own: every seat's past the first from before a lobby named it (whose those
 // saves are nobody knows: each player of those seats finds them), and the profile's full-named and short one, whichever is not in use.
 std::vector<std::filesystem::path> MoreFolders() {
     std::vector<std::filesystem::path> more{NamedFolder(g_seat_saves.profile), NamedFolder(ShortFolder(g_seat_saves.profile))};
@@ -154,14 +161,14 @@ void ListMore(const std::filesystem::path &folder, std::vector<SaveSlot> *saves,
 
 } // namespace
 
-void SeatSavesStart(bool past_first_pane) {
-    if (const std::string kept = past_first_pane && g_seat_saves.profile.empty() ? KeptProfile() : std::string(); !kept.empty()) {
+void SeatSavesStart() {
+    if (const std::string kept = SeatPastFirst() && g_seat_saves.profile.empty() ? KeptProfile() : std::string(); !kept.empty()) {
         Take(kept, "last");
     }
 }
 
 void SeatSavesAre(const std::string &profile_folder) {
-    if (profile_folder.empty() || profile_folder == g_seat_saves.profile) {
+    if (!SeatPastFirst() || profile_folder.empty() || profile_folder == g_seat_saves.profile) {
         return;
     }
     Take(profile_folder, "lobby");

@@ -14,7 +14,6 @@
 #include "coop/players/players.hpp"
 #include "coop/players/records.hpp"
 #include "coop/players/roster.hpp"
-#include "coop/split/panes.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/state/ending_save.hpp"
 #include "coop/state/state_carry.hpp"
@@ -280,7 +279,7 @@ void RecordsStart() {
     sync::SetTownReloads(TownReloads);
     sync::SetSharedAquarium(SharedAquarium); // (where the shared aquarium is is players'; sync-items includes none of it)
     SetFishTable(FishTable{sync::FishFind, sync::FishIdOf, sync::FishChanged, sync::FishLeft, sync::FishMoved}); // (the table is sync-items'; an act names a fish by it)
-    lobby::SeatSavesStart(split::ThisPane().view > 0); // (a split screen's pane past the first: its seat's last profile's saves, at the title already)
+    lobby::SeatSavesStart(); // (a seat past the first on this PC: its seat's last profile's saves, at the title already)
 }
 
 void SessionForget(int *loop_no, INIT_LOOP_ARG *arg) {

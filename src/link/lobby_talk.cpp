@@ -262,8 +262,8 @@ void NameRoomProfiles(const session::LobbyRoom &room) {
         }
     }
     NameProfiles(named);
-    if (room.yours >= 1 && room.yours <= kMaxPlayers) { // (a split screen's pane past the first saves as its profile: DCO-292)
-        lobby::SeatSavesAre(split::ThisPane().view > 0 ? split::ProfileFolder(room.seats[static_cast<std::size_t>(room.yours - 1)].name) : "");
+    if (room.yours >= 1 && room.yours <= kMaxPlayers) { // (a seat past the first on this PC saves as its profile: DCO-292)
+        lobby::SeatSavesAre(split::ProfileFolder(room.seats[static_cast<std::size_t>(room.yours - 1)].name));
     }
 }
 
