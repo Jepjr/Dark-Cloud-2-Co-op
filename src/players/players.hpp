@@ -279,7 +279,8 @@ struct HeroChange {
 std::vector<PlayerNo> RunDueTrade(const HeroChange &game);
 // Whether a scene is over whose script put another hero into a player's body: RunDueTrade gives each their own back (scene_hero.ipp).
 bool HeroBackDue();
-// A row's line of what the player's body is made of where it lies: its hero, room and texture block, the block's pictures, its weapon and memory.
+// A row's line of what the player's body is made of where it lies: its hero, room and texture block, the block's pictures, its weapon and memory,
+// and the pictures its models are drawn with (how many of them lie in another block than the body's).
 std::string BodyMade(PlayerNo player);
 // This copy's own menu while another player's hero change runs (menu_aside.ipp; s7-menu-beside-change), the view's part, handed in at its start
 // (players includes no view). out: before each change, its player named: what is open here is shut if it is that player's, else put by; the memory
@@ -291,6 +292,7 @@ struct OpenMenuPart {
 void SetOpenMenu(const OpenMenuPart &menu);
 void MenuOpens();         // this copy's own menu opens next (before its arguments are its own): how another menu is to find the globals
 bool MenuMayStandAside(); // whether the open menu can be put by: the exe's list of the menu's globals is there, and blocks for the change's pictures
+bool AnotherBodysBlock(int block); // the block has another body's pictures than the one that loads now, or whose player's pass runs
 bool MenuAsideHides(int block); // a texture block of the menu put by: no look by a picture's name finds it
 inline constexpr int kMenuBlocks = 16; // the texture blocks of one menu (dng_main.cpp, editloop.cpp: tex_block_num)
 int ChangeBlocks();       // the first of the blocks past the place's table where a hero change beside a menu has its pictures; 0: none here

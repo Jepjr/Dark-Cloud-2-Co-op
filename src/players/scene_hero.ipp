@@ -67,6 +67,54 @@ bool HeroBackDue() {
     return due && WorldInField();
 }
 
+// The pictures a player's body is drawn with, by its models' materials: how many, how many lie in a block that is not the body's (each named once),
+// and one number over all their names. Outlines are left out: the game numbers each it ever makes.
+static std::string PicturesWorn(PlayerNo player, int block) {
+    std::vector<std::string> names, elsewhere;
+    std::vector<mgCFrame *>  frames;
+    for (int i = 0; i < kParts; ++i) {
+        const unsigned char *const entry = EntryOf(player, i);
+        CCharacter2 *const         part = entry != nullptr ? reinterpret_cast<const CSceneCharacter *>(entry)->Resource().Get() : nullptr;
+        if (part != nullptr) {
+            frames.push_back(part->GetFrame());
+        }
+    }
+    while (!frames.empty()) {
+        mgCFrame *const frame = frames.back();
+        frames.pop_back();
+        if (frame == nullptr) {
+            continue;
+        }
+        frames.push_back(frame->child);
+        frames.push_back(frame->brother);
+        for (int i = 0; frame->visual != nullptr && i < frame->visual->GetMaterialNum(); ++i) {
+            const mgMaterial *const material = frame->visual->GetMaterial(i);
+            if (material == nullptr || material->texture == nullptr || std::string_view(material->texture->name).starts_with("out_line")) {
+                continue;
+            }
+            names.emplace_back(material->texture->name);
+            if (material->texture->block != block) {
+                elsewhere.push_back(names.back() + "@" + std::to_string(material->texture->block));
+            }
+        }
+    }
+    const std::size_t strays = elsewhere.size();
+    std::ranges::sort(names);
+    std::ranges::sort(elsewhere);
+    elsewhere.erase(std::ranges::unique(elsewhere).begin(), elsewhere.end());
+    std::uint32_t sum = 2166136261U;
+    for (const std::string &name : names) {
+        for (const char c : name + "/") {
+            sum = (sum ^ static_cast<unsigned char>(c)) * 16777619U;
+        }
+    }
+    std::string out = " worn=" + std::to_string(names.size()) + " look=" + std::to_string(sum) + " elsewhere=" + std::to_string(strays);
+    for (const std::string &name : elsewhere) {
+        out += ":" + name;
+    }
+    return out;
+}
+
 std::string BodyMade(PlayerNo player) {
     const Body                      &body = BodyRow(player);
     const std::optional<MenuStorage> storage = body.loaded ? BodyStorage(player) : std::nullopt;
@@ -81,5 +129,6 @@ std::string BodyMade(PlayerNo player) {
     }
     const int weapon = body.chr == USER_CHARA_MAX || body.chr == USER_CHARA_MONICA ? static_cast<int>(user->chara_data[body.chr].equip[CHARA_EQUIP_MELEE].item_no) : -1;
     return "chr=" + std::to_string(body.chr) + " room=" + std::to_string(body.game_body ? -1 : body.room) + " block=" + std::to_string(storage->texb) +
-           " pictures=" + std::to_string(pictures) + " first=" + first + " weapon=" + std::to_string(weapon) + " memory=" + std::to_string(storage->buffer->stGetUsed());
+           " pictures=" + std::to_string(pictures) + " first=" + first + " weapon=" + std::to_string(weapon) + " memory=" + std::to_string(storage->buffer->stGetUsed()) +
+           PicturesWorn(player, storage->texb);
 }

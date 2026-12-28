@@ -163,6 +163,16 @@ struct PlaceState {
 };
 PlaceState g_place;
 
+// SHARED, lifetime: tick (set and cleared around one load, which runs alike on every copy; sum: none). The texture block a body loads into outside its player's pass (LoadBody, a scene's switch); none: no such load runs.
+std::optional<int> g_loads_block;
+
+struct LoadsBlock { // for as long as one lives
+    explicit LoadsBlock(int block) { g_loads_block = block; }
+    ~LoadsBlock() { g_loads_block.reset(); }
+    LoadsBlock(const LoadsBlock &) = delete;
+    LoadsBlock &operator=(const LoadsBlock &) = delete;
+};
+
 // A town's map was loaded and its arrival event is not over yet. from: where the first player stood as the others were stood beside it (JoinPlace);
 // none: nobody was stood in it (a map jump in the town's loop keeps the bodies where they stood in the place before).
 struct Arrival {
@@ -476,6 +486,7 @@ bool LoadBody(Body &body, const LoadsInto &room, std::span<u8> read, CUserDataMa
     user->monster_id = form;
     const int ok = [&] {
         const ViewForLoad view(body.chr);
+        const LoadsBlock  loads(room.texb);
         return SetupMainUnit(read, room.buffer, room.stacks, room.texb, scene, user, body.chr, town);
     }();
     body.from = WornNow(*user, body.chr);
@@ -869,6 +880,7 @@ bool WaitsForRod(PlayerNo player) {
 static MenuStorage GameStorage();
 
 void ComersLook() {
+    g_loads_block.reset();
     for (PlayerNo player : AllPlayers()) {
         g_place.comes_in.FrameEnd(player, WaitsForRod(player));
     }
@@ -1780,6 +1792,25 @@ static MenuStorage GameStorage() {
     return g_place.place == Place::kDungeon ? MenuStorage{&BuffCharacter, BaseCharacter, kDngGameTexb} : MenuStorage{g_place.scene->GetStack(0), CharaBufs, kTownGameTexb};
 }
 
+// A model finds its pictures by their names, in any block and the oldest first, and one hero's have one set of names: of two who trade, the first
+// to change loads while the other still is that hero, and took that body's pictures, which go as the other changes. So while a body loads, and in
+// its player's pass, no look by name finds a picture of another body, whoever's it is or was (DC1 coop_faces.cpp FindSlot: the body's own block).
+bool AnotherBodysBlock(int block) {
+    const std::optional<PlayerNo> player = PassingPlayer();
+    if (g_place.scene == nullptr || (!g_loads_block && !player)) {
+        return false;
+    }
+    std::optional<int> own = g_loads_block;
+    if (!own) {
+        const std::optional<MenuStorage> storage = BodyStorage(*player);
+        own = storage ? std::optional<int>(storage->texb) : std::nullopt;
+    }
+    if (!own || block == *own) {
+        return false;
+    }
+    return block == GameStorage().texb || std::ranges::any_of(g_place.rooms, [block](const Room &room) { return room.ready && room.texb == block; });
+}
+
 namespace {
 
 // What was loaded for a body nobody has any more goes, by the game's own calls before it loads another there (character setup:
@@ -2031,6 +2062,7 @@ mgCMemory *CoopSeamSceneHeroBuffer(mgCMemory *game) { // (the load begins: wheth
     if (const std::optional<PlayerNo> player = SwitchedPlayer(); own && player && GetUserDataMan() != nullptr) {
         BodyRow(*player).chr = GetUserDataMan()->active_chr_no;
         FloorRow(*player).scene_hero = true;
+        g_loads_block = own->texb; // (till it is loaded; one that fails says nothing: till the frame's end, ComersLook)
     }
     return own ? own->buffer : game;
 }
@@ -2046,6 +2078,7 @@ int CoopSeamSceneHeroBlock(int game) {
 }
 
 void CoopSeamSceneHeroLoaded(CActionChara *chara) {
+    g_loads_block.reset();
     const std::optional<PlayerNo> player = SwitchedPlayer();
     const CUserDataManager *const user = GetUserDataMan();
     if (!player || user == nullptr) {

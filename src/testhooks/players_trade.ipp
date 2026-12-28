@@ -4,6 +4,7 @@
 // LOCAL, lifetime: process. The trade's lines last said (each is said again when it changes): the test's own.
 struct TradeSaid {
     std::string player[coop::kMaxPlayers];
+    std::string made[coop::kMaxPlayers]; // what each body is made of (BodyMade)
     std::string box;
     long        flash[coop::kMaxPlayers]{}; // ticks the player's body showed the hero change's white pulse
 };
@@ -14,7 +15,27 @@ bool ChangeFlashOn(const CActionChara *body) {
 }
 TradeSaid g_trade_said;
 
+// Each hero's record has the next outfit of its kind on at that tick (DC2_ROW_OUTFITS=<tick>; test_trade_colours.py): the step loads the body from it.
+void NextOutfits(long long tick) {
+    const char *const at = std::getenv("DC2_ROW_OUTFITS");
+    if (at == nullptr || std::atoll(at) != tick) {
+        return;
+    }
+    for (const int hero : {USER_CHARA_MAX, USER_CHARA_MONICA}) {
+        CGameDataUsed &worn = GetUserDataMan()->chara_data[hero].equip[CHARA_EQUIP_CLOTHES];
+        const int      was = worn.item_no, kind = GetItemDataType(was);
+        for (int item = was + 1; item < was + 100; ++item) {
+            if (GetItemDataType(item) == kind && ItemFilePath(item, 0)) {
+                worn.item_no = static_cast<decltype(worn.item_no)>(item);
+                break;
+            }
+        }
+        Say("row: outfit hero=" + std::to_string(hero) + " tick=" + std::to_string(tick) + " was=" + std::to_string(was) + " now=" + std::to_string(static_cast<int>(worn.item_no)));
+    }
+}
+
 void TradeLines(long long tick) {
+    NextOutfits(tick);
     std::string *said = g_trade_said.player;
     std::string &box_said = g_trade_said.box;
     for (coop::PlayerNo player : coop::AllPlayers()) {
@@ -37,6 +58,10 @@ void TradeLines(long long tick) {
         if (said[player.row()] != line) {
             said[player.row()] = line;
             Say("row: trade " + std::to_string(player.number()) + " tick=" + std::to_string(tick) + line);
+        }
+        if (const std::string made = std::getenv("DC2_ROW_MADE") != nullptr ? coop::BodyMade(player) : ""; made != g_trade_said.made[player.row()]) {
+            g_trade_said.made[player.row()] = made; // (DC2_ROW_MADE=1: test_trade_colours.py)
+            Say("row: made " + std::to_string(player.number()) + " tick=" + std::to_string(tick) + " " + made);
         }
     }
     const coop::TradeShown &shown = coop::TradeBoxesShown();
