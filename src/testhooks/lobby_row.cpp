@@ -16,7 +16,7 @@
 //                            typed frame=<f> clipboard" as it is read, the same event as DC2_LOBBY_TYPED_FILE's
 //   DC2_LOBBY_QUIT_FILE=<path>  this copy's player quits the game (link::Quit, the step of the menu's Quit Game row) once its
 //                            session's link is open and the file is in its folder: "row: lobby quit frame=<f>"; the file's
-//                            word is "quit"; "leave": its link closes as a closed window's does (link::Close, a plain leave: the others
+//                            word is "quit" ("quit <copy>": that copy alone, of a split screen's, each time the file is there); "leave": its link closes as a closed window's does (link::Close, a plain leave: the others
 //                            play on), the copy left in its place: "row: lobby leave frame=<f>"; "outvoted": it leads, and is put out to catch
 //                            up as every other player has quit (link::OutvotedForTest, s14-outvoted-alone): "row: lobby outvoted frame=<f>";
 //                            "cable": its cable out 3 s, both ways (link::CutForTest): "row: lobby cable frame=<f>"
@@ -780,8 +780,18 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
     }
     if (!g_lobby_row.quit_file.empty() && link::Linked() && std::filesystem::exists(g_lobby_row.quit_file)) { // DC2_LOBBY_QUIT_FILE
         std::string word;
-        std::ifstream(g_lobby_row.quit_file) >> word;
-        if (word == "outvoted" && link::OutvotedForTest()) {
+        int         copy = 0;
+        {
+            std::ifstream file(g_lobby_row.quit_file);
+            file >> word >> copy;
+        }
+        if (copy != 0) { // ("quit <copy>": of the games of one window that copy's alone, which takes the file away and may be told so again)
+            if (word == "quit" && copy == coop::testhooks::ThisCopy() && std::filesystem::remove(g_lobby_row.quit_file)) {
+                std::fprintf(g_lobby_row.log, "row: lobby quit frame=%lld\n", frame);
+                std::fflush(g_lobby_row.log);
+                (void)link::Quit();
+            }
+        } else if (word == "outvoted" && link::OutvotedForTest()) {
             g_lobby_row.quit_file.clear();
             std::fprintf(g_lobby_row.log, "row: lobby outvoted frame=%lld\n", frame);
             std::fflush(g_lobby_row.log);

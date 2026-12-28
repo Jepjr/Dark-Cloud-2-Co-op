@@ -445,6 +445,16 @@ void TickPumped() {
     TickSecond        &second = s.second;
     const std::int64_t count = ClockTickCount();
     HandOverStep();
+    if (split::ThisCopyEnds() && !s.ending) {
+        s.ending = true;
+        LogLine("split: this copy was started for a seat that is given up: it closes%s", s.ring != nullptr ? ", its pane leaves the window" : "");
+        if (s.ring != nullptr) {
+            s.ring->Ending(s.view, split::NowNs()); // (the others get its space now: split_window.cpp Gone)
+        }
+        SDL_Event quit{};
+        quit.type = SDL_EVENT_QUIT;
+        SDL_PushEvent(&quit);
+    }
     if (s.ring != nullptr && s.on) {
         TakePane(s);
     }

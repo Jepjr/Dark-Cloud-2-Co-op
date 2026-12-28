@@ -60,7 +60,7 @@ public:
     // A copy takes the first free view (its pid there), or the first whose copy has ended (a killed or closed copy's view is free
     // again, its pictures and marks cleared: a copy that comes back, or a later one, gets a view); -1: every view's copy is live.
     int  Claim(std::uint32_t pid);
-    // The view the window started this copy for: its own, whoever had it (a copy that ended); false for no such view.
+    // The view this copy was started for: its own, whoever had it (a copy that ended), their marks cleared; false for no such view.
     bool ClaimView(int view, std::uint32_t pid);
     // The view's copy: its pid (0: none), the moment it said it ends (a test's kill), its last sign of life.
     std::uint32_t Pid(int view) const;
@@ -158,6 +158,7 @@ public:
 private:
     Ring() = default;
     std::uint8_t *SlotPixels(int view, int slot) const;
+    void          Fresh(int view);
 
     void         *mapping_ = nullptr;
     std::uint8_t *base_ = nullptr;

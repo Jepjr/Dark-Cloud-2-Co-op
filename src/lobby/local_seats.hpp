@@ -23,6 +23,9 @@ const LocalSeatNow &LocalSeat(int seat);
 
 // Once a frame (link), at the title and in the lobby: every controller read by itself.
 void LocalSeatsFrame();
+// Every seat here given back, its controller with it, and the games started for them closed: the room's end calls it, whichever way the
+// lobby or its session ended (room.cpp Emptied; DC1 SessionEnded, DCO-715).
+void LocalSeatsEnd();
 // What the last frame's presses sound like (view plays it, once).
 enum class LocalSound { kNone, kCursor, kDecide, kCancel, kRefused };
 LocalSound TakeLocalSound();

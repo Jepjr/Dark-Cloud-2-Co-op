@@ -629,7 +629,11 @@ void SayPads(SplitWindow &w, std::int64_t now) {
     for (int v = 0; v < split::kViews; v++) {
         split::PanePad &pad = w.pads[static_cast<std::size_t>(v)];
         if (w.handed && w.panes[v].there && !pad.there) { // (the lobby knew whose each one is)
-            pad.has = pad.last = w.ring->Pad(v);
+            const std::string its = w.ring->Pad(v);
+            for (split::PanePad &held : w.pads) { // (given meanwhile to a pane that had none)
+                held = !its.empty() && held.has == its ? split::PanePad{.there = held.there, .has = {}, .last = {}} : held;
+            }
+            pad.has = pad.last = its;
         }
         pad.there = w.panes[v].there;
     }
@@ -875,8 +879,12 @@ void RunWindow(SplitWindow &w, bool headless) {
             if (pane.there && (w.ring->EndingNs(v) != 0 || (pane.process != nullptr && WaitForSingleObject(pane.process, 0) == WAIT_OBJECT_0))) {
                 Gone(w, v); // (as it says it ends, its process a moment later; or it ended before it came to the ring)
             } else if (w.copies == 0 && !pane.there && w.ring->Pid(v) != 0 && !w.ring->Left(v)) {
-                pane.there = true;
-                w.changed = true;
+                pane.there = w.changed = true;
+                pane.shown = pane.next.shown = {}; // (nothing of the game that had this view before)
+                pane.after_ns = pane.live_ns = 0;
+                pane.lit = pane.grey = -1;
+                pane.still = false;
+                w.first |= w.handed ? 1u | 1u << v : 0u; // (every split's first load is the first view's, across: AcrossNow)
             }
         }
         SayKeys(w, seconds == key_at ? key : 0);

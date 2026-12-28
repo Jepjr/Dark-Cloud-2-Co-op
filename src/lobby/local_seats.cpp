@@ -40,7 +40,6 @@ struct LocalSeats {
     std::map<SDL_JoystickID, SDL_Gamepad *>    open;
     std::map<std::string, int>                 before;
     std::string                                host_pad; // the controller the host plays with ("": the keyboard)
-    bool                                       hosted = false;
     bool                                       start_held = false;
     bool                                       starting = false;
     std::chrono::steady_clock::time_point      started;
@@ -160,10 +159,8 @@ void PickScreen(int seat) {
     g_seats.sound = LocalSound::kDecide;
     if (!row.now.split) { // (its own window joins this lobby as a friend's copy does, its controller with it)
         split::AskOwnWindow({.join = OwnGame(), .players = {{.seat = seat, .profile = {}, .hero = -1, .pad = row.pad}}, .language = LanguageCode});
-        const std::string pad = row.pad;
         RoomLeave(seat, false);
-        GiveBack(seat);
-        split::HoldPad(pad);
+        GiveBack(seat); // (its controller is its game's from the ask: local_play.hpp LocalGame)
         return;
     }
     row.now.stage = LocalStage::kChooses;
@@ -259,11 +256,25 @@ const LocalSeatNow &LocalSeat(int seat) {
     return seat >= 1 && seat <= kMaxPlayers ? Row(seat).now : kNobody;
 }
 
+void LocalSeatsEnd() {
+    for (int seat = 1; seat <= kMaxPlayers; ++seat) {
+        GiveBack(seat);
+    }
+    g_seats.starting = g_seats.start_held = false;
+    split::EndLocalPlay();
+}
+
 void LocalSeatsFrame() {
     LocalSeats &s = g_seats;
+    for (int seat = 1; seat <= kMaxPlayers; ++seat) {
+        if (!s.starting && Row(seat).came && !split::PaneGameThere(seat)) { // (its player quit, or its game ended: the seat ends with it, the host plays on)
+            SessionLine(Who(seat) + " has no game any more: its seat and its controller are free");
+            GiveBack(seat);
+        }
+    }
     const bool  lobby = Room().role == RoomRole::kHost && !RoomBegun();
-    if (split::ThisPane().ring != nullptr && !s.starting) {
-        return; // (this copy is in a split window already)
+    if (split::ThisPane().ring != nullptr && !split::OwnSplit()) {
+        return; // (a pane of a window another copy started: that one seats the players here)
     }
     if (RoomBegun() || Room().role == RoomRole::kJoiner) { // (the game's: each controller stays where it is)
         s.start_held = false;
@@ -273,13 +284,6 @@ void LocalSeatsFrame() {
         s.open.clear();
         return;
     }
-    if (!lobby && s.hosted) { // (the host left its lobby)
-        for (int seat = 1; seat <= kMaxPlayers; ++seat) {
-            GiveBack(seat);
-        }
-        s.starting = false;
-    }
-    s.hosted = lobby;
     s.start_held = false;
     std::map<std::string, int> held;
     for (const Pressed &pad : PadsNow()) {

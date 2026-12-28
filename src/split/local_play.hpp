@@ -3,6 +3,7 @@
 // NetplayLocalSpawnWindowPc, asked by its lobby (coop_lobby_net.ipp HandOffLocalSeats, PickScreen). No game in it.
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -34,13 +35,38 @@ enum class HandOver {
 void                    AskSplit(SplitAsk ask);
 std::optional<SplitAsk> TakeSplitAsk(); // (once)
 HandOver                HandOverNow();
-void                    SetHandOver(HandOver now);
+void                    SetHandOver(HandOver now); // (kFailed, kNone: what was asked and has not begun is asked no more)
+// The split window this copy hands its picture to is one it started itself (present hand_over.cpp): it seats players here, in that window too.
+void SetOwnSplit(bool own);
+bool OwnSplit();
 
 // Multiwindow: the player's own window is asked for at once (DC1 PickScreen).
 void                    AskOwnWindow(SplitAsk ask);
 std::optional<SplitAsk> TakeOwnWindowAsk(); // (once)
 
-// The controllers players past the first hold here: this copy's own player opens none of them (DC1's claims, one controller one seat).
+// The games started here for those players, each from its ask till its process is gone: the one owner of a player's controller past the lobby
+// (DC1 DCO-609: free once its copy is gone). `ends`: its session is over here, so it is closed (hand_over.cpp).
+struct LocalGame {
+    int           seat = 0;
+    bool          window = false; // a window of its own; else a pane
+    std::string   pad;
+    std::uint32_t pid = 0; // 0: asked, not started
+    bool          ends = false;
+};
+const std::vector<LocalGame> &LocalGames();
+void                          GameStarted(int seat, bool window, std::uint32_t pid); // (0: it did not start)
+void                          GameGone(std::uint32_t pid);
+bool                          PaneGameThere(int seat); // the pane of the player in this seat: asked, starting or playing
+bool                          AnyGameEnds();           // (the next ones wait till these are gone)
+void                          EndGames(bool windows_too);
+// The one end of what this copy started for players here: the lobby's or the session's, however it came (lobby local_seats.cpp LocalSeatsEnd).
+void EndLocalPlay();
+
+// This copy was started for a seat and that seat is given up: it closes, its pane leaving the window (DC1 SplitViewQuits, DCO-314).
+void EndThisCopy();
+bool ThisCopyEnds();
+
+// The controllers players past the first hold here, in the lobby or by their games: this copy's own player opens none of them (DC1's claims, one controller one seat).
 void HoldPad(const std::string &path);
 void LetPadGo(const std::string &path);
 bool PadHeld(const std::string &path);
@@ -51,5 +77,7 @@ int  CopyNumber();
 
 // This copy is a game the host's copy started for a player of a split screen (present local_games.cpp StartPlayerGame): nobody sees its boot.
 bool HandedSeat();
+// This copy is a player's own window, opened from the lobby of this PC's host (StartOwnWindow).
+bool OwnWindowSeat();
 
 } // namespace coop::split

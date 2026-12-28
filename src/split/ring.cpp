@@ -198,6 +198,25 @@ bool Ended(std::uint32_t pid) {
     return ended;
 }
 
+// A view's marks as a new ring has them: nothing of the copy that had it before is the next one's. `left` last: until then the window looks at none.
+void Ring::Fresh(int view) {
+    Header::View &v = header_->view[view];
+    v.latest.store(-1);
+    v.reading.store(-1);
+    v.taken.store(0);
+    v.shown.store(0);
+    v.card_mb.store(-1);
+    v.ending_ns.store(0);
+    v.beat_ns.store(0);
+    v.player.store(0);
+    v.loading.store(0);
+    v.loaded_ns.store(0);
+    v.moment.store(0);
+    v.moment_ns.store(0);
+    SaySound(view, "");
+    v.left.store(0);
+}
+
 int Ring::Claim(std::uint32_t pid) {
     for (int v = 0; v < kViews; v++) {
         std::uint32_t none = 0;
@@ -211,20 +230,7 @@ int Ring::Claim(std::uint32_t pid) {
         if (was != 0 && was != pid && Ended(was)) {
             std::uint32_t expected = was;
             if (view.pid.compare_exchange_strong(expected, pid)) {
-                view.latest.store(-1);
-                view.reading.store(-1);
-                view.taken.store(0);
-                view.shown.store(0);
-                view.card_mb.store(-1);
-                view.ending_ns.store(0);
-                view.beat_ns.store(0);
-                view.player.store(0);
-                view.left.store(0);
-                view.loading.store(0);
-                view.loaded_ns.store(0);
-                view.moment.store(0);
-                view.moment_ns.store(0);
-                SaySound(v, "");
+                Fresh(v);
                 return v;
             }
         }
@@ -236,8 +242,8 @@ bool Ring::ClaimView(int view, std::uint32_t pid) {
     if (view < 0 || view >= kViews) {
         return false;
     }
-    SaySound(view, ""); // (not the word of a copy that had it before)
-    header_->view[view].pid.store(pid); // (the window's own copy for it: one a view, started once)
+    header_->view[view].pid.store(pid); // (the copy started for it: one a view at a time, the one before ended)
+    Fresh(view);
     return true;
 }
 

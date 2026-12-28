@@ -6,6 +6,7 @@
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
+#include "coop/lobby/local_seats.hpp"
 #include "coop/lobby/profiles.hpp"
 #include "coop/split/local_play.hpp"
 
@@ -26,6 +27,13 @@ LobbySeat &SeatOf(int seat) {
     return g_room.room.seats[static_cast<std::size_t>(seat - 1)];
 }
 
+// The one end of a room, whichever way it came (a Circle out, a new room, the host's closed word, its session's end), and with it of the
+// seats on this PC, their controllers and their games.
+void Emptied() {
+    g_room = RoomNow{};
+    LocalSeatsEnd();
+}
+
 // A note in the host's window (DC1 coop_lobby_profiles.ipp Note), said in the log too.
 void Note(const std::string &text) {
     g_room.note = text;
@@ -40,7 +48,7 @@ void RoomNote(const std::string &text) {
 }
 
 void RoomOpenHost(const std::string &profile, const std::vector<std::string> &profiles) {
-    g_room = RoomNow{};
+    Emptied();
     g_room.role = RoomRole::kHost;
     g_room.room.profiles = profiles;
     g_room.room.yours = 1;
@@ -53,7 +61,7 @@ void RoomOpenHost(const std::string &profile, const std::vector<std::string> &pr
 }
 
 void RoomOpenJoiner() {
-    g_room = RoomNow{};
+    Emptied();
     g_room.role = RoomRole::kJoiner;
     // The host's settings this copy plays with for the session, told as the room's first note (the join's words past their
     // first line, join_heard.cpp JoinedWords; the title's window closes at once on a same verdict). DC1 told its joiner the
@@ -65,10 +73,19 @@ void RoomOpenJoiner() {
 }
 
 void RoomEnd() {
-    g_room = RoomNow{};
+    const bool seated = g_room.role == RoomRole::kJoiner && g_room.room.yours != 0;
+    Emptied();
+    if (seated && (split::HandedSeat() || split::OwnWindowSeat())) { // (out of the lobby it was started for: DC1 coop_lobby_seats.ipp Leave)
+        SessionLine("room: this copy was started for its seat: it closes");
+        split::EndThisCopy();
+    }
 }
 
 void RoomSessionEnded(const char *why) {
+    if (split::HandedSeat()) { // (a pane's player quit, or the host did: its half of the window closes: DC1 SplitViewQuits, DCO-314)
+        SessionLine(std::string("room: its session ended (") + why + "): this pane closes");
+        split::EndThisCopy();
+    }
     if (g_room.role == RoomRole::kNone) {
         return;
     }
@@ -76,7 +93,7 @@ void RoomSessionEnded(const char *why) {
     for (int s = 1; s <= kMaxPlayers; ++s) {
         seated += SeatOf(s).state != SeatState::kOpen ? 1 : 0;
     }
-    g_room = RoomNow{};
+    Emptied();
     SessionLine(std::string("room: its session ended (") + why + "): the room emptied (" + std::to_string(seated) + " seats were taken)");
 }
 
