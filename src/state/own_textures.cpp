@@ -6,7 +6,6 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
-#include <map>
 #include <string>
 #include <utility>
 
@@ -509,14 +508,14 @@ bool coop::state::StandIn(const mgCTexture &texture) {
 
 namespace {
 
-// LOCAL, lifetime: one load that counts from a group's record (TexturesNamed to its end). The record's slots by key, in its order.
+// LOCAL, lifetime: one load that counts from a group's record (TexturesNamed to its end). The record's textures, in its order.
 struct NamedList {
-    bool                                              on = false;
-    std::uint16_t                                     pool = 0;
-    std::map<std::string, std::vector<std::uint16_t>> slots;
-    std::vector<bool>                                 named; // by slot: some texture of the record lies there
-    int                                               held = 0, said = 0;
-    bool                                              pool_unlike = false;
+    bool                                  on = false;
+    std::uint16_t                         pool = 0;
+    std::vector<coop::state::TextureSlot> textures;
+    std::vector<bool>                     named; // by slot: some texture of the record lies there
+    int                                   held = 0, said = 0;
+    bool                                  pool_unlike = false;
 };
 // LOCAL, lifetime: process. The list of the load under way; a replacement in place's next entry (CoopSeamTextureReplaced: it takes
 // the slot just freed); the named slots found held in the last load that counted from a record (NextFreeSaid).
@@ -543,8 +542,7 @@ bool GivenUp(mgCTextureManager &pool, std::uint16_t slot) {
     const int         block = holder.block;
     const auto        left = std::find(g_named.leaving.begin(), g_named.leaving.end(), block);
     if (!Live(holder) || left == g_named.leaving.end() || Own(&holder) || BodySlot(&holder) ||
-        (block != kGameObjects && std::none_of(g_named.list.slots.begin(), g_named.list.slots.end(),
-                                               [&](const auto &one) { return one.first.ends_with(" block " + std::to_string(block)); }))) {
+        (block != kGameObjects && std::none_of(g_named.list.textures.begin(), g_named.list.textures.end(), [&](const coop::state::TextureSlot &one) { return one.block == block; }))) {
         return false;
     }
     g_named.leaving.erase(left);
@@ -575,8 +573,8 @@ void coop::state::TexturesNamed(const LoadRecord *from) {
     g_named.list.on = true;
     g_named.list.pool = from->pool;
     g_named.list.named.assign(from->pool, false);
+    g_named.list.textures = from->textures;
     for (const TextureSlot &one : from->textures) {
-        g_named.list.slots[KeyOf(one.name, one.width, one.height, one.bpp, one.block)].push_back(one.slot);
         g_named.list.named[one.slot] = true;
     }
 }
@@ -647,11 +645,12 @@ void CoopSeamTextureEnters(mgCTextureManager *manager, const char *name, int wid
     std::erase(g_named.leaving, block); // (its new ones enter: the game has given the old ones up)
     mgCTexture **free = pool.texture_stack + pool.texture_num, **const end = pool.texture_stack + pool.texture_max;
     mgCTexture **chosen = end;
-    const std::string key = KeyOf(name, width, height, bpp, block);
-    if (const auto listed = g_named.list.slots.find(key); listed != g_named.list.slots.end()) {
+    const std::vector<std::uint16_t> listed = SlotsNamed(g_named.list.textures, {0, static_cast<std::int16_t>(block), static_cast<std::uint16_t>(width),
+                                                                                static_cast<std::uint16_t>(height), static_cast<std::uint8_t>(bpp), Unnumbered(name)});
+    if (!listed.empty()) {
         const auto look = [&] {
             free = pool.texture_stack + pool.texture_num;
-            for (const std::uint16_t slot : listed->second) {
+            for (const std::uint16_t slot : listed) {
                 chosen = std::find(free, end, pool.texture_buf + slot);
                 if (chosen != end) {
                     break;
@@ -659,14 +658,14 @@ void CoopSeamTextureEnters(mgCTextureManager *manager, const char *name, int wid
             }
         };
         look();
-        if (chosen == end && std::any_of(listed->second.begin(), listed->second.end(), [&](std::uint16_t slot) { return GivenUp(pool, slot); })) {
+        if (chosen == end && std::any_of(listed.begin(), listed.end(), [&](std::uint16_t slot) { return GivenUp(pool, slot); })) {
             look();
         }
         if (chosen == end) { // (each slot of that name held: a CHECK line, the first said)
-            const std::uint16_t first = listed->second.front();
+            const std::uint16_t first = listed.front();
             ++g_named.list.held;
             if (++g_named.list.said <= 8) {
-                coop::LogLine("state: CHECK %s is named to slot %u, which holds %s: it takes a slot named for nothing\n", key.c_str(), first, Holder(pool.texture_buf[first]).c_str());
+                coop::LogLine("state: CHECK %s is named to slot %u, which holds %s: it takes a slot named for nothing\n", KeyOf(name, width, height, bpp, block).c_str(), first, Holder(pool.texture_buf[first]).c_str());
             }
         }
     }

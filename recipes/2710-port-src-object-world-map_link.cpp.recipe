@@ -1,0 +1,13 @@
+# port/src/object/world/map_link.cpp from Chronicle's port/src/object/world/map_link.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/map_link.cpp
+base port/src/object/world/map_link.cpp
+from 42de4691c5f5b917f94309907274638d3c83cdb6
+to 4388674ca296212d8e590fc678e4bf9aec3ec0ec
+@@ -5,0 +6,1
++#include "coop/seam/coop_seam.hpp"
+@@ -51,1 +52,1
+- a64eee0f7890da40
++    state = CoopStateShared<State>(std::move(candidate));
+@@ -75,1 +76,1
+- a64eee0f7890da40
++    state = CoopStateShared<State>(std::move(candidate));

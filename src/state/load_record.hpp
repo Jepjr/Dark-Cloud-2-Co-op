@@ -69,6 +69,10 @@ struct BuiltAlike {
 };
 // Whether no slot is named twice and each lies in the pool.
 bool SlotsOnce(const LoadRecord &record);
+// The slots the record names for a texture that enters, in its order. None of that size there: those of its name in that block. A map may bring a
+// picture twice, first in another size, and the second takes the slot of the first (mg_texture.cpp EnterCatalog: a replacement in place), so the
+// first goes where the second is to lie.
+std::vector<std::uint16_t> SlotsNamed(const std::vector<TextureSlot> &textures, const TextureSlot &enters);
 
 // The rule at a begin, in a load counting from a record: the numbers the arena counts on from. `from`: the record's for this arena
 // (none: the arena is not in it, it counts on as begun). `naming`: what of the register still names the arena or a turn of it the
@@ -181,6 +185,17 @@ inline bool SlotsOnce(const LoadRecord &record) {
         named[one.slot] = true;
     }
     return true;
+}
+
+inline std::vector<std::uint16_t> SlotsNamed(const std::vector<TextureSlot> &textures, const TextureSlot &enters) {
+    std::vector<std::uint16_t> same, resized;
+    for (const TextureSlot &one : textures) {
+        if (one.block == enters.block && one.name == enters.name) {
+            const bool size = one.width == enters.width && one.height == enters.height && one.bpp == enters.bpp;
+            (size ? same : resized).push_back(one.slot);
+        }
+    }
+    return same.empty() ? resized : same;
 }
 
 inline std::vector<std::vector<unsigned char>> LoadRecordWords(const LoadRecord &record, std::size_t room) {

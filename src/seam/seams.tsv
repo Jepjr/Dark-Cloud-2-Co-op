@@ -396,7 +396,7 @@ CoopSeamArenaAllocates	RecordArenaAllocation, BorrowProof (mg_memory.cpp)	first	
 CoopSeamHeldImages	EnterTextureSet, LoadCharacter, ReplaceCharacterTextureDocument (model_assets.cpp)	first	state	test_same_floor_old_pictures
 CoopSeamStateTake	Load (luau_runtime.cpp); LoadDungeonMain (dng_main.cpp), through the header templates	first	state	test_snapshot_floor
 CoopSeamStateGive	the same objects, as they end	first	state	test_snapshot_floor
-CoopSeamStateHold	Load (luau_runtime.cpp), LoadDungeonMain (dng_main.cpp), through CoopStateShared	first	state	test_snapshot_floor
+CoopSeamStateHold	Load (luau_runtime.cpp), LoadDungeonMain (dng_main.cpp), MapLink::BindPart, MapLink::BindPiece (map_link.cpp), through CoopStateShared	first	state	test_snapshot_floor
 CoopSeamStateText	Load (luau_runtime.cpp), through CoopStateText	first	state	test_link_return_state_wood_floor
 CoopSeamStateHolds	CSceneMap::Initialize, CSceneMap::OwnEditMap (scene.cpp), CScene::LoadMapFromMemory (sceneload.cpp), through CoopStateLetGo	first	state	test_snapshot_floor
 CoopSeamMesTable	ClsMes::SetBuff, ClsMes::SetBuff_system (nd_meswin.cpp)	told	state	test_snapshot_carry

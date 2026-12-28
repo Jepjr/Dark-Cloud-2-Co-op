@@ -1474,12 +1474,12 @@ template <typename T>
 void CoopStateDestroy(void *object) {
     static_cast<T *>(object)->~T();
 }
-template <typename T>
-std::shared_ptr<T> CoopStateShared() {
+template <typename T, typename... From>
+std::shared_ptr<T> CoopStateShared(From &&...from) {
     static_assert(alignof(T) <= 64);
     void                       *block = nullptr;
     const std::shared_ptr<void> held = CoopSeamStateHold(sizeof(T), CoopStateDestroy<T>, &block);
-    return std::shared_ptr<T>(held, ::new (block) T());
+    return std::shared_ptr<T>(held, ::new (block) T(std::forward<From>(from)...));
 }
 // What an object of a type is for, where the type alone says it: any other's maker names it, or the build stops.
 template <typename T>
