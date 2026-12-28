@@ -714,6 +714,9 @@ typedef char CoopPathChar;
 void CoopSeamDataPack(const CoopPathChar *location, const std::shared_ptr<const vfs::Mount> &mount);
 // ... and the game plays without any: it could not read one of them, or their list (datapacks.json).
 void CoopSeamDataPacksOff();
+// No pack replaces this name (packed: one does): the disc's own entry under the name the port asks for (lobby), or null.
+const std::vector<vfs::Ref> *CoopSeamDiscPicture(const std::shared_ptr<const vfs::Mount> &base, std::string_view name,
+                                                 bool packed);
 // BuildIndex (luau_runtime.cpp): the scripts the game runs, each by its name and its file, from the one folder it takes them from
 // (not called when it has none). The Hello compares them (lobby\hello_fill.cpp).
 void CoopSeamScripts(const std::unordered_map<std::string, std::filesystem::path> &modules);

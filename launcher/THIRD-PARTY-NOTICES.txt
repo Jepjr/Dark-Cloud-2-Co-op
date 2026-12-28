@@ -20,8 +20,8 @@ libwinpthread (libwinpthread-1.dll): the mingw-w64 project's licence, below.
 
 Built into the programs: Luau and Tracy (licences beside the game), cpptrace, fastgltf, nlohmann/json, quill and simdjson
 (licenses\), libdwarf (LGPL 2.1, licenses\libdwarf.txt and LGPL-2.1.txt; this project's sources and build scripts let you
-relink it), the math routines in src\fixmath from musl and others (licenses\fixmath.txt), and Rust libraries under the MIT,
-Apache 2.0 and similar licences. The game itself is built from ChronicleTwo by TheMoonPeople; its gameplay tables and scripts
+relink it), the math routines in src\fixmath from musl and others (licenses\fixmath.txt), and Rust libraries under their own
+licences (licenses\Rust.txt names each with its licence text and source). The game itself is built from ChronicleTwo by TheMoonPeople; its gameplay tables and scripts
 are not in this download (your first start fetches them from that project).
 
 Kazarov, the engine layer ChronicleTwo runs on, by TheMoonPeople: MIT licence (licenses\Kazarov.txt).

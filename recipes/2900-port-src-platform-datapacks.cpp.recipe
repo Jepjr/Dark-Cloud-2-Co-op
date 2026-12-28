@@ -1,0 +1,7 @@
+# port/src/platform/datapacks.cpp from Chronicle's port/src/platform/datapacks.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/datapacks.cpp
+base port/src/platform/datapacks.cpp
+from c340e5965b0fde7cb6eeaa37c6d768064ffc87d7
+to 4eeaa87dda08d1d2acb7cdc4e680153bd4b751a2
+@@ -239,0 +240,1
++    if (CoopSeamDiscPicture(base, relative, overrides.contains(vfs::FoldKey(relative)))) return CoopSeamDiscPicture(base, relative, false);
