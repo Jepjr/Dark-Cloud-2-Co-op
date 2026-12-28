@@ -48,6 +48,30 @@ struct PanePad {
 };
 std::vector<PanePad> AssignPads(std::vector<PanePad> panes, const std::vector<std::string> &there);
 
+// Whether a copy hears its controllers while another program is in front. DC1's launcher turns that on for every copy (DCO-613) and its windows tell
+// their controllers apart by who claimed which; a lone game here opens every controller, so two games started side by side would both play on one
+// press: they hear theirs only in front.
+// The players' copies on this PC, a row each in one small shared table: its process, and the window its picture is in (a lone game's is its
+// own, a split screen's panes have one). A row is free again when its process is gone, however it ended.
+class PadCopies {
+public:
+    explicit PadCopies(const std::string &name = "dc2coop-pads");
+    ~PadCopies();
+    PadCopies(const PadCopies &) = delete;
+    PadCopies &operator=(const PadCopies &) = delete;
+    // Says this copy's row, and whether a copy in another window is there. False when there is no table to ask.
+    bool MoreWindows(std::uint32_t pid, std::uint32_t window);
+
+private:
+    struct Table;
+    void  *mapping_ = nullptr;
+    Table *table_ = nullptr;
+    int    row_ = -1;
+};
+
+// The rule: always in front, and behind another program too unless a copy in another window would play on the same press.
+bool HearsPads(bool in_front, bool more_windows);
+
 // This copy's pane: its session's ring and its view there (present\split_view.cpp, once it has one); nullptr and -1 otherwise.
 struct Pane {
     Ring *ring = nullptr;

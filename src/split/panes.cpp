@@ -1,7 +1,13 @@
 // panes.cpp: panes.hpp. Jep, 2026-12-20.
 #include "coop/split/panes.hpp"
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstddef>
 #include <cstdio>
@@ -13,6 +19,8 @@ namespace coop::split {
 namespace {
 
 constexpr const char *kKeys[static_cast<int>(Layout::kCount)] = {"side", "stacked", "quarters", "wide0", "wide1", "wide2", "tall0", "tall1", "tall2"}; // CONST
+
+constexpr int kPadRows = 32; // CONST. More copies than one PC runs: one past the last has no row, and hears its controllers as if alone
 
 // LOCAL, lifetime: process. This copy's pane: presentation only, never read by the step.
 Pane g_pane;
@@ -167,6 +175,59 @@ std::vector<PanePad> AssignPads(std::vector<PanePad> panes, const std::vector<st
         open.erase(open.begin(), open.begin() + static_cast<std::ptrdiff_t>(give));
     }
     return panes;
+}
+
+struct PadCopies::Table { // (a new mapping is zeros: no row taken)
+    struct Row {
+        std::atomic<std::uint32_t> pid;
+        std::atomic<std::uint32_t> window;
+    } rows[kPadRows];
+};
+
+PadCopies::PadCopies(const std::string &name) {
+    mapping_ = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Table), ("Local\\" + name).c_str());
+    if (mapping_ != nullptr) {
+        table_ = static_cast<Table *>(MapViewOfFile(mapping_, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Table)));
+    }
+}
+
+PadCopies::~PadCopies() {
+    if (table_ != nullptr) {
+        if (row_ >= 0) {
+            table_->rows[row_].pid.store(0);
+        }
+        UnmapViewOfFile(table_);
+    }
+    if (mapping_ != nullptr) {
+        CloseHandle(mapping_);
+    }
+}
+
+bool PadCopies::MoreWindows(std::uint32_t pid, std::uint32_t window) {
+    if (table_ == nullptr) {
+        return false;
+    }
+    bool more = false;
+    for (int r = 0; r < kPadRows; r++) {
+        Table::Row   &row = table_->rows[r];
+        std::uint32_t was = row.pid.load();
+        if (was != 0 && was != pid && Ended(was)) {
+            was = row.pid.compare_exchange_strong(was, 0) ? 0 : row.pid.load();
+        }
+        if (row_ < 0 && was == 0 && row.pid.compare_exchange_strong(was, pid)) {
+            row_ = r;
+        }
+        if (r == row_) {
+            row.window.store(window);
+        } else if (was != 0 && row.window.load() != window) {
+            more = true;
+        }
+    }
+    return more;
+}
+
+bool HearsPads(bool in_front, bool more_windows) {
+    return in_front || !more_windows;
 }
 
 void SetThisPane(const Pane &pane) {

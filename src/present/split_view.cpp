@@ -418,10 +418,7 @@ void TakePane(SplitView &s) {
                     ok ? "" : SDL_GetError());
         }
     }
-    if (const bool focused = s.ring->Focused(); s.own_input && focused != s.focused) { // (as a window of its own: SDL drops a controller's presses out of focus)
-        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, focused ? "1" : "0");
-        s.focused = focused;
-    }
+    s.focused = s.ring->Focused();
     TakeKeys(s);
     if (s.ending || now - s.window_looked < 250'000'000) {
         return;
@@ -435,6 +432,32 @@ void TakePane(SplitView &s) {
         SDL_Event quit{};
         quit.type = SDL_EVENT_QUIT;
         SDL_PushEvent(&quit);
+    }
+}
+
+// SDL drops a controller's presses while no window of this copy's is in front, and a pane's own never is, unless its hint says otherwise: said here
+// for a lone game and a pane alike (split\panes.hpp has the rule). A player's own SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS stands over it.
+// The keyboard and mouse go by the window in front, as before. A Multiwindow player's copy opens its own player's controller alone: always heard.
+void HearPads(const SplitView &s) {
+    // LOCAL, lifetime: process. This copy's row among the players' copies on this PC, and its last look at the rows.
+    static struct { std::unique_ptr<split::PadCopies> copies; std::int64_t looked = 0; bool more_windows = false; } here;
+    if (SDL_WasInit(SDL_INIT_GAMEPAD) == 0 || split::OwnWindowSeat()) { // (a test's copy opens no controller)
+        return;
+    }
+    const bool         pane = s.on && s.ring != nullptr;
+    const std::int64_t now = split::NowNs();
+    if (here.copies == nullptr || now - here.looked >= 500'000'000) {
+        here.looked = now;
+        if (here.copies == nullptr) {
+            here.copies = std::make_unique<split::PadCopies>();
+        }
+        const std::uint32_t own = GetCurrentProcessId(), window = pane ? s.ring->WindowPid() : 0;
+        here.more_windows = here.copies->MoreWindows(own, window != 0 ? window : own);
+    }
+    const bool hears = split::HearsPads(pane && s.focused, here.more_windows); // (a lone game's window in front needs no hint)
+    if (hears != SDL_GetHintBoolean(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, false) &&
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, hears ? "1" : "0")) {
+        LogLine("coop: controllers with another program in front: %s", hears ? "heard" : "not heard");
     }
 }
 
@@ -458,6 +481,7 @@ void TickPumped() {
     if (s.ring != nullptr && s.on) {
         TakePane(s);
     }
+    HearPads(s);
     if (s.ring == nullptr || !s.on || count == s.tick_count) {
         return;
     }
@@ -564,7 +588,6 @@ void CoopSeamClockSet() {
             PortAutosave = g_split.own_input;
             if (coop::OpenRing(g_split) && g_split.own_input) {
                 coop::HearThisPane(); // (first: a controller's speaker opens with the controllers)
-                SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "0");
                 InputInitForRun(false);
                 coop::PlayAloud();
             }
