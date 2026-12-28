@@ -6,7 +6,7 @@
 // arrivals.hpp) for its state, by the one way in (RejoinAsk), and plays on meanwhile; the copy that was there first serves and goes
 // on playing.
 
-constexpr int kLeaderBits = 3; // a place's word: the place, and in its low bits the row of the player that leads the group there
+constexpr int kLeaderBits = std::max(3, static_cast<int>(std::bit_width(static_cast<unsigned>(kMaxPlayers - 1)))); // a place's word: the place, and in its low bits the row of the player that leads the group there
 static_assert(kMaxPlayers <= 1 << kLeaderBits);
 
 wire::PlayerSet PartedFrom(const Link &l);                  // (link_words.ipp)
@@ -39,6 +39,8 @@ session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused); // (link_s
 void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame);                  // (link_newcomer.ipp)
 std::optional<Character> HeroToOffer(const Link &l, PlayerNo arriver);                                             // (link_newcomer.ipp)
 bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &commands);             // (link_newcomer.ipp)
+void SeatedHeard(Link &l, const session::SeatedCommand &who, PlayerNo sender);                     // (link_newcomer.ipp)
+bool SaidFirst(const Link &l, PlayerNo arriver);                                                   // (link_newcomer.ipp)
 bool AsksAnchors(const Link &l, PlayerNo player);                                                  // (link_newcomer.ipp)
 void AnchorLeft(Link &l);                                                                          // (link_newcomer.ipp)
 bool ComesByTown(Link &l, PlayerNo arriver);                                                       // (link_newcomer.ipp)

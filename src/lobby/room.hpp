@@ -10,9 +10,9 @@
 // one seat's (DC1 NameInUse), its name matched whatever its case (profiles.hpp). Ready needs a profile and a hero; Start (the
 // host's) needs every seated player ready. A new profile starts with an empty bag (players NewBag: a profile no save holds);
 // the room's list is the profiles the host's save folder keeps (profiles.hpp), a new name listed at once. Monster badges
-// are characters too, not offered here yet: kHeroes is the game's two, Max and Monica.
-// Seats past what the game can play (RoomSeats: one a hero, kHeroes of kMaxPlayers) are never given: a joiner past them hears
-// a room with no seat of its own and its join is answered that the game is full (NoSeatWords); view does not draw them
+// are characters too, offered once core may_play.hpp says they may be played.
+// Seats past what the game can play (RoomSeats: kMaxPlayers, or one a playable character where those are fewer) are never given: a joiner
+// past them hears a room with no seat of its own and its join is answered that the game is full, and why (NoSeatWords); view does not draw them
 // (DC1 coop_lobby.hpp kLinkPlayers, LinkSeats; DC1 dims them "coming later", the owner wants them unseen: DCO2-NEW-coop-s11-seats-shown).
 // The room ends with its lobby (a Circle out, the host's closed word, the host's copy gone: RoomEnd) or with its session (link
 // Close: RoomSessionEnded, DC1 coop_lobby_step.ipp SessionEnded, DCO-715): the in-game Multiplayer row is lit only while one
@@ -25,19 +25,19 @@
 #include <vector>
 
 #include "coop/core/join_wait.hpp"
+#include "coop/core/may_play.hpp"
 #include "coop/core/player_types.hpp"
 #include "coop/session/lobby_wire.hpp"
 
 namespace coop::lobby {
 
-// The characters a player may pick, by their numbers: 0 Maximilian, 1 Monica. The badges after them are not offered yet, and a say that
-// names one is refused; which of them are, and with them seats 3 and 4, is a later step's (reviews\four-players-1221.md C2, O1).
-inline constexpr int kHeroes = Character::kHeroes;
-
-// The seats a room gives: one a hero, at most kMaxPlayers (a value, never a branch: the badges raise it).
+// The seats a room gives: as many as may play, kMaxPlayers, or as there are characters that may be played (core may_play.hpp), whichever is
+// fewer: nobody is seated with no character left to play.
 int RoomSeats();
-// A joiner's answer to a room the host said with no seat of its own (yours 0): what its title's window says; nothing for a
-// room with its seat. One rule for the joiner's room (RoomHeard) and a test's third ask (testhooks lobby_row.cpp).
+// The pick a seat begins on: the first character no other seat holds.
+int FirstPick(int seat);
+// A joiner's answer to a room the host said with no seat of its own (yours 0): what its title's window says, with the reason where it is
+// the characters that ran out; nothing for a room with its seat. One rule for the joiner's room (RoomHeard) and a test's third ask (testhooks lobby_row.cpp).
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room);
 
 enum class RoomRole { kNone, kHost, kJoiner };

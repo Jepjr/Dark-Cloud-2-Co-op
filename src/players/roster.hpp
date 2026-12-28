@@ -49,8 +49,8 @@ std::optional<PlayerNo> HolderOf(Character character);
 Character WhoseBody(PlayerNo player, HeroId body);
 // Whether the player may take the character: nobody else in plays it and nobody else gone keeps it.
 bool CharacterFree(Character character, PlayerNo for_player);
-// The character a player coming in takes when it picks none: the one it kept, else first if free, else the first free hero (a
-// badge is only ever picked). Never one that another player on its way in picked. Nothing: both heroes are taken.
+// The character a player coming in takes when it picks none: the one it kept, else first if free, else the first free one of those who may be
+// played (core may_play.hpp). Never one that another player on its way in picked. Nothing: every one of them is taken.
 std::optional<Character> FreeCharacter(PlayerNo for_player, Character first);
 
 // The players on their way in, by what each picked in the lobby: said at the session's open by the copy that leads it, carried to an arriver with

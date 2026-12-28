@@ -17,7 +17,7 @@ bool JoinUnderWay(const Link &l) {
     const lobby::RoomNow &room = lobby::Room();
     for (PlayerNo player : AllPlayers()) {
         const bool seated = room.begun && room.room.seats[static_cast<std::size_t>(player.row())].state != session::SeatState::kOpen;
-        if (l.newcomer[player.row()] != Link::Coming::kNone || (seated && l.lockstep && !l.start.own.Has(player) &&
+        if (l.newcomers.Of(player) != session::Coming::kNone || (seated && l.lockstep && !l.start.own.Has(player) &&
                                                                 !l.lockstep->members().Now().in.Has(player))) {
             return true;
         }

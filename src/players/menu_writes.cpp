@@ -163,7 +163,7 @@ void RunMark(PlayerNo player, const PlayerAct &act) {
     }
     unsigned in = 0;
     for (const PlayerNo one : AllPlayers()) {
-        in |= roster::In(one) ? 1u << one.row() : 0u;
+        in |= roster::In(one) ? marks::BitOf(one) : 0u;
     }
     const auto looked = [&](USER_PICTURE_INFO &photo) { photo.is_new = marks::Looked(photo.is_new, player, in); };
     if (act.quantity == 0) {

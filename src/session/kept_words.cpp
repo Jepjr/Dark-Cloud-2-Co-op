@@ -244,7 +244,7 @@ bool KeptWords::Take(const unsigned char *bytes, std::size_t size, wire::PlayerS
     wire::Reader                                          r("kept words", bytes, size);
     std::vector<std::pair<WorldCommand, wire::PlayerSet>> read;
     while (r.ok() && r.left() > 0) {
-        const auto                           bits = r.take<std::uint8_t>("kept words: has");
+        const auto                           bits = r.take<wire::PlayerSet::Bits>("kept words: has");
         const std::optional<wire::PlayerSet> has = wire::PlayerSet::FromBits(bits);
         r.fits(has.has_value(), "kept words: has", bits);
         const std::optional<Command>      command = ReadCommand(r);

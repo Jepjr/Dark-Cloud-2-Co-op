@@ -46,7 +46,7 @@ bool WriteFrameMessage(wire::Writer &w, const FrameMessage &message) {
 // frames held there and never sent again. By each other alone: a copy on its way back is rightly any number of frames behind its group.
 std::optional<FrameMessage> ReadFrameMessage(wire::Reader &r) {
     FrameMessage message;
-    const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<std::uint8_t>("own"));
+    const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     message.own = own.value_or(wire::PlayerSet());
     message.gone_on = r.within(r.take<std::uint8_t>("gone_on"), 0, 1, "gone_on") != 0;
@@ -55,7 +55,7 @@ std::optional<FrameMessage> ReadFrameMessage(wire::Reader &r) {
     for (Tick &held : message.held) {
         held = r.within(r.take<Tick>("held"), message.next - 1, message.next + kKept, "held");
     }
-    const std::optional<wire::PlayerSet> holding = wire::PlayerSet::FromBits(r.take<std::uint8_t>("holding"));
+    const std::optional<wire::PlayerSet> holding = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("holding"));
     r.fits(holding.has_value(), "holding", 0);
     message.holding = holding.value_or(wire::PlayerSet());
     for (std::uint16_t &silence : message.silence_ms) {
@@ -150,7 +150,7 @@ void WriteRestWord(wire::Writer &w, const RestWord &word) {
 
 std::optional<RestWord> ReadRestWord(wire::Reader &r) {
     RestWord                             word;
-    const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<std::uint8_t>("own"));
+    const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     word.own = own.value_or(wire::PlayerSet());
     word.stay = r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
@@ -184,7 +184,7 @@ void WriteLeaveWord(wire::Writer &w, const LeaveWord &word) {
 
 std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r) {
     LeaveWord                            word;
-    const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<std::uint8_t>("own"));
+    const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     word.own = own.value_or(wire::PlayerSet());
     word.last = r.within(r.take<Tick>("last"), 0, INT64_MAX / 2, "last");

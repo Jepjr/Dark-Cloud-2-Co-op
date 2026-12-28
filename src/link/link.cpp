@@ -9,6 +9,7 @@
 #include "coop/link/steam_link.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -65,6 +66,7 @@
 #include "coop/session/kept_looks.hpp"
 #include "coop/session/kept_words.hpp"
 #include "coop/session/members.hpp"
+#include "coop/session/newcomers.hpp"
 #include "coop/session/offer.hpp"
 #include "coop/session/pace.hpp"
 #include "coop/session/stands_on.hpp"
@@ -181,9 +183,7 @@ struct TownWay {
 // lockstep, and the frame in the tick rows. A copy's own: nothing here is summed (the frames it carries are, as the step reads
 // them).
 struct Link {
-    // A friend who comes into the session under way, by player: how far (link_newcomer.ipp, s8-drop-in). The leader's copy.
-    enum class Coming : unsigned char { kNone, kAsks, kSaid, kTaken, kOffered };
-    Coming                               newcomer[kMaxPlayers] = {};
+    session::Newcomers                   newcomers;            // the friends who come into the session under way: how far each is (link_newcomer.ipp)
     int                                  join_town = -1;       // the town the last one taken starts in
     bool                                 no_save_said = false; // (its save not built yet: said once)
     long long                            replayed = 0;         // frames of a leader's log this copy was given since its link opened (Feed)
@@ -370,7 +370,6 @@ struct Link {
     QuietLink                            event_quiet[kMaxPlayers]; // by the silent player: an own event of theirs waits (EventsOfSilent)
     QuietLink                            talk_quiet[kMaxPlayers];  // ... a half-done talk elsewhere, by its player (TalkOfSilent), and whose was let go
     wire::PlayerSet                      talk_let_go;
-    wire::PlayerSet                      over;                          // on their way in at Start, and come no more: to be said (ArriverGone, ComesOver)
     bool                                 left_said[kMaxPlayers] = {}; // ... and quit there: named left by this copy, the leader's (LeftElsewhere)
     bool                                 doors_for_all = false; // a test's (DoorsForAllForTest)
     bool                                 return_waits = false; // a test's: no return yet (ReturnWaitsForTest)
@@ -379,7 +378,7 @@ struct Link {
     std::optional<PlayerNo>              held_parts; // a test's: the player held for such a cut counts as parted (HeldPartsForTest)
     std::optional<PlayerNo>              held_was;   // ... as the last frame had it (FollowApart)
 };
-using Newcomer = Link::Coming;
+using Newcomer = session::Coming;
 Link g_link;
 
 // LOCAL, lifetime: process. A row's own act in the step a way out was asked (OnLeaveForTest); none in a player's copy.

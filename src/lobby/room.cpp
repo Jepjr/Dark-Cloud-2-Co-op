@@ -109,12 +109,26 @@ const RoomNow &Room() {
 }
 
 int RoomSeats() {
-    return std::min(kHeroes, kMaxPlayers);
+    return std::min(PlayableCount(), kMaxPlayers);
+}
+
+int FirstPick(int seat) {
+    const int first = NextPlayable(-1, 1);
+    for (int pick = first, tries = PlayableCount(); tries > 0; --tries, pick = NextPlayable(pick, 1)) {
+        if (!HeroHolder(pick, seat)) {
+            return pick;
+        }
+    }
+    return first;
 }
 
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room) {
     if (room.yours >= 1 && room.yours <= kMaxPlayers) {
         return std::nullopt;
+    }
+    const auto taken = std::ranges::count_if(room.seats, [](const LobbySeat &seat) { return seat.state != SeatState::kOpen; });
+    if (taken < kMaxPlayers) { // (more could play, had they somebody to play)
+        return "This game is full.\nEvery character is taken.";
     }
     return "This game is full."; // (DC1 messages.ipp "the host's lobby has no seat for this copy"; no word of seats to come: the owner, 12-26)
 }
@@ -210,7 +224,7 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
     }
     ++g_room.heard;
     LobbySeat &taken = SeatOf(seat);
-    taken.hover = say.hero < kHeroes ? say.hero : -1; // (whatever is refused below, its slot shows the hero its player is on)
+    taken.hover = MayPlay(say.hero) ? say.hero : -1; // (whatever is refused below, its slot shows the hero its player is on)
     // A profile is one seat's (DC1 coop_lobby_profiles.ipp Name, NameInUse: one bag per profile), spelt as the host keeps it.
     const std::string name = ProfileSpelling(say.profile);
     if (const std::optional<int> holder = ProfileHolder(name, seat)) {
@@ -231,8 +245,8 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
             listed.push_back(name);
         }
     }
-    if (say.hero >= kHeroes) {
-        *why = "no such hero";
+    if (say.hero >= 0 && !MayPlay(say.hero)) {
+        *why = "nobody may play character " + std::to_string(say.hero);
         taken.state = SeatState::kChoosing;
         taken.hero = -1;
         return false;

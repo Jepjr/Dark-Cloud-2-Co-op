@@ -367,6 +367,7 @@ void FollowApart(Link &l, const session::Due &due, bool anchored) {
         }
     });
     if (cut) {
+        l.newcomers.Elsewhere();
         sync::ThingsCut(); // (a town being built: what stands in it by now is in both worlds)
         for (PlayerNo player : AllPlayers()) { // (its offers were its old group's: who was coming comes to that one, or asks anew)
             if (l.offers && l.offers->Offered(player)) {
@@ -774,17 +775,6 @@ void MovedWords(Link &l) {
     l.words.to = l.words.tellers = {};
     coop::LogLine("link: coming back: %zu of the world's words go along\n", l.words.kept.size());
     coop::LogTold(g_told, "row: world words go along kept=" + std::to_string(l.words.kept.size()));
-}
-
-// The leader's copy: a friend who sat in the lobby at Start and left it, dropped, or quit before it was in comes no more. Said once with this
-// copy's input, so every copy lets the hero it picked go on one frame (FollowApplied): the hold of a place's start (players PlaceBody) ends there.
-void ComesOver(Link &l, std::vector<session::Command> &commands) {
-    for (PlayerNo player : AllPlayers()) {
-        if (l.over.Has(player) && roster::PickOf(player) && !l.lockstep->members().Now().in.Has(player)) {
-            commands.push_back(session::Make(session::OutCommand{player, session::OutWhy::kGaveUp}));
-        }
-    }
-    l.over = {};
 }
 
 // The leader's copy: a player in another place, or named dropped, whose copy said it quits there, or died there and was started again, is named left; one of the

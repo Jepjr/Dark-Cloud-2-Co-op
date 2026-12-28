@@ -63,6 +63,8 @@ enum class CommandKind : std::uint8_t {
               // starter's start now or cancel, with the question's number (the player's own; DCO2-NEW-coop-s9-ready-box)
     kMod,     // a player's act of another mod's (state mod_door.hpp): the act's id and its bytes, run by the mod's own routine in the
               // player's pass at the tick (the player's own; DCO2-NEW-coop-s14-mod-state)
+    kSeated,  // the word of the copy whose lobby seated a friend in the game under way (newcomers.hpp): who, as whom and where it starts; whoever
+              // leads takes it in (any member's; the table stays)
     kCount
 };
 const char *CommandKindName(CommandKind kind);
@@ -126,6 +128,15 @@ struct OutCommand {
     std::optional<Character> hero = std::nullopt; // kParted alone: a friend comes into the session under way as this one, in a place of its own (s8-drop-in; none: no newcomer)
     std::string name = {}; // ... and the profile it plays, as InCommand's
     friend bool operator==(const OutCommand &, const OutCommand &) = default;
+};
+// A friend its sender's lobby seated, ready to come in: whoever leads says its coming (OutCommand::hero) and offers.
+struct SeatedCommand {
+    PlayerNo                 player;
+    std::uint32_t            number = 1; // the times that lobby gave this seat, from 1: a word said again is no other friend
+    std::optional<Character> hero = std::nullopt; // its pick
+    std::string              name = {};           // the profile it plays
+    int                      town = 0;            // the town it starts in, should the leader's game name none by then
+    friend bool operator==(const SeatedCommand &, const SeatedCommand &) = default;
 };
 struct LeadCommand {
     PlayerNo to;
@@ -279,6 +290,7 @@ private:
     friend Command                Make(const InCommand &in);
     friend Command                Make(const OutCommand &out);
     friend Command                Make(const LeadCommand &lead);
+    friend Command                Make(const SeatedCommand &seated);
     friend Command                Make(const RefreshCommand &refresh);
     friend Command                Make(const LoadoutCommand &loadout);
     friend Command                Make(const ActiveCommand &active);
@@ -297,6 +309,7 @@ private:
 Command Make(const InCommand &in);
 Command Make(const OutCommand &out);
 Command Make(const LeadCommand &lead);
+Command Make(const SeatedCommand &seated);
 Command Make(const RefreshCommand &refresh);
 Command Make(const LoadoutCommand &loadout);
 Command Make(const ActiveCommand &active);
@@ -314,6 +327,7 @@ Command Make(const ModCommand &mod);
 std::optional<InCommand>   AsIn(const Command &command);
 std::optional<OutCommand>  AsOut(const Command &command);
 std::optional<LeadCommand> AsLead(const Command &command);
+std::optional<SeatedCommand> AsSeated(const Command &command);
 std::optional<RefreshCommand> AsRefresh(const Command &command);
 std::optional<LoadoutCommand> AsLoadout(const Command &command);
 std::optional<ActiveCommand>  AsActive(const Command &command);

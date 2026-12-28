@@ -9,6 +9,8 @@
 #include <optional>
 #include <span>
 
+#include "coop/core/max_players.hpp"
+
 namespace coop {
 
 inline constexpr int kBesideWays = 8;
@@ -42,14 +44,18 @@ inline bool SpotHeld(const float *point, std::span<const Standing> holders) {
     });
 }
 
-// The first free spot round `at`: four rings of the eight ways, the nearest first. free(point): whether a body can stand there; it may set
+// Rings enough for everybody in a passage one body wide: two spots a ring, before and behind, and a ring to spare for a way out.
+inline constexpr int   kBesideRings = std::max(4, kMaxPlayers / 2 + 1);
+inline constexpr float kBesideStep = 30.0f; // (the step apart the place's start gives its members)
+inline constexpr float kBesideFar = kBesideStep * static_cast<float>(kBesideRings); // the furthest spot given
+
+// The first free spot round `at`: rings of the eight ways, the nearest first. free(point): whether a body can stand there; it may set
 // the point's height. False: none, spot untouched.
 template <class Free> bool FindBeside(const float *at, float yaw, Free &&free, float *spot) {
-    constexpr float kStep = 30.0f; // (the step apart the place's start gives its members)
-    for (int ring = 1; ring <= 4; ++ring) {
+    for (int ring = 1; ring <= kBesideRings; ++ring) {
         for (int way = 0; way < kBesideWays; ++way) {
             const std::array<float, 2> turn = BesideWay(way, yaw);
-            const float                out = kStep * static_cast<float>(ring);
+            const float                out = kBesideStep * static_cast<float>(ring);
             float                      point[3] = {at[0] + turn[0] * out, at[1], at[2] + turn[1] * out};
             if (free(point)) {
                 std::copy(point, point + 3, spot);

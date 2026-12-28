@@ -56,7 +56,7 @@ std::vector<StoryTold> g_story_told;
 // SHARED, lifetime: tick. The start the last StoryFrame came to, the same on every copy of the group (TakeStoryGo).
 std::optional<StoryGo> g_story_go;
 
-constexpr std::size_t kStoryBytes = 4 + 1 + 4 + 1 + 1 + session::ReadyTable::kBytes + story_call::kBytes + seal::kBytes;
+constexpr std::size_t kStoryBytes = 4 + 1 + 4 + sizeof(wire::PlayerSet::Bits) + 1 + session::ReadyTable::kBytes + story_call::kBytes + seal::kBytes;
 
 wire::PlayerSet Here() {
     wire::PlayerSet here;
@@ -465,7 +465,7 @@ bool TakeStory(std::span<const unsigned char> bytes, bool put) {
     story.number = r.take<std::uint32_t>("story number"); // (any)
     story.door = static_cast<Door>(r.index(r.take<std::uint8_t>("story door"), static_cast<std::size_t>(Door::kCount), "story door"));
     story.persons = r.take<std::uint32_t>("story persons"); // (any: bits of persons)
-    const auto goes = wire::PlayerSet::FromBits(r.take<std::uint8_t>("story goes"));
+    const auto goes = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("story goes"));
     story.way = r.index(r.take<std::uint8_t>("story way"), 2, "story way") != 0;
     const auto                 table = session::ReadyTable::Read(r);
     const unsigned char *const calls = r.bytes(story_call::kBytes, "story calls");

@@ -98,6 +98,11 @@ void CoopSeamFramePads() {
             link::LeftElsewhere(l, commands);
             link::EventsOfSilent(l, player);
         }
+        if (player == link::LowestOf(l.start.own)) { // (whom this copy's lobby seated, or that such a one comes no more: whoever leads takes it in)
+            if (const std::optional<session::Command> word = l.newcomers.Say(lockstep.Next(), link::GroupAt(l, lockstep.Next()))) {
+                commands.push_back(*word);
+            }
+        }
         if (player == link::OfferingPlayer(l)) { // the leader's offers, made as asked: each In with its input (s7-join-edges: the
             link::Part(l, link::FramePart::kFeed);
             { // group's leader at the time, not the session's first player)
@@ -180,9 +185,11 @@ void CoopSeamFramePads() {
     link::Rephase(l, waited);
     if (l.load && l.loading == 0 && l.load->End()) {
         link::LoadOver(l);
-    } else if (!l.load && l.arrival && !l.rejoin && l.arrival->head() && !l.behind && lockstep.HeardNext(*l.first) &&
-               *lockstep.HeardNext(*l.first) > l.arrival->head()->from) {
-        link::ArrivalOver(l); // (no word: with the group once its leader's copy is not past it)
+    } else if (!l.load && l.arrival && !l.rejoin && l.arrival->head() && !l.behind) {
+        const std::optional<session::Tick> next = lockstep.HeardNext(l.arrival->Server().value_or(*l.first));
+        if (next && *next > l.arrival->head()->from) { // (who served it, whoever leads: the session's first player may stand elsewhere)
+            link::ArrivalOver(l); // (no word: with the group once its leader's copy is not past it)
+        }
     }
     // The return (s7-drop-hold): a copy apart asks at once (not in a load); its word set from its head; its offer whole, its
     // mode asked to end (CoopSeamModeLeave).

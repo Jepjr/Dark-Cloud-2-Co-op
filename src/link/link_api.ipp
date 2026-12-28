@@ -134,9 +134,11 @@ bool Linked() {
 
 bool ArriverIn(PlayerNo player) {
     const Link    &l = g_link;
-    const Newcomer step = l.newcomer[player.row()];
-    if (step != Newcomer::kNone) { // (one who has not asked yet is not in, though its seat's earlier copy, dead in another place, is)
-        return step != Newcomer::kAsks;
+    if (l.newcomers.Waits(player)) {
+        return false; // (one whose coming is not said yet is not in, though its seat's earlier copy, dead in another place, is)
+    }
+    if (l.newcomers.Of(player) != Newcomer::kNone) {
+        return true;
     }
     return roster::In(player) || (l.offers && l.offers->Offered(player));
 }
@@ -150,12 +152,11 @@ void ArriverGone(PlayerNo player) {
     if (!l.lockstep || !l.offers || l.start.own.Has(player) || ArriverIn(player)) {
         return;
     }
-    l.newcomer[player.row()] = Newcomer::kNone;
+    l.newcomers.Unseat(player);
     l.offers->Done(player); // (an ask of its heard and not yet answered)
     l.ctl->Settle(player);
     RecordGone(l, player);
     l.refused_there[player.row()] = {};
-    l.over = roster::PickOf(player) ? l.over.With(wire::PlayerSet::Of(player)) : l.over;
     coop::LogLine("link: player %d comes no more: nothing of its coming is kept\n", player.number());
 }
 
@@ -195,10 +196,7 @@ bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Ch
         l.start.peers.push_back(Peer{at, one});
     }
     l.ctl->Plays(one); // (a lobby's copy: one player)
-    l.newcomer[player.row()] = Newcomer::kAsks;
-    l.join_town = town;
-    l.start.heroes[player.row()] = hero;
-    l.start.names[player.row()] = name;
+    l.newcomers.Seat(session::SeatedCommand{player, 1, hero, name, std::max(town, 0)}); // (said with this copy's input: SeatedHeard)
     coop::LogLine("link: player %d comes into the game under way from %s by link row %d: it arrives by its offer, the one way in\n",
                   player.number(), at.LogText().c_str(), row->index());
     return true;

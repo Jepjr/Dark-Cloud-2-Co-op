@@ -163,7 +163,7 @@ std::optional<OfferPiece> ReadOfferPiece(wire::Reader &r) {
             break;
         }
         case OfferWhat::kGivenUp: {
-            const auto                           bits = r.take<std::uint8_t>("piece leaving");
+            const auto                           bits = r.take<wire::PlayerSet::Bits>("piece leaving");
             const std::optional<wire::PlayerSet> leaving = wire::PlayerSet::FromBits(bits);
             r.fits(leaving && !leaving->empty(), "piece leaving", bits);
             piece.leaving = leaving.value_or(wire::PlayerSet());

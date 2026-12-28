@@ -1,6 +1,6 @@
 // lockstep_start.ipp: the start with every player in at frame 0: the copies meet before it and take one first delay (part of lockstep.cpp, included in place: no unit of its own). Jep, 2026-12-15.
 void WriteStartWord(wire::Writer &w, const StartWord &word) {
-    w.put(static_cast<std::uint8_t>(word.own.bits()));
+    w.put(word.own.bits());
     w.put(static_cast<std::uint8_t>((word.meeting ? 1 : 0) | (word.decided ? 2 : 0)));
     w.put(word.delay);
     w.put(word.stamp);
@@ -14,7 +14,7 @@ void WriteStartWord(wire::Writer &w, const StartWord &word) {
 
 std::optional<StartWord> ReadStartWord(wire::Reader &r) {
     StartWord                            word;
-    const std::uint8_t                   own = r.take<std::uint8_t>("own");
+    const wire::PlayerSet::Bits          own = r.take<wire::PlayerSet::Bits>("own");
     const std::optional<wire::PlayerSet> players = wire::PlayerSet::FromBits(own);
     r.fits(players.has_value() && !players->empty(), "own", own);
     word.own = players.value_or(wire::PlayerSet());

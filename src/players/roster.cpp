@@ -3,6 +3,7 @@
 
 #include <utility>
 
+#include "coop/core/may_play.hpp"
 #include "coop/players/records.hpp"
 #include "coop/players/trade.hpp"
 #include "coop/state/checksum.hpp"
@@ -113,9 +114,15 @@ std::optional<Character> FreeCharacter(PlayerNo for_player, Character first) {
     if (row.state == Member::kGone && !row.said_quit) {
         return row.character;
     }
-    for (Character character : {first, Character::Max(), Character::Monica()}) {
+    const auto may = [&](Character character) {
         const std::optional<PlayerNo> picker = PickerOf(character);
-        if (CharacterFree(character, for_player) && (!picker || picker == for_player)) {
+        return MayPlay(character) && CharacterFree(character, for_player) && (!picker || picker == for_player);
+    };
+    if (may(first)) {
+        return first;
+    }
+    for (int number = 0; number < Character::kCount; ++number) {
+        if (const Character character = *Character::FromNumber(number); may(character)) {
             return character;
         }
     }

@@ -188,6 +188,11 @@ void Begin(std::unique_ptr<transport::Endpoint> endpoint, int seat, const sessio
     Start start;
     start.own = wire::PlayerSet::Of(*PlayerNo::FromNumber(seat));
     start.session = SessionPlayers(room);
+    start.open = wire::PlayerSet();
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        const bool taken = room.seats[static_cast<std::size_t>(s - 1)].state != session::SeatState::kOpen;
+        start.open = taken ? *start.open : start.open->With(wire::PlayerSet::Of(*PlayerNo::FromNumber(s)));
+    }
     std::vector<Peer> seated;
     if (centre) {
         for (int s = 1; s <= kMaxPlayers; ++s) {

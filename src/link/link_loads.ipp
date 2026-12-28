@@ -36,13 +36,19 @@ void TakeIntoRoster(Link &l, PlayerNo player, std::optional<Character> pick) {
 // copy's own player's out on a live frame is its own leave (its world goes with it, or it lived through a drop and plays on);
 // below its own_from it is the log's past (a copy that comes back replays it): taken as every copy took it.
 void FollowApplied(Link &l, const session::Due &due) {
+    if (due.frame == l.lockstep->settings().start) { // (a lockstep's first frame: this copy came to a group, or began one)
+        l.newcomers.Elsewhere();
+    }
     // The session's leader as the table holds it from this frame (the one that judges a leader's command): every leader's rule
     // in players asks it (SessionLeader; DCO2-NEW-coop-s7-host-settings)
     SetSessionLeader(std::optional<std::optional<PlayerNo>>{l.lockstep->members().Now().leader});
     // ... and who the group is: whose pad the game reads outside a pass (OutsidePlayer; DCO2-NEW-coop-s14-old-list-floor)
     SetLinkGroup(l.lockstep->members().Now().in.bits());
     for (const session::Outcome &outcome : due.applied ? due.applied->outcomes : std::vector<session::Outcome>{}) {
-        // (one that never came gave up: the table has no such player and refuses it, on this one frame on every copy. ComesOver, link_words.ipp)
+        if (const std::optional<session::SeatedCommand> who = l.newcomers.Follow(outcome, due.frame)) {
+            SeatedHeard(l, *who, outcome.sender);
+        }
+        // (one that never came gave up: the table has no such player and refuses it, on this one frame on every copy. session Newcomers::Say)
         if (const std::optional<session::OutCommand> over = session::AsOut(outcome.command);
             over && over->why == session::OutWhy::kGaveUp && outcome.refusal == session::Refusal::kNotIn && roster::PickOf(over->player)) {
             roster::ComesNoMore(over->player);
@@ -71,8 +77,8 @@ void FollowApplied(Link &l, const session::Due &due) {
                 if (ReleaseOut(*out, due.frame, ended) && live) {
                     SayGone(*out, ended);
                 }
-                if (Link::Coming &step = l.newcomer[out->player.row()]; session::SaidQuit(out->why) && step == Link::Coming::kOffered) {
-                    step = Link::Coming::kNone; // (it quit before it stood anywhere: its offer goes with it, or an anchor is made for it at each area start)
+                if (session::SaidQuit(out->why) && l.newcomers.Of(out->player) == session::Coming::kOffered) {
+                    l.newcomers.Done(out->player); // (it quit before it stood anywhere: its offer goes with it, or an anchor is made for it at each area start)
                     l.offers->Done(out->player);
                 }
                 if (const std::optional<session::OfferHead> offered = l.offers ? l.offers->Offered(out->player) : std::nullopt; offered && !offered->town && offered->pads_from <= due.frame) {
@@ -136,7 +142,7 @@ bool AnchorWanted(const Link &l) {
     if (!l.offers || !l.lockstep) {
         return false;
     }
-    bool open = std::ranges::any_of(l.offers->Waiting(), [&](PlayerNo player) { return l.newcomer[player.row()] == Newcomer::kNone; });
+    bool open = std::ranges::any_of(l.offers->Waiting(), [&](PlayerNo player) { return l.newcomers.Of(player) == Newcomer::kNone && !SaidFirst(l, player); });
     for (PlayerNo player : AllPlayers()) {
         const std::optional<session::OfferHead> offered = l.offers->Offered(player);
         open = open || (offered && !offered->state && !offered->town); // (a state's offer reads no anchor, nor a town's)
@@ -677,6 +683,7 @@ bool Open(const Start &start, std::unique_ptr<transport::Endpoint> endpoint, std
     Link &l = g_link;
     l.start = start;
     l.first = first;
+    l.newcomers.Begin(start.own, start.open);
     l.parts = state::PartNames().size();
     state::PartsCounted();
     session::DesyncFiles::Settings files; // (beside this copy's log, else its saves: started at the first desync, joined at Close)

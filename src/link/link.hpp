@@ -89,6 +89,8 @@ struct Start {
     std::optional<Character> heroes[kMaxPlayers];
     // The profile of each who came into the game under way, as this copy's room has it: its In says it (empty: every copy named it at Start).
     std::string names[kMaxPlayers];
+    // Of a session a lobby began: its seats nobody had then (nothing: the link rows' start). Who asks from one is seated by that lobby first.
+    std::optional<wire::PlayerSet> open;
 };
 
 // The session's link opened: this copy's Endpoint, its routes, the lockstep from frame 0 at the next main frame's pad read.

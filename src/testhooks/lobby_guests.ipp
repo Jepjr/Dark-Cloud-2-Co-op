@@ -20,7 +20,10 @@ void GuestStep() {
     if (seat == seats.end()) {
         return;
     }
-    const int hero = static_cast<int>(seat - seats.begin()) % coop::lobby::kHeroes;
+    int hero = coop::NextPlayable(-1, 1);
+    for (auto before = seats.begin(); before != seat; ++before) {
+        hero = coop::NextPlayable(hero, 1);
+    }
     *seat = does == '-'   ? coop::session::LobbySeat{}
             : does == '!' ? coop::session::LobbySeat{coop::session::SeatState::kReady, name, hero, hero}
                           : coop::session::LobbySeat{coop::session::SeatState::kChoosing, name, -1, hero};

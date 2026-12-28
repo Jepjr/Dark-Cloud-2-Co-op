@@ -5,12 +5,18 @@
 // DC1 has neither mark; its way is a menu's write told as an act (DCO-182): acts.cpp kRidepodVoice, kPhotosSeen.
 #pragma once
 
+#include <algorithm>
+
 #include "coop/core/player_types.hpp"
 
 namespace coop::marks {
 
-inline constexpr unsigned kEverybody = (1u << kMaxPlayers) - 1u;
-static_assert(kEverybody <= 0xFFu, "a byte has a bit for each player");
+// The save's byte has eight bits: past eight players the last ones share the eighth (the game's limit, not ours).
+inline constexpr int      kBits = std::min(kMaxPlayers, 8);
+inline constexpr unsigned kEverybody = (1u << kBits) - 1u;
+constexpr unsigned BitOf(PlayerNo player) {
+    return 1u << std::min(player.row(), kBits - 1);
+}
 
 constexpr unsigned SetOf(signed char byte) {
     const auto bits = static_cast<unsigned char>(byte);
@@ -20,11 +26,11 @@ constexpr signed char ByteOf(unsigned set) {
     return static_cast<signed char>(set == kEverybody ? 1u : set == 1u ? 0xFFu : set);
 }
 constexpr bool Has(signed char byte, PlayerNo player) {
-    return (SetOf(byte) >> player.row() & 1u) != 0;
+    return (SetOf(byte) & BitOf(player)) != 0;
 }
 // The player's own mark put on or taken off; everybody else's stays.
 constexpr signed char Put(signed char byte, PlayerNo player, bool on) {
-    const unsigned bit = 1u << player.row();
+    const unsigned bit = BitOf(player);
     return ByteOf(on ? SetOf(byte) | bit : SetOf(byte) & ~bit);
 }
 // A photo the player looked at: new to the others here still. Once nobody who is here (in: a bit by row) finds it new it is new to nobody, so a save

@@ -38,7 +38,7 @@ std::optional<Datagram> Datagram::Parse(const void *data, std::size_t size) {
     const auto flags = r.take<std::uint8_t>("flags");
     r.fits((flags & ~kFlagBits) == 0, "flags", flags);
     const auto from = r.within(r.take<std::uint8_t>("from"), 0, kMaxPlayers, "from");
-    const auto to_bits = r.take<std::uint8_t>("to");
+    const auto to_bits = r.take<PlayerSet::Bits>("to");
     const std::optional<PlayerSet> to = PlayerSet::FromBits(to_bits);
     r.fits(to.has_value(), "to", to_bits);
     const std::optional<PlayerNo> sender = PlayerNo::FromNumber(from);
@@ -86,7 +86,7 @@ Datagram Datagram::Relayed(PlayerSet to) const {
     d.header_.relayed = true;
     d.header_.to = to;
     d.bytes_[kFlagsAt] = static_cast<unsigned char>(d.bytes_[kFlagsAt] | kRelayed);
-    d.bytes_[kToAt] = to.bits();
+    Writer(d.bytes_.data() + kToAt, sizeof(PlayerSet::Bits)).put(to.bits());
     return d;
 }
 
@@ -100,7 +100,7 @@ Datagram Datagram::Stamped(std::uint32_t session, SenderKey) const {
 }
 
 Datagram Datagram::Under(std::uint32_t session) const {
-    constexpr std::size_t kSessionAt = 8;
+    constexpr std::size_t kSessionAt = kHeaderSize - sizeof session;
     Datagram d = *this;
     d.header_.session = session;
     Writer w(d.bytes_.data() + kSessionAt, sizeof session);

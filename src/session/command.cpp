@@ -52,6 +52,20 @@ std::optional<OutCommand> ReadOut(wire::Reader &r) {
     return OutCommand{*player, static_cast<OutWhy>(why), lacks, hero, std::move(name)};
 }
 
+static_assert(1 + 4 + 1 + 2 + 1 + kLobbyNameBytes <= kMaxCommandBytes, "a seated friend, with its profile's name, is one command");
+std::optional<SeatedCommand> ReadSeated(wire::Reader &r) {
+    const std::optional<PlayerNo> player = TakePlayer(r, "seated: player");
+    const auto number = r.take<std::uint32_t>("seated: number");
+    r.fits(number != 0, "seated: number", number);
+    const std::optional<Character> hero = TakeCharacter(r, "seated: hero");
+    const int town = r.within(r.take<std::int16_t>("seated: town"), 0, std::numeric_limits<std::int16_t>::max(), "seated: town");
+    std::string name = TakeName(r, true, "seated: name");
+    if (!r.done("seated: its end") || !player) {
+        return std::nullopt;
+    }
+    return SeatedCommand{*player, number, hero, std::move(name), town};
+}
+
 std::optional<LeadCommand> ReadLead(wire::Reader &r) {
     const std::optional<PlayerNo> to = TakePlayer(r, "lead: to");
     if (!r.done("lead: its end") || !to) {
@@ -275,6 +289,7 @@ bool FieldsFit(CommandKind kind, wire::Reader &r) {
         case CommandKind::kSetting: return ReadSetting(r).has_value();
         case CommandKind::kWorld: return ReadWorld(r).has_value();
         case CommandKind::kReady: return ReadReady(r).has_value();
+        case CommandKind::kSeated: return ReadSeated(r).has_value();
         case CommandKind::kMod: return ReadMod(r).has_value();
         case CommandKind::kCount: break;
     }
@@ -308,6 +323,7 @@ const char *CommandKindName(CommandKind kind) {
         case CommandKind::kSetting: return "setting";
         case CommandKind::kWorld: return "world";
         case CommandKind::kReady: return "ready";
+        case CommandKind::kSeated: return "seated";
         case CommandKind::kMod: return "mod act";
         case CommandKind::kCount: break;
     }
@@ -346,6 +362,18 @@ Command Make(const OutCommand &out) {
     w.put(out.lacks);
     PutCharacter(w, out.hero);
     PutName(w, out.name);
+    c.size_ = static_cast<std::uint8_t>(w.size());
+    return c;
+}
+
+Command Make(const SeatedCommand &seated) {
+    Command      c(CommandKind::kSeated);
+    wire::Writer w(c.bytes_);
+    w.put(static_cast<std::uint8_t>(seated.player.number()));
+    w.put(seated.number);
+    PutCharacter(w, seated.hero);
+    w.put(static_cast<std::int16_t>(seated.town));
+    PutName(w, seated.name);
     c.size_ = static_cast<std::uint8_t>(w.size());
     return c;
 }
@@ -493,6 +521,10 @@ Command Make(const ModCommand &mod) {
 std::optional<InCommand> AsIn(const Command &command) {
     return As<InCommand>(command, CommandKind::kIn, ReadIn);
 }
+std::optional<SeatedCommand> AsSeated(const Command &command) {
+    return As<SeatedCommand>(command, CommandKind::kSeated, ReadSeated);
+}
+
 std::optional<OutCommand> AsOut(const Command &command) {
     return As<OutCommand>(command, CommandKind::kOut, ReadOut);
 }

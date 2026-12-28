@@ -129,6 +129,7 @@ struct WordsHad {
         return mix != 0 ? mix : 1;
     }
 
+    static constexpr std::size_t kApartWords = sizeof(ApartRecord::Word) / 4; // (who is apart, in the carried form)
     std::vector<unsigned char> Bytes() const {
         std::vector<unsigned char> bytes;
         const auto                 put = [&](std::uint32_t value) {
@@ -136,7 +137,12 @@ struct WordsHad {
                 bytes.push_back(static_cast<unsigned char>(value >> shift));
             }
         };
-        for (const std::uint32_t value : {epoch, group, apart.Packed(), parted, static_cast<std::uint32_t>(count), clock}) {
+        put(epoch);
+        put(group);
+        for (std::size_t word = 0; word < kApartWords; ++word) { // (the low one first)
+            put(static_cast<std::uint32_t>(static_cast<std::uint64_t>(apart.Packed()) >> 32 * word));
+        }
+        for (const std::uint32_t value : {parted, static_cast<std::uint32_t>(count), clock}) {
             put(value);
         }
         for (int i = 0; i < count; ++i) {
@@ -158,19 +164,23 @@ struct WordsHad {
         };
         constexpr std::uint32_t kAll = (1u << kMaxPlayers) - 1u;
         constexpr std::size_t kBuilds = static_cast<std::size_t>(kFloors) * 4;
-        constexpr std::size_t kHead = 6;
-        if (size < kHead * 4 || at(4) > static_cast<std::uint32_t>(kMost) || size != kHead * 4 + static_cast<std::size_t>(at(4)) * 16 + kBuilds || at(1) > kAll) {
+        constexpr std::size_t kParted = 2 + kApartWords, kCount = kParted + 1, kClock = kCount + 1, kHead = kClock + 1;
+        if (size < kHead * 4 || at(kCount) > static_cast<std::uint32_t>(kMost) || size != kHead * 4 + static_cast<std::size_t>(at(kCount)) * 16 + kBuilds || at(1) > kAll) {
             return false;
         }
         WordsHad read;
         read.epoch = at(0);
         read.group = at(1);
-        if (!ApartRecord::Carried(at(2), read.apart)) {
+        std::uint64_t packed = 0;
+        for (std::size_t word = 0; word < kApartWords; ++word) {
+            packed |= static_cast<std::uint64_t>(at(2 + word)) << 32 * word;
+        }
+        if (!ApartRecord::Carried(static_cast<ApartRecord::Word>(packed), read.apart)) {
             return false;
         }
-        read.parted = at(3);
-        read.count = static_cast<std::int32_t>(at(4));
-        read.clock = at(5);
+        read.parted = at(kParted);
+        read.count = static_cast<std::int32_t>(at(kCount));
+        read.clock = at(kClock);
         for (int i = 0; i < read.count; ++i) {
             const std::size_t from = kHead + static_cast<std::size_t>(i) * 4;
             read.streams[i] = Stream{at(from), at(from + 1), at(from + 2), at(from + 3)};

@@ -6,7 +6,8 @@
 //   byte 2  kind       wire::Kind, 1 to kCount - 1
 //   byte 3  flags      kRelayed: passed on once by a copy it was not for; any other bit refuses it
 //   byte 4  from       the player who sent it, 1 to kMaxPlayers; 0: no player yet (a copy before it is a member)
-//   byte 5  to         the players it is for, one bit a player (bit 0 is player 1's); 0: the copy at the link's end itself
+//   byte 5  to         the players it is for, one bit a player (bit 0 is player 1's); 0: the copy at the link's end itself (two bytes past
+//                      eight players, what follows one further on: PlayerSet::Bits)
 //   bytes 6-7 length   the payload's bytes: all that follow the header, no more and no fewer
 //   bytes 8-11 session the session of the copy that sent it first (s7-join-edges; DC1's Packet::session): a random number,
 //                      new each time a copy links (link::Open), stamped by its Endpoint (the one sender) and kept by a copy
@@ -23,6 +24,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <type_traits>
 #include <vector>
 
 #include "coop/core/max_players.hpp"
@@ -35,9 +37,54 @@ class Endpoint;
 
 namespace coop::wire {
 
+// A set of players, one bit a player: the header's `to`, and any wire field naming several players.
+class PlayerSet {
+public:
+    // As wide as the count needs: one byte up to eight players, two past it, in memory and on the wire alike (read by take<PlayerSet::Bits>).
+    using Bits = std::conditional_t<kMaxPlayers <= std::numeric_limits<std::uint8_t>::digits, std::uint8_t, std::uint16_t>;
+    constexpr PlayerSet() = default;
+    static constexpr PlayerSet Of(PlayerNo player) {
+        return PlayerSet(static_cast<Bits>(1u << player.row()));
+    }
+    static constexpr PlayerSet All() {
+        return PlayerSet(static_cast<Bits>((1u << kMaxPlayers) - 1u));
+    }
+    // From a wire byte: nothing when a bit past kMaxPlayers is set.
+    static constexpr std::optional<PlayerSet> FromBits(unsigned bits) {
+        if ((bits & ~static_cast<unsigned>(All().bits_)) != 0) {
+            return std::nullopt;
+        }
+        return PlayerSet(static_cast<Bits>(bits));
+    }
+    constexpr bool Has(PlayerNo player) const {
+        return (bits_ & Of(player).bits_) != 0;
+    }
+    constexpr bool empty() const {
+        return bits_ == 0;
+    }
+    constexpr PlayerSet With(PlayerSet more) const {
+        return PlayerSet(static_cast<Bits>(bits_ | more.bits_));
+    }
+    constexpr PlayerSet Only(PlayerSet kept) const {
+        return PlayerSet(static_cast<Bits>(bits_ & kept.bits_));
+    }
+    constexpr PlayerSet Without(PlayerSet gone) const {
+        return PlayerSet(static_cast<Bits>(bits_ & ~gone.bits_));
+    }
+    constexpr Bits bits() const {
+        return bits_;
+    }
+    friend constexpr bool operator==(PlayerSet, PlayerSet) = default;
+
+private:
+    constexpr explicit PlayerSet(Bits bits) : bits_(bits) {}
+    Bits bits_ = 0;
+};
+static_assert(kMaxPlayers <= std::numeric_limits<PlayerSet::Bits>::digits, "a player past the set's bits");
+
 inline constexpr std::uint8_t kMagic = 0xD2;
 inline constexpr std::uint8_t kVersion = 3; // (2: the session, s7-join-edges; 3: a Leave's `lacks`, s7-went-on-while-held)
-inline constexpr std::size_t  kHeaderSize = 12;
+inline constexpr std::size_t  kHeaderSize = 11 + sizeof(PlayerSet::Bits);
 // One limit for every datagram, built, sent, read or passed on: under an internet path's usual 1,280 to 1,500 bytes with
 // UDP's and a relay service's own headers on top.
 inline constexpr std::size_t kMaxDatagram = 1200;
@@ -107,49 +154,6 @@ constexpr bool EventKind(Kind kind) {
     return kind == Kind::kLeave || kind == Kind::kGone || kind == Kind::kPartsAsk || kind == Kind::kPartsSay ||
            kind == Kind::kWorldWords || kind == Kind::kWorldHad || kind == Kind::kLoadRecord || kind == Kind::kOfferOver;
 }
-
-// A set of players, one bit a player: the header's `to`, and any wire field naming several players.
-class PlayerSet {
-public:
-    constexpr PlayerSet() = default;
-    static constexpr PlayerSet Of(PlayerNo player) {
-        return PlayerSet(static_cast<std::uint8_t>(1u << player.row()));
-    }
-    static constexpr PlayerSet All() {
-        return PlayerSet(static_cast<std::uint8_t>((1u << kMaxPlayers) - 1u));
-    }
-    // From a wire byte: nothing when a bit past kMaxPlayers is set.
-    static constexpr std::optional<PlayerSet> FromBits(unsigned bits) {
-        if ((bits & ~static_cast<unsigned>(All().bits_)) != 0) {
-            return std::nullopt;
-        }
-        return PlayerSet(static_cast<std::uint8_t>(bits));
-    }
-    constexpr bool Has(PlayerNo player) const {
-        return (bits_ & Of(player).bits_) != 0;
-    }
-    constexpr bool empty() const {
-        return bits_ == 0;
-    }
-    constexpr PlayerSet With(PlayerSet more) const {
-        return PlayerSet(static_cast<std::uint8_t>(bits_ | more.bits_));
-    }
-    constexpr PlayerSet Only(PlayerSet kept) const {
-        return PlayerSet(static_cast<std::uint8_t>(bits_ & kept.bits_));
-    }
-    constexpr PlayerSet Without(PlayerSet gone) const {
-        return PlayerSet(static_cast<std::uint8_t>(bits_ & ~gone.bits_));
-    }
-    constexpr std::uint8_t bits() const {
-        return bits_;
-    }
-    friend constexpr bool operator==(PlayerSet, PlayerSet) = default;
-
-private:
-    constexpr explicit PlayerSet(std::uint8_t bits) : bits_(bits) {}
-    std::uint8_t bits_ = 0;
-};
-static_assert(kMaxPlayers <= std::numeric_limits<std::uint8_t>::digits, "a PlayerSet is one wire byte: a wider set is a wider header field and a new kVersion");
 
 struct Header {
     Kind                    kind = Kind::kProbe;

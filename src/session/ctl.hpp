@@ -40,7 +40,7 @@ struct CtlMessage {
     wire::PlayerSet            said_to;   // a word's: every player it was said to
     std::vector<unsigned char> bytes;     // a word's: its payload, as it would go alone
 };
-inline constexpr std::size_t kCtlHead = 1 + 4 + 4 + 4 + 1 + 2;
+inline constexpr std::size_t kCtlHead = 1 + 4 + 4 + 4 + sizeof(wire::PlayerSet::Bits) + 2;
 inline constexpr std::size_t kCtlWordMost = wire::kMaxPayload - kCtlHead; // a word's payload at most: the rest of one datagram
 static_assert(wire::kHeaderSize + kCtlHead + kCtlWordMost == wire::kMaxDatagram && kCtlWordMost < wire::kMaxPayload,
               "a word and its head fill one datagram, no more");

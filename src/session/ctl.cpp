@@ -46,7 +46,7 @@ std::optional<CtlMessage> ReadCtl(wire::Reader &r) {
         r.fits(message.seq != 0, "word number", message.seq);
         message.base = r.take<std::uint32_t>("oldest word");
         r.fits(message.base != 0 && message.base <= message.seq, "oldest word", message.base);
-        const auto                           bits = r.take<std::uint8_t>("said to");
+        const auto                           bits = r.take<wire::PlayerSet::Bits>("said to");
         const std::optional<wire::PlayerSet> said_to = wire::PlayerSet::FromBits(bits);
         r.fits(said_to && !said_to->empty(), "said to", bits);
         message.said_to = said_to.value_or(wire::PlayerSet());

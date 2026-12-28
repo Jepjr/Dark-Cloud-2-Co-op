@@ -36,7 +36,7 @@ void WriteGroup(wire::Writer &w, const Group &group) {
 
 Group ReadGroup(wire::Reader &r) {
     Group                                 group;
-    const std::optional<wire::PlayerSet> in = wire::PlayerSet::FromBits(r.take<std::uint8_t>("group in"));
+    const std::optional<wire::PlayerSet> in = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("group in"));
     r.fits(in.has_value(), "group in", 0);
     group.in = in.value_or(wire::PlayerSet());
     const int leader = r.within(r.take<std::uint8_t>("group leader"), 0, kMaxPlayers, "group leader");
@@ -60,7 +60,7 @@ void WriteHead(wire::Writer &w, const OfferHead &head) {
     w.put(static_cast<std::uint8_t>(head.town ? 1 : 0));
     w.put(static_cast<std::uint8_t>(head.far ? 1 : 0));
     w.put(head.pages_bytes);
-    w.put(static_cast<std::uint8_t>(head.in_now.bits()));
+    w.put(head.in_now.bits());
     WriteStanding(w, head.standing);
     WriteGroup(w, head.group);
     for (const FrameInput &input : head.before) {
@@ -82,7 +82,7 @@ OfferHead ReadHead(wire::Reader &r, std::uint32_t number) {
     head.town = r.within(r.take<std::uint8_t>("head town"), 0, 1, "head town") != 0;
     head.far = r.within(r.take<std::uint8_t>("head far"), 0, 1, "head far") != 0;
     head.pages_bytes = static_cast<std::uint32_t>(r.within(r.take<std::uint32_t>("head pages bytes"), 0, kMaxAnchorBytes, "head pages bytes"));
-    const std::optional<wire::PlayerSet> in_now = wire::PlayerSet::FromBits(r.take<std::uint8_t>("head in now"));
+    const std::optional<wire::PlayerSet> in_now = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("head in now"));
     r.fits(in_now.has_value(), "head in now", 0);
     head.in_now = in_now.value_or(wire::PlayerSet());
     head.standing = ReadStanding(r);
@@ -138,7 +138,7 @@ void WriteLogged(wire::Writer &w, const LoggedFrame &frame) {
 LoggedFrame ReadLogged(wire::Reader &r) {
     LoggedFrame frame;
     frame.frame = r.within(r.take<Tick>("logged frame"), 0, kMaxTick, "logged frame");
-    const std::optional<wire::PlayerSet> counted = wire::PlayerSet::FromBits(r.take<std::uint8_t>("logged counted"));
+    const std::optional<wire::PlayerSet> counted = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("logged counted"));
     r.fits(counted.has_value(), "logged counted", 0);
     frame.counted = counted.value_or(wire::PlayerSet());
     for (PlayerNo player : AllPlayers()) {

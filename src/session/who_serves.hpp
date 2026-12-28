@@ -37,7 +37,7 @@ struct StandingWord {
     }
     friend bool operator==(const StandingWord &, const StandingWord &) = default;
 };
-inline constexpr std::size_t kStandingBytes = 4 + 1 + 1 + 8 + 4 + 1 + 1;
+inline constexpr std::size_t kStandingBytes = 4 + sizeof(wire::PlayerSet::Bits) + 1 + 8 + 4 + 1 + sizeof(wire::PlayerSet::Bits);
 
 inline void WriteStanding(wire::Writer &w, const StandingWord &word) {
     w.put(word.count);
@@ -51,14 +51,14 @@ inline void WriteStanding(wire::Writer &w, const StandingWord &word) {
 inline StandingWord ReadStanding(wire::Reader &r) {
     StandingWord word;
     word.count = r.take<std::uint32_t>("standing: count");
-    const std::optional<wire::PlayerSet> in = wire::PlayerSet::FromBits(r.take<std::uint8_t>("standing: in"));
+    const std::optional<wire::PlayerSet> in = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("standing: in"));
     const int                            leader = static_cast<int>(r.within(r.take<std::uint8_t>("standing: leader"), 0, kMaxPlayers, "standing: leader"));
     word.place = r.take<std::uint64_t>("standing: place");
     word.first = r.take<std::uint32_t>("standing: first");
     const auto marks = r.within(r.take<std::uint8_t>("standing: marks"), 0, 3, "standing: marks");
     word.stale = (marks & 1) != 0;
     word.left_out = (marks & 2) != 0;
-    const std::optional<wire::PlayerSet> untold = wire::PlayerSet::FromBits(r.take<std::uint8_t>("standing: untold"));
+    const std::optional<wire::PlayerSet> untold = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("standing: untold"));
     r.fits(in && untold, "standing: players", 0);
     word.in = in.value_or(wire::PlayerSet());
     word.untold = untold.value_or(wire::PlayerSet());

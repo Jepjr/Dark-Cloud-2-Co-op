@@ -83,8 +83,8 @@ SettingsBox B(const ui::Box &box) {
 }
 
 const char *HeroName(int hero) {
-    constexpr const char *kNames[lobby::kHeroes] = {"Maximilian", "Monica"}; // (the mockup's; the game's message data: Left)
-    return hero >= 0 && hero < lobby::kHeroes ? kNames[hero] : "-";
+    constexpr const char *kNames[Character::kHeroes] = {"Maximilian", "Monica"}; // (the mockup's; the game's message data: Left)
+    return hero >= 0 && hero < Character::kHeroes ? kNames[hero] : "-";
 }
 
 // A seat's card as it was last drawn: it glides to a new place as players come and go, and a new one appears in its own.
@@ -581,14 +581,11 @@ void LobbyScreenOpened() {
     if (in_game) { // the room as it is: this copy's own picks stand
         g_screen.notes = RoomOf().notes; // (what was noted before the page is no news)
         split::TakeForwarded();
-        g_screen.hero = std::clamp(RoomOf().mine.hero, 0, lobby::kHeroes - 1);
+        g_screen.hero = MayPlay(RoomOf().mine.hero) ? RoomOf().mine.hero : NextPlayable(-1, 1);
         return;
     }
     // the lowest hero no other seat holds
-    g_screen.hero = 0;
-    while (g_screen.hero + 1 < lobby::kHeroes && lobby::HeroHolder(g_screen.hero, MySeat())) {
-        ++g_screen.hero;
-    }
+    g_screen.hero = lobby::FirstPick(MySeat());
     session::LobbySay say = RoomOf().mine;
     say.hero = g_screen.hero;
     say.ready = false;
@@ -643,7 +640,7 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     }
     if (g_screen.refused != RoomOf().refused) { // this copy's Ready refused, its hero another seat's: the window says whose
         g_screen.refused = RoomOf().refused;
-        g_screen.hero = std::clamp(RoomOf().mine.hero, 0, lobby::kHeroes - 1);
+        g_screen.hero = MayPlay(RoomOf().mine.hero) ? RoomOf().mine.hero : NextPlayable(-1, 1);
         ui::Sound(ui::Se::Refused);
     }
     if (ConnectionFrame()) { // what the entry gave is no code
@@ -687,7 +684,7 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
         ui::Sound(ui::Se::Cursor);
     }
     if (move_x && g_screen.row == 1) {
-        g_screen.hero = (g_screen.hero + move_x + lobby::kHeroes) % lobby::kHeroes;
+        g_screen.hero = NextPlayable(g_screen.hero, move_x);
         session::LobbySay say = RoomOf().mine; // (one another seat has too: every copy's slot shows the hero its player is on)
         say.hero = g_screen.hero;
         lobby::SetMine(say);

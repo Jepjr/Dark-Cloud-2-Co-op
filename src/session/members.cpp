@@ -107,6 +107,8 @@ Refusal Take(const Group &at, Group &next, PlayerNo sender, const Command &comma
         case CommandKind::kWorld: // a world's words this group lacks, put in by any member that keeps them (DC1 QueuePut: on one tick, as any
                                   // command; twice is once by the group's table, core words_had.hpp); the table here stays
             return AsWorld(command) ? Refusal::kNone : Refusal::kFields;
+        case CommandKind::kSeated: // a friend a lobby seated (newcomers.hpp): whoever leads takes it in; the table stays (a cut copy's has its old group in still)
+            return AsSeated(command) ? Refusal::kNone : Refusal::kFields;
         case CommandKind::kRefresh:
         case CommandKind::kLoadout:
         case CommandKind::kActive:
@@ -135,6 +137,8 @@ void Describe(const Command &command, char *text, std::size_t size) {
         std::snprintf(text, size, "out player %d (%s%s)", out->player.number(), OutWhyName(out->why), out->hero ? ", new in the session" : "");
     } else if (const std::optional<LeadCommand> lead = AsLead(command)) {
         std::snprintf(text, size, "lead to player %d", lead->to.number());
+    } else if (const std::optional<SeatedCommand> seated = AsSeated(command)) {
+        std::snprintf(text, size, "player %d seated by its lobby (%u)", seated->player.number(), static_cast<unsigned>(seated->number));
     } else if (const std::optional<RefreshCommand> refresh = AsRefresh(command)) {
         std::snprintf(text, size, "refresh (x%d)", refresh->times);
     } else if (const std::optional<LoadoutCommand> loadout = AsLoadout(command)) {

@@ -10,6 +10,8 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
+#include <type_traits>
 #include <utility>
 
 #include "coop/core/player_types.hpp"
@@ -121,19 +123,21 @@ public:
     }
     // The words table's carried form (words_had.hpp Bytes, Take: apartlint lets it alone build one): four bits a player, three of them its state; the
     // fourth of the first row is the group's mark.
-    std::uint32_t Packed() const {
-        std::uint32_t packed = stale_ ? kStaleBit : 0u;
+    static constexpr int kBits = 4;
+    using Word = std::conditional_t<kMaxPlayers * kBits <= std::numeric_limits<std::uint32_t>::digits, std::uint32_t, std::uint64_t>;
+    Word Packed() const {
+        Word packed = stale_ ? kStaleBit : 0u;
         for (int row = 0; row < kMaxPlayers; ++row) {
-            packed |= static_cast<std::uint32_t>(of_[row]) << (row * kBits);
+            packed |= static_cast<Word>(of_[row]) << (row * kBits);
         }
         return packed;
     }
-    static bool Carried(std::uint32_t packed, ApartRecord &into) {
+    static bool Carried(Word packed, ApartRecord &into) {
         ApartRecord read;
         read.stale_ = (packed & kStaleBit) != 0;
         packed &= ~kStaleBit;
         for (int row = 0; row < kRows; ++row) {
-            const std::uint32_t state = packed >> (row * kBits) & 0xFu;
+            const auto state = static_cast<std::uint32_t>(packed >> (row * kBits) & 0xFu);
             if (state > static_cast<std::uint32_t>(Apart::kComesUntold) || (row >= kMaxPlayers && state != 0)) {
                 return false;
             }
@@ -146,8 +150,8 @@ public:
     }
 
 private:
-    static constexpr int kBits = 4, kRows = 32 / kBits; // (the carried word's rows: every table up to kRows players fits)
-    static constexpr std::uint32_t kStaleBit = 1u << 3;
+    static constexpr int kRows = static_cast<int>(sizeof(Word)) * 8 / kBits; // (the carried word's rows: every table up to kRows players fits)
+    static constexpr Word kStaleBit = 1u << 3;
     static_assert(static_cast<int>(Apart::kComesUntold) < 8, "a player's state in three bits");
     static_assert(kMaxPlayers <= kRows, "four bits a player in one word");
     std::uint32_t Bits(Apart state) const {

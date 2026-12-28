@@ -1274,7 +1274,7 @@ CostumeState CostumeNow() {
 }
 
 namespace {
-constexpr int   kModelHeroes = 2;             // Maximilian and Monica, as lobby.hpp kHeroes (the game's USER_CHARA_MAX, _MONICA)
+constexpr int   kModelHeroes = 2;             // Maximilian and Monica, as core may_play.hpp (the game's USER_CHARA_MAX, _MONICA)
 constexpr int   kModelBlock = 3;              // the screen's texture block of its model; each further hero's is the next (free: MenuCostumeInit)
 constexpr float kTallPerBodyHeight = 1.664f;  // CONST. A hero's height to the top of the hat in its body_height (the port's menu_world.cpp)
 constexpr float kTallUnknown = 34.0f;         // ... for a model that has no body_height

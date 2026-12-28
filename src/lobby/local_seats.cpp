@@ -154,7 +154,9 @@ void GiveBack(int seat) {
 void TakeSeat(const std::string &pad) {
     const std::optional<int> seat = RoomSeat();
     if (!seat) {
-        RoomNote("No open seat.");
+        session::LobbyRoom full = Room().room;
+        full.yours = 0;
+        RoomNote(*NoSeatWords(full));
         g_seats.sound = LocalSound::kRefused;
         return;
     }
@@ -180,10 +182,7 @@ void PickScreen(int seat) {
     }
     row.now.stage = LocalStage::kChooses;
     row.now.say.profile = Profiles(seat).empty() ? "" : Profiles(seat).front();
-    row.now.say.hero = 0;
-    while (row.now.say.hero + 1 < kHeroes && HeroHolder(row.now.say.hero, seat)) {
-        ++row.now.say.hero;
-    }
+    row.now.say.hero = FirstPick(seat);
     Choose(row, seat, false);
 }
 
@@ -221,7 +220,7 @@ void StepSeat(int seat, int push) {
         now.row = 1 - now.row;
         g_seats.sound = LocalSound::kCursor;
     } else if (move_x != 0 && now.row == 1) {
-        now.say.hero = (now.say.hero + move_x + kHeroes) % kHeroes;
+        now.say.hero = NextPlayable(now.say.hero, move_x);
         Choose(row, seat, false); // (the room has the hero it is on: its slot on a friend's copy)
         g_seats.sound = LocalSound::kCursor;
     } else if (move_x != 0) {

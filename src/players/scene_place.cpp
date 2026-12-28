@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/beside.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/event_slot.hpp"
@@ -22,7 +23,7 @@
 namespace coop::scene_place {
 namespace {
 
-constexpr float kFar = 120.0f; // further than this is not beside: the furthest spot bodies.cpp FreeSpotBeside gives (four rings of 30)
+constexpr float kFar = kBesideFar; // further than this is not beside: the furthest spot bodies.cpp FreeSpotBeside gives
 
 struct Spot {
     bool  known = false;

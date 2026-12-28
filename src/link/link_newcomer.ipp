@@ -1,8 +1,8 @@
 // link_newcomer.ipp: a friend who comes into the session under way (part of link.cpp, included in place: no unit of its own;
 // s8-drop-in, setup-decisions 129). Jep, 2026-12-19. DC1's answer: netplay_join.cpp:44 JoinLoadTown (the host's save as it is now,
 // loaded by the joiner in a town) and coop_worlds.cpp (it is a world apart from there, and meets).
-// The leader's copy, step by step (Link::newcomer): kAsks, its lobby seated it and made its link row (TakeArriver); kSaid, its offer
-// asked: the leader's next input says it comes, as an out "parted" that names its hero (session OutCommand::hero), so every copy of
+// Step by step (Link::newcomers, session newcomers.hpp): the host's lobby seats it and makes its link row (TakeArriver), and that copy's input says so;
+// kAsks, that taken, on every copy; kSaid, on the leader's, whoever leads, once the friend asks it for an offer: its next input says it comes, as an out "parted" that names its hero (session OutCommand::hero), so every copy of
 // the group has it in the Roster, in another place, on one frame, and nobody waits for a frame of its; kTaken, that frame taken: the
 // record, the words table and the Roster are of that one frame, so the save is built there (NewcomerBytes) and nothing done between is
 // lost or told twice; kOffered, until its copy says where it stands. The friend's copy loads that town as the game's Continue loads a
@@ -25,7 +25,6 @@ void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame)
     StepOut(out.player, false);
     DoorNumbers(wire::PlayerSet::Of(out.player), 0); // (outdoors, its arrival the newest: whoever stands there was there first)
     RecordToArriver(l, out.player, frame);
-    l.newcomer[row] = l.newcomer[row] == Newcomer::kSaid ? Newcomer::kTaken : l.newcomer[row];
     lobby::SessionLine("player " + std::to_string(out.player.number()) + " comes into the game under way at frame " + std::to_string(frame));
 }
 
@@ -45,7 +44,7 @@ bool ComesByTown(Link &l, PlayerNo arriver) {
     }
     const int town = l.lockstep->Next() % kTownLook == 0 ? JoinTown().map : -1;
     if (town >= 0) {
-        l.newcomer[arriver.row()] = Newcomer::kAsks;
+        l.newcomers.ByTown(arriver);
         l.join_town = town;
         coop::LogTold(g_told, "row: link first ask by town player=" + std::to_string(arriver.number()) + " town=" + std::to_string(town) +
                                   " next=" + std::to_string(l.lockstep->Next()));
@@ -58,7 +57,7 @@ bool ComesByTown(Link &l, PlayerNo arriver) {
 std::optional<Character> HeroToOffer(const Link &l, PlayerNo arriver) {
     const std::optional<Character> character = roster::FreeCharacter(arriver, l.start.heroes[arriver.row()].value_or(Character::Hero(GameHeroNow())));
     for (PlayerNo player : AllPlayers()) {
-        const bool said = l.newcomer[player.row()] == Newcomer::kSaid || l.offers->Offered(player);
+        const bool said = l.newcomers.Of(player) == Newcomer::kSaid || l.offers->Offered(player);
         if (player != arriver && said && !roster::In(player) && character && l.start.heroes[player.row()] == character) {
             return std::nullopt;
         }
@@ -66,18 +65,42 @@ std::optional<Character> HeroToOffer(const Link &l, PlayerNo arriver) {
     return character;
 }
 
+// Every copy, on the frame it is taken: a friend a lobby seated (that lobby's copy made its row as it did: TakeArriver). Nothing of its seat's last player goes on.
+void SeatedHeard(Link &l, const session::SeatedCommand &who, PlayerNo sender) {
+    const int row = who.player.row();
+    l.start.heroes[row] = who.hero;
+    l.start.names[row] = who.name;
+    l.join_town = who.town;
+    if (l.start.own.Has(sender)) {
+        return;
+    }
+    if (l.offers) {
+        l.offers->Done(who.player);
+    }
+    RecordGone(l, who.player);
+    l.refused_there[row] = {};
+    coop::LogLine("link: player %d comes into the game under way, seated by player %d's lobby\n", who.player.number(), sender.number());
+}
+
+// Whether an arriver's first ask waits for its lobby to say who it is (session Newcomers::Unsaid).
+bool SaidFirst(const Link &l, PlayerNo arriver) {
+    return l.newcomers.Unsaid(arriver) && l.offers->SaidBy(arriver).standing.count == 0;
+}
+
 // The leader's copy: whether an arriver that asked is a friend new in the session, its coming said with this input (never an In).
 bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &commands) {
-    Newcomer &step = l.newcomer[arriver.row()];
-    if (step == Newcomer::kAsks) {
+    if (SaidFirst(l, arriver)) {
+        return true;
+    }
+    if (l.newcomers.Of(arriver) == Newcomer::kAsks) {
         const std::optional<Character> character = HeroToOffer(l, arriver);
         if (character) { // (none free: every hero another player's; it waits)
-            step = Newcomer::kSaid;
+            l.newcomers.Said(arriver);
             l.start.heroes[arriver.row()] = character;
             commands.push_back(session::Make(session::OutCommand{arriver, session::OutWhy::kParted, -1, character, l.start.names[arriver.row()]}));
         }
     }
-    return step != Newcomer::kNone;
+    return l.newcomers.Of(arriver) != Newcomer::kNone;
 }
 
 // What a friend's town is loaded by (s14-friend-meets-host): the host's group, and any other, may stand in that town, and the friend is to
@@ -137,8 +160,7 @@ void TownRecordTaken(Link &l, const std::vector<unsigned char> &rows) {
 // ... and its save, once the frame that takes it is the one in hand: built, packed and offered between two steps.
 void NewcomerBytes(Link &l) {
     for (PlayerNo player : AllPlayers()) {
-        Newcomer &step = l.newcomer[player.row()];
-        if (step != Newcomer::kTaken || !l.offers) {
+        if (!l.offers || !l.newcomers.Builds(player, l.lockstep->members().Now().leader)) {
             continue;
         }
         const auto began = std::chrono::steady_clock::now();
@@ -163,7 +185,7 @@ void NewcomerBytes(Link &l) {
         const std::size_t          size = bytes.size();
         const session::OfferHead   head = l.offers->MakeTown(player, l.due->frame + 1, l.lockstep->members().Now(), std::move(bytes), FarLink(l, player));
         l.comings.Offered(player, SessionRow(player).away.number); // (its first word of where it stands is this arrival's: HeardWhere)
-        step = Newcomer::kOffered;
+        l.newcomers.Offered(player);
         l.offer_from = head.from;
         char line[160];
         std::snprintf(line, sizeof line, "row: link join save ms=%.1f document_ms=%.1f bytes=%zu town=%d from=%lld", MsSince(began), document_ms, size, l.join_town,
@@ -172,14 +194,15 @@ void NewcomerBytes(Link &l) {
     }
 }
 
-// Its offer is done once its copy said where it stands, or asks to meet this group.
+// Its offer is done once its copy said where it stands, or asks to meet this group; on the other copies, which made none, its coming is.
 void NewcomersDone(Link &l) {
     for (PlayerNo player : AllPlayers()) {
-        Newcomer &step = l.newcomer[player.row()];
-        if (step != Newcomer::kOffered || (SessionRow(player).away.stands == 0 && l.offers->Offered(player))) {
+        const Newcomer step = l.newcomers.Of(player);
+        if ((step != Newcomer::kOffered && step != Newcomer::kTaken) ||
+            (SessionRow(player).away.stands == 0 && (step == Newcomer::kTaken || l.offers->Offered(player)))) {
             continue;
         }
-        step = Newcomer::kNone;
+        l.newcomers.Done(player);
         l.offers->Done(player);
         SayJoined(player);
         coop::LogTold(g_told, "row: link join done player=" + std::to_string(player.number()) + " next=" + std::to_string(l.lockstep->Next()));
@@ -188,7 +211,9 @@ void NewcomersDone(Link &l) {
 
 // Whether a player of the session may ask for an anchor: one whose copy has a link row and that is not coming by a town.
 bool AsksAnchors(const Link &l, PlayerNo player) {
-    return l.newcomer[player.row()] == Newcomer::kNone &&
+    const roster::Entry row = roster::Of(player);
+    const bool          dropped = row.state == roster::Member::kGone && !row.said_quit; // (it may come back by itself)
+    return l.newcomers.Of(player) == Newcomer::kNone && !l.newcomers.Waits(player) && (dropped || !l.newcomers.Unsaid(player)) &&
            std::ranges::any_of(l.start.peers, [&](const Peer &peer) { return peer.reaches.Has(player); });
 }
 
