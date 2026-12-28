@@ -179,7 +179,7 @@ void SetWord(Link &l) {
         }
     }
     l.word = std::make_shared<session::LoadWord>(*l.endpoint, l.start.own, session::RestMovedBy(head, l.start.own), session::RestToldTo(head, l.leader, l.start.own, StepsWith(l)), std::move(own), l.start.delay,
-                                                 head.pads_from + session::kKept - 1);
+                                                 head.pads_from + session::kKept - 1, std::nullopt, head.pads_from);
     std::shared_ptr<session::LoadWord> word = l.word;
     l.endpoint->SetAnswer(transport::Endpoint::Duty::kRest, [word](const transport::Received &received) { word->Heard(received); });
     coop::LogLine("link: arriving: offer %u: this copy's players at rest by its word from frame %lld while it arrives\n", head.number,

@@ -51,6 +51,9 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   that came to another as the arriver takes it along (settings cut, CutGoesOn; s14-three-ends, cases three-cut, three-company);
   a player heard playing again after it quit may serve it (HeardAgain).
   Departure says what a copy knows of each.
+  A copy's frame, rest and leave words say which stay in a group they are of (Lockstep::Stay: the frame its input counts from there): two groups number their frames alike, so
+  one of a stay other than the one its player is here by is refused, and before its In is taken here none of its frames is kept. A copy put out to catch up is told so by a gone word
+  too (GoneWord::stale), as its out's own frame may be lost. Selftest case verdict-sides.
   Who takes whom in, of the groups of one session that are apart (s14-who-serves, `who_serves.hpp`): one rule for a door, a cut and a restart. Each group says its
   standing (StandingWord: who is in it, its leader, its place, the first arrival there, whether its world was judged wrong, whom it has out and told nothing) straight to every
   copy, kStanding, and with an ask and an offer's head. Of the groups that may be made one (MayMeet: in one place) and hear each other, the least

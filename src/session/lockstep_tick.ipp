@@ -240,6 +240,11 @@ Due Lockstep::Take() {
                 CatchUpTaken(out->player, due.frame, true);
             }
             silence_[out->player.row()] = SilenceHold{}; // (out: no longer held)
+            for (Tick frame = due.frame + 1; frame < next_ + kKept; ++frame) { // (what its copy said past its out: none of its next stay's)
+                if (const Slot *held = Held(frame, out->player); held != nullptr && held->stay >= 0 && group && held->stay == group->pads_from[out->player.row()]) {
+                    SlotOf(frame, out->player) = Slot{frame, false, {}, {}};
+                }
+            }
             if (gone.left) {
                 ctl_.Settle(out->player); // (its copy ends: what was said to it and not answered goes with it)
             }

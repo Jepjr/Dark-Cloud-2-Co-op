@@ -24,7 +24,7 @@ inline constexpr std::size_t kFramesHead = 1 + 8 + 1; // a player's frames': who
 
 // An own player's share of a frame message: what is left after the fixed part, between so many own players.
 constexpr std::size_t FrameShare(int own, std::size_t totals) {
-    const std::size_t fixed = 1 + 8 + 8 * kMaxPlayers + 1 + 2 * kMaxPlayers + kTripSayBytes + 1 + totals * 16 + 1;
+    const std::size_t fixed = 1 + 8 + 8 + 8 * kMaxPlayers + 1 + 2 * kMaxPlayers + kTripSayBytes + 1 + totals * 16 + 1;
     return own > 0 ? (wire::kMaxPayload - fixed) / static_cast<std::size_t>(own) : 0;
 }
 // What a frame's commands may take in it, whatever else the message says: a frame alone always fits its player's share.

@@ -9,6 +9,7 @@ static std::optional<Tick> ApartBy(const GoneWord &word) {
 
 bool WriteFrameMessage(wire::Writer &w, const FrameMessage &message) {
     w.put(message.own.bits());
+    w.put(message.stay);
     w.put(message.next);
     for (Tick held : message.held) {
         w.put(held);
@@ -47,6 +48,7 @@ std::optional<FrameMessage> ReadFrameMessage(wire::Reader &r) {
     const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<std::uint8_t>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     message.own = own.value_or(wire::PlayerSet());
+    message.stay = r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
     message.next = r.within(r.take<Tick>("next"), 0, INT64_MAX / 2, "next");
     for (Tick &held : message.held) {
         held = r.within(r.take<Tick>("held"), message.next - 1, message.next + kKept, "held");
@@ -134,6 +136,7 @@ std::optional<PartsSay> ReadPartsSay(wire::Reader &r, std::size_t count) {
 
 void WriteRestWord(wire::Writer &w, const RestWord &word) {
     w.put(word.own.bits());
+    w.put(word.stay);
     w.put(static_cast<std::uint8_t>(word.players.size()));
     for (const RestWord::Rest &rest : word.players) {
         w.put(static_cast<std::uint8_t>(rest.player.number()));
@@ -148,6 +151,7 @@ std::optional<RestWord> ReadRestWord(wire::Reader &r) {
     const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<std::uint8_t>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     word.own = own.value_or(wire::PlayerSet());
+    word.stay = r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
     const int players = r.within(r.take<std::uint8_t>("players"), 1, kMaxPlayers, "players");
     for (int p = 0; p < players && r.ok(); ++p) {
         const std::optional<PlayerNo> player = PlayerNo::FromNumber(r.take<std::uint8_t>("player"));
@@ -173,6 +177,7 @@ void WriteLeaveWord(wire::Writer &w, const LeaveWord &word) {
     w.put(word.last);
     w.put(static_cast<std::uint8_t>(word.why));
     w.put(word.lacks);
+    w.put(word.stay);
 }
 
 std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r) {
@@ -184,6 +189,7 @@ std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r) {
     word.why = static_cast<LeaveWhy>(r.within(r.take<std::uint8_t>("why"), 0, static_cast<int>(LeaveWhy::kCount) - 1, "why"));
     const bool went = word.why == LeaveWhy::kWentOn;
     word.lacks = r.within(r.take<Tick>("lacks"), went ? 0 : -1, went ? word.last : -1, "lacks");
+    word.stay = r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
     if (!r.done("leave word")) {
         return std::nullopt;
     }
@@ -246,7 +252,7 @@ void WriteGoneWord(wire::Writer &w, const GoneWord &word) {
     w.put(word.out);
     w.put(word.first);
     w.put(word.lacks);
-    w.put(static_cast<std::uint8_t>(word.parted ? 1 : 0));
+    w.put(static_cast<std::uint8_t>(word.stale ? 2 : word.parted ? 1 : 0));
     w.put(word.counts);
     w.put(word.apart);
     w.put(static_cast<std::uint8_t>(word.inputs.size()));
@@ -262,7 +268,9 @@ std::optional<GoneWord> ReadGoneWord(wire::Reader &r) {
     word.out = r.within(r.take<Tick>("out"), 0, INT64_MAX / 2, "out");
     word.first = r.within(r.take<Tick>("first"), word.out - kKept + 1, word.out, "first"); // (its frames end at or before its out)
     word.lacks = r.within(r.take<Tick>("lacks"), -1, word.out + 1, "lacks");
-    word.parted = r.within(r.take<std::uint8_t>("parted"), 0, 1, "parted") != 0;
+    const int how = r.within(r.take<std::uint8_t>("parted"), 0, 2, "parted");
+    word.parted = how == 1;
+    word.stale = how == 2;
     word.counts = r.within(r.take<Tick>("counts"), -1, INT64_MAX / 2, "counts"); // (past its out where it was cut in its replay)
     word.apart = r.within(r.take<Tick>("apart"), -1, word.out + 1, "apart");
     const int count = r.within(r.take<std::uint8_t>("frames"), 0, kWindow, "frames"); // (none: no frame of it kept, the out and lacks alone)
@@ -333,8 +341,8 @@ long long SilenceTime(const transport::LinkStatus &status, double round_trip_ms,
 
 // ---- a load's word, said by the reader thread ----
 
-LoadWord::LoadWord(transport::Endpoint &endpoint, wire::PlayerSet own, wire::PlayerSet group, wire::PlayerSet hearers, std::vector<Own> players, int delay, Tick cap, std::optional<int> trip)
-    : endpoint_(endpoint), own_(own), group_(group), hearers_(hearers), players_(std::move(players)), delay_(delay), cap_(cap), first_trip_(trip) {
+LoadWord::LoadWord(transport::Endpoint &endpoint, wire::PlayerSet own, wire::PlayerSet group, wire::PlayerSet hearers, std::vector<Own> players, int delay, Tick cap, std::optional<int> trip, Tick stay)
+    : endpoint_(endpoint), own_(own), group_(group), hearers_(hearers), players_(std::move(players)), delay_(delay), cap_(cap), stay_(stay), first_trip_(trip) {
     std::ranges::fill(trip_, -1);
     Tick through = -1;
     for (const Own &one : players_) {
@@ -412,6 +420,7 @@ void LoadWord::Say(Tick through, Tick next) {
     }
     RestWord word;
     word.own = own_;
+    word.stay = stay_;
     for (const Own &one : players_) { // (the frames to its last claimed one are its own messages' to say)
         if (const Tick from = std::max(one.from, claimed + 1); through >= from) {
             word.players.push_back(RestWord::Rest{one.player, from, through, one.input});
@@ -539,7 +548,7 @@ static std::shared_ptr<LoadWord> WordOf(transport::Endpoint &endpoint, Lockstep 
     }
     // (the group's frames this copy can hold to replay: past them the word stops, and the group waits, said by its lockstep)
     const Tick cap = lockstep.Next() + std::clamp<Tick>(held, lockstep.delay() + 3, kKept) - 2 - lockstep.delay();
-    return std::make_shared<LoadWord>(endpoint, settings.own, settings.session.Without(settings.own), settings.session.Without(settings.own), std::move(players), lockstep.delay(), cap, lockstep.TripFrames());
+    return std::make_shared<LoadWord>(endpoint, settings.own, settings.session.Without(settings.own), settings.session.Without(settings.own), std::move(players), lockstep.delay(), cap, lockstep.TripFrames(), lockstep.Stay());
 }
 
 static void Answers(transport::Endpoint &endpoint, const std::shared_ptr<LoadWord> &word) {

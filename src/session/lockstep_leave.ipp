@@ -117,8 +117,8 @@ void Lockstep::OnLeave(const wire::Datagram &datagram) {
         if (!word->own.Has(player) || (gone.leave >= 0 && !went)) {
             continue;
         }
-        // (gone on before its last In, heard late: of its stay before. Noted, it put it out just as it was back, and its next Leave was not looked at)
-        if (word->why == LeaveWhy::kWentOn && InNow().Has(player) && word->last < members_.Now().pads_from[player.row()]) {
+        // (gone on from another stay than this one, heard late. Noted, it put it out just as it was back, and its next Leave was not looked at)
+        if (word->why == LeaveWhy::kWentOn && InNow().Has(player) && (word->last < members_.Now().pads_from[player.row()] || NotThisStay(word->own, word->stay))) {
             continue;
         }
         gone.leave = word->last;

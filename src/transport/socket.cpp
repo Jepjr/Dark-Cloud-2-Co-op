@@ -229,7 +229,7 @@ std::unique_ptr<Endpoint> Endpoint::Open(const Options &options, std::string *wh
     e->shape_ = options.shape;
     e->session_ = options.session;
     e->clock_ = options.clock != nullptr ? options.clock : &kRealClock;
-    e->random_.seed(options.shape.seed * 2u + static_cast<unsigned>(bound));
+    e->random_.seed(options.shape.seed * 2u + static_cast<unsigned>(options.shape.copy >= 0 ? options.shape.copy : bound));
     coop::LogLine("transport: socket on UDP port %d%s\n", bound, options.loopback_only ? ", loopback only" : "");
     if (e->shape_.on()) {
         coop::LogLine("transport: test: link shaping on port %d: %d%% loss, %d ms delay, up to %d ms more\n", bound, e->shape_.loss_pct,
@@ -676,7 +676,7 @@ void Endpoint::SetShape(const LinkShape &shape) {
         return;
     }
     shape_ = shape;
-    random_.seed(shape.seed * 2u + static_cast<unsigned>(port_));
+    random_.seed(shape.seed * 2u + static_cast<unsigned>(shape.copy >= 0 ? shape.copy : port_));
     coop::LogLine("transport: test: link shaping on port %d from now: %d%% loss, %d ms delay, up to %d ms more, %d kbit/s (0: any)\n", port_,
                   shape_.loss_pct, shape_.delay_ms, shape_.jitter_ms, shape_.rate_kbit);
 }

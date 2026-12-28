@@ -130,7 +130,9 @@ void Lockstep::HeardCutOff(const wire::Datagram &datagram) {
         }
     } else {
         ++counts_.gones;
-        if (const std::optional<GoneWord> word = ReadGoneWord(reader); word && settings_.own.Has(word->player)) {
+        if (const std::optional<GoneWord> word = ReadGoneWord(reader); word && settings_.own.Has(word->player) && word->stale) {
+            cut_.stale = cut_.stale || (cut_.off && word->out >= settings_.own_from); // (cut by its leader's silence first, it may not have known)
+        } else if (word && settings_.own.Has(word->player)) {
             lacks = word->lacks >= 0 ? std::optional(word->lacks) : std::nullopt;
             apart = ApartBy(*word);
             cut_.past_gone = cut_.past_gone || !word->parted;

@@ -873,7 +873,7 @@ void ArrivalWord::Heard(const transport::Received &received) {
                         players.push_back(LoadWord::Own{player, piece->head.pads_from, AtRest(piece->head.before[player.row()])});
                     }
                 }
-                word_ = std::make_shared<LoadWord>(endpoint_, own_, RestMovedBy(piece->head, own_), RestToldTo(piece->head, leader_, own_, company_), std::move(players), delay_, piece->head.pads_from + kKept - 1);
+                word_ = std::make_shared<LoadWord>(endpoint_, own_, RestMovedBy(piece->head, own_), RestToldTo(piece->head, leader_, own_, company_), std::move(players), delay_, piece->head.pads_from + kKept - 1, std::nullopt, piece->head.pads_from);
                 coop::LogLine("session: arrival: offer %u's head: this copy's players at rest by its word from frame %lld, said by its "
                               "reader thread\n",
                               piece->number, static_cast<long long>(piece->head.pads_from));

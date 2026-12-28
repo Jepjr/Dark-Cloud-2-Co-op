@@ -308,6 +308,10 @@ public:
     const Members &members() const {
         return members_;
     }
+    // Which stay in a group this copy's words are of: the frame its first player's input counts from there, by its In or its own group's start. Two groups
+    // of one session number their frames alike, so a frame's number does not say whose it is: a copy that comes back says its old group's frames still
+    // when the group it comes to has taken its In, and each copy there took other ones of them for its new ones (verdict, two against two, 12-28).
+    Tick Stay() const;
     const LockstepSettings &settings() const {
         return settings_;
     }
@@ -492,6 +496,7 @@ private:
         bool                 has = false;
         FrameInput           input;
         std::vector<Command> commands;
+        Tick                 stay = -1;  // its copy's own word: the stay it was said in (-1: another's, a log's, a hold's)
         long long            at_ms = -1; // when its frame message came (the reader thread's; -1: not by a message: a rest, a hold)
     };
     struct Kept {
@@ -574,6 +579,7 @@ private:
     void        Cut(const std::string &why, Tick from, std::optional<Tick> lacks = std::nullopt, std::optional<Tick> apart = std::nullopt); // this copy named gone: a group of its own players from `from`
     void        Tell(const std::string &line);
     wire::PlayerSet InNow() const;                           // the players in the group's step now (the newest table)
+    bool            StaysHere(wire::PlayerSet own, Tick stay) const, NotThisStay(wire::PlayerSet own, Tick stay) const; // whether a copy's word is of the stay its players are here by; ... of another
     bool            Gone(PlayerNo player, Tick frame) const; // past the player's out as this copy took it
     std::optional<PlayerNo> OwnFirst() const; // the lowest player this copy plays: the frames' sender (nothing: it plays none)
     void                    SendTo(wire::Kind kind, wire::PlayerSet to, const wire::Writer &w);
@@ -720,6 +726,7 @@ private:
 // The messages' payloads, for the selftest's fuzz cases (each kind's reader refuses what does not fit, whole).
 struct FrameMessage {
     wire::PlayerSet own;
+    Tick            stay = -1; // which stay in a group it is said in (Lockstep::Stay)
     Tick            next = 0;
     Tick            held[kMaxPlayers] = {};
     wire::PlayerSet holding;                     // the leader's: the players it holds for their silence (their `held` is at rest)
@@ -766,6 +773,7 @@ void                    WritePartsSay(wire::Writer &w, const PartsSay &say);
 // A copy in a load: each of its players at rest from `from` through `through` (s7-loads), its own word for those frames.
 struct RestWord {
     wire::PlayerSet own; // the sending copy's players
+    Tick            stay = -1; // as a frame message's
     struct Rest {
         PlayerNo   player;
         Tick       from = 0;
@@ -783,6 +791,7 @@ struct LeaveWord {
     Tick            last = 0;
     LeaveWhy        why = LeaveWhy::kLeft;
     Tick            lacks = -1; // went on: the first of the group's frames its copy lacks, `last` at most (else -1)
+    Tick            stay = -1;  // as a frame message's
 };
 void                     WriteLeaveWord(wire::Writer &w, const LeaveWord &word);
 std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r);
@@ -795,6 +804,7 @@ struct GoneWord {
     Tick                              first = 0;
     Tick                              lacks = -1; // the first frame of its that the decider has not, at rest there (-1: not said; CutAt)
     bool                              parted = false; // out as parted in place (a cut: the two groups meet as any do), not named gone
+    bool                              stale = false; // out to catch up: its world was judged wrong (lockstep_verdict.ipp)
     Tick                              counts = -1; // a cut copy's word (SayCut): the In it follows, by the frame its sayer's input counted from (-1: not said)
     Tick                              apart = -1; // the first frame whose total of its copy is not the group's (-1: not said; Drop)
     std::vector<FrameInput>           inputs;

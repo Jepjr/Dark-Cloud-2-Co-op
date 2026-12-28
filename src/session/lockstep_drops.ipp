@@ -686,6 +686,13 @@ void Lockstep::OnGone(const wire::Datagram &datagram) {
     if (settings_.own.Has(word->player) && word->out < settings_.own_from) {
         return; // (its own player named gone before its own input counts: the log's past, a copy that comes back)
     }
+    if (settings_.own.Has(word->player) && word->stale) { // (the out's frame itself never came: CatchUpTaken on its leader's copy)
+        Cut("player " + std::to_string(from.number()) + "'s copy says this copy's player " + std::to_string(word->player.number()) + " is out at frame " +
+                std::to_string(word->out) + " to catch up",
+            next_, word->out + 1, next_);
+        cut_.stale = true;
+        return;
+    }
     if (settings_.own.Has(word->player)) { // named gone while it lives (stalled past the rule): it goes on alone
         Cut("player " + std::to_string(from.number()) + "'s copy named this copy's player " + std::to_string(word->player.number()) +
                 " gone from frame " + std::to_string(word->out),

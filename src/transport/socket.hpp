@@ -99,6 +99,7 @@ struct LinkShape {
     int      delay_ms = 0;  // held this long
     int      jitter_ms = 0; // and up to this much longer, each its own: datagrams pass each other
     unsigned seed = 0;      // the generator's (with the port: two copies of one row differ, a rerun does not)
+    int      copy = -1;     // ... or with this in the port's place: a test whose ports are not the same each time
     int      rate_kbit = 0; // a slow uplink, kbit a second (0: none): each datagram leaves once those before it have, none dropped
     bool     on() const {
         return loss_pct > 0 || delay_ms > 0 || jitter_ms > 0 || rate_kbit > 0;

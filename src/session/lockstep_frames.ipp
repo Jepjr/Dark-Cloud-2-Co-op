@@ -105,6 +105,7 @@ void Lockstep::Send() {
     endpoint_.BeatTo(Elsewhere().Only(InNow()), here_); // (this copy's game standing till its next frame: its reader thread says it lives)
     FrameMessage message;
     message.own = settings_.own;
+    message.stay = Stay();
     message.next = next_;
     for (PlayerNo player : AllPlayers()) {
         message.held[player.row()] = HeldThrough(player);

@@ -34,7 +34,7 @@ public:
     // `trip`: the way there and back in frames, where the link has measured it: the least the word counts on, for a copy that stood in a load of its
     // own took few frames while an answer was under way, and its message says too short a one. Nothing: kTripUnsaid until a message says it.
     LoadWord(transport::Endpoint &endpoint, wire::PlayerSet own, wire::PlayerSet group, wire::PlayerSet hearers, std::vector<Own> players, int delay, Tick cap,
-             std::optional<int> trip = std::nullopt);
+             std::optional<int> trip = std::nullopt, Tick stay = -1); // stay: its lockstep's (Lockstep::Stay), an arrival's its offer's pads_from
     static constexpr int kTripUnsaid = 8; // (an arriver's: the room its offer leaves for its head and its first word, kOfferLead)
     // The first word of a load, unasked (the game thread's, before the first answer): the group's next message is a frame away, and its
     // answer comes too late over a way longer than the delay. The frames until it comes are said now.
@@ -75,7 +75,7 @@ private:
     wire::PlayerSet      group_, hearers_; // whose frames move the word (a load's: every player another copy plays); whom it is said to
     std::vector<Own>     players_;
     int                  delay_;
-    Tick                 cap_;
+    Tick                 cap_, stay_;
     std::optional<int>   first_trip_;
     std::array<std::atomic<int>, kMaxPlayers> trip_; // the way to each player's copy and back, as its newest message says it (-1: not yet; the reader thread's)
     std::deque<std::pair<Tick, Tick>> said_; // the words not known there yet: through which frame, and the group's next each answered (under lock_)
