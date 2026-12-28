@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/box_owner.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/finds.hpp"
@@ -83,7 +84,7 @@ struct Shadow {
     FloorSeen                  floor;
     unsigned char              heroes[kHeroBytes * kHeroesKept];
     unsigned char              ridepod[kRidepodBytes];
-    unsigned char              badges[kBadgeBytes];
+    unsigned char              monster_box[kBoxBytes];
     Plain                      plain;
     s16                        subjects[sizeof(CUserDataManager::photo_subject) / sizeof(s16)];
     struct Bag {
@@ -99,7 +100,7 @@ struct Shadow {
     std::uint32_t              calls[kMaxPlayers][story_call::kWords]; // ... of a story scene's question across places
     std::uint32_t              items[kMaxPlayers][between::kWords]; // ... of its items between players
     std::uint32_t              half[kMaxPlayers];                // whether each member's talk is half done, as last said (kNotSaid: said anew)
-    std::uint32_t              keeper[kHeroesKept];              // whose each person's numbers were (its number; 0: nobody's)
+    std::uint32_t              keeper[Character::kCount];        // whose each character's numbers were (its number; 0: nobody's)
     std::uint32_t              where[1 + kWhereWords * kMaxPlayers]; // the map, then each member's arrival, exact place, floor and its build or its house, the villagers loaded, the town's part and its fall (kNotSaid: said at the next look)
 
     Record View() {
@@ -116,7 +117,7 @@ struct Shadow {
         record.scoops = scoops;
         record.heroes = heroes;
         record.ridepod = ridepod;
-        record.badges = badges;
+        record.monster_box = monster_box;
         record.plain = &plain;
         return record;
     }
@@ -227,10 +228,14 @@ void PaidChanges(Shadow &s, PlayerNo player, std::vector<WorldWord> &into) {
     }
 }
 
-std::uint32_t KeeperNow(int chr_no) {
-    const std::optional<HeroId>   person = HeroId::FromChrNo(chr_no);
-    const std::optional<PlayerNo> keeper = person ? trade::KeeperOf(*person) : std::nullopt;
+std::uint32_t KeeperNow(int character) {
+    const std::optional<PlayerNo> keeper = trade::KeeperOf(*Character::FromNumber(character));
     return keeper ? static_cast<std::uint32_t>(keeper->number()) : 0;
+}
+void KeepersAgain(Shadow &s) {
+    for (int character = 0; character < Character::kCount; ++character) {
+        s.keeper[character] = KeeperNow(character);
+    }
 }
 void TradeAgain(Shadow &s) {
     for (PlayerNo player : AllPlayers()) {
@@ -266,8 +271,13 @@ void TradeChanges(Shadow &s, const Record &live, Changed &changed) {
             }
             std::vector<WorldWord> &into = changed.own[player.row()];
             into.push_back(WorldWord{WorldWhat::kTrade, static_cast<std::uint16_t>(i), word});
-            const std::optional<HeroId> got = trade::SaysYes(i, word) ? roster::PersonOf(player) : std::nullopt; // (a badge got: no hero's numbers to say)
+            const std::optional<HeroId> got = trade::SaysYes(i, word) ? roster::PersonOf(player) : std::nullopt; // (a badge got: no hero's numbers)
             const int                   chr_no = got ? got->chr_no() : kHeroesKept;
+            const int                   record = trade::SaysYes(i, word) && !got && roster::CharacterOf(player) ? roster::CharacterOf(player)->number() - Character::kHeroes : -1;
+            for (int cell = 0; record >= 0 && cell < box::kRecordCells; ++cell) { // (its record of the box, its owner's now)
+                const auto at = static_cast<std::uint16_t>(record * box::kRecordCells + cell);
+                into.push_back(WorldWord{WorldWhat::kBoxCell, at, ValueAt(live, WorldWhat::kBoxCell, at)});
+            }
             for (int cell = 0; chr_no < kHeroesKept && cell < kHeroCells; ++cell) {
                 const auto at = static_cast<std::uint16_t>(chr_no * kHeroCells + cell);
                 into.push_back(WorldWord{WorldWhat::kHeroCell, at, ValueAt(live, WorldWhat::kHeroCell, at)});
@@ -296,13 +306,31 @@ void ModsAgain(Shadow &s) {
     }
 }
 
+// The monster box's cells, each its owner's (players box_owner.hpp) as the last look had it; one that is whoever's changed it is told by this
+// group's lowest player.
+void BoxChanges(const Shadow &s, const Record &live, const Record &was, Changed &changed) {
+    std::optional<PlayerNo> here;
+    for (PlayerNo player : AllPlayers()) {
+        here = !here && roster::In(player) && !SessionRow(player).away.away ? player : here;
+    }
+    if (!here || Same(s.monster_box, live.monster_box)) {
+        return;
+    }
+    const auto cell_of = [](const Record &record) { return [&record](int cell) { return ValueAt(record, WorldWhat::kBoxCell, cell); }; };
+    const auto keeper = [&](Character character) { return PlayerNo::FromNumber(static_cast<int>(s.keeper[character.number()])); };
+    box::Tell(WorldWhatPlaces(WorldWhat::kBoxCell), cell_of(live), cell_of(was), *here, keeper, [&](PlayerNo teller, int cell, std::uint32_t value) {
+        changed.own[teller.row()].push_back(WorldWord{WorldWhat::kBoxCell, static_cast<std::uint16_t>(cell), value});
+    });
+}
+
 // The heroes', the Ridepod's and the badges' numbers, each its one owner's: the player who played that person at the last look, as these
-// changes are from before (nobody's: none).
+// changes are from before (a hero that is nobody's: none).
 void SlowChanges(Shadow &s, const Record &live, Changed &changed) {
     ModChanges(s, changed);
     const Record was = s.View();
+    BoxChanges(s, live, was, changed);
     for (int chr_no = 0; chr_no < kHeroesKept; ++chr_no) {
-        const std::optional<PlayerNo> owner = PlayerNo::FromRow(static_cast<int>(std::exchange(s.keeper[chr_no], KeeperNow(chr_no))) - 1);
+        const std::optional<PlayerNo> owner = PlayerNo::FromNumber(static_cast<int>(s.keeper[chr_no]));
         if (!owner) {
             continue;
         }
@@ -310,13 +338,12 @@ void SlowChanges(Shadow &s, const Record &live, Changed &changed) {
         Differ(live, was, WorldWhat::kHeroCell, chr_no * kHeroCells, kHeroCells, into);
         if (chr_no == 0) {
             Differ(live, was, WorldWhat::kRidepodCell, into);
-        } else if (!Same(s.badges, live.badges)) {
-            Differ(live, was, WorldWhat::kBadgeCell, into);
         }
     }
+    KeepersAgain(s);
     Copy(s.heroes, live.heroes);
     Copy(s.ridepod, live.ridepod);
-    Copy(s.badges, live.badges);
+    Copy(s.monster_box, live.monster_box);
     Uncarried parts[kUncarried];
     for (int i = 0; UncarriedParts(parts) && i < kUncarried; ++i) {
         if (!s.uncarried_said[i] && std::memcmp(s.uncarried[i].data(), parts[i].live, parts[i].size) != 0) {
@@ -501,12 +528,10 @@ void ShadowAgain(Shadow &s) {
     s.floor = FloorNow();
     Copy(s.heroes, live.heroes);
     Copy(s.ridepod, live.ridepod);
-    Copy(s.badges, live.badges);
+    Copy(s.monster_box, live.monster_box);
     GamePlain(s.plain);
     Copy(s.subjects, GetUserDataMan()->photo_subject);
-    for (int chr_no = 0; chr_no < kHeroesKept; ++chr_no) {
-        s.keeper[chr_no] = KeeperNow(chr_no);
-    }
+    KeepersAgain(s);
     for (PlayerNo player : AllPlayers()) {
         BagAgain(s.bags[player.row()], LiveBagOf(player));
         std::ranges::copy(keys::PaidOf(player), s.paid[player.row()]);
@@ -536,7 +561,7 @@ template <typename Part> void EachPart(Shadow &s, Part &&part) {
     whole(s.floor);
     whole(s.heroes);
     whole(s.ridepod);
-    whole(s.badges);
+    whole(s.monster_box);
     whole(s.plain);
     whole(s.subjects);
     whole(s.trade);

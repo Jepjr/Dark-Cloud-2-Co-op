@@ -14,6 +14,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/players/before_fight.hpp"
+#include "coop/players/box_owner.hpp"
 #include "coop/players/item_rule.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
@@ -53,7 +54,8 @@ static_assert(WorldWhatPlaces(WorldWhat::kStoryBit) == SAVE_BIT_FLAG_MAX && Worl
               WorldWhatPlaces(WorldWhat::kScoop) == static_cast<int>(sizeof(CScoopDataManager) / sizeof(SCOOP_INFO)) * 2);
 static_assert(WorldWhatPlaces(WorldWhat::kBagCell) == kPlaces * kPlaceCells && WorldWhatPlaces(WorldWhat::kHeroCell) == kHeroesKept * kHeroCells &&
               WorldWhatPlaces(WorldWhat::kRidepodCell) == static_cast<int>(kRidepodBytes / 4) &&
-              WorldWhatPlaces(WorldWhat::kBadgeCell) == static_cast<int>(kBadgeBytes / 4));
+              WorldWhatPlaces(WorldWhat::kBoxCell) == static_cast<int>(kBoxBytes / 4));
+static_assert(sizeof(MOS_CHANGE_PARAM) == box::kRecordCells * 4 && offsetof(MOS_CHANGE_PARAM, hp) + offsetof(COMMON_GAGE, now) == box::kLifeCell * 4);
 static_assert(kTownsKept == SAVE_EDIT_DATA_MAX && WorldWhatPlaces(WorldWhat::kTownTold) == kTownsKept * kTownHints &&
               WorldWhatPlaces(WorldWhat::kTownMet) == kTownsKept * EDIT_ANALYZE_CONDITION_MAX &&
               WorldWhatPlaces(WorldWhat::kFishSize) == static_cast<int>(std::extent_v<decltype(CFishingRecord::record)>) &&
@@ -64,7 +66,7 @@ static_assert(WorldWhatPlaces(WorldWhat::kItems) == between::kWords, "a player's
 static_assert(kModCells == mods::kMostValues * static_cast<int>(mods::kMostBytes / 4));
 static_assert(WorldWhatPlaces(WorldWhat::kPaidFor) == keys::kPaidCells);
 static_assert(WorldWhatPlaces(WorldWhat::kStoryParty) == USER_CHARA_NUM);
-static_assert(sizeof(CGameDataUsed) % 4 == 0 && kHeroBytes % 4 == 0 && kRidepodBytes % 4 == 0 && kBadgeBytes % 4 == 0);
+static_assert(sizeof(CGameDataUsed) % 4 == 0 && kHeroBytes % 4 == 0 && kRidepodBytes % 4 == 0 && kBoxBytes % 4 == 0);
 static_assert(offsetof(CGameDataUsed, used_type) == 0 && offsetof(CGameDataUsed, item_no) == 2, "a place's first cell holds its item's number");
 
 // The words in the record of this copy's group (core words_had.hpp), its own finds too. SHARED, lifetime: session (carried by an
@@ -150,7 +152,7 @@ bool WordFits(const WorldWord &word) {
             const int item_no = static_cast<std::int16_t>(v >> 16); // (a place's first cell: its family, then its item's number)
             return !HoldsItemNumber(word) || item_no == 0 || IsGameItem(item_no);
         }
-        case WorldWhat::kBadgeCell: return true; // (numbers only)
+        case WorldWhat::kBoxCell: return true; // (numbers only)
         case WorldWhat::kWhere: return word.index != 0 || v == 0 || PlaceOfWord(v).has_value();
         case WorldWhat::kTrade: return trade::WordFits(word.index, v);
         case WorldWhat::kStory: return story_call::WordFits(word.index, v);
@@ -287,14 +289,20 @@ bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
         }
         return true;
     }
-    const int                     chr_no = word.what == WorldWhat::kHeroCell ? word.index / kHeroCells : word.what == WorldWhat::kRidepodCell ? 0 : 1;
+    if (word.what == WorldWhat::kBoxCell) {
+        if (!box::Takes(word.index, owner, [](Character character) { return trade::KeeperOf(character); })) {
+            return false;
+        }
+        PutCell(record.monster_box, word.index, word.value);
+        return true;
+    }
+    const int                     chr_no = word.what == WorldWhat::kHeroCell ? word.index / kHeroCells : 0;
     const std::optional<HeroId>   person = HeroId::FromChrNo(chr_no);
     const std::optional<PlayerNo> here = person ? trade::KeeperOf(*person) : std::nullopt;
     if (!person || (here && *here != owner)) {
         return false;
     }
-    PutCell(word.what == WorldWhat::kHeroCell ? record.heroes : word.what == WorldWhat::kRidepodCell ? record.ridepod : record.badges, word.index,
-            word.value);
+    PutCell(word.what == WorldWhat::kHeroCell ? record.heroes : record.ridepod, word.index, word.value);
     return true;
 }
 
@@ -433,7 +441,7 @@ bool GameRecord(Record &record) {
     record.scoops = user->invent_data.scoop.info;
     record.heroes = reinterpret_cast<unsigned char *>(user->chara_data);
     record.ridepod = reinterpret_cast<unsigned char *>(&user->robo_data);
-    record.badges = reinterpret_cast<unsigned char *>(&user->monster_box);
+    record.monster_box = reinterpret_cast<unsigned char *>(&user->monster_box);
     return true;
 }
 
@@ -504,7 +512,7 @@ std::uint32_t ValueAt(const Record &record, WorldWhat what, int i) {
         case WorldWhat::kBaitCell: return CellOf(record.plain->bait, i);
         case WorldWhat::kHeroCell: return CellOf(record.heroes, i);
         case WorldWhat::kRidepodCell: return CellOf(record.ridepod, i);
-        case WorldWhat::kBadgeCell: return CellOf(record.badges, i);
+        case WorldWhat::kBoxCell: return CellOf(record.monster_box, i);
         default: return 0;
     }
 }

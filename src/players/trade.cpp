@@ -558,8 +558,8 @@ const std::array<std::uint64_t, kBagPlaces> &BagKept(PlayerNo player) {
     return RowOf(player).bag;
 }
 
-std::optional<PlayerNo> KeeperOf(HeroId person) {
-    const std::optional<PlayerNo> holder = roster::PlayerOf(Character::Hero(person));
+std::optional<PlayerNo> KeeperOf(Character character) {
+    const std::optional<PlayerNo> holder = roster::PlayerOf(character);
     const std::optional<Due>      due = DueNow();
     if (!holder || !due || !RowOf(due->first).heard || (*holder != due->first && *holder != due->second)) {
         return holder;

@@ -52,7 +52,7 @@ constexpr std::size_t kHeadOfFour = kBagsHead + 12 + 5 + kBagAquarium, kBagOfFou
 bool BagsOfFive(std::string &bytes) {
     std::string five;
     std::size_t at = 0;
-    if (bytes.compare(0, 8, "DC2BAGS6") != 0 || !Shorter(bytes, kHeadOfFour + 1, kHeadOfFour, kBagOfFour + 1, kBagOfFour, five, at)) {
+    if (bytes.compare(0, 8, "DC2BAGS9") != 0 || !Shorter(bytes, kHeadOfFour + 1, kHeadOfFour, kBagOfFour + 1, kBagOfFour, five, at)) {
         return false;
     }
     const std::size_t keys = PartEnd(bytes, at, sizeof(std::int16_t)), paid = keys != 0 ? PartEnd(bytes, keys, 1) : 0;
@@ -126,7 +126,7 @@ void OlderBags(const std::filesystem::path &path) {
     constexpr std::size_t kHead = kBagsHead;
     constexpr std::size_t kBoard = kBagBoard;
     std::string           bytes = ReadWhole(path);
-    if (bytes.compare(0, 8, "DC2BAGS6") == 0 && !BagsOfThree(bytes)) { // (this build's file: its aquariums out first)
+    if (bytes.compare(0, 8, "DC2BAGS9") == 0 && !BagsOfThree(bytes)) { // (this build's file: its aquariums out first)
         Say("row: bags older: no bag in the file");
         return;
     }

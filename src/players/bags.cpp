@@ -44,11 +44,13 @@ static_assert(sizeof(CUserDataManager::used_data) == sizeof(PlayerUserData::boar
 static_assert(sizeof(CUserDataManager::money) == sizeof(PlayerUserData::gilda), "the record's gilda is the game's money");
 static_assert(sizeof(CFishAquarium) == PlayerUserData::kAquariumBytes, "the record's aquarium is the game's");
 
-// The file's first bytes: 6, the hero each profile played last, and the items on their way at its end (s10-items-away); 5, what was paid for the things there
+// The file's first bytes: 9, the monster box is the save's, whoever plays its records (box_owner.hpp); laid out as 6 (7 and 8 were
+// never this project's: a file of those is not read); 6, the hero each profile played last, and the items on their way at its end (s10-items-away); 5, what was paid for the things there
 // is one of, after the key items (s10-unique-made-apart); 4, each profile's own aquarium with its bag and the aquarium the save's image does not hold (s10-aquarium-setting);
 // 3, the world's key items after the bags (s9-key-items); 2, each profile by its name (kProfileBytes); 1 (stage 6), by a number, read as
 // that number's name.
-constexpr char          kMagic[8] = {'D', 'C', '2', 'B', 'A', 'G', 'S', '6'};
+constexpr char          kMagic[8] = {'D', 'C', '2', 'B', 'A', 'G', 'S', '9'};
+constexpr char          kMagicOfHeroes[8] = {'D', 'C', '2', 'B', 'A', 'G', 'S', '6'};
 constexpr char          kMagicNoHero[8] = {'D', 'C', '2', 'B', 'A', 'G', 'S', '5'};
 constexpr char          kMagicNoPaid[8] = {'D', 'C', '2', 'B', 'A', 'G', 'S', '4'};
 constexpr char          kMagicNoAquarium[8] = {'D', 'C', '2', 'B', 'A', 'G', 'S', '3'};
@@ -268,7 +270,7 @@ bool ParseBags(const std::vector<unsigned char> &bytes, std::uint64_t &saved_cou
     const bool no_aquarium = numbered || no_keys || std::memcmp(magic, kMagicNoAquarium, sizeof kMagic) == 0;
     const bool no_paid = no_aquarium || std::memcmp(magic, kMagicNoPaid, sizeof kMagic) == 0;
     const bool no_hero = no_paid || std::memcmp(magic, kMagicNoHero, sizeof kMagic) == 0;
-    if ((!no_hero && std::memcmp(magic, kMagic, sizeof kMagic) != 0) ||
+    if ((!no_hero && std::memcmp(magic, kMagicOfHeroes, sizeof kMagic) != 0 && std::memcmp(magic, kMagic, sizeof kMagic) != 0) ||
         !reader.Value(saved_counter) ||
         !ReadProfile(reader, numbered, image_profile) || !reader.Value(count) || !reader.Value(places) || !reader.Value(place_bytes) ||
         count > kBagsMost || places != PlayerUserData::kPlaces ||

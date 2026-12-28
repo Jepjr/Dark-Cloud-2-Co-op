@@ -112,7 +112,10 @@ void KeepBag(PlayerNo player, const std::array<std::uint64_t, kBagPlaces> &sums)
 const std::array<std::uint64_t, kBagPlaces> &BagKept(PlayerNo player);
 // Who has the hero's numbers from here: the Roster's player, or, once another group's yes is in, the one it gave the hero to
 // (the bodies change some frames later).
-std::optional<PlayerNo> KeeperOf(HeroId person);
+std::optional<PlayerNo> KeeperOf(Character character);
+inline std::optional<PlayerNo> KeeperOf(HeroId person) {
+    return KeeperOf(Character::Hero(person));
+}
 // The player becomes the character by no trade, in a place of its own group's (its own quick change; bodies.cpp PlaceBody's hold): the Roster's
 // command, and the other groups are told, so it is the same player's there too. The hold never takes one InTrade: its ask or its trade is of the
 // character it has (a quick change: Changes, and an ask of it is answered no).

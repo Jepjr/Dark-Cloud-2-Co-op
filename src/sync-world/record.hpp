@@ -42,14 +42,14 @@ struct Record {
     SCOOP_INFO         *scoops = nullptr;
     unsigned char      *heroes = nullptr;  // (bytes: CHARA_DATA, ROBO_DATA and CMonsterBox have constructors)
     unsigned char      *ridepod = nullptr;
-    unsigned char      *badges = nullptr;
+    unsigned char      *monster_box = nullptr;
     const Plain        *plain = nullptr; // (read only, and only by the compare: a word goes to the game itself)
 };
 inline constexpr std::size_t kHeroBytes = sizeof(CHARA_DATA);
 inline constexpr int         kHeroCells = static_cast<int>(kHeroBytes / 4);
 inline constexpr int         kHeroesKept = static_cast<int>(sizeof(CUserDataManager::chara_data) / kHeroBytes); // Max, Monica
 inline constexpr std::size_t kRidepodBytes = sizeof(ROBO_DATA);
-inline constexpr std::size_t kBadgeBytes = sizeof(CMonsterBox);
+inline constexpr std::size_t kBoxBytes = sizeof(CMonsterBox);
 
 // The game's own, or false while it has no save (its boot).
 bool GameRecord(Record &record);

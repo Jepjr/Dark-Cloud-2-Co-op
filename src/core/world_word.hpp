@@ -65,7 +65,7 @@ enum class WorldWhat : std::uint8_t {
     kBagCell,      // four bytes of its bag: the place times 27, and which
     kHeroCell,     // ... of its hero's numbers, weapons and clothes: the hero times 227, and which
     kRidepodCell,  // ... of the Ridepod (Max's player's)
-    kBadgeCell,    // ... of the monster badges (Monica's player's)
+    kBoxCell,      // ... of the monster badges (whose each is: players box_owner.hpp)
     kModOwnCell,   // ... of its own values of other mods' that last the session, in name order
     kWhere,        // where it stands while apart: index 0 the map (players PlaceWord); 1 and up its arrival's number plus one, and the
                    // exact place in the same word, so no copy has one without the other (s9-part-house, s9-meet)
