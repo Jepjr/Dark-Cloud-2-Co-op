@@ -19,7 +19,6 @@
 #include <string>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -49,9 +48,7 @@ std::vector<Span> Region() {
     }
     if (PortLoopNo == LOOP_DUNGEON && BattleAreaScene != nullptr) {
         spans.push_back(Span{reinterpret_cast<unsigned char *>(&BattleAreaScene->practice_actions), sizeof BattleAreaScene->practice_actions});
-        if (!SwitchOn(TestSwitch::kSealGameOwn)) {
-            spans.push_back(Span{reinterpret_cast<unsigned char *>(&BattleAreaScene->floor_status), sizeof BattleAreaScene->floor_status});
-        }
+        spans.push_back(Span{reinterpret_cast<unsigned char *>(&BattleAreaScene->floor_status), sizeof BattleAreaScene->floor_status});
     }
     if (CMap *const map = PortLoopNo == LOOP_EDIT && GetMainScene() != nullptr ? GetMainScene()->GetMap(GetMainScene()->active_map) : nullptr; map != nullptr) {
         if (CFuncPoint *const point = map->func_point.Search("e277"); point != nullptr) {
@@ -255,9 +252,9 @@ bool AskAct(PlayerNo player, const PlayerAct &act) {
     if (own.acts.count >= g_act_room.most) {
         if (SayOnce("full")) {
             coop::LogLine("own acts: player %d: more than %d acts before its next input: %s\n", player.number(), g_act_room.most,
-                          in_part && !SwitchOn(TestSwitch::kPressCut) ? "none of the press goes" : "the rest stay its menu's view");
+                          in_part ? "none of the press goes" : "the rest stay its menu's view");
         }
-        if (in_part && !SwitchOn(TestSwitch::kPressCut)) { // (what the press told so far too: all of it goes, or none)
+        if (in_part) { // (what the press told so far too: all of it goes, or none)
             const int told = g_view_part.press >= 0 ? own.acts.count - g_view_part.press : 0;
             own.acts.count -= told;
             own.acts_until -= static_cast<std::uint32_t>(told);

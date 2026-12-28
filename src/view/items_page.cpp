@@ -17,7 +17,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
@@ -389,10 +388,8 @@ void Give(PlayerNo owner) {
     }
     mine.give = Between::Waiting{id, to, 0, {}, Quoted(hand), between::End::kNone};
     LogLine("view: items give player=%d to=%d item=%d count=%d\n", owner.number(), to.number(), hand.item_no, hand.GetNum());
-    if (!SwitchOn(TestSwitch::kItemsGiveUntold)) {
-        hand.Init(); // (the menu's own view of the act until every copy has run it: acts_view.cpp; the place it came from stays known)
-        MenuCommonInfo->SetHaveItemInfo(0, 1);
-    }
+    hand.Init(); // (the menu's own view of the act until every copy has run it: acts_view.cpp; the place it came from stays known)
+    MenuCommonInfo->SetHaveItemInfo(0, 1);
     ui::Sound(ui::Se::PutDown);
 }
 
@@ -405,7 +402,7 @@ void AskFor(PlayerNo owner, bool pile) {
         return;
     }
     CGameDataUsed      &item = g_item_page.board[place];
-    const int           count = AskedOf(item, pile && !SwitchOn(TestSwitch::kItemsPileOne));
+    const int           count = AskedOf(item, pile);
     const std::uint32_t id = NewId(owner);
     if (!AskAct(owner, between::AskAct(of, place, item, count, id))) {
         ui::Sound(ui::Se::Refused);
@@ -453,7 +450,7 @@ void Ends(PlayerNo player) {
     if (const between::Ended ended = between::AskEnded(player); mine.ask.with && ended.id == mine.ask.id && ended.id != 0 && ended.end != mine.ask.end) {
         mine.ask.end = ended.end;
         const std::string name = ShownName(*mine.ask.with);
-        if (ended.end == between::End::kKept && !SwitchOn(TestSwitch::kItemsNoSilent)) {
+        if (ended.end == between::End::kKept) {
             SayLine(player, mine.ask, name + " kept the " + mine.ask.item + ".", "no");
         } else if (ended.end == between::End::kGone) {
             SayLine(player, mine.ask, name + " no longer has the " + mine.ask.item + ".", "gone");
@@ -639,7 +636,7 @@ void CoopSeamItemPages(int *view, int *chara, int *arg, int *num, int view_mode,
     // The game turns only where the hero changes (LRCheck). To another bag of the hero it shows already, its turn runs as from the other hero's
     // page: the same slide, load and pointer. It writes the page's hero anew itself.
     const bool turns = to.of != g_item_page.of || to.away != g_item_page.away;
-    if (turns && to.view == view_mode && !SwitchOn(TestSwitch::kItemsSameHeroStays)) {
+    if (turns && to.view == view_mode) {
         class_menu_item_info.view_mode = view_mode == MENU_ITEM_VIEW_MAX ? MENU_ITEM_VIEW_MONICA : MENU_ITEM_VIEW_MAX;
     }
 }

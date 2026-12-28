@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
@@ -224,9 +223,6 @@ std::optional<PlayerNo> FloorCallerOf(PlayerNo player) {
 // Why the player cannot answer a floor's call now, or nullptr: also a fallen one, whose own box is up (view down_box.cpp): it goes nowhere
 // and trades no hero until it is up.
 const char *BusyForFloor(PlayerNo player) {
-    if (SwitchOn(TestSwitch::kSealBusyUnsaid)) {
-        return nullptr;
-    }
     return LiesDown(player) ? "its fall" : BusyWith(player);
 }
 
@@ -243,7 +239,7 @@ void FloorCalls(std::span<const StorySay> said, int frame_ticks) {
         const char *busy = g_story.table.Asked().Has(player) || g_story.table.starter() == player ? "a story question"
                            : seal::Going(player)                                                          ? "its way to another floor"
                                                                                                           : BusyForFloor(player);
-        if (busy != nullptr && !SwitchOn(TestSwitch::kSealAskOff)) {
+        if (busy != nullptr) {
             answer = story_call::Answer::kBusy;
             LogLine("story: player %d is busy (%s) for player %d's floor call %u: so answered\n", player.number(), busy, goer->number(), static_cast<unsigned>(number));
         }

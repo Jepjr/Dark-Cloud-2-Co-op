@@ -26,7 +26,6 @@
 // at once where the window is dark, else under a dip to black.
 // Lines: "split-window: ..." below, and the reader's "split: second view=..." a second.
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/present/game_api.hpp"
 #include "coop/present/local_games.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -188,9 +187,6 @@ int AcrossNow(const SplitWindow &w) {
         }
         return every ? -1 : 0;
     }
-    if (SwitchOn(TestSwitch::kSplitSceneEach)) {
-        return -1;
-    }
     std::vector<split::MomentPane> panes;
     for (int v = 0; v < split::kViews; v++) {
         panes.push_back({w.panes[v].there, w.ring->Player(v), split::MomentOf(w.ring->Moment(v)), w.ring->MomentNs(v), w.panes[v].still,
@@ -254,7 +250,7 @@ void TakeLayout(SplitWindow &w) {
         panes.push_back({w.panes[v].there, w.ring->Loading(v), w.ring->LoadedNs(v)});
     }
     const int loading = split::PanesInOneLoad(panes, split::NowNs());
-    if ((loading == 0 || loading < Shown(w)) && !SwitchOn(TestSwitch::kSplitLayoutAtOnce)) {
+    if (loading == 0 || loading < Shown(w)) {
         return;
     }
     w.next = static_cast<split::Layout>(chosen);
@@ -286,7 +282,7 @@ std::vector<split::ChangingPane> Changing(const SplitWindow &w) {
 // The games are told their sizes in the layout taken, all at the same look, when split::TellsNow says.
 void Tell(SplitWindow &w) {
     const std::vector<split::ChangingPane> panes = Changing(w);
-    if (!w.turning || w.told || (!split::TellsNow(panes, split::NowNs()) && !SwitchOn(TestSwitch::kSplitSizeAtOnce))) {
+    if (!w.turning || w.told || !split::TellsNow(panes, split::NowNs())) {
         return;
     }
     w.told = true;
@@ -328,7 +324,7 @@ void SayAfterLoad(SplitWindow &w, int view) {
 // The window turns to the layout taken when split::TurnsNow says. A pane with no picture for its new place yet is black till its first:
 // the old one, cut to a pane of another shape, is never seen.
 void Turn(SplitWindow &w) {
-    if (!w.turning || (!split::TurnsNow(Changing(w), w.told) && !SwitchOn(TestSwitch::kSplitTurnBlack))) {
+    if (!w.turning || !split::TurnsNow(Changing(w), w.told)) {
         return;
     }
     w.turning = false;
@@ -461,7 +457,7 @@ void Gone(SplitWindow &w, int view) {
     w.ring->SetLeft(view, true);
     if (view == 0) {
         w.ring->Close();
-    } else if (!SwitchOn(TestSwitch::kSplitPaneKept)) {
+    } else {
         pane.there = false;
         w.changed = true;
         w.moment = false; // (LayOut asks the panes left anew)
@@ -653,7 +649,7 @@ void SayPads(SplitWindow &w, std::int64_t now) {
 
 // How long a frame is: its display's, or the frame cap's when that is longer (DC1's window: max(display period, 1 / max fps)).
 std::int64_t PeriodNs(const SplitWindow &w) {
-    const double cap = SwitchOn(TestSwitch::kSplitSettingsEach) ? 0.0 : ConfigGet().max_fps;
+    const double cap = ConfigGet().max_fps;
     return cap > 0.0 ? std::max(w.refresh_ns, static_cast<std::int64_t>(1e9 / cap)) : w.refresh_ns;
 }
 
@@ -663,9 +659,6 @@ bool OwnClock(const SplitWindow &w, bool headless) {
 }
 
 void TakeDisplay(SplitWindow &w) {
-    if (SwitchOn(TestSwitch::kSplitSettingsEach)) {
-        return;
-    }
     DisplayPump(); // (a change of mode the system finishes late, as main.cpp's PumpHost)
     if (w.display_set.empty() || DisplayTakePumpSave()) {
         w.display_set = split::DisplayText(ConfigSerialize(ConfigGet()));

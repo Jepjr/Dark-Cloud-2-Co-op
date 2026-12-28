@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
 
@@ -40,8 +39,7 @@ std::optional<SceneStacks> g_scene_stacks;
 
 void OwnStacksIn(PlayerNo player) {
     CScene *const scene = GetMainScene();
-    if (g_scene_stacks || scene == nullptr || GetNowLoopNo() != LOOP_DUNGEON || scene->stack[kFirst] == nullptr || scene->stack[kFirst + 1] == nullptr ||
-        SwitchOn(TestSwitch::kMenuStackPlace)) {
+    if (g_scene_stacks || scene == nullptr || GetNowLoopNo() != LOOP_DUNGEON || scene->stack[kFirst] == nullptr || scene->stack[kFirst + 1] == nullptr) {
         return;
     }
     OwnStacks &own = g_own_stacks[static_cast<std::size_t>(player.row())];

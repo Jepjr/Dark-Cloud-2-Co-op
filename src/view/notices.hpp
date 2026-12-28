@@ -7,7 +7,6 @@
 // takes the place; the waiting word stands as long as it is true, and comes back after a newer word if it still is. While the
 // rows are hidden (a talk, the menu, a shop, a scene) the word waits and its clock stands (DCO-384). Nobody is told of their
 // own moves. Local and draw-only (a wall clock, never the step's): copies may show a word at different moments.
-// Twins: notices-off, nothing shown; notice-runs-hidden, the clock runs under a menu.
 #pragma once
 
 #include <cstdint>

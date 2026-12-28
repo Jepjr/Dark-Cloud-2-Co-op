@@ -107,7 +107,7 @@ std::optional<std::uint32_t> FloorOf(int stage, int floor_no);
 // The town's place a load is of (CoopSeamLoadTown; players TownKeyAhead): told before its start, untold at a load's end (FloorLoadTold(false)).
 void TownLoadTold(int map_no, int interior_no);
 // The place a load that starts now goes to, as one key (s9-town-record): a floor (FloorLoading), a town's place told, or the town a mode
-// change goes to; nothing: no place a player stands in (the title, a menu), or the twin town-record-off and no floor.
+// change goes to; nothing: no place a player stands in (the title, a menu).
 std::optional<PlaceKey> PlaceLoading();
 // ... and a place ahead's (a go's, players story_place.hpp), the same key: for a load that is to start at the go (s9-go-to).
 std::optional<PlaceKey> KeyAhead(const PlaceAhead &place);

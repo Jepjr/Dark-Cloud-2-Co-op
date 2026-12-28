@@ -16,7 +16,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/stands.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/lobby/card_lost.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -255,7 +254,7 @@ int CoopSeamCardFailed(int result, const char *call) {
         gfx::detail::Check(vkCreateDevice(g.physical_device, info, nullptr, &g.device), call); // (refused again: the game's own failure)
         return 1;
     }
-    if (result == VK_ERROR_DEVICE_LOST && !coop::SwitchOn(coop::TestSwitch::kCardLostPlain)) {
+    if (result == VK_ERROR_DEVICE_LOST) {
         gfx::detail::Fatal("%s failed (%d): the graphics card stopped\n%s", call, result, LostWords().c_str());
     }
     return 0;

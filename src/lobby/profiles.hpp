@@ -18,7 +18,7 @@
 
 namespace coop::lobby {
 
-// The profiles the save folder keeps, read now (none when the file is missing or not ours; twin lobby-profiles-unread: none),
+// The profiles the save folder keeps, read now (none when the file is missing or not ours),
 // at most session::kLobbyProfilesMost (the room's list), in the order made.
 std::vector<std::string> ProfilesRead();
 // Names are one profile whatever their letters' case (DC1 SameName: JEP is Jep's profile, never a second one).

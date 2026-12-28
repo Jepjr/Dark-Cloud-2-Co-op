@@ -21,7 +21,6 @@
 //   back from the keyboard (input.cpp:1073-1075, 1087). A copy's art now follows the pad it is played with: a lone player's
 //   (pads merged) the pad last pressed, else its lowest seated player's seat (split panes choosing pads: s11-split-ring).
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/players/pads.hpp"
 #include "coop/players/player_table.hpp"
@@ -135,11 +134,7 @@ void Light(int pad, int player) {
 }
 
 // Each pad of this copy: its seated player's colour while a session runs (every pad a lone player's), else what it showed before.
-// Twin pad-out-game: no pad is lit.
 void Lights(bool merged) {
-    if (SwitchOn(TestSwitch::kPadOutGame)) {
-        return;
-    }
     std::array<int, kInputPadCount> want{};
     if (roster::LowestIn()) {
         for (PlayerNo player : AllPlayers()) {
@@ -170,9 +165,8 @@ using namespace coop;
 
 // A motor the game starts on its pad is the player's whose values the pad holds now: started on that player's own motors too,
 // by the game's own rule (its small motor on or off, this copy's Vibration option). Co-op's own pads are left alone here.
-// Twin pad-out-game: nothing noted (the game pad's motors alone, sent as the plain game).
 void CoopSeamPadVibration(CGamePad *pad, int motor, int strength, int duration) {
-    if (pad != &GamePad__2 || SwitchOn(TestSwitch::kPadOutGame)) {
+    if (pad != &GamePad__2) {
         return;
     }
     if (const std::optional<PlayerNo> player = PadPlayer()) {
@@ -193,10 +187,7 @@ void CoopSeamPadMotors(CGamePad *pad, int elapsed, bool small, std::uint8_t larg
     }
     const bool merged = !PadsHandedOut();
     Lights(merged);
-    if (!roster::LowestIn() || SwitchOn(TestSwitch::kPadOutGame)) {
-        if (roster::LowestIn()) {
-            SaySent(0, InputRumble{small, large}, -1);
-        }
+    if (!roster::LowestIn()) {
         port_send(small, large);
         return;
     }
@@ -229,10 +220,10 @@ void CoopSeamPadMotors(CGamePad *pad, int elapsed, bool small, std::uint8_t larg
 }
 
 // The button art follows the pad this copy is played with: a lone player's (merged) the pad last pressed, else the lowest seated
-// player's seat. Twin pad-out-game: the first pad opened, as the plain port.
+// player's seat.
 void CoopSeamPadDevice(int pad, SDL_Gamepad *gamepad, const InputPadState &state, InputGlyphFamily *family, void *pad_type,
                        bool *last_keyboard) {
-    if (SwitchOn(TestSwitch::kPadOutGame) || gamepad == nullptr) {
+    if (gamepad == nullptr) {
         return;
     }
     const bool pressed = state.buttons != 0; // (a button: a stick at rest is not exactly centred on every pad)

@@ -14,7 +14,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/leave.hpp"
@@ -66,7 +65,7 @@ const AlongShown &AlongBoxShown() {
 }
 
 void AskAlong(PlayerNo from, const std::optional<PlayerAct> &act) {
-    if (!act || CurrentPlace() != Place::kDungeon || SwitchOn(TestSwitch::kAlongOff)) {
+    if (!act || CurrentPlace() != Place::kDungeon) {
         return;
     }
     for (PlayerNo player : AllPlayers()) {

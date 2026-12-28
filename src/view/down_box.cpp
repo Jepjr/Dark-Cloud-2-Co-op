@@ -18,7 +18,6 @@
 // input, and every copy's step runs it in its pass at one tick. Nothing here is the world's: the boxes are this copy's and go with the floor.
 // A broken-down Ridepod's or monster form's message (players downs.hpp BreakdownWaits; DCO2-NEW-coop-s10-breakdown-show): the game's own, in
 // the defeat message's window and place, on its player's screen alone, until its press, which is the step's to read (downs.cpp HeldBroken).
-// Twin: none of its own; the rows' twins are players' (down-leave-free, revive-off) and the voice's (help-voice-off).
 #include <algorithm>
 #include <optional>
 #include <span>

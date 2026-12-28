@@ -12,7 +12,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/item_rule.hpp"
@@ -382,7 +381,7 @@ void PutWorld(const Record &record, const WorldWord &word) {
             }
             person.chara_no = number;
             // (whose pick it is stays: that is each player's own, and the word has none)
-            const bool picked = (person.status & PARTY_CHARA_STATUS_IN_PARTY) != 0 && !SwitchOn(TestSwitch::kSupportPickTold);
+            const bool picked = (person.status & PARTY_CHARA_STATUS_IN_PARTY) != 0;
             const auto status = static_cast<u16>(word.value);
             person.status = picked ? static_cast<u16>((status & PARTY_CHARA_STATUS_IN_HOUSE) | PARTY_CHARA_STATUS_IN_PARTY) : status;
             break;
@@ -455,7 +454,7 @@ void GamePlain(Plain &plain) {
     for (std::size_t i = 0; i < std::size(plain.folk); ++i) {
         const PARTY_CHARA_INFO &person = user.party_chara[i];
         plain.folk[i] = static_cast<u32>(static_cast<u16>(person.chara_no)) << 16 |
-                        static_cast<u16>(SwitchOn(TestSwitch::kSupportPickTold) ? person.status : swap::UnpickedStatus(person.status));
+                        static_cast<u16>(swap::UnpickedStatus(person.status));
         plain.points[i] = person.point;
     }
     plain.special = user.special_item_bought;
@@ -630,15 +629,12 @@ std::optional<std::uint32_t> FloorLoading() {
         return std::nullopt;
     }
     // (a mode change into a dungeon: the save names the floor left until InitDungeonMain puts the one it is given, where it is given one)
-    return NextInitArg.floor_no >= 0 && !SwitchOn(TestSwitch::kLoadSavesFloor) ? FloorOf(NextInitArg.map_no, NextInitArg.floor_no) : FloorBuilt();
+    return NextInitArg.floor_no >= 0 ? FloorOf(NextInitArg.map_no, NextInitArg.floor_no) : FloorBuilt();
 }
 
 std::optional<PlaceKey> PlaceLoading() {
     if (const std::optional<std::uint32_t> floor = FloorLoading()) {
         return PlaceKey{.floor = *floor};
-    }
-    if (SwitchOn(TestSwitch::kTownRecordOff)) {
-        return std::nullopt; // (the twin: a floor is the one key, as before)
     }
     if (g_town_load) {
         return g_town_load;

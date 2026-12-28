@@ -91,8 +91,8 @@ std::optional<Sha256Digest> Says(const vfs::Ref &file, bool document, std::uint6
     return sha.Done();
 }
 
-// by_bytes, the twin: every file counts, by its bytes, as before. Nothing: stopped.
-std::optional<PackSet> ReadPackSet(const std::vector<Pack> &packs, const std::shared_ptr<const vfs::Mount> &disc, bool by_bytes, const std::stop_token &stop) {
+// Nothing: stopped.
+std::optional<PackSet> ReadPackSet(const std::vector<Pack> &packs, const std::shared_ptr<const vfs::Mount> &disc, const std::stop_token &stop) {
     struct Supply {
         std::size_t pack;
         vfs::Ref    file;
@@ -105,14 +105,14 @@ std::optional<PackSet> ReadPackSet(const std::vector<Pack> &packs, const std::sh
             const std::string physical = vfs::FoldKey(packs[p].mount->Name(i));
             std::string       key = physical;
             ++set.files;
-            if (!by_bytes && physical.ends_with(".json")) { // (a gameplay document may leave its folder's name out: datapacks::GameplayCandidates)
+            if (physical.ends_with(".json")) { // (a gameplay document may leave its folder's name out: datapacks::GameplayCandidates)
                 const std::string logical = physical.starts_with("gameplay/") ? physical.substr(9) : physical;
                 if (vfs::Find(disc, "gameplay/" + logical) && !vfs::Find(disc, logical)) {
                     key = "gameplay/" + logical;
                 }
             }
-            if (!by_bytes && (key.ends_with(".png") || (key.ends_with(".wav") && key.find(".sound/") != std::string::npos) ||
-                              (!vfs::Find(disc, key) && Note(key)))) {
+            if (key.ends_with(".png") || (key.ends_with(".wav") && key.find(".sound/") != std::string::npos) ||
+                (!vfs::Find(disc, key) && Note(key))) {
                 continue;
             }
             std::vector<Supply> &files = names[key];
@@ -125,8 +125,8 @@ std::optional<PackSet> ReadPackSet(const std::vector<Pack> &packs, const std::sh
     std::vector<Sha256> each(packs.size());
     std::vector<bool>   counts(packs.size()), unread(packs.size());
     for (const auto &[key, files] : names) {
-        const bool                  document = !by_bytes && Document(key);
-        const vfs::Ref              own = by_bytes ? vfs::Ref() : vfs::Find(disc, key);
+        const bool                  document = Document(key);
+        const vfs::Ref              own = vfs::Find(disc, key);
         std::optional<Sha256Digest> own_says;
         std::vector<Sha256Digest>   kept;
         for (const Supply &supply : files) {

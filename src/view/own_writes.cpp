@@ -4,7 +4,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/menu_writes.hpp"
 #include "coop/players/players.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -25,10 +24,6 @@ struct WayPrices {
     WayPrice held[kMaxPlayers] = {};
 };
 WayPrices g_way_price;
-
-std::optional<PlayerNo> WriteOwner() {
-    return SwitchOn(TestSwitch::kMenuWritesOwn) ? std::nullopt : ActOwner();
-}
 
 } // namespace
 
@@ -61,7 +56,7 @@ void EndWayPrice(PlayerNo player) {
 using namespace coop;
 
 void CoopSeamFuse(CGameDataUsed *weapon) {
-    const std::optional<PlayerNo> owner = WriteOwner();
+    const std::optional<PlayerNo> owner = ActOwner();
     if (!owner || weapon == nullptr) {
         return;
     }
@@ -73,7 +68,7 @@ void CoopSeamFuse(CGameDataUsed *weapon) {
 }
 
 void CoopSeamBoil(CGameDataUsed *fish) {
-    const std::optional<PlayerNo> owner = WriteOwner();
+    const std::optional<PlayerNo> owner = ActOwner();
     if (!owner || fish == nullptr) {
         return;
     }
@@ -89,7 +84,7 @@ void CoopSeamItemNamed(CGameDataUsed *item, const char *name) {
         g_named_item.was = item != nullptr ? item->item_no : 0;
         return;
     }
-    const std::optional<PlayerNo> owner = WriteOwner();
+    const std::optional<PlayerNo> owner = ActOwner();
     if (!owner || item == nullptr) {
         return;
     }
@@ -99,23 +94,15 @@ void CoopSeamItemNamed(CGameDataUsed *item, const char *name) {
 }
 
 void CoopSeamEscape(CGameDataUsed *powder) {
-    const std::optional<PlayerNo> owner = WriteOwner();
+    const std::optional<PlayerNo> owner = ActOwner();
     if (!owner || powder == nullptr) {
         return;
     }
-    if (!SwitchOn(TestSwitch::kWayPaidFirst)) {
-        HoldWayPrice(*owner, WayPrice::kEscapePowder);
-        return;
-    }
-    if (const std::optional<ActPlace> place = MenuPlaceOf(powder)) {
-        AskAct(*owner, PlayerAct{ActKind::kDelete, *place, ActPlace{}, ActPlace{}, 1});
-    } else {
-        SayUnnamedAct(*owner, "Escape Powder");
-    }
+    HoldWayPrice(*owner, WayPrice::kEscapePowder);
 }
 
 void CoopSeamJumpPays() {
-    if (const std::optional<PlayerNo> owner = ActOwner(); owner && !SwitchOn(TestSwitch::kWayPaidFirst)) {
+    if (const std::optional<PlayerNo> owner = ActOwner()) {
         HoldWayPrice(*owner, WayPrice::kHalfPurse);
     }
 }

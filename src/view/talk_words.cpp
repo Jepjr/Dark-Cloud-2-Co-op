@@ -5,7 +5,6 @@
 #include <optional>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/support.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -30,8 +29,7 @@ int CoopSeamMesHidden(ClsMes *mes) {
         }
         return 0;
     }
-    const bool hidden = ViewPlayer() != picker && !SwitchOn(TestSwitch::kSupportRefusedAll) &&
-                        (InPlace(*picker) || SwitchOn(TestSwitch::kSupportRefusedGone));
+    const bool hidden = ViewPlayer() != picker && InPlace(*picker);
     const int  said = hidden ? -picker->number() : picker->number();
     if (g_words_said != said) {
         g_words_said = said;

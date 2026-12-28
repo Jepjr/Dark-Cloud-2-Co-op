@@ -14,7 +14,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/players.hpp"
 #include "coop/sync-items/table.hpp"
 #include "coop/sync-items/things.hpp"
@@ -169,13 +168,10 @@ void LookPictures(ThingsSaid &say, bool first) {
             g_things.pictures[i] = std::exchange(*was, PictureEntry{});
         }
     }
-    const bool untold = SwitchOn(TestSwitch::kPhotosUntold); // (the twin: never said, as before)
     for (const PictureEntry &gone : old) {
         if (gone.id != 0 && GoneAt(gone.id) < 0) {
             MarkGone(gone.id, 0);
-            if (!untold) {
-                say.push_back(WorldThing{ThingSay::kPhotoGone, 0, 0, gone.id, {}});
-            }
+            say.push_back(WorldThing{ThingSay::kPhotoGone, 0, 0, gone.id, {}});
         }
     }
     for (int i = 0; i < kPictures; ++i) {
@@ -187,9 +183,7 @@ void LookPictures(ThingsSaid &say, bool first) {
             g_things.chain = Mix(g_things.chain, "picture", 7) | 1;
         }
         entry = PictureEntry{first ? ContentId(now[i]) : g_things.chain, now[i]};
-        if (!untold) {
-            SayPicture(say, entry, RecordOf(album->photo[i]), PixelsOf(*album, i));
-        }
+        SayPicture(say, entry, RecordOf(album->photo[i]), PixelsOf(*album, i));
     }
     g_things.pictures_settle = true; // (a place may be free)
 }

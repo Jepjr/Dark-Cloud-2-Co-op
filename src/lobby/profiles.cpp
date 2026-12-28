@@ -9,7 +9,6 @@
 #include <optional>
 #include <system_error>
 
-#include "coop/core/switches.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/small_files.hpp"
@@ -110,7 +109,7 @@ std::vector<std::string> ProfilesRead() {
     const std::optional<std::string> coming = small_files::Coming(path); // (written last and not on the disk yet: read as if it were)
     const bool           there = coming || std::filesystem::exists(path, error) || error; // (not known: as one there, unread)
     const std::uintmax_t size = coming ? coming->size() : there ? std::filesystem::file_size(path, error) : 0;
-    if (!SwitchOn(TestSwitch::kLobbyProfilesUnread) && there) {
+    if (there) {
         std::string          text(static_cast<std::size_t>(!error && size <= kFileMost ? size : 0), ' ');
         const nlohmann::json root = !error && size > 0 && size <= kFileMost && ReadInto(text, coming, path)
                                         ? nlohmann::json::parse(text, nullptr, false)
@@ -140,9 +139,6 @@ std::vector<std::string> ProfilesRead() {
 }
 
 bool SameProfile(const std::string &a, const std::string &b) {
-    if (SwitchOn(TestSwitch::kLobbyProfileShared)) {
-        return a == b; // (the twin: names match exactly, as before)
-    }
     return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
                return std::toupper(static_cast<unsigned char>(x)) == std::toupper(static_cast<unsigned char>(y));
            });

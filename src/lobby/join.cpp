@@ -9,7 +9,6 @@
 #include <optional>
 #include <system_error>
 
-#include "coop/core/switches.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/lobby.hpp"
@@ -82,7 +81,7 @@ void KeptWrite(std::initializer_list<int> rows, const std::string &typed) {
     for (const int row : rows) {
         kept = kept && g_join.written[row] == typed;
     }
-    if (SwitchOn(TestSwitch::kLobbyJoinForgot) || kept) {
+    if (kept) {
         return;
     }
     for (const int row : rows) {
@@ -150,7 +149,7 @@ const JoinNow &Join() {
 
 std::string LastTyped(session::JoinBy by) {
     const int row = Row(by);
-    if (!g_join.last[row].empty() || SwitchOn(TestSwitch::kLobbyJoinForgot)) {
+    if (!g_join.last[row].empty()) {
         return g_join.last[row];
     }
     if (std::string kept = KeptRead(row); !kept.empty()) {
@@ -160,7 +159,7 @@ std::string LastTyped(session::JoinBy by) {
 }
 
 std::string KeptFriendCode() {
-    return SwitchOn(TestSwitch::kLobbyJoinForgot) ? std::string() : KeptRead(kFriendRow);
+    return KeptRead(kFriendRow);
 }
 
 void KeepFriendCode(const std::string &code) {
@@ -192,7 +191,7 @@ std::optional<JoinAsk> JoinAsking() {
     if (now.stage != JoinStage::kAsking) {
         return std::nullopt;
     }
-    if (!now.answered || SwitchOn(TestSwitch::kNoAnswerCountsOn)) {
+    if (!now.answered) {
         ++now.frames;
     }
     if (now.steam) {

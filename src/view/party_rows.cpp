@@ -12,7 +12,6 @@
 #include <cstdio>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -58,10 +57,6 @@ std::optional<PlayerPlace> PlaceOf(PlayerNo player) {
     return choice && roster::In(player) ? choice : WhereIs(player);
 }
 
-bool Off() { // the twin party-rows-off: no row and no arrow of ours, the screen as it was
-    return SwitchOn(TestSwitch::kPartyRowsOff);
-}
-
 void DrawRows(PlayerNo view) {
     const std::optional<PlayerPlace> here = PlaceOf(view);
     const bool                       floor = CurrentPlace() == Place::kDungeon;
@@ -76,7 +71,7 @@ void DrawRows(PlayerNo view) {
         if (player == view || !(in || word)) { // (a player who left keeps its row for its word's time: its face and the word)
             continue;
         }
-        if (split::InMyWindow(player) && !SwitchOn(TestSwitch::kSplitPartyMates)) { // (its own pane is beside this one: the owner's decision 164)
+        if (split::InMyWindow(player)) { // (its own pane is beside this one: the owner's decision 164)
             continue;
         }
         const std::optional<PlayerPlace>  place = in ? PlaceOf(player) : std::nullopt;
@@ -126,9 +121,7 @@ bool NotAlone(PlayerNo view) {
 }
 
 void PartyPicturesReady() {
-    if (!Off()) {
-        ui::PicturesReady();
-    }
+    ui::PicturesReady();
 }
 
 const PartyShown &PartyRowsShown() {
@@ -151,7 +144,7 @@ void CoopSeamViewPartyRows(int shown) {
     ItemsBetweenDraw(shown != 0);
     NoticesDraw(shown != 0);    // (the words' clock and a line of the session's; a player's word is drawn in its row below)
     const std::optional<PlayerNo> view = ViewPlayer();
-    if (!view || Off()) { // the plain game
+    if (!view) { // the plain game
         return;
     }
     ++g_party.shown.asked;
@@ -175,7 +168,7 @@ void CoopSeamViewPartyRows(int shown) {
 
 void CoopSeamViewMapArrows(int start) {
     const std::optional<PlayerNo> view = ViewPlayer();
-    if (!view || Off() || !NotAlone(*view)) {
+    if (!view || !NotAlone(*view)) {
         return;
     }
     if (start == 0) {

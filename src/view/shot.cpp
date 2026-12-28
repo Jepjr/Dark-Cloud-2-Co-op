@@ -5,7 +5,6 @@
 // fades, with the swing and the ball in the world and none of the shot's panel, sprites or windows.
 #include <utility>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/event_slot.hpp"
@@ -58,8 +57,7 @@ using namespace coop;
 
 // MainKeyCore, before the game's own Spheda step: the same step for each member in its pass, its own camera in (a shot's camera starts
 // as a copy of it), lowest first, until one starts a shot: that one's own from there. The tick goes on for the others; the game's own
-// line after this finds its step run already (CoopSeamSphidaAside). Beside a shot none is stepped: its event steps the gauge. The twin
-// spheda-holds-floor: a step for each member but the holder, and a shot is the floor's, as before.
+// line after this finds its step run already (CoopSeamSphidaAside). Beside a shot none is stepped: its event steps the gauge.
 int CoopSeamPlayerSphidaStep(CSphida *sphida) {
     if (!OwnShots()) {
         return SphidaStepBeside(sphida);

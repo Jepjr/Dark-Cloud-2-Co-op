@@ -44,7 +44,7 @@ std::optional<PlayerNo> MenuOwner();
 bool                    OwnSaveWaits(); // this copy's player has said yes to its own save, and a friend's talk is half done (menu.cpp CoopSeamSaveYes)
 // The floor's status bar (BattleAreaScene's four values) is the world's: its events slide it, every copy's step reads it. Kept from
 // the begin of a part of one player's menu to its end, where it is put back as it was (menu.cpp; DCO2-NEW-coop-s12-status-bar-own):
-// what the game's lines write for that player stays that player's. Off a floor, or with the twin status-bar-shared, nothing is kept.
+// what the game's lines write for that player stays that player's. Off a floor nothing is kept.
 class WorldStatusBar {
 public:
     WorldStatusBar();
@@ -305,7 +305,7 @@ struct OwnUiSound {
 // the menu, the player's until it ends (DC1 DCO-223), stepped and drawn by StepLeftFades and DrawLeftFade. ResetOwnFade: its
 // fade clear (a menu's close; the registry's line). A fade begins as the world's as it stands (a menu, as the game's menu
 // finds the screen) or clear (a camera's cross-fade, over whatever the world's shows).
-// Begin returns the swap it made (none when a fade is already in: an enclosing part's, which stays; or the twin), and End takes
+// Begin returns the swap it made (none when a fade is already in: an enclosing part's, which stays), and End takes
 // it: it puts back only what its own Begin swapped, and refuses, logged, a swap that is not the one in.
 struct OwnFadeSwap {
     std::optional<PlayerNo> player;
@@ -394,7 +394,7 @@ void PaceMove(long long margin_ms);
 long long PaceMovedUs();
 // This copy's sound in linked play (sound_out.cpp; state/step_time.hpp), output only. SoundOutStart (the link's open): the
 // platform stops rendering the mixer (its tick hook, the device's thread) and this copy's device, if it plays, plays a ring.
-// SoundOutPush: what a step tick rendered, into the ring. SoundOutEnd (the close, or the twin): the audio as before the open.
+// SoundOutPush: what a step tick rendered, into the ring. SoundOutEnd (the close): the audio as before the open.
 void SoundOutStart();
 void SoundOutPush(const float *samples, int frames);
 void SoundOutEnd();
@@ -524,8 +524,6 @@ void CoopSettingsStart();
 // This copy's own options outside a save (own_options.cpp; DCO2-NEW-coop-s7-own-options-kept): its player's map size key pressed on
 // a floor, kept in co-op's own file (coop_options.json). Its Options page's changes come by CoopSeamOptionsPageClosed.
 void KeepMapSize(int size);
-// Once a frame (CoopSeamFramePad): nothing, but under the twin own-coop-settings (this copy's own file taken as in force).
-void CoopSettingsFrame();
 
 // This copy's window (window_copies.cpp; DCO2-NEW-coop-s7-window-mode). It opens as copy `number` of those started from one folder
 // (CoopSeamWindowOpening; a row's copy says it is a later one): from the second on, its display choices are its own.

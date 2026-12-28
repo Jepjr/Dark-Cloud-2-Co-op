@@ -11,7 +11,7 @@
 // the game's last two ticks, DCO-494): the reader asks a view for each next picture (split\reader.cpp), and between two ticks the game
 // waits for that (CoopSeamPresentAsked, present.cpp BetweenTicks) instead of drawing one picture after another. The wait ends with the
 // tick, asked or not: no reader, a slow one or another view's copy ever holds a tick. DC1 serves from its render thread's idle hook;
-// a headless copy here has no render thread (main.cpp, RenderThreadMode::Off), its game thread draws. Twin: split-unpaced.
+// a headless copy here has no render thread (main.cpp, RenderThreadMode::Off), its game thread draws.
 //   DC2_SPLIT=<session>    this copy is a view of that session's ring (a name of letters and digits)
 //   DC2_SPLIT_VIEW=<v>     the window (split_window.cpp) started this copy for that view: a player's game, with its player's controller
 //                          and, in the first pane, the window's keys; it takes its pane's size and ends when the window closes or is gone
@@ -23,7 +23,6 @@
 // request that ended after its tick's deadline, over 1 ms)".
 #include "coop/core/log_line.hpp"
 #include "coop/core/stands.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/split/panes.hpp"
 #include "coop/split/ring.hpp"
@@ -316,8 +315,6 @@ void Publishing() {
     s.running.store(false);
 }
 
-bool Paced() { return !SwitchOn(TestSwitch::kSplitUnpaced); }
-
 // The view's copy's memory on the card: what the driver says this process uses of the card's own heaps (VK_EXT_memory_budget, a
 // question to the physical device: nothing of the renderer's device is changed), -1 where the driver has no answer.
 int CardMemoryMb() {
@@ -564,7 +561,7 @@ bool CoopSeamPresentAsked(long long next_tick_ns) {
     coop::stands::CardMark("a picture between ticks");
     coop::Configure();
     coop::SplitView &s = g_split;
-    if (!s.on || !coop::Paced() || (s.ring == nullptr && !s.said)) { // (its first picture opens the ring: shown as the game shows it)
+    if (!s.on || (s.ring == nullptr && !s.said)) { // (its first picture opens the ring: shown as the game shows it)
         return true;
     }
     const auto now_ns = [] {
@@ -613,7 +610,7 @@ void CoopSeamPresented() {
         std::thread(coop::Publishing).detach(); // (stopped by CoopSeamRendererEnding before the device goes)
     }
     s.second.shown++;
-    if (coop::Paced() && s.asked == s.answered) {
+    if (s.asked == s.answered) {
         s.ring->Beat(s.view, coop::split::NowNs());
         return; // (shown unasked, a picture of the game's own making: no reader waits for it)
     }

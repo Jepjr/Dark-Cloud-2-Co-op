@@ -18,7 +18,7 @@ A chest opened while players are apart is open for everyone, and the finder keep
   - its one owner's value: a player's gilda and bag, its hero's numbers, weapons and clothes; the Ridepod with Max's player, the
     monster badges with Monica's. A bag goes by its places, not by item: one copy alone writes a bag while its player is away.
   - another mod's values that last the session (kModWorldCell, kModOwnCell; state mod_door.hpp), four bytes a word: the world's as its last change left it,
-    a player's own from the copy that player plays on (row test_mod_door_apart_town, its twin mod-words-unsent in tell.cpp).
+    a player's own from the copy that player plays on (row test_mod_door_apart_town).
 - tell.cpp: Changes. The record compared after each step with what it was (Shadow, the link's own from a parting on), so no
   place of the game's that writes it has to be known. The heroes' numbers twice a second, all else each frame.
 - words.cpp: PutWords, on every copy of the hearing group at one frame; twice is once, and none before the
@@ -31,4 +31,4 @@ A chest opened while players are apart is open for everyone, and the finder keep
   with an id now (photos.cpp, fish.cpp). Never: the story's party and who can be changed to (it would put out a hero another group
   plays), the fishing contest.
 - Key items are players' one list (key_items.hpp): found and spent are said by the item and its id, like a thing's; the Treasure Chest Keys and the Crunchy Bread by how many. Georama parts and towns are sync-items'.
-- Rows: debug\test\tests\test_world_words.py; the twin world-words-unsent acts in link\link_words.ipp.
+- Rows: debug\test\tests\test_world_words.py.

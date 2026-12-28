@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/chase.hpp"
 #include "coop/players/entrance.hpp"
@@ -100,16 +99,13 @@ void PutStatics(PlayerViewStatics &own) {
 // values of the player put in last outside a pass (the view's: StaticsOfView), and what code outside a pass writes there (the
 // view's own menu's open, its frames and its close, the view's HUD) is that player's, taken into its record before a pass
 // puts another player's over them. Put over instead, every such write was lost at the next pass, the first world frame
-// beside an own menu: the menu's storage, its end code and results (DCO2-NEW-coop-s7-menuarg-view). The twin
-// view-statics-drop: the record as its last pass left it is put back over them, as before.
+// beside an own menu: the menu's storage, its end code and results (DCO2-NEW-coop-s7-menuarg-view).
 void TakeWhatIsIn() {
     for (PlayerNo player : AllPlayers()) {
         PlayerViewStatics &own = OwnFloorRow(player).view_statics;
         if (own.in) {
             own.in = false;
-            if (!SwitchOn(TestSwitch::kViewStaticsDrop)) {
-                TakeStatics(own);
-            }
+            TakeStatics(own);
         }
     }
 }
@@ -218,9 +214,9 @@ void CameraOut(std::optional<PlayerNo> player, CCameraControl *camera) {
 namespace {
 
 // Whether a seated player's camera runs on its own input (OwnCamera): over a link, where the step's input is the lockstep's.
-// Alone the step's input is the seat's read of the tick itself. The twin camera-agreed-pad: never, as before.
+// Alone the step's input is the seat's read of the tick itself.
 bool OwnCameraOn() {
-    return LockstepInputsOn() && !SwitchOn(TestSwitch::kCameraAgreedPad);
+    return LockstepInputsOn();
 }
 
 // The camera's own angle back in the object after a pass that put the player's PlayerInput.yaw there for the step (the key
@@ -317,29 +313,9 @@ private:
     unsigned char   control_[sizeof(CPadControl)]{};
 };
 
-// LOCAL, lifetime: process. A test's own (the switch camera-thrown): the frames the view's camera was stepped in, and the one it is thrown away in.
-struct ThrownCamera {
-    int stepped = 0;
-    int frame = -1;
-};
-ThrownCamera g_thrown_camera;
-
-// For the rest of one frame, the 40th after the row's start, the camera object stands 60 away and looks the same way, whichever put the view's image
-// in it last (the town's menu request puts it once more after the camera's step). The kept image is not touched: the next frame's passes start from it.
-void ThrowInItsFrame(mgCCamera *camera) {
-    if (g_thrown_camera.frame >= 0 && g_thrown_camera.frame == mgPortFrameCount()) {
-        camera->pos[0] += 60.0f;
-        camera->ref[0] += 60.0f;
-    }
-}
-
 // Whether this copy shows a scene everyone sees, by the scene's own camera: the town and the floor are then hidden by whose scene it is, as single
 // player hides them by its one player. A player's own event is that one's, on its copy (EventIn: its values are in for the draw).
 bool ShowsScene(CActionChara &own) {
-    if (SwitchOn(TestSwitch::kDrawSceneByRequest)) {
-        const CScene *const scene = GetMainScene();
-        return scene != nullptr && scene->event_run != 0 && !EventTakerNow() && !TownEventTakerNow();
-    }
     return !EventIn() && SceneShown() && !SceneLooksAt(own);
 }
 
@@ -350,25 +326,19 @@ void CameraOfView(CCameraControl *camera) {
     const std::optional<PlayerNo> view = ViewPlayer();
     if (view && camera != nullptr && OwnFloorRow(*view).camera.of == camera) {
         Put(OwnFloorRow(*view).camera, camera);
-        ThrowInItsFrame(camera);
         StaticsOfView();
     }
 }
 
 // Around every step pass of the player's (players SetPassStatics: the cuts' and an own pass, which run the game's routines for
-// it outside its camera passes): its view statics in for it, and the view's back after. The twin view-statics-drop: neither,
-// as before (a step pass ran with the view's values in, and what it wrote there met the next camera pass's put).
+// it outside its camera passes): its view statics in for it, and the view's back after.
 void ViewStaticsIn(PlayerNo player) {
-    if (!SwitchOn(TestSwitch::kViewStaticsDrop)) {
-        StaticsIn(player);
-    }
+    StaticsIn(player);
 }
 
 void ViewStaticsOut(PlayerNo player) {
-    if (!SwitchOn(TestSwitch::kViewStaticsDrop)) {
-        TakeStatics(OwnFloorRow(player).view_statics);
-        StaticsOfView();
-    }
+    TakeStatics(OwnFloorRow(player).view_statics);
+    StaticsOfView();
 }
 
 // Behind the body at once, by the camera's own calls as the game's _RESET_CAMERA makes them (event_func.cpp), in the player's own image.
@@ -416,10 +386,6 @@ void CoopSeamCameraStepped(mgCCamera *camera) {
         Take(record, object);
     }
     Put(OwnFloorRow(*view).camera, object);
-    if (SwitchOn(TestSwitch::kCameraThrown) && ++g_thrown_camera.stepped == 40) {
-        g_thrown_camera.frame = mgPortFrameCount();
-    }
-    ThrowInItsFrame(camera);
 }
 
 // The camera block names its object itself: the passes exchange the object they are handed, so the two must be one. A
@@ -505,8 +471,8 @@ int CoopSeamPlayerKeyPass(int (*pass)(CBattleCharaInfo *, CCameraControl *), CCa
                 answer = went;
             }
         },
-        [](PlayerNo player) { // (the twin one-key; a player whose pad asked for a menu this tick: the game's block left before it)
-            return (!SwitchOn(TestSwitch::kOneKey) || IsResident(player)) && !TickRow(player).asked_menu && !Shoots(player) && !HasEvent(player);
+        [](PlayerNo player) { // (a player whose pad asked for a menu this tick: the game's block left before it)
+            return !TickRow(player).asked_menu && !Shoots(player) && !HasEvent(player);
         });
     CameraOfView(camera);
     return answer;
@@ -570,8 +536,8 @@ int CoopSeamChaseControl(void (*control)(CScene *, CPadControl *), CScene *scene
 // square's event and the slope's camera, once for each player in the place, with its actor and its own camera in (s10-part-each; players
 // town_parts.hpp). It asked player 1 alone: who came to a part first otherwise found no ground there, and it took away the one another stood on. In a
 // scene the walk is the game's one player's, as the scene is. Who stands at a line whose part is still being read is put back a step; a press of any
-// player's waits it out for all, as the game's: a talk or a menu reads into the same buffer. The plain game, no player here, or the twin
-// part-first-alone: the game's block alone, as before.
+// player's waits it out for all, as the game's: a talk or a menu reads into the same buffer. The plain game or no player here:
+// the game's block alone.
 void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &next_sub_map, int &game_progress, float &distance, float *position, float *ground_position, float *line_start,
                                        float *line_end, float *closest, CCameraControl *&camera, CameraCtrlParam *&camera_param, CameraCtrlParam *&default_param),
                       void (*read)(int), int &now_load, CCharacter2 *&chara, int &wait_for_map, int &next_sub_map, int &game_progress, float &distance, float *position, float *ground_position,
@@ -579,7 +545,7 @@ void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &
     const auto run = [&] {
         walk(chara, wait_for_map, next_sub_map, game_progress, distance, position, ground_position, line_start, line_end, closest, camera, camera_param, default_param);
     };
-    if (!Resident() || SwitchOn(TestSwitch::kPartFirstAlone)) {
+    if (!Resident()) {
         run();
         return;
     }
@@ -594,9 +560,7 @@ void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &
             wait_for_map = 0;
             if (player) {
                 PartWalk own(*player, now_load);
-                if (!HasEvent(*player) || !SwitchOn(TestSwitch::kTalkerStands)) { // (in its own talk too: the game asks the lines in any event, and a script may move who talks)
-                    run();
-                }
+                run(); // (in its own talk too: the game asks the lines in any event, and a script may move who talks)
                 if (!HasEvent(*player)) { // (nobody is put back against a script)
                     own.Ends(wait_for_map != 0);
                 }
@@ -616,8 +580,8 @@ void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &
 // own camera in, as the control pass runs a walk (the fishing turns and walks by it); then the town's branch (the game's block,
 // moved unchanged into a function) runs as with nobody fishing, for everyone else: its passes leave the fisher out (Fishes),
 // and in theirs no sub game runs (players taker.cpp CoopSeamSubGameAside). A door that takes the town elsewhere ends the
-// fishing by the game's own exit, in the fisher's pass (its rod and float stood in a town no longer drawn). The plain game, no
-// taker or the twin fishing-one-fisher: the tick alone, as before.
+// fishing by the game's own exit, in the fisher's pass (its rod and float stood in a town no longer drawn). The plain game or no
+// taker: the tick alone.
 void CoopSeamTownSubGame(void (*sub)(), void (*town)(int &, int &, int &, int &, CCharacter2 *&), int &event_result, int &reset_event, int &open_menu,
                          int &menu_mode, CCharacter2 *&chara) {
     const std::optional<PlayerNo> fisher = SubGameTakerNow();
@@ -676,7 +640,7 @@ void CoopSeamTownEditSwitch(void (*turn)(int &, int &, CCharacter2 *&, CCameraCo
                 turn(open, change, chara, edit_camera, walk_camera, camera_angle, debug_move, edit_enabled, main_map_no, change_event);
             }
             if (!built || Builds(*player)) { // (out of the editor the camera stands as the editor's did: that angle is its own now)
-                if (player && camera != nullptr && !LockstepInputsOn() && !SwitchOn(TestSwitch::kTownTurnLost)) {
+                if (player && camera != nullptr && !LockstepInputsOn()) {
                     camera->angle = own; // (no link: the pad's yaw is of the tick's start, the turn since is in the camera alone)
                 }
                 OwnAngleBack(player, camera);
@@ -707,7 +671,7 @@ void CoopSeamTownFadeDraw(void (*once)()) {
     } else if (scene->event_run != 0 || scene->fade.alpha <= 0.0f) {
         g_door_fade.hidden = false;
     }
-    if (!g_door_fade.hidden || SwitchOn(TestSwitch::kDoorTakesAll)) {
+    if (!g_door_fade.hidden) {
         once();
     }
 }
@@ -717,7 +681,7 @@ void CoopSeamTownFadeDraw(void (*once)()) {
 void CoopSeamDrawWalker(float *at) {
     const std::optional<PlayerNo> view = ViewPlayer();
     CActionChara                 *body = view ? BodyOf(*view) : nullptr;
-    if (body == nullptr || SwitchOn(TestSwitch::kDrawWalkerFirst)) {
+    if (body == nullptr) {
         return;
     }
     if (ShowsScene(*body)) { // (nobody's: the game's own stays)
@@ -799,10 +763,9 @@ void CoopSeamTownFollowCamera(void (*follow)(CScene *, CPadControl *), CScene *s
 // with none, players taker.cpp) on the drawn player's, whose image the camera object holds; begun clear (a cross-fade over the
 // screen the world's shows), left running outside a menu until it ends (own_effects.cpp: stepped and drawn beside the world's,
 // CoopSeamTownOwnFadeStep and Draw). For a player not seated here, or a pass of no player, it runs on nothing: no screen of
-// this copy shows that camera. Only the plain game (no resident: single player) runs the lines as they are. The twin
-// camera-fade-world: the scene's fade, as before.
+// this copy shows that camera. Only the plain game (no resident: single player) runs the lines as they are.
 void CoopSeamFixCameraFade(void (*fade)(CScene *), CScene *scene) {
-    if (!Resident() || SwitchOn(TestSwitch::kCameraFadeWorld)) {
+    if (!Resident()) {
         fade(scene);
         return;
     }

@@ -4,7 +4,6 @@
 // monsters are stays the drawn player's (monster_near.hpp), so the game itself leaves out a monster that is not near this one.
 // On one monster each further player's stand a step outside the last one's, one's own at the game's place. The yellow diamond over the
 // monster one would lock on to is each player's own. One player alone has the game's red. View only: nothing of the step reads it.
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -29,7 +28,7 @@ int LockedOn(PlayerNo player) {
 
 // Whose corners on the same monster are inside the player's: the drawn player's, then the others' by number.
 int StepOf(PlayerNo player, PlayerNo view) {
-    if (player == view || SwitchOn(TestSwitch::kLockOnOnePlace)) {
+    if (player == view) {
         return 0;
     }
     int step = 0;
@@ -78,7 +77,7 @@ void CoopSeamViewLockOn(int start) {
     }
     g_lock_ons.view = view;
     own.monster = LockedOn(*view);
-    const bool company = NotAlone(*view) && !SwitchOn(TestSwitch::kLockOnOwnAlone);
+    const bool company = NotAlone(*view);
     if (company && !Covered(*view)) {
         for (int row = kMaxPlayers - 1; row >= 0; --row) { // (the outermost first: the inner ones lie over them)
             const std::optional<PlayerNo> player = PlayerNo::FromRow(row);

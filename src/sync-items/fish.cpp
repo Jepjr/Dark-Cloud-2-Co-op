@@ -20,7 +20,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/item_rule.hpp"
 #include "coop/sync-items/table.hpp"
 #include "coop/sync-items/things.hpp"
@@ -136,10 +135,6 @@ void SayFish(ThingsSaid &say, int place, const FishEntry &entry) {
         std::memcpy(one.bytes.data(), entry.bytes + at, std::min(kThingBytes, kFishBytes - at));
         say.push_back(one);
     }
-}
-
-bool Told() { // (the twin: nothing is told. Not shared, nobody changes the shared one: nothing to tell, and others' still settle in it)
-    return !SwitchOn(TestSwitch::kAquariumUntold);
 }
 
 // A place for a fish told into a tank: its own place if free; one a higher id took in this parting goes to the tank's first other free
@@ -310,13 +305,10 @@ void LookFish(ThingsSaid &say, bool first) {
             moved[place] = true;
         }
     }
-    const bool told = Told();
     for (const FishEntry &gone : old) {
         if (gone.id != 0 && GoneAt(gone.id) < 0) {
             MarkGone(gone.id, 0);
-            if (told) {
-                say.push_back(WorldThing{ThingSay::kFishGone, 0, 0, gone.id, {}});
-            }
+            say.push_back(WorldThing{ThingSay::kFishGone, 0, 0, gone.id, {}});
         }
     }
     for (int place = 0; place < kFishPlaces; ++place) {
@@ -339,7 +331,7 @@ void LookFish(ThingsSaid &say, bool first) {
         }
         entry.kept = kept;
         std::memcpy(entry.bytes, now, kFishBytes);
-        if (tell && told && !first) {
+        if (tell && !first) {
             SayFish(say, place, entry);
         }
     }

@@ -25,7 +25,6 @@
 #include <nlohmann/json.hpp>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -133,9 +132,6 @@ std::optional<nlohmann::json> KeptFile() {
 
 // The lines `changed` says, kept in the file with `options`' values: the rest of the file as it stands.
 template <class Changed> void Keep(const SV_CONFIG_OPTION &options, Changed &&changed) {
-    if (SwitchOn(TestSwitch::kOwnOptionsUnkept)) { // (the twin: nowhere to keep them, as before)
-        return;
-    }
     std::string words;
     for (const OptionLine &line : kLines) {
         if (changed(line)) {
@@ -180,9 +176,6 @@ void KeepMapSize(int size) {
 using namespace coop;
 
 void CoopSeamTitleOptions(SV_CONFIG_OPTION *options) {
-    if (SwitchOn(TestSwitch::kOwnOptionsUnkept)) { // (the twin: the title's are the game's defaults, as before)
-        return;
-    }
     const std::optional<nlohmann::json> root = KeptFile();
     if (!root) {
         return;

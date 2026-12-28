@@ -11,7 +11,6 @@
 #include <cstring>
 #include <optional>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -31,9 +30,6 @@ OwnInvent g_own_invent;
 } // namespace
 
 void AskIdea(PlayerNo player, int idea) {
-    if (SwitchOn(TestSwitch::kIdeasOwn)) {
-        return;
-    }
     // (the page registers up to 30 in one frame: they go together, in the last act asked while it has room)
     PlayerActs &acts = OwnRow(player).acts;
     if (acts.count > 0) {
@@ -53,19 +49,15 @@ void AskIdea(PlayerNo player, int idea) {
 }
 
 void AskInvention(PlayerNo player, int card, int item_no) {
-    if (!SwitchOn(TestSwitch::kInventionsOwn)) {
-        AskAct(player, InventAct(card, item_no));
-    }
+    AskAct(player, InventAct(card, item_no));
 }
 
 void AskMaking(PlayerNo player, const MakeNote &note) {
-    if (!SwitchOn(TestSwitch::kMakesOwn)) {
-        AskAct(player, MakeAct(note));
-    }
+    AskAct(player, MakeAct(note));
 }
 
 void CloseOwnInvent(PlayerNo player) {
-    if (g_own_invent.making[player.row()] && !SwitchOn(TestSwitch::kMakeCutKept)) {
+    if (g_own_invent.making[player.row()]) {
         --OwnRow(player).acts_until;
     }
     g_own_invent.making[player.row()] = false;
@@ -92,7 +84,7 @@ void CoopSeamInvent(int card, int item_no) {
 }
 
 void CoopSeamMakeBegins() {
-    if (const std::optional<PlayerNo> owner = ActOwner(); owner && !SwitchOn(TestSwitch::kMakesOwn)) {
+    if (const std::optional<PlayerNo> owner = ActOwner()) {
         CountAct(*owner);
         g_own_invent.making[owner->row()] = true;
     }
@@ -118,7 +110,7 @@ void CoopSeamMake(int item_no, int count) {
 }
 
 void CoopSeamMakeOwned(int item_no, int *owned) {
-    if (owned != nullptr && keys::OneForAll(item_no) && !SwitchOn(TestSwitch::kMakesPastMost)) {
+    if (owned != nullptr && keys::OneForAll(item_no)) {
         *owned = keys::CountOf(item_no);
     }
 }

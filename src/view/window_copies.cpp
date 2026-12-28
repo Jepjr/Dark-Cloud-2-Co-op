@@ -26,7 +26,6 @@
 #include <nlohmann/json.hpp>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/scene_word.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -163,7 +162,7 @@ std::optional<WindowAt> WindowNow() {
 // player's own change would be (ConfigChange: the port's hook puts it in force).
 void ShareDisplay() {
     const split::Pane &pane = split::ThisPane();
-    if (pane.ring == nullptr || SwitchOn(TestSwitch::kSplitSettingsEach)) {
+    if (pane.ring == nullptr) {
         return;
     }
     PaneDisplay &mine = g_pane_display;
@@ -205,7 +204,7 @@ int WindowNumber(int own) {
     }
     if (std::getenv("DC2_SPLIT_WINDOW") != nullptr) {
         SDL_setenv_unsafe("DC2_SPLIT_COPY", std::to_string(own).c_str(), 1);
-    } else if (window != nullptr && std::getenv("DC2_SPLIT_VIEW") != nullptr && !SwitchOn(TestSwitch::kSplitSettingsEach)) {
+    } else if (window != nullptr && std::getenv("DC2_SPLIT_VIEW") != nullptr) {
         return std::max(1, std::atoi(window));
     }
     return own;
@@ -235,9 +234,7 @@ void WindowOpensAs(int number) {
 }
 
 void WayInBegins(PlayerNo goer, std::uint32_t players) {
-    if (!SwitchOn(TestSwitch::kSplitWayPanes)) {
-        g_pane_scene.way = {goer, players};
-    }
+    g_pane_scene.way = {goer, players};
 }
 
 // Once a frame (CoopSeamFramePad). A copy whose window its player has not moved makes room as another starts.
@@ -304,7 +301,7 @@ void CoopSeamWindowOpened() {
 
 void CoopSeamDisplayChosen(const char *row, Config *config) {
     const bool mode_row = std::string_view(row) == "video.fullscreen";
-    if ((!mode_row && std::string_view(row) != "video.width") || SwitchOn(TestSwitch::kDisplayTrap)) { // (the twin: the port's step alone, as before)
+    if (!mode_row && std::string_view(row) != "video.width") {
         return;
     }
     const DisplayChoice before = DisplayOf(ConfigGet());

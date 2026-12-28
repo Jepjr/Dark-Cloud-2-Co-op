@@ -29,7 +29,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/lobby/host.hpp"
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/join.hpp"
@@ -331,7 +330,7 @@ void JoinFirstPane(TitleRows &t) {
         return;
     }
     split::Ring::Game game;
-    if (!SwitchOn(TestSwitch::kSplitNoJoin) && !pane.ring->ReadGame(game)) {
+    if (!pane.ring->ReadGame(game)) {
         return; // (being said: the next frame)
     }
     // (this pane's own ask, not answered yet, gives way to the first pane's next game: one by a code is asked for ever)
@@ -379,7 +378,7 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
         return 1;
     }
     JoinFirstPane(t);
-    if (const lobby::JoinStage stage = lobby::Join().stage; !t.window && (stage == lobby::JoinStage::kOver || (stage == lobby::JoinStage::kGivenUp && !SwitchOn(TestSwitch::kGivenUpUnsaid)))) {
+    if (const lobby::JoinStage stage = lobby::Join().stage; !t.window && (stage == lobby::JoinStage::kOver || stage == lobby::JoinStage::kGivenUp)) {
         // (the host's lobby ended for this copy, or its join did before it was in: why, over the rows)
         t.window = true;
         ui::Sound(ui::Se::Window);
@@ -477,14 +476,11 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
             return 0;
         case Act::kHostContinue:
             // Host Continue: the game's own Continue first, its load screen (DC1 coop_lobby.hpp:5-7: the save is picked, then
-            // the lobby opens: CoopSeamTitleMenuEnded). Twin lobby-continue-new: the lobby at once, no save picked.
-            if (!SwitchOn(TestSwitch::kLobbyContinueNew)) {
-                t.continue_load = true;
-                t.loaded.reset();
-                lobby::SessionLine("Host Continue: the load screen");
-                return Choose(select, push_at, TITLE_MENU_CONTINUE);
-            }
-            [[fallthrough]];
+            // the lobby opens: CoopSeamTitleMenuEnded).
+            t.continue_load = true;
+            t.loaded.reset();
+            lobby::SessionLine("Host Continue: the load screen");
+            return Choose(select, push_at, TITLE_MENU_CONTINUE);
         case Act::kHostNew:
             // Host: the lobby, seat 1 this copy's; its Profile row lists the profiles this save folder keeps (lobby profiles)
             ui::Sound(ui::Se::Decide);

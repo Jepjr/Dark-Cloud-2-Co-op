@@ -34,7 +34,6 @@
 #include <thread>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
@@ -123,7 +122,7 @@ void OwnBlock(mgCMemory &memory, int &held, int quadwords) {
 
 // The own menu's open (its MenuMainInit next): its stack a block of its own, the size of the one the game gave it.
 void OwnMenuStack(MENU_INIT_ARG *arg) {
-    if (!SwitchOn(TestSwitch::kMenuWorkWorld) && arg->stack != nullptr && arg->stack != &g_work.stack) {
+    if (arg->stack != nullptr && arg->stack != &g_work.stack) {
         g_work.game_stack = arg->stack;
         OwnBlock(g_work.stack, g_work.stack_quadwords, arg->stack->stGetSize());
         arg->stack = &g_work.stack;
@@ -180,19 +179,16 @@ void Hold(void *address, std::size_t size) {
 // The world's values the game's menu request hides or clears for the one player it knows: the floor's status bar
 // (SetStatusBarNow(0)) and the screen's fade (ResetFade). Held through a member's request, so one player's menu leaves both as they
 // are for everyone: its own screen's board is hidden in its draw (hud.cpp), its own fade cleared at its open (CoopSeamMenuProbe).
-// The twin status-bar-shared: not held, as before.
 void HoldScreenOfWorld() {
     CScene *scene = GetMainScene();
-    if (SwitchOn(TestSwitch::kStatusBarShared) || BattleAreaScene == nullptr || scene == nullptr) {
+    if (BattleAreaScene == nullptr || scene == nullptr) {
         return;
     }
     Hold(&BattleAreaScene->statusbar_show, sizeof BattleAreaScene->statusbar_show);
     Hold(&BattleAreaScene->statusbar_show_old, sizeof BattleAreaScene->statusbar_show_old);
     Hold(&BattleAreaScene->statusbar_rate, sizeof BattleAreaScene->statusbar_rate);
     Hold(&BattleAreaScene->statusbar_speed, sizeof BattleAreaScene->statusbar_speed);
-    if (!SwitchOn(TestSwitch::kFadeWorld)) {
-        Hold(&scene->fade, sizeof scene->fade);
-    }
+    Hold(&scene->fade, sizeof scene->fade);
 }
 
 // Every held value back as it was; whether any had changed.
@@ -279,12 +275,12 @@ void BeginPart(PlayerNo owner, bool real_pad = true) {
 // where the menu's open found it (menumain.cpp MenuExitCore: menu_old_chara_position, saved by MenuInitCore), a place the
 // world may have changed since beside the menu (an event, a stand, a push), on this copy alone (DCO2-NEW-coop-s7-own-menu-
 // close-body). Nothing of the close moves the body for the world: its map move (the World Map page: EditMapJump, then the
-// map's event 100) places it in the world's frames. keep_body (the twin menu-close-body alone): where the close put it, as before.
-void EndPart(bool keep_body = false) {
+// map's event 100) places it in the world's frames.
+void EndPart() {
     if (!g_part.open) {
         return;
     }
-    if (g_part.body != nullptr && !keep_body) {
+    if (g_part.body != nullptr) {
         g_part.body->SetPosition(g_part.at);
         g_part.body->SetRotation(g_part.turned);
     }
@@ -342,7 +338,7 @@ void CloseMenu() {
         } else if (parts) {
             g_menu.answered = g_menu.owner;
         } else if (g_menu.event_menu != 0 && g_menu.close_act) { // (an event's menu that never answered opens again)
-            g_menu.event_answered[g_menu.owner->row()] = SwitchOn(TestSwitch::kShopAnswerForgot) ? 0 : g_menu.event_menu;
+            g_menu.event_answered[g_menu.owner->row()] = g_menu.event_menu;
         }
     }
     PartsShownEnd();
@@ -386,7 +382,7 @@ void (*FloorClose(void (*close)()))() {
 bool OpenEventMenu() {
     for (PlayerNo player : AllPlayers()) { // (a mark ends with its own ask: one who shopped while cut off counts from the group's number again once back)
         int &mark = g_menu.event_answered[player.row()];
-        if (mark != EventMenuNo(player) && !SwitchOn(TestSwitch::kShopMarkKept)) {
+        if (mark != EventMenuNo(player)) {
             mark = 0;
         }
     }
@@ -509,16 +505,14 @@ void OwnPauseAlone() {
 // Around a draw of the world with no step of it (a held frame's; another player's save screen's). The game counts a countdown down in its draw
 // (EventTimeDraw, event_func.cpp:3050: 2 a draw, with a step each), and the moon reads it in its step (moon.luau:114). In a hold only a copy with
 // no menu and no pause of its own up draws the world, so its countdown alone ran on, and the moon fell there first. Here the count is put back:
-// a tick of it is a step's. Twin countdown-in-hold: it runs on in each draw, as before (DCO2-NEW-coop-s11-boss-return).
+// a tick of it is a step's (DCO2-NEW-coop-s11-boss-return).
 class StandingWorld {
   public:
     StandingWorld() = default;
     StandingWorld(const StandingWorld &) = delete;
     StandingWorld &operator=(const StandingWorld &) = delete;
     ~StandingWorld() {
-        if (!SwitchOn(TestSwitch::kCountdownInHold)) {
-            EdEventInfo.stopwatch_limit = countdown_;
-        }
+        EdEventInfo.stopwatch_limit = countdown_;
     }
 
   private:
@@ -573,7 +567,7 @@ void RunTownMenu(TownMenuFrame frame, int &finish) {
     BeginPart(*g_menu.owner, !g_menu.pauser.has_value());
     frame(finish, nullptr, nullptr);
     const bool closed = PortTownLoopMode != own;
-    if (!closed && g_town_menu_frame_end != nullptr && !SwitchOn(TestSwitch::kMenuAloneNoFrameEnd) && !SwitchOn(TestSwitch::kFadeWorld)) {
+    if (!closed && g_town_menu_frame_end != nullptr) {
         g_town_menu_frame_end();
     }
     g_work.town_summed = g_work.watch && !closed;
@@ -581,7 +575,7 @@ void RunTownMenu(TownMenuFrame frame, int &finish) {
     if (closed && g_menu.event_menu != 0) {
         EventMenuAnswers();
     }
-    EndPart(closed && SwitchOn(TestSwitch::kMenuCloseBody));
+    EndPart();
     if (closed) {
         CloseMenu();
     }
@@ -593,7 +587,7 @@ void RunTownMenu(TownMenuFrame frame, int &finish) {
 } // namespace
 
 WorldStatusBar::WorldStatusBar() {
-    if (CurrentPlace() != Place::kDungeon || BattleAreaScene == nullptr || SwitchOn(TestSwitch::kStatusBarShared)) {
+    if (CurrentPlace() != Place::kDungeon || BattleAreaScene == nullptr) {
         return;
     }
     kept_ = true;
@@ -646,19 +640,15 @@ void LeaveOwnMenu(PlayerNo player) {
 }
 
 void OwnMenuPut(PlayerNo player) {
-    if (!SwitchOn(TestSwitch::kShopMarkKept)) { // (its answer went to the group this copy left; the world put in may wait for the menu of that very number)
-        g_menu.event_answered[player.row()] = 0;
-    }
+    g_menu.event_answered[player.row()] = 0; // (its answer went to the group this copy left; the world put in may wait for the menu of that very number)
 }
 
 // The line's reset (a place's start, a session's): no player's menu or pause is open on this copy, whoever's was. The marks
 // alone: the menu itself ended with its place. A mark kept from a session that ended (a town left by MainLoop's own mode exit,
 // which runs no menu exit) had the next session's floor run the world's frame beside a menu nobody had open, in its first
-// scene, before the floor has a map: a crash (DCO2-NEW-coop-s7-second-session-crash; the twin session-kept: kept, as before).
+// scene, before the floor has a map: a crash (DCO2-NEW-coop-s7-second-session-crash).
 void ResetOwnMenu(PlayerNo) {
-    if (!SwitchOn(TestSwitch::kSessionKept)) {
-        g_menu = OwnMenu{};
-    }
+    g_menu = OwnMenu{};
 }
 
 } // namespace coop
@@ -679,8 +669,7 @@ void CoopSeamPlayerOwnPass(void (*pass)()) {
         keep_map();
         return;
     }
-    if (SV_CONFIG_OPTION *config = GetSaveData() != nullptr ? GetSaveData()->GetConfig() : nullptr;
-        config != nullptr && !SwitchOn(TestSwitch::kOneMapSize)) {
+    if (SV_CONFIG_OPTION *config = GetSaveData() != nullptr ? GetSaveData()->GetConfig() : nullptr; config != nullptr) {
         // The map's size is a player's own option: the save holds that of the player this copy draws.
         CoopSeamViewStatic(&config->map, static_cast<int>(sizeof(config->map)), "config->map");
     }
@@ -760,16 +749,6 @@ int CoopSeamPlayerLoadoutKey(int (*key)(), int *request, void *slots, int slot_b
         return key(); // the plain game: the port's own block reads its panel's request
     }
     auto *const at = static_cast<unsigned char *>(slots);
-    if (SwitchOn(TestSwitch::kLoadoutHolder)) { // the twin: each request run once, outside the passes, for the holder
-        int went = 1;
-        for (PlayerNo player : AllPlayers()) {
-            if (LoadoutKept(player)) {
-                const PlayerLoadout asked = TakeLoadout(player);
-                went = KeyAsked(key, request, at, slot_bytes, per_chara, asked) == 0 ? 0 : went;
-            }
-        }
-        return went;
-    }
     EachMemberPass(
         [&](std::optional<PlayerNo> player) {
             if (!player) {
@@ -837,11 +816,11 @@ struct SaveScreenHere {
 SaveScreenHere g_save_here;
 
 // The save screen is this copy's own player's, in a frame it plays itself: never in one it replays. Any player seated here, not only the
-// one this copy draws: with two seats on a copy the second's screen was stepped by no copy at all, and the place stood still for good
-// (the twin save-screen-drawn-only). It holds the place for everyone, so it is what this copy shows meanwhile.
+// one this copy draws: with two seats on a copy the second's screen was stepped by no copy at all, and the place stood still for good.
+// It holds the place for everyone, so it is what this copy shows meanwhile.
 bool SaveScreenIsOurs() {
     const std::optional<PlayerNo> player = SaveScreenNow().player;
-    return player && OwnRow(*player).PlaysNow() && (IsView(*player) || !SwitchOn(TestSwitch::kSaveScreenDrawnOnly));
+    return player && OwnRow(*player).PlaysNow();
 }
 
 // The world as it stands in place of another player's save screen, once the menu's frame has drawn nothing: the game's own draw, as a
@@ -890,7 +869,7 @@ void coop::ResetSaveHere() {
 // The save screen an event's menu opens (players taker.hpp SaveScreen). The game stepped it on every copy by its player's pad, while its
 // list is each PC's own (SaveSlotRefresh), so one player's choice was made on every PC's list: a row new on one was a friend's save on
 // another, and it was written over (DCO2-NEW-coop-s10-own-save). Its player is the one the event's menu runs as when it opens
-// (EventMenuPlayer); it closes once that player has left. The twin save-screen-every-copy: as before.
+// (EventMenuPlayer); it closes once that player has left.
 int CoopSeamSaveScreenKey(CSaveMenuClass &menu) {
     if (g_part.open) {
         return 0; // (its player's own menu, on this copy alone: nobody else waits for it)
@@ -903,7 +882,7 @@ int CoopSeamSaveScreenKey(CSaveMenuClass &menu) {
         SaveScreenTo(SaveScreenStep::kNone); // (that screen is over: this is another)
     }
     if (SaveScreenNow().step == SaveScreenStep::kNone) {
-        if (!LockstepInputsOn() || menu.mode != SAVE_MENU_MODE_SAVE || SwitchOn(TestSwitch::kSaveScreenEveryCopy)) {
+        if (!LockstepInputsOn() || menu.mode != SAVE_MENU_MODE_SAVE) {
             return 0; // (no link, a load's list: the game's own)
         }
         const std::optional<PlayerNo> player = EventMenuPlayer();
@@ -930,9 +909,9 @@ int CoopSeamSaveScreenKey(CSaveMenuClass &menu) {
 // flags from the save till the talk is over (DCO-213); here a talk pays in items and members too, which cannot be told from the others' changes
 // since, so the save waits. It waits at the game's own question, with Yes under the cursor: No and the back button leave it, nothing saved. The
 // file is made in the step after the yes, from the world as it stands then (memcard.cpp SaveToMc), so it is looked at in that step.
-// The place's own save screen has no wait: the talks stand still under it (PlaceHoldsTalks), and none would end. The twin save-mid-talk: no wait.
+// The place's own save screen has no wait: the talks stand still under it (PlaceHoldsTalks), and none would end.
 void CoopSeamSaveYes(CSaveMenuClass &menu, int *pushed) {
-    if (!g_part.open || !g_menu.owner || menu.mode != SAVE_MENU_MODE_SAVE || SwitchOn(TestSwitch::kSaveMidTalk)) {
+    if (!g_part.open || !g_menu.owner || menu.mode != SAVE_MENU_MODE_SAVE) {
         return;
     }
     const std::optional<PlayerNo> talker = TalkHalfDone(*g_menu.owner);
@@ -1014,11 +993,8 @@ void CoopSeamDngMenuOpen() {
 }
 
 // An own menu's open (MenuMainInit) draws random numbers, a full bag's page and the parts menu's: this copy's alone, as its keys and its draw are
-// (MenuMainKey, MenuMainDraw). The twin menu-open-world-rand: from the world's stream, on the menu's copy alone, as before.
+// (MenuMainKey, MenuMainDraw).
 static void MenuOpenRand(bool begins) {
-    if (SwitchOn(TestSwitch::kMenuOpenWorldRand)) {
-        return;
-    }
     if (begins) {
         CoopSeamRandLocal(3); // (state RandScope kMenu)
     } else {
@@ -1081,9 +1057,7 @@ void CoopSeamMenuProbe(int where) {
         case 5:
             BeginPart(*g_menu.owner);
             if (where == 1) {
-                if (!SwitchOn(TestSwitch::kFadeWorld) && !SwitchOn(TestSwitch::kStatusBarShared)) {
-                    GetMainScene()->fade.ResetFade(); // (the request's own line, on the player's own fade: the part holds it)
-                }
+                GetMainScene()->fade.ResetFade(); // (the request's own line, on the player's own fade: the part holds it)
                 MenuBodyStorage(&MenuArg);
                 OwnMenuStack(&MenuArg);
                 MenuOpenRand(true);
@@ -1122,7 +1096,7 @@ void CoopSeamDngFieldFrame(void (*once)(int &key)) {
 // event (a hero's fall) stepped the world on every copy but the menu's, and the copies parted (DCO2-NEW-coop-s7-own-menu-acts-world-step).
 void CoopSeamDngMenuWorld() {
     g_menu.world_drew = false;
-    if (!OwnMenuFrame() || DngStatus.mode != DNG_STATUS_MENU || SwitchOn(TestSwitch::kMenuHoldsWorld) || g_dng_field_frame == nullptr) {
+    if (!OwnMenuFrame() || DngStatus.mode != DNG_STATUS_MENU || g_dng_field_frame == nullptr) {
         return;
     }
     g_menu.ticks += mgFrameRate; // the menu keeps its own pace; the world steps once in each of its own
@@ -1138,16 +1112,9 @@ void CoopSeamDngMenuWorld() {
     const int menu_rate = mgFrameRate;
     mgFrameRate = g_menu.world_rate;
     DngStatus.mode = g_menu.world_mode; // (the world's pause flags are the world's: the menu's pad-reset bit is its own, CoopSeamMenuPadReset)
-    if (SwitchOn(TestSwitch::kMenuWorldFieldOnly)) {
-        DngMainKey();
-        if (DngStatus.mode == DNG_STATUS_FIELD) {
-            DngStep();
-        }
-    } else {
-        int key = 0; // (the world's key: the menu's frame reads its own)
-        g_dng_field_frame(key);
-    }
-    if (g_dng_fade_step != nullptr && !SwitchOn(TestSwitch::kFadeWorld)) {
+    int key = 0; // (the world's key: the menu's frame reads its own)
+    g_dng_field_frame(key);
+    if (g_dng_fade_step != nullptr) {
         g_dng_fade_step(); // the world's fade, once a world frame, after its mode's frame, as the loop steps it (CoopSeamDngFadeStep)
         if (OwnShots()) {
             StepLeftFades(); // (a Spheda shot's own: shot.cpp)
@@ -1184,10 +1151,10 @@ int CoopSeamDngMenuEnded(void (*close)()) {
 
 void CoopSeamManualStorage(mgCMemory **storage) {
     if (g_menu.owner) {
-        ++g_work.manual_topics; // a row sees the movie topic start, with the fix or its twin
+        ++g_work.manual_topics; // a row sees the movie topic start
     }
-    if (!g_menu.owner || storage == nullptr || *storage == nullptr || SwitchOn(TestSwitch::kMenuWorkWorld)) {
-        return; // the plain game, a menu that is nobody's own, or the twin: the bodies' storage, as the game gave it
+    if (!g_menu.owner || storage == nullptr || *storage == nullptr) {
+        return; // the plain game, or a menu that is nobody's own: the bodies' storage, as the game gave it
     }
     OwnBlock(g_work.scratch, g_work.scratch_quadwords, (*storage)->stGetSize());
     *storage = &g_work.scratch;
@@ -1211,7 +1178,7 @@ void CoopSeamManualMovie(void (*own)(), int playing) {
 // menu mid-movie: its sound played on the owner's copy and the movie stayed live past its page), and co-op's lobby page and
 // Multiplayer row (lobby_screen.cpp MenuPagesEnded). The game's own menu ends only at its own close, where neither is left.
 void CoopSeamMenuExit() {
-    if (SwitchOn(TestSwitch::kMenuPageOutlives) || g_menu_by) { // (a hero change's menu: the open one stands, with its pages)
+    if (g_menu_by) { // (a hero change's menu: the open one stands, with its pages)
         return;
     }
     if (void (*const end)() = g_menu.manual_movie_end; end != nullptr) {
@@ -1223,7 +1190,7 @@ void CoopSeamMenuExit() {
 }
 
 int CoopSeamManualParty() {
-    return g_menu.owner && !SwitchOn(TestSwitch::kMenuWorkWorld) ? 0 : 1;
+    return g_menu.owner ? 0 : 1;
 }
 
 // The manual's movie topic's music (menuop.cpp ManualMusicStop, ManualMusicPlay, ManualMusicBack, ManualBattleMusic, moved
@@ -1234,10 +1201,9 @@ int CoopSeamManualParty() {
 // menu it would change on this copy alone while the world runs on, and stay changed if the world's event ends the menu
 // mid-movie (DCO2-NEW-coop-s7-own-menu-music; DC1 coop_audio.hpp: the state is the world's, what is heard the copy's). 1: the
 // game's own lines run (its own menu, the plain game); 0 in a player's own menu: the world's music goes on as it is on every
-// copy, and the owner hears the movie's own sound, which its copy's mixer plays (the movie's port, MovieStartAudio). The twin
-// menu-music-world: the game's lines there too, on the menu's copy alone (as before).
+// copy, and the owner hears the movie's own sound, which its copy's mixer plays (the movie's port, MovieStartAudio).
 int CoopSeamManualMusic() {
-    return g_menu.owner && !SwitchOn(TestSwitch::kMenuMusicWorld) ? 0 : 1;
+    return g_menu.owner ? 0 : 1;
 }
 
 // The Character page's YES in a player's own menu: the page's change lines (the active hero set, the monster form's effects
@@ -1247,14 +1213,14 @@ int CoopSeamManualMusic() {
 // plays the person, or the player's own change that the game's quick change runs in its pass on every copy between two ticks
 // (trade.hpp). Nothing of the change happens here; the menu closes by the loop's own close at its next frame the world
 // draws (a quick change opens no menu: the player plays on while its ask stands), and the pick goes with that close, after
-// the close's own ask that sets the hero active again (CloseMenu). The twin chr-page-own: the page's own change, on this copy alone.
+// the close's own ask that sets the hero active again (CloseMenu).
 int CoopSeamChrPageChange(int chr) {
     if (g_part.open && g_menu.owner) { // (the menu's storage as the page's change would hand it: the cause's line, its ledger)
         coop::LogLine("players: own menu: Character page YES: player %d hero %d storage %s part workspaces %s\n",
                       g_menu.owner->number(), chr, MenuArg.chara_stack != nullptr ? "set" : "none",
                       MenuArg.base_chara_stack != nullptr ? "set" : "none");
     }
-    if (!g_part.open || !g_menu.owner || SwitchOn(TestSwitch::kChrPageOwn)) {
+    if (!g_part.open || !g_menu.owner) {
         return 0; // (the plain game, the game's own menu that holds the world: the page's own change)
     }
     if (!HeroId::FromChrNo(chr)) {
@@ -1275,9 +1241,9 @@ int CoopSeamChrPageChange(int chr) {
 // tick. Nothing of the transform happens here; the menu closes by the loop's own close at its next frame the world draws, and
 // the act goes with that close (CloseMenu: after the close's own ask that sets the hero active again, so the change comes
 // after it on every copy, as the game's close follows its transform). With no room for the act (its input full) the menu
-// closes with nothing asked, said. The twin transform-own: the page's own transform, on this copy alone.
+// closes with nothing asked, said.
 int CoopSeamMonsterTransform(int badge, int form) {
-    if (!g_part.open || !g_menu.owner || SwitchOn(TestSwitch::kTransformOwn)) {
+    if (!g_part.open || !g_menu.owner) {
         return 0; // (the plain game, the game's own menu that holds the world: the page's own transform)
     }
     if (badge >= 0 && badge < MOS_SELECT_BADGE_NUM && form >= 0 && form < MONSTER_PROGRESS_LEVEL_NUM) {
@@ -1401,10 +1367,9 @@ void coop::ShutOwnMenu(void (*close)()) {
 
 // MainLoop's mode exit leaves a town with its scene's own exit alone (PreExitLoop): the town's loop, which ends a player's own
 // menu by the game's exit at each of its own ends (CoopSeamTownMenuOver), does not run again, so the menu ends here the same
-// way. A floor's loop runs once more there (DNG_STATUS_EXIT) and ends its own (CoopSeamDngMenuEnded). The twin session-kept: the
-// menu is left open past its town, as before.
+// way. A floor's loop runs once more there (DNG_STATUS_EXIT) and ends its own (CoopSeamDngMenuEnded).
 void coop::EndOwnMenuWithMode() {
-    if (!g_menu.owner || CurrentPlace() != Place::kTown || SwitchOn(TestSwitch::kSessionKept)) {
+    if (!g_menu.owner || CurrentPlace() != Place::kTown) {
         return;
     }
     coop::LogLine("players: own menu: player %d's ends with its town's mode\n", g_menu.owner->number());
@@ -1444,11 +1409,8 @@ void coop::EndOwnMenuHere() {
 }
 
 // The floor's loop ends in this frame by a way out its menus' own ends never see (CoopSeamDngLeave runs after them): the menu ends here, or its
-// player's row says for good that it is open, and the player stands still in the next place, no way out of it taken. The twin floor-menu-kept: as before.
+// player's row says for good that it is open, and the player stands still in the next place, no way out of it taken.
 void coop::EndOwnMenuWithFloor() {
-    if (SwitchOn(TestSwitch::kFloorMenuKept)) {
-        return;
-    }
     const auto ends = DngStatus.mode; // (the loop's exit stands)
     if (OwnMenuFrame()) {
         MenuArg.end_code = MENU_END_DNG_MOVE; // (a way out, to the game's exit: MenuExitCore puts a fishing rod away, and starts no fishing)
@@ -1500,7 +1462,6 @@ void CoopSeamTownMenuWorld() {}
 void CoopSeamFramePad() {
     WorldForSaveScreen(); // (a floor's: its event menu ran its frame)
     QuestionsFrame();
-    CoopSettingsFrame();
     WindowFrame();
     const std::optional<PlayerNo> view = ViewPlayer();
     if (!view) {
@@ -1564,7 +1525,7 @@ void CoopSeamTownMenuRequest(void (*request)(int &, int &, int &, int &, int &, 
         request(open_menu, menu_mode, change_mode, menu_requested, menu_button, quick_change, next_chara, menu_enabled);
         return;
     }
-    if (PortTownLoopMode != EDIT_LOOP_WALK || SwitchOn(TestSwitch::kMenuHoldsWorld)) {
+    if (PortTownLoopMode != EDIT_LOOP_WALK) {
         request(open_menu, menu_mode, change_mode, menu_requested, menu_button, quick_change, next_chara, menu_enabled);
         seal::SwapsAgreed();
         trade::Step(MayChangeHero); // the trade's one deciding place, once a tick (asks end, answers count) as on the floor
@@ -1625,7 +1586,7 @@ void CoopSeamTownMenuFrameEnd(void (*own)()) {
 // none), never the world's: the world's step reads it (a town request's quick change), and the time of day's cross-fade the
 // world's step starts runs on on every copy (DCO2-NEW-coop-s7-own-fade).
 void CoopSeamTownMenuOpenFade(void (*open_fade)()) {
-    if (!g_menu.owner || !g_menu.opening || SwitchOn(TestSwitch::kFadeWorld)) {
+    if (!g_menu.owner || !g_menu.opening) {
         open_fade(); // (the plain game, a menu every member holds the world for, the step's own open: a hero change)
         return;
     }
@@ -1645,10 +1606,6 @@ void CoopSeamDngFadeStep(void (*once)()) {
         if (const int cuts = EventCuts(player); std::exchange(g_cuts_seen[player.row()], cuts) != cuts) {
             ResetOwnFade(player);
         }
-    }
-    if (SwitchOn(TestSwitch::kFadeWorld)) {
-        once();
-        return;
     }
     if (g_menu.ended && CurrentPlace() == Place::kDungeon) {
         return;
@@ -1694,11 +1651,7 @@ int CoopSeamTownMenuOnly(void (*own)(int &, CCharacter2 *, SubGameInfo *)) {
         QuestionsFrame(); // (as on the floor, whose loop goes on to its pads beside an own menu)
     }
     RunTownMenu(own, finish);
-    // (RunTownMenu ran the rest of the game's menu frame, the player's own fade's step and draw. The twin fade-world: the
-    // world's fade, stepped and drawn here at a held frame alone, as before.)
-    if (held && g_town_menu_frame_end != nullptr && !SwitchOn(TestSwitch::kMenuAloneNoFrameEnd) && SwitchOn(TestSwitch::kFadeWorld)) {
-        g_town_menu_frame_end();
-    }
+    // (RunTownMenu ran the rest of the game's menu frame, the player's own fade's step and draw.)
     g_menu.loop_ends = finish != 0; // the loop's own end runs it: the next frame is the world's
     OwnPauseAlone();
     return 1;
@@ -1759,13 +1712,13 @@ int CoopSeamPauseIsOwn() {
 // count stops only with the pause that holds the world, and an end restarts only a count its pause stopped
 // (DCO2-NEW-coop-s7-own-commands).
 void CoopSeamPauseClock(void (*own)(), int stop) {
-    const bool owns = g_menu.pauser.has_value() && !SwitchOn(TestSwitch::kPauseClockOwn);
+    const bool owns = g_menu.pauser.has_value();
     if (stop != 0) {
         if (!owns) {
             own();
             g_menu.clock_stopped = true;
         }
-    } else if (g_menu.clock_stopped || SwitchOn(TestSwitch::kPauseClockOwn)) {
+    } else if (g_menu.clock_stopped) {
         own();
         g_menu.clock_stopped = false;
     }
@@ -1774,9 +1727,9 @@ void CoopSeamPauseClock(void (*own)(), int stop) {
 // The pause's event skip (PauseKeys: the game's SkipEventStart, its fade out and skip of the event, a world act). A player's own
 // pause runs on its pauser's copy alone: there it is the player's ask (PlayerOwnRow.skip: its next input takes it to the step,
 // which runs the game's own SkipEventStart in the player's pass on every copy at one tick, asks.cpp); the game's own pause (the
-// plain game, every member held unlinked) runs it as it is. The twin pause-skip-own: run where the pause is, on its copy alone.
+// plain game, every member held unlinked) runs it as it is.
 void CoopSeamPauseSkip(void (*own)()) {
-    if (!g_menu.pauser || !roster::In(*g_menu.pauser) || SwitchOn(TestSwitch::kPauseSkipOwn)) {
+    if (!g_menu.pauser || !roster::In(*g_menu.pauser)) {
         own();
         return;
     }
@@ -1788,7 +1741,7 @@ void CoopSeamPauseSkip(void (*own)()) {
 // so its sound does (linked, a stream's state is the frames' on every copy, state/step_time.hpp); the pause's own fade of the
 // sound core and its message sound stay (output). The game's own pause (every member held) holds it as the game does.
 void CoopSeamPauseSound(void (*own)()) {
-    if (g_menu.pauser && !SwitchOn(TestSwitch::kPauseHoldsSound)) {
+    if (g_menu.pauser) {
         return;
     }
     own();
@@ -1796,7 +1749,7 @@ void CoopSeamPauseSound(void (*own)()) {
 
 int CoopSeamPauseOwn(void (*frame)(mgCTextureManager *), void (*keys)(int &)) {
     const std::optional<PlayerNo> view = ViewPlayer();
-    if (CurrentPlace() == Place::kNone || SwitchOn(TestSwitch::kMenuHoldsWorld)) {
+    if (CurrentPlace() == Place::kNone) {
         return 0; // (no place yet: the game's pause starts only in a floor's or the town's loop, after its place began)
     }
     if (!view) {
@@ -1839,9 +1792,9 @@ const MenuMouseSample kMenuMouseRest{};
 // get the pointer as the game gives it: a player's own part (its menu's open, keys, draw and close, the quick-loadout panel,
 // menu.cpp BeginPart), the frame's own pad (the pause's check and the own pause, KeepStepPad to StepPadBack), and the plain game
 // or a member alone in its place unlinked, whose pointer is the one player's as in single player (EveryMemberHeld: the game's
-// own menu and pause hold the world there). DCO2-NEW-coop-s7-menu-mouse; the twin menu-mouse-step: every reader gets it.
+// own menu and pause hold the world there). DCO2-NEW-coop-s7-menu-mouse.
 int CoopSeamMenuMouseOwn() {
-    if (!Resident() || g_part.open || g_step_pad.held || SwitchOn(TestSwitch::kMenuMouseStep)) {
+    if (!Resident() || g_part.open || g_step_pad.held) {
         return 1;
     }
     const std::optional<PlayerNo> view = ViewPlayer();

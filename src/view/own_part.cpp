@@ -21,7 +21,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -98,8 +97,8 @@ OwnReads g_own_reads;
 
 // The player's own queue in the game's slots, the world's kept in its place (an exchange: no read is copied or dropped).
 void OwnReadsIn(PlayerNo player) {
-    if (g_read_queue.slots == nullptr || g_own_reads.in || SwitchOn(TestSwitch::kMenuReadsWorld)) {
-        return; // (no queue handed in, or the twin: the part reads through the world's queue, as the game's menu does)
+    if (g_read_queue.slots == nullptr || g_own_reads.in) {
+        return; // (no queue handed in: the part reads through the world's queue, as the game's menu does)
     }
     auto &mine = g_own_reads.queue[static_cast<std::size_t>(player.row())];
     mine.resize(static_cast<std::size_t>(g_read_queue.count));
@@ -267,11 +266,9 @@ bool BeginOwnPart(PlayerNo player) {
         return false;
     }
     g_own_part.player = player;
-    if (!SwitchOn(TestSwitch::kMenuActsOwn)) {
-        BeginActsView(player); // (inside its own pass: its bag is the game's board)
-        BeginOwnAqua(player);  // (its shown fish's health over it: own_aqua.cpp)
-        BeginOwnRod(player);   // (its rod's points page not kept yet: rod_points.cpp)
-    }
+    BeginActsView(player); // (inside its own pass: its bag is the game's board)
+    BeginOwnAqua(player);  // (its shown fish's health over it: own_aqua.cpp)
+    BeginOwnRod(player);   // (its rod's points page not kept yet: rod_points.cpp)
     BeginOwnEffects(player); // (the effects its part makes and steps are its own: own_effects.cpp)
     g_own_part.fade = BeginOwnFade(player); // (and the screen fade its part fades and steps: own_effects.cpp)
     BeginOwnSound(player);   // (the music volume its menu writes and the streams it opens are its own: own_sound.cpp)
@@ -328,10 +325,10 @@ using namespace coop;
 // MenuMainInit and MenuMainKey (menumain.cpp): the game's UserDataRefresh. Inside a player's own part with its own menu open on
 // this copy it is the player's ask (PlayerOwnRow.refresh: its next input takes it to the step); anywhere else (the plain
 // game, the step's own runs of the menu's routines: the hero change; an event's menu; a menu that holds the world) the game's
-// own call. The twin menu-refresh-own: run where the menu runs, on its copy alone (as before).
+// own call.
 void CoopSeamMenuRefresh(void (*refresh)()) {
     const std::optional<PlayerNo> owner = g_own_part.player;
-    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner) || SwitchOn(TestSwitch::kMenuRefreshOwn)) {
+    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner)) {
         refresh();
         return;
     }
@@ -343,11 +340,10 @@ void CoopSeamMenuRefresh(void (*refresh)()) {
 // cleared, its values refreshed and stamped with the world's time). Inside a player's own part with its own menu open on this
 // copy it is the player's ask (PlayerOwnRow.active: its next input takes it to the step, which runs the game's own call in
 // the player's pass on every copy); anywhere else (the plain game, the step's own runs of the menu's routines, an event's
-// menu) the game's own call. The twin menu-active-own: run where the menu closes, on its copy alone (as before).
+// menu) the game's own call.
 void CoopSeamMenuActive(void (*active)(int), int hero) {
     const std::optional<PlayerNo> owner = g_own_part.player;
-    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner) || hero < 0 || hero >= PlayerAsks::kActiveHeroes ||
-        SwitchOn(TestSwitch::kMenuActiveOwn)) {
+    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner) || hero < 0 || hero >= PlayerAsks::kActiveHeroes) {
         active(hero);
         return;
     }
@@ -359,11 +355,10 @@ void CoopSeamMenuActive(void (*active)(int), int hero) {
 // this copy the pieces it reaches are the player's ask (PlayerOwnRow.fishing, with what the close gave them: its next input
 // takes it to the step, which runs the same pieces in the player's pass on every copy, players asks.cpp, so the player is the
 // sub game's taker on every copy, taker.cpp): 1, the piece not run here. Anywhere else (the plain game, an event's menu, a menu
-// that holds the world) 0: the game's piece runs. The twin menu-fishing-own: 0, run where the menu closes, on its copy alone
-// (as before: its sub game started on that copy alone, DCO2-NEW-coop-s7-own-menu-rest).
+// that holds the world) 0: the game's piece runs.
 int CoopSeamMenuFishing(int piece) {
     const std::optional<PlayerNo> owner = g_own_part.player;
-    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner) || piece < 0 || piece > 2 || SwitchOn(TestSwitch::kMenuFishingOwn)) {
+    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner) || piece < 0 || piece > 2) {
         return 0;
     }
     PlayerFishing &fishing = OwnRow(*owner).fishing;
@@ -382,11 +377,11 @@ static_assert(PlayerFishing::kDng == 1 << 0 && PlayerFishing::kTownExit == 1 << 
 // the eye view hides the body and its step reads them). Inside a player's own part with its own menu open on this copy it is
 // the player's ask (PlayerOwnRow.eye_end: its next input takes it to the step, whose key pass runs the game's ResetEyeView
 // for the player on every copy, its own camera in: camera.cpp CoopSeamPlayerKeyPass); anywhere else (the plain game, an
-// event's menu, a menu that holds the world) the game's own line. The twin menu-eye-own: run where the menu closes, on its copy
-// alone (as before: the eye view ended on that copy alone, DCO2-NEW-coop-s7-own-close-writes). 1: asked; 0: the game's line runs.
+// event's menu, a menu that holds the world) the game's own line.
+// 1: asked; 0: the game's line runs.
 int CoopSeamMenuEyeView() {
     const std::optional<PlayerNo> owner = g_own_part.player;
-    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner) || SwitchOn(TestSwitch::kMenuEyeOwn)) {
+    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner)) {
         return 0;
     }
     OwnRow(*owner).eye_end = true;
@@ -400,11 +395,10 @@ int CoopSeamMenuEyeView() {
 // every copy (DCO2-NEW-coop-s7-own-menu-floor). No reader needs it there: the step's readers run in the world's frame, where
 // a world beside an own menu has no menu open, and the debug exit reads the menu's player's step pad, at rest while its menu
 // is open. Not an ask: the world has no use for it. Anywhere else (the plain game, the step's own runs of the menu's routines:
-// the hero change, an event's menu, a menu that holds the world) the game's own write (zero). The twin pad-reset-world: written
-// there, on the menu's copy alone (as before).
+// the hero change, an event's menu, a menu that holds the world) the game's own write (zero).
 int CoopSeamMenuPadReset() {
     const std::optional<PlayerNo> owner = g_own_part.player;
-    return owner && OwnRow(*owner).menu.open && roster::In(*owner) && !SwitchOn(TestSwitch::kPadResetWorld) ? 1 : 0;
+    return owner && OwnRow(*owner).menu.open && roster::In(*owner) ? 1 : 0;
 }
 
 // DataReadIndex (dataread.cpp), at the copy's start: the game's background-read queue, whose slots an own part exchanges for
@@ -420,9 +414,6 @@ void CoopSeamReadQueue(std::shared_ptr<dc2::io::FileReadState> *slots, int count
 // A game's static that a player's own part keeps for itself (the line after its declaration): inside an own part the
 // player's own value, outside it the world's. Handed in at each run of its routine; taken in at once inside a part.
 void CoopSeamOwnStatic(void *address, int size, const char *name) {
-    if (SwitchOn(TestSwitch::kSortCounterCopied) && name != nullptr && std::strcmp(name, "MenuSeiton sort_top_type") == 0) {
-        return; // (the copy's own, as it was)
-    }
     auto *at = static_cast<unsigned char *>(address);
     int   index = IndexOf(at);
     if (index < 0) {
@@ -447,8 +438,7 @@ void CoopSeamOwnStatic(void *address, int size, const char *name) {
 // step runs the same routine in its pass at one tick; the routine runs on here too, on the menu's view of the world
 // (acts_view.cpp), so the menu reads its result
 // at once. An act naming a place no act names (a copy the menu keeps for itself) stays the menu's view, said once. Anywhere
-// else (the plain game, the step's own run of an act, an event's menu, a menu that holds the world) nothing. The twin
-// menu-acts-own: nothing asked and no view kept: the routine writes the world where the menu runs, on its copy alone (as before).
+// else (the plain game, the step's own run of an act, an event's menu, a menu that holds the world) nothing.
 namespace {
 // The acts trace (DC2_OWN_ACTS=1, a row's or a debug run's setting, never a player's): each act seam reached, said on stderr
 // with the part it ran in, whether its player's menu is open and in the place, so a seam that asks nothing shows why.
@@ -477,7 +467,7 @@ void TraceSeam(const char *what) {
 
 std::optional<PlayerNo> coop::ActOwner() {
     const std::optional<PlayerNo> owner = g_own_part.player;
-    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner) || SwitchOn(TestSwitch::kMenuActsOwn)) {
+    if (!owner || !OwnRow(*owner).menu.open || !roster::In(*owner)) {
         return std::nullopt;
     }
     return owner;
@@ -517,12 +507,12 @@ void CoopSeamGameSwap(CGameDataUsed *first, CGameDataUsed *second, int mode) {
 
 // MenuSeiton (menucommon.cpp), after its order's own static is in: a sort on a player's own item page is one act, with the kind its order
 // starts from. Every copy's step runs the same routine on the bag as it is at that tick: the piles it joins, and all its exchanges, however
-// many. In the step's run the act's start goes in. The twin sort-by-swaps: each exchange an act, as many as a press may have, the piles untold.
+// many. In the step's run the act's start goes in.
 void CoopSeamBagSort(CGameDataUsed *items, int count, short *first) {
     SortStarts(first);
     const std::optional<PlayerNo> owner = ActOwner();
     CUserDataManager *const       user = GetUserDataMan();
-    if (!owner || user == nullptr || items != user->used_data || count != MENU_BAG_PLACE_MAX || SwitchOn(TestSwitch::kSortBySwaps)) {
+    if (!owner || user == nullptr || items != user->used_data || count != MENU_BAG_PLACE_MAX) {
         return;
     }
     g_own_part.sorted = true;
@@ -713,7 +703,7 @@ void CoopSeamRodAway() {
 // alone: the rod's put-back on the Character page refreshes (SetChrEquip), and the copies parted there. The part leaves the time as it was; the
 // act of what it did refreshes on every copy (players acts.cpp kRodAway), as a menu's close does by its ask (CoopSeamMenuActive).
 void CoopSeamBattleTime(float *time, float kept) {
-    if (g_own_part.player && roster::In(*g_own_part.player) && !SwitchOn(TestSwitch::kBattleTimeOwn)) {
+    if (g_own_part.player && roster::In(*g_own_part.player)) {
         *time = kept;
     }
 }
@@ -754,7 +744,7 @@ void CoopSeamBuildUp(CGameDataUsed *weapon, int item_no) {
 
 void CoopSeamBreakSeal(CGameDataUsed *scroll) {
     TraceSeam("seal");
-    if (const std::optional<PlayerNo> owner = ActOwner(); owner && !SwitchOn(TestSwitch::kSealGameOwn)) {
+    if (const std::optional<PlayerNo> owner = ActOwner()) {
         AskLine(*owner, "seal", ActKind::kSeal, MenuPlaceOf(scroll), ActPlace{}, 0);
     }
 }
@@ -763,8 +753,7 @@ void CoopSeamBreakSeal(CGameDataUsed *scroll) {
 // before it runs. The badge is named by its place in the box (the page's select) with its class as the page sees it now (b),
 // so every copy's step runs the act only on the badge the page decided on (DC1 DCO-192: applied on its tick, or refused where
 // the world no longer is as the menu saw it); the form by its place in the page's list, the reward by the page's table's entry
-// for the badge and the item by its number and count (c), as the page's tables are its function statics. The twin
-// badge-class-own: no act asked (the page's lines run on the menu's view alone, put back: lost on every copy, as before).
+// for the badge and the item by its number and count (c), as the page's tables are its function statics.
 namespace {
 // The badge and its class as the page sees them now (on the menu's view of the world), or nothing.
 std::optional<std::pair<ActPlace, ActPlace>> BadgeSeen(int badge) {
@@ -780,10 +769,7 @@ struct ClassOwes {
     int entry = 0;
     int item_no = 0; // (0: nothing told: no act)
 };
-ClassOwes               g_class_owes;
-std::optional<PlayerNo> BadgeOwner() {
-    return SwitchOn(TestSwitch::kBadgeClassOwn) ? std::nullopt : ActOwner();
-}
+ClassOwes g_class_owes;
 } // namespace
 
 void CoopSeamClassOwes(int entry, int item_no) {
@@ -793,7 +779,7 @@ void CoopSeamClassOwes(int entry, int item_no) {
 
 void CoopSeamBadgeClassUp(int badge, int form) {
     TraceSeam("class");
-    if (const std::optional<PlayerNo> owner = BadgeOwner()) {
+    if (const std::optional<PlayerNo> owner = ActOwner()) {
         const auto      seen = BadgeSeen(badge);
         const ClassOwes owes = std::exchange(g_class_owes, ClassOwes{});
         if (const std::optional<PlayerAct> act = seen ? ClassAct(seen->first, seen->second, form, owes.entry, owes.item_no) : std::nullopt) {
@@ -806,7 +792,7 @@ void CoopSeamBadgeClassUp(int badge, int form) {
 
 void CoopSeamBadgeReward(int badge, int entry) {
     TraceSeam("class reward");
-    if (const std::optional<PlayerNo> owner = BadgeOwner()) {
+    if (const std::optional<PlayerNo> owner = ActOwner()) {
         const auto seen = BadgeSeen(badge);
         AskLine(*owner, "class reward", ActKind::kClassReward, seen ? std::optional(seen->first) : std::nullopt,
                 seen ? std::optional(seen->second) : std::nullopt, entry);
@@ -822,7 +808,7 @@ void CoopSeamClassNoPlace() {
 
 void CoopSeamBadgeItem(int badge, int item_no, int count) {
     TraceSeam("class item");
-    if (const std::optional<PlayerNo> owner = BadgeOwner()) {
+    if (const std::optional<PlayerNo> owner = ActOwner()) {
         const auto seen = BadgeSeen(badge);
         const bool counted = count >= 0 && count < PlayerUserData::kPlaces; // (an act place's range)
         AskLine(*owner, "class item", ActKind::kClassItem, seen ? std::optional(seen->first) : std::nullopt,

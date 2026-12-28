@@ -6,7 +6,6 @@
 #include <cstdio>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/view/game_api.hpp"
@@ -42,10 +41,6 @@ struct Notices {
 };
 Notices g_notices;
 
-bool Off() { // the twin notices-off: no word on screen
-    return SwitchOn(TestSwitch::kNoticesOff);
-}
-
 bool WordLeft() {
     return !g_notices.text.empty() && g_notices.clock_ms < static_cast<double>(kNoticeMs);
 }
@@ -62,7 +57,7 @@ void Say(const std::string &text) {
     g_notices.clock_ms = g_notices.shown_ms = 0;
     g_notices.drawn_frame = -1;
     if (!text.empty()) {
-        coop::LogLine("view: notice: %s%s\n", text.c_str(), Off() ? " (not shown: the twin notices-off)" : "");
+        coop::LogLine("view: notice: %s\n", text.c_str());
     }
 }
 
@@ -94,11 +89,7 @@ void Tick() {
         g_notices.waiting_ms += stood ? ms : 0;
     } else {
         g_notices.shown_ms += stood ? ms : 0;
-        g_notices.clock_ms += stood || SwitchOn(TestSwitch::kNoticeRunsHidden) ? ms : 0;
-    }
-    if (SwitchOn(TestSwitch::kNoticeRunsHidden)) {
-        g_notices.drawn_at = Clock::now(); // (the twin: on through every hidden frame)
-        return;
+        g_notices.clock_ms += stood ? ms : 0;
     }
     g_notices.drawn_frame = -1; // (counted: this frame's draw starts the next stretch)
 }
@@ -150,13 +141,12 @@ void SayWaitingNotice(std::optional<PlayerNo> player) {
     g_notices.waiting_ms = 0;
     if (player) {
         Say({}); // (the newest takes the place)
-        coop::LogLine("view: notice: Waiting for %s... (while it holds)%s\n", ShownName(*player).c_str(),
-                      Off() ? " (not shown: the twin notices-off)" : "");
+        coop::LogLine("view: notice: Waiting for %s... (while it holds)\n", ShownName(*player).c_str());
     }
 }
 
 bool NoticeUp() {
-    return !Off() && WordLeft() && MsSince(g_notices.said, Clock::now()) < static_cast<double>(kNoticeHeldMs);
+    return WordLeft() && MsSince(g_notices.said, Clock::now()) < static_cast<double>(kNoticeHeldMs);
 }
 
 void ForgetNotices() {
@@ -165,7 +155,7 @@ void ForgetNotices() {
 }
 
 std::optional<RowNotice> RowNoticeOf(PlayerNo player) {
-    if (Off() || !g_notices.open) {
+    if (!g_notices.open) {
         return std::nullopt;
     }
     if (WordLeft()) { // (a new word first, then the waiting word again)
@@ -188,7 +178,7 @@ void NoticesDraw(bool shown) {
     Tick();
     g_notices.shown.text[0] = 0;
     g_notices.open = shown && !MenuOwner(); // (a floor's world draws its HUD into an open menu's backdrop: hidden all the same)
-    if (Off() || !g_notices.open || !WordLeft() || g_notices.player) {
+    if (!g_notices.open || !WordLeft() || g_notices.player) {
         return;
     }
     if (const ui::Box box = ui::SmallMessage(g_notices.text.c_str(), kLineUp, Fade()); box.drawn()) {

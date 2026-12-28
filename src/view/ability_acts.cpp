@@ -7,7 +7,6 @@
 #include <cstring>
 #include <optional>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/support.hpp"
@@ -59,7 +58,7 @@ void CoopSeamAbilityUsed(int npc, int command, CGameDataUsed *item, int gift, in
     if (!owner) {
         return;
     }
-    if (npc == PARTY_NPC_PARN && command >= 0 && command <= 2 && !SwitchOn(TestSwitch::kWayPaidFirst)) {
+    if (npc == PARTY_NPC_PARN && command >= 0 && command <= 2) {
         HoldWayPrice(*owner, WayPriceOf(static_cast<int>(WayPrice::kSupport) + command)); // (his is a way out: paid as it is taken)
         return;
     }

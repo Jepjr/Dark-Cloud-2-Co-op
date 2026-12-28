@@ -14,7 +14,7 @@
 // random scope and drawn by its draw; the world's list waits outside the part, untouched. The effects' definitions (the bases)
 // stay the world's: a part reads them. At the end of a part whose player's menu is not open the game's AllClearEffSpt ends what
 // its list still runs (the plain game plays a sparkle's last frames on the field after the menu's close; here it ends with the
-// menu: the ledger's). The twin menu-acts-own: no list swapped in, the menu's effects in the world's (as before).
+// menu: the ledger's).
 // The screen's fade likewise (BeginOwnFade; DCO2-NEW-coop-s7-own-fade; DC1 DCO-223, DCO-174, coop.hpp's own screen black): the
 // game has one, the scene's (MainScene.fade, which the menu reaches as MenuMainScene->fade), and the world's step reads it (the
 // town's door events wait on its end, editevent.cpp; the quick change's request reads its cross-fade). A player's own menu
@@ -29,7 +29,6 @@
 // coop_town.cpp g_fade_left_owner): stepped once a world frame beside the world's and drawn over the drawn player's screen
 // after it (StepLeftFades, DrawLeftFade; the town's EditLoop); a menu opened while it runs takes it on. The capture texture
 // stays the scene's.
-// The twin fade-world: no fade swapped in, the menu's fades the world's (as before).
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -37,7 +36,6 @@
 #include <optional>
 #include <utility>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
@@ -123,7 +121,7 @@ mgCMemory *HeapOf(PlayerNo player) {
 
 void BeginOwnEffects(PlayerNo player) {
     CEffectScriptMan *manager = FloorManager();
-    if (g_effects_part.player || manager == nullptr || SwitchOn(TestSwitch::kMenuActsOwn)) {
+    if (g_effects_part.player || manager == nullptr) {
         return;
     }
     EffectList &list = g_own_effects.rows[player.row()];
@@ -188,7 +186,7 @@ FadePart g_fade_part;
 
 OwnFadeSwap BeginOwnFade(PlayerNo player, OwnFadeFrom from) {
     CScene *scene = GetMainScene();
-    if (g_fade_part.player || scene == nullptr || SwitchOn(TestSwitch::kFadeWorld)) {
+    if (g_fade_part.player || scene == nullptr) {
         return OwnFadeSwap{}; // (a fade already in: an enclosing part's, which its own End puts back)
     }
     CFadeInOut &own = g_own_fades.rows[player.row()];

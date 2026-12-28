@@ -35,8 +35,6 @@
 // 6. A menu with a song of its own (a shop's page: menushop.cpp loads it as the scene's music and puts the scene's back) has the scene's second
 //    music for it (CScene::bgm[1], port 11, which the game never uses): inside its parts that one is the active one, so the page's own lines
 //    load and play it there, and the world's song goes on where it is, unheard on this copy until the menu closes (OwnMenuSong; own-event.md).
-// Twins: help-voice-off (the call is silent), own-music-world (the menu's lines on the world's fields and channel, as before; menu-music-world, the manual's own
-// twin, keeps them so too, so it plays as before), pass-sound-every (every copy plays a pass's menu sounds).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -44,7 +42,6 @@
 #include <utility>
 
 #include "coop/core/stream_channels.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/leave.hpp"
@@ -188,11 +185,6 @@ void Rescale() {
     Apply(DriverPortOf(SND_PORT_ENV));
 }
 
-// Whether the own part's music is the player's: off with either twin (the menu's music lines on the world's, as before).
-bool OwnMusicOn() {
-    return !SwitchOn(TestSwitch::kOwnMusicWorld) && !SwitchOn(TestSwitch::kMenuMusicWorld);
-}
-
 // The world's fields and sound ids back in the scene, the part's own kept in its row (or dropped: the part's record reset).
 void MusicOut(bool keep) {
     CScene   &scene = *g_music_part.scene;
@@ -284,7 +276,7 @@ void HelpVoice(PlayerNo caller) {
         hears = hears || (player != caller && OwnRow(player).seat.has_value() && InPlace(player));
     }
     const CActionChara *body = BodyOf(caller);
-    if (!hears || body == nullptr || SwitchOn(TestSwitch::kHelpVoiceOff)) {
+    if (!hears || body == nullptr) {
         return;
     }
     const auto bank = static_cast<unsigned int>(body->sound_info.se_bank);
@@ -300,7 +292,7 @@ void HelpVoice(PlayerNo caller) {
 void BeginOwnSound(PlayerNo player) {
     g_sound_part = SoundPart{player};
     CScene *scene = GetMainScene();
-    if (g_music_part.player || scene == nullptr || !OwnMusicOn()) {
+    if (g_music_part.player || scene == nullptr) {
         return;
     }
     OwnMusic &row = g_own_music.rows[player.row()];
@@ -319,7 +311,7 @@ void BeginOwnSound(PlayerNo player) {
 
 void OwnMenuSong(PlayerNo player) {
     CScene *const scene = GetMainScene();
-    if (scene == nullptr || !OwnMusicOn()) {
+    if (scene == nullptr) {
         return;
     }
     scene->bgm[1].Init();
@@ -423,7 +415,7 @@ void CoopSeamStreamChannel(int *channel) {
         *channel = coop::RidepodStreamOf(*rider);
         return;
     }
-    if (channel != nullptr && coop::g_sound_part.player && !coop::SwitchOn(coop::TestSwitch::kOwnMusicWorld)) {
+    if (channel != nullptr && coop::g_sound_part.player) {
         *channel = coop::OwnStreamOf(*coop::g_sound_part.player);
         return;
     }
@@ -508,7 +500,7 @@ int CoopSeamSoundLeftOut(unsigned int snd_id, int se_no) {
     if (!player || scene || coop::SubGameTakerNow()) {
         return shared(); // (an event's or a sub game's sounds, a script's _SYS_SE_PLAY among them, go with a scene every copy runs)
     }
-    const bool left = !coop::OwnRow(*player).seat.has_value() && !coop::SwitchOn(coop::TestSwitch::kPassSoundEvery);
+    const bool left = !coop::OwnRow(*player).seat.has_value();
     coop::SaySound(*player, se_no, !left);
     if (left) {
         coop::LogLine("players: sound %d of player %d's pass left out on this copy\n", se_no, player->number());

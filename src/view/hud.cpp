@@ -5,7 +5,6 @@
 #include <chrono>
 #include <cstdio>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -45,10 +44,9 @@ void Shown(PlayerNo view) {
 // LOCAL, lifetime: process. A refill for this hero that found no icon sheets: not tried again before the next fill.
 int g_icons_tried = -1;
 
-// The twin icons-one: the images stay as the game last filled them.
 void ViewIcons() {
     CUserDataManager *user = GetUserDataMan();
-    if (SwitchOn(TestSwitch::kIconsOne) || user == nullptr) {
+    if (user == nullptr) {
         return;
     }
     const int hero = user->active_chr_no;
@@ -63,11 +61,6 @@ void ViewIcons() {
     g_icons_tried = filled ? -1 : hero;
     coop::LogLine("view: status icons for hero %d (held %d) %s, %.2f ms\n", hero, held,
                   filled ? "filled" : "not filled: no sheets", took.count());
-}
-
-// The twin hud-resident: nothing is exchanged, the block reads the place's first player as the game ran it.
-bool Enter(PlayerNo view) {
-    return !SwitchOn(TestSwitch::kHudResident) && MemberViewEnter(view);
 }
 
 } // namespace
@@ -98,7 +91,7 @@ void CoopSeamViewHudDraw(void (*draw)(mgCTextureManager *, SV_CONFIG_OPTION *), 
         return;
     }
     LockOnsBegin();
-    const bool in = Enter(*view);
+    const bool in = MemberViewEnter(*view);
     if (in) {
         ViewIcons();
     }
@@ -106,7 +99,7 @@ void CoopSeamViewHudDraw(void (*draw)(mgCTextureManager *, SV_CONFIG_OPTION *), 
         // Under its own menu a player's board is hidden on its screen alone, as the game hides it (DC1 DCO-368: the HUD goes away
         // under its own player's menu and no other's): for this draw, from the frame that opens the menu. The world's bar stays.
         const WorldStatusBar world;
-        if (MenuOwner() == view && CurrentPlace() == Place::kDungeon && !SwitchOn(TestSwitch::kStatusBarShared)) {
+        if (MenuOwner() == view && CurrentPlace() == Place::kDungeon) {
             BattleAreaScene->SetStatusBarNow(0);
         }
         draw(tex_man, config);
@@ -130,7 +123,7 @@ void CoopSeamViewDngProjection(int start) {
 void CoopSeamViewTownHud(int start) {
     if (start != 0) {
         const std::optional<PlayerNo> view = ViewPlayer();
-        g_town_hud.in = view && Enter(*view) ? view : std::nullopt;
+        g_town_hud.in = view && MemberViewEnter(*view) ? view : std::nullopt;
     } else if (g_town_hud.in) {
         MemberViewLeave(*g_town_hud.in);
         g_town_hud.in.reset();
@@ -139,8 +132,8 @@ void CoopSeamViewTownHud(int start) {
 
 // sgDrawSubGameSystem (the fishing's line gauge, its hit and catch banners), first: the sub game's screen is its taker's, drawn
 // on the copies that draw that player (s9-fishing-own); a copy that draws another player draws its own town HUD there (the
-// HUD's view pass reads no sub game for it: players taker.cpp CoopSeamSubGameAside). The plain game, or the twin
-// fishing-one-fisher: on every copy, as before.
+// HUD's view pass reads no sub game for it: players taker.cpp CoopSeamSubGameAside). The plain game:
+// on every copy.
 int CoopSeamSubGameSystemApart() {
     const std::optional<PlayerNo> fisher = SubGameTakerNow();
     const std::optional<PlayerNo> view = ViewPlayer();

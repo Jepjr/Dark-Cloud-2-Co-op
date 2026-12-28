@@ -7,7 +7,6 @@
 #include <optional>
 #include <span>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/chest_event.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -17,8 +16,7 @@ namespace coop::sync {
 namespace {
 
 // A chest's word: told as its event gives its item, or as an event that gives none ends (players chest_event.hpp; better than DC1, whose
-// floor word is the chest's state, set as the opening starts: coop_interact_doors.ipp KeepWords). Twins: chest-told-early (at its state, as DC1),
-// chest-told-at-end (shut while its event runs: the item given before the scene ends is then in a bag with the chest still shut).
+// floor word is the chest's state, set as the opening starts: coop_interact_doors.ipp KeepWords).
 // A chest put open by a word, as its scene leaves it (the floor scripts' state for opened, its lid up). A mimic's is empty.
 constexpr s8    kOpened = 2;
 constexpr float kLidUp = 1.0f;
@@ -82,11 +80,11 @@ bool Shut(const CTreasureBox &box, int slot, const ChestEvent &event) {
     if (box.state == TREASURE_BOX_STATE_UNOPENED) {
         return true;
     }
-    const bool this_events = event.runs && (!event.gave || SwitchOn(TestSwitch::kChestToldAtEnd)) && (event.opened_before >> slot & 1u) == 0;
+    const bool this_events = event.runs && !event.gave && (event.opened_before >> slot & 1u) == 0;
     if ((event.own >> slot & 1u) != 0 && box.state != TREASURE_BOX_STATE_NONE) {
         return true; // (a player's own event's: the same rule)
     }
-    return box.state != TREASURE_BOX_STATE_NONE && this_events && !SwitchOn(TestSwitch::kChestToldEarly);
+    return box.state != TREASURE_BOX_STATE_NONE && this_events;
 }
 
 std::uint32_t SeenValue(std::uint32_t key, std::uint16_t cells) {

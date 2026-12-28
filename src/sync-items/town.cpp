@@ -13,7 +13,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/sync-items/table.hpp"
 #include "coop/sync-items/things.hpp"
 
@@ -713,7 +712,7 @@ bool ThingsMayCome() {
 // named by what they are, as at a load, on the first frame no hands are on the town, the same one on every copy of the group.
 static bool FirstPartsUnnamed(bool chest_open) {
     const int town = TownStood();
-    if (!g_things.begun || town < 0 || g_things.towns[town].count != 0 || SwitchOn(TestSwitch::kFirstPartsUnnamed)) {
+    if (!g_things.begun || town < 0 || g_things.towns[town].count != 0) {
         return false;
     }
     // (the count of saves is not asked: a friend who left first may have told that it began the town, with nothing in this record yet)
@@ -728,7 +727,7 @@ void SetTownReloads(void (*reloads)(bool begins)) {
 }
 
 static void TownReloadTold(bool begins) {
-    if (g_town_reloads != nullptr && !SwitchOn(TestSwitch::kRebuildUnrecorded)) {
+    if (g_town_reloads != nullptr) {
         g_town_reloads(begins);
     }
 }

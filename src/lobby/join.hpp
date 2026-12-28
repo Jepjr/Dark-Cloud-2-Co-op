@@ -73,8 +73,7 @@ void JoinSteamRefused(const std::string &words);
 void EndJoin();
 const JoinNow &Join();
 // The text that Join row's name entry starts from: the last typed in this run, else the one kept in the save folder (DC1:
-// the entries remember their last value), else for an address this PC's network. Twin lobby-join-forgot: nothing kept, as
-// before (this run's last typed alone).
+// the entries remember their last value), else for an address this PC's network.
 std::string LastTyped(session::JoinBy by);
 // The friend's code a host took last (internet.hpp): the kept one, and one taken now, kept (DC1 lobby_friend_code) and, as DC1, the
 // next Join > Code's start too.

@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/small_files.hpp"
@@ -175,18 +174,15 @@ void SeatSavesAre(const std::string &profile_folder) {
 
 } // namespace coop::lobby
 
-// (The twins are read here, at each ask: a row's switches are held off until its moment's tick, after its lobby named the seats.)
 const CoopPathChar *CoopSeamSeatSaves() {
     const std::filesystem::path &folder = coop::lobby::g_seat_saves.folder;
-    const bool by_seat = coop::SwitchOn(coop::TestSwitch::kSplitSavesBySeat) || coop::SwitchOn(coop::TestSwitch::kSplitSavesShared);
-    return folder.empty() || by_seat ? nullptr : folder.c_str();
+    return folder.empty() ? nullptr : folder.c_str();
 }
 
-// (No folder named, or a twin that leaves the seat its own: the game's list is whole as it is.)
+// (No folder named: the game's list is whole as it is.)
 void CoopSeamSavesListed(std::vector<SaveSlot> *saves, std::set<std::filesystem::path> *seen, bool load,
                          SaveSlotState (*header)(const std::filesystem::path &, SAVEDATA_INFO &)) {
-    if (CoopSeamSeatSaves() == nullptr || coop::SwitchOn(coop::TestSwitch::kSplitSavesUnlisted) ||
-        (!load && coop::SwitchOn(coop::TestSwitch::kSplitSavesReread))) {
+    if (CoopSeamSeatSaves() == nullptr) {
         return;
     }
     for (const std::filesystem::path &folder : coop::lobby::MoreFolders()) {
@@ -199,13 +195,12 @@ void CoopSeamSaveHeaderRead(const CoopPathChar *save) {
 }
 
 bool CoopSeamSaveAdded(const CoopPathChar *save) {
-    return CoopSeamSeatSaves() != nullptr && !coop::SwitchOn(coop::TestSwitch::kSplitSavesNewest) && coop::lobby::Added(save);
+    return CoopSeamSeatSaves() != nullptr && coop::lobby::Added(save);
 }
 
 // (The game asks by the row it is handed and loads by the row in its list: the autosave it loads is still one, with its place.)
 void CoopSeamSaveAsks(const SaveSlot **entry) {
-    if (*entry == nullptr || !(*entry)->autosave || CoopSeamSeatSaves() == nullptr || !coop::lobby::Added((*entry)->path) ||
-        coop::SwitchOn(coop::TestSwitch::kSplitSavesUnasked)) {
+    if (*entry == nullptr || !(*entry)->autosave || CoopSeamSeatSaves() == nullptr || !coop::lobby::Added((*entry)->path)) {
         return;
     }
     SaveSlot &asked = coop::lobby::g_seat_saves.asked;

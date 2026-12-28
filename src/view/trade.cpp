@@ -9,7 +9,6 @@
 #include <cstdio>
 #include <cstring>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -66,9 +65,8 @@ bool Pressed(int presses, int button) {
 
 // The seat's presses its box takes this frame: every one since the box's last frame (pads.cpp), once.
 int TakePresses(PlayerNo player) {
-    PlayerTradeBox    &own = OwnRow(player).trade;
-    const PlayerInput &pad = OwnRow(player).menu.pad;
-    const int          presses = SwitchOn(TestSwitch::kBoxLastRead) ? (pad.read ? pad.buttons & ~pad.previous : 0) : own.presses;
+    PlayerTradeBox &own = OwnRow(player).trade;
+    const int       presses = own.presses;
     own.presses = 0;
     return presses;
 }
@@ -237,8 +235,7 @@ std::function<bool(const HeroChange &)> g_at_change;
 // (frame 04); a screen of none of them names none: the game's change shows no banner in the pass of a player this copy does
 // not draw (CoopSeamQuickChangeBanner). It was shown there and cancelled here by the game's PortCancelQuickChangeBanner,
 // which also stops the change's effect (flash and stars: lines of the swap set, summed) of the player whose values are in
-// the globals: on that copy alone, so a change only one copy draws parted the copies (DCO2-NEW-coop-s7-own-chr-page-banner;
-// the twin banner-cancel-fx: as before).
+// the globals: on that copy alone, so a change only one copy draws parted the copies (DCO2-NEW-coop-s7-own-chr-page-banner).
 void RunChange(const HeroChange &game) {
     if (g_at_change && g_at_change(game)) {
         g_at_change = nullptr;
@@ -252,7 +249,7 @@ void RunChange(const HeroChange &game) {
     g_trade_shown.banner_chr = changed ? BodyChrOf(*view) : -1;
     const std::optional<HeroId> hero = changed ? HeroId::FromChrNo(BodyChrOf(*view)) : std::nullopt;
     g_trade_shown.banners += hero ? 1 : 0;
-    if (changed || SwitchOn(TestSwitch::kBannerCancelFx)) {
+    if (changed) {
         ui::HeroBanner(g_trade_shown.banner_chr);
     }
 }
@@ -265,7 +262,7 @@ void coop::LoadAtHeroChange(std::function<bool(const HeroChange &)> load) {
 
 int CoopSeamQuickChangeBanner(int) {
     const std::optional<PlayerNo> player = PassingPlayer();
-    return player && !IsView(*player) && !SwitchOn(TestSwitch::kBannerCancelFx) ? 1 : 0;
+    return player && !IsView(*player) ? 1 : 0;
 }
 
 void CoopSeamDngChangeLines(void (*open)(int unit)) {

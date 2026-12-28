@@ -21,7 +21,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/stands.hpp"
-#include "coop/core/switches.hpp"
 
 namespace {
 
@@ -139,7 +138,7 @@ void Watch() {
             late = said = 0;
             continue;
         }
-        if (stood < static_cast<long long>(said + 1) * kStandsMs || coop::SwitchOn(coop::TestSwitch::kStandsUnsaid)) {
+        if (stood < static_cast<long long>(said + 1) * kStandsMs) {
             continue;
         }
         said = static_cast<int>(stood / kStandsMs);

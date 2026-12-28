@@ -10,7 +10,6 @@
 #include <thread>
 #include <utility>
 
-#include "coop/core/switches.hpp"
 #include "coop/lobby/game_api.hpp"
 
 namespace coop::lobby::small_files {
@@ -57,10 +56,6 @@ void Run(const std::stop_token &stop) {
 
 void Write(const std::filesystem::path &path, std::string text, Over over) {
     Asked next{path, std::move(text), std::move(over)};
-    if (SwitchOn(TestSwitch::kSmallFilesInFrame)) { // (the twin: in the caller's frame, as before)
-        WriteNow(next);
-        return;
-    }
     const std::lock_guard<std::mutex> held(g_writer.lock);
     const auto waits = std::find_if(g_writer.asked.begin(), g_writer.asked.end(), [&](const Asked &one) { return one.path == path; });
     if (waits != g_writer.asked.end()) {

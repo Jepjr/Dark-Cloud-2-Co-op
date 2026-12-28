@@ -11,7 +11,6 @@
 #include <shellapi.h>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/present/game_api.hpp"
 
 namespace coop {
@@ -126,7 +125,7 @@ std::wstring CopyArguments(int view, int width, int height, bool script) {
         }
     }
     LocalFree(words);
-    if (view > 0 && !SwitchOn(TestSwitch::kSplitSavesShared)) {
+    if (view > 0) {
         out += L" --save " + Quoted(SeatFolder(view).wstring());
     }
     return out + L" --offscreen --window " + std::to_wstring(width) + L"x" + std::to_wstring(height);

@@ -12,7 +12,6 @@
 #include "coop/core/log_line.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/finds.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
@@ -61,19 +60,6 @@ bool UncarriedParts(Uncarried (&parts)[kUncarried]) {
 
 // The record as this copy's group had it at the last compare (words.hpp).
 constexpr std::uint32_t kNotSaid = 0xFFFFFFFFu; // (no place's word)
-
-// While a look reads the record: what a player's menu has off its bag is told as it would lie at home, so the other groups, which hear of no hand, have it in
-// that bag, where they put it as its player left them (players StepOut), and hear it move from there. DC1's menus never take an item out of its place.
-class MenusSaidHome {
-    std::optional<MenusAsHome> home_;
-
-public:
-    MenusSaidHome() {
-        if (!SwitchOn(TestSwitch::kMenuHandParted)) {
-            home_.emplace();
-        }
-    }
-};
 
 struct Shadow {
     u32                        story[SAVE_BIT_FLAG_MAX / 32];
@@ -297,9 +283,7 @@ void ModChanges(Shadow &s, Changed &changed) {
         std::vector<unsigned char> &was = s.mods[1 + row];
         const std::optional<PlayerNo> player = PlayerNo::FromRow(row); // (nobody: the world's)
         for (const swap::ModCellSaid &cell : swap::ModCellsUnlike(player, was)) {
-            if (!SwitchOn(TestSwitch::kModWordsUnsent)) {
-                (player ? changed.own[row] : changed.world).push_back(WorldWord{player ? WorldWhat::kModOwnCell : WorldWhat::kModWorldCell, static_cast<std::uint16_t>(cell.cell), cell.value});
-            }
+            (player ? changed.own[row] : changed.world).push_back(WorldWord{player ? WorldWhat::kModOwnCell : WorldWhat::kModWorldCell, static_cast<std::uint16_t>(cell.cell), cell.value});
         }
         was = swap::ModCells(player);
     }
@@ -424,7 +408,7 @@ void ClockChanges(Shadow &s, const Record &live, std::vector<WorldWord> &into) {
     if (now / kQuarter == was / kQuarter) {
         return;
     }
-    if (now > was && !SwitchOn(TestSwitch::kClockUnsaid)) {
+    if (now > was) {
         into.push_back(WorldWord{WorldWhat::kClock, 0, now});
     }
     s.day = *live.day;
@@ -462,10 +446,12 @@ void ShadowEnds::operator()(Shadow *shadow) const {
     delete shadow;
 }
 
+// While a look reads the record: what a player's menu has off its bag is told as it would lie at home, so the other groups, which hear of no hand, have it in
+// that bag, where they put it as its player left them (players StepOut), and hear it move from there. DC1's menus never take an item out of its place.
 // (not the words of a trade: what was put in may have been answered in the same moment, and that answer is still to be said)
 void ShadowAgain(Shadow &s) {
     const rod::AsPutAway away;
-    const MenusSaidHome  menus;
+    const MenusAsHome    menus;
     Record live;
     if (!GameRecord(live)) {
         return;
@@ -549,7 +535,7 @@ constexpr std::size_t kBehindBytes = 5; // a byte's place (four bytes, low first
 } // namespace
 
 void OwnModWords(PlayerNo player, Changed &changed) {
-    for (const swap::ModCellSaid &cell : SwitchOn(TestSwitch::kModWordsUnsent) ? std::vector<swap::ModCellSaid>() : swap::ModCellsWhole(player)) {
+    for (const swap::ModCellSaid &cell : swap::ModCellsWhole(player)) {
         changed.own[player.row()].push_back(WorldWord{WorldWhat::kModOwnCell, static_cast<std::uint16_t>(cell.cell), cell.value});
     }
 }
@@ -644,7 +630,7 @@ static void TalkChanges(Shadow &s, Changed &into, bool begins) {
 
 void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
     const rod::AsPutAway away; // (a player cut off while it fishes: its rod's points are told of the rod, not of the weapon the others see on its hero)
-    const MenusSaidHome  menus;
+    const MenusAsHome    menus;
     Record live;
     if (!GameRecord(live)) {
         return;
@@ -672,10 +658,6 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
     look(s.book, live.book, {WorldWhat::kMonsterKills});
     look(s.quests, live.quests, {WorldWhat::kQuestTaken, WorldWhat::kQuestCleared});
     look(s.scoops, live.scoops, {WorldWhat::kScoop});
-    if (SwitchOn(TestSwitch::kPlainUnsent)) { // (the twin: never said, as before)
-        Copy(s.plain, &plain);
-        Copy(s.subjects, GetUserDataMan()->photo_subject);
-    }
     if (!Same(s.plain, &plain)) {
         BaitChanges(live, was, changed.world);
     }
@@ -685,9 +667,7 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
           WorldWhat::kSpecialBought});
     SetChanges(s, changed.world);
     KeyChanges(s, changed.world);
-    if (!SwitchOn(TestSwitch::kFloorUnsaid)) {
-        FloorChanges(s.floor, changed.world);
-    }
+    FloorChanges(s.floor, changed.world);
     for (PlayerNo player : AllPlayers()) {
         BagChanges(s, player, changed.own[player.row()]);
         PaidChanges(s, player, changed.own[player.row()]);

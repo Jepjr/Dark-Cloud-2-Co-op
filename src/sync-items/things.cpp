@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/beside_save.hpp"
 #include "coop/players/records.hpp"
 #include "coop/sync-items/table.hpp"
@@ -64,10 +63,7 @@ std::uint64_t ContentId(int town, const PartBytes &bytes) {
         }
     }
 }
-std::uint64_t NextId(int place) {
-    if (SwitchOn(TestSwitch::kIdsOff)) {
-        return static_cast<std::uint64_t>(place) + 1; // (the twin: named by its place, as the record has it)
-    }
+std::uint64_t NextId() {
     g_things.chain = Mix(g_things.chain, "next", 4) | 1;
     return g_things.chain;
 }
@@ -164,7 +160,7 @@ void LookParts(int town, By by, Held &held, ThingsSaid &say) {
     }
     match([](const ThingEntry &was, const PartBytes &is) { return was.whole == WholeOf(is); });
     match([](const ThingEntry &was, const PartBytes &is) { return was.key == KeyOf(is); });
-    if (by != By::kGame && !SwitchOn(TestSwitch::kMovesAnew)) { // (the twin moves-anew: a part moved is one gone and a new one)
+    if (by != By::kGame) {
         match([](const ThingEntry &was, const PartBytes &is) { return was.part == is[kPartAt]; });
     }
     for (std::size_t was = old.size(); was-- > 0;) {
@@ -197,7 +193,7 @@ void LookParts(int town, By by, Held &held, ThingsSaid &say) {
         }
         if (entry.id == 0) {
             int &moved = held.moved[bytes[kPartAt]];
-            entry.id = by == By::kGame ? ContentId(town, bytes) : NextId(i);
+            entry.id = by == By::kGame ? ContentId(town, bytes) : NextId();
             entry.apart = by != By::kGame && Apart();
             entry.paid = by == By::kMode || (by == By::kEvent && moved < 0);
             moved += entry.paid ? 1 : 0;
@@ -293,7 +289,7 @@ void LookNow(ThingsSaid &say, int loaded_town) {
     const std::size_t from = say.size();
     for (int town = 0; town < kTownsKept; ++town) {
         // (a town with an empty table, saved now by the game itself as its players leave it: its first parts, the game's own)
-        const bool first = g_things.towns[town].count == 0 && !g_things.by_mode && !SwitchOn(TestSwitch::kFirstPartsUnnamed);
+        const bool first = g_things.towns[town].count == 0 && !g_things.by_mode;
         const By   by = first || town == loaded_town || loaded_town == kEveryTown ? By::kGame : g_things.by_mode ? By::kMode : By::kEvent;
         LookParts(town, by, held, say);
         LookRiver(town, by, held, say);
@@ -330,12 +326,6 @@ bool ThingsLooked() {
     return !ModeOpen();
 }
 
-// The twins of what is built with the mode open and counted twice: each has nothing looked at while it is open, as before; the first two also leave out the look
-// at a cut copy's parting (ThingsCut) and at a way out's (link DoorWords), which stand where a third player is apart already.
-static bool OpenUnlooked() {
-    return SwitchOn(TestSwitch::kCutModeTwice) || SwitchOn(TestSwitch::kDoorModeTwice) || SwitchOn(TestSwitch::kHeldModeTwice);
-}
-
 namespace {
 bool Alike(const TownPart &a, const TownPart &b) {
     return a.id == b.id && a.state == b.state && a.angle == b.angle && a.pos == b.pos && a.color == b.color && a.house_no == b.house_no;
@@ -359,10 +349,6 @@ bool Alike(const TownLayout &a, const TownLayout &b) {
 // game reckons again only in its own save (editloop.cpp EditDataSave). Till then a load of the town, a save and the words to another group had the 0.
 // The town is compared whole with the record: false too when the game's own save put the change there before (the save's count tells that: LookThings).
 bool SaveStanding(int town) {
-    if (SwitchOn(TestSwitch::kCultureZeroed)) {
-        LoadedMap().SaveData(&GetSaveData()->edit_data[town]);
-        return true;
-    }
     static const std::unique_ptr<CEditData> aside = std::make_unique<CEditData>(); // LOCAL, lifetime: process. Written before each read.
     LoadedMap().SaveData(aside.get());
     TownLayout &now = PortTownLayout(*aside);
@@ -388,7 +374,7 @@ void LookThingsOpen(ThingsSaid &say) {
 }
 
 void ThingsCut() {
-    if (ModeOpen() && !SwitchOn(TestSwitch::kCutModeTwice)) {
+    if (ModeOpen()) {
         ThingsSaid both;
         LookThingsOpen(both);
         coop::LogLine("sync-items: cut off with the Georama mode open: %zu changes are in both worlds\n", both.size());
@@ -409,8 +395,8 @@ void LookThings(ThingsSaid &say) {
         // The builder's step saves the town itself when a part held or its cursor's lock moved (players georama_own.cpp CoopSeamTownEdit: a paint), and the record
         // then has the change already: the save's own count tells it.
         // Apart, all of it is told as the mode ends, once: a part taken up and put down is one moved then, and one gone and a new one if looked at in between.
-        if (const int town = TownStood(); town >= 0 && !Apart() && !OpenUnlooked()) {
-            const bool saved = g_things.towns[town].saves != save->edit_data[town].save_count && !SwitchOn(TestSwitch::kModeSaveUnlooked);
+        if (const int town = TownStood(); town >= 0 && !Apart()) {
+            const bool saved = g_things.towns[town].saves != save->edit_data[town].save_count;
             if (SaveStanding(town) || moved || saved) {
                 g_things.by_mode = true;
                 LookNow(say);

@@ -9,7 +9,6 @@
 #include <array>
 #include <optional>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/rod.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -33,7 +32,7 @@ RodRow &RowOf(PlayerNo player) {
 }
 
 bool PageOpen(PlayerNo player) {
-    return OwnRow(player).menu.open && class_menu_item_info.mode == MENU_ASK_MODE_ROD_POINTS && !SwitchOn(TestSwitch::kRodPointsOwn);
+    return OwnRow(player).menu.open && class_menu_item_info.mode == MENU_ASK_MODE_ROD_POINTS;
 }
 
 // What the page changed on the rod, its values now beside those before its change was put on.
@@ -91,7 +90,7 @@ void ResetOwnRod(PlayerNo player) {
 using namespace coop;
 
 void CoopSeamRodPoints(CGameDataUsed *rod) {
-    const std::optional<PlayerNo> owner = SwitchOn(TestSwitch::kRodPointsOwn) ? std::nullopt : ActOwner();
+    const std::optional<PlayerNo> owner = ActOwner();
     if (!owner) {
         return;
     }

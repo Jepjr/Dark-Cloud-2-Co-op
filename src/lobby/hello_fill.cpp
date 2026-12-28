@@ -26,7 +26,6 @@
 
 #include "coop/core/build_id.hpp"
 #include "coop/core/sha256.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/core/log_line.hpp"
@@ -155,9 +154,9 @@ void ReadData() {
     }
 }
 
-void ReadPacks(const std::stop_token &stop, const std::vector<Pack> &packs, const std::shared_ptr<const vfs::Mount> &disc, bool by_bytes) {
+void ReadPacks(const std::stop_token &stop, const std::vector<Pack> &packs, const std::shared_ptr<const vfs::Mount> &disc) {
     const auto                   began = std::chrono::steady_clock::now();
-    const std::optional<PackSet> set = ReadPackSet(packs, disc, by_bytes, stop);
+    const std::optional<PackSet> set = ReadPackSet(packs, disc, stop);
     if (!set) {
         return; // (the process ends, or the game's packs changed: read anew)
     }
@@ -179,22 +178,10 @@ bool PacksRead() {
         g_packs.set = PackSet{};
         g_packs.done.store(g_packs.told.empty(), std::memory_order_relaxed);
         if (!g_packs.told.empty()) {
-            g_packs.reader = std::jthread(ReadPacks, g_packs.told, datapacks::Base(), coop::SwitchOn(coop::TestSwitch::kPacksByBytes));
+            g_packs.reader = std::jthread(ReadPacks, g_packs.told, datapacks::Base());
         }
     }
     return g_packs.done.load(std::memory_order_acquire);
-}
-
-// (twin hello-copy-own: a copy's own thing in the Hello, here its own folder, which every copy of a row has apart)
-Sha256Digest PacksDigest() {
-    if (!coop::SwitchOn(coop::TestSwitch::kHelloCopyOwn)) {
-        return g_packs.set.digest;
-    }
-    const std::u8string own = fs::current_path().generic_u8string();
-    Sha256              sha;
-    sha.Add(g_packs.set.digest.data(), g_packs.set.digest.size());
-    sha.Add(own.data(), own.size());
-    return sha.Done();
 }
 
 void SayMods() {
@@ -335,7 +322,7 @@ std::optional<session::Hello> OwnHello() {
     hello.language = static_cast<std::uint8_t>(LanguageCode);
     hello.data = g_loaded.data;
     hello.packs = static_cast<std::uint16_t>(std::count_if(g_packs.told.begin(), g_packs.told.end(), [](const Pack &pack) { return pack.mount != nullptr; }));
-    hello.mods = PacksDigest();
+    hello.mods = g_packs.set.digest;
     hello.pack_list = session::PackListOf(g_packs.set.packs);
     hello.math = Math();
     hello.scripts = g_scripts.set.digest;

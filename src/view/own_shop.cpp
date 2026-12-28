@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/shop_acts.hpp"
@@ -41,9 +40,7 @@ void CoopSeamShopBuy(int item_no, int count, int total, int mode) {
         return;
     }
     LogLine("players: own menu: player %d's shop is told yes to %d of item %d for %d", owner->number(), count, item_no, total);
-    if (!SwitchOn(TestSwitch::kShopUntold)) {
-        AskAct(*owner, shop::BuyAct(NoteOf(item_no, count, total, mode)));
-    }
+    AskAct(*owner, shop::BuyAct(NoteOf(item_no, count, total, mode)));
 }
 
 void CoopSeamShopSell(CGameDataUsed *item, int count, int total, int mode) {
@@ -52,9 +49,6 @@ void CoopSeamShopSell(CGameDataUsed *item, int count, int total, int mode) {
         return;
     }
     LogLine("players: own menu: player %d's shop is told yes to the sale of %d of item %d for %d", owner->number(), count, item->item_no, total);
-    if (SwitchOn(TestSwitch::kShopUntold)) {
-        return;
-    }
     if (const std::optional<ActPlace> place = MenuPlaceOf(item)) {
         AskAct(*owner, shop::SellAct(ActPlace{place->kind, place->no, 0}, NoteOf(item->item_no, count, total, mode)));
     } else {

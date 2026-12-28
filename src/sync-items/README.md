@@ -32,4 +32,4 @@ Today: a Georama town's parts, its river, the parts held, the album's pictures a
   game's own lines (players fish_acts.cpp; s9-aquarium-acts) and say here which fish changed, moved or left (FishChanged, FishMoved, FishLeft).
 - row.cpp: a test row's acts and lines, never called in play (the pictures' are at the end of photos.cpp).
 - Not followed, said in the log: the parts of a town past 512, river cells past 16384.
-- Rows: debug\test\tests\test_items_by_id.py; the twins ids-off (a place for an id: NextId) and moves-anew (a moved part is another: LookParts), photos-untold, photos-together-untold, aquarium-untold, aquarium-acts-unnamed.
+- Rows: debug\test\tests\test_items_by_id.py.

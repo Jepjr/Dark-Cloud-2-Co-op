@@ -20,7 +20,6 @@
 #include <string_view>
 #include <utility>
 
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/game_api.hpp"
 
@@ -41,7 +40,7 @@ int AsEuropean(Lookup lookup) {
 }
 
 bool English() {
-    return LanguageCode == LANG_ENGLISH && !SwitchOn(TestSwitch::kAccentLost);
+    return LanguageCode == LANG_ENGLISH;
 }
 
 // Which of the European page's letters one of our numbers is, or nothing.
@@ -126,7 +125,7 @@ int CoopSeamFontAccent(unsigned char byte) {
 }
 
 void CoopSeamTextWhole(char *field, std::size_t size, const char *text) {
-    if (field == nullptr || size == 0 || text == nullptr || coop::SwitchOn(coop::TestSwitch::kAccentCut)) {
+    if (field == nullptr || size == 0 || text == nullptr) {
         return;
     }
     const std::string_view whole = dc2::text::View(text);
@@ -138,7 +137,7 @@ void CoopSeamTextWhole(char *field, std::size_t size, const char *text) {
 }
 
 void CoopSeamNameWhole(std::string *kept, std::size_t most, const char *name) {
-    if (kept == nullptr || name == nullptr || coop::SwitchOn(coop::TestSwitch::kAccentCode)) {
+    if (kept == nullptr || name == nullptr) {
         return;
     }
     const std::string_view whole = dc2::text::View(name);

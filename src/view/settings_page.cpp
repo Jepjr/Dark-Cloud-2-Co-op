@@ -28,7 +28,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/session_settings.hpp"
 #include "coop/players/roster.hpp"
@@ -130,11 +129,7 @@ std::optional<PlayerNo> PagePlayer() {
 }
 
 bool Joiner() {
-    return !SwitchOn(TestSwitch::kJoinerSetsCoop) && !SetsCoopSettings(PagePlayer());
-}
-
-bool TabOn() {
-    return !SwitchOn(TestSwitch::kCoopTabOff);
+    return !SetsCoopSettings(PagePlayer());
 }
 
 std::string OnOff(bool on) {
@@ -214,7 +209,7 @@ void MakeSets(const options::Page *pages, int count) {
 
 // The page set the swap answers now, or nullptr: the port's own.
 const std::vector<options::Page> *Answer() {
-    if (!g_page.in || !TabOn() || g_page.seven.empty()) {
+    if (!g_page.in || g_page.seven.empty()) {
         return nullptr;
     }
     if (g_page.counting) {
@@ -282,7 +277,7 @@ void Note() {
 }
 
 // The swap (one function, in and out around the port's own routine): with the Co-op page shown, the Game slot's page, row and
-// first row are the Co-op page's for the run, and the Game page's own are put back after it (twin page-swap-kept: they stay).
+// first row are the Co-op page's for the run, and the Game page's own are put back after it.
 template <class Fn> void InPage(Fn &&run) {
     options::State &screen = options::g_screen;
     if (screen.open && !g_page.was_open) { // a new open: the port's own state starts on Display, row 0; so does ours
@@ -291,7 +286,7 @@ template <class Fn> void InPage(Fn &&run) {
         g_page.first = 0;
     }
     g_page.was_open = screen.open;
-    g_page.showing = g_page.showing && screen.open && TabOn();
+    g_page.showing = g_page.showing && screen.open;
     const bool swapped = g_page.showing;
     if (swapped) {
         g_page.page_before = screen.page;
@@ -310,10 +305,8 @@ template <class Fn> void InPage(Fn &&run) {
     if (swapped) {
         g_page.row = screen.row[kSlot];
         g_page.first = screen.first[kSlot];
-        if (!SwitchOn(TestSwitch::kPageSwapKept)) {
-            screen.row[kSlot] = g_page.game_row;
-            screen.first[kSlot] = g_page.game_first;
-        }
+        screen.row[kSlot] = g_page.game_row;
+        screen.first[kSlot] = g_page.game_first;
         screen.page = g_page.leave_to >= 0 ? g_page.leave_to : g_page.page_before;
     }
     g_page.showing = g_page.showing && screen.open;
@@ -348,12 +341,6 @@ bool SetOwnCoopSettings(const CoopSettings &settings) {
 
 void CoopSettingsStart() {
     TakeCoopSettings(OwnCoopSettings());
-}
-
-void CoopSettingsFrame() {
-    if (SwitchOn(TestSwitch::kOwnCoopSettings)) { // the twin: this copy's own file is taken as the values in force, whoever wrote it
-        TakeCoopSettings(OwnCoopSettings());
-    }
 }
 
 } // namespace coop
@@ -395,8 +382,7 @@ int CoopSeamOptionsDraw(void (*draw)()) {
     std::string help = shown.row >= 0 && shown.row < shown.rows ? page.rows[shown.row].help : "";
     std::replace(help.begin(), help.end(), '\n', '/');
     std::snprintf(shown.help, sizeof shown.help, "%s", help.c_str());
-    std::snprintf(shown.number, sizeof shown.number, "%d / %d", (g_page.showing ? kCoopPage : screen.page) + 1,
-                  TabOn() ? kSettingsTabs : options::kPages);
+    std::snprintf(shown.number, sizeof shown.number, "%d / %d", (g_page.showing ? kCoopPage : screen.page) + 1, kSettingsTabs);
     const CoopSettings &now = CoopSettingsInForce();
     std::snprintf(shown.values, sizeof shown.values, "%s,%s,%s,%s", OnOff(now.trade_only_together).c_str(),
                   OnOff(now.revive_anywhere).c_str(), now.fast_transitions ? "Fast" : "Normal", OnOff(now.aquarium_shared).c_str());
@@ -404,7 +390,7 @@ int CoopSeamOptionsDraw(void (*draw)()) {
 }
 
 const options::Page *CoopSeamOptionsPages(const options::Page *pages, int count) {
-    if (g_page.in && TabOn() && count == options::kPages) {
+    if (g_page.in && count == options::kPages) {
         MakeSets(pages, count);
     }
     const std::vector<options::Page> *answer = Answer();
@@ -444,8 +430,8 @@ int CoopSeamOptionsChange(int direction) {
     CoopSettings next = CoopSettingsInForce(); // every row has two values: either way changes it
     next.*row.value = !(next.*row.value);
     // The changer's own file takes this row alone: the others in force may be a leader's who left (their file's, not this
-    // one's; DC1: the changer's file keeps the key it changed). The twin coop-own-all: all of them, as before.
-    CoopSettings own = SwitchOn(TestSwitch::kCoopOwnAll) ? next : OwnCoopSettings();
+    // one's; DC1: the changer's file keeps the key it changed).
+    CoopSettings own = OwnCoopSettings();
     own.*row.value = next.*row.value;
     SetOwnCoopSettings(own);
     if (const std::optional<PlayerNo> player = PagePlayer()) { // in force by its command to every copy
@@ -458,7 +444,7 @@ int CoopSeamOptionsChange(int direction) {
 }
 
 int CoopSeamOptionsSelectPage(options::State *state, int page) {
-    if (!TabOn() || state != &options::g_screen) {
+    if (state != &options::g_screen) {
         return 0;
     }
     int target = 0;
@@ -491,9 +477,6 @@ int CoopSeamOptionsSelectPage(options::State *state, int page) {
 }
 
 int CoopSeamOptionsTabAt(float x, float y) {
-    if (!TabOn()) {
-        return 0;
-    }
     // The port's tab test (screen.cpp HitTest), at seven tabs: COPIED (copies.tsv).
     for (int tab = 0; tab < kSettingsTabs; ++tab) {
         if (x >= TabX(tab) && x < TabX(tab + 1) && y >= kTabY && y < kTabY + kTabH) {
@@ -525,11 +508,11 @@ void CoopSeamOptionsTabs(void (*plate)(int, int, int, int, bool), void (*text)(s
 }
 
 int CoopSeamOptionsTab(int) {
-    return g_page.in && TabOn() && !g_page.seven.empty() ? 1 : 0; // (the tabs are ours: drawn by CoopSeamOptionsTabs, after)
+    return g_page.in && !g_page.seven.empty() ? 1 : 0; // (the tabs are ours: drawn by CoopSeamOptionsTabs, after)
 }
 
 void CoopSeamOptionsPageNumber(void (*line)()) {
-    if (!g_page.in || !TabOn()) {
+    if (!g_page.in) {
         line();
         return;
     }
@@ -562,9 +545,9 @@ void CoopSeamOptionsRowsDrawn(void (*fill)(int, int, int, int, int, int, int, in
 }
 
 // The game's own Options page: Time Speed is the session's, the leader's to change (DC1's DCO-147); Message Speed is each player's own
-// (DC1's DCO-212; DCO2-NEW-coop-s7-host-settings), refused only under the twin message-speed-session, as before.
+// (DC1's DCO-212; DCO2-NEW-coop-s7-host-settings).
 int CoopSeamOptionRefused(int row) {
-    if (row != OPTION_ITEM_TIME_SPEED && (row != OPTION_ITEM_MESSAGE_SPEED || !SwitchOn(TestSwitch::kMessageSpeedSession))) {
+    if (row != OPTION_ITEM_TIME_SPEED) {
         return 0;
     }
     if (!Joiner()) { // (nobody in: everyone sets them)

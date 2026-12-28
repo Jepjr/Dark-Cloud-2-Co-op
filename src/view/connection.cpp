@@ -3,7 +3,6 @@
 
 #include <algorithm>
 
-#include "coop/core/switches.hpp"
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/room.hpp"
 #include "coop/lobby/steam.hpp"
@@ -115,9 +114,6 @@ ConnectionKey ConnectionKeys(int keys, int push) {
 }
 
 void FriendCodeGiven(const std::string &typed) {
-    if (SwitchOn(TestSwitch::kFriendCodeDead)) {
-        return; // (twin friend-code-dead: the entry is answered and nothing takes it)
-    }
     g_panel.open = false; // (opened from the panel too: what came of the code stands in the window the panel writes in)
     g_panel.given_at = lobby::Internet().read;
     g_panel.refused_frames = 0;

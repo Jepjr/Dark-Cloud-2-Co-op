@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/player_table.hpp"
@@ -185,7 +184,7 @@ const std::vector<HandDrawn> &HandsDrawn() {
 
 // EditLoop's draw, after its own part in hand (the drawn player's, when it builds): every other builder's part in hand in this town, at
 // its cursor, by the game's own DrawEditCursorParts in a view pass of that builder's (DCO-374/641, DC1's DrawOneHand). A scene shows
-// what the game shows: none while the town's control is not the player's. The twin georama-hands-unseen: the drawn player's alone.
+// what the game shows: none while the town's control is not the player's.
 void CoopSeamTownEditHands(CScene *scene) {
     if (!OwnEditors() || PortTownControlMode != EDIT_CONTROL_PLAYER || scene == nullptr) {
         return;
@@ -195,9 +194,6 @@ void CoopSeamTownEditHands(CScene *scene) {
         if (const Hand own = HandOf(*view); own.part >= 0) {
             g_hands.push_back(HandDrawn{*view, own.part, own.at[0], own.at[2], true});
         }
-    }
-    if (SwitchOn(TestSwitch::kGeoramaHandsUnseen)) {
-        return;
     }
     for (PlayerNo player : AllPlayers()) {
         if (player != view && Builds(player)) {
@@ -234,7 +230,7 @@ void CoopSeamTownEditDraw(void (*draw)()) {
 
 // EditLoop's wait before the parts menu, each builder's in its pass. A builder's menu is its own (OwnPartsMenu): its record is in the menu
 // on every copy, and the copy that draws it opens the game's menu there, as a walker's own menu opens (menu.cpp). The game's one menu (a
-// lone member; the twin georama-menu-holds): until one's opens, a second builder's waits; it holds the town on every copy, as the game's
+// lone member): until one's opens, a second builder's waits; it holds the town on every copy, as the game's
 // does, so a player's own menu open here ends first, by the game's own exit (as a hero change ends it). On a tick a player's pad asks a
 // menu none opens: that menu opens on its copy alone.
 void CoopSeamTownEditPreMenu(void (*pre)(int &, int &), int &open_menu, int &menu_mode) {

@@ -28,7 +28,7 @@ view's lobby window (mockup 6, later) will show what it holds.
   The profiles file is written by the small files' thread (small_files.hpp), never the game's: a seat in play writes it.
 - small_files.hpp (s9-small-files-thread): this copy's own small files (profiles.cpp, join.cpp, seat_saves.cpp), written by one thread of ours and
   never in a frame; the newest text of a file wins, a reader asks Coming first, an exit waits for the rest (netlint file_write).
-- Rows: debug\test\tests\test_hello.py (src\testhooks\hello_row.cpp, DC2_HELLO_ROW); the twin hello-copy-own acts in hello_fill.cpp.
+- Rows: debug\test\tests\test_hello.py (src\testhooks\hello_row.cpp, DC2_HELLO_ROW).
 - Not here yet: the lobby driving the ask, the session started by the lobby (stage 7, later).
 - steam.hpp (s7-steam-join): this copy's Steam as its screens read and set it: the host's Steam row, the friends hosting, the one picked or an
   invite taken; the friend's lobby gives the host's code and the join is an ordinary join by code (join.hpp JoinSteam). Link hands it to

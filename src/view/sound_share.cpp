@@ -4,8 +4,6 @@
 // state or a stream's: scripts read those (event_func.cpp's volume and state, nd_meswin.cpp's voice). What is whose: debug\notes\split-sound.md.
 // One rule: a copy that cannot be heard (its player's pause, a load, its player's own movie: split::BoardWord sounds, songs) plays
 // nothing for the others; the next that can takes it at once, and it goes back after.
-// Twins: split-sound-all (every copy plays everything, as before), split-music-each (each copy its own music), split-pause-holds (a copy
-// that cannot be heard keeps what it has).
 #include "coop/view/sound_share.hpp"
 
 #include <algorithm>
@@ -21,7 +19,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/stream_channels.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/leave.hpp"
@@ -92,11 +89,11 @@ struct Share {
 Share g_share;
 
 bool Shared() {
-    return g_share.members.size() > 1 && !SwitchOn(TestSwitch::kSplitSoundAll);
+    return g_share.members.size() > 1;
 }
 
 bool Waits() {
-    return g_share.waits && !SwitchOn(TestSwitch::kSplitSoundAll);
+    return g_share.waits;
 }
 
 // Whether that player's copy plays into this output and its sounds can be heard now.
@@ -297,16 +294,14 @@ void ReadBoard() {
     for (int i = 0; i < kLoopRecords; i++) {
         mine.loops[i] = s.loops[i].at;
     }
-    if (!SwitchOn(TestSwitch::kSplitPauseHolds)) {
-        const bool plays = std::any_of(std::begin(kMusicPorts), std::end(kMusicPorts),
-                                       [](int port) { return GamePortVolume(port) > 0 && audio::DefaultMixer().IsPlaying(port); });
-        const bool held = std::any_of(std::begin(kSongPorts), std::end(kSongPorts), [](int port) {
-            return PortInfo[port].sq_state == SND_SQ_STATE_PAUSE || PortInfo[port].sq_state == SND_SQ_STATE_PORT_PAUSE;
-        });
-        mine.sounds = split::SoundsHeard(audio::DefaultMixer().CoreVolume(kSoundCore), sndGetMasterVol(kSoundCore)) ? 1 : 0;
-        mine.songs = split::SongsHeard(HeardMusicScale(), plays, held) ? 1 : 0;
-    }
-    if (s.loading && !SwitchOn(TestSwitch::kSplitPauseHolds)) {
+    const bool plays = std::any_of(std::begin(kMusicPorts), std::end(kMusicPorts),
+                                   [](int port) { return GamePortVolume(port) > 0 && audio::DefaultMixer().IsPlaying(port); });
+    const bool held = std::any_of(std::begin(kSongPorts), std::end(kSongPorts), [](int port) {
+        return PortInfo[port].sq_state == SND_SQ_STATE_PAUSE || PortInfo[port].sq_state == SND_SQ_STATE_PORT_PAUSE;
+    });
+    mine.sounds = split::SoundsHeard(audio::DefaultMixer().CoreVolume(kSoundCore), sndGetMasterVol(kSoundCore)) ? 1 : 0;
+    mine.songs = split::SongsHeard(HeardMusicScale(), plays, held) ? 1 : 0;
+    if (s.loading) {
         mine = split::WordInLoad(mine);
     }
     s.board->Say(mine);
@@ -352,11 +347,11 @@ void SayGroup() {
 void SoundShareLoads(bool loading) {
     Share &s = g_share;
     s.loading = loading;
-    if (!loading || s.board == nullptr || SwitchOn(TestSwitch::kSplitPauseHolds)) { // (over: its next frame says so, the first that sounds)
+    if (!loading || s.board == nullptr) { // (over: its next frame says so, the first that sounds)
         return;
     }
     s.mine = split::WordInLoad(s.mine);
-    if (Shared() && !SwitchOn(TestSwitch::kSplitMusicEach)) { // (a door's or a floor's load may draw no frame: its music is given up here)
+    if (Shared()) { // (a door's or a floor's load may draw no frame: its music is given up here)
         for (split::BoardWord &member : s.members) {
             member = member.player == s.self ? s.mine : member;
         }
@@ -382,7 +377,7 @@ void SoundShareFrame() {
     ReadBoard();
     SayGroup();
     const float ticks = std::max(mgGetNowFrameRate(), 1.0f);
-    if (SwitchOn(TestSwitch::kSplitMusicEach) || (!Shared() && !Waits())) {
+    if (!Shared() && !Waits()) {
         s.music.Alone();
     } else if (Waits()) {
         s.music.Silent();

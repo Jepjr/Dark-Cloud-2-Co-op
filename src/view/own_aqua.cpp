@@ -14,7 +14,6 @@
 #include <optional>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -66,9 +65,9 @@ struct OwnAqua {
 };
 OwnAqua g_own_aqua;
 
-// The player whose aquarium menu runs now, its changes the world's acts. The twin aquarium-acts-unnamed: none.
+// The player whose aquarium menu runs now, its changes the world's acts.
 std::optional<PlayerNo> FishOwner() {
-    return SwitchOn(TestSwitch::kAquariumActsUnnamed) || TheFishTable().find == nullptr ? std::nullopt : ActOwner();
+    return TheFishTable().find == nullptr ? std::nullopt : ActOwner();
 }
 AquaRow &RowOf(PlayerNo player) {
     return g_own_aqua.rows[player.row()];

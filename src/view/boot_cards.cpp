@@ -6,8 +6,7 @@
 // pressed while the Sony text shows, ends the text's hold (its fade runs on, as when the hold ends by itself), and the title's
 // copyright mode then ends at once, as game.skip_intro ends it: the movie is not shown. The title itself is not skipped, and the
 // language select (PAL's: a choice) is not a card. Every boot. Each copy's own (LOCAL): the cards run before any session and
-// change nothing the game simulates. The twin boot-skip-off: no press counts.
-#include "coop/core/switches.hpp"
+// change nothing the game simulates.
 #include "coop/seam/coop_seam.hpp"
 #include "coop/split/local_play.hpp"
 #include "coop/view/game_api.hpp"
@@ -33,7 +32,7 @@ int CoopSeamBootCardPress() {
     }
     g_boot_cards.last_frame = mgPortFrameCount();
     g_boot_cards.first_frame = g_boot_cards.first_frame < 0 ? g_boot_cards.last_frame : g_boot_cards.first_frame;
-    if (g_boot_cards.pressed_frame < 0 && !coop::SwitchOn(coop::TestSwitch::kBootSkipOff)) {
+    if (g_boot_cards.pressed_frame < 0) {
         // The game's own read, as its language select reads between frames; its edges keep a held button (the language's
         // confirm) from counting until it is pressed again.
         GamePad__2.UpDate();
