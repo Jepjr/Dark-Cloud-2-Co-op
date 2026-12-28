@@ -13,7 +13,6 @@
 // DC2 differs: DC1 read its script for each frame it gave, two on a growth; DC2's read is the game's one pad pass a frame, so
 // the frame a growth passes over keeps the input before it, as a player's does (session Lockstep::Input): a press that starts
 // on the script's frame for it reaches the step a frame later.
-// The twin script-follows-reads (DC1's): the script stays where it was installed, each press at the copy's delay of its read.
 // Lines (stderr, the copy's log): "row: script shift=<frames> delay=<d> first=<d> frame=<game frame>" each time it moves.
 //
 // A row's presses that wait for what its copy's log says (s9-jump-apart; the lobby row's "@event" parts, lobby_row.cpp
@@ -31,7 +30,7 @@
 //                                           most the others can be ahead of what they were told (the lockstep's input delay).
 //   "<c>:@/<regex>/+<n>:<ms>"                DC2_ROW_CABLE: <n> row ticks after a line of copy c's own log (its own cable, so nobody is told).
 // A list's waits are waited in order, each looking past the line the one before matched. A regex has no '/'. A wait not over at the row's last
-// tick: "row: placed never: ...". The twin anchor-at-start: a wait is over at <n> from the row's start, as a fixed tick.
+// tick: "row: placed never: ...".
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -45,7 +44,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/link/link.hpp"
 #include "coop/session/lockstep.hpp"
 #include "coop/testhooks/game_api.hpp"
@@ -222,9 +220,7 @@ int RowWaitRead(const char *&text, const char *list, int own_copy) {
 bool RowWaitDue(int id, long long now) {
     Wait &wait = g_waits.all[static_cast<std::size_t>(id)];
     if (wait.due < 0) {
-        if (SwitchOn(TestSwitch::kAnchorAtStart)) {
-            wait.due = wait.after;
-        } else if (wait.copy == ThisCopy()) {
+        if (wait.copy == ThisCopy()) {
             for (const Wait &before : g_waits.all) {
                 if (before.list == wait.list && before.index < wait.index && before.due < 0) {
                     return false;
@@ -285,7 +281,7 @@ void ScriptReadsFrame(int frame) {
         reads.first = now.delay;
     }
     // (the next frame's delay, its Take's: later by a frame at most each frame, so never a frame read again before one read)
-    const int want = SwitchOn(TestSwitch::kScriptFollowsReads) ? 0 : std::min(reads.first - now.delay, reads.shift + 1);
+    const int want = std::min(reads.first - now.delay, reads.shift + 1);
     if (want == reads.shift) {
         return;
     }

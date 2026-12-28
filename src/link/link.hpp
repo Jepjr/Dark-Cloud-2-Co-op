@@ -78,6 +78,9 @@ struct Start {
     // A test's slow link from its open on: everything this copy sends leaves this much later (testhooks link_row.cpp
     // DC2_LINK_SLOW; LagForTest's, from its start: the copies' meeting before frame 0 goes over it). 0: a player's.
     int test_lag_ms = 0;
+    // ... and a bad one: datagrams of a hundred dropped, and each late by up to this much more (DC2_ROW_LINK_SHAPE). 0: a player's.
+    int test_loss_pct = 0;
+    int test_jitter_ms = 0;
     // This copy arrives though it plays the session's first player (s7-join-edges): it comes back to a session another copy
     // leads now (the first player left it, and the group's leader is another's), asking every other copy; its offer whole, its
     // mode ends (CoopSeamModeLeave) and it takes the anchor at the mode change, as a return does.

@@ -16,10 +16,6 @@ namespace coop::split {
 struct ReaderOptions {
     std::int64_t period_ns = 1'000'000'000 / 144; // the display's: M6 asks 144 Hz
     bool         verify = false;                   // each picture's hash against the one its copy wrote (DC2_SPLIT_VERIFY)
-    // The twin of the gone check (switch split-heartbeat-only): a view gone only when silent for silent_ns, its process never
-    // asked, as a reader with no handle would know it.
-    bool         heartbeat_only = false;
-    std::int64_t silent_ns = 250'000'000;
     // The window's (present\split_window.cpp), which steps the reader itself, a frame at a time: each picture taken, handed over once every
     // view is asked for its next, its pixels the taker's until it returns; and a view's copy seen gone.
     std::function<void(int view, const FrameTag &tag, const std::uint8_t *pixels)> take;

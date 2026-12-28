@@ -167,10 +167,6 @@ std::optional<Address> LocalAddress() {
     return found;
 }
 
-LinkShape LinkShapeFromSwitches() {
-    return {};
-}
-
 long long Endpoint::NowMs() {
     return kRealClock.NowMs();
 }

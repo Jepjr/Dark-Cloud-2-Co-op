@@ -106,14 +106,12 @@ float NearestMonster(const float *pos) {
 // its players start, its chests and monsters), so a landing that moves a draw deals it anew (drop-hold's warm-up, 12-14: three
 // monsters by the first chest, which then opened nothing); the row picks its case from the deal it has, as DC1's chest rows put
 // their monster (DC_COOP_DUNTEST_MONSTER). With none past kChestNear it places nobody and says so: no chest there would open.
-// Twin chest-first: the first unopened chest whatever stands by it, as before.
 void PlaceAtChest(LocalRow::Setup &setup, long long tick) {
     setup.done = true;
     const auto    player = coop::PlayerNo::FromNumber(setup.player);
     CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
-    const bool    first = coop::SwitchOn(coop::TestSwitch::kChestFirst);
     int           chosen = -1;
-    float         clear = first ? -1.0f : kChestNear;
+    float         clear = kChestNear;
     float         at[4]{};
     for (int i = 0; body != nullptr && TreasureBoxMan != nullptr && i < TREASURE_BOX_MAX; ++i) {
         CTreasureBox &box = TreasureBoxMan->box[i];
@@ -126,7 +124,7 @@ void PlaceAtChest(LocalRow::Setup &setup, long long tick) {
         char        seen[128];
         std::snprintf(seen, sizeof seen, "row: chest %d at %.1f %.1f clear=%.0f", i, pos[0], pos[2], away);
         Say(seen);
-        if (away > clear && !(first && chosen >= 0)) {
+        if (away > clear) {
             chosen = i;
             clear = away;
             std::copy(std::begin(pos), std::end(pos), std::begin(at));

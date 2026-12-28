@@ -14,8 +14,6 @@ core: the types every module shares; includes nothing of ours (plan.md 8.1).
   before_fight.cpp holds the one instance (s10-boss-again-after-defeat).
 - apart.hpp: ApartRecord, who is apart from the group, one state a player (here, parted, dropped, quit, coming); the words
   table holds the one record, changed by its Take alone, called in link's ChangeApart alone (apartlint; s9-apart-record).
-- switches.hpp: the test switches (DC2_MUTATE), one table with each twin's row and day (design-principles E2); SwitchOn.
-  Not read in session, link, state, transport, wire or core.
 - log_line.hpp: every log line of ours, LogLine (one call; netlint log_write refuses another write to stdout or stderr):
   in the game the game's own logger writes it (lobby\log_sink.cpp), never the thread that says it (s7-logq). A verdict a
   row reads is said with LogTold: in the row's log while a row listens, else in the game's, never in both (netlint row_line).

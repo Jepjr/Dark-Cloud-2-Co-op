@@ -118,10 +118,9 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
     // every copy; else the row's tick. A loop of an own menu alone steps no world, so on the menu's copy the row's ticks run
     // two a frame: a setup keyed on them wrote the world at another frame on each copy, and the copies parted at it, as if
     // the game had (s7-own-menu-outside: player 2's circle beside player 1's own menu, at frame 95 on one copy and 149 on the
-    // other). The twin row-setups-ticks keys them on the row's ticks, as before.
+    // other).
     const coop::link::Now link_now = coop::link::Status();
-    const long long at = link_now.linked && link_now.ran && !coop::SwitchOn(coop::TestSwitch::kRowSetupsTicks)
-                             ? static_cast<long long>(link_now.next)
+    const long long at = link_now.linked && link_now.ran ? static_cast<long long>(link_now.next)
                              : (moment ? row_tick : frame);
     const long long tick = moment ? row_tick : frame; // (the lines' own clock: what they say, as before)
     TookLines(tick);

@@ -20,8 +20,7 @@
 //                                it; from then on it is the second pane, and the first one's word is again what it was in that game (two
 //                                copies, always: a host elsewhere and both panes would be three)
 // Frames are the copy's own from its start, or a made moment's row ticks (moment.cpp RowsFrame).
-// DC2_SPLIT_VERIFY=1 (the views') makes the reader check every picture's bytes; the twin split-heartbeat-only sees a copy gone
-// only by its silence (switches.inc).
+// DC2_SPLIT_VERIFY=1 (the views') makes the reader check every picture's bytes.
 #include <windows.h>
 #include <shellapi.h>
 
@@ -34,7 +33,6 @@
 #include <optional>
 #include <string>
 
-#include "coop/core/switches.hpp"
 #include "coop/present/present.hpp"
 #include "coop/split/panes.hpp"
 #include "coop/split/reader.hpp"
@@ -248,10 +246,9 @@ void coop::testhooks::SplitRowFrame(long long frame) {
         if (row.reader == nullptr && coop::SplitViewRing() != nullptr) {
             coop::split::ReaderOptions options;
             options.verify = std::getenv("DC2_SPLIT_VERIFY") != nullptr;
-            options.heartbeat_only = coop::SwitchOn(coop::TestSwitch::kSplitHeartbeatOnly);
             row.reader = std::make_unique<coop::split::Reader>(*coop::SplitViewRing(), options, Say);
             row.reader->Start();
-            Say("split: reading from frame " + std::to_string(frame) + (options.heartbeat_only ? " (heartbeat only)" : ""));
+            Say("split: reading from frame " + std::to_string(frame));
         }
         if (row.reader != nullptr && frame >= row.read_until) {
             row.reader->Stop();

@@ -766,7 +766,6 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
             coop::transport::Options options;
             options.ports = coop::transport::PortRange{g_link_row.port, 1};
             options.loopback_only = true;
-            options.shape = coop::transport::LinkShapeFromSwitches();
             g_link_row.endpoint = coop::transport::Endpoint::Open(options, &g_link_row.endpoint_why);
         }
         Open();

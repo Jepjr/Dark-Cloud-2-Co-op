@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
 #include "coop/players/event_loads.hpp"

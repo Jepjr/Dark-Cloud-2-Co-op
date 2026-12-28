@@ -142,6 +142,9 @@ void Configure() {
     if (const char *slow = std::getenv("DC2_LINK_SLOW"); slow != nullptr) {
         g_link_row.slow_link_ms = std::atoi(slow);
     }
+    if (const char *shape = std::getenv("DC2_ROW_LINK_SHAPE"); shape != nullptr) {
+        std::sscanf(shape, "%d:%d:%d", &g_link_row.shape_loss, &g_link_row.shape_ms, &g_link_row.shape_jitter);
+    }
     if (const char *lag = std::getenv("DC2_ROW_LAG"); lag != nullptr) {
         std::sscanf(lag, "%d:%lld:%d", &g_link_row.lag_copy, &g_link_row.lag_tick, &g_link_row.lag_ms);
     }
@@ -229,7 +232,6 @@ void Configure() {
         coop::transport::Options options;
         options.ports = coop::transport::PortsOfCopy(copy);
         options.loopback_only = true;
-        options.shape = coop::transport::LinkShapeFromSwitches();
         g_link_row.endpoint = coop::transport::Endpoint::Open(options, &g_link_row.endpoint_why);
         if (g_link_row.endpoint) {
             coop::testhooks::RowPortSay(g_link_row.endpoint->port());
@@ -294,7 +296,9 @@ void Open() {
     start.ports = coop::transport::PortRange{coop::transport::PortsOfCopy(copy).first, 1};
     start.loopback_only = !network;
     start.delay = g_link_row.delay;
-    start.test_lag_ms = g_link_row.slow_link_ms;
+    start.test_lag_ms = g_link_row.shape_ms > 0 ? g_link_row.shape_ms : g_link_row.slow_link_ms;
+    start.test_loss_pct = g_link_row.shape_loss;
+    start.test_jitter_ms = g_link_row.shape_jitter;
     // (the link rows' start: every player in at frame 0, seated and joined by the test hooks; a join row's: the one way in, copy 1
     // leading. DC2_ROW_LEAVE_BACK's second open is an arriver's in either: opened all in, it was a fresh copy at the address, which
     // the copy that stayed took for a restart after a Leave and never offered to: job 00639331621465576021-56340. A restart's, with no

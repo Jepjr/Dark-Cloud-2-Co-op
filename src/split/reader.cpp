@@ -113,10 +113,9 @@ struct ReaderRun {
             return;
         }
         DWORD      code = STILL_ACTIVE;
-        const bool by_handle = !options.heartbeat_only && w.process != nullptr &&
+        const bool by_handle = w.process != nullptr &&
                                (WaitForSingleObject(w.process, 0) == WAIT_OBJECT_0 || (GetExitCodeProcess(w.process, &code) && code != STILL_ACTIVE));
-        const bool by_beat = options.heartbeat_only && w.seen && now - ring.BeatNs(v) > options.silent_ns;
-        if (by_handle || by_beat) {
+        if (by_handle) {
             w.gone = true;
             double after_exit_ms = -1.0;
             FILETIME created, exited, kernel, user, now_ft;

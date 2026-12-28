@@ -283,7 +283,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/link/leave_release.hpp"
 #include "coop/link/link.hpp"
 #include "coop/players/bags.hpp"

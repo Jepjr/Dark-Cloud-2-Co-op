@@ -147,7 +147,7 @@ void RowWaitsNever();
 void RowLanguageAtStart();
 void TextLines(long long row_tick, void (*say)(const std::string &));
 // The language data row (lang_data_row.cpp, DC2_ROW_LANGDATA): PAL's per-language step data compared, once, at the copy's first
-// row tick (in LocalPlayersFrame: a moment's copy holds the switches until then, and the row's twin is one).
+// row tick (in LocalPlayersFrame).
 void RowLanguageDataFrame(long long row_tick);
 // The number of the player's own monster form as it holds it now, or -1 (players_lines.ipp MonsterOf): for the link row's body lines.
 int MonsterHeld(PlayerNo player);

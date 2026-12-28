@@ -14,9 +14,7 @@
 // Lines (DC2_ROW_LOG): "row: langdata maps=<n> georama=<n>" the map table as the boot loaded it; "row: langdata group=<kind>:<file>
 // languages=<n> same=<0|1>" a group, with " absent" when no language has it, " first=<N>: <where>" when one differs from the first
 // language's, " missing=<N>[,<N>...]" when some languages have it and these do not (a difference); then "row: langdata result
-// groups=<n> differ=<n>". Twin language-data-planted: language 3's npc file has its first number changed before the compare
-// (its group says same=0). At the first row tick, not the copy's start: a copy loading a moment holds every switch until the
-// moment's tick (SwitchesHold), so a compare at its start could not show its twin (job 15792: the twin stayed green).
+// groups=<n> differ=<n>".
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -30,7 +28,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/testhooks/players_row.hpp"
@@ -78,7 +75,7 @@ nlohmann::json Numbers(const nlohmann::json &value) {
     return value.is_string() ? nlohmann::json("S") : value;
 }
 
-// The planted difference (the twin): the first number found, plus one.
+// The number HelloRowPack changes: the first one found, plus one.
 bool Plant(nlohmann::json &value) {
     if (value.is_number_integer()) {
         value = value.get<long long>() + 1;
@@ -186,9 +183,6 @@ template <class PathOf> void Group(Audit &audit, const char *kind, const std::st
             continue;
         }
         nlohmann::json numbers = Numbers(*doc);
-        if (language == 3 && std::string(kind) == "npc" && coop::SwitchOn(coop::TestSwitch::kLanguageDataPlanted)) {
-            Plant(numbers);
-        }
         std::vector<std::string> lines; // (one line a top-level entry: where they part is named by its index)
         if (numbers.is_object() || numbers.is_array()) {
             for (const nlohmann::json &item : numbers) {
@@ -226,7 +220,7 @@ void coop::testhooks::RowLanguageDataFrame(long long row_tick) {
     const char *copy = std::getenv("DC2_ROW_LANGDATA");
     const char *log = std::getenv("DC2_ROW_LOG");
     if (g_compared || copy == nullptr || std::atoi(copy) != ThisCopy() || log == nullptr || *log == '\0' ||
-        (std::getenv("DC2_MOMENT_LOAD") != nullptr && row_tick < 1)) { // (a moment's copy: from its first row tick, the switches let go)
+        (std::getenv("DC2_MOMENT_LOAD") != nullptr && row_tick < 1)) { // (a moment's copy: from its first row tick)
         return;
     }
     g_compared = true;

@@ -108,8 +108,6 @@ struct LinkShape {
         return loss_pct > 0 || delay_ms > 0 || jitter_ms > 0 || rate_kbit > 0;
     }
 };
-// A clean link. (Read by src\testhooks alone, and goes with its last call there.)
-LinkShape LinkShapeFromSwitches();
 
 struct Options {
     PortRange ports = PortsOfCopy(0);

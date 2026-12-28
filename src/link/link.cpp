@@ -283,6 +283,8 @@ struct Link {
     std::uint32_t                        had_offer = 0; // the offer this copy last started from (0: none)
     int                                  test_rate_kbit = 0; // a test's slow uplink (RateForTest)
     int                                  test_lag_ms = 0; // a test's slow link one way (LagForTest): its sends that much later
+    int                                  test_loss_pct = 0; // a test's bad link (Start::test_loss_pct)
+    int                                  test_jitter_ms = 0;
     long long                            join_ms = -1;   // an arriver's offer whole, from its open (TakeOffer), and its asks then
     long long                            join_asks = 0;
     long long                            join_again = 0;
@@ -427,10 +429,12 @@ void OwnStaticsPart(state::Fields &fields) {
     fields.Field("story question", story.data(), story.size());
 }
 
-// What this copy's sends go through now: a test's lag and rate (none in a player's copy).
+// What this copy's sends go through now: a test's bad link and rate (none in a player's copy).
 transport::LinkShape ShapeNow(const Link &l) {
     transport::LinkShape shape;
     shape.delay_ms = l.test_lag_ms;
+    shape.loss_pct = l.test_loss_pct;
+    shape.jitter_ms = l.test_jitter_ms;
     shape.rate_kbit = l.test_rate_kbit;
     return shape;
 }

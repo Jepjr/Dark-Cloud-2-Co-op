@@ -11,8 +11,7 @@
 //                          each tick's hash against <dir>\hash.txt: a difference is "moment: DIFFERS ..." and exit 4 (the save's of
 //                          the moment's own tick as it was before the link's work of that frame: SaveAtPads). At the
 //                          moment's tick, "moment: loaded"; then "row: tick <n>" a tick, n from the moment; exit 0 at
-//                          DC2_ROW_TICKS. The test switches (DC2_MUTATE, src\core\switches.hpp) are held off until the
-//                          moment's tick: the replay runs as recorded, a twin acts on the row's ticks
+//                          DC2_ROW_TICKS.
 //   DC2_ROW_LOG=<file>     where those lines go (dcq reads the copy's *.log); stderr when unset
 //   DC2_ROW_SUMS=1         after each "row: tick <n>", "row: sums tick=<n> r=.. s=.. c=.. m=.. p=.. o=.. k=.. open=<n> faults=<n>":
 //                          hash.txt's parts, then the random scopes open (0 between frames) and their faults (rand_streams.hpp);
@@ -38,7 +37,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/link/leave_release.hpp"
 #include "coop/link/link.hpp"
 #include "coop/link/local_players.hpp"
@@ -122,9 +120,6 @@ void Configure() {
         return;
     }
     moment.dir = moment.making ? make : load;
-    // A twin acts from the moment's tick: the replay runs as recorded (switches.hpp). A row whose question is the replay's own
-    // equality (DC2_MOMENT_SAY_DIFFERS=1) lets its twin act in the replay: that is where its check looks.
-    coop::SwitchesHold(moment.loading && Env("DC2_MOMENT_SAY_DIFFERS") != "1");
     if (const std::string log = Env("DC2_ROW_LOG"); !log.empty()) {
         if (std::FILE *file = std::fopen(log.c_str(), "a"); file != nullptr) {
             moment.log = file;
@@ -406,7 +401,6 @@ void CoopSeamStart(int *loop_no, INIT_LOOP_ARG *arg) {
     if (coop::testhooks::LinkJoinsHere()) { // the join row's arriver: its leader's anchor (the one way in), its ticks from its area
         moment.arriving = true;
         moment.tick = 0;
-        coop::SwitchesHold(false); // (a twin acts in the arrival: that is where its check looks)
         if (!coop::testhooks::LinkJoinAtBoot(loop_no, arg) || (!coop::link::Arriving() && !coop::link::Linked())) {
             Say("moment: the arriver's join failed");
             std::exit(3);
@@ -508,7 +502,6 @@ void RowsFrame(int frame) {
             std::fclose(moment.hash);
             std::exit(0);
         }
-        coop::SwitchesHold(false);
     }
     if (moment.loading && tick > moment.tick) {
         const long long row = tick - moment.tick;

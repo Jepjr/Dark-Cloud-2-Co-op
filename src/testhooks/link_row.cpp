@@ -80,6 +80,8 @@
 //                           frames=<n> ms=<ms>" (from its first slowed frame's end to its last's)
 //   DC2_LINK_SLOW=<ms>      every copy's sends <ms> late from its link's open on: a slow link both ways, the copies' meeting before
 //                           frame 0 over it too (link::Start::test_lag_ms; s7-link-start)
+//   DC2_ROW_LINK_SHAPE=<loss>:<ms>:<jitter> a bad link both ways from the open on: <loss> datagrams of a hundred dropped, each <ms> late
+//                           and up to <jitter> ms more, so they pass each other (link::Start; the overnight and measure rows)
 //   DC2_ROW_LAG=<c>:<t>:<ms> copy c's sends <ms> late from its row tick t on, once it is with its group: a slow link one way, its
 //                           reads as before (link::LagForTest; s7-input-delay): "row: link lag copy=<c> tick=<t> ms=<ms> frame=<f>"
 //   DC2_ROW_RATE=<c>:<t>:<kbit>[:<until>] copy c's uplink <kbit> a second from its row tick t on (till <until>: no bound after), and a far link to it (link::RateForTest;
@@ -484,6 +486,7 @@ struct LinkRow {
     long long   catchup_frames = -1; // the frames slowed in the catch-up now (-1: in none)
     std::chrono::steady_clock::time_point catchup_from{}, catchup_last{}; // its first slowed frame's end, its newest's
     int         slow_link_ms = 0;   // DC2_LINK_SLOW
+    int         shape_loss = 0, shape_ms = 0, shape_jitter = 0; // DC2_ROW_LINK_SHAPE
     int         lag_copy = 0;       // DC2_ROW_LAG
     long long   lag_tick = -1;
     int         lag_ms = 0;

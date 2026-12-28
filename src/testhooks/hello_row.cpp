@@ -49,7 +49,6 @@
 
 #include <windows.h>
 
-#include "coop/core/switches.hpp"
 #include "coop/link/hello_ask.hpp"
 #include "coop/link/link.hpp"
 #include "coop/session/hello.hpp"
@@ -124,7 +123,6 @@ void Configure() {
         coop::transport::Options options;
         options.ports = coop::transport::PortsOfCopy(1);
         options.loopback_only = true;
-        options.shape = coop::transport::LinkShapeFromSwitches();
         g_hello_row.endpoint = coop::transport::Endpoint::Open(options, &g_hello_row.endpoint_why);
         if (g_hello_row.endpoint) {
             coop::testhooks::RowPortSay(g_hello_row.endpoint->port());
@@ -334,8 +332,8 @@ void coop::testhooks::HelloRowFrame(long long row_tick) {
 }
 
 bool coop::testhooks::HelloRowEnds() {
-    if (g_hello_row.mode.empty() || coop::SwitchOn(coop::TestSwitch::kHelloHostEndsAlone)) {
-        return true; // (the twin: each copy ends on its own count, as before)
+    if (g_hello_row.mode.empty()) {
+        return true;
     }
     if (ThisCopy() == 2) { // (a late joiner stays until its answer is in or the host is gone: its own ticks ran out while it waited)
         return !g_hello_row.late || coop::testhooks::RowNoteOf(2, "hello-done.txt") || CopyGone(1);

@@ -10,15 +10,9 @@
 // "row: math probe copy=<c> functions=<k> inputs=<n> differs=<d> runtime_differs=<r> digest=<hex16> fma3=<0|1>" (digest: SHA-256
 // of every result with the switch on, in table order: the library's bits, to compare with another PC's), then on copy c
 // "row: math plain copy=<c> fma3=<0|1>".
-// Twin math-runtime (src\core\switches.hpp): before the probe, each function of the table jumps to ucrtbase's of its name,
-// so the exe's math is the runtime's again from the row's first tick, as it was before src\fixmath. The jump is 14 bytes at
-// the function's start (jmp [rip+0] and the address), written while every other thread of the copy is suspended and none
-// stands in those bytes (else the next frame tries again); a function shorter than that, or with no unwind entry to say its
-// length, is left as it is and named ("row: math twin jumped=<n> left=<names>").
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
-#include <tlhelp32.h>
 
 #include <cmath>
 #include <cstdint>
@@ -29,7 +23,6 @@
 #include <vector>
 
 #include "coop/core/sha256.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/testhooks/players_row.hpp"
 
 extern "C" double _hypot(double, double); // (Microsoft's name for hypot: Rust's standard library calls it; src\fixmath\ms_names.c)
@@ -37,7 +30,6 @@ extern "C" double _hypot(double, double); // (Microsoft's name for hypot: Rust's
 namespace {
 
 constexpr int kInputs = 8192;
-constexpr std::size_t kJump = 14; // FF 25 00000000: jmp [rip+0], then the 8-byte address
 
 enum class Kind { kD1, kF1, kD2, kF2, kD3, kDInt, kFrexp, kModf, kLround, kLlround, kLroundf };
 
@@ -140,7 +132,6 @@ struct MathRow {
     bool        configured = false;
     int         plain_copy = -1; // DC2_ROW_MATH: the copy that plays on the runtime's plain path (0: none); -1: no row
     bool        probed = false;
-    bool        jumped = false;
     std::FILE  *log = stderr;
     int (*set_fma3)(int) = nullptr;
     int (*get_fma3)() = nullptr;
@@ -249,75 +240,6 @@ int Arity(Kind kind) {
     return kind == Kind::kD2 || kind == Kind::kF2 || kind == Kind::kDInt ? 2 : kind == Kind::kD3 ? 3 : 1;
 }
 
-// The twin: each function of the table jumps to the runtime's of its name. Every other thread is suspended while the bytes
-// change; when one stands in a function's first bytes nothing is written and the next frame tries again (false).
-bool JumpToRuntime(const std::vector<Fn> &table) {
-    struct Patch {
-        unsigned char *at;
-        void          *to;
-    };
-    std::vector<Patch> patches;
-    std::string        left;
-    for (const Fn &fn : table) {
-        void         *to = g_math_row.runtime != nullptr ? reinterpret_cast<void *>(GetProcAddress(g_math_row.runtime, fn.name)) : nullptr;
-        DWORD64       image = 0;
-        const auto   *entry = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(fn.at), &image, nullptr);
-        const DWORD64 start = entry != nullptr ? image + entry->BeginAddress : 0;
-        if (to == nullptr || entry == nullptr || start != reinterpret_cast<DWORD64>(fn.at) || entry->EndAddress - entry->BeginAddress < kJump) {
-            left += std::string(left.empty() ? "" : ",") + fn.name;
-            continue;
-        }
-        patches.push_back({static_cast<unsigned char *>(fn.at), to});
-    }
-    std::vector<HANDLE> held;
-    const auto          release = [&held]() {
-        for (HANDLE thread : held) {
-            ResumeThread(thread);
-            CloseHandle(thread);
-        }
-    };
-    if (HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0); snap != INVALID_HANDLE_VALUE) {
-        THREADENTRY32 te{};
-        te.dwSize = sizeof te;
-        for (BOOL more = Thread32First(snap, &te); more; more = Thread32Next(snap, &te)) {
-            if (te.th32OwnerProcessID != GetCurrentProcessId() || te.th32ThreadID == GetCurrentThreadId()) {
-                continue;
-            }
-            if (HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, te.th32ThreadID); thread != nullptr) {
-                if (SuspendThread(thread) == static_cast<DWORD>(-1)) {
-                    CloseHandle(thread);
-                    continue;
-                }
-                held.push_back(thread);
-                CONTEXT context{};
-                context.ContextFlags = CONTEXT_CONTROL;
-                if (GetThreadContext(thread, &context)) {
-                    for (const Patch &patch : patches) {
-                        if (context.Rip >= reinterpret_cast<DWORD64>(patch.at) && context.Rip < reinterpret_cast<DWORD64>(patch.at) + kJump) {
-                            CloseHandle(snap);
-                            release();
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-        CloseHandle(snap);
-    }
-    for (const Patch &patch : patches) {
-        unsigned char code[kJump] = {0xFF, 0x25, 0, 0, 0, 0};
-        std::memcpy(code + 6, &patch.to, sizeof patch.to);
-        DWORD was = 0;
-        VirtualProtect(patch.at, kJump, PAGE_EXECUTE_READWRITE, &was);
-        std::memcpy(patch.at, code, kJump);
-        VirtualProtect(patch.at, kJump, was, &was);
-    }
-    FlushInstructionCache(GetCurrentProcess(), nullptr, 0);
-    release();
-    Say("row: math twin jumped=" + std::to_string(patches.size()) + " left=" + (left.empty() ? "-" : left));
-    return true;
-}
-
 void Probe(const std::vector<Fn> &table, int copy) {
     coop::Sha256 digest;
     long long    differs = 0;
@@ -366,12 +288,6 @@ void coop::testhooks::MathRowFrame(long long row_tick) {
         return;
     }
     const std::vector<Fn> table = Table();
-    if (coop::SwitchOn(coop::TestSwitch::kMathRuntime) && !g_math_row.jumped) {
-        g_math_row.jumped = JumpToRuntime(table);
-        if (!g_math_row.jumped) {
-            return;
-        }
-    }
     g_math_row.probed = true;
     const int copy = ThisCopy();
     Probe(table, copy);

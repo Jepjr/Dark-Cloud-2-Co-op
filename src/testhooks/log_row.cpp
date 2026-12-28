@@ -34,7 +34,6 @@
 #include <thread>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/link/log_link.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/snapshot_prep.hpp"
@@ -146,9 +145,7 @@ void SettleLoop(const std::filesystem::path &folder) {
         if (error || asked == said) {
             continue;
         }
-        if (!coop::SwitchOn(coop::TestSwitch::kLogSettledEarly)) {
-            coop::LogSettle();
-        }
+        coop::LogSettle();
         if (std::FILE *log = std::fopen(answer.string().c_str(), "a"); log != nullptr) {
             std::fprintf(log, "row: log settled n=%llu\n", static_cast<unsigned long long>(asked));
             std::fclose(log);

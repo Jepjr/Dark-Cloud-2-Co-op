@@ -29,7 +29,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/beside.hpp"
