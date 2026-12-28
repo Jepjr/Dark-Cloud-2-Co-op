@@ -4,7 +4,6 @@
 // names a player to a line here.
 #include <iterator>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/acts.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/before_fight.hpp"
@@ -128,7 +127,6 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_loans", Lifetime::kSession, loan::ResetLoans},
     {"g_session_options", Lifetime::kSession, ResetSessionReads}, // (one reset for what the pad read keeps of a session)
     {"g_time_asked", Lifetime::kSession, ResetSessionReads},
-    {"g_twin_speed", Lifetime::kSession, ResetSessionReads},
     {"g_open_tick", Lifetime::kSession, ResetSessionReads},
     {"g_need_asked", Lifetime::kSession, story_call::ResetNeeds},
     {"g_rooms", Lifetime::kSession, mods::ResetSession}, // (every value a mod registered, lent memory or its own: state mod_door.hpp)
@@ -164,9 +162,7 @@ void PlayersStart() {
     support::TalkPickStart();
     SessionSettingsStart();
     TownPartsStart();
-    if (!SwitchOn(TestSwitch::kWornPartLate)) {
-        WornStart();
-    }
+    WornStart();
 }
 
 } // namespace coop

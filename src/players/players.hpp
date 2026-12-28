@@ -103,7 +103,7 @@ bool ResidentHolds();
 // world's hold at the frame, from every member's held state as the frame carries it (state\world_hold.hpp: held while every
 // member of the place is held, the pause's world acts while one of them is paused), so it begins and ends at one frame on
 // every copy; a held frame's own asks (a menu's refresh) run then, in each asker's pass. judged: the members it reads, every
-// one (the link's twin hold-local passes this copy's own players alone: the hold judged on each copy from its own players).
+// one.
 // WorldHeld: whether the frame the step runs next is held (view leaves the world's frame out).
 bool EveryMemberHeld(PlayerNo asker);
 void HoldFrame(const std::array<bool, kMaxPlayers> &judged);
@@ -161,7 +161,6 @@ void NameProfiles(const std::array<ProfileChoice, kMaxPlayers> &choices);
 void ForgetProfiles();
 // The name every co-op text shows for a player (DC1 NetplayShownName, DCO-367, DCO-376): the profile its seat plays, as
 // NameProfiles named it, alike on every copy; "Player <n>" for a player with none named, as the lobby says an unnamed seat.
-// Twin names-by-number: "Player <n>" always, as before.
 std::string ShownName(PlayerNo player);
 // Every profile's bag the world keeps, as an anchor carries it (bags.hpp; DC1 ProfileBagsJoinBag): each seat's bag state and
 // profile, then the bags as a save's file holds them. An arriver takes them back once its Roster has its rows (link TakeRows),
@@ -392,7 +391,7 @@ bool BesideViewPass(PlayerNo player, void (*block)(PlayerNo));
 // The write guard of code run for a copy's view (design-principles B1, B2; s6-review R2): while one lives the code may read
 // the players' values and may write only view statics. At its end every value field of the swap set (the summed ones) and
 // the party bits are put back as they were at its start, and a field found changed is counted and named: the rows hold the
-// count at 0. A camera block inside a player's pass is under one too. The twin photo-in-draw keeps what was written.
+// count at 0. A camera block inside a player's pass is under one too.
 class ViewWrites {
 public:
     ViewWrites();
@@ -420,7 +419,7 @@ struct PlayerPhoto {
 };
 std::optional<PlayerPhoto> PhotoOf(PlayerNo player);
 // At a pad read: the shot this copy made for the player it seats goes to the step with the pad (photo.cpp): its record for the store, and
-// the picture for the album. Over a link both go in the player's input instead (PlayerPictures; the twin photos-together-untold: here).
+// the picture for the album. Over a link both go in the player's input instead (PlayerPictures).
 void HandShot(PlayerNo player);
 // Unlinked, at a pad read: its own changes of the album to the step's kept ones, as many as these hold.
 void HandPictures(PlayerNo player, PlayerPictures &own);
@@ -437,8 +436,6 @@ int           PicturePlace(int no, std::uint64_t whole);
 bool          AlbumHasRoom();
 // In the step's run of PictureSeiton: the game's key for it takes the sort's own (this copy's menu's is put back after). False: no such run.
 bool PictureSortKey(signed char &key);
-// Whether a player's own pictures go only where they were made, as before (the twin photos-together-untold).
-bool PicturesUntold();
 // The lockstep's frame for the step (src\link; plan.md stage 7 task 4): each given player's input as every copy of its group
 // has it for the frame, put into its tick row in place of what this copy's read made of a seat (a player another copy plays
 // has no seat here), and the holder's into the game's first pad port (as the read puts it). After the frame's pad read,
@@ -507,9 +504,8 @@ void SetFrameStartHook(void (*hook)());
 // yet, and each waits there for the step that runs it, so a frame whose step runs no taker (an event's frames, the world's
 // menu, a load; for the slot, a frame of no field) loses none. In the order made: refreshes added (at most kMaxRefreshes),
 // acts appended (at most kMost: one more dropped, said), a hero, a slot or a fishing in place of one not run yet; a skip or an
-// eye end once; a window's word by its serial (KeepShown). SHARED, carried, not summed (input until its step runs it, as the tick row; twin asks-summed); a leaving
-// player's go with it. Twin asks-frame-only: each tick's asks in
-// place of the kept ones, as before (a frame that runs no taker drops them).
+// eye end once; a window's word by its serial (KeepShown). SHARED, carried, not summed (input until its step runs it, as the tick row); a leaving
+// player's go with it.
 void          KeepAsks(PlayerNo player, const PlayerAsks &asks);
 // The town's fishing started as a menu's close starts it, in the player's pass, which is the caller's (a state's: fishing_as_giver.ipp).
 void          StartFishing(PlayerNo player, int rod, int bait);

@@ -6,7 +6,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/stream_channels.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
@@ -32,9 +31,9 @@ struct RidepodStreams {
 };
 RidepodStreams g_ridepod_streams;
 
-// Whether each player has its own voice here: on a floor with players in (the line is bound), without the twin.
+// Whether each player has its own voice here: on a floor with players in (the line is bound).
 bool OwnVoices() {
-    return swap::Has(&VoiceUnit) && !SwitchOn(TestSwitch::kRidepodVoiceShared);
+    return swap::Has(&VoiceUnit);
 }
 
 // The player's record as it is now, between passes.

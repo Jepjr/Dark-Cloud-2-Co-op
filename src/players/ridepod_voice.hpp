@@ -5,7 +5,6 @@
 //   - Its line plays on the player's own stream channel (stream_channels.hpp), so two lines play at once and an event's voice is none's.
 //   - A friend's line is placed by its Ridepod as the game places a body's sounds, and never comes out of this copy's pad (view own_sound.cpp).
 //   - What ends every player's: an event's start and the way out of a floor. What ends one's: its leave, its way out of the place.
-// The twin ridepod-voice-shared: one record and one channel for everyone, as before.
 #pragma once
 
 #include <optional>

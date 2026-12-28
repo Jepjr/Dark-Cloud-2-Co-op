@@ -11,7 +11,6 @@
 #include <string>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/finds.hpp"
@@ -286,9 +285,6 @@ void CoopSeamMonsterTarget(CActiveMonster *monster) {
     }
     const std::optional<PlayerNo> held = PlayerAtSlot(monster->target_no);
     std::optional<PlayerNo>       chosen = ChooseTarget(players, held);
-    if (SwitchOn(TestSwitch::kTargetFirst)) { // the twin target-first: every monster goes after the place's resident
-        chosen = ResidentPlayer();
-    }
     if (!chosen) { // nobody can be gone after: the one it holds stays (the game's death runs), else the place's resident
         chosen = held ? held : ResidentPlayer();
     }
@@ -336,9 +332,6 @@ void CoopSeamPickupPass(void (*pass)(int, float *), int index, float *player_at)
         taker.reset();
     }
     std::optional<PlayerNo> runner = taker ? taker : NearestMember(item.pos);
-    if (SwitchOn(TestSwitch::kTakerResident)) { // the twin taker-resident: every pickup is the place's resident's
-        runner = ResidentPlayer();
-    }
     if (!runner) {
         pass(index, player_at);
         return;
@@ -396,10 +389,6 @@ Audience AudienceOf(int item_no) {
 
 void Found(PlayerNo player, int item_no) {
     if (AudienceOf(item_no) == Audience::kFinder) {
-        return;
-    }
-    if (SwitchOn(TestSwitch::kNoticeUnsent)) { // the twin notice-unsent: never said, as before
-        coop::LogLine("players: player %d found item %d: not said (the twin notice-unsent)\n", player.number(), item_no);
         return;
     }
     Finds &finds = g_found.of[player.row()];

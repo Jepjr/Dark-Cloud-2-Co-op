@@ -9,7 +9,6 @@
 #include <optional>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/event_slot.hpp"
@@ -81,8 +80,7 @@ void PutBeside(PlayerNo player, CCharacter2 *lead, const Spot &there) {
 
 void Ends() {
     CCharacter2 *const lead = g_scene.lead && InPlace(*g_scene.lead) ? BodyOf(*g_scene.lead) : nullptr;
-    if (lead == nullptr || SwitchOn(TestSwitch::kSceneMovesOne) ||
-        (!SceneIsEveryones(g_scene.taken) && !SwitchOn(TestSwitch::kOwnEventMovesAll))) {
+    if (lead == nullptr || !SceneIsEveryones(g_scene.taken)) {
         return;
     }
     const Spot there = PlaceOf(*g_scene.lead), &stood = StoodOf(*g_scene.lead);

@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
@@ -230,7 +229,7 @@ void KeepPlace(PlayerNo player) {
 }
 
 bool Off() {
-    return !InPass() || SwitchOn(TestSwitch::kWayTakesAll);
+    return !InPass();
 }
 
 } // namespace
@@ -385,7 +384,7 @@ bool LeaveToStory() {
     const auto [loop, map, floor] = g_leave.result;
     if (CurrentPlace() == Place::kDungeon || loop == LOOP_DUNGEON) {
         const int stage = CurrentPlace() == Place::kDungeon ? GetSaveData()->save_dungeon.stage_id : map;
-        if (floor == 0 && CurrentPlace() == Place::kDungeon && !SwitchOn(TestSwitch::kFloorTownUnasked)) { // (the floor map's way to town)
+        if (floor == 0 && CurrentPlace() == Place::kDungeon) { // (the floor map's way to town)
             const bool known = stage >= 0 && stage < static_cast<int>(std::size(kTownOf));
             return known && StorySceneToCome({.map = MapNumber(kTownOf[stage]), .from = PlaceScene()->GetMainMapNo()});
         }
@@ -482,7 +481,7 @@ int JoinTown(const char **why) {
     CScene *const    scene = PlaceScene();
     CSaveData *const save = GetSaveData();
     // (The floor list is the event's own wait for a choice, and the game itself saves there: its save is whole. Any other event or scene bars.)
-    const bool list = AtFloorList() && !SwitchOn(TestSwitch::kJoinListWaits);
+    const bool list = AtFloorList();
     if (scene == nullptr || save == nullptr) {
         return none("no scene or no save yet");
     }
@@ -664,7 +663,7 @@ void CoopSeamEventButton(int button, int *pressed) {
 // and the flag stays unset for the next arrival (SD 144; DC1: coop_worlds.cpp:19225 CoopWorldsHoldStoryEvent); everyone here is told
 // in its hero's player's row that it waits for that one (story_call NoteNeed).
 void CoopSeamEventFlag(int flag, int *value) {
-    if (*value != 0 || !SessionOpen() || AskingAhead() || SwitchOn(TestSwitch::kOpeningTaker)) { // (no look at scene->event_run: the floor's events never set it)
+    if (*value != 0 || !SessionOpen() || AskingAhead()) { // (no look at scene->event_run: the floor's events never set it)
         return;
     }
     const CSaveDataDungeon &save = GetSaveData()->save_dungeon;
@@ -731,9 +730,6 @@ void CoopSeamDngLeave(void (*move)()) {
 }
 
 void coop::StartsAtTownStart() {
-    if (SwitchOn(TestSwitch::kPartPlaceStays)) {
-        return;
-    }
     // The script's own place_player_at_entrance_b (palm_brinks_town.luau:123), whose ground is the town's own map's.
     AutosaveSpawn spawn;
     spawn.counter = 1; // (none is no spawn: save_slots.cpp ValidSpawn)
@@ -758,7 +754,7 @@ void CoopSeamTownLeave(void (*move)(int &), int &finish) {
         arg.map_no = g_leave.result[1];
         arg.event_no = 100;
         // (whose own part of the town goes for another stands on nothing where it stood in it: the town's start, as a load puts one)
-        if (const int own = TownAgain(); g_leave.who && (own == arg.map_no || !IsTownPart(own) || SwitchOn(TestSwitch::kPartPlaceStays))) {
+        if (const int own = TownAgain(); g_leave.who && (own == arg.map_no || !IsTownPart(own))) {
             KeepPlace(*g_leave.who);
         }
         g_leave = Leave{};

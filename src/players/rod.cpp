@@ -13,7 +13,6 @@
 #include <optional>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
@@ -46,7 +45,7 @@ RecordIn g_record;
 
 HeroId Holder() {
     const CUserDataManager *user = GetUserDataMan();
-    if (user == nullptr || !ResidentHolds() || SwitchOn(TestSwitch::kRodMaxOnly)) {
+    if (user == nullptr || !ResidentHolds()) {
         return kGames;
     }
     const std::optional<HeroId> hero = HeroId::FromChrNo(user->active_chr_no);
@@ -162,9 +161,6 @@ void PutAway(PlayerNo player) {
 }
 
 void Leaves(PlayerNo player) {
-    if (SwitchOn(TestSwitch::kRodLeavesOn)) {
-        return;
-    }
     StopFishing(player);
     if (KeptOf(player) == nullptr) {
         return;
@@ -179,7 +175,7 @@ void Leaves(PlayerNo player) {
 
 AsPutAway::AsPutAway() {
     CUserDataManager *const user = GetUserDataMan();
-    if (user == nullptr || SwitchOn(TestSwitch::kRodLeavesOn)) {
+    if (user == nullptr) {
         return;
     }
     for (PlayerNo player : AllPlayers()) {
@@ -259,7 +255,7 @@ void CoopSeamRodSeek(int *chara_no, int item_no) {
 }
 
 void CoopSeamRodPutBack(int *chara_no, CGameDataUsed *weapon) {
-    if (SwitchOn(TestSwitch::kRodMaxOnly) || *chara_no != USER_CHARA_MAX || CheckFishingWeapon(weapon) == 0) {
+    if (*chara_no != USER_CHARA_MAX || CheckFishingWeapon(weapon) == 0) {
         return;
     }
     int       slot = -1;

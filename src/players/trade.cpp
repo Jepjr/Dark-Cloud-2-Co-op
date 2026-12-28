@@ -6,7 +6,6 @@
 #include <cstdio>
 #include <utility>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/roster.hpp"
@@ -240,7 +239,7 @@ void Asked(PlayerNo asker, Character wants) {
     if (!roster::In(asker) || !holder || *holder == asker || row.asked || AnyDue()) {
         return;
     }
-    if (!Here(*holder) && !SwitchOn(TestSwitch::kTradeHereAlone)) {
+    if (!Here(*holder)) {
         if (row.bound) {
             return; // (its last ask has no answer yet: a moment)
         }
@@ -348,7 +347,7 @@ void Step(MayChange may) {
     // that may not never goes out, and one that may no more is taken back.
     for (PlayerNo player : AllPlayers()) {
         const std::optional<Ask> ask = AskOf(player);
-        if (ask && RowOf(player).across && Here(player) && !Here(ask->asked) && !may(player, ask->wants.OwnBody()) && !SwitchOn(TestSwitch::kTradeAskerUnasked)) {
+        if (ask && RowOf(player).across && Here(player) && !Here(ask->asked) && !may(player, ask->wants.OwnBody())) {
             End(player);
             ++RowOf(player).counts.refused;
         }
@@ -502,7 +501,7 @@ void PutWord(PlayerNo player, int index, std::uint32_t word) {
     const std::optional<PlayerNo> asker = PlayerNo::FromRow(index - 1);
     if (index == kTook) {
         RowOf(player).said[kTook] = word;
-        if (RowOf(player).due && !SwitchOn(TestSwitch::kBecameAtOnce)) {
+        if (RowOf(player).due) {
             RowOf(player).became = true; // (its group ran that trade before it said this: Ran)
         } else if (const std::optional<Character> now = Character::FromNumber(static_cast<int>(WordIn(word).gives))) {
             Put(player, *now);
@@ -622,9 +621,9 @@ bool Take(const unsigned char *bytes, std::size_t size, bool put) {
 }
 
 namespace {
-// Whose the character is for a pick of it: also one gone who keeps it for its return (the twin kept-hero-picked: a player who is in alone).
+// Whose the character is for a pick of it: also one gone who keeps it for its return.
 std::optional<PlayerNo> PickedFrom(Character whose) {
-    return SwitchOn(TestSwitch::kKeptHeroPicked) ? roster::PlayerOf(whose) : roster::HolderOf(whose);
+    return roster::HolderOf(whose);
 }
 } // namespace
 
@@ -643,7 +642,7 @@ bool Request(PlayerNo player, HeroId wants) {
     }
     // The host's Trade only together (DC1 coop_prompt.cpp:1572 SwapSameZone, :1616): refused at once, on the asker's screen alone. Asked as the pick
     // is decided and never again: an ask that is up stands when the host turns it on, and is answered as it was asked.
-    if (!Here(*holder) && TradeOnlyTogether() && !SwitchOn(TestSwitch::kTradeAnywhere)) {
+    if (!Here(*holder) && TradeOnlyTogether()) {
         coop::LogLine("players: trade: player %d may not ask player %d for hero %d: in another place, and trades are only together\n", player.number(),
                       holder->number(), whose.number());
         Row &row = RowOf(player);
@@ -702,7 +701,7 @@ void AsksOver(PlayerNo player) {
         if (asker == player || row.asked == player) {
             End(asker);
         }
-        if (row.bound == player && !SwitchOn(TestSwitch::kGoneStillBinds)) {
+        if (row.bound == player) {
             row.bound.reset(); // (a yes that comes after all is judged by who the two are then: PutAnswer)
         }
     }

@@ -5,7 +5,6 @@
 #include <iterator>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
@@ -68,7 +67,6 @@ bool SceneLooksAt(CActionChara &body) {
 }
 
 std::optional<SceneWord> SceneWordNow(SceneSeen &seen) {
-    const bool any = SwitchOn(TestSwitch::kSplitWordAny); // (the twin: whatever event runs, and everyone in it)
     const bool here = CurrentPlace() != Place::kNone;
     const bool shown = here && SceneShown();
     seen.on = (shown && (seen.on || EventIsScene() || (!NoScene(EventNumberNow()) && OwnCamera()))) || (seen.on && here && EventGoesOn());
@@ -87,11 +85,11 @@ std::optional<SceneWord> SceneWordNow(SceneSeen &seen) {
         word.way = true;
         return word;
     }
-    if (!seen.on && !(any && (shown || AnyEvent()))) {
+    if (!seen.on) {
         return std::nullopt;
     }
     for (PlayerNo player : AllPlayers()) {
-        if (any || (roster::In(player) && InPlace(player) && InLinkGroup(player))) {
+        if (roster::In(player) && InPlace(player) && InLinkGroup(player)) {
             word.players |= 1u << player.row();
         }
     }

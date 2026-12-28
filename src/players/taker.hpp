@@ -43,7 +43,7 @@ void  AskFloorEvent(PlayerNo player, int event_no);
 // the event is nobody's any more (a shot called off).
 void  AsShooter(const std::function<int()> &block);
 void  UseUpEvent();
-// Spheda's step for each member but the one the globals hold, as before a shot was its player's own (the twin spheda-holds-floor).
+// Spheda's step for each member but the one the globals hold, as before a shot was its player's own.
 int   SphidaStepBeside(CSphida *sphida);
 
 // The event that just ended on a jump to another place (EventLoop's answer): the player whose event it was, once; nothing when it was

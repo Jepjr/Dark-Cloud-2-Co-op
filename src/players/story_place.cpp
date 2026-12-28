@@ -19,7 +19,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
@@ -349,7 +348,7 @@ int MapLeft() {
 const Told &AskedFloor(int stage, int floor, int from) {
     Told     &told = ToldOf(stage, floor, from);
     const int visits = VisitsOf(stage, floor);
-    if (!told.asked || !told.plain || told.visits != visits || SwitchOn(TestSwitch::kFloorsAskedAnew)) {
+    if (!told.asked || !told.plain || told.visits != visits) {
         told.story = ToCome({.kind = PlaceAhead::Kind::kFloor, .stage = stage, .floor = floor, .from = from});
         told.flag = g_ahead.flag;
         told.plain = g_ahead.plain;
@@ -366,7 +365,7 @@ const Told &AskedFloor(int stage, int floor, int from) {
 bool ToCome(const PlaceAhead &place) {
     if (place.kind == PlaceAhead::Kind::kFloor) {
         AskFloor(place, -1, [] { return g_ahead.story || g_ahead.town >= 0; });
-        if (g_ahead.story || g_ahead.town < 0 || SwitchOn(TestSwitch::kFloorTownUnasked)) {
+        if (g_ahead.story || g_ahead.town < 0) {
             return g_ahead.story;
         }
         const bool plain = g_ahead.plain; // (a floor that is a town's map, and floor 0, the town: the scene is that map's)
@@ -398,7 +397,7 @@ std::vector<int> FloorsToPick(int stage, int from, int to) {
             floors.push_back(floor);
         }
     }
-    const int on = save.floor_id[SwitchOn(TestSwitch::kGateFirstDungeon) ? 0 : stage];
+    const int on = save.floor_id[stage];
     for (int gate = from; gate <= to && DngMainScene != nullptr && CurrentPlace() == Place::kDungeon; ++gate) {
         if (const int next = DngMainScene->battle_area.floor_manager.GetDngMapNextFloorID(on, gate); next > 0) {
             floors.push_back(next);
@@ -442,7 +441,7 @@ std::vector<FloorScene> FloorScenes(int stage, int floor) {
     constexpr std::size_t kMostScenes = 8;
     constexpr int         kNoTown = -1; // (its own scenes alone: no map is left)
     Told                 &told = ToldOf(stage, floor, kNoTown);
-    if (told.scenes && told.visits == VisitsOf(stage, floor) && !SwitchOn(TestSwitch::kFloorsAskedAnew)) {
+    if (told.scenes && told.visits == VisitsOf(stage, floor)) {
         return *told.scenes;
     }
     const PlaceAhead        place{.kind = PlaceAhead::Kind::kFloor, .stage = stage, .floor = floor};

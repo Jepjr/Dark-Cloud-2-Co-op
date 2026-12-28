@@ -10,7 +10,6 @@
 #include <span>
 
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/roster.hpp"
 
@@ -42,7 +41,7 @@ template <class Among> std::optional<PlayerNo> LeadOf(Among among, unsigned lent
             continue;
         }
         const roster::Entry         row = roster::Of(player);
-        const bool                  kept = row.state == roster::Member::kGone && !row.said_quit && !SwitchOn(TestSwitch::kGoneLeads);
+        const bool                  kept = row.state == roster::Member::kGone && !row.said_quit;
         const std::optional<HeroId> hero = kept ? row.character.Person() : roster::PersonOf(player);
         if (hero ? (lent & (1u << hero->chr_no())) == 0 : !kept && !roster::In(player)) {
             return player;

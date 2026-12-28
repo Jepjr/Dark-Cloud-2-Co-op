@@ -22,7 +22,6 @@
 #include <optional>
 #include <type_traits>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
@@ -44,9 +43,9 @@ struct ShotRecords {
 };
 ShotRecords g_shots;
 
-// Whether the draw writes the photo's state itself: the plain game (no player in the place), and the twin photo-in-draw.
+// Whether the draw writes the photo's state itself: the plain game (no player in the place).
 bool DrawWrites() {
-    return !Resident() || SwitchOn(TestSwitch::kPhotoInDraw);
+    return !Resident();
 }
 
 // A value of the game's as the player holds it now (swap::ValueAt); the game's own when the swap set has no such field.
@@ -71,10 +70,6 @@ void ResetShot(PlayerNo player) {
     g_shots.record[player.row()] = {};
 }
 
-bool PicturesUntold() {
-    return SwitchOn(TestSwitch::kPhotosTogetherUntold);
-}
-
 void HandShot(PlayerNo player) {
     PlayerOwnRow &own = OwnRow(player);
     if (!own.seat || DrawWrites() || BodyOf(player) == nullptr) {
@@ -83,7 +78,7 @@ void HandShot(PlayerNo player) {
         return;
     }
     const bool store = ValueOf(player, TakePhotoMode) == TAKE_PHOTO_STORE;
-    const bool linked = LockstepInputsOn() && !PicturesUntold();
+    const bool linked = LockstepInputsOn();
     own.shot_sent = own.shot_sent && store && linked;
     if (own.shot_sent || (!linked && KeptShot(player).made)) { // (its store has not taken the last one yet)
         own.shot = {};
@@ -108,9 +103,6 @@ void HandShot(PlayerNo player) {
     }
     if (shot.picture) {
         own.pictures.asks.push_back({PictureAsk{}, {shot}});
-        if (PicturesUntold()) {
-            HandPictures(player, own.pictures); // (the twin: its own copy's step alone; unlinked the read does it)
-        }
     }
 }
 
@@ -170,7 +162,7 @@ void CoopSeamPhotoStep(void (*shutter_done)(), void (*store_done)(), CInventUser
 
 void CoopSeamVillagerPose(void (*game)(int), int slot) {
     const std::optional<PlayerNo> view = ViewPassPlayer();
-    if (!view || SwitchOn(TestSwitch::kVillagerPoseOwn)) { // the plain game, or the twin: the draw's own line
+    if (!view) { // the plain game: the draw's own line
         game(slot);
         return;
     }
@@ -188,9 +180,6 @@ void CoopSeamVillagerPoses(CScene *scene) {
 // Beside the photo's: every villager's step, for every player. One the game's call holds already is not taken again (its stay is counted up), so each is
 // let go once.
 void CoopSeamVillagersStay(CScene *scene, int (&stay)[32]) {
-    if (SwitchOn(TestSwitch::kVillagersStayOne)) {
-        return;
-    }
     for (PlayerNo player : AllPlayers()) {
         CActionChara *const body = InPlace(player) ? BodyOf(player) : nullptr;
         if (body == nullptr) {

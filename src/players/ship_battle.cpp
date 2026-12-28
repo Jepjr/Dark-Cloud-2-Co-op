@@ -9,7 +9,6 @@
 #include <optional>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/entrance.hpp"
@@ -50,7 +49,7 @@ int &AstrayOf(PlayerNo player) {
 }
 
 bool OnShip() {
-    if (!SessionOpen() || CurrentPlace() != Place::kDungeon || SwitchOn(TestSwitch::kShipScriptHero)) {
+    if (!SessionOpen() || CurrentPlace() != Place::kDungeon) {
         return false;
     }
     CScene *const     scene = PlaceScene();
@@ -219,7 +218,7 @@ void Step() {
         }
         guarded = guarded || (GuardsLin(player) && IsAtLins(player));
     }
-    if (guarded && !SwitchOn(TestSwitch::kShipFlamesLate)) {
+    if (guarded) {
         LightFlames();
     }
 }
@@ -235,7 +234,7 @@ bool KeepsHero() {
 }
 
 bool Opens() {
-    if (!OnShip() || SwitchOn(TestSwitch::kShipChangeShut)) {
+    if (!OnShip()) {
         return false;
     }
     if (const std::optional<PlayerNo> alone = Alone()) {
@@ -248,7 +247,7 @@ bool Opens() {
 }
 
 bool RanksByDeck() {
-    return OnShip() && !SwitchOn(TestSwitch::kShipOneRank);
+    return OnShip();
 }
 
 void ResetAstray(PlayerNo player) {
@@ -303,6 +302,5 @@ bool CoopSeamMonsterMakes(const CActiveMonster *monster, int made) {
 // Gaspard's script ends the lock-on on him for the deck change and gives it back 60 frames later (gaspard_boss.luau:411-422). Where nobody changes decks he
 // is still being fought: a hit in that time ends the wait, and the lock-on would stay off until his next phase, or for good.
 bool CoopSeamMonsterAttrib(const CActiveMonster *monster, int mask, int on) {
-    return on != 0 && mask == MONSTER_ATTRIB_NO_LOCK_ON && monster->monster_id == ship_battle::kGaspard && ship_battle::OnShip() && !ship_battle::Alone() &&
-           !SwitchOn(TestSwitch::kShipLockLost);
+    return on != 0 && mask == MONSTER_ATTRIB_NO_LOCK_ON && monster->monster_id == ship_battle::kGaspard && ship_battle::OnShip() && !ship_battle::Alone();
 }

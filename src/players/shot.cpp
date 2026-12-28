@@ -8,7 +8,6 @@
 #include <iterator>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/body_files.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
@@ -136,9 +135,7 @@ void BeginShot(PlayerNo player) {
     g_shot.boxes = BoxesHere();
     DngStatus.mode = DNG_STATUS_FIELD; // (a shot starts from the field alone: sphida.cpp Step; its camera is the field's, 0)
     DngMainScene->active_camera = DngMainScene->before_camera = 0;
-    if (!SwitchOn(TestSwitch::kEventFilesInFrame)) { // (the one bank its script enters, with its models: sphida_shot)
-        ReadBanksAhead({"snd2/mon/en_900.sound.json"}, "a Spheda shot's");
-    }
+    ReadBanksAhead({"snd2/mon/en_900.sound.json"}, "a Spheda shot's"); // (the one bank its script enters, with its models: sphida_shot)
     LogLine("players: player %d's Spheda shot begins, its own: the floor goes on", player.number());
 }
 

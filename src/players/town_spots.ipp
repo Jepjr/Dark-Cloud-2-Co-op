@@ -32,7 +32,7 @@ bool IsTownSpot(int number) {
 
 // Asked by a press, it is one player's at a time, as a villager is. Walked into it bars the way (the guards put who comes back), so it takes each who comes.
 bool SpotPressed(const CSceneEventData &asked) {
-    return (asked.event.flag & (FUNC_EVENT_ACTION | FUNC_EVENT_ITEM)) != 0 || SwitchOn(TestSwitch::kSpotAsksOne);
+    return (asked.event.flag & (FUNC_EVENT_ACTION | FUNC_EVENT_ITEM)) != 0;
 }
 
 // How often each villager is held still: a slot counts what its own script adds, for another player's may hold the same one.
@@ -66,9 +66,6 @@ void LetVillagersGo(EventSlot &slot) {
         villager.stay = static_cast<decltype(villager.stay)>(std::max(villager.stay - held, 0));
         if (villager.stay == 0 && villager.place != nullptr) { // (another who speaks to it holds it still)
             villager.req_motion = villager.place->motion; // (StepVillager sets it and puts the villager where it stood)
-        }
-        if (SwitchOn(TestSwitch::kSpotHoldsOne)) {
-            break;
         }
     }
 }

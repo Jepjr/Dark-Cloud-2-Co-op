@@ -1,7 +1,6 @@
 // place_lead.cpp: the rule of place_lead.hpp. Jep, 2026-12-22.
 #include "coop/players/place_lead.hpp"
 
-#include "coop/core/switches.hpp"
 #include "coop/players/trade.hpp"
 
 namespace coop::lead {
@@ -35,15 +34,12 @@ unsigned Lends(unsigned story_party, unsigned lent) {
             played |= 1u << hero->chr_no();
         }
         const std::optional<HeroId> its = roster::Of(player).character.Person();
-        if (its && roster::HolderOf(Character::Hero(*its)) == player && !SwitchOn(TestSwitch::kLoanDroppedEnds)) {
+        if (its && roster::HolderOf(Character::Hero(*its)) == player) {
             kept |= 1u << its->chr_no();
         }
     }
-    if (SwitchOn(TestSwitch::kHeroLoanOff)) {
-        return 0u;
-    }
     const unsigned begins = in > 1 ? played : 0u;
-    const unsigned lasts = SwitchOn(TestSwitch::kLoanEndsAlone) ? 0u : (played | kept) & lent;
+    const unsigned lasts = (played | kept) & lent;
     return (begins | lasts) & ~story_party;
 }
 

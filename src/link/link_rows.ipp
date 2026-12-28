@@ -106,7 +106,7 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
     }
     for (PlayerNo player : AllPlayers()) {
         const unsigned char *row = &bytes[static_cast<std::size_t>(player.row()) * 4];
-        if (row[0] > static_cast<unsigned char>(roster::Member::kGone) || !roster::LeaveOf(player, row[1], Apart::kHere) || row[3] > 1 ||
+        if (row[0] > static_cast<unsigned char>(roster::Member::kGone) || !roster::LeaveOf(player, row[1]) || row[3] > 1 ||
             (row[0] != static_cast<unsigned char>(roster::Member::kOut) && !Character::FromNumber(row[2]))) {
             return std::nullopt;
         }
@@ -147,7 +147,7 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
         TakeIntoRoster(l, player, Character::FromNumber(row[2]));
         l.took[player.row()] = row[3] != 0;
         if (state == roster::Member::kGone) {
-            roster::Apply(*roster::LeaveOf(player, row[1], carried.apart.Of(player))); // (as on the copy whose rows these are; read above)
+            roster::Apply(*roster::LeaveOf(player, row[1])); // (as on the copy whose rows these are; read above)
         }
     }
     for (PlayerNo player : AllPlayers()) { // (after the Roster took each in: a join starts its record)

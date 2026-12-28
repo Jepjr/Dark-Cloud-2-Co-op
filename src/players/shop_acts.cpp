@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/item_rule.hpp"
 #include "coop/players/key_items.hpp"
@@ -113,7 +112,7 @@ void Run(PlayerNo player, const PlayerAct &act, CGameDataUsed *sold) {
         LogLine("players: acts: player %d sold %d of item %d for %d", player.number(), note.count, note.item, note.total);
         return;
     }
-    if (const int why = SwitchOn(TestSwitch::kShopBuyUnasked) ? SHOP_MENU_ERROR_NONE : RefusedFor(*user, shop, note); why != SHOP_MENU_ERROR_NONE) {
+    if (const int why = RefusedFor(*user, shop, note); why != SHOP_MENU_ERROR_NONE) {
         LogLine("players: acts: player %d's purchase of %d of item %d is refused (%d): the world's stands", player.number(), note.count, note.item, why);
         g_refused[player.row()] = Refused{g_refused[player.row()].times + 1, why, note.item};
         return;

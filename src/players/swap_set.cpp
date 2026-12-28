@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/mod_numbers.hpp"
@@ -394,12 +393,6 @@ Field *Named(const char *name) {
     return nullptr;
 }
 
-// The twin ridepod-voice-shared: the Ridepod's voice is one for everyone, the globals', whoever's pass runs. Asked at each exchange, never at
-// the binding: a floor binds its fields in a moment's replay, where every switch is held off.
-bool SharedByTwin(const Field &field) {
-    return field.address == reinterpret_cast<const unsigned char *>(&VoiceUnit) && SwitchOn(TestSwitch::kRidepodVoiceShared);
-}
-
 // Whether a kept field with an apart rule is apart now (BindKept): its players' values are exchanged in the globals.
 bool IsApart(const Field &field) {
     return field.apart == nullptr || field.apart();
@@ -411,7 +404,7 @@ unsigned char *LiveAt(const Field &field) {
 
 // Whether the pass exchanges the field: a bound one, and for a drawing pass only a field its line marks.
 bool Exchanged(const Field &field, bool draw) {
-    return field.address != nullptr && (!draw || LineOf(field).draw) && !SharedByTwin(field) && IsApart(field);
+    return field.address != nullptr && (!draw || LineOf(field).draw) && IsApart(field);
 }
 
 // The player's value of a line that is not bound here, as an anchor gave it; nullptr: none given.
@@ -426,17 +419,10 @@ std::size_t SizeNow(const Field &field) {
     return field.address != nullptr ? static_cast<std::size_t>(field.size) : g_swap.given[&field - g_swap.fields].size() / kMaxPlayers;
 }
 
-// Where the player's value of the field is now (ValueAt), or an anchor's of a line no routine here has bound. The twin value-by-holder: the globals' for the holder, else its copy,
-// whoever's copy is in (the party row's reader before s7-party-life).
+// Where the player's value of the field is now (ValueAt), or an anchor's of a line no routine here has bound.
 const unsigned char *Now(const Field &field, PlayerNo player) {
     if (field.address == nullptr) {
         return Given(field, player);
-    }
-    if (SharedByTwin(field)) {
-        return field.address;
-    }
-    if (SwitchOn(TestSwitch::kValueByHolder)) {
-        return g_swap.holder == player ? field.address : Copy(field, player);
     }
     const bool in = g_swap.entered && Exchanged(field, g_swap.entered_draw); // (another player's copy is in this field)
     if (in && *g_swap.entered == player) {
@@ -450,7 +436,7 @@ const unsigned char *Now(const Field &field, PlayerNo player) {
 
 // The player's party bits now, as Now answers for a field (an exchange that is no draw's puts them in too).
 unsigned PartyBitsNow(PlayerNo player) {
-    const bool in = g_swap.entered && !g_swap.entered_draw && !SwitchOn(TestSwitch::kValueByHolder);
+    const bool in = g_swap.entered && !g_swap.entered_draw;
     if (in && *g_swap.entered == player) {
         return LivePartyBits();
     }
@@ -471,11 +457,7 @@ void PutPartyBits(unsigned bits) {
         if (picked == ((status & PARTY_CHARA_STATUS_IN_PARTY) != 0)) {
             continue;
         }
-        if (SwitchOn(TestSwitch::kSupportJoinedLost)) {
-            status = static_cast<u16>(status ^ PARTY_CHARA_STATUS_IN_PARTY);
-        } else {
-            status = static_cast<u16>(picked ? (status & PARTY_CHARA_STATUS_IN_HOUSE) | PARTY_CHARA_STATUS_IN_PARTY : UnpickedStatus(status));
-        }
+        status = static_cast<u16>(picked ? (status & PARTY_CHARA_STATUS_IN_HOUSE) | PARTY_CHARA_STATUS_IN_PARTY : UnpickedStatus(status));
     }
 }
 
@@ -530,17 +512,9 @@ namespace {
 // Whether a line's binding starts its field at zero, the live value and every player's copy (Line::fresh): a routine's static
 // is bound at its routine's first run in a session, and its value then is what this copy last left in it (an earlier session
 // of a copy that comes back, a host's play before it hosted, nothing on a fresh joiner), which every player not holding the
-// globals takes as its copy, summed until its join. The twin battle-time-history: the battle view's time statics take this
-// copy's value at their binding, as before (DCO2-NEW-coop-s7-return-replay: a return's player 2 summed the earlier session's
-// time of day, its leader's player 2 the leader's start value).
+// globals takes as its copy, summed until its join (DCO2-NEW-coop-s7-return-replay: a return's player 2 summed the earlier
+// session's time of day, its leader's player 2 the leader's start value).
 bool Fresh(const Line &line) {
-    if (SwitchOn(TestSwitch::kBattleTimeHistory) &&
-        (std::strcmp(line.name, "BattleParamater_Time") == 0 || std::strcmp(line.name, "BattleParamater_TimeBand") == 0)) {
-        return false;
-    }
-    if (SwitchOn(TestSwitch::kFieldOwnLeftover) && (std::strcmp(line.name, "old_angle") == 0 || std::strcmp(line.name, "npc_heal_cnt") == 0)) {
-        return false; // (the twin: what this copy last left in it, as before)
-    }
     return line.fresh;
 }
 
@@ -589,7 +563,7 @@ bool BindAs(void *address, int size, const char *name, std::optional<Kind> kind)
     if (Fresh(LineOf(*field))) {
         std::memset(field->address, 0, static_cast<std::size_t>(size));
     }
-    if (const FirstBytes &first = g_first[field - g_swap.fields]; first.size == size && !SwitchOn(TestSwitch::kGeoramaEditorHistory)) {
+    if (const FirstBytes &first = g_first[field - g_swap.fields]; first.size == size) {
         std::memcpy(field->address, first.bytes, static_cast<std::size_t>(size));
     }
     for (int row = 0; row < kMaxPlayers; ++row) {
@@ -1022,9 +996,6 @@ bool ValuesFit(const unsigned char *data, std::size_t size) {
 // This set becomes the giver's as it made the anchor: whose values the globals hold and the place they are of too, so all that follows (the
 // place's start, a line's first run, the first member's join) is the giver's own way, with nothing of an arriver's in it.
 bool TakeValues(const unsigned char *data, std::size_t size) {
-    if (SwitchOn(TestSwitch::kAnchorNoValues)) { // (the twin: what this copy's session and its place's start gave them)
-        return false;
-    }
     if (!ValuesFit(data, size)) {
         LogLine("players: FAULT: the anchor's values of every player (%zu bytes) are not this copy's: not taken\n", size);
         return false;
@@ -1287,7 +1258,7 @@ void ResetPlayer(PlayerNo player) {
 }
 
 void SetPartyBits(PlayerNo player, unsigned bits) { // (where PartyBitsNow finds them)
-    const bool in = g_swap.entered && !g_swap.entered_draw && !SwitchOn(TestSwitch::kValueByHolder);
+    const bool in = g_swap.entered && !g_swap.entered_draw;
     if ((in && *g_swap.entered == player) || (!in && g_swap.holder == player)) {
         PutPartyBits(bits);
     } else if (g_swap.holder == player) {
@@ -1398,18 +1369,17 @@ void Keep(PlayerNo player, bool draw) {
 }
 
 namespace {
-// A kept field's resting player. The twin first-holder-takes-globals: none, as before (the first holder took them as the game's own).
+// A kept field's resting player.
 std::optional<PlayerNo> RestingOf(const Field &field) {
-    if (field.address == nullptr || field.store == nullptr || SwitchOn(TestSwitch::kFirstHolderTakesGlobals)) {
+    if (field.address == nullptr || field.store == nullptr) {
         return std::nullopt;
     }
     return Resting();
 }
 } // namespace
 
-// The twin bag-by-lowest: the lowest player in, whoever's bag was said to be there, as before.
 std::optional<PlayerNo> Resting() {
-    return g_swap.rests && !SwitchOn(TestSwitch::kBagByLowest) ? g_swap.rests : roster::LowestIn();
+    return g_swap.rests ? g_swap.rests : roster::LowestIn();
 }
 void Rests(std::optional<PlayerNo> player) {
     g_swap.rests = player;
@@ -1437,12 +1407,6 @@ void Handover(std::optional<PlayerNo> from, std::optional<PlayerNo> to) {
             }
         }
         Keep(*to, false);
-    } else if (!to && from && SwitchOn(TestSwitch::kBagByLowest)) { // (the twin: the lowest player's laid there, as before)
-        for (Field &field : Fields()) {
-            if (const std::optional<PlayerNo> resting = RestingOf(field); resting && *resting != *from) {
-                std::memcpy(LiveAt(field), Copy(field, *resting), static_cast<std::size_t>(field.size));
-            }
-        }
     } else if (to && to != from) {
         for (Field &field : Fields()) {
             if (field.address != nullptr) {
@@ -1475,18 +1439,12 @@ bool InGlobals(PlayerNo player) {
 }
 
 void Leave(PlayerNo player, bool draw) {
-    bool dropped = !SwitchOn(TestSwitch::kSwapDrop);
     for (Field &field : Fields()) {
         if (!Exchanged(field, draw)) {
             continue;
         }
         std::memcpy(Copy(field, player), field.address, static_cast<std::size_t>(field.size));
-        const auto size = static_cast<std::size_t>(field.size);
-        if (!dropped && std::memcmp(field.address, field.kept.data(), size) != 0) {
-            dropped = true; // the twin swap-drop: the first field whose values differ is left out on the way back
-            continue;
-        }
-        std::memcpy(field.address, field.kept.data(), size);
+        std::memcpy(field.address, field.kept.data(), static_cast<std::size_t>(field.size));
     }
     PutBackInput();
     if (!draw) {

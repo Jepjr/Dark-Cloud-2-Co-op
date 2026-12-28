@@ -3,7 +3,6 @@
 
 #include <utility>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/records.hpp"
 #include "coop/players/trade.hpp"
 #include "coop/state/checksum.hpp"
@@ -66,7 +65,7 @@ std::optional<Character> CharacterOf(PlayerNo player) {
 }
 
 std::optional<Character> CharacterAnywhere(PlayerNo player) {
-    const bool elsewhere = RowOf(player).elsewhere && !SwitchOn(TestSwitch::kGoneTradeDropped);
+    const bool elsewhere = RowOf(player).elsewhere;
     return elsewhere ? std::optional<Character>(RowOf(player).character) : CharacterOf(player);
 }
 
@@ -139,13 +138,10 @@ Refusal Apply(const Leave &command) {
     Row &row = RowOf(command.player);
     const bool in = row.state == Member::kIn, kept = row.elsewhere;
     const bool quits = row.state == Member::kGone && !row.said_quit && command.said_quit; // (it dropped, and quit after: its hero is free)
-    if (!in && !kept && SwitchOn(TestSwitch::kDroppedQuitKept)) {
-        return Refusal::kNotIn;
-    }
     if (!in && !quits) {
         return Refusal::kNotIn;
     }
-    row.elsewhere = command.elsewhere && !command.said_quit && !SwitchOn(TestSwitch::kPartedLeaveResets);
+    row.elsewhere = command.elsewhere && !command.said_quit;
     if (row.elsewhere) {
         trade::AsksOver(command.player); // (a question between it and one here ends, its numbers go on; a trade made with it runs)
     } else if (in || kept) { // (one that dropped here had its leave step then)
@@ -187,11 +183,11 @@ unsigned char GoneByte(PlayerNo player) {
     return static_cast<unsigned char>(row.state != Member::kGone ? 0 : row.said_quit ? 1 : row.elsewhere ? 2 : 0);
 }
 
-std::optional<Leave> LeaveOf(PlayerNo player, unsigned char gone, Apart now) {
+std::optional<Leave> LeaveOf(PlayerNo player, unsigned char gone) {
     if (gone > 2) {
         return std::nullopt;
     }
-    return Leave{player, gone == 1, SwitchOn(TestSwitch::kElsewhereUncarried) ? now == Apart::kParted : gone == 2};
+    return Leave{player, gone == 1, gone == 2};
 }
 
 void StartSession() {

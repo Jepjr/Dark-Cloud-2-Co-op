@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/leave.hpp"
@@ -127,9 +126,7 @@ void PutRoomIn(CScene &scene, int slot) {
     }
     ExchangeThings(scene, slot);
     SetGameRoom(slot);
-    if (!SwitchOn(TestSwitch::kRoomMapByOrder)) {
-        state::StateHeapMapSlot(slot);
-    }
+    state::StateHeapMapSlot(slot);
 }
 
 void PutRoomOut(CScene &scene) {
@@ -201,8 +198,8 @@ std::array<int, kMaxPlayers> Wanted(bool inside) {
     for (PlayerNo player : AllPlayers()) {
         const PlayerAway &away = SessionRow(player).away;
         if (inside) {
-            const bool in_house = away.house != 0 && away.floor == 0 && !SwitchOn(TestSwitch::kHousePartGoes); // (last known 0: no house of this town)
-            const bool untold = Untold(away) && !SwitchOn(TestSwitch::kUntoldPartGoes);
+            const bool in_house = away.house != 0 && away.floor == 0; // (last known 0: no house of this town)
+            const bool untold = Untold(away);
             wanted[player.row()] = !InPlace(player) && away.away && (in_house || untold) ? static_cast<int>(away.last_part) : 0;
         } else if (InPlace(player)) {
             wanted[player.row()] = OwnPart(player);
@@ -220,7 +217,6 @@ void NotePartsUsed(const TownRooms &rooms) {
     for (PlayerNo player : AllPlayers()) {
         used = used || (InPlace(player) && Fishes(player));
     }
-    used = used && !SwitchOn(TestSwitch::kUsedPartGoes);
     if (used && !g_room_read.in_use) {
         g_room_read.used = rooms;
     }
@@ -248,7 +244,7 @@ int OwnPart(PlayerNo player) {
         return kTownOfParts;
     }
     const int own = g_own_parts[player.row()];
-    return own != 0 && !SwitchOn(TestSwitch::kPartFirstAlone) ? own : InInterior() == 0 && IsTownPart(GetSubMapNo()) ? GetSubMapNo() : kTownOfParts;
+    return own != 0 ? own : InInterior() == 0 && IsTownPart(GetSubMapNo()) ? GetSubMapNo() : kTownOfParts;
 }
 
 TownRooms RoomsNow() {
@@ -412,7 +408,7 @@ void PartsStep(void (*read)(int)) {
     const auto has = [&](int part) { return among(wanted, part) || among(inside, part) || used(part); };
     const int  outdoors = first(wanted), due = outdoors != 0 ? outdoors : first(inside);
     int        to = 0;
-    for (int slot = 1; slot <= (SwitchOn(TestSwitch::kPartOneRoom) ? 1 : kTownRooms); ++slot) { // (that: a row's way to a part with no room)
+    for (int slot = 1; slot <= kTownRooms; ++slot) {
         const int part = rooms.part[slot - 1];
         if (part != 0 && has(part)) {
             continue;
@@ -476,7 +472,7 @@ using namespace coop;
 // (PartsStep); no player's pass, the plain game, at once as it was.
 void CoopSeamTownPartRead(void (*once)(int), int part) {
     const std::optional<PlayerNo> player = PassingPlayer();
-    if (!player || SwitchOn(TestSwitch::kPartFirstAlone)) {
+    if (!player) {
         once(part);
         return;
     }

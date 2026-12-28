@@ -30,7 +30,6 @@
 #include <optional>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/game_api.hpp"
@@ -103,8 +102,7 @@ bool PickIn(PlayerNo player) {
 // every player on its floor (163).
 bool Reaches(PlayerNo player, int npc, int person) {
     for (PlayerNo reached : AllPlayers()) {
-        const bool friends = npc == PARTY_NPC_PRIEST_BRUNO && roster::In(reached) && !SwitchOn(TestSwitch::kBrunoOwnOnly) &&
-                             (InPlace(reached) || SwitchOn(TestSwitch::kBrunoAnyFloor));
+        const bool friends = npc == PARTY_NPC_PRIEST_BRUNO && roster::In(reached) && InPlace(reached);
         const std::optional<HeroId> hero = reached == player || friends ? roster::PersonOf(reached) : std::nullopt;
         if (hero && hero->chr_no() == person) {
             return true;
@@ -114,7 +112,7 @@ bool Reaches(PlayerNo player, int npc, int person) {
 }
 
 bool Unique() {
-    return SupportUnique() && !SwitchOn(TestSwitch::kSupportSameAllowed);
+    return SupportUnique();
 }
 
 // The player who has that townsperson beside the one whose pick is in; nothing: nobody.
@@ -160,7 +158,7 @@ void RunOwedRefresh(PlayerNo player) {
     int &hours = g_support.owed[player.row()];
     CUserDataManager *user = GetUserDataMan();
     CSaveData        *save = GetSaveData();
-    if (hours <= 0 || user == nullptr || save == nullptr || SwitchOn(TestSwitch::kSupportAskerOnly)) {
+    if (hours <= 0 || user == nullptr || save == nullptr) {
         hours = 0;
         return;
     }
@@ -199,7 +197,7 @@ unsigned StartBits(PlayerNo player, unsigned live) {
 
 void FloorReveals(PlayerNo player) {
     CBattleCharaInfo *info = GetBattleCharaInfo();
-    if (DngMainScene == nullptr || info == nullptr || g_handed.reveal == nullptr || SwitchOn(TestSwitch::kSupportMapLoader)) {
+    if (DngMainScene == nullptr || info == nullptr || g_handed.reveal == nullptr) {
         return;
     }
     const s16 kept = info->now_npc;
@@ -211,17 +209,17 @@ void FloorReveals(PlayerNo player) {
 bool MayReviveSelf(PlayerNo player) {
     CUserDataManager           *user = GetUserDataMan();
     const std::optional<HeroId> hero = roster::PersonOf(player);
-    if (user == nullptr || !hero || BattleAreaScene == nullptr || SwitchOn(TestSwitch::kBrunoNoChoice)) {
+    if (user == nullptr || !hero || BattleAreaScene == nullptr) {
         return false;
     }
     return PickOf(player) == PARTY_NPC_PRIEST_BRUNO && (BattleAreaScene->floor_status & DNG_FLOOR_DISABLE_ITEMS) == 0 && // (the page's boss floor)
            user->GetHp(hero->chr_no()) < 1.0f && // (whom his lines get up; a form's hero turned to stone they do not)
-           (user->UseNpcAbility(PARTY_NPC_PRIEST_BRUNO, kReviveCommand, 0) != 0 || SwitchOn(TestSwitch::kBrunoGaugeAny));
+           user->UseNpcAbility(PARTY_NPC_PRIEST_BRUNO, kReviveCommand, 0) != 0;
 }
 
 HeroAlone::HeroAlone(PlayerNo player, int npc) {
     CUserDataManager *user = GetUserDataMan();
-    if (user == nullptr || !roster::In(player) || SwitchOn(TestSwitch::kSupportAbilityParty)) {
+    if (user == nullptr || !roster::In(player)) {
         return;
     }
     for (int person = 0; person < kPersons; ++person) {
@@ -342,7 +340,7 @@ int CoopSeamNpcPicked(int chara) {
 
 void CoopSeamWeaponPickFavours(void (*favours)(int &, int, int), int *favoured, int pick, int item_type) {
     favours(*favoured, pick, item_type); // (the game's line: the pick in the globals)
-    if (!support::AnyIn() || SwitchOn(TestSwitch::kSupportLevelOwn)) {
+    if (!support::AnyIn()) {
         return;
     }
     for (PlayerNo player : AllPlayers()) {
@@ -384,7 +382,7 @@ void CoopSeamScriptPick(int open) {
         const std::optional<PlayerNo> starter = support::AnyIn() ? EventStarterNow() : std::nullopt;
         call = {};
         call.open = support::AnyIn();
-        if (starter && !swap::Live(*starter) && !SwitchOn(TestSwitch::kSupportStoryHero)) {
+        if (starter && !swap::Live(*starter)) {
             const unsigned bits = swap::PartyBitsOf(*starter);
             call.kept = swap::LivePartyBits();
             call.starter = starter;
@@ -404,7 +402,7 @@ void CoopSeamScriptPick(int open) {
 
 void CoopSeamFloorPickReveal(void (*reveal)(DNG_BATTLE_AREA *), DNG_BATTLE_AREA *area) {
     support::g_handed.reveal = reveal;
-    if (!support::AnyIn() || SwitchOn(TestSwitch::kSupportMapLoader)) {
+    if (!support::AnyIn()) {
         reveal(area); // (the game's line; with players in, each one's as it comes onto the floor: FloorReveals)
     }
 }

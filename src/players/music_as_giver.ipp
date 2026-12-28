@@ -18,7 +18,7 @@ static_assert(std::is_trivially_copyable_v<GiverMusic>, "it goes as bytes");
 GiverMusic MusicNow() {
     GiverMusic    out;
     CScene *const scene = g_place.scene;
-    if (scene == nullptr || SwitchOn(TestSwitch::kReturnMusicOwn)) {
+    if (scene == nullptr) {
         return out;
     }
     const CScene::BGM_INFO *const info = scene->GetActiveBgmInfo();

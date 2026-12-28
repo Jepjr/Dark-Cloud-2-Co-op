@@ -48,14 +48,14 @@ void SayAnswer(PlayerNo player, PlayerNo starter, std::uint32_t number, Answer a
 // never matches a new question (ids, not slots).
 std::uint32_t NextNumber(PlayerNo starter);
 
-// A player of the session in another place than this one; any such (twin story-ask-here-only: none, as before).
+// A player of the session in another place than this one; any such.
 bool Apart(PlayerNo player);
 bool AnyApart();
 // A story scene to come by the starter's door, way, jump or talk while players of the session are in other places is refused, as DC1
 // (coop_worlds.cpp:11730 Refuse, :14312 PickRefuseApart, :14333 GatherRefuseApart, :11974 its Georama event): it does not go, and
 // nobody's scene starts. Each player apart is called (the starter's call asks; one still asking is not asked again) and is shown in its
 // row on the starter's screen as needed ("Needed for a Story Scene", once a scene and again after 4 s: key). In the step, every copy
-// alike. true: refused (twin story-apart-goes: called and told, then it goes with those here, as before).
+// alike. true: refused.
 bool RefusedApart(PlayerNo starter, int key);
 // Once a step on every copy of the group: a call of a starter here whose players apart have all answered it, or are all here, is over.
 void CallsOver();

@@ -4,8 +4,6 @@
 #include <cstring>
 #include <vector>
 
-#include "coop/core/switches.hpp"
-
 namespace coop {
 namespace {
 
@@ -57,9 +55,6 @@ void StartLifetime(Lifetime lifetime) {
         }
     }
     for (const WholeRecord &line : g_registry.whole) {
-        if (line.lifetime == Lifetime::kSession && SwitchOn(TestSwitch::kSessionKept)) { // the twin: nobody forgets them, as before
-            continue;
-        }
         if (StartsWith(line.lifetime, lifetime)) {
             line.reset();
         }
@@ -67,9 +62,6 @@ void StartLifetime(Lifetime lifetime) {
 }
 
 void LeaveStep(PlayerNo player) {
-    if (SwitchOn(TestSwitch::kLeaveKeeps)) { // the twin leave-keeps: the Roster says gone and nothing the player held is ended
-        return;
-    }
     for (const PlayerRecord &line : g_registry.lines) {
         if (line.leave != nullptr) {
             line.leave(player);
@@ -81,9 +73,6 @@ void LeaveStep(PlayerNo player) {
 }
 
 void StatePutStep() {
-    if (SwitchOn(TestSwitch::kOwnWordsKept)) { // the twin: a copy holds on to what it said in the world it left, as before
-        return;
-    }
     for (const PlayerRecord &line : g_registry.lines) {
         for (PlayerNo player : AllPlayers()) {
             if (line.put != nullptr) {

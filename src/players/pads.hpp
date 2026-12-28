@@ -31,9 +31,8 @@ bool PadsHandedOut();
 void SetSecondPortKept(bool kept);
 
 // The session's Time Speed (the save's fast_time) into the save's options, the read's first act (pads.cpp): this copy's own change
-// of it is the leader's ask only when the session's leader made it in its own menu here (leader_menu_here: that leader, whose menu
-// is open on this copy, a copy's own fact the read hands in, as it hands in a seat's pad).
-void PutSessionOptions(std::optional<PlayerNo> leader_menu_here);
+// of it is the leader's ask only when the session's leader made it in its own menu here.
+void PutSessionOptions();
 
 // A mode co-op ended is over (MainLoop's developer exit): the game's PadCtrl made anew from the pad as it is. A floor ends there by one more
 // frame of its loop with Start and Select put in the pad for that frame; the loop puts the pad back, not the PadCtrl made from it, and

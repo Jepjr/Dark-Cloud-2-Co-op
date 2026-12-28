@@ -13,7 +13,7 @@ class CGameDataUsed;
 namespace coop::rod {
 
 // The hero a rod goes to where this is asked: the person the player plays whose values the game's globals hold (a step pass, its own
-// menu's part, a view pass). Nobody seated (the plain game), or the twin rod-max-only: the game's own, Max.
+// menu's part, a view pass). Nobody seated (the plain game): the game's own, Max.
 HeroId Holder();
 // The holder is another than the game's own: its seams answer; else every game line stays as it is.
 bool Elsewhere();

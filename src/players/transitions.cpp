@@ -3,7 +3,6 @@
 
 #include <algorithm>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/story_place.hpp"
@@ -19,7 +18,7 @@ constexpr float kBlackFull = 128.0f;  // (effectlist.cpp CFadeInOut::FadeOut: th
 bool g_plain_arrival = false;
 
 bool Fast() {
-    return FastTransitions() && !SwitchOn(TestSwitch::kTransitionsNormal);
+    return FastTransitions();
 }
 
 } // namespace

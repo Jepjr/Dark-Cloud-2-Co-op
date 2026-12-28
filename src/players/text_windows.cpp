@@ -20,8 +20,7 @@
 // around the game's own routines; a copy may seat several players (any of its own players' press turns a window not its own).
 // All of it on any linked copy, whatever its data's languages (DCO2-NEW-coop-s7-host-settings: each player's Message Speed is its
 // own, DC1's DCO-212, so even two copies in one language reveal a window at their own players' speeds, and the step reads the
-// sayer's word: the sayer's own speed paces its talk on every copy); a game alone runs as the game does (and the twin
-// mes-window-own: the step reads each copy's own window, as before).
+// sayer's word: the sayer's own speed paces its talk on every copy); a game alone runs as the game does.
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -30,7 +29,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
@@ -111,9 +109,9 @@ template <class... Args> void Say(const char *format, Args... args) {
     coop::LogLine(format, args...);
 }
 
-// The step reads the sayers' words: linked, on any data (the twin mes-window-own: each copy's own window).
+// The step reads the sayers' words: linked, on any data.
 bool Neutral() {
-    return LockstepInputsOn() && !SwitchOn(TestSwitch::kMesWindowOwn);
+    return LockstepInputsOn();
 }
 
 SaidWindow *Find(std::uint32_t serial) {

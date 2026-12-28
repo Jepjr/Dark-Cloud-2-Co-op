@@ -6,7 +6,6 @@
 
 #include <array>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
@@ -255,7 +254,7 @@ using namespace coop;
 // first, every monster is measured for every player; then this one's own, which the monster's think reads, as the game has it.
 void CoopSeamMonsterNear(void (*measure)(CActiveMonster *, CActionChara *, float *, float *), CActiveMonster *monster, CActionChara *target,
                          float *target_pos, float *own_pos) {
-    if (!OnFloor() || SwitchOn(TestSwitch::kNearOne)) { // the twin near-one: the monster's own number for everyone, as before
+    if (!OnFloor()) {
         measure(monster, target, target_pos, own_pos);
         return;
     }
@@ -278,7 +277,7 @@ void CoopSeamMonsterNear(void (*measure)(CActiveMonster *, CActionChara *, float
 // CMonsterMan::ThinkHost's end, after the game ranked the monsters by their own numbers: every monster measured if none thought in
 // this step (the last one left is carried, or all stand still), the carried ones measured, then each player's ranks by its own.
 void CoopSeamMonstersRanked(void (*measure)(CActiveMonster *, CActionChara *, float *, float *)) {
-    if (OnFloor() && !SwitchOn(TestSwitch::kNearOne)) {
+    if (OnFloor()) {
         if (g_near.step != PlaceSteps()) {
             g_near.step = PlaceSteps();
             MeasureAll(measure);
@@ -291,7 +290,7 @@ void CoopSeamMonstersRanked(void (*measure)(CActiveMonster *, CActionChara *, fl
 // BattleAreaBGMCtrl's battle stance (the game's lines, moved unchanged): each member stands ready by the monster nearest to it; the
 // game's lines name scene slot 0's body alone. The music, below them, stays the place's.
 void CoopSeamBattleStance(void (*stance)(CActionChara *, float), CActionChara *player, float distance) {
-    if (!OnFloor() || SwitchOn(TestSwitch::kNearOne)) {
+    if (!OnFloor()) {
         stance(player, distance);
         return;
     }

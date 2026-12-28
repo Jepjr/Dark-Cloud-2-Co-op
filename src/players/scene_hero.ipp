@@ -12,7 +12,7 @@ namespace {
 
 // Whose body a script's switch loads: the player whose values the globals hold (the one the scene runs as; a scene of nobody's: the holder).
 std::optional<PlayerNo> SwitchedPlayer() {
-    if (!SessionOpen() || g_place.place != Place::kDungeon || SwitchOn(TestSwitch::kSceneHeroStays)) {
+    if (!SessionOpen() || g_place.place != Place::kDungeon) {
         return std::nullopt;
     }
     const std::optional<HolderNo> holder = swap::Holder();

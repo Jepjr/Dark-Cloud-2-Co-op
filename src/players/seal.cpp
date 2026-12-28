@@ -7,7 +7,6 @@
 #include <optional>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/leave.hpp"
@@ -90,10 +89,8 @@ void Decided(std::optional<story_call::Answer> answer, const char *how) {
     if (held.asked && answer != story_call::Answer::kSwap) {
         trade::TakeBack(held.goer); // (the swap's ask ends with its call; a yes that crosses it still trades: trade.cpp PutAnswer)
     }
-    if (!SwitchOn(TestSwitch::kSealToldByNumber) || !g_pick.last || g_pick.last->held.number != held.number) {
-        g_pick.last = Outcome{held, answer};
-        g_pick.told_ticks = 0;
-    }
+    g_pick.last = Outcome{held, answer};
+    g_pick.told_ticks = 0;
     g_pick.held.reset();
     g_pick.swap_ticks = 0;
     if (answer == story_call::Answer::kYes) {
@@ -132,14 +129,14 @@ std::optional<StageFloor> FloorAt(std::uint32_t place) {
 // Who plays the hero from here: with another group's yes in, the one it gave the hero to, though the trade runs here only in the field
 // (trade.hpp KeeperOf): the Roster still names the one who gave it, who is asked for nothing it can answer.
 std::optional<PlayerNo> KeeperNow(HeroId hero) {
-    return SwitchOn(TestSwitch::kSealPickRoster) ? roster::PlayerOf(Character::Hero(hero)) : trade::KeeperOf(hero);
+    return trade::KeeperOf(hero);
 }
 
 // Whether a go not taken yet has no call any more: its goer stands on the floor, or its call still asks or was ended by the yes; else the call
 // ended another way (its Circle crossed the yes), its goer is not in the session (one named gone elsewhere keeps its words: roster.hpp Leave), or
 // the goer calls for something else.
 bool CallGone(const Go &go) {
-    if (go.taken || SwitchOn(TestSwitch::kSealGoStays)) {
+    if (go.taken) {
         return false;
     }
     if (!roster::In(go.goer)) {
@@ -211,7 +208,7 @@ std::optional<Held> GoesFrame(int frame_ticks) {
         Decided(std::nullopt, "its goer is at the list no more: the call is over");
     }
     g_pick.swap_ticks += g_pick.held && g_pick.held->swaps ? static_cast<std::uint32_t>(frame_ticks) : 0;
-    if (g_pick.held && g_pick.swap_ticks > kGoTicks && !SwitchOn(TestSwitch::kSealSwapHeld)) { // (while its ask is up the goer's place is held, and the list steps no more)
+    if (g_pick.held && g_pick.swap_ticks > kGoTicks) { // (while its ask is up the goer's place is held, and the list steps no more)
         trade::TakeBack(g_pick.held->goer);
     }
     g_pick.told_ticks = std::min(g_pick.told_ticks + static_cast<std::uint32_t>(frame_ticks), kToldTicks + 1);
@@ -236,7 +233,7 @@ std::optional<Held> GoesFrame(int frame_ticks) {
         if (!go->taken && to && SessionRow(go->goer).away.floor == go->floor) {
             go->taken = LeaveForFloor(player, to->stage, to->floor);
         }
-        if (!to || ((go->ticks += static_cast<std::uint32_t>(frame_ticks)) > kGoTicks && !SwitchOn(TestSwitch::kSealGoUnlapsed))) {
+        if (!to || (go->ticks += static_cast<std::uint32_t>(frame_ticks)) > kGoTicks) {
             story_call::SayAnswer(player, go->goer, go->number, story_call::Answer::kLapsed);
             LogLine("players: seal: player %d's go to floor place %u lapsed\n", player.number(), static_cast<unsigned>(go->floor));
             go.reset();
@@ -261,7 +258,7 @@ std::optional<Held> GoesFrame(int frame_ticks) {
 void SwapsAgreed() {
     for (PlayerNo player : AllPlayers()) {
         const std::optional<trade::Ask> ask = InPlace(player) ? trade::AskTo(player) : std::nullopt;
-        if (!ask || InPlace(ask->asker) || trade::DueNow() || SwitchOn(TestSwitch::kSealSwapUnsaid)) {
+        if (!ask || InPlace(ask->asker) || trade::DueNow()) {
             continue;
         }
         const story_call::Call call = story_call::CallOf(ask->asker);
@@ -326,11 +323,11 @@ bool Take(std::span<const unsigned char> bytes, bool put) {
 }
 
 std::string LateWord(PlayerNo arriver) {
-    if (CurrentPlace() != Place::kDungeon || BattleAreaScene == nullptr || SwitchOn(TestSwitch::kSealAskOff)) {
+    if (CurrentPlace() != Place::kDungeon || BattleAreaScene == nullptr) {
         return {};
     }
     const std::optional<HeroId> hero = FloorsHero(BattleAreaScene->floor_status);
-    if (!hero || !Plays(*hero) || SwitchOn(TestSwitch::kSealLateQuiet)) {
+    if (!hero || !Plays(*hero)) {
         return {};
     }
     const HeroId sealed = *hero == HeroId(HeroId::Kind::Max) ? HeroId(HeroId::Kind::Monica) : HeroId(HeroId::Kind::Max);
@@ -339,7 +336,7 @@ std::string LateWord(PlayerNo arriver) {
 }
 
 bool GivesKept(Character hero) {
-    if (CurrentPlace() != Place::kDungeon || BattleAreaScene == nullptr || SwitchOn(TestSwitch::kSealKeptBarred)) {
+    if (CurrentPlace() != Place::kDungeon || BattleAreaScene == nullptr) {
         return false;
     }
     const std::optional<HeroId>   floors = FloorsHero(BattleAreaScene->floor_status);
@@ -348,7 +345,7 @@ bool GivesKept(Character hero) {
 }
 
 void Step(MayChange may) {
-    if (CurrentPlace() != Place::kDungeon || BattleAreaScene == nullptr || !WorldInField() || SwitchOn(TestSwitch::kSealGameOwn)) {
+    if (CurrentPlace() != Place::kDungeon || BattleAreaScene == nullptr || !WorldInField()) {
         return;
     }
     const std::optional<HeroId> hero = FloorsHero(BattleAreaScene->floor_status);
@@ -388,9 +385,6 @@ void CoopSeamSealSwitch(int *chara_no, int active) {
         *chara_no = active;
         return;
     }
-    if (SwitchOn(TestSwitch::kSealGameOwn)) {
-        return;
-    }
     const std::optional<HeroId> hero = seal::FloorsHero(BattleAreaScene->floor_status);
     if (hero && hero->chr_no() == *chara_no) { // (any other switch is a story's, its own)
         LogLine("players: seal: the floor's script asks for hero %d, hero %d is there: nobody is switched\n", *chara_no, active);
@@ -399,7 +393,7 @@ void CoopSeamSealSwitch(int *chara_no, int active) {
 }
 
 void CoopSeamSealChange(unsigned short *flags) {
-    if (!SessionOpen() || CurrentPlace() != Place::kDungeon || SwitchOn(TestSwitch::kSealGameOwn)) {
+    if (!SessionOpen() || CurrentPlace() != Place::kDungeon) {
         return;
     }
     const std::optional<HeroId> hero = seal::FloorsHero(*flags);
@@ -410,7 +404,7 @@ void CoopSeamSealChange(unsigned short *flags) {
 
 // The floor list's pick (seal.hpp Pick; DC1 ForceRefuseApart from_menu): in the step, on every copy of the group at the list.
 void CoopSeamSealPick(int *action, int stage, int floor, int jump, int cancel, int none) {
-    if (!SessionOpen() || SwitchOn(TestSwitch::kSealAskOff)) {
+    if (!SessionOpen()) {
         return;
     }
     const std::optional<PlayerNo> goer = seal::ListsPlayer();
@@ -420,11 +414,6 @@ void CoopSeamSealPick(int *action, int stage, int floor, int jump, int cancel, i
         if (held.asked && !trade::AskOf(held.goer) && trade::KeeperOf(held.hero) == held.goer) { // (its hero is the goer's; the body changes in the floor's field)
             seal::Decided(story_call::Answer::kSwap, "swapped: it goes");
             *action = jump;
-            return;
-        }
-        if (held.swaps && SwitchOn(TestSwitch::kSealSwapHeld)) { // (the twin: nothing but the trade's end ends an agreed swap)
-            *action = none;
-            seal::SwapStep(held, action, cancel);
             return;
         }
         if (goer != held.goer || seal::FloorPlace(stage, floor) != held.floor) {

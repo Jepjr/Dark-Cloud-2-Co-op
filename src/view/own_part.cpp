@@ -558,7 +558,7 @@ bool InAlbum(const USER_PICTURE_INFO *picture) {
     return user != nullptr && picture >= std::begin(user->invent_data.photo) && picture < std::end(user->invent_data.photo);
 }
 std::optional<PlayerNo> AlbumOwner(const USER_PICTURE_INFO *picture) {
-    return InAlbum(picture) && !PicturesUntold() ? ActOwner() : std::nullopt;
+    return InAlbum(picture) ? ActOwner() : std::nullopt;
 }
 void AskPicture(PlayerNo owner, PlayerPictures::One one) {
     one.ask.act = true;

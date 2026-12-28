@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/entrance.hpp"
@@ -410,9 +409,6 @@ ViewWrites::ViewWrites() : fields_(swap::ValueFieldCount()), before_(swap::Value
 
 ViewWrites::~ViewWrites() {
     ++g_view_guard.runs;
-    if (SwitchOn(TestSwitch::kPhotoInDraw)) { // the twin: what the view's code wrote is kept, as the game ran it
-        return;
-    }
     const char *first = swap::PutValues(before_);
     if (*first || fields_ != swap::ValueFieldCount()) {
         if (++g_view_guard.faults == 1) {
@@ -520,19 +516,12 @@ void CoopSeamPlayerPass(void (*pass)(), int draw) {
         draw != 0);
 }
 
-// MainKeyCore's map reveal (the game's block, moved unchanged): the floor's map is revealed where each member stands. The twin
-// map-resident: where the place's first player stands alone, as the game ran it.
+// MainKeyCore's map reveal (the game's block, moved unchanged): the floor's map is revealed where each member stands.
 void CoopSeamPlayerMapPass(void (*pass)()) {
-    const std::function<bool(coop::PlayerNo)> only = [](coop::PlayerNo player) {
-        return !coop::SwitchOn(coop::TestSwitch::kMapResident) || coop::IsResident(player);
-    };
-    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, false, &only);
+    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, false);
 }
 
 void CoopSeamPlayerBodyPass(void (*pass)(float, float *), float power, float *wind) {
-    if (coop::SwitchOn(coop::TestSwitch::kSkipBody)) { // the twin skip-body: the body pass does not run (the cut moved something)
-        return;
-    }
     if (coop::ResidentHolds()) {
         coop::entrance::Step(); // (who walks in on this floor, before the bodies' own step)
     }
@@ -548,16 +537,13 @@ void CoopSeamMonsterDamagePass(void (*pass)()) {
         pass();
         return;
     }
-    const std::function<bool(coop::PlayerNo)> only = [](coop::PlayerNo player) { // the twin damage-resident: the resident's pass alone
-        return !coop::SwitchOn(coop::TestSwitch::kDamageResident) || coop::IsResident(player);
-    };
     EachPlayer(
         [&](std::optional<coop::PlayerNo>) {
             coop::HideForeignPrims();
             pass();
             coop::ShowForeignPrims();
         },
-        false, &only);
+        false);
 }
 
 void CoopSeamPlayerDraw(void (*draw)(mgCTextureManager *), mgCTextureManager *tex_man) {
@@ -570,7 +556,7 @@ void CoopSeamPlayerDraw(void (*draw)(mgCTextureManager *), mgCTextureManager *te
 void CoopSeamPlayerTextures(void (*draw)(mgCTextureManager *), mgCTextureManager *tex_man) {
     CScene *const scene = coop::ResidentPlayer() ? coop::PlaceScene() : nullptr;
     const int     own = scene != nullptr ? scene->GetCharaTexb(0) : 0;
-    if (own <= 0 || own == coop::kDngGameTexb || coop::SwitchOn(coop::TestSwitch::kFaceBlockGame)) {
+    if (own <= 0 || own == coop::kDngGameTexb) {
         draw(tex_man);
         return;
     }
@@ -582,22 +568,16 @@ void CoopSeamPlayerShadow(void (*draw)(float (&)[4], float (&)[4], float (&)[4])
 }
 
 // The frame loop's hero-change effect (menuchr.cpp's PortStepQuickChangeEffect body, called by the game once a frame): once for
-// each member, its body in slot 0 and its effect state in, so each change flashes and sparkles on its own player's body. The
-// twin change-fx-one: once, as the game ran it, on whatever body slot 0 holds (the resident's).
+// each member, its body in slot 0 and its effect state in, so each change flashes and sparkles on its own player's body.
 // The effect is a rule of the world's step, not a picture only: its frames gate the next quick change (ChangeSetUnit, and the
 // town's pad read: PortQuickChangeCoolingDown), its values are lines of the swap set (summed), and its stars draw the world's
 // numbers (fRand). So it steps when the world steps, on every copy alike: in each frame the world stepped in, and in no other.
 // The game ties it to its one menu instead (no step while MenuPosData is set; one step a loop frame), which is the world's
 // rhythm when a menu holds the world. Beside a member's own menu the world goes on, at its own pace among the menu's frames
 // (view\menu.cpp), so in a place with members the step asks the world's frame and is handed no menu, as the world's frame
-// beside a menu is handed the world's mode. The twin change-fx-menu: the game's own rhythm, as on main (a copy's own menu
-// stops its effect while the other copy's goes on).
+// beside a menu is handed the world's mode.
 void CoopSeamQuickChangeEffect(void (*step)()) {
-    if (coop::SwitchOn(coop::TestSwitch::kChangeFxOne)) {
-        step();
-        return;
-    }
-    if (!coop::ResidentPlayer() || coop::SwitchOn(coop::TestSwitch::kChangeFxMenu)) { // (no member: the plain game)
+    if (!coop::ResidentPlayer()) { // (no member: the plain game)
         EachPlayer([&](std::optional<coop::PlayerNo>) { step(); }, false, nullptr, false);
         return;
     }
@@ -614,12 +594,8 @@ void CoopSeamQuickChangeEffect(void (*step)()) {
 // step (it writes the member's body's lock-on and its own kept target, lines of the swap set), so it runs in each member's
 // pass once for each world step, on every copy alike, and is no step itself: a step pass there, after the read, counted a
 // step each frame, so beside a member's own menu every pad read began a tick and the world's steps were counted by this
-// copy's frames (s8-menu-pace-red). The twin frame-pass-steps: a world step pass every frame, as s8-floor-keys ran it.
+// copy's frames (s8-menu-pace-red).
 void CoopSeamFrameStepPass(void (*pass)()) {
-    if (coop::SwitchOn(coop::TestSwitch::kFramePassSteps)) {
-        EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, false);
-        return;
-    }
     if (!coop::ResidentPlayer()) { // no member: the plain game, once a frame
         EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, false, nullptr, false);
         return;
@@ -655,13 +631,11 @@ void CoopSeamTownScenePass(void (*pass)(CScene *), CScene *scene, int draw) {
 
 // EditLoop's walk, before it asks whether a sub game runs: the step's asks are run first, so a fishing that a menu's close asked for
 // has its first tick in the frame that starts it, as it has in single player. In the first pass, after that question, they were a
-// frame late for it. The twin fishing-start-late: there, as before.
+// frame late for it.
 void CoopSeamTownStep() {
     if (coop::ResidentHolds() && !coop::InPass()) {
         coop::ArrivalStep(); // (never while an event has the town: the first step here after the arrival's is its end)
     }
     coop::HeldFishingStep();
-    if (!coop::SwitchOn(coop::TestSwitch::kFishingStartLate)) {
-        coop::BeginWorldStep();
-    }
+    coop::BeginWorldStep();
 }

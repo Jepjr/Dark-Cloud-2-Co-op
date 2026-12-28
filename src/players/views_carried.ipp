@@ -62,7 +62,6 @@ bool ViewsFit(const unsigned char *views) {
 }
 
 // Into every player's view, one who is out too, after its values (swap TakeValues): the two time statics SetChrNo clears stay as given.
-// The twin anchor-view-built: a view as SetChrNo makes it alone, its counts and charges none, every address found.
 void TakeViews(const unsigned char *views) {
     constexpr const char *kTimes[] = {"BattleParamater_Time", "BattleParamater_TimeBand"};
     for (PlayerNo player : AllPlayers()) {
@@ -82,10 +81,9 @@ void TakeViews(const unsigned char *views) {
         }
         BattleParamater.Initialize();
         BattleParamater.SetChrNo(carried.view.chr_no);
-        if (const CBattleCharaInfo made = BattleParamater; !SwitchOn(TestSwitch::kAnchorViewBuilt)) {
-            BattleParamater = carried.view;
-            PutAddresses(BattleParamater, made, carried.marks);
-        }
+        const CBattleCharaInfo made = BattleParamater;
+        BattleParamater = carried.view;
+        PutAddresses(BattleParamater, made, carried.marks);
         for (std::size_t i = 0; i < std::size(kTimes); ++i) {
             if (unsigned char *time = swap::LiveNamed(player, kTimes[i])) {
                 std::memcpy(time, kept[i], sizeof kept[i]);

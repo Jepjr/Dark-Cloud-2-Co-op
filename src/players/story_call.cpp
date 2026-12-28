@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -85,7 +84,7 @@ std::uint32_t NextNumber(PlayerNo starter) {
 }
 
 bool Apart(PlayerNo player) {
-    return roster::In(player) && !InPlace(player) && !SwitchOn(TestSwitch::kStoryAskHereOnly);
+    return roster::In(player) && !InPlace(player);
 }
 
 bool AnyApart() {
@@ -114,7 +113,7 @@ bool RefusedApart(PlayerNo starter, int key) {
             }
         }
     }
-    return !SwitchOn(TestSwitch::kStoryApartGoes);
+    return true;
 }
 
 void CallsOver() {
@@ -139,7 +138,7 @@ std::vector<Need> TakeNeeds() {
 }
 
 void SayCall(PlayerNo starter, Call call) {
-    if (!roster::In(starter) && !SwitchOn(TestSwitch::kStoryCallAbsent)) {
+    if (!roster::In(starter)) {
         return;
     }
     g_words.said[starter.row()][0] = CallWord(call);
@@ -211,7 +210,7 @@ void ResetPlayer(PlayerNo player) {
     for (int i = 0; i < kWords; ++i) {
         g_words.said[player.row()][i] = g_words.heard[player.row()][i] = 0;
     }
-    for (int row = 0; row < kMaxPlayers && !SwitchOn(TestSwitch::kStoryAnswersKept); ++row) { // (its next calls are numbered from 1: no old answer is theirs)
+    for (int row = 0; row < kMaxPlayers; ++row) { // (its next calls are numbered from 1: no old answer is theirs)
         g_words.said[row][1 + player.row()] = g_words.heard[row][1 + player.row()] = 0;
     }
 }

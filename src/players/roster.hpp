@@ -15,7 +15,6 @@
 
 #include <optional>
 
-#include "coop/core/apart.hpp"
 #include "coop/core/player_types.hpp"
 
 namespace coop::roster {
@@ -92,9 +91,9 @@ Refusal Apply(const SetCharacter &command);
 
 // How a player gone went, as an arriver is told it (link RowsBytes, TakeRows): 0 dropped, 1 it said it quit, 2 only elsewhere; 0 for one not gone. Said and
 // not worked out there from who is apart: that goes on after the leave. One dropped here is apart too once the copy with the rows is cut off, and
-// one named gone while parted is so no more when the cut ends before its out is taken. Nothing: no such byte. `now`: the twin elsewhere-uncarried's alone.
+// one named gone while parted is so no more when the cut ends before its out is taken. Nothing: no such byte.
 unsigned char        GoneByte(PlayerNo player);
-std::optional<Leave> LeaveOf(PlayerNo player, unsigned char gone, Apart now);
+std::optional<Leave> LeaveOf(PlayerNo player, unsigned char gone);
 
 // A session's start: every row out, every record of every player {} (records.hpp StartLifetime). A copy's boot calls it; a
 // copy that had a session calls players.hpp StartPlayersSession, which runs it and then empties the place.

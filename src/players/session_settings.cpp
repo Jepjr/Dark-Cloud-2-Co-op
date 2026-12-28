@@ -13,7 +13,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
@@ -104,9 +103,6 @@ void PutInForce(SessionSetting setting, int value, bool own, const char *why) {
             g_own_time_set = value;
         }
     } else if (setting == SessionSetting::kAquariumShared) {
-        if (SwitchOn(TestSwitch::kAquariumOwnRefused)) { // (the twin: a 0 heard stays shared, as before)
-            value = 1;
-        }
         CoopSettings next = CoopSettingsInForce();
         next.aquarium_shared = value != 0;
         TakeCoopSettings(next);
@@ -219,9 +215,6 @@ bool TakeSessionSettings(const unsigned char *bytes, std::size_t size, bool put)
 std::optional<int> SessionSettingsEnded() {
     SessionTimeSpeedEnded();
     std::optional<int> set = std::exchange(g_own_time_set, std::nullopt);
-    if (SwitchOn(TestSwitch::kOwnTimeBefore)) { // (the twin: the one from before the session, whoever changed it, as before)
-        set.reset();
-    }
     if (!g_own_step.held) {
         return set;
     }
@@ -244,7 +237,7 @@ void SessionSettingsStart() {
 using namespace coop;
 
 void CoopSeamConfigSaving(Config *config) {
-    if (config == nullptr || !g_own_step.held || SwitchOn(TestSwitch::kConfigSession)) { // (the twin: the session's written, as before)
+    if (config == nullptr || !g_own_step.held) {
         return;
     }
     for (const StepLine &line : kStepLines) {
@@ -254,7 +247,7 @@ void CoopSeamConfigSaving(Config *config) {
 }
 
 void CoopSeamConfigSaved(Config *config) {
-    if (config == nullptr || !g_own_step.held || SwitchOn(TestSwitch::kConfigSession)) {
+    if (config == nullptr || !g_own_step.held) {
         return;
     }
     for (const StepLine &line : kStepLines) {

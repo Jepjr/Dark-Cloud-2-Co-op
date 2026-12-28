@@ -110,7 +110,7 @@ void EmptyHand(PlayerNo player) {
 // Each player's worn files, for a desync to name: what its body here was loaded from.
 void WornPart(PlayerNo player, state::Fields &fields) {
     const Body &body = BodyRow(player);
-    if (!InPlace(player) || !body.loaded || SwitchOn(TestSwitch::kWornMenuLoads)) {
+    if (!InPlace(player) || !body.loaded) {
         return;
     }
     const WornFiles files = FilesOf(body.from, g_place.place == Place::kTown);
@@ -124,7 +124,7 @@ void WornStart() {
 }
 
 bool MenuBodyByStep() {
-    return SessionOpen() && Resident() && !SwitchOn(TestSwitch::kWornMenuLoads);
+    return SessionOpen() && Resident();
 }
 
 void WearRecords() {

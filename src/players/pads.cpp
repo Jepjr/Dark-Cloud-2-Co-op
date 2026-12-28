@@ -17,7 +17,6 @@
 #include <iterator>
 
 #include "coop/core/stands.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/entrance.hpp"
@@ -52,7 +51,7 @@ PlayerStick StickOf(const PAD_STATUS &status) {
 // The seat's eye view's own reads of the PC (PlayerEyeView), at its pad read: its port's look stick, and on the PC's first port
 // (the port binds keyboard and mouse there) the keyboard's movement and the mouse's look. The game latches the mouse with
 // the frame's pad read (CPadControl::Update, after this seam); each latch is taken once, at the first read after it, so a
-// tick's look is every motion latched since the last one taken. The twin one-pad seats every player on the first port.
+// tick's look is every motion latched since the last one taken.
 PlayerEyeView EyeViewOf(int port, PlayerOwnRow &own) {
     PlayerEyeView       eye;
     const InputPadState look = InputGetLookPad(port);
@@ -85,12 +84,12 @@ void PutInput(PAD_STATUS &status, int buttons, const PlayerStick &stick) {
 // pad (s6-review R3). The game's own readers outside a pass (an event's keys, the town's doors, Spheda's shot, the sub game,
 // the debug keys) then act on the input the step has for the player they act for: over a link the same on every copy, with
 // the holder seated anywhere. A player's own menu and pause read their seat themselves (view\menu.cpp RealPadIn). Nothing
-// in no place or with no holder (single player: the plain game). Twin raw-pad-outside: the port as this copy read it.
+// in no place or with no holder (single player: the plain game).
 // On a copy cut off the holder may be a player who is apart: its body stays, its pad rests, and a floor list nobody took had nobody to
 // answer it. The port is then its own group's (OutsidePlayer; DC1 DCO-57: a menu of their own, answered by their own controller).
 void HolderInputIn(CGamePad &pad) {
     const std::optional<PlayerNo> player = OutsidePlayer();
-    if (!player || CurrentPlace() == Place::kNone || SwitchOn(TestSwitch::kRawPadOutside)) {
+    if (!player || CurrentPlace() == Place::kNone) {
         return;
     }
     const PlayerInput &input = TickRow(*player).pad; // (not read: a pad at rest, as the step has it)
@@ -103,9 +102,9 @@ void HolderInputIn(CGamePad &pad) {
 // key_lock2): a seat there is a player's pad, whose input the step has in the player's row, and a copy's own port is no input
 // the other copies have. The port's debug mode lifts the lock (DebugKeyLock(0) at the title). The seats are read first, and a
 // seat's buttons before come from its own last read, never the port's (DCO2-NEW-coop-s7-p2-attack). Nobody in: the plain
-// game's ports. Twin raw-second-port: the ports as this copy read them.
+// game's ports.
 void PortsPastFirstAtRest(CGamePad &pad) {
-    if (!roster::LowestIn() || SwitchOn(TestSwitch::kRawSecondPort)) {
+    if (!roster::LowestIn()) {
         return;
     }
     for (int port = 1; port < kPorts; ++port) {
@@ -137,9 +136,6 @@ LinkGroup g_link_group;
 std::optional<PlayerNo> OutsidePlayer() {
     const std::optional<HolderNo> holds = swap::Holder();
     const std::optional<PlayerNo> holder = holds ? std::optional<PlayerNo>(holds->player()) : std::nullopt;
-    if (SwitchOn(TestSwitch::kCutHolderPad)) {
-        return holder;
-    }
     return lead::Outside(holder, g_link_group.players, InPlace, loan::LentBits());
 }
 
@@ -173,7 +169,7 @@ void PadAfterHolderPass() {
 
 // Whether this copy has handed a pad past its first to a player (a player seated on a later port, DC1's PadsHandedOut): then
 // each pad is its own player's. Else (nobody in: the title, the lobby; or this copy's players all on the first) pad 0 reads every
-// open pad, as the plain game's one player holds whichever pad it likes (DCO2-NEW-coop-s7-pad-playtest). Twin pads-one-each.
+// open pad, as the plain game's one player holds whichever pad it likes (DCO2-NEW-coop-s7-pad-playtest).
 // LOCAL, lifetime: process. The second port is a player's past the first on this PC (the lobby's local seats), whose game is another copy.
 bool g_second_port_kept = false;
 
@@ -182,9 +178,6 @@ void SetSecondPortKept(bool kept) {
 }
 
 bool PadsHandedOut() {
-    if (SwitchOn(TestSwitch::kPadsOneEach)) {
-        return true;
-    }
     for (PlayerNo player : AllPlayers()) {
         if (const std::optional<Seat> &seat = OwnRow(player).seat; seat && seat->pad_index() != 0) {
             return true;
@@ -264,18 +257,13 @@ void PutFrameInputs(const FrameInputs &inputs) {
         }
         PlayerTickRow &row = TickRow(player);
         row.pad = inputs.pad[player.row()];
-        if (SwitchOn(TestSwitch::kTradeRequestPhase)) { // the twin: the frame's word is its tick's alone, as before
-            row.trade = inputs.trade[player.row()];
-        } else {
-            if (!inputs.again) {
-                trade::Heard(player, inputs.trade[player.row()]); // kept until a step decides it, whatever phase the steps skip
-            }
-            row.trade = PlayerTradeInput{}; // (a read's word goes with the frame's input: link.cpp FromRow)
+        if (!inputs.again) {
+            trade::Heard(player, inputs.trade[player.row()]); // kept until a step decides it, whatever phase the steps skip
         }
+        row.trade = PlayerTradeInput{}; // (a read's word goes with the frame's input: link.cpp FromRow)
         row.held = inputs.held[player.row()];
         OwnRow(player).replayed = inputs.replayed[player.row()];
-        // (the twin asks-seat-only: the asks the read handed on stay, as before; a frame put in again is not heard twice)
-        if (!SwitchOn(TestSwitch::kAsksSeatOnly) && (!inputs.again || SwitchOn(TestSwitch::kAsksFrameOnly))) {
+        if (!inputs.again) { // (a frame put in again is not heard twice)
             KeepAsks(player, inputs.asks[player.row()]); // kept until a step takes each, whatever the frames' steps skip
         }
         row.pad_image = false;
@@ -334,7 +322,7 @@ signed char *swap::EyeReverseOption() {
 
 bool swap::PlayerEyeReverse(PlayerNo player, signed char &eye_reverse) {
     const PlayerInput &input = TickRow(player).pad;
-    if (!input.read || SwitchOn(TestSwitch::kOneEyeReverse)) { // (the twin: every player's eye view reads this copy's one)
+    if (!input.read) {
         return false;
     }
     eye_reverse = input.eye_reverse;
@@ -370,21 +358,6 @@ struct TimeAsked {
     int value = -1;
 };
 TimeAsked g_time_asked;
-
-// SHARED, lifetime: session (the twin message-speed-session's alone: unused without it). Message Speed the session's, as before
-// this fix: taken at the session's first read, then changed only by the leader's own menu here, any other change put back.
-struct TwinSpeed {
-    bool         held = false;
-    std::int32_t value = 0;
-};
-TwinSpeed g_twin_speed;
-
-void TwinMessageSpeed(std::int32_t &message_speed, bool leader_menu_here) {
-    if (!g_twin_speed.held || leader_menu_here) {
-        g_twin_speed = TwinSpeed{true, message_speed};
-    }
-    message_speed = g_twin_speed.value;
-}
 
 // LOCAL, lifetime: session (set at each tick's read). Whether the tick read last was read while a player's own menu was open on
 // this copy: then the world beside it runs at the menu's pace (one step in two of its frames), and a read before the step
@@ -428,7 +401,7 @@ bool LockstepInputsOn() {
 void SetSessionTimeSpeed(int fast_time) {
     g_session_options = SessionOptions{true, fast_time};
     g_time_asked = TimeAsked{};
-    if (CSaveData *save = GetSaveData(); save != nullptr && roster::LowestIn() && !SwitchOn(TestSwitch::kOwnSessionOptions)) {
+    if (CSaveData *save = GetSaveData(); save != nullptr && roster::LowestIn()) {
         save->GetConfig()->fast_time = fast_time;
     }
 }
@@ -439,14 +412,11 @@ void SessionTimeSpeedEnded() {
 }
 
 void ModeExitPad() {
-    if (!SwitchOn(TestSwitch::kModeExitPressKept)) {
-        PadCtrl.Update(&GamePad__2);
-    }
+    PadCtrl.Update(&GamePad__2);
 }
 
 void ResetSessionReads() {
     SessionTimeSpeedEnded();
-    g_twin_speed = TwinSpeed{};
     g_open_tick = OpenTick{};
 }
 
@@ -461,8 +431,7 @@ int SessionTimeSpeed() {
 // The session's leader changed Time Speed in this copy's save with its own menu open here (its Options page): the change is its
 // command (kSetting), asked once, in force on every copy from its tick (DC1 kCmdSetting, DCO-194). Asked at the frame's start
 // and at the pad read, each before the session's is put back: a menu writes its change during the frame, after the read, and
-// the next frame's start would otherwise put the session's over it unseen. The twin time-speed-local: the leader's copy alone
-// takes it, as before.
+// the next frame's start would otherwise put the session's over it unseen.
 void AskLeaderTimeSpeed(SV_CONFIG_OPTION &config) {
     const std::optional<PlayerNo> leader = SessionLeader();
     if (!leader || !OwnRow(*leader).menu.open) {
@@ -472,31 +441,20 @@ void AskLeaderTimeSpeed(SV_CONFIG_OPTION &config) {
     if (config.fast_time == g_session_options.fast_time) {
         return;
     }
-    if (SwitchOn(TestSwitch::kTimeSpeedLocal)) {
-        g_session_options.fast_time = config.fast_time;
-        return;
-    }
     if (config.fast_time != g_time_asked.value) {
         g_time_asked.value = config.fast_time;
         ChangeSessionSetting(*leader, SessionSetting::kTimeSpeed, config.fast_time);
     }
 }
 
-void PutSessionOptions(std::optional<PlayerNo> leader_menu_here) {
+void PutSessionOptions() {
     CSaveData *save = GetSaveData();
     if (!roster::LowestIn() || save == nullptr) {
         g_session_options = {};
         g_time_asked = TimeAsked{};
-        g_twin_speed = TwinSpeed{};
         return;
     }
     SV_CONFIG_OPTION &config = *save->GetConfig();
-    if (SwitchOn(TestSwitch::kOwnSessionOptions)) { // the twin: the step reads this copy's own, as the plain game
-        return;
-    }
-    if (SwitchOn(TestSwitch::kMessageSpeedSession)) { // the twin: Message Speed the session's (the leader's), as before
-        TwinMessageSpeed(config.message_speed, leader_menu_here.has_value());
-    }
     if (!g_session_options.held) {
         g_session_options = SessionOptions{true, config.fast_time};
     } else {
@@ -518,7 +476,7 @@ void CoopSeamFrameStart() {
         g_frame_start_hook.run(); // (the link's, first: a move of its frame clock counts nothing of this frame's work)
     }
     CSaveData *save = GetSaveData();
-    if (!g_session_options.held || save == nullptr || !roster::LowestIn() || SwitchOn(TestSwitch::kOwnSessionOptions)) {
+    if (!g_session_options.held || save == nullptr || !roster::LowestIn()) {
         return;
     }
     AskLeaderTimeSpeed(*save->GetConfig());
@@ -531,17 +489,16 @@ void CoopSeamFrameStart() {
 // each world step. A read after which the world has not stepped yet is then no tick of its own: it belongs to the tick the
 // step will take, every press in it kept (the buttons held at any of its reads, the edges from the buttons before the tick),
 // so no press falls between two world steps and every copy's step takes one tick's input a step. Outside an own menu (the
-// game's own menu or pause holding the world, a load) every read is a tick, as the game reads its pad. The twin
-// tick-each-frame: every read starts a tick (a press read on a frame of the menu alone is gone at the step).
+// game's own menu or pause holding the world, a load) every read is a tick, as the game reads its pad.
 void CoopSeamPadRead(CGamePad *pad) {
     if (pad != &GamePad__2) {
         return;
     }
     bool own_menu = false;
     for (PlayerNo player : AllPlayers()) {
-        own_menu = own_menu || (OwnRow(player).menu.open && !SwitchOn(TestSwitch::kMenuHoldsWorld));
+        own_menu = own_menu || OwnRow(player).menu.open;
     }
-    const bool same_tick = !TickStepped() && (own_menu || g_open_tick.beside_menu) && !SwitchOn(TestSwitch::kTickEachFrame);
+    const bool same_tick = !TickStepped() && (own_menu || g_open_tick.beside_menu);
     if (!same_tick) {
         StartLifetime(Lifetime::kTick); // the read starts the tick: every record of a tick's lifetime, every player's, to {}
         TickRead();
@@ -552,13 +509,10 @@ void CoopSeamPadRead(CGamePad *pad) {
         }
         g_open_tick.beside_menu = own_menu;
     }
-    const std::optional<PlayerNo> leader = SessionLeader();
-    PutSessionOptions(leader && OwnRow(*leader).menu.open ? leader : std::nullopt);
-    const bool one_pad = SwitchOn(TestSwitch::kOnePad); // the twin: every player reads the first seat's pad
+    PutSessionOptions();
     const float *angle = swap::StepCameraAngle();
-    // A seated player's own camera record of that object (view\camera.cpp keeps it) gives the player's own angle; the twin
-    // one-yaw gives every player the camera object's, the view's.
-    const void *camera = SwitchOn(TestSwitch::kOneYaw) ? nullptr : StepCameraObject();
+    // A seated player's own camera record of that object (view\camera.cpp keeps it) gives the player's own angle.
+    const void *camera = StepCameraObject();
     const signed char *copy_eye_reverse = swap::EyeReverseOption(); // this copy's options: its own players' unless they have theirs
     // The camera a seated player's copy shows the place by (PlayerInput.eye): the place's active camera (the scripts'
     // GetActiveCamera: the event scene's, which is the place's), the player's own image of it when the player has one of that
@@ -568,7 +522,7 @@ void CoopSeamPadRead(CGamePad *pad) {
     for (PlayerNo player : AllPlayers()) {
         PlayerInput                input;
         const std::optional<Seat> &seat = OwnRow(player).seat;
-        const int                  port = seat ? (one_pad ? 0 : seat->pad_index()) : -1;
+        const int                  port = seat ? seat->pad_index() : -1;
         if (roster::In(player) && port >= 0 && port < kPorts) {
             input.read = true;
             input.buttons = pad->pad[port].button;
@@ -587,7 +541,7 @@ void CoopSeamPadRead(CGamePad *pad) {
         }
         OwnRow(player).pose = -1;
         // A player in its own menu or pause on this copy: its seat's read is the menu's, and the step is handed a pad at rest
-        // (as every other copy then sees it). The twin menu-holds-world leaves it out with the rest.
+        // (as every other copy then sees it).
         PlayerMenu &menu = OwnRow(player).menu;
         // The buttons before are the seat's own read before this one: between two reads the port holds whatever image was
         // put in it last (a pass's, the frame's own readers'), never reliably this seat's.
@@ -599,7 +553,7 @@ void CoopSeamPadRead(CGamePad *pad) {
         PlayerTradeBox &box = OwnRow(player).trade;
         // Its presses wait for its trade box (view\trade.cpp, once a frame of the world's): beside a player's own menu a
         // copy reads the pads on the menu's frames too, and a press first read on one the box does not follow is still the
-        // box's (the asker's Circle, the asked's Yes/No). Twin box-last-read: the box reads the last read's alone, as before.
+        // box's (the asker's Circle, the asked's Yes/No).
         if (input.read) {
             box.presses |= input.buttons & ~input.previous;
             OwnRow(player).ready.presses |= input.buttons & ~input.previous; // (the ready question's box: view\ready_box.cpp)
@@ -611,19 +565,17 @@ void CoopSeamPadRead(CGamePad *pad) {
         // A player whose trade ask stands waits for the answer standing, as the asked does in its question (DC1 DCO-156,
         // DCO-454: a player waiting on a request with a Cancel stays put until it is answered or taken back): the step is
         // handed a pad at rest, and the Circle that takes the ask back is read from the seat's own read (menu.pad: view\
-        // trade.cpp). The ask is the trade's, the same on every copy. Twin asker-plays-on: it plays on, as before.
-        const bool asking = trade::AskOf(player).has_value() && !SwitchOn(TestSwitch::kAskerPlaysOn);
+        // trade.cpp). The ask is the trade's, the same on every copy.
+        const bool asking = trade::AskOf(player).has_value();
         // A key down as such a window closes is the window's until it is let go, or the Cross that answered would open the door in front as
-        // the step's pad comes back (DC1 coop_worlds.cpp NetplayTakeAnswerPress, "never on to the game"). Twin box-key-goes-on.
+        // the step's pad comes back (DC1 coop_worlds.cpp NetplayTakeAnswerPress, "never on to the game").
         if (int &keys = OwnRow(player).box_keys; input.read) {
             keys = box.question || asking || OwnRow(player).ready.up || OwnRow(player).along.up || OwnRow(player).give.up ||
                            OwnRow(player).down.up || OwnRow(player).revive.up
                        ? input.buttons
                        : keys & input.buttons;
-            if (!SwitchOn(TestSwitch::kBoxKeyGoesOn)) {
-                input.buttons &= ~keys;
-                input.previous &= ~keys;
-            }
+            input.buttons &= ~keys;
+            input.previous &= ~keys;
         }
         if (input.read && (menu.open || menu.paused || box.question || asking || OwnRow(player).ready.up || OwnRow(player).along.up ||
                            OwnRow(player).give.up || OwnRow(player).down.up || OwnRow(player).revive.up)) {
@@ -653,7 +605,7 @@ void CoopSeamPadRead(CGamePad *pad) {
         row.pad = input;
         row.pad_image = false;
         if (input.read) { // what holds it, as its seat's copy has it now (over a link the frame's input carries it: PutFrameInputs)
-            row.held = PlayerHeld{menu.open, menu.paused, OwnRow(player).asked && !SwitchOn(TestSwitch::kQuestionRuns)};
+            row.held = PlayerHeld{menu.open, menu.paused, OwnRow(player).asked};
         }
         if (!same_tick) {
             row.asked_menu = false;
@@ -662,8 +614,8 @@ void CoopSeamPadRead(CGamePad *pad) {
         // What its own parts here asked since the last read (its trade box's word, its quick-loadout panel's slot and its
         // menu's close's hero, one a tick; its menu's refreshes; its pause's event skip), as its input, kept by the step until
         // taken (KeepAsks). Over a link the lockstep takes them with its frame's input instead
-        // (link.cpp TakeOwnAsks), never at a read of a loop of a menu alone; the twin asks-seat-only: here, as before.
-        if (!g_lockstep_inputs.on || SwitchOn(TestSwitch::kAsksSeatOnly)) {
+        // (link.cpp TakeOwnAsks), never at a read of a loop of a menu alone.
+        if (!g_lockstep_inputs.on) {
             if (box.said.what != TradeSay::kNone && row.trade.what == TradeSay::kNone) {
                 row.trade = box.said;
                 box.said = PlayerTradeInput{};
@@ -706,9 +658,9 @@ void CoopSeamPadRead(CGamePad *pad) {
 // read answers the camera the step has of the player whose values the globals hold: the passing player's (an event runs in
 // its taker's pass), else that of whose pad is read there (OutsidePlayer), its PlayerInput.eye, the same on every copy (the copy that plays it too: as the stick's
 // yaw, it is the read's, the input's delay older than the camera shown). Nobody in, or no input read for that player: this
-// copy's own camera, as the game reads it. Twin script-camera-own: this copy's own camera, as before.
+// copy's own camera, as the game reads it.
 void CoopSeamScriptCameraRead(float *vector, int ref) {
-    if (vector == nullptr || SwitchOn(TestSwitch::kScriptCameraOwn)) {
+    if (vector == nullptr) {
         return;
     }
     const std::optional<PlayerNo> player = InPass() ? PassingPlayer() : OutsidePlayer();

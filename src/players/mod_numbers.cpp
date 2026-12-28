@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/game_api.hpp" // (players.hpp names its types)
 #include "coop/players/roster.hpp"
@@ -104,7 +103,7 @@ std::int32_t Counts(const PlayerRules &own, int which) {
 // The game's value as the player whose turn it is has it: its own numbers are in the block (the swap set; in the plain game, the one there is).
 void Apply(Number number, float *value) {
     const std::int32_t thousandths = Counts(OwnInTurn(), static_cast<int>(number));
-    if (thousandths != mods::kUntouched && !SwitchOn(TestSwitch::kPlayerNumbersUnread)) {
+    if (thousandths != mods::kUntouched) {
         *value *= static_cast<float>(thousandths) / 1000.0f;
     }
 }

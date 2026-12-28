@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/item_rule.hpp"
@@ -147,9 +146,6 @@ void ActiveBack(void *) {
 // of the player who plays it; its active items go to that player's bag. What is left on the record is the loan's alone.
 void ReturnItems(int person) {
     CUserDataManager *user = GetUserDataMan();
-    if (SwitchOn(TestSwitch::kHeroLoanItemsKept)) {
-        return;
-    }
     const std::optional<PlayerNo> keeper = PlayerNo::FromNumber(g_loans.player[person]);
     for (int slot = 0; slot < kEquips; ++slot) {
         const CGameDataUsed &item = user->chara_data[person].equip[slot];
@@ -199,12 +195,12 @@ void LoanPart(PlayerNo player, state::Fields &fields) {
 
 // The loops a player plays a person in (Step).
 static bool InWorld() {
-    return PortLoopNo == LOOP_DUNGEON || PortLoopNo == LOOP_EDIT || SwitchOn(TestSwitch::kLoanOutsideWorld);
+    return PortLoopNo == LOOP_DUNGEON || PortLoopNo == LOOP_EDIT;
 }
 
 void MonicaLeaves() {
     const std::optional<PlayerNo> holder = roster::HolderOf(Character::Monica()); // (one who dropped keeps her, and its bag is still the session's)
-    if (holder && !SwitchOn(TestSwitch::kEndingMonicaGameBag)) {
+    if (holder) {
         WithBagInGame(*holder, ActiveBack, nullptr);
     }
 }
@@ -250,7 +246,7 @@ void Step() {
     // A loan is of the game's world: a town or a floor (the loops a player plays a person in). Outside it (the title, before
     // a New Game's InitSaveData makes the world and its story sets the party) nothing is lent, and a loan of a world the game
     // left goes with it, nothing written: the record it kept is that world's, and every save of it holds that record already
-    // (CoopSeamSaveImageLoans). The twin loan-outside-world: lent at the title, its title record back at the story's join.
+    // (CoopSeamSaveImageLoans).
     if (!InWorld()) {
         if (LentBits() != 0) {
             Say("players: loans %u dropped: the game left its world (loop %d), nothing written", LentBits(), static_cast<int>(PortLoopNo));
@@ -380,9 +376,8 @@ bool AsPlayedFits(std::span<const unsigned char> bytes) {
     return fits && at == bytes.size();
 }
 
-// (the twin lent-hero-as-saved: the heroes and the board are as the save has them, and the next Step lends anew)
 void TakeAsPlayed(std::span<const unsigned char> bytes) {
-    if (!AsPlayedFits(bytes) || SwitchOn(TestSwitch::kLentHeroAsSaved)) {
+    if (!AsPlayedFits(bytes)) {
         return;
     }
     CUserDataManager *user = GetUserDataMan();
@@ -452,7 +447,7 @@ void CoopSeamStoryPartyRead(int start) {
 void CoopSeamSaveImageLoans(int start) {
     CUserDataManager *user = GetUserDataMan();
     loan::Bracket    &bracket = loan::g_bracket;
-    if (user == nullptr || SwitchOn(TestSwitch::kHeroLoanSaved)) {
+    if (user == nullptr) {
         return;
     }
     if (start != 0 && !bracket.image) {
@@ -470,7 +465,7 @@ void CoopSeamSaveImageLoans(int start) {
         for (int person = 0; person < loan::kPersons; ++person) {
             dc2::memory::CopyTrackedBytes(bracket.worn[person], user->chara_data[person].active_item, sizeof bracket.worn[person]);
         }
-        if (!state::TakingAnchor() && !SwitchOn(TestSwitch::kMenuHandUnsaved)) { // (an arrival's document: what a menu has off its bag goes there by itself)
+        if (!state::TakingAnchor()) { // (an arrival's document: what a menu has off its bag goes there by itself)
             bracket.menus = std::make_unique<MenusAsHome>();
         }
         for (int person = 0; person < loan::kPersons; ++person) {

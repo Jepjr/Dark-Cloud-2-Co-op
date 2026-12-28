@@ -39,7 +39,7 @@ bool ChestStands(int number) {
 // minutes now while the others play, and a save made meanwhile would hold the item and the chest.
 void ChestGiven(int number) {
     const CMapTreasureBox *const box = ChestOf(number);
-    if (box == nullptr || box->flag_no <= 0 || SwitchOn(TestSwitch::kBoxFlagLate)) {
+    if (box == nullptr || box->flag_no <= 0) {
         return;
     }
     if (CMapFlagData *const flags = GetSaveData()->GetMapFlag(PlaceScene()->GetMainMapNo()); flags != nullptr) {
@@ -70,7 +70,7 @@ void StepBox(EventSlot &slot) {
 void PutBoxBack(const EventSlot &slot) {
     CScene &scene = *PlaceScene();
     CMap   *map = scene.GetMap(scene.active_map);
-    if (!OpensChest(slot) || map == nullptr || SwitchOn(TestSwitch::kBoxCutStays)) {
+    if (!OpensChest(slot) || map == nullptr) {
         return;
     }
     if (slot.kept) {

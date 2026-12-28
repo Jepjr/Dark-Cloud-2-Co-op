@@ -19,7 +19,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
@@ -37,14 +36,13 @@ constexpr int kWhole = 1;                        // (MakeMesWin: open at once, a
 // Where a talk's pick stands: its menu is up; the held press's step down; the press given; our words next; our words on.
 enum class Step : int { kNone, kMenu, kDown, kYes, kWords, kShown };
 
-// SHARED, lifetime: floor. By whose event it is, each player's own (event_slot.hpp) and last the place's. The talk's menu that is up: of which townsperson, whether another player had it as the menu came up (the
-// twin's alone), and a refused pick's step and picker. Written by the event's script calls, in every copy's step alike. Summed: the
+// SHARED, lifetime: floor. By whose event it is, each player's own (event_slot.hpp) and last the place's. The talk's menu that is up: of which townsperson, and
+// a refused pick's step and picker. Written by the event's script calls, in every copy's step alike. Summed: the
 // world part "talk pick"; sum: carried. Set to {} at each place's start and each event script's (ResetTalkPick, TalkScriptStarts).
 struct TalkPick {
     int  npc = 0;
     Step step = Step::kNone;
     int  picker = 0; // (its number; 0: nobody)
-    int  had = 0;
 };
 TalkPick g_talk_picks[kMaxPlayers + 1];
 
@@ -74,11 +72,10 @@ std::string Words(int npc) {
 std::optional<PlayerNo> RefusedNow() {
     const TalkPick     &talk = PickNow();
     const ClsMes *const menu = talk.step == Step::kMenu ? GetEventMessage(kMenuWindow) : nullptr;
-    if (menu == nullptr || menu->select != 0 || SwitchOn(TestSwitch::kSupportRefusedSilent)) {
+    if (menu == nullptr || menu->select != 0) {
         return std::nullopt;
     }
-    const bool taken = SwitchOn(TestSwitch::kSupportRefusedOld) ? talk.had != 0 : TakenByAnother(talk.npc);
-    return taken ? EventStarterNow() : std::nullopt;
+    return TakenByAnother(talk.npc) ? EventStarterNow() : std::nullopt;
 }
 
 } // namespace
@@ -87,8 +84,7 @@ void TalkPress(int button, int *pressed) {
     TalkPick &talk = PickNow();
     if (button == EVENT_BUTTON_CANCEL && *pressed != 0) {
         constexpr int kBoth = PAD_CROSS | PAD_CIRCLE; // (confirm and cancel, whichever the language makes them)
-        if ((GamePad__2.GetPadDown() & kBoth) == kBoth && !SwitchOn(TestSwitch::kSupportRefusedCancel) && !SwitchOn(TestSwitch::kSupportRefusedLoose) &&
-            RefusedNow()) {
+        if ((GamePad__2.GetPadDown() & kBoth) == kBoth && RefusedNow()) {
             *pressed = 0;
         }
         return;
@@ -127,9 +123,7 @@ void TalkPickToPlace(PlayerNo player) {
 }
 
 void TalkScriptStarts() {
-    if (!SwitchOn(TestSwitch::kSupportRefusedLoose)) {
-        PickNow() = {};
-    }
+    PickNow() = {};
 }
 
 void TalkPickStart() {
@@ -143,7 +137,7 @@ using support::Step;
 
 void CoopSeamTalkMenu(int npc, int kind) {
     if (kind == support::kChoicesKind) {
-        support::PickNow() = {npc, Step::kMenu, 0, support::TakenByAnother(npc) ? 1 : 0};
+        support::PickNow() = {npc, Step::kMenu, 0};
     }
 }
 
@@ -159,7 +153,7 @@ int CoopSeamTalkSound() {
 
 int CoopSeamTalkCursor(int window, int cursor) {
     support::TalkPick &talk = support::PickNow();
-    if (window == support::kMenuWindow && cursor < 0 && (talk.step == Step::kDown || talk.step == Step::kYes) && !SwitchOn(TestSwitch::kSupportRefusedLoose)) {
+    if (window == support::kMenuWindow && cursor < 0 && (talk.step == Step::kDown || talk.step == Step::kYes)) {
         talk = {}; // (the menu closes, and its pick with it)
         return 0;
     }

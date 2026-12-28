@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/file_reader.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/swap_set.hpp"
@@ -199,9 +198,6 @@ std::string Time(std::int64_t played) {
 
 // Whose the save's own bag was, the world's list, the count of profiles, then each: its name and its list.
 void Write(std::vector<unsigned char> &to, const ModsKept &held) {
-    if (SwitchOn(TestSwitch::kModSaveLost)) { // (the twin: no value is kept)
-        return;
-    }
     std::vector<unsigned char> bytes, world;
     std::uint32_t              profiles = 0;
     std::size_t                let_go = 0;

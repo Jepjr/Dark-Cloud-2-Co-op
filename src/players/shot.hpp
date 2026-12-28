@@ -15,7 +15,7 @@ class mgCCamera;
 
 namespace coop {
 
-// Whether shots are their players' own here: on a floor with members (not the plain game, nor the twin spheda-holds-floor).
+// Whether shots are their players' own here: on a floor with members (not the plain game).
 bool OwnShots();
 // Whether a town's talks are: in a town with members.
 bool OwnTalks();
