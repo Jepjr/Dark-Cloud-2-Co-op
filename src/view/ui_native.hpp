@@ -25,6 +25,7 @@
 #include "coop/core/player_types.hpp"
 
 class CActionChara;
+class CMenuCostumeSel;
 class mgCTexture;
 
 namespace coop::ui {
@@ -193,9 +194,10 @@ Box TitleWordsPlate(float x, float y, const char *words, bool dim, float alpha);
 //                   texels after the first, which no language's lettering covers)
 //   CostumeTabLettering  for the rows: how many texels of that plate are a word's (0: plain wood; -1: no texture to read)
 //   CostumeBar      a line's bar, stretched to (w, h)
-//   CostumeArrows   the bar's two arrows at line_y, pushed out by wave as the screen bobs them
-//   CostumeModel    the hero the screen has loaded, as it draws it (nothing until its load is done)
-//   CostumeCursor   the menus' pointer at (x, y), bobbing as the screen's
+//   CostumeArrows   the bar's two arrows at a scale, the left one's left edge at left and the right one's at right, pushed out by wave as
+//                   the screen bobs them, their middle at middle_y
+//   HeroModel*      a hero's model for each slot that shows it (below)
+//   CostumePointer  the menus' pointer at a scale, its tip at (tip_x, middle_y), swinging as the screen's by `wave`
 enum class Lit { kOwn, kSelected, kDim };
 Box CostumeTitle();
 struct LobbyTitleShown {
@@ -203,11 +205,23 @@ struct LobbyTitleShown {
     const char *words = ""; // the title drawn, for the rows: "Select Character", or "Select Costume" for the screen's own
 };
 LobbyTitleShown LobbyTitle();
-Box CostumeTab(float x, float y, float w, Lit lit);
+Box CostumeTab(float x, float y, float w, float h, Lit lit);
 int CostumeTabLettering();
 Box CostumeBar(float x, float y, float w, float h, Lit lit);
-Box CostumeArrows(float line_y, float wave, Lit lit);
-Box CostumeModel();
+Box CostumeArrows(float left, float right, float middle_y, float wave, float scale, Lit lit);
+// The heroes' models, every hero's loaded at once so that a slot changes hero with no load (the lobby's cards; DC1 coop_lobby_models).
+// The screen loads Maximilian as it opens; each further hero is then loaded by the screen's own load into bodies and memory of ours.
+//   HeroModelsForget  the screen opened again: its load made its own model anew, and ours are loaded again
+//   HeroModelsLoad    once a key step: begins the next load when the screen's is done
+//   HeroModelReady    whether a hero's model can be drawn
+//   HeroModel         draws the hero standing in the box, its feet at the box's foot, facing the player, in `light` of its
+//                      own light (nothing until it is ready)
+void HeroModelsForget();
+void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase);
+bool HeroModelReady(int hero);
+Box  HeroModel(int hero, const Box &box, float light);
+// A slot changed hero: no frame is drawn between the last one's place and this one's.
+void HeroModelsCut();
 // The Select Costume screen as its draw found it: its mode (1 opening and loading, 0 taking keys, 2 ending), its load
 // phase (4: the model loaded) and its load wait; -1 outside its draw.
 struct CostumeState {
@@ -216,7 +230,12 @@ struct CostumeState {
 CostumeState CostumeNow();
 // The same, as the screen's last draw found it, whether the lobby has it or not (the row's line after the lobby ends it).
 CostumeState CostumeLast();
-Box CostumeCursor(float x, float y);
+Box CostumePointer(float tip_x, float middle_y, float wave, float scale);
+// What the window shows of the game's 2D space, from left to right (0 to 512 at 4:3, more at both sides of a wider one).
+struct Across {
+    float left = 0.0f, right = 0.0f;
+};
+Across ScreenAcross();
 
 // The game menu's rows' lettering (the port letters the menu's six row words itself: menu_label.cpp, the Menu typeface in its
 // first style, MenuLabelGeometryOf(Words)): words set as a row's are, the pen at pen_x and the baseline at base_y, at the

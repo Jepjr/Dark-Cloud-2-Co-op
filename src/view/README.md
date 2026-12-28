@@ -14,6 +14,11 @@ frames undrawn, DC1's NetplayCatchingUp at its presentation: CoopSeamFrameList t
 it (nothing rendered, nothing shown), its texture and mesh updates applied. A list that makes a picture to keep which the next one does
 not make again (an item's 3D icon, an eye's ground, a fade's old screen) is rendered a frame late, unshown.
 
+lobby_screen.cpp: a card for each player there (mockup lobby-cards; DC1's coop_lobby_draw.ipp, coop_lobby_models), with the hero its player is on
+(the room's LobbySeat::hover, or its pick once ready). ui_native HeroModels*: the screen loads Maximilian, then the same load runs once more
+for each further hero, into bodies and memory of ours (seam CoopSeamMenuCharaMemory, recipe 2653) and the next texture block, so a card
+changes hero with no load.
+
 connection.cpp: the host's Connection panel (mockup 9) in the lobby and on the game menu's Multiplayer page: its address, hidden until
 shown, Steam's row, the port's line, and the friend's code from Select to the words about it. lobby_screen.cpp draws it and turns the
 menu to the entry and back (seam CoopSeamMenuPageEnd).
@@ -33,6 +38,7 @@ copies started from one folder this is.
 A split screen's pane has its window's display settings, any pane's change everyone's (split's display_set).
 It also says, once a frame, whose pane it is and the moment its player is in (split\moment): the window shows a scene of everyone's once.
 
+ui_native.cpp also has Start and Select as large as the other buttons where the port shows a controller's own symbols (recipes 2651, 2652).
 accents.cpp: an accented letter on an English copy (discs-names), whose font page has none: the font's own lookups give each a number of its
 own (seams CoopSeamFont*, recipe 2140), drawn as itself by the port's outline letters, as the plain letter by the bitmap.
 

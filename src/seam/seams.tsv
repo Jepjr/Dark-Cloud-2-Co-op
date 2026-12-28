@@ -314,6 +314,7 @@ CoopSeamNameTyping	NameRegistKey (nameregi.cpp)	told	view	test_friend_code_scree
 CoopSeamMenuPageEnd	MenuMainKey (menumain.cpp)	told	view	test_friend_code_screens
 CoopSeamCostumeKey	CMenuCostumeSel::KeyStep (menuchr.cpp)	first	view	test_lobby_join_by_code
 CoopSeamCostumeDraw	CMenuCostumeSel::Draw (menuchr.cpp)	first	view	test_lobby_join_by_code
+CoopSeamMenuCharaMemory	MenuItemCharaDataLoadEndCheck (menuchr.cpp)	told	view	test_lobby_cards
 CoopSeamMenuRowKey	MenuInternSelectKey (menumain.cpp)	first	view	test_lobby_menu_row_town
 CoopSeamMenuRowPlace	MenuInternSelectKey (menumain.cpp)	first	view	test_lobby_menu_row_town
 CoopSeamMenuRowDraw	MenuInternSelectDraw (menumain.cpp)	told	view	test_lobby_menu_row_town
@@ -555,6 +556,10 @@ CoopSeamChaseOver	sgExitBuggy (pbuggy.cpp)	told	players	test_buggy_chase_both_pl
 CoopSeamTransitionFade	CEditEvent::Step (editevent.cpp), EditInit (editloop.cpp), _SET_FADE_IN, _SET_FADE_OUT (event_func.cpp), after the fade begins	told	players	test_fast_house_door_town
 CoopSeamViewLockOn	DngHudDraw (dng_main.cpp)	told	view	test_lock_on_corners_floor
 CoopSeamLockOnCorners	CLockOnModel::Draw (dng_hud.cpp)	told	view	test_lock_on_corners_floor
+CoopSeamButtonCell	Index (button_glyphs.cpp)	told	view	test_lobby_cards
+CoopSeamButtonSheet	ButtonGlyphsApply (button_glyphs.cpp)	told	view	test_lobby_cards
+CoopSeamButtonRims	ButtonGlyphsApply (button_glyphs.cpp), at its end	told	view	test_lobby_cards
+CoopSeamButtonWide	GetGaijiW (font.cpp)	first	view	test_lobby_cards
 CoopSeamGyoRaceClosed	_GOTO_MENU (event_func.cpp), before the menu is asked	first	view	none yet
 CoopSeamMonicaLeaves	_LEAVE_MONICA_ITEM_CHECK (event_func.cpp), before the game's own	first	players	test_monica_leaves_items_floor
 CoopSeamSoundOpened	AudioOutputStart (Kazarov's audio.cpp), its stream just opened	first	view	fast: sound-device

@@ -54,7 +54,9 @@
 //                            harness takes it for no crash), as a crashed or killed copy: "row: lobby die frame=<f>" first
 //   DC2_LOBBY_CLOSE=<c>:<f>  copy c's session closes at its frame f, once its link is open (link::Close: every orderly end of a
 //                            linked copy, as Quit Game will: s7-leave-release): "row: lobby close frame=<f> held=<0|1>"
-//   DC2_LOBBY_SHOT_FILE=<path>  this copy's picture once the file is there (a row writes it at a moment of the group's, never at a frame it guesses)
+//   DC2_LOBBY_GUESTS=<n1,n1!,n2>  players nobody plays, in the host's lobby for its pictures: a step each time DC2_LOBBY_GUEST_FILE is there (which
+//                            is then gone): a new name takes the next seat, on a hero in turn; a name with ! is ready; with - its seat is open again
+//   DC2_LOBBY_SHOT_FILE=<path>  this copy's picture once the file is there, which is then gone: a row writes it again for the next (at a moment of the group's, never at a frame it guesses)
 //   DC2_LOBBY_SHOT=<c>:<f>   copy c's picture as its frame f ends, in its own folder as shot-<f>.png: "row: lobby shot frame=<f> ok=<0|1>"
 //   DC2_LOBBY_PADS<c>=<script>  copy c's presses on lobby events, never on a guess at another copy's pace (DC1 coop-sixticks:
 //                            coop-anchors, PressDue): an input script (platform\input_script.hpp) with "@event <regex>" lines,
@@ -176,6 +178,7 @@ struct LobbyRow {
     long long   die_frame = -1;   // DC2_LOBBY_DIE: the frame this copy ends with no word
     long long   close_frame = -1; // DC2_LOBBY_CLOSE: the frame this copy's session closes
     long long   shot_frame = -1;  // DC2_LOBBY_SHOT: the frame of this copy's picture
+    std::string guests, guest_file; // DC2_LOBBY_GUESTS: the steps not taken yet
     std::string shot_file;        // DC2_LOBBY_SHOT_FILE, until it is there
     long long   bodies_said = -1; // the linked frame of the last "row: lobby bodies"
     bool        player_every = false; // where a player's copy hosts, read before the row's loopback choice: every address
@@ -227,6 +230,8 @@ void SeatRoom(const std::string &list) {
     coop::link::NameRoomProfiles(coop::lobby::Room().room); // (as the lobby's Start does, before anyone joins)
     coop::lobby::RoomBegun(true);
 }
+
+#include "coop/testhooks/lobby_guests.ipp"
 
 void ReadPresses(const char *text) {
     std::vector<std::string> parts(1), anchors;
@@ -339,6 +344,9 @@ void Configure() {
     }
     if (const char *file = std::getenv("DC2_LOBBY_QUIT_FILE"); file != nullptr) {
         g_lobby_row.quit_file = file;
+    }
+    if (const char *guests = std::getenv("DC2_LOBBY_GUESTS"), *file = std::getenv("DC2_LOBBY_GUEST_FILE"); guests != nullptr && file != nullptr) {
+        g_lobby_row.guests = guests, g_lobby_row.guest_file = file;
     }
     if (const char *file = std::getenv("DC2_LOBBY_SHOT_FILE"); file != nullptr) {
         g_lobby_row.shot_file = file;
@@ -717,13 +725,19 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
         for (int s = 0; s < kMaxPlayers; ++s) {
             states += (s ? ";" : "") + BoxText(screen.state[s]);
         }
+        std::string slots; // each seat's slot: hero, model drawn, another seat's, locked in, box, its card's name
+        for (int s = 0; s < kMaxPlayers; ++s) {
+            const coop::SlotShown &slot = screen.slot[s];
+            slots += (s ? "|" : "") + std::to_string(slot.hero) + ":" + std::to_string(slot.model ? 1 : 0) + ":" + std::to_string(slot.held ? 1 : 0) + ":" +
+                     std::to_string(slot.locked ? 1 : 0) + ":" + BoxText(slot.box) + ":" + BoxText(slot.name);
+        }
         bars = BoxText(screen.bar[0]) + ";" + BoxText(screen.bar[1]);
         SayChanged(g_lobby_row.screen, "screen", frame,
                    "row=" + std::to_string(screen.row) + " words=" + screen.words[0] + "|" + screen.words[1] + " dim=" + std::to_string(screen.hero_dim ? 1 : 0) +
                        " seats=" + seat_words + " plate=" + screen.plate + " window=" + Slashed(screen.window_words) + " tabs=" + tabs + " bars=" + bars +
                        " seatboxes=" + seat_boxes + " windowbox=" + BoxText(screen.window) +
                        " mode=" + std::to_string(screen.mode) + " phase=" + std::to_string(screen.phase) + " wait=" + std::to_string(screen.wait) +
-                       " choices=" + std::to_string(screen.choices) + " panel=" + std::to_string(screen.panel ? 1 : 0) + " states=" + states +
+                       " choices=" + std::to_string(screen.choices) + " panel=" + std::to_string(screen.panel ? 1 : 0) + " states=" + states + " slots=" + slots +
                        " title=" + screen.title + " titlebox=" + BoxText(screen.title_box) + " tabletters=" + std::to_string(screen.tab_lettering) +
                        (screen.layout[0] == 0 ? std::string() : " layout=" + std::string(screen.layout) + " layoutboxes=" + BoxText(screen.layout_tab) + ";" + BoxText(screen.layout_bar)) +
                        " headerbox=" + BoxText(screen.header_box) + " header=" + (screen.header[0] != 0 ? screen.header : "-"));
@@ -821,17 +835,22 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
         Shot(frame);
     }
     if (!g_lobby_row.shot_file.empty() && std::filesystem::exists(g_lobby_row.shot_file)) { // DC2_LOBBY_SHOT_FILE
-        g_lobby_row.shot_file.clear();
+        std::error_code gone;
+        if (std::filesystem::remove(g_lobby_row.shot_file, gone); gone) { // (once, where it cannot be taken away)
+            g_lobby_row.shot_file.clear();
+        }
         Shot(frame);
     }
     if (const link::Now now = link::Status(); now.linked && !now.loading) {
         BodiesLine(static_cast<long long>(now.next) - 1);
     }
+    GuestStep();
     PressFrame(frame);
     // Each frame end's wall gap of 50 ms or more on the link, this copy's own loads left out (a load is a load in single player too,
     // as link_row.cpp's "row: link gap"): "row: lobby gap ms=<g> frame=<f> work_ms=<this thread's> kernel_ms=<the process's in the
     // kernel> all_ms=<the process's work> faults=<page faults>" (s8-drop-in: the host's frames through a friend's join; link_row's words).
-    if (const link::Now now = link::Status(); now.linked && !now.loading) {
+    // And on the lobby's screen, before any link (a slot's hero changes with no load: lobby-slots).
+    if (const link::Now now = link::Status(); (now.linked && !now.loading) || LobbyScreenOpen()) {
         const long long wall = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
         const coop::testhooks::WorkDone work = coop::testhooks::WorkNow();
         if (const long long gap = wall - g_lobby_row.gap_from_ms - (now.load_ms - g_lobby_row.gap_load_ms); g_lobby_row.gap_from_ms >= 0 && gap >= 50) {

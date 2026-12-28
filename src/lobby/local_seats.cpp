@@ -207,6 +207,7 @@ void StepSeat(int seat, int push) {
         g_seats.sound = LocalSound::kCursor;
     } else if (move_x != 0 && now.row == 1) {
         now.say.hero = (now.say.hero + move_x + kHeroes) % kHeroes;
+        Choose(row, seat, false); // (the room has the hero it is on: its slot on a friend's copy)
         g_seats.sound = LocalSound::kCursor;
     } else if (move_x != 0) {
         const std::vector<std::string> list = Profiles(seat);

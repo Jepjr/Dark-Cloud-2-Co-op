@@ -101,6 +101,7 @@ void ResetEyeView(CActionChara *chara);
 #include <SDL3/SDL_gamepad.h> // pad_out.cpp: the art pad's make (SDL_GetGamepadType, Vendor, Product, Name)
 #include "platform/window.hpp" // window_copies.cpp: WindowCurrentMode, WindowMode, WindowDisplaySize, WindowHandle
 #include "platform/files.hpp"
+#include "platform/glyphs.hpp" // ui_native.cpp: CurrentStyle, the button symbols shown now
 #include "platform/paths.hpp"
 #include <gfx/gfx.hpp>
 // ui_native.cpp CoopSeamFrameList: a frame's display list (gfx::DisplayList, its entries) and presentation::BeforeCanonical.

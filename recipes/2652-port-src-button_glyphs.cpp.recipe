@@ -1,0 +1,14 @@
+# port/src/button_glyphs.cpp from Chronicle's port/src/button_glyphs.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/button_glyphs.cpp
+base port/src/button_glyphs.cpp
+from 9c2e7e4b80f8601c8b8aa86196a0b00b7256c039
+to 639f334cbc81cd00cb850f0d4ab2c322fe5ab4b3
+@@ -12,0 +13,1
++#include "coop/seam/coop_seam.hpp"
+@@ -93,0 +95,2
++    CoopSeamButtonCell("start", &state.targets["gaiji"]["start"].x, &state.targets["gaiji"]["start"].y, &state.targets["gaiji"]["start"].w, &state.targets["gaiji"]["start"].h);
++    CoopSeamButtonCell("select", &state.targets["gaiji"]["select"].x, &state.targets["gaiji"]["select"].y, &state.targets["gaiji"]["select"].w, &state.targets["gaiji"]["select"].h);
+@@ -291,0 +295,1
++    CoopSeamButtonSheet(texture_name, &decoded.levels, &decoded.width, &decoded.height);
+@@ -335,0 +340,1
++    CoopSeamButtonRims(texture_name, scale, &decoded.levels, decoded.width);

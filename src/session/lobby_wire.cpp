@@ -58,6 +58,7 @@ void WriteLobbyRoom(wire::Writer &w, const LobbyRoom &room) {
         w.put(static_cast<std::uint8_t>(seat.state));
         PutName(w, seat.name);
         w.put(static_cast<std::int8_t>(seat.hero));
+        w.put(static_cast<std::int8_t>(seat.hover));
     }
     w.put(static_cast<std::uint8_t>(room.yours));
     w.put(static_cast<std::uint8_t>(room.start ? 1 : 0));
@@ -78,7 +79,9 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
         const bool open = seat.state == SeatState::kOpen;
         seat.name = TakeName(r, seat.state != SeatState::kReady, "lobby room: seat name"); // (a choosing player may be unnamed yet)
         seat.hero = TakeHero(r, "lobby room: seat hero");
-        r.fits(!open || (seat.name.empty() && seat.hero == -1), "lobby room: an open seat with a player", seat.hero);
+        seat.hover = TakeHero(r, "lobby room: seat hover");
+        r.fits(!open || (seat.name.empty() && seat.hero == -1 && seat.hover == -1), "lobby room: an open seat with a player", seat.hero);
+        r.fits(seat.state != SeatState::kReady || seat.hover == seat.hero, "lobby room: ready on another hero than its hover", seat.hover);
         r.fits(seat.state != SeatState::kReady || seat.hero >= 0, "lobby room: ready with no hero", seat.hero);
         // a seat's hero is its pick, never the hero under its cursor (DCO2-NEW-coop-s7-lobby-pick-profiles; DC1 coop_lobby.hpp
         // hover and pick): a choosing seat has none

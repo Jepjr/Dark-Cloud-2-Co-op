@@ -49,12 +49,13 @@ struct LobbySay {
     friend bool operator==(const LobbySay &, const LobbySay &) = default;
 };
 
-// hero: the seat's pick, the hero it is ready on (-1 while choosing: the hero under a choosing player's cursor is its own
-// screen's, said in LobbySay, never the room's; DC1 coop_lobby.hpp: a seat's hover and its pick).
+// hero: the seat's pick, the hero it is ready on (-1 while choosing); hover: the hero its player is on, which holds nothing and is
+// what its slot shows on every copy (-1: none yet; the pick once ready). DC1 coop_lobby.hpp: a seat's hover and its pick.
 struct LobbySeat {
     SeatState   state = SeatState::kOpen;
     std::string name; // the profile's (empty while open; may be empty while choosing, before a new profile is named)
     int         hero = -1;
+    int         hover = -1;
     friend bool operator==(const LobbySeat &, const LobbySeat &) = default;
 };
 

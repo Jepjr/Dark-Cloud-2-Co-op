@@ -1099,7 +1099,7 @@ constexpr float kCharacterX = 77.0f, kCharacterY = -1.5f;
 constexpr int kTabU = 0, kTabV = 0xD0, kTabW = 0x58, kTabH = 0x1A, kTabEdge = 6, kTabMiddle = 2;
 constexpr int kBarU = 0, kBarV = 0, kBarW = 0xB0, kBarH = 0x20, kBarEdge = 8;
 constexpr int kArrowW = 0x10, kArrowH = 0x16, kArrowV = 0x20, kLeftU = 0, kRightU = 0x10;
-constexpr float kArrowLeftX = 55.0f, kArrowRightX = kBarW + 0x49, kCostumeShadow = 4.0f, kCostumeTitleX = 24.0f, kCostumeTitleY = 24.0f;
+constexpr float kCostumeShadow = 4.0f, kCostumeTitleX = 24.0f, kCostumeTitleY = 24.0f;
 constexpr int kOwnGrey = 0x80, kSelectedGrey = 0xA4, kShadowAlpha = 0x30;
 constexpr int kLetterGrey = 150; // the lettering's light grey is above it in every colour (217), the wood's lightest edge (97) below
 
@@ -1219,14 +1219,14 @@ TabCells TabPlate() {
 }
 } // namespace
 
-Box CostumeTab(float x, float y, float w, Lit lit) {
+Box CostumeTab(float x, float y, float w, float h, Lit lit) {
     const TabCells plate = TabPlate();
     const bool     drawn = CostumeSprites(lit, [&](mgCDrawPrim &prim, float off) {
-        PrimQuad(&prim, mgRect<float>(x + off, y + off, kTabEdge, kTabH), plate.left);
-        PrimQuad(&prim, mgRect<float>(x + off + kTabEdge, y + off, w - 2 * kTabEdge, kTabH), plate.middle);
-        PrimQuad(&prim, mgRect<float>(x + off + w - kTabEdge, y + off, kTabEdge, kTabH), plate.right);
+        PrimQuad(&prim, mgRect<float>(x + off, y + off, kTabEdge, h), plate.left);
+        PrimQuad(&prim, mgRect<float>(x + off + kTabEdge, y + off, w - 2 * kTabEdge, h), plate.middle);
+        PrimQuad(&prim, mgRect<float>(x + off + w - kTabEdge, y + off, kTabEdge, h), plate.right);
     });
-    return drawn ? Box{x, y, w, static_cast<float>(kTabH)} : Box{};
+    return drawn ? Box{x, y, w, h} : Box{};
 }
 
 int CostumeTabLettering() {
@@ -1253,13 +1253,13 @@ Box CostumeBar(float x, float y, float w, float h, Lit lit) {
     return drawn ? Box{x, y, w, h} : Box{};
 }
 
-Box CostumeArrows(float line_y, float wave, Lit lit) {
-    const float left = kArrowLeftX - wave, right = kArrowRightX + wave, y = line_y + 3.0f;
+Box CostumeArrows(float left_x, float right_x, float middle_y, float wave, float scale, Lit lit) {
+    const float w = kArrowW * scale, h = kArrowH * scale, left = left_x - wave, right = right_x + wave, y = middle_y - h / 2.0f;
     const bool  drawn = CostumeSprites(lit, [&](mgCDrawPrim &prim, float off) {
-        PrimQuad(&prim, left + off, y + off, mgRect<int>(kLeftU, kArrowV, kArrowW, kArrowH));
-        PrimQuad(&prim, right + off, y + off, mgRect<int>(kRightU, kArrowV, kArrowW, kArrowH));
+        PrimQuad(&prim, mgRect<float>(left + off * scale, y + off * scale, w, h), mgRect<int>(kLeftU, kArrowV, kArrowW, kArrowH));
+        PrimQuad(&prim, mgRect<float>(right + off * scale, y + off * scale, w, h), mgRect<int>(kRightU, kArrowV, kArrowW, kArrowH));
     });
-    return drawn ? Box{left, y, right + kArrowW - left, static_cast<float>(kArrowH)} : Box{};
+    return drawn ? Box{left, y, right + w - left, h} : Box{};
 }
 
 CostumeState CostumeLast() {
@@ -1273,14 +1273,161 @@ CostumeState CostumeNow() {
     return {g_costume.screen->mode, g_costume.load_phase, g_costume.screen->load_wait, g_costume.screen->chara};
 }
 
-Box CostumeModel() {
-    // as the screen draws its model: once its load is done (MenuCosutumeLoadPhase 4), its texture block reloaded first
-    if (g_costume.screen == nullptr || g_costume.load_phase != 4 || MenuActionChara[0] == nullptr) {
+namespace {
+constexpr int   kModelHeroes = 2;             // Maximilian and Monica, as lobby.hpp kHeroes (the game's USER_CHARA_MAX, _MONICA)
+constexpr int   kModelBlock = 3;              // the screen's texture block of its model; each further hero's is the next (free: MenuCostumeInit)
+constexpr float kTallPerBodyHeight = 1.664f;  // CONST. A hero's height to the top of the hat in its body_height (the port's menu_world.cpp)
+constexpr float kTallUnknown = 34.0f;         // ... for a model that has no body_height
+
+// LOCAL, lifetime: process. The bodies and the memory of a hero the screen's own load is not for: the seven the game's menus have
+// (MenuActionChara, MenuActionCharaBuffer). Made at the first lobby and kept.
+struct HeroRoom {
+    CActionChara parts[MENU_CHARA_LOAD_MAX];
+    mgCMemory    memory[MENU_CHARA_LOAD_MAX];
+    CActionChara &body() { // (the hero itself; the others hang on it)
+        return *std::begin(parts);
+    }
+};
+struct HeroModels {
+    HeroRoom     *room[kModelHeroes]{}; // (0: the screen's own, never made)
+    bool          ready[kModelHeroes]{};
+    int           loading = 0;          // the hero whose load runs into its room (0: none)
+    CActionChara *own[MENU_CHARA_LOAD_MAX]{}; // the screen's bodies while it does
+    int           own_block = 0;
+};
+// LOCAL, lifetime: process. The heroes' models of this copy's lobby.
+HeroModels g_heroes;
+
+// A load that ended: the screen has its own bodies, texture block and hero again.
+void HeroLoaded(CMenuCostumeSel &screen) {
+    const int hero = std::exchange(g_heroes.loading, 0);
+    // (the trail behind a swung weapon is one for the whole menu: the next load would take it from under this body)
+    CActionChara &body = g_heroes.room[hero]->body();
+    dc2::character::ReleaseResource(body, dc2::character::ResourceChannel::Sword, 0);
+    body.sword_effect[0] = nullptr;
+    std::copy(std::begin(g_heroes.own), std::end(g_heroes.own), MenuActionChara);
+    screen.tex_block[kModelBlock] = g_heroes.own_block;
+    screen.chara = USER_CHARA_MAX;
+    screen.chara_data = GetUserDataMan()->GetCharaDataPtr(USER_CHARA_MAX);
+    MenuLoadInfo.chara_no = USER_CHARA_MAX;
+    g_heroes.ready[hero] = true;
+}
+
+// Each frame of the screen's, the lobby's or not: its load as it stands, and the heroes' step (the screen steps its own model).
+void HeroModelsFrame(CMenuCostumeSel &screen, int load_phase) {
+    if (g_heroes.loading != 0 && load_phase >= 4) {
+        HeroLoaded(screen);
+    }
+    for (int hero = 1; hero < kModelHeroes; ++hero) {
+        if (g_heroes.ready[hero]) {
+            g_heroes.room[hero]->body().Step();
+        }
+    }
+}
+} // namespace
+
+void HeroModelsForget() {
+    // (the bodies the pointers had are the last screen's: the new one has made its own)
+    std::fill(std::begin(g_heroes.ready), std::end(g_heroes.ready), false);
+    g_heroes.loading = 0;
+}
+
+void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase) {
+    if (*load_phase < 4 || g_heroes.loading != 0) {
+        return;
+    }
+    g_heroes.ready[0] = true; // (the screen takes keys once its own model is there)
+    const int hero = static_cast<int>(std::find(std::begin(g_heroes.ready), std::end(g_heroes.ready), false) - std::begin(g_heroes.ready));
+    if (hero == kModelHeroes) {
+        return;
+    }
+    if (g_heroes.room[hero] == nullptr) {
+        g_heroes.room[hero] = new HeroRoom;
+    }
+    for (int i = 0; i < MENU_CHARA_LOAD_MAX; ++i) {
+        g_heroes.room[hero]->parts[i].Initialize(nullptr);
+        g_heroes.own[i] = std::exchange(MenuActionChara[i], &g_heroes.room[hero]->parts[i]);
+        // As much as the game's own menu gives the part: the port counts a skin's memory a little short (Monica's boots did not load:
+        // "model arena exhausted"), which its menu never meets, its parts having their fixed sizes (menuchr.cpp MenuMemoryAdjust).
+        mgCMemory &memory = g_heroes.room[hero]->memory[i];
+        if (const int blocks = MenuActionCharaBuffer[i].stack_size; memory.stack_size < blocks) {
+            memory.stSetBuffer(nullptr, 0);
+            memory.stSetBuffer(reinterpret_cast<u_long128 *>(ArenaBlock(&memory, static_cast<std::size_t>(blocks) * sizeof(u_long128))), blocks);
+        }
+    }
+    g_heroes.own_block = std::exchange(screen.tex_block[kModelBlock], screen.tex_block[kModelBlock + hero]);
+    g_heroes.loading = hero;
+    // The screen's own load, as its Monica change begins it (CMenuCostumeSel::KeyStep's step 1, answer yes; copies.tsv).
+    screen.chara = static_cast<s16>(hero);
+    MenuLoadInfo.chara_no = static_cast<s8>(hero);
+    screen.chara_data = GetUserDataMan()->GetCharaDataPtr(hero == 1 ? USER_CHARA_MONICA : USER_CHARA_MAX);
+    MenuLoadInfo.mode = MENU_LOAD_MODE_MENU;
+    MenuLoadInfo.load_all = true;
+    MenuLoadInfo.load_phase = 0;
+    MenuLoadInfo.request_phase = -1;
+    *load_phase = 1;
+}
+
+bool HeroModelReady(int hero) {
+    return hero >= 0 && hero < kModelHeroes && g_heroes.ready[hero];
+}
+
+void HeroModelsCut() {
+    mgPortCutCameraInterpolation();
+}
+
+Box HeroModel(int hero, const Box &box, float light) {
+    CMenuCostumeSel *screen = g_costume.screen;
+    if (screen == nullptr || !HeroModelReady(hero) || !box.drawn()) {
         return {};
     }
-    mgTexManager.ReloadTexture(g_costume.screen->tex_block[3], static_cast<sceVif1Packet *>(nullptr));
-    MenuActionChara[0]->DrawDirect();
-    return {g_costume.screen->chara_pos[0], g_costume.screen->chara_pos[1], 0.0f, 0.0f};
+    // (while another hero loads the screen's own bodies are set aside)
+    CActionChara *body = hero != 0 ? &g_heroes.room[hero]->body() : g_heroes.loading != 0 ? g_heroes.own[0] : MenuActionChara[0];
+    if (body == nullptr) {
+        return {};
+    }
+    // The model stays where it is and the view is moved, as the Item page's is (menu_world.cpp ViewThroughMenuCamera): back until the hero is
+    // as tall as the box, turned by the angle the box is seen at, so that the hero faces the player in every slot, its feet at the box's foot.
+    float view[4][4], slot[4][4], at[4]{}, eye[4]{};
+    screen->camera.GetCameraMatrix(view);
+    screen->camera.GetPos(eye);
+    body->SetRotation(0.0f, 0.1f, 0.0f); // (the screen's own way to stand it: a mouse's drag turns nobody's)
+    body->GetPosition(at);
+    const float projection = mgGetProjection(), aspect_y = mgRenderInfo.aspect[1][1];
+    const float right = box.x + box.w / 2.0f - static_cast<float>(mgScreenWidth) / 2.0f, down = box.y + box.h - static_cast<float>(mgScreenHeight) / 2.0f;
+    const float tall = body->body_height >= 1.0f ? body->body_height * kTallPerBodyHeight : kTallUnknown;
+    const float depth = tall * projection * aspect_y / box.h;
+    const float ahead = at[0] * view[0][2] + at[1] * view[1][2] + at[2] * view[2][2] + view[3][2] < 0.0f ? -1.0f : 1.0f;
+    const float angle = std::atan2(right, projection) * ahead, c = std::cos(angle), s = std::sin(angle);
+    for (int i = 0; i < 4; ++i) {
+        slot[i][0] = view[i][0] * c + view[i][2] * s;
+        slot[i][1] = view[i][1];
+        slot[i][2] = view[i][2] * c - view[i][0] * s;
+        slot[i][3] = view[i][3];
+    }
+    const float want[] = {right * depth / projection, down * depth / (projection * aspect_y), ahead * depth};
+    for (int k = 0; k < 3; ++k) {
+        slot[3][k] = want[k] - (at[0] * slot[0][k] + at[1] * slot[1][k] + at[2] * slot[2][k]);
+    }
+    mgSetViewMatrix(slot, eye);
+    mgTexManager.ReloadTexture(hero == 0 && g_heroes.loading != 0 ? g_heroes.own_block : screen->tex_block[kModelBlock + hero], static_cast<sceVif1Packet *>(nullptr));
+    float directions[4][4], colours[4][4], ambient[4];
+    mgGetLight(directions, colours);
+    mgGetAmbient(ambient);
+    float dimmed[4][4], dim[4];
+    for (int i = 0; i < 4; ++i) {
+        dim[i] = i < 3 ? ambient[i] * light : ambient[i];
+        for (int k = 0; k < 4; ++k) {
+            dimmed[i][k] = k < 3 ? colours[i][k] * light : colours[i][k];
+        }
+    }
+    mgSetLight(directions, dimmed);
+    mgSetAmbient(dim);
+    body->DrawDirect();
+    mgSetLight(directions, colours);
+    mgSetAmbient(ambient);
+    mgSetViewMatrix(view, eye);
+    return box;
 }
 
 namespace {
@@ -1312,27 +1459,149 @@ Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, int alp
     return {pen_x, base_y - geometry.baseline, w, geometry.em};
 }
 
-Box CostumeCursor(float x, float y) {
+Box CostumePointer(float tip_x, float middle_y, float wave, float scale) {
+    constexpr float kHandW = 40.0f, kHandH = 24.0f; // CONST. The hand as MenuCursorDraw has it
     CMenuCostumeSel *screen = g_costume.screen;
     if (screen == nullptr || screen->cursor_tex == nullptr) {
         return {};
     }
-    CalcMenu1(x, &screen->cursor_x, 4.0f, 0.0f, 0);
-    CalcMenu1(y, &screen->cursor_y, 4.0f, 0.0f, 0);
-    float pos[2] = {screen->cursor_x + 6.0f * cosf(screen->cursor_wave), screen->cursor_y + 4.0f * sinf(screen->cursor_wave_y)};
-    MenuCursorDraw(screen->cursor_tex, pos, 0.0f, 0, 0x80, 1.0f);
-    screen->cursor_wave += 0.05235988f;
-    screen->cursor_wave_y += 0.10471976f;
-    if (!(screen->cursor_wave < PI)) {
-        screen->cursor_wave -= TWO_PI;
-    }
-    if (!(screen->cursor_wave_y < PI)) {
-        screen->cursor_wave_y -= TWO_PI;
-    }
-    return {pos[0], pos[1], 0.0f, 0.0f};
+    float pos[2] = {tip_x + (6.0f * std::cos(wave) - 6.0f - kHandW) * scale, middle_y + (4.0f * std::sin(2.0f * wave) - kHandH / 2.0f) * scale};
+    MenuCursorDraw(screen->cursor_tex, pos, 0.0f, 0, 0x80, scale);
+    return {pos[0], pos[1], kHandW * scale, kHandH * scale};
 }
 
+Across ScreenAcross() {
+    const mgPortExtent shown = mgPortVisibleExtent();
+    return {shown.left, shown.right};
+}
+
+namespace {
+
+// Start and Select as clear as the other buttons, in our prompts and the game's own (recipes 2651, 2652). The game's font has them as a small
+// button with its word beside it, 110 and 86 wide. For a controller's or a keyboard's own symbols the port paints the button's place alone,
+// 24 by 16, and empties the word's: a tiny symbol with a wide gap after it. Here the symbol has the line's whole height, as Triangle has, and
+// the text goes on right after it, on a sheet of four times the size (a symbol has 20 texels on the disc's: PS4's OPTIONS was a smear), with a
+// light rim (PS3's and PS4's are dark with no mark of their own, and the game's windows are dark). The PS2's own symbols stay as they are.
+// CONST. A button's row of the font's symbol table, where its symbol is painted on the sheet (over the PS2's small button, whose
+// texels, x 14 to 38, it must cover), how far the text goes on after it, and where the PS2's word ends, which is emptied.
+struct WideButton {
+    const char *name;
+    int         code;
+    int         x, y, w, h;
+    int         advance;
+    int         word_end;
+};
+constexpr WideButton kWideButtons[] = {
+    {"start", 0xFD01, 4, 155, 34, 20, 40, 110},
+    {"select", 0xFD00, 13, 177, 25, 20, 28, 98},
+};
+constexpr std::string_view kButtonSheet = "gaiji";
+constexpr std::uint32_t    kSheetTimes = 4;
+constexpr std::uint8_t     kRimGrey = 205;
+
+// A level of the sheet kSheetTimes as large, between its texels as the screen shows it.
+std::vector<std::uint8_t> Larger(const std::vector<std::uint8_t> &from, int w, int h) {
+    constexpr int             n = static_cast<int>(kSheetTimes), whole = 2 * n;
+    std::vector<std::uint8_t> to(from.size() * kSheetTimes * kSheetTimes);
+    std::uint8_t             *out = to.data();
+    for (int y = 0; y < h * n; ++y) {
+        const int           at_y = 2 * y + 1 - n, y0 = std::max(at_y, 0) / whole, y1 = std::min(y0 + 1, h - 1), part_y = std::max(at_y, 0) % whole;
+        const std::uint8_t *above = &from[static_cast<std::size_t>(y0 * w) * 4], *below = &from[static_cast<std::size_t>(y1 * w) * 4];
+        for (int x = 0; x < w * n; ++x) {
+            const int at_x = 2 * x + 1 - n, x0 = std::max(at_x, 0) / whole, x1 = std::min(x0 + 1, w - 1), part_x = std::max(at_x, 0) % whole;
+            for (int c = 0; c < 4; ++c) {
+                const int up = above[x0 * 4 + c] * (whole - part_x) + above[x1 * 4 + c] * part_x;
+                const int down = below[x0 * 4 + c] * (whole - part_x) + below[x1 * 4 + c] * part_x;
+                *out++ = static_cast<std::uint8_t>((up * (whole - part_y) + down * part_y + whole * whole / 2) / (whole * whole));
+            }
+        }
+    }
+    return to;
+}
+
+// The rim of what stands in one button's place: every texel near the symbol, under it. First all around the symbol is emptied: made larger,
+// the PS2's small button and its word reach a little past the texels the port paints over, and the rim would go around that too.
+void Rim(const WideButton &button, float unit, std::vector<std::uint8_t> &level, int width) {
+    const int  height = static_cast<int>(level.size()) / 4 / std::max(width, 1);
+    const int  reach = static_cast<int>(0.75f * unit + 0.5f), edge = static_cast<int>(unit);
+    const int  x0 = std::max(static_cast<int>(static_cast<float>(button.x) * unit) - edge, 0), y0 = std::max(static_cast<int>(static_cast<float>(button.y) * unit) - edge, 0);
+    const int  x1 = std::min(static_cast<int>(static_cast<float>(button.x + button.w) * unit) + edge, width), y1 = std::min(static_cast<int>(static_cast<float>(button.y + button.h) * unit) + edge, height);
+    const int  end = std::min(static_cast<int>(static_cast<float>(button.word_end) * unit), width);
+    for (int y = y0; y < y1; ++y) {
+        const bool beside = static_cast<float>(y) >= static_cast<float>(button.y) * unit && static_cast<float>(y) < static_cast<float>(button.y + button.h) * unit;
+        for (int x = x0; x < end; ++x) {
+            if (!beside || static_cast<float>(x) < static_cast<float>(button.x) * unit || static_cast<float>(x) >= static_cast<float>(button.x + button.w) * unit) {
+                std::fill_n(&level[static_cast<std::size_t>(y * width + x) * 4], 4, std::uint8_t{0});
+            }
+        }
+    }
+    const auto before = level;
+    const auto alpha = [&](int x, int y) { return static_cast<int>(before[static_cast<std::size_t>(y * width + x) * 4 + 3]); };
+    for (int y = y0; reach > 0 && y < y1; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            int near_it = 0;
+            for (int v = std::max(y - reach, y0); v <= std::min(y + reach, y1 - 1); ++v) {
+                for (int u = std::max(x - reach, x0); u <= std::min(x + reach, x1 - 1); ++u) {
+                    near_it = (u - x) * (u - x) + (v - y) * (v - y) <= reach * reach + 1 ? std::max(near_it, alpha(u, v)) : near_it;
+                }
+            }
+            std::uint8_t *texel = &level[static_cast<std::size_t>(y * width + x) * 4];
+            const int     own = texel[3], under = near_it * (255 - own) / 255, all = own + under;
+            for (int c = 0; c < 3 && all > 0; ++c) {
+                texel[c] = static_cast<std::uint8_t>((texel[c] * own + kRimGrey * under) / all);
+            }
+            texel[3] = static_cast<std::uint8_t>(all);
+        }
+    }
+}
+
+} // namespace
+
 } // namespace coop::ui
+
+void CoopSeamButtonCell(const char *name, int *x, int *y, int *w, int *h) {
+    for (const coop::ui::WideButton &button : coop::ui::kWideButtons) {
+        if (std::strcmp(button.name, name) == 0) {
+            *x = button.x;
+            *y = button.y;
+            *w = button.w;
+            *h = button.h;
+        }
+    }
+}
+
+void CoopSeamButtonSheet(std::string_view texture, std::vector<std::vector<std::uint8_t>> *levels, std::uint32_t *width, std::uint32_t *height) {
+    if (texture != coop::ui::kButtonSheet || *width != 256) {
+        return; // (a pack's sheet is large already)
+    }
+    for (std::size_t mip = 0; mip < levels->size(); ++mip) {
+        std::vector<std::uint8_t> &level = (*levels)[mip];
+        const int                  w = static_cast<int>(std::max(*width >> mip, 1u));
+        level = coop::ui::Larger(level, w, static_cast<int>(level.size()) / 4 / w);
+    }
+    *width *= coop::ui::kSheetTimes;
+    *height *= coop::ui::kSheetTimes;
+}
+
+void CoopSeamButtonRims(std::string_view texture, std::uint32_t scale, std::vector<std::vector<std::uint8_t>> *levels, std::uint32_t width) {
+    if (texture != coop::ui::kButtonSheet) {
+        return;
+    }
+    for (std::size_t mip = 0; mip < levels->size(); ++mip) {
+        for (const coop::ui::WideButton &button : coop::ui::kWideButtons) {
+            coop::ui::Rim(button, static_cast<float>(scale) / static_cast<float>(1u << mip), (*levels)[mip], static_cast<int>(std::max(width >> mip, 1u)));
+        }
+    }
+}
+
+int CoopSeamButtonWide(int code) {
+    for (const coop::ui::WideButton &button : coop::ui::kWideButtons) {
+        if (button.code == code) {
+            return glyphs::CurrentStyle().empty() ? 0 : button.advance; // (no style: the PS2's own, with its word)
+        }
+    }
+    return 0;
+}
 
 void CoopSeamTitleMenuPlates(mgCDrawPrim *prim, int x, int *row_num, int select, float menu_alpha, int omake_enabled, float *cursor_goal_y) {
     if (prim == nullptr || row_num == nullptr) {
@@ -1343,9 +1612,18 @@ void CoopSeamTitleMenuPlates(mgCDrawPrim *prim, int x, int *row_num, int select,
     coop::ui::g_title_batch = nullptr;
 }
 
+void CoopSeamMenuCharaMemory(const CActionChara *body, int part, mgCMemory **memory) {
+    for (coop::ui::HeroRoom *room : coop::ui::g_heroes.room) {
+        if (room != nullptr && body == &room->body()) {
+            *memory = &room->memory[part];
+        }
+    }
+}
+
 int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_phase) {
     if (screen != nullptr) {
         coop::ui::g_costume_last = {screen->mode, load_phase, screen->load_wait, screen->chara};
+        coop::ui::HeroModelsFrame(*screen, load_phase);
     }
     if (screen == nullptr || prim == nullptr || !coop::LobbyScreenOpen()) {
         return 0;

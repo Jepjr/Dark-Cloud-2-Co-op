@@ -57,7 +57,7 @@ void RoomOpenHost(const std::string &profile, const std::vector<std::string> &pr
     for (const std::string &known : profiles) {
         g_room.mine.new_profile = g_room.mine.new_profile && known != profile;
     }
-    SeatOf(1) = LobbySeat{SeatState::kChoosing, profile, -1};
+    SeatOf(1) = LobbySeat{SeatState::kChoosing, profile, -1, -1};
 }
 
 void RoomOpenJoiner() {
@@ -195,7 +195,7 @@ void RoomStart() {
 std::optional<int> RoomSeat() {
     for (int s = 1; s <= RoomSeats(); ++s) { // (seats past RoomSeats are never given, nor drawn)
         if (SeatOf(s).state == SeatState::kOpen) {
-            SeatOf(s) = LobbySeat{SeatState::kChoosing, "", -1};
+            SeatOf(s) = LobbySeat{SeatState::kChoosing, "", -1, -1};
             Note(SeatName(s) + " joined."); // (DC1 coop_lobby_messages.ipp: its seat taken, then again as it is named)
             return s;
         }
@@ -210,6 +210,7 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
     }
     ++g_room.heard;
     LobbySeat &taken = SeatOf(seat);
+    taken.hover = say.hero < kHeroes ? say.hero : -1; // (whatever is refused below, its slot shows the hero its player is on)
     // A profile is one seat's (DC1 coop_lobby_profiles.ipp Name, NameInUse: one bag per profile), spelt as the host keeps it.
     const std::string name = ProfileSpelling(say.profile);
     if (const std::optional<int> holder = ProfileHolder(name, seat)) {
@@ -236,7 +237,7 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
         taken.hero = -1;
         return false;
     }
-    // The seat's hero is its pick, the hero it is ready on; the hero under a choosing player's cursor is its own screen's and
+    // The seat's hero is its pick, the hero it is ready on; the hero under a choosing player's cursor is its hover and
     // holds nothing (DC1 coop_lobby.hpp: a seat's hover and its pick, "a locked member is nobody else's";
     // DCO2-NEW-coop-s7-lobby-pick-profiles).
     if (!say.ready) {

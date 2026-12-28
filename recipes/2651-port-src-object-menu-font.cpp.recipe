@@ -1,0 +1,7 @@
+# port/src/object/menu/font.cpp from Chronicle's port/src/object/menu/font.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/font.cpp
+base port/src/object/menu/font.cpp
+from 78642a1ce96215a72f7c6deb06d624fdaac4241a
+to de5807383cc0e33ffebc038731d1309116e86a51
+@@ -70,0 +71,1
++    if (CoopSeamButtonWide(code)) return CoopSeamButtonWide(code);

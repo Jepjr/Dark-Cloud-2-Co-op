@@ -579,8 +579,15 @@ void SetProfileTypedChoice(std::optional<std::string> text);
 // The lobby, on the game's Select Costume screen (lobby_screen.cpp; mockup 6 frames 05-08). The title's rows ask for it
 // (LobbyScreenNext: the title chooses New Game, whose screen opens as the lobby: LobbyScreenOpened from the title's menu seam);
 // LobbyNameWanted: the lobby's New profile asked a name (once). What its last frame drew, in the screen's places (640 by
-// 480), for the rows' numbers: each row's tab and bar, its words, the hero dimmed, each seat's bar and words ("<name> <hero>
+// 480), for the rows' numbers: this player's own card's tabs and bars (while the Connection panel is open its rows'
+// tabs and bars), its words, the hero dimmed, each seat's card and words ("<name> <hero>
 // <state>"), the place plate's line, the window's box and words, the model's place.
+// A player's card: the hero that stands in it (-1: none), its model drawn, that another seat has it (darkened), its player ready.
+struct SlotShown {
+    SettingsBox box, name; // (name: its card's, as it is drawn)
+    int         hero = -1;
+    bool        model = false, held = false, locked = false;
+};
 struct LobbyShown {
     long        frames = 0;
     int         row = 0;
@@ -594,9 +601,10 @@ struct LobbyShown {
     char        layout[24]{};
     bool        hero_dim = false;
     int         choices = 0; // the Profile row's choices: the profiles another seat does not hold, and New profile
-    SettingsBox seat[kMaxPlayers];
+    SettingsBox seat[kMaxPlayers]; // its card, while somebody is in it
+    SlotShown   slot[kMaxPlayers];
     char        seat_words[kMaxPlayers][96]{};
-    SettingsBox state[kMaxPlayers]; // the state's word in the seat's bar
+    SettingsBox state[kMaxPlayers]; // the state's word in the seat's card
     SettingsBox plate_box;
     char        plate[96]{};
     SettingsBox header_box;         // the host's second line: the keys, or its port while the panel is open
@@ -604,7 +612,6 @@ struct LobbyShown {
     bool        panel = false;      // the Connection panel is open (its tabs, bars and words are the rows')
     SettingsBox window;
     char        window_words[160]{};
-    SettingsBox model;
     int         mode = -1, phase = -1, wait = -1; // the screen's own: mode (0 takes keys), load phase (4 loaded), load wait
 };
 void              LobbyScreenNext();

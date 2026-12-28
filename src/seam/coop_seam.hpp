@@ -40,6 +40,13 @@ int      CoopSeamFontAccentTag(std::string_view text);
 int      CoopSeamFontHalf(int font_no);
 int      CoopSeamFontCell(int font_no, int *tex_no, int *x, int *y, int *width, int *height);
 char32_t CoopSeamFontCharacter(int language, int font_no);
+// Start and Select (view ui_native.cpp). ButtonCell: where on the font's sheet the port paints a controller's symbol for one (button_glyphs.cpp).
+// ButtonSheet: before the port paints a controller's symbols on a sheet, the font's one made larger; ButtonRims: after it, their light rim.
+// ButtonWide: how far a text goes on after one (GetGaijiW), 0: the game's own answer.
+void     CoopSeamButtonCell(const char *name, int *x, int *y, int *w, int *h);
+int      CoopSeamButtonWide(int code);
+void     CoopSeamButtonSheet(std::string_view texture, std::vector<std::vector<std::uint8_t>> *levels, std::uint32_t *width, std::uint32_t *height);
+void     CoopSeamButtonRims(std::string_view texture, std::uint32_t scale, std::vector<std::vector<std::uint8_t>> *levels, std::uint32_t width);
 // After the port's bounded copy of a text a player may have typed (dc2::text::Copy of text into field, size bytes): in a European language
 // the copy cuts it off at an accented letter that ends it or stands before a space; the field gets the text whole, as far as it has room.
 void     CoopSeamTextWhole(char *field, std::size_t size, const char *text);
@@ -1335,6 +1342,10 @@ void CoopSeamMenuPageEnd(int *result, mgCMemory *menu, mgCMemory *page);
 class CMenuCostumeSel;
 int CoopSeamCostumeKey(CMenuCostumeSel *screen, short *load_phase);
 int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_phase);
+// MenuItemCharaDataLoadEndCheck, a part's file read (told): the memory a menu's model part is built in, *memory the game's own for that part;
+// a body of the lobby's (its slots' further heroes) has memory of its own.
+class CActionChara;
+void CoopSeamMenuCharaMemory(const CActionChara *body, int part, mgCMemory **memory);
 // The game menu's Multiplayer row (s7-lobby; mockup 6 frame 09, answer (b): a seventh row under the six). MenuInternSelectKey,
 // before its Up and Down: co-op's row takes Down from the bottom row, and while the cursor is on it its keys (*select_key and
 // *push cleared where co-op answered; Cross opens the lobby as a page of the menu on page_stack, the menu's next page stack),

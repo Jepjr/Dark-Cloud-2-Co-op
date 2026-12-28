@@ -3,7 +3,7 @@
 // (one copy decides a meeting: link's host side hands each joiner's choice here, RoomTake, and says RoomFor(seat) back); a
 // joiner holds the room as the host last said it (RoomHeard) and its own choice (Mine), which link says to the host. The host
 // is seat 1, its choice its own; a joiner takes the lowest open seat. Each player a different hero: a seat's hero is its pick,
-// the hero it is ready on (the hero under a choosing player's cursor is its own screen's: DC1 coop_lobby.hpp hover and pick);
+// the hero it is ready on (the hero under a choosing player's cursor is its hover, what its slot shows: DC1 coop_lobby.hpp);
 // a hero another seat picked is refused (the seat stays choosing); view dims it ("<Hero> is <Name>'s."). A Ready the host
 // refused (two pressed Cross on one hero at once: one copy decides) clears this copy's want as soon as the room says the hero
 // is another seat's (DC1: the want cleared, the refusal played, whose it is said): never a Ready later, unpressed. A profile is
