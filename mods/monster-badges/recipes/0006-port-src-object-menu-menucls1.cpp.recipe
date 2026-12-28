@@ -2,8 +2,8 @@
 target port/src/object/menu/menucls1.cpp
 base port/src/object/menu/menucls1.cpp
 from aa9cd0989ab32b7c48a860d40b8ee1bde04bc4a8
-to fa65ee3c78bdfb8016fe0d5461b738414d5e2957
-@@ -31,0 +32,1
+to 540d19feb1da16cfd46025695bc48c3c93cfeb87
+@@ -1,0 +2,1
 +#include "mods/monster-badges/hooks.hpp"
 @@ -1082,0 +1084,1
 +                        HookBadgesGrow(user);

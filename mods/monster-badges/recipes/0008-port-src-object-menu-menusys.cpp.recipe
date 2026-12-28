@@ -2,8 +2,8 @@
 target port/src/object/menu/menusys.cpp
 base port/src/object/menu/menusys.cpp
 from d460a83cb56b42c2f4bfbc40a2f3180a993983bc
-to f1f3d1f54afca723668c742e3d1661e367c1ee58
-@@ -59,0 +60,1
+to d34d14c1ded24c0770bd2e049f7b36d2cf723b22
+@@ -1,0 +2,1
 +#include "mods/monster-badges/hooks.hpp"
 @@ -9501,0 +9503,1
 +    HookBadgesShownAs(mos, &chara);

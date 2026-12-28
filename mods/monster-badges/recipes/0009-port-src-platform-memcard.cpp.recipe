@@ -2,8 +2,8 @@
 target port/src/platform/memcard.cpp
 base port/src/platform/memcard.cpp
 from f29d256cc758346fb9340ff75cf80c654b4b222d
-to 84d38c26d49672ef822c446f4c3d3138b6ad1c69
-@@ -37,0 +38,1
+to cd55de8600b75abd10beb03ffaf75d5f3dc061e9
+@@ -1,0 +2,1
 +#include "mods/monster-badges/hooks.hpp"
 @@ -2460,0 +2462,1
 +    HookBadgesOwned(&save->user_data);

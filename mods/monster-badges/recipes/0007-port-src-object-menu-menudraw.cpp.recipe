@@ -2,8 +2,8 @@
 target port/src/object/menu/menudraw.cpp
 base port/src/object/menu/menudraw.cpp
 from 7530108fb5c3e3ed61f08608fd74d1b1d8035aea
-to c678fa76381bd290f39ecc233fa4aafb3b537348
-@@ -37,0 +38,1
+to 360dd589b4e28e757d9def2300b3c9756f3fdd5c
+@@ -12,0 +13,1
 +#include "mods/monster-badges/hooks.hpp"
 @@ -5068,0 +5070,1
 +        HookBadgesLifeAs(manager, &charas[1]);

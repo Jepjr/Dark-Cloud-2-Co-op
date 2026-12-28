@@ -2,8 +2,8 @@
 target port/src/object/menu/menuchr.cpp
 base port/src/object/menu/menuchr.cpp
 from c1d4bd284030fbfbd9db2d70e0d291b37e23c3a7
-to c52915418bf3bdd57d1d7ce10008b6ba7e347908
-@@ -80,0 +81,1
+to 10c35dd58392c4cf8eff31712670e819e05e7e23
+@@ -1,0 +2,1
 +#include "mods/monster-badges/hooks.hpp"
 @@ -2088,0 +2090,1
 +            HookBadgesPageLife(MenuUserDataManPtr, select, &gauge[USER_CHARA_MONICA]);

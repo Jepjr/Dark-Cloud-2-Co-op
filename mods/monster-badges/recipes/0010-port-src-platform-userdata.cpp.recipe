@@ -2,8 +2,8 @@
 target port/src/platform/userdata.cpp
 base port/src/platform/userdata.cpp
 from 36b4fc2f3dcff706567f16da67611945c3c589a9
-to bd76003f3749e6820ce409ab5444396b30a09a3e
-@@ -27,0 +28,1
+to fbf1b9a6f6e8eff7ad5aa2a0883faa7a36d4bef0
+@@ -1,0 +2,1
 +#include "mods/monster-badges/hooks.hpp"
 @@ -2288,0 +2290,1
 +    if (HookBadgesHeld(record)) return;

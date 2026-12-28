@@ -2,8 +2,8 @@
 target port/src/object/dun/actionchara.cpp
 base port/src/object/dun/actionchara.cpp
 from 97732c4765da46dff937704f10fecf01fc8d304c
-to a05ce8105dc737a3f742d9b3fd7a62b79b6af574
-@@ -51,0 +52,1
+to f5080f830085628186bf6f2ed28378c40cd7ef4c
+@@ -1,0 +2,1
 +#include "mods/monster-badges/hooks.hpp"
 @@ -3310,0 +3312,1
 +    HookBadgesFormScript(this, 1);
