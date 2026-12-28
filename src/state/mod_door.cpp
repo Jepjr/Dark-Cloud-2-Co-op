@@ -30,8 +30,9 @@ struct ActLine {
 // CONST: what the mods registered before the first place, the same on every copy with the same mods, and nothing after (Shut).
 // Made before any static's initializer runs: a mod may call from its own.
 struct Door {
-    Registered    values[kMostValues]{};
+    Registered    values[kMostHere]{};
     unsigned char start[kMostValues][kMostBytes]{};
+    std::vector<unsigned char> found_start{}; // the start bytes of those the build found, one after another
     int           count = 0;
     ActLine       acts[kMostActs]{};
     int           act_count = 0;
@@ -59,6 +60,8 @@ constinit Said g_said;
 // CONST: who knows the game's own variables (snapshot.cpp's list by the link map, said by that unit's start, so that this one needs none
 // of it); nullptr: nobody.
 constinit bool (*g_game_holds)(const void *at, std::size_t bytes) = nullptr;
+// CONST: who reads the build's list of the mods' variables, said by snapshot.cpp's start; nullptr: nobody.
+constinit void (*g_found_by)() = nullptr;
 
 // "package.id:thing": a package's id as MoonFactory has them, one colon, the thing's own name.
 bool NameFits(std::string_view name) {
@@ -92,7 +95,7 @@ template <int kWhich> void WorldValue(state::Fields &fields) {
 template <int... kWhich> constexpr std::array<state::WorldPart, sizeof...(kWhich)> WorldValues(std::integer_sequence<int, kWhich...>) {
     return {WorldValue<kWhich>...};
 }
-constexpr auto kWorldValues = WorldValues(std::make_integer_sequence<int, kMostValues>());
+constexpr auto kWorldValues = WorldValues(std::make_integer_sequence<int, kMostHere>());
 
 // (A value kept with the save is the loaded world's, as the bags are: no session's start or end ends it: players mod_saved.hpp.)
 void Reset(bool place_alone) {
@@ -134,7 +137,8 @@ Answer AddValue(const char *name, void *at, std::size_t bytes, Whose whose, Last
     unsigned char *start = g_door.start[g_door.count];
     std::memcpy(start, at, bytes);
     Registered &value = g_door.values[g_door.count++];
-    value = Registered{{}, {}, from, bytes, whose, lasts, start};
+    value = Registered{};
+    value.at = from, value.bytes = bytes, value.whose = whose, value.lasts = lasts, value.start = start;
     std::strcpy(value.name, name);
     std::strcat(std::strcpy(value.part, "mod "), name);
     return Answer::kTaken;
@@ -223,7 +227,12 @@ std::string Listed() {
     char                     line[2 * kNameMost + 120], lent[40];
     for (int i = 0; i < g_door.count; ++i) {
         const Registered &value = g_door.values[i];
-        state::Sum        start;
+        if (value.found()) { // (not how it starts: it may count since the game began, and an arriver takes what it is there)
+            std::snprintf(line, sizeof line, "%s: a variable of %zu bytes, %zu numbers\n", value.name, value.bytes, value.numbers.size());
+            values.emplace_back(line);
+            continue;
+        }
+        state::Sum start;
         start.Bytes(value.start, value.bytes);
         // (a state goes from copy to copy by address: the same values in other pieces, as the calls came in another order, are no alike)
         std::snprintf(lent, sizeof lent, value.room == 0 ? "" : ", in lent piece %d", value.room);
@@ -290,6 +299,9 @@ bool Shut() {
         return false;
     }
     g_door.shut = true;
+    if (g_found_by != nullptr) {
+        g_found_by();
+    }
     const auto games = [](const Registered &value) {
         const bool its = g_game_holds != nullptr && g_game_holds(value.at, value.bytes);
         if (its) {
@@ -298,7 +310,10 @@ bool Shut() {
         return its;
     };
     g_door.count = static_cast<int>(std::remove_if(g_door.values, g_door.values + g_door.count, games) - g_door.values);
-    std::sort(g_door.values, g_door.values + g_door.count, [](const Registered &a, const Registered &b) { return std::strcmp(a.name, b.name) < 0; });
+    std::sort(g_door.values, g_door.values + g_door.count, [](const Registered &a, const Registered &b) { 
+        const int by = std::strcmp(a.name, b.name); // (those the build found last: swap_set.cpp ModDoorShut)
+        return a.found() != b.found() ? b.found() : by != 0 ? by < 0 : a.at < b.at;
+    });
     g_door.digest = Digest();
     if (g_door.digest != 0) {
         LogLine("mods: %d values and %d acts registered, digest %016llx\n", g_door.count, g_door.act_count, static_cast<unsigned long long>(g_door.digest));
@@ -308,6 +323,35 @@ bool Shut() {
 
 void GameHoldsBy(bool (*holds)(const void *at, std::size_t bytes)) {
     g_game_holds = holds;
+}
+
+void FoundBy(void (*read)()) {
+    g_found_by = read;
+}
+
+void AddFound(const char *name, void *at, std::vector<unsigned char> numbers) {
+    auto *const from = static_cast<unsigned char *>(at);
+    std::size_t bytes = 0;
+    for (const unsigned char number : numbers) {
+        bytes += number;
+    }
+    const std::span<const Registered> values(g_door.values, static_cast<std::size_t>(g_door.count));
+    if (bytes == 0 || std::ranges::any_of(values, [&](const Registered &value) { return from < value.at + value.bytes && value.at < from + bytes; })) {
+        return; // (the mod registered it itself, and says whose it is)
+    }
+    if (g_door.count == kMostHere || std::ranges::count_if(values, &Registered::found) == kMostFound || g_door.found_start.size() + bytes > kMostFoundBytes) {
+        LogLine("mods: %s: no room for another variable of a mod's (%d, %zu bytes in all): each PC keeps its own\n", name, kMostFound, kMostFoundBytes);
+        return;
+    }
+    g_door.found_start.reserve(kMostFoundBytes); // (it never moves: each value points into it)
+    Registered &value = g_door.values[g_door.count++];
+    value = Registered{};
+    std::snprintf(value.name, sizeof value.name, "%s", name);
+    std::snprintf(value.part, sizeof value.part, "mod %s", value.name);
+    value.at = from, value.bytes = bytes, value.whose = Whose::kPlayer, value.lasts = Lasts::kSession;
+    value.start = g_door.found_start.data() + g_door.found_start.size();
+    g_door.found_start.insert(g_door.found_start.end(), from, from + bytes);
+    value.numbers = std::move(numbers);
 }
 
 void Leave(const Registered &value) {

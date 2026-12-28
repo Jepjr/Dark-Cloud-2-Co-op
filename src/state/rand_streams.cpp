@@ -53,10 +53,11 @@ struct Scopes {
 
 Scopes g_scopes;
 
-// LOCAL, lifetime: process. The rand-caller probe's hook (RandWatchWorld): a test copy's own, unset in a player's game.
+// LOCAL, lifetime: process. The hooks: the probe's and the guard's (a test copy's own, unset in a player's game), and who follows the own scopes.
 struct Watch {
     RandWorldWatch call = nullptr;
     DrawWatch      draw = nullptr; // WatchDraws
+    DrawWatch      own = nullptr;  // WatchOwnScopes: the players' in every game
 };
 
 Watch g_watch;
@@ -117,6 +118,10 @@ void WatchDraws(DrawWatch watch) {
     g_watch.draw = watch;
 }
 
+void WatchOwnScopes(DrawWatch watch) {
+    g_watch.own = watch;
+}
+
 } // namespace coop
 
 // srand and rand (runtime.cpp), first: the generator's state is about to be read or written. The first call binds it, with the
@@ -147,6 +152,9 @@ void CoopSeamRandLocal(int scope) {
     }
     scopes.open[scopes.depth++] = scope;
     coop::Hold(scopes);
+    if (scopes.depth == 1 && coop::g_watch.own != nullptr) {
+        coop::g_watch.own(true);
+    }
 }
 
 // A scope's end: the generator goes back to the stream of the scope around it, the world's outside every scope.
@@ -159,6 +167,9 @@ void CoopSeamRandLocalEnd(int scope) {
     if (scopes.depth == 0 || scopes.open[scopes.depth - 1] != scope) {
         ++scopes.faults; // the open ones stay open: the row's check that none is open between frames names the site
         return;
+    }
+    if (scopes.depth == 1 && coop::g_watch.own != nullptr) {
+        coop::g_watch.own(false);
     }
     --scopes.depth;
     coop::Hold(scopes);

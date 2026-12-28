@@ -18,7 +18,6 @@
 // branch) ("row: debug off tick=<t>").
 // DC2_ROW_HP="<tick>:<player>:<rate>" sets the player's hero's life to that rate of its most by the game's own SetHpRate, with
 // its actor in ("row: life player <n> tick=<t> hp=<h>"): 0 is its fall (test_downs.py), above 0 what a powder gives back.
-// DC2_ROW_HP_WAY: the same from that tick on, at the first frame an item is on its way between two bags (test_revive_afar.py).
 // ignores a block, 3 one that ignores it and throws, 0 none, only the lines); from 5 ticks before it to 40 after, each tick
 // "row: guard <n> tick=<t> prog=<p> flag=<g> life=<l> shield=<shields of light up in the floor, whoever's> reels=<1 its stagger motion, 2 its throw, 0 neither>
 // pose=<1 in its model's own block motion> strikes=<effects its own strikes made> fx=<every form's effects> form=<those its own form made>".
@@ -331,7 +330,6 @@ struct LocalRow {
     std::vector<Setup> grown; // DC2_ROW_GROWN
     std::vector<Setup> hits; // DC2_ROW_HIT (value: the hit's kind)
     std::vector<Setup> form_effects; // DC2_ROW_FORM_EFFECT (value: the monster's number)
-    std::vector<Setup> way_lives;  // DC2_ROW_HP_WAY (as DC2_ROW_HP, once an item is on its way between two bags)
     std::vector<Setup> form_lives; // DC2_ROW_FORM_LIFE (value: the badge's life as a rate of its most)
     std::vector<Setup> items;  // DC2_ROW_DROP_ITEM
     std::vector<Setup> actives; // DC2_ROW_ACTIVE_ITEM

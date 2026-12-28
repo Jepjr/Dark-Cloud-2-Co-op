@@ -1314,6 +1314,8 @@ void CoopSeamFloorPickReveal(void (*reveal)(DNG_BATTLE_AREA *), DNG_BATTLE_AREA 
 // Abilities (PortStepQuickChangeEffect, every frame of every copy, before its step): the four's lines handed in, for the step's run of
 // an ability on a copy that opened no menu.
 void CoopSeamAbilities(void (*cure)(int &used), void (*heal)(int &used), void (*revive)(int &used), void (*power)(int &used));
+// AbilityParts: beside them, likewise: the Ridepod's full tank, an item mended, the monsters near stunned, each with the game's own number.
+void CoopSeamAbilityParts(void (*recharge)(), void (*repair)(CGameDataUsed *item), void (*stun)());
 void CoopSeamAbilityHeroes(int npc, int open);
 void CoopSeamAbilityRun(void (*ability)(int &used), int *used, int npc);
 void CoopSeamAbilityUsed(int npc, int command, CGameDataUsed *item, int gift, int gifts);

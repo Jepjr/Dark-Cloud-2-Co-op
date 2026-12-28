@@ -23,6 +23,13 @@ namespace coop::mods {
 inline constexpr std::size_t kMostKept = 8u << 20;
 inline constexpr std::size_t kKeptProfiles = 50;
 
+// A mod's own variables, found by the build (debug\build\modvars.py: the "mod" lines beside the state set's; coop-plain-mods-work): the mod
+// says nothing of them. Each is every player's own, until the session ends; a write outside every player's turn is everyone's (players
+// swap_set.cpp SpreadFound). As many as this, and as many bytes of them in all: the build refuses more.
+inline constexpr int         kMostFound = 64;
+inline constexpr std::size_t kMostFoundBytes = 32768;
+inline constexpr int         kMostHere = kMostValues + kMostFound;
+
 struct Registered {
     char                 name[kNameMost + 1];
     char                 part[kNameMost + 5]; // the checksum part's: "mod <name>"
@@ -33,12 +40,18 @@ struct Registered {
     const unsigned char *start; // its start value, bytes long
     int                  room = 0;     // the piece of lent memory it lies in, from 1 by the order of the calls; 0: a variable of its own
     bool                 left = false; // the game's own variable after all: never written (Leave)
+    std::vector<unsigned char> numbers{}; // found by the build: the size of each number in it, in order; empty: the mod registered it
+    bool                 found() const { return !numbers.empty(); }
 };
 // The door shut, the values put in name order (the same on every copy, whatever order the mods called in). True the first time.
 // Out of them first: what the game's own list holds (GameHoldsBy), said in the log.
 bool              Shut();
 // Who tells whether a variable is the game's or co-op's own, in the state already (snapshot.cpp).
 void              GameHoldsBy(bool (*holds)(const void *at, std::size_t bytes));
+// Who reads the build's list of the mods' variables (snapshot.cpp): asked once, as the door shuts, and says each by AddFound. One that lies in a
+// value the mod registered itself is left to that.
+void              FoundBy(void (*read)());
+void              AddFound(const char *name, void *at, std::vector<unsigned char> numbers);
 // A value found, at a place's start, to be a variable the game's swap line exchanges (one the state's list leaves out): no reset writes it.
 void              Leave(const Registered &value);
 int               Count(); // (0 until it is shut)

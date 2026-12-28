@@ -21,6 +21,7 @@
 #include "coop/players/support.hpp"
 #include "coop/state/checksum.hpp"
 #include "coop/state/mod_values.hpp"
+#include "coop/state/rand_streams.hpp"
 #include "coop/state/state_heap.hpp"
 
 namespace coop::swap {
@@ -263,14 +264,14 @@ consteval bool AllSay() {
     return true;
 }
 static_assert(AllSay(), "a line of kTable does not say what a comer starts from (Comes), or says another start than its binding's");
-constexpr int kMostLines = kLines + mods::kMostValues;
+constexpr int kMostLines = kLines + mods::kMostHere;
 
-// CONST: the table's lines, then one a per-player value a mod registered (state mod_door.hpp), written once as the door shuts
+// CONST: the table's lines, then one a per-player value a mod registered or the build found (state mod_door.hpp, mod_values.hpp), written once as the door shuts
 // (ModDoorShut), the same on every copy with the same mods.
 struct AllLines {
     Line                    lines[kMostLines]{};
     int                     count = kLines;
-    const mods::Registered *mod[mods::kMostValues]{};
+    const mods::Registered *mod[mods::kMostHere]{};
 };
 consteval AllLines TableLines() {
     AllLines all;
@@ -300,7 +301,9 @@ struct Field {
 // globals hold; a place's fields are unbound as the next one starts (PlaceStarts). Only a kValue field is summed.
 struct SwapSet {
     Field                   fields[kMostLines];
-    FieldBytes              carried[mods::kMostValues]; // a mod's: every player's value an anchor gave before the place's bind (TakeModValues)
+    FieldBytes              carried[mods::kMostHere]; // a mod's: every player's value an anchor gave before the place's bind (TakeModValues)
+    FieldBytes              everyones[mods::kMostHere]; // one the build found: what was last written of it outside every player's turn, each number (SpreadFound)
+    bool                    holder_runs = false; // the holder's own pass runs (Hold to Keep): what is written is the holder's
     FieldBytes              given[kLines]; // a value line no routine of this copy has bound yet: every player's value, as an anchor gave it (TakeValues)
     bool                    given_own[kLines][kMaxPlayers]{};
     FieldBytes              saved[mods::kMostValues][kMaxPlayers]; // a mod's kept with the save: each player's record of it, as its bag's (empty: at its start)
@@ -378,6 +381,19 @@ template <int... kWhich> constexpr std::array<Store, sizeof...(kWhich)> SavedSto
     return {SavedStore<kWhich>...};
 }
 constexpr auto kSavedStores = SavedStores(std::make_integer_sequence<int, mods::kMostValues>());
+
+// A mod's variable the build found (state mod_values.hpp Registered::found). What an anchor gave of it has a row after the players': everyone's.
+constexpr int kEveryonesRow = kMaxPlayers, kFoundRows = kMaxPlayers + 1;
+bool IsFound(const Field &field) {
+    const mods::Registered *mod = ModOf(field);
+    return mod != nullptr && mod->found();
+}
+FieldBytes &EveryonesOf(const Field &field) {
+    return g_swap.everyones[&field - g_swap.fields - kLines];
+}
+std::size_t RowsCarried(const mods::Registered &mod) {
+    return static_cast<std::size_t>(mod.found() ? kFoundRows : kMaxPlayers);
+}
 
 // The player's value of the field: its own record's bytes for a kept field, else the swap set's copy.
 unsigned char *Copy(Field &field, PlayerNo player) {
@@ -497,6 +513,138 @@ void SwapPart(PlayerNo player, state::Fields &fields) {
     fields.Field("party bits", &bits, sizeof bits);
 }
 
+// The numbers of a found variable that are not as they were in `was`: act(where in it, its size) for each.
+template <class Act> void EachChanged(const mods::Registered &mod, const unsigned char *now, const unsigned char *was, Act act) {
+    std::size_t at = 0;
+    for (const unsigned char size : mod.numbers) {
+        if (std::memcmp(now + at, was + at, size) != 0) {
+            act(at, static_cast<std::size_t>(size));
+        }
+        at += size;
+    }
+}
+
+// What the last turn left in a found variable, bound: the holder's, or whose values they still are, or, before anybody's, everyone's.
+const unsigned char *LeftIn(const Field &field) {
+    const std::optional<PlayerNo> whose = g_swap.holder ? g_swap.holder : g_swap.last;
+    return whose ? field.copy[whose->row()].data() : EveryonesOf(field).data();
+}
+// A found variable, bound, as the player has it (nobody: everyone's), with what was written outside every turn since the last one, which is
+// everyone's from the next turn on (SpreadFound): so it is summed and given to an arriver alike before that turn and after it.
+std::vector<unsigned char> FoundNow(const Field &field, std::optional<PlayerNo> player) {
+    const unsigned char *const from = player ? Now(field, *player) : EveryonesOf(field).data();
+    std::vector<unsigned char> now(from, from + field.size);
+    if (!g_swap.holder_runs && !g_swap.entered) {
+        EachChanged(*ModOf(field), field.address, LeftIn(field), [&](std::size_t at, std::size_t size) { std::memcpy(now.data() + at, field.address + at, size); });
+    }
+    return now;
+}
+
+// Every variable the build found, one part a player: a mod may have more of them than there are parts to give.
+void FoundPart(PlayerNo player, state::Fields &fields) {
+    if (!roster::In(player)) {
+        return;
+    }
+    for (const Field &field : ModFields()) {
+        if (field.address != nullptr && IsFound(field)) {
+            fields.Field(ModOf(field)->name, FoundNow(field, player).data(), static_cast<std::size_t>(field.size));
+            fields.Field("everyone's", FoundNow(field, std::nullopt).data(), static_cast<std::size_t>(field.size));
+        }
+    }
+}
+
+// A number of a found variable is everyone's from here: each player's value of it, and what one who comes later begins with.
+void PutEveryones(Field &field, std::size_t at, const unsigned char *from, std::size_t size) {
+    std::memcpy(EveryonesOf(field).data() + at, from, size);
+    for (PlayerNo player : AllPlayers()) {
+        std::memcpy(field.copy[player.row()].data() + at, from, size);
+    }
+    std::memcpy(field.kept.data() + at, from, size);
+    std::memmove(field.address + at, from, size);
+}
+
+// A mod's variable written outside every player's turn (a monster's death counted in the world's step) is everyone's: the mod knows one
+// player, and what it wrote holds for whoever plays. Seen by the number, before the next turn begins, against what the last turn left:
+// one written as it was cannot be seen (debug\notes\mod-door.md). Never from a copy's own scope: nothing written there is the step's.
+void SpreadFound() {
+    if (g_swap.holder_runs || g_swap.entered || InOwnScope()) {
+        return;
+    }
+    for (Field &field : ModFields()) {
+        if (field.address == nullptr || !IsFound(field)) {
+            continue;
+        }
+        const std::vector<unsigned char> was(LeftIn(field), LeftIn(field) + field.size); // (it changes as they are put)
+        EachChanged(*ModOf(field), field.address, was.data(), [&](std::size_t at, std::size_t size) { PutEveryones(field, at, field.address + at, size); });
+    }
+}
+
+// What this copy's own drawing and menus wrote in the mods' found variables, for each player whose values were in
+// (and nobody's, last): a drawing's counter goes on here and the step never sees it. A number the step changed since is the step's again.
+struct OwnNumber {
+    unsigned char mine[16]{}, step[16]{};
+};
+struct OwnWrites {
+    std::vector<OwnNumber>                  numbers[kMaxPlayers + 1];
+    std::vector<std::vector<unsigned char>> before; // as the variables were where each scope that is open began, innermost last
+};
+// LOCAL, lifetime: session. This copy's own such writes.
+OwnWrites g_own_writes;
+
+std::vector<unsigned char> FoundLive() {
+    std::vector<unsigned char> all;
+    for (const Field &field : ModFields()) {
+        if (field.address != nullptr && IsFound(field)) {
+            all.insert(all.end(), field.address, field.address + field.size);
+        }
+    }
+    return all;
+}
+template <class Act> void EachOwnNumber(Act act) { // act(the number's place, its size, its place in FoundLive's bytes, its own writes)
+    const std::optional<PlayerNo> whose = g_swap.entered ? g_swap.entered : g_swap.holder;
+    std::vector<OwnNumber>       &mine = g_own_writes.numbers[whose ? whose->row() : kMaxPlayers];
+    std::size_t                   which = 0, all = 0;
+    for (const Field &field : ModFields()) {
+        if (field.address == nullptr || !IsFound(field)) {
+            continue;
+        }
+        std::size_t at = 0;
+        for (const unsigned char size : ModOf(field)->numbers) {
+            if (which == mine.size()) {
+                OwnNumber &one = mine.emplace_back();
+                std::memcpy(one.mine, field.address + at, size);
+                std::memcpy(one.step, field.address + at, size);
+            }
+            act(field.address + at, static_cast<std::size_t>(size), all, mine[which++]);
+            at += size, all += size;
+        }
+    }
+}
+// A scope of this copy's own begins, or a player's values are put in inside one: its own numbers in. And its end: the step's back.
+void OwnIn() {
+    g_own_writes.before.push_back(FoundLive());
+    EachOwnNumber([](unsigned char *at, std::size_t size, std::size_t, OwnNumber &own) {
+        if (std::memcmp(at, own.step, size) == 0) {
+            std::memcpy(at, own.mine, size);
+        }
+    });
+}
+void OwnOut() {
+    if (g_own_writes.before.empty()) {
+        return;
+    }
+    const std::vector<unsigned char> before = std::move(g_own_writes.before.back());
+    g_own_writes.before.pop_back();
+    if (before.size() != FoundLive().size()) {
+        return; // (a place began in it: its variables are bound anew)
+    }
+    EachOwnNumber([&](unsigned char *at, std::size_t size, std::size_t all, OwnNumber &own) {
+        std::memcpy(own.mine, at, size);
+        std::memcpy(own.step, before.data() + all, size);
+        std::memcpy(at, before.data() + all, size);
+    });
+}
+
 // A mod's per-player value's own part, "mod <name> p<n>" (a part takes no argument: one routine a place of the list).
 template <int kWhich> void ModPart(PlayerNo player, state::Fields &fields) {
     const Field &field = g_swap.fields[kLines + kWhich];
@@ -591,6 +739,7 @@ bool BindAs(void *address, int size, const char *name, std::optional<Kind> kind)
 
 void Start() {
     state::AddPlayerPart("swap", SwapPart);
+    WatchOwnScopes([](bool begins) { begins ? OwnIn() : OwnOut(); });
 }
 
 void ModDoorShut() {
@@ -598,13 +747,22 @@ void ModDoorShut() {
     if (!mods::Shut()) {
         return;
     }
+    bool found = false;
     for (int i = 0; i < mods::Count(); ++i) {
         if (const mods::Registered &value = mods::At(i); value.whose == mods::Whose::kPlayer) {
             const int which = g_lines.count++ - kLines;
             g_lines.mod[which] = &value;
+            if (value.found()) { // (after every registered one: mod_door.cpp Shut's order)
+                g_lines.lines[kLines + which] = Line{.name = value.name, .place = Place::kNone, .kind = Kind::kValue, .draw = true};
+                found = true;
+                continue;
+            }
             g_lines.lines[kLines + which] = Line{.name = value.name, .place = Place::kNone, .kind = Kind::kValue, .any_place = value.lasts == mods::Lasts::kPlace};
             state::AddPlayerPart(value.part, kModParts[static_cast<std::size_t>(which)]);
         }
+    }
+    if (found) {
+        state::AddPlayerPart("mods' own", FoundPart);
     }
 }
 
@@ -624,6 +782,21 @@ void BindModValues() {
         field.address = mod.at;
         field.size = static_cast<int>(mod.bytes);
         field.kept.assign(mod.start, mod.start + mod.bytes);
+        if (mod.found()) {
+            FieldBytes &carried = CarriedOf(field);
+            const auto  row = [&](int which) { return !carried.empty() ? carried.data() + static_cast<std::size_t>(which) * mod.bytes : mod.start; };
+            for (PlayerNo player : AllPlayers()) {
+                field.copy[player.row()].assign(row(player.row()), row(player.row()) + mod.bytes);
+                field.own[player.row()] = !carried.empty();
+            }
+            EveryonesOf(field).assign(row(kEveryonesRow), row(kEveryonesRow) + mod.bytes);
+            if (!carried.empty()) { // (no write of anybody's: as the last turn left it)
+                field.kept.assign(LeftIn(field), LeftIn(field) + mod.bytes);
+                std::memcpy(field.address, field.kept.data(), mod.bytes);
+            }
+            carried.clear();
+            continue;
+        }
         if (IsSaved(mod)) { // (as BindKept: the variable stays as it is, the value of whose bag the game's record holds)
             for (PlayerNo player : AllPlayers()) {
                 if (FieldBytes &saved = SavedOf(field, player); saved.empty()) {
@@ -661,6 +834,11 @@ unsigned char *ModValueNow(Field &field, PlayerNo player) {
     }
     return field.address != nullptr ? const_cast<unsigned char *>(Now(field, player)) : carried.empty() ? nullptr : carried.data() + at;
 }
+// Everyone's of a found one, bound or as an anchor gave it (nullptr: neither yet).
+unsigned char *EveryonesNow(Field &field) {
+    FieldBytes &carried = CarriedOf(field);
+    return field.address != nullptr ? EveryonesOf(field).data() : carried.empty() ? nullptr : carried.data() + kEveryonesRow * ModOf(field)->bytes;
+}
 void PutModValue(Field &field, PlayerNo player, const unsigned char *from) {
     const mods::Registered &mod = *ModOf(field);
     if (IsSaved(mod)) {
@@ -671,11 +849,17 @@ void PutModValue(Field &field, PlayerNo player, const unsigned char *from) {
         return;
     }
     if (field.address == nullptr && CarriedOf(field).empty()) {
-        for (int row = 0; row < kMaxPlayers; ++row) {
+        for (std::size_t row = 0; row < RowsCarried(mod); ++row) {
             CarriedOf(field).insert(CarriedOf(field).end(), mod.start, mod.start + mod.bytes);
         }
     }
     std::memcpy(ModValueNow(field, player), from, mod.bytes);
+    if (mod.found() && field.address != nullptr) { // (put, not written by the step: no change for SpreadFound to see)
+        field.copy[player.row()].assign(from, from + mod.bytes);
+        if (!g_swap.holder && g_swap.last == player) {
+            std::memcpy(field.address, from, mod.bytes);
+        }
+    }
     field.own[player.row()] = field.own[player.row()] || field.address != nullptr;
 }
 std::size_t CellBytes(const mods::Registered &mod) {
@@ -694,7 +878,7 @@ ModCell ModCellAt(bool own, std::size_t cell) {
         const mods::Registered &mod = mods::At(i);
         const bool              its = mod.whose == mods::Whose::kPlayer;
         Field *const            field = its ? &ModFields()[static_cast<std::size_t>(fields++)] : nullptr;
-        if (its != own || mod.lasts == mods::Lasts::kPlace) {
+        if ((its != own && !mod.found()) || mod.lasts == mods::Lasts::kPlace) { // (a found one is in both: each player's, and everyone's)
             continue;
         }
         if (at < CellBytes(mod)) {
@@ -713,10 +897,10 @@ std::vector<unsigned char> ModCells(std::optional<PlayerNo> player) {
         const mods::Registered &mod = mods::At(i);
         const bool              its = mod.whose == mods::Whose::kPlayer;
         Field *const            field = its ? &ModFields()[static_cast<std::size_t>(fields++)] : nullptr;
-        if (its != player.has_value() || mod.lasts == mods::Lasts::kPlace) {
+        if ((its != player.has_value() && !mod.found()) || mod.lasts == mods::Lasts::kPlace) {
             continue;
         }
-        const unsigned char *const held = its ? ModValueNow(*field, *player) : mod.at;
+        const unsigned char *const held = player ? ModValueNow(*field, *player) : !its ? mod.at : EveryonesNow(*field);
         const unsigned char *const from = held != nullptr ? held : mod.start;
         cells.insert(cells.end(), from, from + mod.bytes);
         cells.resize(cells.size() + CellBytes(mod) - mod.bytes);
@@ -792,8 +976,19 @@ void PutModCell(std::optional<PlayerNo> player, int cell, std::uint32_t value, c
         return;
     }
     const std::size_t size = std::min<std::size_t>(at.mod->bytes - at.at, 4);
-    if (!player) {
+    if (!player && at.field == nullptr) {
         std::memcpy(at.mod->at + at.at, &value, size);
+        return;
+    }
+    if (!player) { // (what another group's world step wrote: for whoever plays here too)
+        if (at.field->address != nullptr) {
+            SpreadFound();
+            PutEveryones(*at.field, at.at, reinterpret_cast<const unsigned char *>(&value), size);
+        } else if (FieldBytes &carried = CarriedOf(*at.field); !carried.empty()) {
+            for (std::size_t row = 0; row < RowsCarried(*at.mod); ++row) {
+                std::memcpy(carried.data() + row * at.mod->bytes + at.at, &value, size);
+            }
+        }
         return;
     }
     const unsigned char *const held = ModValueNow(*at.field, *player);
@@ -825,6 +1020,12 @@ void ModValuesOver(PlayerNo player) {
     for (Field &field : ModFields()) {
         const mods::Registered &mod = *ModOf(field);
         if (IsSaved(mod)) { // (its profile's, as its bag: it stays in the row until the bags are given again)
+            continue;
+        }
+        if (const unsigned char *const everyones = mod.found() ? EveryonesNow(field) : nullptr; everyones != nullptr) {
+            const std::vector<unsigned char> as(everyones, everyones + mod.bytes); // (what holds for whoever plays holds for the next one here)
+            PutModValue(field, player, as.data());
+            field.own[player.row()] = false;
             continue;
         }
         if (field.address != nullptr) {
@@ -864,9 +1065,17 @@ std::vector<unsigned char> ModValuesCarried() {
         for (PlayerNo player : AllPlayers()) {
             const unsigned char *now = Now(field, player);
             const FieldBytes    &carried = CarriedOf(field);
+            if (mod.found()) {
+                put(now != nullptr ? FoundNow(field, player).data() : !carried.empty() ? carried.data() + static_cast<std::size_t>(player.row()) * mod.bytes : mod.start, mod.bytes);
+                continue;
+            }
             if (mod.lasts != mods::Lasts::kPlace && !IsSaved(mod)) {
                 put(now != nullptr ? now : !carried.empty() ? carried.data() + static_cast<std::size_t>(player.row()) * mod.bytes : mod.start, mod.bytes);
             }
+        }
+        if (mod.found()) {
+            const FieldBytes &carried = CarriedOf(field);
+            put(field.address != nullptr ? FoundNow(field, std::nullopt).data() : !carried.empty() ? carried.data() + kEveryonesRow * mod.bytes : mod.start, mod.bytes);
         }
     }
     return bytes;
@@ -898,7 +1107,7 @@ void TakeModValues(const unsigned char *data, std::size_t size) {
     }
     for (Field &field : ModFields()) {
         if (const mods::Registered &mod = *ModOf(field); mod.lasts != mods::Lasts::kPlace && !IsSaved(mod)) {
-            const std::size_t all = mod.bytes * static_cast<std::size_t>(kMaxPlayers);
+            const std::size_t all = mod.bytes * RowsCarried(mod);
             CarriedOf(field).assign(data, data + all); // (the arriver's place begins after this: BindModValues)
             data += all;
         }
@@ -1142,12 +1351,13 @@ bool Live(PlayerNo player) {
 }
 
 void CopyLive(PlayerNo player) {
+    SpreadFound();
     for (Field &field : Fields()) {
         if (field.address != nullptr && !field.own[player.row()]) { // (with no holder the game's own; else the line's own start, or the holder's value now)
             const mods::Registered *mod = ModOf(field); // (a mod's begins as its start value, never as another player's)
             const auto              size = static_cast<std::size_t>(field.size);
             const auto              start = mod != nullptr ? std::vector<unsigned char>{} : OwnStart(static_cast<int>(&field - g_swap.fields), size);
-            const unsigned char    *from = !g_swap.holder ? field.address : mod != nullptr ? mod->start : !start.empty() ? start.data() : Now(field, *g_swap.holder);
+            const unsigned char    *from = IsFound(field) ? EveryonesOf(field).data() : !g_swap.holder ? field.address : mod != nullptr ? mod->start : !start.empty() ? start.data() : Now(field, *g_swap.holder);
             field.copy[player.row()].assign(from, from + field.size);
             field.own[player.row()] = true;
         }
@@ -1214,6 +1424,8 @@ void DropFields(bool session) {
         }
     }
     if (session) {
+        g_swap.holder_runs = false;
+        g_own_writes = {};
         g_swap.holder.reset();
         g_swap.last.reset();
     }
@@ -1246,7 +1458,13 @@ bool OwnsNothing(PlayerNo player) {
     return !owns;
 }
 
+void ResetOwnWrites(PlayerNo player) {
+    g_own_writes.numbers[player.row()] = {};
+    g_own_writes.numbers[kMaxPlayers] = {};
+}
+
 void ResetPlayer(PlayerNo player) {
+    SpreadFound();
     for (Field &field : Fields()) {
         if (field.address != nullptr && field.store == nullptr) { // (a kept field's value is the player's record: its own line)
             field.copy[player.row()].assign(static_cast<std::size_t>(field.size), 0);
@@ -1326,6 +1544,9 @@ void PutBackInput() {
 namespace {
 // The player's copy into the globals. step_camera: its camera angle too (a step pass; a draw leaves the camera as the frame has it).
 void EnterWith(PlayerNo player, bool draw, bool step_camera) {
+    if (!draw && step_camera) {
+        SpreadFound();
+    }
     for (Field &field : Fields()) {
         if (Exchanged(field, draw)) {
             std::memcpy(field.kept.data(), field.address, static_cast<std::size_t>(field.size));
@@ -1342,6 +1563,8 @@ void EnterWith(PlayerNo player, bool draw, bool step_camera) {
         if (step_camera) {
             PutInput(player);
         }
+    } else {
+        OwnIn();
     }
 }
 } // namespace
@@ -1358,8 +1581,11 @@ void Hold(PlayerNo player, bool draw) {
     g_swap.yaw_at = nullptr;
     g_swap.eye_at = nullptr;
     if (draw) {
+        OwnIn();
         return;
     }
+    SpreadFound();
+    g_swap.holder_runs = true;
     for (Field &field : Fields()) {
         if (field.address != nullptr && LineOf(field).pad) {
             std::memcpy(field.address, Copy(field, player), static_cast<std::size_t>(field.size));
@@ -1369,8 +1595,13 @@ void Hold(PlayerNo player, bool draw) {
 }
 
 void Keep(PlayerNo player, bool draw) {
+    if (draw) {
+        OwnOut();
+    } else {
+        g_swap.holder_runs = false;
+    }
     for (Field &field : Fields()) {
-        if (Exchanged(field, draw)) {
+        if (Exchanged(field, draw) && !(draw && IsFound(field))) { // (a draw changed nothing of it, and its copy is what SpreadFound compares with)
             std::memcpy(Copy(field, player), field.address, static_cast<std::size_t>(field.size));
         }
     }
@@ -1398,6 +1629,7 @@ void Rests(std::optional<PlayerNo> player) {
 }
 
 void Handover(std::optional<PlayerNo> from, std::optional<PlayerNo> to) {
+    SpreadFound();
     if (from) {
         Keep(*from, false);
         for (Field &field : Fields()) { // (a kept field not apart now: its holder's value is in its aside, which Keep leaves)
@@ -1451,6 +1683,9 @@ bool InGlobals(PlayerNo player) {
 }
 
 void Leave(PlayerNo player, bool draw) {
+    if (draw) {
+        OwnOut();
+    }
     for (Field &field : Fields()) {
         if (!Exchanged(field, draw)) {
             continue;
@@ -1493,10 +1728,11 @@ const char *FirstDifferent(const std::vector<unsigned char> &a, const std::vecto
 
 // (Each value line of the table in its order: whether its field was bound, then the field's live bytes. A field bound after
 // the snapshot has no bytes in it, and a place's end inside a guard does not happen: a draw ends no place.)
+// (Nor a mod's found variable: what a view writes there is this copy's own, OwnViewBegins.)
 std::vector<unsigned char> ValueSnapshot() {
     std::vector<unsigned char> bytes;
     for (const Field &field : Fields()) {
-        if (LineOf(field).kind != Kind::kValue) {
+        if (LineOf(field).kind != Kind::kValue || IsFound(field)) {
             continue;
         }
         bytes.push_back(field.address != nullptr ? 1 : 0);
@@ -1514,7 +1750,7 @@ const char *PutValues(const std::vector<unsigned char> &values) {
     const char *first = "";
     std::size_t at = 0;
     for (Field &field : Fields()) {
-        if (LineOf(field).kind != Kind::kValue) {
+        if (LineOf(field).kind != Kind::kValue || IsFound(field)) {
             continue;
         }
         if (at >= values.size()) {
@@ -1544,7 +1780,15 @@ const char *PutValues(const std::vector<unsigned char> &values) {
     return first;
 }
 
+void OwnViewBegins() {
+    OwnIn();
+}
+void OwnViewEnds() {
+    OwnOut();
+}
+
 bool PureRoundTrip(PlayerNo player) {
+    SpreadFound();
     std::vector<std::vector<unsigned char>> copies;
     for (const Field &field : Fields()) {
         copies.emplace_back(field.address != nullptr ? Copy(field, player) : nullptr, field.address != nullptr ? Copy(field, player) + field.size : nullptr);

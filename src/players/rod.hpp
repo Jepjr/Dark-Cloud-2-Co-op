@@ -24,8 +24,6 @@ CGameDataUsed *Slot();
 // Which rod, by its own values as the page opened on it, never by its place alone; and what the page changed: the levels each parameter went
 // up and the points that took. The act kRodPoints' note.
 constexpr int kRodParams = 5;
-constexpr int kRodLevelPoints = 100; // (menusys.cpp MENU_ROD_POINTS_PER_LEVEL, MENU_ROD_PARAM_MAX: in no header)
-constexpr int kRodMost = 100;
 struct RodNote {
     std::int32_t item = 0;
     std::int32_t points = 0; // as the page opened: a rod's only grow while it is open

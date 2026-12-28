@@ -114,6 +114,8 @@ void PlaceStarts(Place place);
 bool OwnsNothing(PlayerNo player);
 // The player's line of the record registry (records.hpp): its copies hold nothing of its own (the leave, a session's start).
 void ResetPlayer(PlayerNo player);
+// The same for what this copy's own drawing wrote in mods' variables with the player's values in (and with nobody's: a drawing's counter anew).
+void ResetOwnWrites(PlayerNo player);
 
 // The IN_PARTY bit of the shared party list is each player's (census 1, a8): its own part of the exchange.
 void SetPartyBits(PlayerNo player, unsigned bits);
@@ -166,6 +168,9 @@ int UnpickedStatus(int status);
 // A view pass's write guard (players.hpp ViewWrites): every value field's live bytes, then the party bits; PutValues puts them
 // back and names the first field found changed ("" when none was).
 std::vector<unsigned char> ValueSnapshot();
+// What a view writes in a mod's variable the build found (a counter of its drawing) stays this copy's, that player's: the step's values are back at its end.
+void OwnViewBegins();
+void OwnViewEnds();
 const char *PutValues(const std::vector<unsigned char> &values);
 
 // pads.cpp: the angle of the camera the place's step turns the left stick by (nullptr: none), and the player's this tick.

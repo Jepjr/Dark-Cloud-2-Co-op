@@ -83,6 +83,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_passing", Lifetime::kTick, ResetPassing},
     {"g_view_pass", Lifetime::kTick, ResetViewPass},
     {"g_swap", Lifetime::kSession, swap::ResetPlayer},
+    {"g_own_writes", Lifetime::kSession, swap::ResetOwnWrites},
     {"g_floor_rows", Lifetime::kFloor, ResetFloorRow},
     {"g_tick_rows", Lifetime::kTick, ResetTickRow},
     {"g_own_rows", Lifetime::kSession, ResetOwnRow},

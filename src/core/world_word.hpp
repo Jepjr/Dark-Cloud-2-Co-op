@@ -89,7 +89,8 @@ inline constexpr int kWorldWhats = static_cast<int>(WorldWhat::kCount);
 
 inline constexpr int kTownsKept = 5; // the Georama towns a save keeps a layout of (sync-world holds it to the game's own)
 
-inline constexpr int kModCells = 16 * 4096 / 4; // every value a mod may register, each as large as it may be (sync-world holds it to state's)
+// every value a mod may register, each as large as it may be, and the mods' variables the build found (sync-world holds both to state's)
+inline constexpr int kModCells = 16 * 4096 / 4 + (32768 + 64 * 4) / 4;
 
 struct WorldWhatLine {
     const char *name;

@@ -43,8 +43,8 @@ bool ReadGlobals(std::vector<Region> &out, std::vector<std::uint64_t> &owners) {
         if (line[0] == '#' || std::sscanf(line, "%7s %llx %llx %899s", kind, &offset, &size, name) < 3) {
             continue;
         }
-        if (std::string(kind).starts_with("menu")) {
-            continue; // (the menu's own: players menu_aside.ipp)
+        if (std::string(kind).starts_with("menu") || std::string(kind) == "mod") {
+            continue; // (the menu's own: players menu_aside.ipp; the mods': ReadFound)
         }
         if (size == 0 || !coop::state::ImageWritable(offset, size)) {
             bad++;
@@ -93,8 +93,41 @@ void Belong(std::vector<Region> &set, std::vector<Region> &left, const std::vect
     }
 }
 
+// The mods' variables the build found (debug\build\modvars.py): "mod <offset> <size> <numbers> <mod>:<name>", numbers as 4x3,2x1.
+void ReadFound() {
+    std::FILE *in = std::fopen(coop::state::ExeSidePath(".snapregions").c_str(), "r");
+    char       line[1024];
+    while (in != nullptr && std::fgets(line, sizeof line, in) != nullptr) {
+        unsigned long long offset = 0, size = 0;
+        char               runs[600] = {}, name[200] = {};
+        if (std::sscanf(line, "mod %llx %llx %599s %199s", &offset, &size, runs, name) != 4) {
+            continue;
+        }
+        std::vector<unsigned char> numbers;
+        std::size_t                bytes = 0;
+        for (const char *at = runs; at != nullptr; at = std::strchr(at, ',') != nullptr ? std::strchr(at, ',') + 1 : nullptr) {
+            unsigned one = 0, times = 0;
+            if (std::sscanf(at, "%ux%u", &one, &times) != 2 || one == 0 || one > 16 || times > size) {
+                bytes = 0;
+                break;
+            }
+            numbers.insert(numbers.end(), times, static_cast<unsigned char>(one));
+            bytes += static_cast<std::size_t>(one) * times;
+        }
+        if (bytes != size || !coop::state::ImageWritable(offset, size)) {
+            coop::LogLine("mods: %s: its line in the build's list cannot be read: each PC keeps its own\n", name);
+            continue;
+        }
+        coop::mods::AddFound(name, reinterpret_cast<void *>(ImageBase() + offset), std::move(numbers));
+    }
+    if (in != nullptr) {
+        std::fclose(in);
+    }
+}
+
 // CONST, lifetime: process. The mod door asks here whether a variable a mod names is the game's (mod_values.hpp GameHoldsBy): once, as the door shuts.
 [[maybe_unused]] const bool g_mods_ask = [] {
+    coop::mods::FoundBy(ReadFound);
     coop::mods::GameHoldsBy([](const void *at, std::size_t bytes) {
         static const std::vector<Region> globals = [] {
             std::vector<Region>        read;

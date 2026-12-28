@@ -33,11 +33,7 @@ void PayWay(PlayerNo player, WayPrice price) {
     const int   before = static_cast<int>(user->money);
     const char *what = "half its purse";
     if (price == WayPrice::kHalfPurse) {
-        int money = -user->money; // the game's own lines (dngmenu.cpp TREE_MAP_ACTION_JUMP, jump_pay: half the purse to jump)
-        if (money < 0) {
-            ++money;
-        }
-        user->AddMoney(money >> 1);
+        CoopGameJumpPay(); // the game's own lines (dngmenu.cpp TREE_MAP_ACTION_JUMP, jump_pay: half the purse to jump)
     } else if (price == WayPrice::kEscapePowder) {
         what = "an Escape Powder";
         if (CGameDataUsed *const powder = user->SearchItemOnItemBrd(ITEM_ID_ESCAPE_POWDER, ITEM_BOARD_ALL)) {

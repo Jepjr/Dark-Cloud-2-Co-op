@@ -1,0 +1,31 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from dec536d518b95008b099d8a61bf415b9e3bd3c09
+to 332bd70e6eb905aca82e702b583c50316e4b8d4a
+@@ -1191,0 +1192,4
++static void AbilityRecharge() {
+~2406 89023334bf69f017|    |
++}
++
+@@ -1219,0 +1224,4
++static void AbilityRepair(CGameDataUsed *item) {
+~2413 afb33fee95fb94e0|    |
++}
++
+@@ -1249,0 +1258,4
++static void AbilityStun() {
+~2428 c2651505de0bf918|    |
++}
++
+@@ -2406,1 +2418,1
+- 89023334bf69f017
++                            AbilityRecharge();
+@@ -2413,1 +2425,1
+- afb33fee95fb94e0
++                        AbilityRepair(item);
+@@ -2428,1 +2440,1
+- c2651505de0bf918
++                        AbilityStun();
+@@ -8651,0 +8664,1
++    CoopSeamAbilityParts(AbilityRecharge, AbilityRepair, AbilityStun);

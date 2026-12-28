@@ -518,6 +518,7 @@ CoopSeamAbilityRun	CMenuChrCngMenu, a townsperson's ability used (menuchr.cpp)	f
 CoopSeamAbilityUsed	CMenuChrCngMenu, a townsperson's ability used (menuchr.cpp)	told	view	test_support_ability_own_hero
 CoopSeamNearStun	CMonsterMan::SetNearAreaPiyori (monster.cpp)	first	view	test_support_ability_own_hero
 CoopSeamAbilities	PortStepQuickChangeEffect (menuchr.cpp)	told	players	test_support_ability_own_hero
+CoopSeamAbilityParts	PortStepQuickChangeEffect (menuchr.cpp)	told	players	test_support_ability_own_hero
 CoopSeamAnothersHero	CUserDataManager::GetNumSameItem, DeleteItem, SearchAllHaveItem, CheckItemLimmitOver (userdata.cpp), the Items page's full marks (menusys.cpp)	first	players	test_inventions_worn_floor
 CoopSeamSaveScreenKey	CSaveMenuClass::KeyStep (menu_save.cpp)	first	view	test_own_save_player_1
 CoopSeamSaveScreenShut	CSaveMenuClass::KeyStep (menu_save.cpp)	first	view	test_own_save_player_1

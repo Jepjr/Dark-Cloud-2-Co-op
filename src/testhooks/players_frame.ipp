@@ -265,11 +265,6 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
                 SetLife(setup, at);
             }
         }
-        for (LocalRow::Setup &setup : g_row.way_lives) {
-            if (!setup.done && at >= setup.tick && !coop::between::OnTheirWay().empty()) {
-                SetLife(setup, at);
-            }
-        }
         for (LocalRow::Setup &setup : g_row.form_lives) {
             if (!setup.done && at >= setup.tick) {
                 SetLife(setup, at, true);

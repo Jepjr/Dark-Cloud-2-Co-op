@@ -72,6 +72,9 @@ struct Handed {
     void (*heal)(int &used) = nullptr;
     void (*revive)(int &used) = nullptr;
     void (*power)(int &used) = nullptr;
+    void (*recharge)() = nullptr;
+    void (*repair)(CGameDataUsed *item) = nullptr;
+    void (*stun)() = nullptr;
 };
 Handed g_handed;
 
@@ -262,15 +265,17 @@ void RunAbility(PlayerNo player, const PlayerAct &act, CGameDataUsed *item) {
     int used = 1;
     switch (npc) { // (each case the game's own call or lines, menuchr.cpp CHR_CNG_ACTION_USE_ABILITY)
         case PARTY_NPC_CEDRIC:
-            if (command == 2) {
-                user->robo_data.AddPoint(999.0f);
+            if (g_handed.recharge == nullptr || g_handed.repair == nullptr) {
+                used = 0;
+            } else if (command == 2) {
+                g_handed.recharge();
             } else if (item != nullptr) {
-                item->Repair(999);
+                g_handed.repair(item);
             }
             break;
         case PARTY_NPC_JULIA:
-            if (ActiveMonster != nullptr) {
-                ActiveMonster->SetNearAreaPiyori(350.0f);
+            if (ActiveMonster != nullptr && g_handed.stun != nullptr) {
+                g_handed.stun();
             }
             break;
         case PARTY_NPC_DR_DELL:
@@ -412,4 +417,10 @@ void CoopSeamAbilities(void (*cure)(int &used), void (*heal)(int &used), void (*
     support::g_handed.heal = heal;
     support::g_handed.revive = revive;
     support::g_handed.power = power;
+}
+
+void CoopSeamAbilityParts(void (*recharge)(), void (*repair)(CGameDataUsed *item), void (*stun)()) {
+    support::g_handed.recharge = recharge;
+    support::g_handed.repair = repair;
+    support::g_handed.stun = stun;
 }

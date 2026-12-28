@@ -435,9 +435,12 @@ bool BesideViewPass(PlayerNo player, void (*block)(PlayerNo)) {
     return true;
 }
 
-ViewWrites::ViewWrites() : fields_(swap::ValueFieldCount()), before_(swap::ValueSnapshot()) {}
+ViewWrites::ViewWrites() : fields_(swap::ValueFieldCount()), before_(swap::ValueSnapshot()) {
+    swap::OwnViewBegins();
+}
 
 ViewWrites::~ViewWrites() {
+    swap::OwnViewEnds();
     ++g_view_guard.runs;
     const char *first = swap::PutValues(before_);
     if (*first || fields_ != swap::ValueFieldCount()) {

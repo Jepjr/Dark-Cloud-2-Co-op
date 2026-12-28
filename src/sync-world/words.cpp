@@ -37,10 +37,11 @@ constexpr int kPlaceCells = static_cast<int>(sizeof(CGameDataUsed) / 4);
 constexpr int kPlaces = static_cast<int>(sizeof(CUserDataManager::used_data) / sizeof(CGameDataUsed));
 constexpr int kMapBits = static_cast<int>(sizeof(CMapFlagData) * 8);
 constexpr int kTownHints = EDIT_ANALYZE_DATA_MAX + EDIT_ANALYZE_CONDITION_MAX; // a town's of kTownTold
-constexpr int kMoneyMost = 999999; // (CUserDataManager::money's own bound)
-constexpr int kMedalsMost = 999;   // (CUserDataManager::AddYarikomiMedal's)
+// What the fields hold: the game's own bounds are its own routines' (AddMoney, AddYarikomiMedal, AddShutterNum), asked, so a mod's stand.
+constexpr int kMoneyMost = 0x7FFFFFFF;
+constexpr int kMedalsMost = 0x3FFF;
 constexpr int kCaughtMost = 999999; // (FISH_RECORD::num's)
-constexpr int kPhotosMost = 99999;  // (CInventUserData::AddShutterNum's)
+constexpr int kPhotosMost = 0x3FFFFFFF;
 constexpr int kProgressMost = 100; // (the scripts set 2 to 10; past this it is no story's point)
 
 // The list in core is the game's own record, place for place.
@@ -63,7 +64,7 @@ static_assert(kTownsKept == SAVE_EDIT_DATA_MAX && WorldWhatPlaces(WorldWhat::kTo
               WorldWhatPlaces(WorldWhat::kTownsfolk) == static_cast<int>(std::extent_v<decltype(CUserDataManager::party_chara)>) &&
               WorldWhatPlaces(WorldWhat::kBaitCell) == static_cast<int>(sizeof(CUserDataManager::esa) / 4));
 static_assert(WorldWhatPlaces(WorldWhat::kItems) == between::kWords, "a player's words of its items between are players' own");
-static_assert(kModCells == mods::kMostValues * static_cast<int>(mods::kMostBytes / 4));
+static_assert(kModCells == mods::kMostValues * static_cast<int>(mods::kMostBytes / 4) + static_cast<int>(mods::kMostFoundBytes / 4) + mods::kMostFound);
 static_assert(WorldWhatPlaces(WorldWhat::kPaidFor) == keys::kPaidCells);
 static_assert(WorldWhatPlaces(WorldWhat::kStoryParty) == USER_CHARA_NUM);
 static_assert(sizeof(CGameDataUsed) % 4 == 0 && kHeroBytes % 4 == 0 && kRidepodBytes % 4 == 0 && kBoxBytes % 4 == 0);

@@ -30,7 +30,6 @@ void Configure() {
     g_row.drops = ReadSetups("DC2_ROW_DROP");
     g_row.lives = ReadSetups("DC2_ROW_HP");
     g_row.form_lives = ReadSetups("DC2_ROW_FORM_LIFE");
-    g_row.way_lives = ReadSetups("DC2_ROW_HP_WAY");
     g_row.faces = ReadSetups("DC2_ROW_FACE");
     g_row.chests = ReadSetups("DC2_ROW_PLACE_CHEST");
     g_row.houses = ReadSetups("DC2_ROW_HOUSE");

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <optional>
 
 #include "coop/core/log_line.hpp"
@@ -104,15 +105,13 @@ void SpendPoints(PlayerNo player, const PlayerAct &act, CGameDataUsed *place) {
     RodNote note;
     std::memcpy(&note, act.note.data(), sizeof note);
     CGameDataUsed *const rod = FindRod(note, place);
-    int                  levels = 0;
     bool                 fits = true;
-    for (int i = 0; i < kRodParams; ++i) { // (the page's own rule: its price, and no parameter past the most)
-        fits = fits && note.add[i] >= 0 && note.add[i] <= kRodMost && note.seen[i] + note.add[i] <= std::max<int>(kRodMost, note.seen[i]);
-        levels += note.add[i];
+    for (int i = 0; i < kRodParams; ++i) { // (the price and the most are the page's own, asked there: a mod may have changed either)
+        fits = fits && note.add[i] >= 0 && note.seen[i] + note.add[i] <= std::numeric_limits<s16>::max();
     }
-    fits = fits && note.cost == levels * kRodLevelPoints;
+    fits = fits && note.cost >= 0;
     if (rod == nullptr || !fits || rod->data.weapon.fusion_point < note.cost) {
-        coop::LogLine("players: acts: player %d's rod points: %s: nothing, the world's stands\n", player.number(), rod == nullptr ? "no such rod of its own" : !fits ? "not the page's price" : "not so many");
+        coop::LogLine("players: acts: player %d's rod points: %s: nothing, the world's stands\n", player.number(), rod == nullptr ? "no such rod of its own" : !fits ? "not what a page gives" : "not so many");
         return;
     }
     Spend(*rod, note);

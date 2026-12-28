@@ -52,5 +52,8 @@ void RandWatchWorld(RandWorldWatch watch);
 // as it has ended. A draw changes nothing the step sums.
 using DrawWatch = void (*)(bool begins);
 void WatchDraws(DrawWatch watch);
+// Told as the outermost of a copy's own scopes begins and as it has ended (players swap_set.cpp OwnScopeTurns: what a mod's drawing or menu
+// writes in a variable of its own stays this copy's).
+void WatchOwnScopes(DrawWatch watch);
 
 } // namespace coop

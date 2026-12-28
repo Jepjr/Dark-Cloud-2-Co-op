@@ -229,6 +229,8 @@ void CoopGameAquaFishBred(CGameDataUsed *data1, CGameDataUsed *data2);
 // each moved whole into a routine, reachable (invent_acts.cpp).
 void CoopGameInventMarks(int make_item_no);
 void CoopGameInventPut(int make_item_no, int make_num);
+// recipe 2911: dngmenu.cpp's lines of the floor map's jump, what it costs (way_price.cpp).
+void CoopGameJumpPay();
 // recipe 2405: menushop.cpp's lines of a purchase and a sale (CShopMenu::KeyStep) and its count of the bag's room, each moved whole into a routine,
 // reachable; shop: the page's for the call (shop_acts.cpp).
 void CoopGameShopRoom(CUserDataManager *user, CDataCommon *common, int item_no, int &room);

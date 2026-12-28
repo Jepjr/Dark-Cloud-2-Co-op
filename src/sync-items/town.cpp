@@ -50,7 +50,7 @@ std::vector<int> PlacesLoaded(CEditMap &map) {
 
 namespace {
 
-constexpr int kHeldMost = 9999;   // (the game's own: savedata.cpp SetBuildPartsNum)
+constexpr int kHeldMost = 32767;  // (what the game's field holds: its own bound is SetBuildPartsNum's, savedata.cpp)
 constexpr int kOwedMost = 999999; // (a sum no play makes: a bound on what is told)
 constexpr int kVillagersMost = 32; // (userdata.hpp party_chara)
 

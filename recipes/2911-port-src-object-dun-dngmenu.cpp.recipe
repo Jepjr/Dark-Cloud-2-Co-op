@@ -1,0 +1,29 @@
+# port/src/object/dun/dngmenu.cpp from Chronicle's port/src/object/dun/dngmenu.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dngmenu.cpp
+base port/src/object/dun/dngmenu.cpp
+from 60e9d88a4b85973fba66e141c040912b564a144d
+to f75f9ac472ee4bdaf5b5df3c8eddfb9fc2c2ac0a
+@@ -2718,0 +2719,14
++static void JumpPay() {
+~3223 7f3bc0e3173ce3f7|    |
++
+~3225 f3dc411a8267c3f9|    |
++        ++money;
++    }
++
+~3229 c64f1f37d420870f|    |
++}
++
++void CoopGameJumpPay() {
++    JumpPay();
++}
++
+@@ -3223,7 +3237,1
+- 7f3bc0e3173ce3f7
+- e3b0c44298fc1c14
+- f3dc411a8267c3f9
+- 9d397d6afb45962f
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- c64f1f37d420870f
++                        JumpPay();
