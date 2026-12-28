@@ -60,4 +60,17 @@ template <class Free> bool FindBeside(const float *at, float yaw, Free &&free, f
     return false;
 }
 
+// What is asked of a spot, each a call with the point: whether a body can stand there (it sets the point's height), whether somebody or
+// something has it, and whether an event starts by touch there (a town's way out would start for whoever is stood in it).
+template <class Ground, class Taken, class StartsEvent> struct SpotAsks {
+    Ground      ground;
+    Taken       taken;
+    StartsEvent starts_event;
+};
+
+template <class Ground, class Taken, class StartsEvent>
+bool FindFreeBeside(const float *at, float yaw, SpotAsks<Ground, Taken, StartsEvent> asks, float *spot) {
+    return FindBeside(at, yaw, [&](float *point) { return asks.ground(point) && !asks.taken(point) && !asks.starts_event(point); }, spot);
+}
+
 } // namespace coop

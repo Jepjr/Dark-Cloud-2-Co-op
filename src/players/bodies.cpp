@@ -765,7 +765,8 @@ bool SpotIsHeld(PlayerNo player, const float *point) {
 
 // A free spot round `at` for a body that comes in while the place goes on (DC1 coop_town.cpp:2682 FreeSpotRoundToan): rings round
 // it from its side by the way it faces (beside.hpp), the nearest first, each on ground at its height or a little below, with no wall on the way there
-// and clear of every body, every spot one walks to and every character the scene holds. The world's own state alone, so every copy finds the same one.
+// and clear of every body, every spot one walks to, every character the scene holds and every event that starts by touch. The world's own state
+// alone, so every copy finds the same one.
 bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests) {
     constexpr float kEye = 12.0f;  // the height the way there is looked along: over a step, under a fence's top
     constexpr float kDrop = 40.0f; // the ground is sought this far below `at`
@@ -783,8 +784,17 @@ bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, fl
         }
         return false;
     };
+    // The game's own question of a step (map.cpp CMap::GetEvent, asked of the maps: the scene's own notes what it found): an event that starts by touch
+    // there, as a town's way out, would start for whoever is stood in it.
+    const auto starts_event = [&](const float *point) {
+        float        here[4] = {point[0], point[1], point[2], 1.0f};
+        CMap        *maps[4]{};
+        const int    count = scene->GetActiveMap(maps, 4);
+        MapEventInfo info{};
+        return std::any_of(maps, maps + count, [&](CMap *map) { return map->GetEvent(here, MAP_EVENT_CHECK_TOUCH, &info) != nullptr; });
+    };
     const std::unique_ptr<CCPoly[]> polys(new CCPoly[256]);
-    const auto                      free = [&](float *point) {
+    const auto                      ground = [&](float *point) {
         sceVu0FVECTOR from = {at[0], at[1] + kEye, at[2], 1.0f};
         sceVu0FVECTOR to = {point[0], at[1] + kEye, point[2], 1.0f};
         sceVu0FVECTOR hit{};
@@ -800,11 +810,14 @@ bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, fl
             return false; // a wall on the way, or no ground there
         }
         point[1] = hit[1];
-        float ground[4] = {point[0], point[1], point[2], 1.0f};
-        const bool chest = from_chests > 0.0f && TreasureBoxMan != nullptr && TreasureBoxMan->CheckArea(ground, from_chests) == 0;
-        return !SpotIsHeld(player, point) && !character(point) && !chest;
+        return true;
     };
-    return FindBeside(at, yaw, free, spot);
+    const auto taken = [&](const float *point) {
+        float      here[4] = {point[0], point[1], point[2], 1.0f};
+        const bool chest = from_chests > 0.0f && TreasureBoxMan != nullptr && TreasureBoxMan->CheckArea(here, from_chests) == 0;
+        return SpotIsHeld(player, point) || character(point) || chest;
+    };
+    return FindFreeBeside(at, yaw, SpotAsks{ground, taken, starts_event}, spot);
 }
 
 namespace {
