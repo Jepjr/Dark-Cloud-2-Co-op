@@ -383,6 +383,15 @@ Hand HandOf(PlayerNo player) {
     return hand;
 }
 
+void BuilderLockGoes(PlayerNo player) {
+    if (BuilderOf(player).locked == 0 || !BeginOwnPass(player)) {
+        return;
+    }
+    PortTownLockChara = std::max(PortTownLockChara - 1, 0);
+    g_builder.locked = 0;
+    EndOwnPass();
+}
+
 void ResetBuilderView(PlayerNo player) {
     g_builder_views.projection[player.row()] = 0.0f;
 }

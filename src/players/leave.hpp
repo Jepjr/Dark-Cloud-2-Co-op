@@ -75,6 +75,10 @@ void LetEventMenuGo(PlayerNo player);
 // nobody's, run as before by the holder's values and answered by who is here; one whose player is not the holder stays as it is. A door goes by
 // itself and stays its player's. An open menu is LetEventMenuGo's. Between two steps, on every copy of the group alike.
 void HandEventOn(PlayerNo player);
+// That player's town event (a door: a chest or a book is its opener's own event) goes on here without them, stepped out (StepOut): the lock of their control it
+// counted up in their values is given back in this step, in their own pass, for its end comes in another's (DC1 DCO-882: what one who is gone held
+// ends in one named step of the leave). Nothing where none runs that is theirs. Between two steps, on every copy of the group alike.
+void TownLockGoes(PlayerNo player);
 // Whether a dungeon's floor list is open here as an event's menu, a floor's or a town's (event_func.cpp _GOTO_DNG_MAP): the one answer to it. A
 // floor is being chosen and nothing else goes on: no key's menu, no scene, and not the world map's list, which is its player's own menu.
 bool AtFloorList();

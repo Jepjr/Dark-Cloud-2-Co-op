@@ -162,6 +162,11 @@ Call CallOf(PlayerNo starter) {
     return Call{word >> kCallShift, static_cast<CallState>(word & 3u), subject != 0 ? HeroId::FromChrNo(static_cast<int>(subject) - 1) : std::nullopt, word >> 4 & (kFloors - 1)};
 }
 
+std::optional<Call> AsksFromAway(PlayerNo starter) {
+    const Call call = CallOf(starter);
+    return roster::In(starter) && !InPlace(starter) && call.state == CallState::kAsks ? std::optional<Call>(call) : std::nullopt;
+}
+
 std::optional<Answer> AnswerCodeOf(PlayerNo player, PlayerNo starter, std::uint32_t number) {
     const std::uint32_t word = Now(player, 1 + starter.row());
     return word != 0 && word >> kAnswerShift == number ? std::optional<Answer>(static_cast<Answer>(word & 7u)) : std::nullopt;

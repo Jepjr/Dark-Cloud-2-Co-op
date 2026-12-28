@@ -1129,6 +1129,8 @@ void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
         }
         return;
     }
+    TownLockGoes(player);    // (first, while its values are here: what holds its control ends without it)
+    BuilderLockGoes(player);
     rod::Leaves(player); // (before what it wears is noted: its own weapon, not the rod)
     MenuParts(player);   // (after the rod: its weapon may be the menu's hand)
     keys::Moved(); // (what it found last is the world's, and both groups part with one list)
@@ -1156,7 +1158,7 @@ void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
 static void FieldsOfBody(PlayerNo player) {
     Body   &body = BodyRow(player);
     CScene *scene = g_place.scene;
-    swap::CopyLive(player); // from the resident's values; then the player's own body, hero and slot
+    swap::CopyLive(player); // each line from its own start or the place's (swap_set.cpp Comes); then the player's own body, hero and slot
     if (g_place.place == Place::kDungeon) {
         std::memcpy(swap::StagedCopy(player, &MainChara__2), &body.object, sizeof body.object);
         NewRidepodVoice(player);

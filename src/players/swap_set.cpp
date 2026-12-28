@@ -27,6 +27,17 @@
 namespace coop::swap {
 namespace {
 
+// What a player who comes to where others stand begins the line with, having no value of its own of it (CopyLive). Every line says it, or the
+// table does not compile (AllSay): the resident's was taken for every line, whatever the resident was doing (DCO2-NEW-coop-s9-comer-own-start).
+enum class Comes : unsigned char {
+    kUnsaid,
+    kPlaces,  // the resident's: it is the place's, or the routine that reads it has set it first
+    kBodys,   // the resident's until its body, its pad or its own record gives the player's, on the way in (bodies.cpp FieldsOfBody, JoinPlace)
+    kZero,    // zero, as the game's own start of it is (EditInit, EditControlInit, InitTakePhoto, InitDungeon): it does nothing yet
+    kNone,    // -1 in every byte: the game's "none"
+    kAsFirst, // as this process first had it (first): the Georama editor as InitEditFlag leaves it, closed and with no part in hand
+};
+
 // A line of the table: a field by the name its seam (or bodies.cpp) hands in, the place it lives in (kNone: the session),
 // what its bytes are, whether a drawing pass exchanges it too, whether it is a pad field (Hold puts the holder's in), whether
 // its binding starts it at zero for everyone (fresh: a routine's static whose value from before the session is this copy's
@@ -37,6 +48,7 @@ struct Line {
     const char *name;
     Place       place;
     Kind        kind;
+    Comes       comes = Comes::kUnsaid;
     bool        draw = false;
     bool        pad = false;
     bool        fresh = false;
@@ -46,188 +58,200 @@ struct Line {
 constexpr Place kSession = Place::kNone, kFloor = Place::kDungeon, kTown = Place::kTown;
 constexpr Kind  kV = Kind::kValue, kA = Kind::kAddress, kW = Kind::kView;
 constexpr bool  kFresh = true, kFirst = true;
+using enum Comes;
 
 // The swap set, in the one order every copy exchanges and sums it in (census 1; the names the recipes' seam calls give).
 // A new per-actor field is a new line here and nowhere else.
 constexpr Line kTable[] = {
     // every place: the user data's per-player part, the battle view, the pads, the action script's current body
-    {"BattleParamater", kSession, kA}, // (an object with pointers; its hit points are summed by name: SwapPart)
-    {"active_chr_no", kSession, kV},
-    {"monster_id", kSession, kV},
-    {"used_data", kSession, kV},
-    {"money", kSession, kV},
-    {"aquarium", kSession, kV}, // (a profile's own, beside its bag, while the aquarium is not shared: bags.cpp AddBagFields)
-    {"GamePad__2", kSession, kA, false, true},
-    {"PadCtrl", kSession, kA, false, true},
-    {"action_info", kSession, kA},
-    {"nowScene__2", kSession, kA},
+    {"BattleParamater", kSession, kA, kBodys}, // (an object with pointers; its hit points are summed by name: SwapPart)
+    {"active_chr_no", kSession, kV, kBodys},
+    {"monster_id", kSession, kV, kBodys},
+    {"used_data", kSession, kV, kBodys},
+    {"money", kSession, kV, kBodys},
+    {"aquarium", kSession, kV, kBodys}, // (a profile's own, beside its bag, while the aquarium is not shared: bags.cpp AddBagFields)
+    {"GamePad__2", kSession, kA, kBodys, false, true},
+    {"PadCtrl", kSession, kA, kBodys, false, true},
+    {"action_info", kSession, kA, kPlaces},
+    {"nowScene__2", kSession, kA, kPlaces},
     // the camera item's mode, zoom and counts (photo.cpp): step state its user's pass writes from its pad
-    {"TakePhotoMode", kSession, kV},
-    {"AddProj", kSession, kV},
-    {"CameraTexb", kSession, kV},
-    {"ShutterAnmCnt", kSession, kV},
-    {"ShowTakePhotoCnt", kSession, kV},
-    {"OpenMenu", kSession, kV},
-    {"water_cnt", kSession, kV},
-    {"npc_heal_cnt", kSession, kV, false, false, kFresh},
+    {"TakePhotoMode", kSession, kV, kZero},
+    {"AddProj", kSession, kV, kZero},
+    {"CameraTexb", kSession, kV, kPlaces},
+    {"ShutterAnmCnt", kSession, kV, kZero},
+    {"ShowTakePhotoCnt", kSession, kV, kZero},
+    {"OpenMenu", kSession, kV, kZero},
+    {"water_cnt", kSession, kV, kZero},
+    {"npc_heal_cnt", kSession, kV, kZero, false, false, kFresh},
     // the routines' own per-actor statics (CoopSeamActorStatic, CoopSeamActorAddress), by file. Fresh where a session's first use finds only what
     // this copy left there; not where that is the world's (ActiveCharaNo, OldPos: written before the seam, or in the house the session began in)
     // or the start is not zero ("shot sw" 1, change_fx_loop and kept_target -1): a joiner has those by the anchor (ValuesCarried)
-    {"old_angle", kSession, kV, false, false, kFresh},
+    {"old_angle", kSession, kV, kZero, false, false, kFresh},
     // (a function's own static is history by construction, its function its only writer: fresh; "shot sw" starts at one,
     // which a fresh line cannot give: DCO2-NEW-coop-s7-return-replay, Left open)
-    {"RunScript ang", kSession, kV, false, false, kFresh},
-    {"shot canon_slot", kSession, kV, false, false, kFresh},
-    {"shot sw", kSession, kV},
-    {"machine gun cnt", kSession, kV, false, false, kFresh},
+    {"RunScript ang", kSession, kV, kZero, false, false, kFresh},
+    {"shot canon_slot", kSession, kV, kZero, false, false, kFresh},
+    {"shot sw", kSession, kV, kPlaces},
+    {"machine gun cnt", kSession, kV, kZero, false, false, kFresh},
     // the battle view's time statics (userdata.cpp: SetChrNo and RefreshParamater, both from the seam, write them from the
     // scene; zero is the game's start value and SetChrNo's): a copy's from before the session are its own history
-    {"BattleParamater_Time", kSession, kV, false, false, kFresh},
-    {"BattleParamater_TimeBand", kSession, kV, false, false, kFresh},
-    {"FishGamePreEquip", kSession, kA},
+    {"BattleParamater_Time", kSession, kV, kZero, false, false, kFresh},
+    {"BattleParamater_TimeBand", kSession, kV, kZero, false, false, kFresh},
+    {"FishGamePreEquip", kSession, kA, kZero},
     // a town's walk: the town's own start sets each (editloop.cpp EditInit, editctrl.cpp EditControlInit) before its routine's seam binds it, or
     // it is fresh; so none outlives its town (as a session's, an arriver's floor anchor gave them and its next town's start was undone)
-    {"ActiveCharaNo", kTown, kV},
-    {"CharaAngleTarget", kTown, kV},
-    {"CharaAngleTargetFlag", kTown, kV},
-    {"CharaOldPos", kTown, kV, false, false, kFresh}, // (where it stood a step ago, for the lines of Palm Brinks' walk: town_parts.hpp; no town's start sets it)
-    {"CharaFallFlag", kTown, kV},
-    {"CharaMotionMode", kTown, kV},
-    {"CharaMotionModeCnt", kTown, kV},
-    {"ControlCharaID", kTown, kV},
-    {"HamonCnt", kSession, kV, false, false, kFresh}, // (the walk's ripple count, its function's own static: fishing walks a floor by it too, fishing.cpp:2100)
-    {"LadderData", kTown, kV, false, false, kFresh},
-    {"LadderMode", kTown, kV},
-    {"LadderStep", kTown, kV, false, false, kFresh},
-    {"LastCInfo2", kSession, kA}, // (an ACTION_DAMAGE *)
-    {"LdrBottomPos", kTown, kV, false, false, kFresh},
-    {"LdrBtmFoot", kTown, kV, false, false, kFresh},
-    {"LdrNext", kTown, kV, false, false, kFresh},
-    {"LdrPos", kTown, kV, false, false, kFresh},
-    {"LdrRot", kTown, kV, false, false, kFresh},
-    {"LdrSound", kTown, kV, false, false, kFresh},
-    {"LdrTopFoot", kTown, kV, false, false, kFresh},
-    {"LdrTopPos", kTown, kV, false, false, kFresh},
-    {"LdrTopWalk", kTown, kV, false, false, kFresh},
-    {"LockChara", kTown, kV},
-    {"MoveInfo", kTown, kV},
-    {"OldMtnRate", kTown, kV, false, false, kFresh},
-    {"StdPos", kTown, kV, false, false, kFresh},
-    {"ViewMode", kTown, kV},
-    {"WalkChara", kSession, kA},  // (a CCharacter2 *: two copies of one game differed in it)
-    {"OldPos", kSession, kV},     // a door's arrival (mapjump.cpp): where the member stood before an interior, to come back to
-    {"OldRot", kSession, kV},
+    {"ActiveCharaNo", kTown, kV, kPlaces},
+    {"CharaAngleTarget", kTown, kV, kZero},
+    {"CharaAngleTargetFlag", kTown, kV, kZero},
+    {"CharaOldPos", kTown, kV, kZero, false, false, kFresh}, // (where it stood a step ago, for the lines of Palm Brinks' walk: town_parts.hpp; no town's start sets it)
+    {"CharaFallFlag", kTown, kV, kZero},
+    {"CharaMotionMode", kTown, kV, kZero},
+    {"CharaMotionModeCnt", kTown, kV, kZero},
+    {"ControlCharaID", kTown, kV, kPlaces},
+    {"HamonCnt", kSession, kV, kZero, false, false, kFresh}, // (the walk's ripple count, its function's own static: fishing walks a floor by it too, fishing.cpp:2100)
+    {"LadderData", kTown, kV, kZero, false, false, kFresh},
+    {"LadderMode", kTown, kV, kZero},
+    {"LadderStep", kTown, kV, kZero, false, false, kFresh},
+    {"LastCInfo2", kSession, kA, kPlaces}, // (an ACTION_DAMAGE *)
+    {"LdrBottomPos", kTown, kV, kZero, false, false, kFresh},
+    {"LdrBtmFoot", kTown, kV, kZero, false, false, kFresh},
+    {"LdrNext", kTown, kV, kZero, false, false, kFresh},
+    {"LdrPos", kTown, kV, kZero, false, false, kFresh},
+    {"LdrRot", kTown, kV, kZero, false, false, kFresh},
+    {"LdrSound", kTown, kV, kZero, false, false, kFresh},
+    {"LdrTopFoot", kTown, kV, kZero, false, false, kFresh},
+    {"LdrTopPos", kTown, kV, kZero, false, false, kFresh},
+    {"LdrTopWalk", kTown, kV, kZero, false, false, kFresh},
+    {"LockChara", kTown, kV, kZero},
+    {"MoveInfo", kTown, kV, kZero},
+    {"OldMtnRate", kTown, kV, kZero, false, false, kFresh},
+    {"StdPos", kTown, kV, kZero, false, false, kFresh},
+    {"ViewMode", kTown, kV, kZero},
+    {"WalkChara", kSession, kA, kPlaces},  // (a CCharacter2 *: two copies of one game differed in it)
+    {"OldPos", kSession, kV, kPlaces},     // a door's arrival (mapjump.cpp): where the member stood before an interior, to come back to
+    {"OldRot", kSession, kV, kPlaces},
     // the town's eye view (editctrl.cpp): its heading turns the keyboard walk (first_person_walk.cpp TownFirstPersonWalk), and
     // its start is refused for a member the town's line cancels it for; the mouse eye's once-a-read count
-    {"EyeViewCancelOnce", kTown, kV},
-    {"viewAngleH", kTown, kV},
-    {"viewAngleV", kTown, kV},
-    {"TownMouseEyeAfterControl consumed_read", kTown, kV, false, false, kFresh},
+    {"EyeViewCancelOnce", kTown, kV, kZero},
+    {"viewAngleH", kTown, kV, kZero},
+    {"viewAngleV", kTown, kV, kZero},
+    {"TownMouseEyeAfterControl consumed_read", kTown, kV, kZero, false, false, kFresh},
     // the hero change's flash and stars (menuchr.cpp): the step's (ChangeSetUnit refuses a change while its own plays), stepped
     // and drawn by the frame's effect pass for each member (CoopSeamQuickChangeEffect)
-    {"change_fx_pending", kSession, kV},
-    {"change_fx_loop", kSession, kV},
-    {"change_fade_frames", kSession, kV},
-    {"change_spark_frames", kSession, kV},
-    {"change_spark_count", kSession, kV},
-    {"change_sparks", kSession, kV},
+    {"change_fx_pending", kSession, kV, kZero},
+    {"change_fx_loop", kSession, kV, kNone},
+    {"change_fade_frames", kSession, kV, kZero},
+    {"change_spark_frames", kSession, kV, kZero},
+    {"change_spark_count", kSession, kV, kZero},
+    {"change_sparks", kSession, kV, kZero},
     // the port's quick loadout (quick_loadout.cpp): its panel is its player's own (view lines: exchanged, never summed), the
     // reload its equip started and the lock-on it gives back after are the step's (CoopSeamPlayerLoadoutKey, KeptTargetBack)
-    {"quick_loadout panel_open", kSession, kW},
-    {"quick_loadout fade", kSession, kW},
-    {"quick_loadout request_slot", kSession, kW},
-    {"quick_loadout reloading", kSession, kV},
-    {"quick_loadout kept_target", kSession, kV},
+    {"quick_loadout panel_open", kSession, kW, kZero},
+    {"quick_loadout fade", kSession, kW, kZero},
+    {"quick_loadout request_slot", kSession, kW, kNone},
+    {"quick_loadout reloading", kSession, kV, kZero},
+    {"quick_loadout kept_target", kSession, kV, kZero},
     // a dungeon floor
-    {"MainChara__2", kFloor, kA, true},
-    {"floor player_chara", kFloor, kV},
-    {"DngStatus.active_item", kFloor, kV},
-    {"DngStatus.eye_view", kFloor, kV},
-    {"DngStatus.status_count", kFloor, kV},
+    {"MainChara__2", kFloor, kA, kBodys, true},
+    {"floor player_chara", kFloor, kV, kBodys},
+    {"DngStatus.active_item", kFloor, kV, kZero},
+    {"DngStatus.eye_view", kFloor, kV, kZero},
+    {"DngStatus.status_count", kFloor, kV, kZero},
     // (these four fresh: the floor's start sets none, or the phase alone, so the rest is what an earlier floor left on this copy)
-    {"viewAngleH__2", kFloor, kV, false, false, kFresh},
-    {"viewAngleV__2", kFloor, kV, false, false, kFresh},
+    {"viewAngleH__2", kFloor, kV, kZero, false, false, kFresh},
+    {"viewAngleV__2", kFloor, kV, kZero, false, false, kFresh},
     // the floor's eye step (cameracontrol.cpp CCameraControl::Step, first_person_walk.cpp): its once-a-read count and the walk's
     // own body, scene and read (a walk goes on while its body runs it)
-    {"CCameraControl::Step consumed_eye_read", kFloor, kV, false, false, kFresh},
-    {"walking_chara", kFloor, kA, false, false, kFresh},
-    {"walking_scene", kFloor, kA, false, false, kFresh},
-    {"walking_read", kFloor, kV, false, false, kFresh},
-    {"LevelupInfo", kFloor, kV, false, false, kFresh},
-    {"DamageScore2", kFloor, kV, false, false, kFresh},
-    {"VoiceUnit", kFloor, kV, false, false, kFresh}, // the voice of the Ridepod the player rides (ridepod_voice.hpp); it draws the world's numbers
-    {"MsgTaskMan", kFloor, kW},            // the message strip: stepped by the draw of the copy that shows the player
-    {"DngStatus.cursor_fade", kFloor, kW}, // the active item cursor's opacity: moved by the status board's draw
-    {"BTsubo", kFloor, kA},
-    {"BTsubo2", kFloor, kA},
-    {"BTsuboCol", kFloor, kA},
-    {"floor scene slot 0", kFloor, kA, true},
-    {"floor scene slot 1", kFloor, kA, true},
-    {"floor scene slot 2", kFloor, kA, true},
-    {"floor scene slot 3", kFloor, kA, true},
-    {"floor scene slot 4", kFloor, kA, true},
-    {"floor scene slot 5", kFloor, kA, true},
-    {"form shot", kFloor, kV, false, false, kFresh}, // (a monster form's program and move: form_shot.cpp)
+    {"CCameraControl::Step consumed_eye_read", kFloor, kV, kZero, false, false, kFresh},
+    {"walking_chara", kFloor, kA, kZero, false, false, kFresh},
+    {"walking_scene", kFloor, kA, kZero, false, false, kFresh},
+    {"walking_read", kFloor, kV, kZero, false, false, kFresh},
+    {"LevelupInfo", kFloor, kV, kZero, false, false, kFresh},
+    {"DamageScore2", kFloor, kV, kZero, false, false, kFresh},
+    {"VoiceUnit", kFloor, kV, kZero, false, false, kFresh}, // the voice of the Ridepod the player rides (ridepod_voice.hpp); it draws the world's numbers
+    {"MsgTaskMan", kFloor, kW, kPlaces},            // the message strip: stepped by the draw of the copy that shows the player
+    {"DngStatus.cursor_fade", kFloor, kW, kPlaces}, // the active item cursor's opacity: moved by the status board's draw
+    {"BTsubo", kFloor, kA, kPlaces},
+    {"BTsubo2", kFloor, kA, kPlaces},
+    {"BTsuboCol", kFloor, kA, kZero},
+    {"floor scene slot 0", kFloor, kA, kBodys, true},
+    {"floor scene slot 1", kFloor, kA, kBodys, true},
+    {"floor scene slot 2", kFloor, kA, kBodys, true},
+    {"floor scene slot 3", kFloor, kA, kBodys, true},
+    {"floor scene slot 4", kFloor, kA, kBodys, true},
+    {"floor scene slot 5", kFloor, kA, kBodys, true},
+    {"form shot", kFloor, kV, kZero, false, false, kFresh}, // (a monster form's program and move: form_shot.cpp)
     // a town
-    {"town player_chara", kTown, kV, true},
-    {"town scene slot 0", kTown, kA, true},
-    {"town scene slot 1", kTown, kA, true},
-    {"town scene slot 2", kTown, kA, true},
-    {"town scene slot 3", kTown, kA, true},
-    {"town scene slot 4", kTown, kA, true},
-    {"town scene slot 5", kTown, kA, true},
+    {"town player_chara", kTown, kV, kBodys, true},
+    {"town scene slot 0", kTown, kA, kBodys, true},
+    {"town scene slot 1", kTown, kA, kBodys, true},
+    {"town scene slot 2", kTown, kA, kBodys, true},
+    {"town scene slot 3", kTown, kA, kBodys, true},
+    {"town scene slot 4", kTown, kA, kBodys, true},
+    {"town scene slot 5", kTown, kA, kBodys, true},
     // a player's own Georama editor (georama_own.cpp; editmode.cpp's statics, bound as the town starts): its mode, cursor, part in
     // hand, undo and edit camera; what only its draw reads or counts is the view kind
-    {"georama builder", kTown, kV, false, false, kFresh},
-    {"georama camera", kTown, kA},
-    {"EditModeNo", kTown, kV, false, false, false, kFirst},
-    {"MagnetEnable", kTown, kV, false, false, false, kFirst},
-    {"HighSpeedMoveCnt", kTown, kV, false, false, false, kFirst},
-    {"PutSideMode", kTown, kV, false, false, false, kFirst},
-    {"PuuSideRotCameraFlag", kTown, kV, false, false, false, kFirst},
-    {"PlacePartsNo", kTown, kV, false, false, false, kFirst},
-    {"PartsInfoID", kTown, kV, false, false, false, kFirst},
-    {"RemainPartsNum", kTown, kV, false, false, false, kFirst},
-    {"PlacePartsFlag", kTown, kV, false, false, false, kFirst},
-    {"PartsHeight", kTown, kV, false, false, false, kFirst},
-    {"MagnetPartsFlag", kTown, kV, false, false, false, kFirst},
-    {"PaintItemNo", kTown, kV, false, false, false, kFirst},
-    {"CursorLockCnt", kTown, kV, false, false, false, kFirst},
-    {"PlaceRiverCnt", kTown, kV, false, false, false, kFirst},
-    {"RemoveMtnCnt", kTown, kV, false, false, false, kFirst},
-    {"eDirCurLen", kTown, kV, false, false, false, kFirst},
-    {"NowSelectWallParts", kTown, kV, false, false, false, kFirst},
-    {"SelectWallGroup", kTown, kV, false, false, false, kFirst},
-    {"CtrlLockFlag", kTown, kV, false, false, false, kFirst},
-    {"eCameraDist", kTown, kV, false, false, false, kFirst},
-    {"eCurRot", kTown, kV, false, false, false, kFirst},
-    {"SysMesCnt", kTown, kV, false, false, false, kFirst},
-    {"SysMesNo", kTown, kV, false, false, false, kFirst},
-    {"UndoData", kTown, kV, false, false, false, kFirst},
-    {"PaintColor", kTown, kV, false, false, false, kFirst},
-    {"eCurPos", kTown, kV, false, false, false, kFirst},
-    {"eCurNowPos", kTown, kV, false, false, false, kFirst},
-    {"ePartsCurPos", kTown, kV, false, false, false, kFirst},
-    {"ePartsCurNowPos", kTown, kV, false, false, false, kFirst},
-    {"ePartsCurRot", kTown, kV, false, false, false, kFirst},
-    {"ePartsCurNowRot", kTown, kV, false, false, false, kFirst},
-    {"PlaceRiverPos", kTown, kV, false, false, false, kFirst},
-    {"RemoveMtnPos", kTown, kV, false, false, false, kFirst},
-    {"RemoveMtnCurPos", kTown, kV, false, false, false, kFirst},
-    {"eDirCurRot", kTown, kV, false, false, false, kFirst},
-    {"WallPutPos", kTown, kV, false, false, false, kFirst},
-    {"WallInfo", kTown, kV, false, false, false, kFirst},
-    {"GeoramaMouseCamera consumed_read", kTown, kV, false, false, kFresh},
-    {"CharaStatus", kTown, kV, false, false, kFresh}, // (the buggy chase: what the player does with the bomb, pbuggy.cpp)
-    {"PreMenuCount", kTown, kW},
-    {"PreMenuMaxCount", kTown, kW},
-    {"EditHelpMesNo", kTown, kW},
-    {"EditHelpMesParam", kTown, kW},
-    {"EditHelpMesParam2", kTown, kW},
-    {"now_balance_h", kTown, kW},
-    {"DrawEditCursorParts cnt", kTown, kW}, // (the pulse of a builder's part in hand: each builder's own, on the copy that draws it)
+    {"georama builder", kTown, kV, kZero, false, false, kFresh},
+    {"georama camera", kTown, kA, kPlaces},
+    {"EditModeNo", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"MagnetEnable", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"HighSpeedMoveCnt", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PutSideMode", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PuuSideRotCameraFlag", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PlacePartsNo", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PartsInfoID", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"RemainPartsNum", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PlacePartsFlag", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PartsHeight", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"MagnetPartsFlag", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PaintItemNo", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"CursorLockCnt", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PlaceRiverCnt", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"RemoveMtnCnt", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"eDirCurLen", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"NowSelectWallParts", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"SelectWallGroup", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"CtrlLockFlag", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"eCameraDist", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"eCurRot", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"SysMesCnt", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"SysMesNo", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"UndoData", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PaintColor", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"eCurPos", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"eCurNowPos", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"ePartsCurPos", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"ePartsCurNowPos", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"ePartsCurRot", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"ePartsCurNowRot", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"PlaceRiverPos", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"RemoveMtnPos", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"RemoveMtnCurPos", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"eDirCurRot", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"WallPutPos", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"WallInfo", kTown, kV, kAsFirst, false, false, false, kFirst},
+    {"GeoramaMouseCamera consumed_read", kTown, kV, kZero, false, false, kFresh},
+    {"CharaStatus", kTown, kV, kZero, false, false, kFresh}, // (the buggy chase: what the player does with the bomb, pbuggy.cpp)
+    {"PreMenuCount", kTown, kW, kZero},
+    {"PreMenuMaxCount", kTown, kW, kZero},
+    {"EditHelpMesNo", kTown, kW, kNone},
+    {"EditHelpMesParam", kTown, kW, kZero},
+    {"EditHelpMesParam2", kTown, kW, kZero},
+    {"now_balance_h", kTown, kW, kZero},
+    {"DrawEditCursorParts cnt", kTown, kW, kZero}, // (the pulse of a builder's part in hand: each builder's own, on the copy that draws it)
 };
 constexpr int kLines = static_cast<int>(std::size(kTable));
+
+consteval bool AllSay() {
+    for (const Line &line : kTable) {
+        // (one that starts at zero, or as first had, for everyone at its binding starts so for a comer too)
+        if (line.comes == kUnsaid || (line.fresh && line.comes != kZero) || line.first != (line.comes == kAsFirst)) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(AllSay(), "a line of kTable does not say what a comer starts from (Comes), or says another start than its binding's");
 constexpr int kMostLines = kLines + mods::kMostValues;
 
 // CONST: the table's lines, then one a per-player value a mod registered (state mod_door.hpp), written once as the door shuts
@@ -297,6 +321,18 @@ FirstBytes g_first[kLines];
 
 const Line &LineOf(const Field &field) {
     return g_lines.lines[&field - g_swap.fields];
+}
+
+// The line's own start for a comer, its size bytes; empty: the resident's value is the start.
+std::vector<unsigned char> OwnStart(int line, std::size_t size) {
+    const Comes comes = kTable[line].comes;
+    if (comes == kPlaces || comes == kBodys) {
+        return {};
+    }
+    if (const FirstBytes &first = g_first[line]; comes == kAsFirst && first.size == static_cast<int>(size)) {
+        return {first.bytes, first.bytes + size};
+    }
+    return std::vector<unsigned char>(size, static_cast<unsigned char>(comes == kNone ? 0xFF : 0x00));
 }
 
 // Every line's field: the table's, then the mods'.
@@ -1124,17 +1160,20 @@ bool Live(PlayerNo player) {
 
 void CopyLive(PlayerNo player) {
     for (Field &field : Fields()) {
-        if (field.address != nullptr && !field.own[player.row()]) { // (the holder's values now; the game's own with no holder)
+        if (field.address != nullptr && !field.own[player.row()]) { // (with no holder the game's own; else the line's own start, or the holder's value now)
             const mods::Registered *mod = ModOf(field); // (a mod's begins as its start value, never as another player's)
-            const unsigned char    *from = !g_swap.holder ? field.address : mod != nullptr ? mod->start : Now(field, *g_swap.holder);
+            const auto              size = static_cast<std::size_t>(field.size);
+            const auto              start = mod != nullptr ? std::vector<unsigned char>{} : OwnStart(static_cast<int>(&field - g_swap.fields), size);
+            const unsigned char    *from = !g_swap.holder ? field.address : mod != nullptr ? mod->start : !start.empty() ? start.data() : Now(field, *g_swap.holder);
             field.copy[player.row()].assign(from, from + field.size);
             field.own[player.row()] = true;
         }
     }
-    for (int i = 0; i < kLines; ++i) { // (the same for a line only the anchor's giver has begun: the holder's value now)
+    for (int i = 0; i < kLines; ++i) { // (the same for a line only the anchor's giver has begun)
         unsigned char *const into = Given(g_swap.fields[i], player);
         if (into != nullptr && !g_swap.given_own[i][player.row()] && g_swap.holder) {
-            std::memmove(into, Given(g_swap.fields[i], *g_swap.holder), SizeNow(g_swap.fields[i]));
+            const auto start = OwnStart(i, SizeNow(g_swap.fields[i]));
+            std::memmove(into, !start.empty() ? start.data() : Given(g_swap.fields[i], *g_swap.holder), SizeNow(g_swap.fields[i]));
             g_swap.given_own[i][player.row()] = true;
         }
     }

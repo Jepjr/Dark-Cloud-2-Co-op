@@ -125,6 +125,12 @@ void Configure() {
     g_row.calls_anew = ReadSetups("DC2_ROW_CALLS_ANEW");
     g_row.keeper_gone = std::getenv("DC2_ROW_KEEPER_GONE") != nullptr;
     g_row.goer_gone = std::getenv("DC2_ROW_GOER_GONE") != nullptr;
+    if (const char *gone = std::getenv("DC2_ROW_CALLER_GONE"); gone != nullptr) {
+        g_row.caller_said = std::sscanf(gone, "said+%d", &g_row.caller_gone) == 1;
+        if (!g_row.caller_said) {
+            std::sscanf(gone, "asks+%d", &g_row.caller_gone);
+        }
+    }
     g_row.story = ReadSetups("DC2_ROW_STORY");
     g_row.clocks = ReadSetups("DC2_ROW_CLOCK");
     g_row.chasers = ReadSetups("DC2_ROW_CHASE");

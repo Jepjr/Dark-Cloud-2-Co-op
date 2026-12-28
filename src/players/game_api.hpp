@@ -77,7 +77,7 @@
 // MES_WIN_TBL_MAX (nd_meswin.hpp); LanguageCode (mainloop.hpp);
 // PAD_CROSS, PAD_CIRCLE.
 // A town's door one player goes through (taker.cpp, bodies.cpp; s9-part-house): EditEvent (type, step, map_name, data),
-// EDIT_EVENT_TYPE_DOOR, _TREASURE_BOX and _BOOK, EDIT_DOOR_STEP_APPROACH, EDIT_EVENT_RESULT_* (editevent.hpp), SearchMapNo; CCharacter2's SetPosition,
+// EDIT_EVENT_TYPE_DOOR, _TREASURE_BOX and _BOOK, EDIT_EVENT_STATE_RUNNING, PortTownLockChara (town_control.hpp), EDIT_DOOR_STEP_APPROACH, EDIT_EVENT_RESULT_* (editevent.hpp), SearchMapNo; CCharacter2's SetPosition,
 // SetRotation and ResetDAPosition, mgAngleLimit (as mapjump.cpp's ExitInteriorChara stands one outside); SetInteriorDoorPos,
 // InInterior (mapjump.hpp) and CScene's active_camera (one who comes into a house another is in, s9-meet).
 // The session settings (session_settings.cpp): Config and its six game.* step settings, ConfigGet, ConfigChange,

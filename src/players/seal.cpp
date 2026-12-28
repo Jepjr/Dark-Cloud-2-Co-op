@@ -136,9 +136,16 @@ std::optional<PlayerNo> KeeperNow(HeroId hero) {
 }
 
 // Whether a go not taken yet has no call any more: its goer stands on the floor, or its call still asks or was ended by the yes; else the call
-// ended another way (its Circle crossed the yes, its goer left the session), or the goer calls for something else.
+// ended another way (its Circle crossed the yes), its goer is not in the session (one named gone elsewhere keeps its words: roster.hpp Leave), or
+// the goer calls for something else.
 bool CallGone(const Go &go) {
-    if (go.taken || SwitchOn(TestSwitch::kSealGoStays) || (roster::In(go.goer) && SessionRow(go.goer).away.floor == go.floor)) {
+    if (go.taken || SwitchOn(TestSwitch::kSealGoStays)) {
+        return false;
+    }
+    if (!roster::In(go.goer)) {
+        return true;
+    }
+    if (SessionRow(go.goer).away.floor == go.floor) {
         return false;
     }
     const story_call::Call call = story_call::CallOf(go.goer);

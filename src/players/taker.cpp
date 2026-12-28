@@ -77,6 +77,7 @@ struct EventTakers {
     unsigned long           begun = ~0ul;    // the step the town's event last started on (CoopSeamTownEventBegin)
     bool                    left = false;    // the event that runs had a taker who left the place (EventTakerLeft)
     bool                    let_go = false;  // its player is cut off: its menu closes and it ends (LetEventMenuGo), and this with it
+    bool                    lock_gone = false; // the town event's lock of its player's control is given back already: its end gives none back (TownLockGoes)
     bool                    untaken = false; // inside the tick of a floor's arrival event that is nobody's (CoopSeamEventLoop)
     bool                    files_asked = false; // the script that runs, everyone's, has asked for files in the background (SceneFilesAsked)
     // Whose scene the event asked last is, while it is asked again on the very next step with the same save flags (a spot asks each
@@ -293,6 +294,11 @@ void NoteEventRun() {
     }
 }
 
+// Whether that player is the town's event's, its control locked for it now (the game locks in the step that starts it and gives back in the one that ends it).
+bool LocksInTownEvent(PlayerNo player) {
+    return Slot(Taken::kTownEvent) == player && EditEvent.state == EDIT_EVENT_STATE_RUNNING && !g_event_takers.lock_gone;
+}
+
 // The checksum's per-player part "event takes": what the player is the taker of.
 void EventTakesPart(PlayerNo player, state::Fields &fields) {
     for (int what = 0; what < kTaken; ++what) {
@@ -363,6 +369,7 @@ bool SceneFilesAsked() {
 }
 
 void ResetEventTakers(PlayerNo player) {
+    g_event_takers.lock_gone = g_event_takers.lock_gone || LocksInTownEvent(player); // (counted in the values that go with it)
     g_event_takers.left = g_event_takers.left || Slot(Taken::kEvent) == player;
     for (std::optional<PlayerNo> &taker : g_event_takers.of) {
         if (taker == player) {
@@ -1031,6 +1038,7 @@ int CoopSeamEventAsks(int request) {
 // EditStep, as the town's own event starts (CEditEvent::StartEvent: a door, a chest, a book): the press's event is over, the
 // town's event is its player's from here, until none runs (CoopSeamTownEventStep's answer).
 void CoopSeamTownEventBegin() {
+    g_event_takers.lock_gone = false;
     if (!Plain()) {
         g_event_takers.begun = WorldSteps();
         Slot(Taken::kTownEvent) = Slot(Taken::kEvent);
@@ -1051,7 +1059,11 @@ void CoopSeamTownEventAsked() {
 
 // The town's lock of the player's control for that event, and its letting go (LockChara, a per-actor value), each the game's
 // line moved into a function: in its taker's pass. With no taker, or inside a pass, the line as it is.
+// Its player went before its end: the count went with them (TownLockGoes), so its first line after that, the letting go, is nobody's.
 void CoopSeamTownEventLock(void (*once)()) {
+    if (std::exchange(g_event_takers.lock_gone, false)) {
+        return;
+    }
     InPassOf(InPass() ? std::nullopt : TownEventTakerNow(), once);
 }
 
@@ -1182,6 +1194,16 @@ void coop::LetEventMenuGo(PlayerNo player) {
     }
     g_event_takers.let_go = true;
     LogLine("players: player %d is cut off: their event's menu closes here and the event ends\n", player.number());
+}
+
+void coop::TownLockGoes(PlayerNo player) {
+    if (!LocksInTownEvent(player) || !BeginOwnPass(player)) {
+        return;
+    }
+    PortTownLockChara = std::max(PortTownLockChara - 1, 0);
+    EndOwnPass();
+    g_event_takers.lock_gone = true;
+    LogLine("players: player %d has the control back: the town's event here is no longer theirs\n", player.number());
 }
 
 void coop::HandEventOn(PlayerNo player) {

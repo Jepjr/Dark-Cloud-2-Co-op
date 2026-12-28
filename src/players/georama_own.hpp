@@ -71,6 +71,9 @@ void ResetBuilder();
 void ResetBuilderView(PlayerNo player);
 // The leave step's: what the leaver built is told by the game's own end of the mode, if it left with the mode open and nobody else has it open.
 void LeaveEditor(PlayerNo player);
+// The player is stepped out of the place (bodies.cpp StepOut) in the wait after its build: the lock of its control for that wait is given back now, for
+// its end asks only who is in the place (CoopSeamTownEditLock). Nothing for who is in no such wait.
+void BuilderLockGoes(PlayerNo player);
 // The part the player has in hand and where its editor's cursor holds it (its PartsInfoID, ePartsCurNowPos), while the game would draw it:
 // it builds in this town, its editor open or before its parts menu (the game's IsEditMode in its pass). part -1: none. pulse: how often this
 // copy has run the game's draw of it (DrawEditCursorParts' own count, which stands while the game draws no part: a row's proof).

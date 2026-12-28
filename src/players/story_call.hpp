@@ -65,6 +65,11 @@ Call                CallOf(PlayerNo starter);
 std::optional<bool> AnswerOf(PlayerNo player, PlayerNo starter, std::uint32_t number);
 std::optional<Answer> AnswerCodeOf(PlayerNo player, PlayerNo starter, std::uint32_t number);
 
+// The starter's call while it asks this place's players: a starter in another place, and in the session. One named gone there keeps its words
+// (roster.hpp Leave::elsewhere: its numbers go on) and asks nobody, nor can it be answered (SayAnswer); should it be the session's again and
+// still ask on its own copy, its call asks again here under the same number.
+std::optional<Call> AsksFromAway(PlayerNo starter);
+
 // The words to the other groups, as the look finds them (sync-world tell.cpp); a heard one put in (words.cpp).
 std::uint32_t WordOf(PlayerNo player, int index);
 bool          WordFits(int index, std::uint32_t word);

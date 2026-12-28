@@ -211,6 +211,9 @@
 // taken, before the trade it agreed to is asked, as when its Leave is heard with its word: "row: keeper gone player=<n> tick=<t>".
 // DC2_ROW_GOER_GONE=1 (test_limited_floor.py) the player whose pick is held leaves the session on this copy, and 10 frames later its first call after it is
 // back is heard, numbered as the one it left: "row: goer gone player=<n> tick=<t>", "row: goer back player=<n> tick=<t> call=<number> asks=<0|1>".
+// DC2_ROW_CALLER_GONE="<asks|said>+<n>" (test_limited_floor.py) the player in another place who calls one of this copy's players to a floor is named gone on
+// this copy n frames after its call is heard (asks) or answered (said), as when its game crashed there (roster.hpp Leave::elsewhere): "row: caller
+// gone player=<n> tick=<t> refusal=<0: taken>".
 // DC2_ROW_FLOOR_ID="<tick>:<dungeon from 0>:<floor>" sets the floor the save last stood on in that dungeon, on every copy: a save jumped
 // into one dungeon has the same floor number in all ("row: floor of dungeon <d> is <f> tick=<t>").
 // DC2_ROW_FLOORS_ASKED=1 (test_floors_apart.py; s9-floors-land) asks every floor of every dungeon at tick 30, twice, with the save's story
@@ -430,6 +433,8 @@ struct LocalRow {
     std::vector<Setup> calls_anew; // DC2_ROW_CALLS_ANEW (value: none)
     bool               keeper_gone = false; // DC2_ROW_KEEPER_GONE
     bool               goer_gone = false;   // DC2_ROW_GOER_GONE
+    int                caller_gone = -1;    // DC2_ROW_CALLER_GONE: its frames still to go (-1: no such row, or done)
+    bool               caller_said = false; // ... from the answer on
     std::optional<coop::PlayerNo> goer_back; // ... whose call is heard again, at goer_back_at, and its word
     long long          goer_back_at = 0;
     std::uint32_t      goer_word = 0;

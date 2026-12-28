@@ -119,9 +119,8 @@ std::optional<PlayerNo> CallerOf(PlayerNo player) {
         return std::nullopt;
     }
     for (PlayerNo starter : AllPlayers()) {
-        const story_call::Call call = story_call::CallOf(starter);
-        if (starter != player && !InPlace(starter) && call.state == story_call::CallState::kAsks && !call.floor_hero &&
-            !story_call::AnswerOf(player, starter, call.number)) {
+        const std::optional<story_call::Call> call = story_call::AsksFromAway(starter);
+        if (starter != player && call && !call->floor_hero && !story_call::AnswerOf(player, starter, call->number)) {
             return starter;
         }
     }
@@ -213,9 +212,9 @@ void CallAnswered(const StorySay &one) {
 std::optional<PlayerNo> FloorCallerOf(PlayerNo player) {
     const bool here = roster::In(player) && InPlace(player);
     for (PlayerNo goer : AllPlayers()) {
-        const story_call::Call call = story_call::CallOf(goer);
-        if (here && goer != player && !InPlace(goer) && call.state == story_call::CallState::kAsks && call.floor_hero &&
-            trade::KeeperOf(*call.floor_hero) == player && !story_call::AnswerCodeOf(player, goer, call.number)) {
+        const std::optional<story_call::Call> call = story_call::AsksFromAway(goer);
+        if (here && goer != player && call && call->floor_hero && trade::KeeperOf(*call->floor_hero) == player &&
+            !story_call::AnswerCodeOf(player, goer, call->number)) {
             return goer;
         }
     }

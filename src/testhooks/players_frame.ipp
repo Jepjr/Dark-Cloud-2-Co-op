@@ -353,6 +353,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         Say("row: goer back player=" + std::to_string(goer.number()) + " tick=" + std::to_string(at) + " call=" + std::to_string(call.number) +
             " asks=" + (call.state == coop::story_call::CallState::kAsks ? "1" : "0"));
     }
+    CallerGone(tick);
     for (LocalRow::Setup &setup : g_row.calls_anew) {
         const auto player = coop::PlayerNo::FromNumber(setup.player);
         if (!setup.done && at >= setup.tick && player) {

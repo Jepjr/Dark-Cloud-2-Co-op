@@ -93,8 +93,9 @@ std::optional<PlayerNo> ValueIn(const void *address);
 bool Live(PlayerNo player);
 // Whether an exchange has a player's copy in now (Enter or EnterView to Leave): a change of what the globals hold waits for its end.
 bool Exchanging();
-// The player's copy of every field it has no value of yet takes the field's value now (a body placed in a place: it starts from
-// the first player's values; what it carries from an earlier place, its bag and battle view, stays its own).
+// The player's copy of every field it has no value of yet begins as the field's line says (swap_set.cpp Comes): at the line's own start,
+// so nothing the resident is doing comes with it, or at the resident's value where that is the place's (a body placed in a place; what it
+// carries from an earlier place, its bag and battle view, stays its own).
 void CopyLive(PlayerNo player);
 // One field by its line's name: the player's becomes the value another holds now; and the value the player holds (nullptr: unbound).
 void                 TakeValue(PlayerNo player, PlayerNo from, const char *name);
