@@ -14,6 +14,7 @@
 
 #include "coop/session/command.hpp"
 #include "coop/session/delay.hpp"
+#include "coop/session/lobby_wire.hpp"
 #include "coop/wire/datagram.hpp"
 
 namespace coop::session {
@@ -39,6 +40,10 @@ inline constexpr std::size_t kInOutBytes = CommandWire(1 + 8 + 1) + CommandWire(
 inline constexpr std::size_t kPlainActBytes = 1 + 3 * 3 + 1 + 2 + 1; // a menu's act with no note, what its menu saw after it (command.cpp Make: under kActNoteFrom)
 static_assert(FrameRoom(kPadPorts) >= CommandWire(kMaxCommandBytes), "any one command goes in a frame of a copy of two players");
 static_assert(FrameRoom(kPadPorts) >= kMaxPlayers * kInOutBytes, "every player's in and out, which never wait, go in one frame");
+// Who comes, as a leader says it: its out, then its in with its profile's name, the longest there is.
+inline constexpr std::size_t kPlainOutBytes = CommandWire(1 + 1 + 8 + 1);
+inline constexpr std::size_t kComingBytes = kPlainOutBytes + CommandWire(1 + 8 + 1 + 1 + kLobbyNameBytes);
+static_assert(FrameRoom(kPadPorts) >= 2 * kMaxPlayers * kPlainOutBytes + kComingBytes, "however many go in one frame, one who comes has room beside them");
 
 inline std::size_t CommandBytes(const std::vector<Command> &commands) { // (their count before them)
     std::size_t size = 1;
@@ -46,6 +51,17 @@ inline std::size_t CommandBytes(const std::vector<Command> &commands) { // (thei
         size += CommandWire(command.size());
     }
     return size;
+}
+
+// Whether one more may be said to come in this frame (link MakeOffers): an in never waits, so a frame that got more of them than it holds
+// would never go out. commands: this frame's so far; the outs this copy's lockstep adds to it (Carried) have their room, one a player at
+// most. The next one comes a frame later. Up to four players all go in one.
+inline bool ComingFits(const std::vector<Command> &commands, int own) {
+    std::size_t said = kMaxPlayers * kPlainOutBytes + kComingBytes;
+    for (const Command &command : commands) {
+        said += AsIn(command) || AsOut(command) ? CommandWire(command.size()) : 0; // (any other can wait)
+    }
+    return said <= FrameRoom(own);
 }
 
 // One frame's commands, cut where they are more than `room`: each piece as many as fit, in their order. A menu's acts with no note stay

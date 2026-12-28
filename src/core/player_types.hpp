@@ -12,6 +12,8 @@
 // as plain bytes). The compile test, build-selftest.ps1 "player types", shows each bare conversion refused.
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <compare>
 #include <iterator>
 #include <optional>
@@ -262,12 +264,13 @@ private:
 // Each player's one colour on every screen, by player number (the map arrows, lock-on corners, where-is lines, a pad's light
 // bar). DC1's, read from DC1's code: C:\Projects\Dark Cloud Co-op\mods\Dark Cloud Co-op\src\coop\coop_actor.cpp:232-249 at DC1
 // 9418a550: 1 pink (DC1's retail arrow), 2 teal, 3 yellow, 4 green, 5 orange, 6 violet. Players 1-4 (kMaxPlayers 4) take DC1's
-// first four; a count past six (only the compile at 8) starts the list again: a seventh colour would be the owner's.
+// first four. Past six each colour is worked out from its number: the bright colour least like every one before it (ColoursOf), so none comes
+// twice, and a player's is the same whatever the count is.
 struct PlayerRgb {
     unsigned char r, g, b;
     friend constexpr bool operator==(PlayerRgb, PlayerRgb) = default;
 };
-inline constexpr PlayerRgb kPlayerColours[] = {
+inline constexpr PlayerRgb kNamedColours[] = {
     {244, 142, 226}, // pink
     {16, 255, 192},  // teal (DC1: 0x10, 0xFF, 0xC0)
     {255, 220, 60},  // yellow
@@ -275,14 +278,55 @@ inline constexpr PlayerRgb kPlayerColours[] = {
     {255, 150, 40},  // orange
     {170, 120, 255}, // violet
 };
-inline constexpr const char *kPlayerColourNames[] = {"pink", "teal", "yellow", "green", "orange", "violet"};
-static_assert(std::size(kPlayerColours) == std::size(kPlayerColourNames));
+inline constexpr const char *kColourNames[] = {"pink", "teal", "yellow", "green", "orange", "violet"};
+static_assert(std::size(kNamedColours) == std::size(kColourNames));
+
+// How unlike two colours are to the eye: red, green and blue weighed by how red the two are ("redmean"), squared.
+constexpr int Unlike(PlayerRgb a, PlayerRgb b) {
+    const int red = (a.r + b.r) / 2, dr = a.r - b.r, dg = a.g - b.g, db = a.b - b.b;
+    return (((512 + red) * dr * dr) >> 8) + 4 * dg * dg + (((767 - red) * db * db) >> 8);
+}
+// The first `kCount` players' colours: the named ones, then each of the bright ones round the colour wheel that is least like all before it and
+// white, which a word in a player's place is written in.
+template <std::size_t kCount> consteval std::array<PlayerRgb, kCount> ColoursOf() {
+    std::array<PlayerRgb, kCount> out{};
+    for (std::size_t at = 0; at < kCount; ++at) {
+        if (at < std::size(kNamedColours)) {
+            out[at] = kNamedColours[at];
+            continue;
+        }
+        int best = -1;
+        for (int turn = 0; turn < 36; ++turn) {
+            for (const int pale : {0, 90, 150}) { // (the least of the three lights: how far to white)
+                for (const int bright : {255, 190}) {
+                    const int  sixth = turn / 6, part = turn % 6, low = pale * bright / 255, up = low + (bright - low) * part / 6, down = low + (bright - low) * (6 - part) / 6;
+                    const int  lights[6][3] = {{bright, up, low}, {down, bright, low}, {low, bright, up}, {low, down, bright}, {up, low, bright}, {bright, low, down}};
+                    const auto light = [&](int which) { return static_cast<unsigned char>(lights[sixth][which]); };
+                    const PlayerRgb one{light(0), light(1), light(2)};
+                    if (299 * one.r + 587 * one.g + 114 * one.b < 90'000) {
+                        continue; // (too dark for a name on a dark floor)
+                    }
+                    int least = Unlike(one, {255, 255, 255});
+                    for (std::size_t before = 0; before < at; ++before) {
+                        least = std::min(least, Unlike(one, out[before]));
+                    }
+                    if (least > best) {
+                        best = least;
+                        out[at] = one;
+                    }
+                }
+            }
+        }
+    }
+    return out;
+}
+inline constexpr std::array<PlayerRgb, kMaxPlayers> kPlayerColours = ColoursOf<kMaxPlayers>();
 
 constexpr PlayerRgb PlayerColour(PlayerNo player) {
-    return kPlayerColours[static_cast<unsigned>(player.row()) % std::size(kPlayerColours)];
+    return kPlayerColours[static_cast<std::size_t>(player.row())];
 }
-constexpr const char *PlayerColourName(PlayerNo player) {
-    return kPlayerColourNames[static_cast<unsigned>(player.row()) % std::size(kPlayerColourNames)];
+constexpr const char *PlayerColourName(PlayerNo player) { // (a log's word; one worked out has none, its three numbers are said beside it)
+    return static_cast<std::size_t>(player.row()) < std::size(kColourNames) ? kColourNames[player.row()] : "its own";
 }
 
 static_assert(sizeof(PlayerNo) == sizeof(int) && sizeof(Seat) == sizeof(int) && sizeof(PeerIx) == sizeof(int));

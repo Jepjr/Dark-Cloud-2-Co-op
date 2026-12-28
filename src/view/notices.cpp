@@ -25,7 +25,7 @@ double MsSince(Clock::time_point from, Clock::time_point to) {
 }
 
 // LOCAL, lifetime: process. The word this copy shows (its sentence; its player and its row's words, or a line of no row's; when
-// it was said; its clock and how long it was on screen; the frame and the moment it was last drawn), the player waited for, and
+// it was said; its clock and how long it was on screen; the frame and the moment it was last drawn), the players waited for, and
 // what the last frame drew (the rows' numbers). Draw-only: nothing of the step reads it.
 struct Notices {
     std::string             text, row;
@@ -34,7 +34,7 @@ struct Notices {
     double                  clock_ms = 0, shown_ms = 0;
     int                     drawn_frame = -1; // (-1: not drawn yet)
     Clock::time_point       drawn_at{};
-    std::optional<PlayerNo> waiting;
+    WaitedPlayers           waiting{};
     double                  waiting_ms = 0;
     bool                    open = false; // the HUD's frame now shows words
     NoticeShown             shown;
@@ -64,6 +64,9 @@ void Say(const std::string &text) {
 // A word drawn in this frame, at box: the numbers, and the frame its clock goes on from.
 void Drawn(const char *words, std::optional<PlayerNo> player, bool waiting, const ui::Box &box, float fade) {
     NoticeShown &now = g_notices.shown;
+    if (waiting && now.waiting && now.text[0] != 0 && g_notices.drawn_frame == mgPortFrameCount()) {
+        return; // (another row's, in the same frame: the first one's numbers stand)
+    }
     std::snprintf(now.text, sizeof now.text, "%s", words);
     now.player = player;
     now.waiting = waiting;
@@ -130,18 +133,21 @@ void ShowFindNotice(PlayerNo finder, int item_no, std::uint32_t floor) {
     Say(ShownName(finder) + " found " + item + ".");
 }
 
-void SayWaitingNotice(std::optional<PlayerNo> player) {
-    if (player == g_notices.waiting) {
-        return;
+void SayWaitingNotice(const WaitedPlayers &players) {
+    const bool none_before = g_notices.waiting == WaitedPlayers{};
+    bool       more = false;
+    for (PlayerNo player : AllPlayers()) {
+        const auto row = static_cast<std::size_t>(player.row());
+        if (players[row] == g_notices.waiting[row]) {
+            continue;
+        }
+        more = more || players[row];
+        coop::LogLine(players[row] ? "view: notice: Waiting for %s... (while it holds)\n" : "view: notice over: Waiting for %s...\n", ShownName(player).c_str());
     }
-    if (g_notices.waiting) {
-        coop::LogLine("view: notice over: Waiting for %s...\n", ShownName(*g_notices.waiting).c_str());
-    }
-    g_notices.waiting = player;
-    g_notices.waiting_ms = 0;
-    if (player) {
+    g_notices.waiting = players;
+    if (more) {
+        g_notices.waiting_ms = none_before ? 0 : g_notices.waiting_ms;
         Say({}); // (the newest takes the place)
-        coop::LogLine("view: notice: Waiting for %s... (while it holds)\n", ShownName(*player).c_str());
     }
 }
 
@@ -151,7 +157,7 @@ bool NoticeUp() {
 
 void ForgetNotices() {
     Say({});
-    g_notices.waiting.reset();
+    g_notices.waiting = {};
 }
 
 std::optional<RowNotice> RowNoticeOf(PlayerNo player) {
@@ -161,7 +167,7 @@ std::optional<RowNotice> RowNoticeOf(PlayerNo player) {
     if (WordLeft()) { // (a new word first, then the waiting word again)
         return g_notices.player == player ? std::optional(RowNotice{g_notices.row.c_str(), Fade()}) : std::nullopt;
     }
-    return g_notices.waiting == player ? std::optional(RowNotice{kRowWaiting, 1.0f}) : std::nullopt;
+    return g_notices.waiting[static_cast<std::size_t>(player.row())] ? std::optional(RowNotice{kRowWaiting, 1.0f}) : std::nullopt;
 }
 
 void RowNoticeDrawn(PlayerNo player, float x, float y, float w, float h) {

@@ -16,7 +16,8 @@ namespace coop::split {
 class Ring;
 
 // The panes are the views still there, in view order: 0, 1, 2, ... Two: side by side (the default) or one over the other. Three:
-// quarters, the last left empty (the default), or one of them across a full-width strip (Wide) or a full-height one (Tall).
+// quarters, the last left empty (the default), or one of them across a full-width strip (Wide) or a full-height one (Tall). Four: quarters.
+// More, however many: a grid of places of one size, as many across as the next square has, its last places empty; no other to choose.
 enum class Layout : int { kSide, kStacked, kQuarters, kWide0, kWide1, kWide2, kTall0, kTall1, kTall2, kCount };
 
 struct Rect {
@@ -30,7 +31,7 @@ std::vector<Layout>   LayoutsFor(int panes);
 const char           *LayoutKey(Layout layout);
 std::optional<Layout> LayoutOf(std::string_view key);
 
-// The panes of a width x height window, one a view, covering it with no gap (three quarters leave the last one). A layout the
+// The panes of a width x height window, one a view, covering it with no gap (but a grid's last places, as three quarters leave one). A layout the
 // count does not offer is the count's default (DC1 DCO-735). Nothing for no pane or no window.
 std::vector<Rect> Panes(int panes, int width, int height, Layout layout);
 

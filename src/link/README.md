@@ -20,8 +20,8 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   its hero free when it quit (left, ended) and kept for its return when it dropped or gave up; a catch-up's or a going-on
   out releases nothing (still the session's player). Its party row says "Left Game" (view notices.hpp); SayJoined, a player with the group
   again: "Joined Area", on the leader's copy the arriver's row, on the arriver's the leader's. WaitingWord, each frame:
-  "Waiting..." in its row while a held member's copy, or this copy's silent leader's when apart, is heard from by nothing for
-  kWaitingWordMs. An ended out of the session's first player ends the session here: "The host quit: the session has ended.",
+  "Waiting..." in the row of each held member whose copy, or this copy's silent leader when apart, is heard from by nothing for
+  kWaitingWordMs (session waited_for.hpp). An ended out of the session's first player ends the session here: "The host quit: the session has ended.",
   the link closed at the next frame seam, and once the word has been seen the mode ends (CoopSeamModeLeave) and the next is
   the title (CoopSeamModeNext, state TitleMode). The way there is SessionForget (DC1's name, DCO-798): the one place that puts
   a session's state back as at this copy's boot, called as the mode ends for the title and as a join gives up; a player's own

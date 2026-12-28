@@ -241,6 +241,9 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
     const std::optional<session::Tick> kept = l.offers->AnchorFrom();
     const bool young = kept && lockstep.Next() - *kept <= kAnchorKeptFrames;
     for (PlayerNo arriver : l.offers->Waiting()) {
+        if (!session::ComingFits(commands, std::popcount(lockstep.settings().own.bits()))) {
+            break; // (this frame has no room for another who comes: the next one's)
+        }
         if (NewcomerSaid(l, arriver, commands)) {
             continue; // (it comes by a town: link_newcomer.ipp)
         }

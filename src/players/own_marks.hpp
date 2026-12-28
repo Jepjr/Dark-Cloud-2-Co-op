@@ -11,7 +11,9 @@
 
 namespace coop::marks {
 
-// The save's byte has eight bits: past eight players the last ones share the eighth (the game's limit, not ours).
+// The save's byte has eight bits, a player each for eight, as many as the game has free body slots for (bodies.cpp), and is never made wider: past
+// them the last players share the eighth, so one's mark is the other's too. Whoever gives the game more bodies keeps those players' marks beside the
+// save, on our side.
 inline constexpr int      kBits = std::min(kMaxPlayers, 8);
 inline constexpr unsigned kEverybody = (1u << kBits) - 1u;
 constexpr unsigned BitOf(PlayerNo player) {

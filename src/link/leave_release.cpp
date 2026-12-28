@@ -14,6 +14,7 @@
 #include "coop/players/players.hpp"
 #include "coop/players/records.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/session/waited_for.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/state/ending_save.hpp"
 #include "coop/state/state_carry.hpp"
@@ -185,21 +186,12 @@ bool EndingSaveAsked() {
 }
 
 void WaitingWord(const session::Lockstep &lockstep, std::optional<PlayerNo> apart) {
-    std::optional<PlayerNo> waited;
+    const wire::PlayerSet waited = session::WaitedFor(lockstep, apart, kWaitingWordMs);
+    WaitedPlayers         rows{};
     for (PlayerNo player : AllPlayers()) {
-        if (lockstep.settings().own.Has(player) || !(lockstep.SilenceHeld(player) || apart == player)) {
-            continue;
-        }
-        if (!lockstep.ComesBack(player)) {
-            continue; // (it quit, or was named gone, while this copy was apart: nobody to wait for; DC1 DCO-999)
-        }
-        const std::optional<long long> quiet = lockstep.QuietMs(player);
-        if (quiet && *quiet >= kWaitingWordMs) {
-            waited = player;
-            break; // (the lowest such player, as DC1 names the one it waits for)
-        }
+        rows[static_cast<std::size_t>(player.row())] = waited.Has(player);
     }
-    SayWaitingNotice(waited);
+    SayWaitingNotice(rows);
 }
 
 void EndSession(const char *why) {

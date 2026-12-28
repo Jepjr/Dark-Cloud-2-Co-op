@@ -311,7 +311,7 @@ Closed Close(const char *why, bool ending, session::LeaveWhy leave, long long an
     ResetOwnStaticsPending();
     state::LoadRecordCounts(nullptr); // (closed inside a load: the rest of it counts from its own history; noted still, as every load)
     g_link.words = {};
-    SayWaitingNotice(std::nullopt); // (nobody waited for once the link is gone)
+    SayWaitingNotice({}); // (nobody waited for once the link is gone)
     if (!g_link.lockstep) { // (an arriver before its lockstep: nothing to leave; its Endpoint, offer and word end)
         if (g_link.endpoint) {
             coop::LogLine("link: closed while arriving (%s)\n", why);

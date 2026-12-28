@@ -9,6 +9,7 @@
 // own moves. Local and draw-only (a wall clock, never the step's): copies may show a word at different moments.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -47,8 +48,10 @@ void EndPlayerNotice(PlayerNo player, const char *row);
 // "<name> found <item>.", a line of no row's. floor: 0 every player's, else only a player of this copy on that floor (its record's place
 // plus one) hears of it. The link tells it once the word is in, never on a replayed frame: once, never twice at a meeting.
 void ShowFindNotice(PlayerNo finder, int item_no, std::uint32_t floor);
-// The player this copy waits for, said each frame while it holds (DC1's StallNotice); nothing: none now (it goes at once).
-void SayWaitingNotice(std::optional<PlayerNo> player);
+// The players this copy waits for, by row, said each frame while it holds (DC1's StallNotice, which named one): each one's row says so; none: it
+// goes at once.
+using WaitedPlayers = std::array<bool, kMaxPlayers>;
+void SayWaitingNotice(const WaitedPlayers &players);
 // Whether the word last shown is still to be seen, kNoticeHeldMs at most from when it was said: a copy whose session ended goes
 // to its title after.
 bool NoticeUp();
@@ -64,7 +67,7 @@ std::optional<RowNotice> RowNoticeOf(PlayerNo player);
 // The row drew it, in this box (the HUD's own places).
 void RowNoticeDrawn(PlayerNo player, float x, float y, float w, float h);
 
-// What was last drawn (a row's numbers): the words (empty: none in the last frame the HUD drew), whose row (nothing: the line),
+// What was last drawn (a row's numbers): the words (empty: none in the last frame the HUD drew), whose row (nothing: the line; the first, where several wait),
 // the box, the fade, how long this word has been on screen, and how many frames drew one.
 struct NoticeShown {
     char                    text[128] = {};
