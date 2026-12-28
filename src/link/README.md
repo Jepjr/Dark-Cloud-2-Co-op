@@ -12,9 +12,10 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   first), then the bounded flush (its frames held; its words answered, waited for 1 s at most, kTestEndAnswersMs at a row's end), then
   the end. The link owns the one session Ctl beside its Endpoint. A row's end calls it; every std::exit of a linked copy (a closed window, the
   run's last frame) reaches it by the exit handler its first Open sets, which runs before the game's teardown handlers (main
-  sets those earlier). Its Leave says DC1's why (session LeaveWhy): a closed window and a row's end say left (DCO-149);
-  Quit, the step of the menu's Quit Game row (that row waits for its mockup), says ended when this copy plays the session's
-  first player, then goes to its title.
+  sets those earlier). Its Leave says DC1's why (session LeaveWhy): a player who quits, by a closed window (view
+  WindowClosed), by Quit (the step of the menu's Quit Game row, which waits for its mockup) or by the game's own way to its title,
+  says ended when it is the host, the session's first player (QuitWhy; Jep, 12-28: the game is the host's save), else left. A row's
+  end and an exit by an error of the game's say left.
 - The leave step (s7-leave-release, leave_release.cpp; DC1 ReleaseGoneMember): as the member table takes an out of a player
   another copy plays, ReleaseOut runs the Roster's leave for it (the game's own leave: body, seat, pad, menu, HUD, camera),
   its hero free when it quit (left, ended) and kept for its return when it dropped or gave up; a catch-up's or a going-on

@@ -150,7 +150,8 @@ void CoopSeamFramePads() {
     link::Part(l, link::FramePart::kSave);
     // (a member held for its silence, a leader apart from; one in another place is waited for by nobody)
     link::WaitingWord(lockstep, lockstep.CutOff() && !lockstep.Parted() ? l.first : std::nullopt);
-    link::HeardEnded(lockstep, lockstep.CutOff() || link::PartedFrom(l).Has(*l.first) ? l.first : std::nullopt);
+    const bool host_apart = lockstep.CutOff() || link::PartedFrom(l).Has(*l.first) || !lockstep.members().Now().in.Has(*l.first);
+    link::HeardEnded(lockstep, host_apart ? l.first : std::nullopt);
     link::HeardEnding(lockstep, l.first);
     if (l.offers) {
         l.offers->Log(session::LogOf(*l.due));
@@ -547,6 +548,9 @@ void CoopSeamSceneExit(int *exit) {
 void CoopSeamModeNext(int *loop_no, INIT_LOOP_ARG *arg) {
     coop::SoundShareModeOver();
     link::Link &l = link::g_link;
+    if (link::SessionCloseDue() && link::EndingDue() == link::EndingScene::kNone && l.lockstep) {
+        link::CloseEnded(l); // (the host quit on the last frame of a mode that ends by itself: no other place is loaded, or saved, first)
+    }
     if (link::TakeTitle(loop_no, arg)) {
         return; // (its session over: the title, s7-leave-release)
     }
@@ -557,6 +561,9 @@ void CoopSeamModeNext(int *loop_no, INIT_LOOP_ARG *arg) {
         (void)link::Return(loop_no, arg); // (a return: whichever mode change comes first once its offer is whole)
     } else if (link::Arriving()) {
         (void)link::TakeOffer(loop_no, arg);
+    } else if (l.lockstep && !l.mode_left && !state::AreaMode(*loop_no)) { // (the game itself goes to its title: its player quits)
+        (void)link::Quit();
+        (void)link::TakeTitle(loop_no, arg);
     }
 }
 

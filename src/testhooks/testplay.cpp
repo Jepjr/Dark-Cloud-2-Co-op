@@ -15,6 +15,8 @@
 #include <thread>
 #include <utility>
 
+#include <SDL3/SDL_events.h>
+
 #include "coop/core/player_types.hpp"
 #include "coop/link/hello_ask.hpp"
 #include "coop/link/join_ask.hpp"
@@ -48,6 +50,7 @@ struct Play {
     long long                opens = 0; // the frame from which those who come late may join (0: nobody comes late)
     bool                     late = false; // it comes late
     long long                ends = 0;
+    bool                     closes = false; // it ends by its window's close, as a player's does
     int                      flag = -1; // the host's save flag set as it begins: the story stands past it
     InputScript              pads;
     std::optional<long long> shift;
@@ -59,6 +62,8 @@ struct Play {
     bool                     opened = false;
     bool                     hosting = false;
     bool                     read = false;
+    bool                     closing = false; // its window is told to close: the game ends by itself
+    std::optional<std::chrono::steady_clock::time_point> over; // the session was found over here
 };
 
 // LOCAL, lifetime: the process. The hook's own bookkeeping, a test's copy alone.
@@ -106,6 +111,8 @@ Play *Playing() {
                 play.late = value != "0";
             } else if (key == "flag") {
                 play.flag = std::stoi(value);
+            } else if (key == "closes") {
+                play.closes = value != "0";
             } else if (key == "ends") {
                 play.ends = std::stoll(value);
             } else {
@@ -262,6 +269,27 @@ void WriteDoing(Play &play, PlayerNo me, long long frame) {
         std::fprintf(play.log, "told %lld%s\n", frame, told.c_str());
     }
 }
+// The session is over on this copy, not by its own end: what its player reads, and that it comes to its title, where the copy ends.
+void AfterSession(Play &play) {
+    ClockSetUnbounded(false);
+    if (!play.over) {
+        play.over = std::chrono::steady_clock::now();
+        std::fprintf(play.log, "over\n");
+    }
+    const std::string told = NoticesShown().player ? "" : NoticesShown().text;
+    if (play.told != told) {
+        play.told = told;
+        std::fprintf(play.log, "told over %s\n", told.c_str());
+    }
+    if (PortLoopNo == LOOP_TITLE) {
+        std::fprintf(play.log, "title\n");
+        std::fclose(play.log);
+        std::exit(0);
+    }
+    if (std::chrono::steady_clock::now() - *play.over > kPatience) {
+        Fail(play, "the session is over and the title never came");
+    }
+}
 } // namespace
 
 bool Start(int *loop_no, INIT_LOOP_ARG *arg) {
@@ -310,11 +338,14 @@ void AreaStart(int loop_no) {
 
 void FrameEnd(int frame) {
     Play *const play = Playing();
-    if (play == nullptr) {
+    if (play == nullptr || play->closing) {
         return;
     }
     const link::Now now = link::Status();
     if (!now.linked) {
+        if (play->written >= 0) {
+            AfterSession(*play);
+        }
         return;
     }
     // As fast as it goes, but at the game's own pace while a player is on the way in or in another place.
@@ -334,6 +365,13 @@ void FrameEnd(int frame) {
     }
     if (*now.ran >= play->ends) {
         std::fclose(play->log);
+        if (play->closes) {
+            play->closing = true;
+            SDL_Event close{};
+            close.type = SDL_EVENT_QUIT;
+            SDL_PushEvent(&close);
+            return;
+        }
         std::exit(0);
     }
 }

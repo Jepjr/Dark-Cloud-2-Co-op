@@ -254,8 +254,8 @@ bool TakeTitle(int *loop_no, INIT_LOOP_ARG *arg) {
         coop::LogLine("link: the ending is over: the title next\n");
         return true;
     }
-    if (!g_ending.title || !g_ending.mode_left) {
-        return false;
+    if (!g_ending.title || g_ending.close || (!g_ending.mode_left && g_ending.sent)) {
+        return false; // (a mode that ends by itself meanwhile, by a way out, ends for the title too: no place of the host's is loaded or saved again)
     }
     ModeExitPad();
     if (g_ending.sent) {

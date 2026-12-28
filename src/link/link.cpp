@@ -399,11 +399,20 @@ std::optional<GiveUp> g_gave_up;
 bool g_unsaid = false;
 long long                                g_desync_slow_ms = 0; // LOCAL, lifetime: process. A test's slow desync file writes
 
+// What this copy's Leave says as its player quits: the host's ends the session for every player, for the game is the host's save (Jep, 12-28);
+// anybody else's is that player's alone. The host is the session's first player: whose lobby it was (lobby_talk.cpp Begin).
+session::LeaveWhy QuitWhy() {
+    return g_link.first && g_link.start.own.Has(*g_link.first) ? session::LeaveWhy::kEnded : session::LeaveWhy::kLeft;
+}
+
 // The process ends (std::exit: a closed window, the run's last frame, a row's end): the link's Leave before the game's own
-// teardown handlers, which main set before any link opened, so they run after this one.
+// teardown handlers, which main set before any link opened, so they run after this one. A closed window is a quit as Quit Game is
+// (DC1's DCO-149 let the others play on: Jep's rule of 12-28 is in its place); an exit by an error of the game's is none.
 void CloseAtExit() {
     if (g_link.lockstep) {
-        Close("the process ends", true, LeaveAtExit());
+        const bool              quits = WindowClosed();
+        const session::LeaveWhy ending = LeaveAtExit(); // (first: a seat's game that closes for an ending is told to close too)
+        Close(quits ? "its window was closed" : "the process ends", true, ending == session::LeaveWhy::kLeft && quits ? QuitWhy() : ending);
     }
 }
 

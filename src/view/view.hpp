@@ -539,6 +539,9 @@ void WindowOpensAs(int number);
 // Whether its player has closed the window, asked where the port's own look (PumpHost, once a tick) does not run: the link's wait. The window is kept
 // alive by it, and what was pressed stays for the port's next look. The game thread's alone.
 bool WindowCloses();
+// Whether the window was told to close at any time (its button, Alt and F4, the PC's shutdown, a split screen's window gone): as the process ends, its
+// player quit; else the game ends by an error of its own. Any thread's.
+bool WindowClosed();
 // Once a frame (CoopSeamFramePad): the window to its place after a press changed it, and aside as another copy starts.
 void WindowFrame();
 // Once a world frame, a held one too (everyone here in a menu: a player alone on the Multiplayer page is): this pane's word of the moment and the lobby in

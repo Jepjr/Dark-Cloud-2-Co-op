@@ -218,8 +218,8 @@ Closed Close(const char *why, bool ending = false, session::LeaveWhy leave = ses
 // This copy's player quits the game (its Quit Game; s7-leave-release, DC1 coop-quittitle): its Leave says ended when it plays
 // the session's first player (the session is over for every player: each other copy shows "The host quit: the session has
 // ended" and goes to its title, DCO-142), else left; then the link closes as Close does, and this copy goes to its title
-// (leave_release.hpp). The game's menu row that calls it is new UI and waits for its mockup (plan.md 8.3): a row's test hook
-// alone calls it now (testhooks link_row.cpp DC2_ROW_QUIT_GAME).
+// (leave_release.hpp). The game going to its title by itself calls it (CoopSeamModeNext), and a closed window says the same why
+// (CloseAtExit). The game's menu row for it is new UI and waits for its mockup (plan.md 8.3).
 Closed Quit();
 // A row listens: the lockstep's verdicts on a leaving or silent member, as they are made, and the desync files' lines go to its
 // log (its test hook's) and not to the game's (core log_line.hpp LogTold: a line in one file).

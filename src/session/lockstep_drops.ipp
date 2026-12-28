@@ -30,7 +30,7 @@ bool Lockstep::SessionFirst(PlayerNo player) const {
 bool Lockstep::SessionFirstHere() const {
     for (PlayerNo player : AllPlayers()) {
         if (settings_.session.Has(player)) {
-            return settings_.own.Has(player) && !cut_.off;
+            return settings_.own.Has(player); // (cut off or not: the save is its player's)
         }
     }
     return false;

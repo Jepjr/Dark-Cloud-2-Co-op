@@ -217,9 +217,9 @@ Closed Quit() {
         EndSession("its Quit Game");
         return closed;
     }
-    const bool ended = g_link.first && g_link.start.own.Has(*g_link.first);
-    const Closed closed = Close("its Quit Game", false, ended ? session::LeaveWhy::kEnded : session::LeaveWhy::kLeft);
-    EndSession(ended ? "its Quit Game: it ended the session for every player" : "its Quit Game");
+    const session::LeaveWhy why = QuitWhy();
+    const Closed            closed = Close("its Quit Game", false, why);
+    EndSession(why == session::LeaveWhy::kEnded ? "its Quit Game: it ended the session for every player" : "its Quit Game");
     return closed;
 }
 

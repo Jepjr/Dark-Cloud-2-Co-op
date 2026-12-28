@@ -11,6 +11,7 @@
 // DCO-317), and its three fields are kept where the window's are: a pane is no copy of its own here, it has the window's number
 // (DC2_SPLIT_COPY, the window's word to the games it starts).
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -283,6 +284,20 @@ void WindowFrame() {
     g_window.count = count;
 }
 
+// LOCAL, lifetime: process. This copy's window was told to close (WindowClosed; an event may be added on another thread).
+static std::atomic<bool> g_window_closed = false;
+
+static bool SDLCALL CloseSeen(void *, SDL_Event *event) {
+    if (event->type == SDL_EVENT_QUIT || event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+        g_window_closed = true;
+    }
+    return true;
+}
+
+bool WindowClosed() {
+    return g_window_closed;
+}
+
 bool WindowCloses() {
     SDL_PumpEvents();
     return SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED);
@@ -297,6 +312,7 @@ void CoopSeamWindowOpening() {
 }
 
 void CoopSeamWindowOpened() {
+    SDL_AddEventWatch(CloseSeen, nullptr);
     if (std::getenv("DC2_SPLIT_HANDED") != nullptr) { // (unseen till it has a picture: present split_window.cpp ComeUp; then where the host copy's window is)
         SDL_HideWindow(WindowHandle());
         int         x = 0, y = 0;
