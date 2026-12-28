@@ -20,7 +20,6 @@
 #include <nlohmann/json.hpp>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -408,7 +407,7 @@ PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no) {
     Rect(sprite, shown.face.x, shown.face.y, shown.face.w, shown.face.h, face.u, face.v, face.w, face.h);
     sprite.End();
     mgCTexture *frame = LifeTexture(); // (there from PicturesReady, as the faces)
-    if (frame != nullptr && !SwitchOn(TestSwitch::kPortraitRingOff)) { // (the twin: the face alone, as before)
+    if (frame != nullptr) {
         shown.ring = Ring(x, y, pixels.ring, pixels.thick, frame);
     }
     return shown;
@@ -628,7 +627,7 @@ int FrameWidth(CDC2Mes &mes, const std::string &text) {
 std::string Fitted(CDC2Mes &mes, const char *text) {
     const std::string in = text != nullptr ? text : "";
     const int         most = mgScreenWidth - 2 * kScreenMargin;
-    if (SwitchOn(TestSwitch::kWindowUnfitted) || FrameWidth(mes, in) <= most) {
+    if (FrameWidth(mes, in) <= most) {
         return in;
     }
     std::string out;
@@ -1003,16 +1002,11 @@ void StatusIcons(int chr_no) {
     }
     // In none of the world's slots (DCO2-NEW-coop-s8-icon-slots): this copy alone fills, for its own view, and the sheets entered and
     // deleted in the world's next two slots left them free in the other order than on the other copies.
-    const bool own = !SwitchOn(TestSwitch::kIconSheetsWorld);
-    if (own) {
-        BeginOwnTextures();
-    }
+    BeginOwnTextures();
     mgTexManager.EnterIMGFile(read.Bytes().data(), kIconSheetsBlock, nullptr, nullptr);
     CopyActiveItemAndWeapon(chr_no, -1); // the menu's own fill of icon_dmy1 and 2 from the sheets
     mgTexManager.DeleteBlock(kIconSheetsBlock);
-    if (own) {
-        EndOwnTextures();
-    }
+    EndOwnTextures();
 }
 
 namespace {
@@ -1103,7 +1097,6 @@ constexpr float kCharacterX = 77.0f, kCharacterY = -1.5f;
 // English, but its word stands clear of both ends in every language, where "Chapeau" and "Gorro" reach the first tab's end. Its
 // left end, the two texels after it (stretched between the ends), its right end.
 constexpr int kTabU = 0, kTabV = 0xD0, kTabW = 0x58, kTabH = 0x1A, kTabEdge = 6, kTabMiddle = 2;
-constexpr int kHatTabV = 0xB6, kHatTabW = 0x38; // (the first tab: the twin lobby-tabs-lettered)
 constexpr int kBarU = 0, kBarV = 0, kBarW = 0xB0, kBarH = 0x20, kBarEdge = 8;
 constexpr int kArrowW = 0x10, kArrowH = 0x16, kArrowV = 0x20, kLeftU = 0, kRightU = 0x10;
 constexpr float kArrowLeftX = 55.0f, kArrowRightX = kBarW + 0x49, kCostumeShadow = 4.0f, kCostumeTitleX = 24.0f, kCostumeTitleY = 24.0f;
@@ -1194,7 +1187,7 @@ LobbyTitleShown LobbyTitle() {
         g_title_stays_said = true;
         coop::LogLine("view: the lobby's title stays the game's own: its sheets do not hold \"Select\" and \"Character\" where the English ones do\n");
     }
-    if (!there || SwitchOn(TestSwitch::kLobbyTitleCostume)) {
+    if (!there) {
         return {CostumeTitle(), "Select Costume"};
     }
     mgCDrawPrim *prim = g_costume.prim;
@@ -1222,9 +1215,7 @@ struct TabCells {
     mgRect<int> left, middle, right;
 };
 TabCells TabPlate() {
-    const bool hat = SwitchOn(TestSwitch::kLobbyTabsLettered);
-    const int  v = hat ? kHatTabV : kTabV, w = hat ? kHatTabW : kTabW;
-    return {{kTabU, v, kTabEdge, kTabH}, {kTabU + kTabEdge, v, kTabMiddle, kTabH}, {kTabU + w - kTabEdge, v, kTabEdge, kTabH}};
+    return {{kTabU, kTabV, kTabEdge, kTabH}, {kTabU + kTabEdge, kTabV, kTabMiddle, kTabH}, {kTabU + kTabW - kTabEdge, kTabV, kTabEdge, kTabH}};
 }
 } // namespace
 
@@ -1476,7 +1467,7 @@ void CoopSeamFrameList(std::shared_ptr<const gfx::DisplayList> *list, int read) 
     if (list == nullptr || !*list) {
         return;
     }
-    const bool behind = coop::PacedBehind() && !coop::SwitchOn(coop::TestSwitch::kShowCatchup);
+    const bool behind = coop::PacedBehind();
     if (behind || g_undrawn.list) {
         std::vector<Kept> kept = KeptBy(**list);
         EndUndrawn(kept);

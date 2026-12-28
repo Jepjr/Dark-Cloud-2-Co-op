@@ -61,7 +61,7 @@ std::string SteamWords() {
                               : steam.invites == SteamInvites::kOpenSteam ? "Open Steam and sign in: friends can join then."
                               : wanted && steam.failed                  ? "Steam couldn't start."
                                                                         : "Friends can join from Steam.";
-    return can + (wanted ? "\nCross: turn Steam off." : "\nCross: turn Steam on.");
+    return can + (wanted ? "\n(O) Turn Steam off." : "\n(O) Turn Steam on.");
 }
 
 } // namespace
@@ -134,8 +134,9 @@ bool ConnectionFrame() {
     return true;
 }
 
+// (A button is the game's own tag for it, drawn as the button: (O) is Cross on our discs, (X) Circle, (A) Triangle; buttonlint.)
 std::string ConnectionHeader() {
-    return g_panel.open ? lobby::Internet().port_line : "Triangle: Connection   Select: Friend's code";
+    return g_panel.open ? lobby::Internet().port_line : "(A) Connection   [select] Friend's code";
 }
 
 const char *ConnectionTab(int row) {
@@ -167,7 +168,7 @@ std::string ConnectionWords(const std::string &own) {
         }
         // (where Steam is set up it is offered in place of a port to forward: DC1 RouterLines)
         const std::string can = now.port_can.rfind("Port forward", 0) == 0 && lobby::SteamOffered() ? "Use the code, or use Steam." : now.port_can;
-        return (can.empty() ? "" : can + "\n") + (lobby::AddressShown() ? "Cross: hide my IP address." : "Cross: show my IP address.");
+        return (can.empty() ? "" : can + "\n") + (lobby::AddressShown() ? "(O) Hide my IP address." : "(O) Show my IP address.");
     }
     if (g_panel.refused_frames > 0 && !now.refused.empty()) {
         return now.refused + "\n" + own;

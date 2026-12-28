@@ -36,7 +36,7 @@ PortSays State(const PortSeen &seen) {
 
 void Words(const PortSeen &seen, PortSays &says) {
     const std::string &st = says.state;
-    const char *const  forward = "Port forward, or Select: Friend's code.";
+    const char *const  forward = "Port forward, or [select] Friend's code.";
     const char *const  either = "Friends can join by address or code.";
     const auto         put = [&](const std::string &line, const char *can) {
         says.line = line;
@@ -51,7 +51,7 @@ void Words(const PortSeen &seen, PortSays &says) {
     } else if (st == "open (likely)") {
         put("Port may be reachable", "Friends can try your address or code.");
     } else if (st == "closed (carrier NAT)" && says.from == "STUN") {
-        put("Port not reachable (your ISP's NAT)", "Select: Friend's code.");
+        put("Port not reachable (your ISP's NAT)", "[select] Friend's code.");
     } else if (st == "closed (carrier NAT)") {
         put("Port not reachable (a router in front)", forward);
     } else if (st == "closed") {

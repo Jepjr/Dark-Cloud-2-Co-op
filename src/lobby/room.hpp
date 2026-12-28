@@ -34,7 +34,6 @@ namespace coop::lobby {
 inline constexpr int kHeroes = Character::kHeroes;
 
 // The seats a room gives: one a hero, at most kMaxPlayers (a value, never a branch: the badges raise it).
-// Twin lobby-seats-all: every seat 1 to kMaxPlayers, as before.
 int RoomSeats();
 // A joiner's answer to a room the host said with no seat of its own (yours 0): what its title's window says; nothing for a
 // room with its seat. One rule for the joiner's room (RoomHeard) and a test's third ask (testhooks lobby_row.cpp).
@@ -58,8 +57,7 @@ struct RoomNow {
 void           RoomOpenHost(const std::string &profile, const std::vector<std::string> &profiles);
 void           RoomOpenJoiner();
 void           RoomEnd();
-// The session the room began ended (link Close, every orderly end of a linked copy): the room ends with it, said once. Twin
-// lobby-room-kept: kept, as before (the in-game Multiplayer row lit with the old seats).
+// The session the room began ended (link Close, every orderly end of a linked copy): the room ends with it, said once.
 void           RoomSessionEnded(const char *why);
 const RoomNow &Room();
 

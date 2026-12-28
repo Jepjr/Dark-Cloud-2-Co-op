@@ -3,7 +3,6 @@
 
 #include <algorithm>
 
-#include "coop/core/switches.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
@@ -73,10 +72,6 @@ void RoomSessionEnded(const char *why) {
     if (g_room.role == RoomRole::kNone) {
         return;
     }
-    if (SwitchOn(TestSwitch::kLobbyRoomKept)) { // (the twin: kept past its session, as before)
-        SessionLine(std::string("room: its session ended (") + why + "): the room kept (twin lobby-room-kept)");
-        return;
-    }
     int seated = 0;
     for (int s = 1; s <= kMaxPlayers; ++s) {
         seated += SeatOf(s).state != SeatState::kOpen ? 1 : 0;
@@ -97,7 +92,7 @@ const RoomNow &Room() {
 }
 
 int RoomSeats() {
-    return SwitchOn(TestSwitch::kLobbySeatsAll) ? kMaxPlayers : std::min(kHeroes, kMaxPlayers);
+    return std::min(kHeroes, kMaxPlayers);
 }
 
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room) {
@@ -108,7 +103,7 @@ std::optional<std::string> NoSeatWords(const session::LobbyRoom &room) {
 }
 
 std::optional<int> HeroHolder(int hero, int seat) {
-    if (hero < 0 || SwitchOn(TestSwitch::kLobbyHeroShared)) { // (the twin: a held hero is free to take)
+    if (hero < 0) {
         return std::nullopt;
     }
     for (int s = 1; s <= kMaxPlayers; ++s) {
@@ -120,7 +115,7 @@ std::optional<int> HeroHolder(int hero, int seat) {
 }
 
 std::optional<int> ProfileHolder(const std::string &name, int seat) {
-    if (name.empty() || SwitchOn(TestSwitch::kLobbyProfileShared)) { // (the twin: a held profile is free to take)
+    if (name.empty()) {
         return std::nullopt;
     }
     for (int s = 1; s <= kMaxPlayers; ++s) {
@@ -145,7 +140,7 @@ std::vector<std::string> FreeProfiles(int seat) {
 // longer ready, never resent as ready), and view plays the refusal. One rule for every refusal (DC1 coop_lobby_messages.ipp
 // refused, refuse_seq).
 void WantRefused(const std::string &why) {
-    if (g_room.mine.ready && !SwitchOn(TestSwitch::kLobbyWantKept)) {
+    if (g_room.mine.ready) {
         g_room.mine.ready = false;
         ++g_room.refused;
         SessionLine("this copy's Ready refused: " + why);
@@ -226,9 +221,8 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
     }
     // The seat's hero is its pick, the hero it is ready on; the hero under a choosing player's cursor is its own screen's and
     // holds nothing (DC1 coop_lobby.hpp: a seat's hover and its pick, "a locked member is nobody else's";
-    // DCO2-NEW-coop-s7-lobby-pick-profiles). Twin lobby-hover-held: the hover is the seat's, as before.
-    const bool hover_held = SwitchOn(TestSwitch::kLobbyHoverHeld);
-    if (!say.ready && !hover_held) {
+    // DCO2-NEW-coop-s7-lobby-pick-profiles).
+    if (!say.ready) {
         taken.state = SeatState::kChoosing;
         taken.hero = -1;
         return true;
@@ -236,7 +230,7 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
     if (const std::optional<int> holder = HeroHolder(say.hero, seat)) {
         *why = "hero held by seat " + std::to_string(*holder);
         taken.state = SeatState::kChoosing;
-        taken.hero = hover_held ? taken.hero : -1;
+        taken.hero = -1;
         return false;
     }
     taken.hero = say.hero;

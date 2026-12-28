@@ -32,7 +32,6 @@
 #include <string>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/lobby/host.hpp"
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/join.hpp"
@@ -112,7 +111,7 @@ int MySeat() {
 // The Layout row is this player's: its window has other players' panes, and their count has layouts to choose from (DC1 LayoutOffered).
 bool LayoutOffered() {
     const int panes = split::PanesInMyWindow();
-    return (panes >= 2 && split::LayoutsFor(panes).size() > 1) || SwitchOn(TestSwitch::kLayoutRowEveryone);
+    return panes >= 2 && split::LayoutsFor(panes).size() > 1;
 }
 
 int Rows() {
@@ -188,7 +187,7 @@ std::string Words() {
         return held;
     }
     if (g_screen.in_game) {
-        return "Circle returns to the game.";
+        return "(X) Return to the game.";
     }
     if (lobby::ProfileHolder(now.mine.profile, MySeat())) { // this copy's profile another seat holds: refused (lobby RoomTake)
         return now.mine.profile + " is taken.";
@@ -200,7 +199,7 @@ std::string Words() {
         return "Starting split screen.";
     }
     if (now.role == lobby::RoomRole::kHost && lobby::AllReady()) {
-        return "All ready: Start begins.";
+        return "All ready: [start] begins.";
     }
     for (int s = 1; s <= kMaxPlayers; ++s) {
         if (s != MySeat() && SeatOf(s)->state == SeatState::kChoosing) {
@@ -210,7 +209,7 @@ std::string Words() {
     if (SeatOf(MySeat()) != nullptr && SeatOf(MySeat())->state == SeatState::kReady) {
         return now.role == lobby::RoomRole::kHost ? "Waiting for the others." : "Waiting for the host to start.";
     }
-    return "Cross when you are ready.";
+    return "(O) when you are ready.";
 }
 
 // The screen's own model load, as its Monica change loads her (CMenuCostumeSel::KeyStep's step 1, answer yes): the
@@ -580,7 +579,7 @@ void LobbyScreenDraw() {
     for (int s = 1; s <= kMaxPlayers; ++s) {
         const session::LobbySeat &seat = *SeatOf(s);
         // a seat nobody can take (past lobby RoomSeats) has no line (the owner, 12-26; DC1 dims it "coming later")
-        if (s > lobby::RoomSeats() && seat.state == SeatState::kOpen && !SwitchOn(TestSwitch::kLobbySeatsPastDrawn)) {
+        if (s > lobby::RoomSeats() && seat.state == SeatState::kOpen) {
             continue;
         }
         const lobby::LocalSeatNow &local = lobby::LocalSeat(s);
@@ -738,7 +737,7 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
     const int  last = inter->select_num - 1;
     const bool up = (*select_key & MENU_SELECT_KEY_UP) != 0, down = (*select_key & MENU_SELECT_KEY_DOWN) != 0;
     if (!g_row.on) {
-        if (down && !up && inter->select_no == last && !SwitchOn(TestSwitch::kMenuRowWraps)) { // Down from the bottom row: ours (the game's would wrap to its top)
+        if (down && !up && inter->select_no == last) { // Down from the bottom row: ours (the game's would wrap to its top)
             g_row.on = true;
             *select_key = 0;
             ui::Sound(ui::Se::Cursor);
