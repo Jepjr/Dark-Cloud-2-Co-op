@@ -240,6 +240,12 @@ void JoinAsked(const std::string &host, long asks, bool answered) {
     KeptWrite({Row(g_join.now.by)}, g_join.now.typed); // (read as an address or a code: kept for the next run)
 }
 
+void JoinWaits() {
+    if (g_join.now.stage == JoinStage::kSame) {
+        g_join.now.words = "The host is busy.\nYou get a seat as soon as it is free.";
+    }
+}
+
 void JoinOver(const std::string &words) {
     JoinNow &now = g_join.now;
     if (now.stage != JoinStage::kSame) {

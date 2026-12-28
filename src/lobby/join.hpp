@@ -98,6 +98,8 @@ void                   JoinHeard(const session::Verdict &verdict);
 void JoinAnswered(JoinStage stage, const std::string &words);
 // The room's answer after kSame: no seat for this copy (stage kNoSeat, its words; room.cpp RoomHeard).
 void JoinNoSeat(const std::string &words);
+// Link's: the host answered the ask (kSame) and gives no seat yet, its game in a movie or a load: the window says so, the stage as it was.
+void JoinWaits();
 // Link's: the host's lobby ended for this copy, in the lobby (stage kSame), with its words (DC1 NetplayLobbyLeaveJoin's: "The
 // host closed the lobby", "The host's connection was lost"): stage kOver, which the title's window shows once the lobby's
 // screen has ended (view), until Cross or Circle closes it.

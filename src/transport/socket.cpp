@@ -702,6 +702,10 @@ void Endpoint::HelloComes() {
     hello_comes_ = true;
 }
 
+void Endpoint::TakesFriends(bool takes) {
+    takes_friends_.store(takes);
+}
+
 void Endpoint::SendToAddress(Address to, const wire::Datagram &datagram) {
     std::lock_guard<std::mutex> hold(lock_);
     SendLocked(to, datagram);
@@ -923,6 +927,20 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
             // A stranger: no row holds its address, so it speaks for no player and is passed on to none.
             if (h.from || !h.to.empty() || h.relayed) {
                 return refuse("a stranger names a player", h.from ? h.from->number() : h.to.bits());
+            }
+            // A friend with no seat yet asks whether the host is there: only the game thread gives a seat, and it may be in a movie or a
+            // load. Answered here with no more bytes than were asked, nothing of the asker kept, as the hello ask above.
+            if (h.kind == wire::Kind::kProbe && takes_friends_.load()) {
+                const std::optional<wire::Probe>    probe = wire::ReadProbe(*datagram);
+                const std::optional<wire::Datagram> answer =
+                    probe ? wire::BuildProbe(wire::Kind::kProbeAnswer, std::nullopt, AnswerLocked(*probe)) : std::nullopt;
+                if (!answer || answer->size() > size) {
+                    ++counts_.refused;
+                    return;
+                }
+                SendLocked(from, *answer);
+                ++counts_.stranger_answers;
+                return;
             }
         } else {
             Link &row = links_[link->index()];

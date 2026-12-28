@@ -174,6 +174,7 @@ struct Counts {
     long long strangers_dropped = 0; // datagrams of no link's address dropped, their own share of the queue full (kStrangersMax)
     long long hello_answers = 0;    // Hello asks answered (SetHello)
     long long hello_unanswered = 0; // of the asks that fit, those not answered: no Hello set, or an answer bigger than the ask
+    long long stranger_answers = 0; // probes of an address with no link row answered (TakesFriends)
     long long steam_unsent = 0; // datagrams for a Steam user not given to the helper: none in use, or its queue full
     long long cut_drop = 0;     // datagrams sent or read while a test's cable was out (Cut), dropped
     long long restarts = 0;     // a player's copy heard under a new session (its earlier copy gone), each once
@@ -301,6 +302,10 @@ public:
     // anyone, and keeps nothing of the asker, so no joiner, refused or not, changes what this copy hears (design-principles C5;
     // DC1 R3 row 2: a refused joiner made the host deaf for the session). Empty: no answer.
     void SetHello(const unsigned char *hello, std::size_t size);
+    // The game thread's: this copy hosts a room a friend may come into (true), or none (false, as an Endpoint opens). While it does, the
+    // reader thread answers a stranger's "are you there" too, as it answers the ask, and keeps nothing of it (C5): a friend with no
+    // seat yet, the host's game thread being in a movie or a load, hears that the host lives.
+    void TakesFriends(bool takes);
 
     // While set, the reader thread hands a duty every datagram for this copy that came by a link, as it queues it: what the
     // session owes its group while the game thread is busy and cannot. kRest: a copy in a load, or arriving, says its players'
@@ -423,6 +428,7 @@ private:
     std::atomic<bool>      stop_{false};
     std::atomic<long long> stepped_ms_{-1};     // the game thread's last sign that it goes on (Receive, GoesOn, InLoad)
     std::atomic<bool>      loads_{false};       // InLoad
+    std::atomic<bool>      takes_friends_{false}; // TakesFriends
     std::atomic<long long> frozen_until_ms_{-1}; // Freeze: NowMs() before which the reader reads nothing
 };
 

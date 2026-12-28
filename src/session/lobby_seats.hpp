@@ -9,8 +9,10 @@
 // Game-free: the link's lobby talk (src\link\lobby_talk.cpp) drives it. Selftest case seats.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <optional>
+#include <vector>
 
 #include "coop/core/player_types.hpp"
 #include "coop/session/link_watch.hpp"
@@ -74,6 +76,29 @@ inline SayIs SayHeard(HostSeats &seats, int seat, const LobbySay &say, std::uint
         return SayIs::kSeats;
     }
     return say.bye ? SayIs::kNobody : FitsHost(host, say.fit) ? SayIs::kAsks : SayIs::kUnfit;
+}
+
+// A friend's say in a game under way, as the lockstep read it, till the frame's talk takes it.
+struct PlaySay {
+    transport::Address from;
+    LobbySay           say;
+};
+
+// A say heard, kept for the frame's talk. The host's game thread may stand in a movie or a load meanwhile, so the newest of an address stands
+// for the one before it when both choose, both are ready or both leave: a friend who knocked all through and left has its Bye here. At most
+// kSaysMost of those whose Hello is the host's, and beside them one for each player of the others: they crowd out no friend.
+inline constexpr std::size_t kSaysMost = 8u * kMaxPlayers;
+inline void KeepSay(std::vector<PlaySay> &heard, const transport::Address &from, const LobbySay &say, std::uint64_t host) {
+    const auto fits = [host](const LobbySay &one) { return FitsHost(host, one.fit); };
+    const auto last = std::find_if(heard.rbegin(), heard.rend(), [&](const PlaySay &one) { return one.from == from; });
+    if (last != heard.rend() && last->say.bye == say.bye && last->say.ready == say.ready && fits(last->say) == fits(say)) {
+        last->say = say;
+        return;
+    }
+    const auto alike = std::ranges::count_if(heard, [&](const PlaySay &one) { return fits(one.say) == fits(say); });
+    if (static_cast<std::size_t>(alike) < (fits(say) ? kSaysMost : static_cast<std::size_t>(kMaxPlayers))) {
+        heard.push_back(PlaySay{from, say});
+    }
 }
 
 // The answer to one whose Hello is not the host's: it asks the Hello again and tells its player why (link JoinerTalkFrame).

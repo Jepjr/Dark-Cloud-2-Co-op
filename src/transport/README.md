@@ -34,3 +34,4 @@ transport: sockets, Steam relay, UPnP, link shaping; includes core, wire; no gam
 - steam_door.hpp (s7-steam-join; DC1 SteamGate, NatSteamTick): the way in through Steam friends: the helper run only while a screen wants it, the
   friends hosting, a pick or an invite, the two join codes handed over; play never goes over Steam. A test's copy has no Steam (MayUseSteam).
   Selftest cases door. What two real accounts must show: debug\notes\steam-real-try.md.
+- While its copy hosts a room (`TakesFriends`), the reader thread answers a stranger's probe as it answers the hello ask, nothing kept.
