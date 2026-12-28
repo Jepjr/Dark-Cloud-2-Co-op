@@ -44,6 +44,9 @@ void GuideNotRead(int event_no);
 
 bool                    HasEvent(PlayerNo player);
 bool                    AnyEvent();
+// Whether the player's own event on a floor ended since the last look: the press that ended it asks nothing (the game's event ends in a frame of its own,
+// with no look for a new one in it).
+bool                    TakeEventEnded(PlayerNo player);
 std::optional<PlayerNo> EventIn(); // whose slot's values the globals hold now
 // Whether the player's own event stands and the place's own is not over it: what its script hides, it hides for its player's screen. EventOnScreen: this
 // copy's draw shows that event (its slot is in).
@@ -129,6 +132,8 @@ std::optional<PlayerAct> SilentEventAct(PlayerNo player);
 void                     LetSilentGo(const PlayerAct &act);
 // Whether a talk is being ended so now: its script reads each message as shown and closed (CoopSeamMesStepView, CoopSeamEventButton), and no sound is made.
 bool TalkEnds();
+// Whether that event of a floor is a door's: asked by a point of the map (CScene::RunEvent), not by the floor's own look.
+bool IsDoor(int event_no);
 // How many of the player's events were called off on this floor: with each, the fade it left on its player's screen goes too (view CoopSeamDngFadeStep).
 int  EventCuts(PlayerNo player);
 

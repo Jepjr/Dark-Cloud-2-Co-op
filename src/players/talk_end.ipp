@@ -1,10 +1,12 @@
-// talk_end.ipp: a town's own talk that is cut after its script changed something kept (event_slot.cpp's, inside its namespace; the design:
+// talk_end.ipp: a town's own talk, or a floor's locked door, that is cut after something kept has changed (event_slot.cpp's, inside its namespace; the design:
 // debug\notes\own-event-cut.md; s10-own-event-cut). Jep, 2026-12-26.
 // DC1's answer: coop_town.cpp FeedRoomEventPad (DCO-873): where a talk's player is gone, its pad gets presses, "so retail's own script ends it".
 // Here in the tick of the cut, for the body goes on it, or the script the talk runs in: the script is resumed, as each tick would, till it is over.
-// What it reads meanwhile of a message (its state) and of the pad (cancel) says "read", so a message closes and a choice is "no".
+// What it reads meanwhile of a message (its state) and of the pad (cancel) says "read", so a message closes and a choice is "no"; a body's motion, which only
+// the world's step moves, is over. Its sequences and reads go on by the event's own step after each resume, as EventLoop has it: a door's leaf stands
+// where they take it, and a script waits for them (s10-floor-key-doors).
 
-constexpr int kResumesMost = 600; // far more than the longest rest of a talk (about 45: one message, a fade, the bag's menu)
+constexpr int kResumesMost = 600; // far more than the longest rest: a talk's about 45 (one message, a fade, the bag's menu), a door's about 200
 
 // SHARED, lifetime: tick. Whether a talk is being ended now: no tick begins or ends with it on. sum: none.
 bool g_talk_ends = false;
@@ -51,13 +53,21 @@ bool AsksForMore() {
     return EdEventInfo.command_mode == EVENT_COMMAND_DOOR || (EdEventInfo.request != EVENT_REQUEST_NONE && EdEventInfo.request != EVENT_REQUEST_END);
 }
 
-// The rest of the player's talk, in its pass with its slot in. What the player sees of it is put back by who called (CallEventOff).
-void EndTalkByScript(PlayerNo player) {
+// The rest of the player's event, in its pass with its slot in. What the player sees of it is put back by who called (CallEventOff). The camera its script
+// gives back as it ends and the scene's fade are left as they are: in a cut from outside the event's tick they are those of whom this copy shows.
+void EndByScript(PlayerNo player) {
     EventSlot &slot = SlotOf(player);
     if (PassingPlayer() != player) { // (the bag in the globals is another's)
-        LogLine("players: player %d's own talk with %d is not ended by its script: not in its pass", player.number(), slot.thing);
+        LogLine("players: player %d's own event with %d is not ended by its script: not in its pass", player.number(), slot.thing);
         return;
     }
+    CScene     &scene = *PlaceScene();
+    auto *const camera = static_cast<mgCCameraFollow *>(scene.GetCamera(scene.before_camera)); // (as _RESET_FOLLOW_CAMERA writes it)
+    std::optional<mgCCameraFollow> camera_before;
+    if (camera != nullptr) {
+        camera_before.emplace(*camera);
+    }
+    const CFadeInOut fade_before = scene.fade;
     const Holds held = HoldsNow();
     int         resumes = 0;
     bool        loads = EdEventInfo.request == EVENT_REQUEST_LOAD_SCRIPT; // (it waited to load another: its rest is that one)
@@ -68,6 +78,9 @@ void EndTalkByScript(PlayerNo player) {
         EdEventInfo.command_mode = EVENT_COMMAND_RUN;
         EventScript.resume();
         ++resumes;
+        if (!EventScript.end && OnFloor()) { // (a door's; a town's talk waits for none of it but in m06)
+            EdEventStep();
+        }
         more = AsksForMore();
         loads = EdEventInfo.request == EVENT_REQUEST_LOAD_SCRIPT;
     }
@@ -76,6 +89,10 @@ void EndTalkByScript(PlayerNo player) {
         GetSaveData()->SetBitFlag(kCameraFlag, 0); // (the scene it stands for is in the script that does not come: the next talk asks again)
     }
     NoteHolds(slot, held); // (as TickTalk counts them: PutTalkBack takes off what is left)
-    LogLine("players: player %d's own talk with %d %s by its script, unseen: %d resumes", player.number(), slot.thing,
+    if (camera != nullptr) {
+        *camera = *camera_before;
+    }
+    scene.fade = fade_before;
+    LogLine("players: player %d's own %s with %d %s by its script, unseen: %d resumes", player.number(), OnFloor() ? "door" : "talk", slot.thing,
             EventScript.end ? "is ended" : more ? "asks for more and is not ended" : "goes on and on and is not ended", resumes);
 }

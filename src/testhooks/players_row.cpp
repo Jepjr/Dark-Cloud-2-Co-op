@@ -568,6 +568,7 @@ using coop::testhooks::ThisCopy;
 
 #include "coop/testhooks/players_ready.ipp"
 #include "coop/testhooks/players_spheda.ipp"
+#include "coop/testhooks/players_door.ipp"
 #include "coop/testhooks/players_own_event.ipp"
 
 #include "coop/testhooks/players_menus.ipp"

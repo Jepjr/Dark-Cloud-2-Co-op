@@ -37,9 +37,12 @@
 namespace coop {
 namespace {
 
-// CONST. The floor's own events (dng_main.hpp DNG_EVENT_*): landing 1's, and the guides.
+// CONST. The floor's own events (dng_main.hpp DNG_EVENT_*), the guides, and a floor's doors, asked by a point of the map (no DNG_EVENT_* names them): a star
+// key's, and the locked room's.
+constexpr int kStarDoor = 340, kKeyDoor = 348;
 constexpr int kOwnEvents[] = {DNG_EVENT_TREASURE_BOX, DNG_EVENT_RANDOM_CIRCLE, DNG_EVENT_GEOSTONE, DNG_EVENT_MONSTER_TALK, DNG_EVENT_RANDOM_STONE,
-                              DNG_EVENT_LEVEL_UP_GUIDE, DNG_EVENT_ROBO_BIKE_GUIDE, DNG_EVENT_MAGIC_SWORD_GUIDE};
+                              DNG_EVENT_LEVEL_UP_GUIDE, DNG_EVENT_ROBO_BIKE_GUIDE, DNG_EVENT_MAGIC_SWORD_GUIDE, kStarDoor, kKeyDoor};
+constexpr int kOpensAnyDoor = 4; // the party member with whom a door's script opens it at once, with no key (examine_key_door: Donny)
 // CONST. The guides the game shows once a save, to whoever comes to it first, and the save's flag of each, set before it is read: as it is asked
 // (dng_main.cpp IsEventRun), the random stones' by its script's first lines (random_stone_guide).
 struct Guide {
@@ -100,8 +103,9 @@ struct EventSlot {
     bool       starting = false; // asked: its first tick runs the game's setup
     bool       gave = false; // its script has given an item
     bool       silent = false; // this step's act said its player's copy is not heard (LetSilentGo): its next tick looks, once
-    bool       kept = false; // a town's talk: its script has changed something the save keeps (talk_end.ipp)
+    bool       kept = false; // a town's talk, or a door: its script has changed something the save keeps (talk_end.ipp)
     bool       told = false; // the save flag that goes back with a cut event, as the event began (a floor's: kStoneFlag; a town's: kCameraFlag)
+    bool       ended = false; // a floor's event of this player ended since the last look for a new one (TakeEventEnded)
     int        cuts = 0; // how many of the player's events were called off on this floor (view menu.cpp CoopSeamDngFadeStep)
     int        thing = -1; // the chest it opens, the monster it talks to (-1: another kind)
     int        talk[3]{}; // what the press on a monster noted for the script (EdEventInfo.monster_talk)
@@ -109,7 +113,7 @@ struct EventSlot {
     PlayerEye  before; // the camera its player had as it began (_GET_BEFORE_CAMERA_*), the same on every copy
     int        menu_no = 0; // the menu it asked last, counted on through the floor's events (1 to 99)
     LoopValues loop;
-    CSceneEventData asked; // a town's talk: whom its press found
+    CSceneEventData asked; // whom a town's talk's press found, or a floor's door: what its script asks for as the triggered event
     std::array<std::int8_t, kVillagers> holds{}; // the holds its script has on each villager now (CVillagerData::stay counts everyone's: another may speak to the same one)
     bool            menu = false; // a town's talk waits for its player's own menu
     CEditEvent      box; // a town's chest or book as the game steps it (town_box.ipp)
@@ -252,6 +256,7 @@ Fields Whole() {
     Fields fields = Characters();
     CScene &scene = *PlaceScene();
     AddBytes(fields, scene.GetCamera(kEventCamera), sizeof(CCameraControl)); // (each copy's own: LOCAL, in no sum; EventCameraOf: next to them)
+    Add(fields, scene.event_data); // (whom a talk is with; which door)
     if (OnFloor()) {
         Add(fields, TreasureBoxMan->near_box); // (the chest the script's commands mean: a press check looks again in every player's pass)
         Add(fields, RandomCircle.hit); // (the circle the script uses up, the same way)
@@ -260,7 +265,6 @@ Fields Whole() {
         Add(fields, scene.villager_texb);
         Add(fields, scene.event_texb);
     } else {
-        Add(fields, scene.event_data); // (whom the talk is with)
         Add(fields, scene.fade); // (its script and its sequences read it: m06, s02, s04, s09, s30)
     }
     for (int window = 0; window < Windows(); ++window) {
@@ -533,6 +537,9 @@ int ThingOf(int event_no) {
     if (event_no == DNG_EVENT_RANDOM_CIRCLE) {
         return RandomCircle.hit;
     }
+    if (IsDoor(event_no)) {
+        return DngMainScene->event_data.map_event.parts_no; // (the piece of the map the door is)
+    }
     return event_no == DNG_EVENT_MONSTER_TALK ? static_cast<int>(EdEventInfo.monster_talk[0]) - DNG_CHARA_SLOT_MONSTER : -1;
 }
 
@@ -585,6 +592,7 @@ void Over(PlayerNo player) {
         g_event_in.loop.reset();
     }
     Empty(slot);
+    slot.ended = OnFloor();
     ResetEventLoads(player);
 }
 
@@ -684,7 +692,7 @@ void EventPart(PlayerNo player, state::Fields &fields) {
     fields.Field("event", &slot.event_no, sizeof slot.event_no);
     fields.Field("thing", &slot.thing, sizeof slot.thing);
     const int gave = (slot.gave ? 1 : 0) | (slot.starting ? 2 : 0) | (slot.menu ? 4 : 0) | (slot.kept ? 8 : 0) | (slot.told ? 16 : 0) | (slot.frees ? 32 : 0) |
-                     (slot.silent ? 64 : 0);
+                     (slot.silent ? 64 : 0) | (slot.ended ? 128 : 0);
     fields.Field("gave", &gave, sizeof gave);
     fields.Field("cuts", &slot.cuts, sizeof slot.cuts);
     fields.Field("waits", &slot.waits, sizeof slot.waits);
@@ -741,6 +749,8 @@ void Start(PlayerNo player) {
     }
     MakeWhole(player);
     ShutWindows(kFloorWindows); // (the place's words stay in the place's)
+    DngMainScene->event_data = slot.asked;
+    slot.kept = slot.event_no == kKeyDoor && GetUserDataMan()->NowPartyCharaID() == kOpensAnyDoor; // (its script opens the door from here on, whatever is answered)
     TreasureBoxMan->near_box = slot.event_no == DNG_EVENT_TREASURE_BOX ? slot.thing : -1;
     RandomCircle.hit = slot.event_no == DNG_EVENT_RANDOM_CIRCLE ? slot.thing : -1;
     std::ranges::copy(slot.talk, EdEventInfo.monster_talk);
@@ -778,8 +788,16 @@ void GuideNotRead(int event_no) {
     }
 }
 
+bool IsDoor(int event_no) {
+    return event_no == kStarDoor || event_no == kKeyDoor;
+}
+
 bool HasEvent(PlayerNo player) {
     return SlotOf(player).runs;
+}
+
+bool TakeEventEnded(PlayerNo player) {
+    return std::exchange(SlotOf(player).ended, false);
 }
 
 bool AnyEvent() {
@@ -972,6 +990,7 @@ void BeginEvent(PlayerNo player, int event_no) {
     slot.thing = OnFloor() ? ThingOf(event_no) : -1; // (a town's: whoever begins it says it)
     if (OnFloor()) {
         std::ranges::copy(EdEventInfo.monster_talk, slot.talk);
+        slot.asked = DngMainScene->event_data; // (as the press left it: the next player's look may write it)
         GeoStone.GetPosition(slot.stone[0]);
         GeoStone.GetRotation(slot.stone[1]);
     }
@@ -1393,7 +1412,10 @@ void CallEventOff(PlayerNo player, const char *why) {
     if (g_event_in.whole != player) {
         WholeIn(player);
     }
-    if (OnFloor()) {
+    if (OnFloor()) { // (a chest's key marks it kept too: the chest is put back, its lock paid)
+        if (SlotOf(player).event_no == kKeyDoor && SlotOf(player).kept) {
+            EndByScript(player);
+        }
         PutThingBack(SlotOf(player));
         if (IsSphedaEvent(SlotOf(player).event_no)) {
             SphedaCut(player);
@@ -1402,7 +1424,7 @@ void CallEventOff(PlayerNo player, const char *why) {
         PutBoxBack(SlotOf(player));
     } else {
         if (SlotOf(player).kept) {
-            EndTalkByScript(player);
+            EndByScript(player);
         }
         PutTalkBack(player);
     }

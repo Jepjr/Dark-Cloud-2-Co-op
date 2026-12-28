@@ -1191,6 +1191,7 @@ void CoopSeamTownDoorTaken(int &event_result);
 // (the press that answers an exit's question is held a step, then each copy reads its own answer); a menu's close on a way out
 // (DngMenuClose, TownMenuClose): non-zero when its lines are not run there; and the end of each loop, where the goer's copy runs them.
 void CoopSeamEventButton(int button, int *pressed);
+int  CoopSeamEventMotionOver(); // non-zero: a body's motion an event asks for is over, whatever its frame (an event that is being ended unseen)
 void CoopSeamEventFlag(int flag, int *value); // a save flag a script asks: a floor's opening scene is held where no hero of the story's is
 int  CoopSeamMenuMove();
 // EventLoop (event.cpp), first of all: the event's tick, and its answer before the place's loop acts on it: a jump to another place is

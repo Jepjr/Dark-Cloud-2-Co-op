@@ -663,6 +663,11 @@ void ResetLeave(PlayerNo player) {
 
 using namespace coop;
 
+// CEohMother::CheckMotionEnd (event_func.cpp), first: whether a body's motion a script waits for is over, whatever its frame.
+int CoopSeamEventMotionOver() {
+    return TalkEnds() ? 1 : 0; // (nobody sees it, and only the world's step would move it: talk_end.ipp)
+}
+
 // _CHECK_BUTTON (event_func.cpp): the button a script asks for, 0 the cancel button, 1 the confirm button, and whether the taker's pad
 // pressed it. The scripts read the cancel button first, then the other (message.luau choose_option, select_option).
 void CoopSeamEventButton(int button, int *pressed) {

@@ -708,20 +708,29 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
     // A press asks beside another player's own event as ever: the exit, a gate are everyone's and start (CoopSeamDngEventSetup); an own one
     // begins here at once, so nobody's keys or menu wait a tick for it. One there is no room for, or whose chest, monster or stone
     // another player has, asks nothing.
-    const std::function<bool(PlayerNo)> only = [](PlayerNo player) { return !AskedNow().event && !HasEvent(player); };
+    bool quiet[kMaxPlayers]{}; // whose look asks nothing: who is in an event, or was till this tick
+    for (PlayerNo player : AllPlayers()) {
+        quiet[player.row()] = TakeEventEnded(player) || HasEvent(player);
+    }
+    const std::function<bool(PlayerNo)> only = [&quiet](PlayerNo player) { return !AskedNow().event && !quiet[player.row()]; };
     // (Not who shoots at Spheda: a course's floor is cleared already, and a scene of everyone's would call the shot off.)
-    const std::function<bool(PlayerNo)> last = [](PlayerNo player) { return !AskedNow().event && !Shoots(player) && HasEvent(player); };
+    const std::function<bool(PlayerNo)> last = [&quiet](PlayerNo player) { return !AskedNow().event && !Shoots(player) && (quiet[player.row()] || HasEvent(player)); };
     EachMemberPass(
         [&](std::optional<PlayerNo> player) {
             const auto          before = BattleAreaScene->script.event_no;
             CActionChara *const body = MainChara__2;
             const ACTION_ACCELE walks = body != nullptr ? body->accele : ACTION_ACCELE{};
             check();
-            const int asked = BattleAreaScene->script.event_no;
-            if (!player || !OwnEvents() || asked == before || !IsOwnEvent(asked)) {
+            // A door is asked by a point of the map, in the scene's own words (CScene::RunEvent), which MainKeyCore would make the floor's event:
+            // they are taken back whether it begins or not.
+            CScene *const scene = DngMainScene;
+            const bool    door = scene->event_run != 0 && IsDoor(scene->event_no);
+            const int     asked = door ? scene->event_no : BattleAreaScene->script.event_no;
+            if (!player || !OwnEvents() || (!door && asked == before) || !IsOwnEvent(asked)) {
                 return;
             }
             BattleAreaScene->script.event_no = before;
+            scene->event_run = door ? 0 : scene->event_run;
             if (EventCanStart(*player) && !EventThingTaken(*player, asked)) {
                 BeginEvent(*player, asked);
                 return;
