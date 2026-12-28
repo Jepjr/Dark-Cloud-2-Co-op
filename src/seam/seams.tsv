@@ -575,3 +575,4 @@ CoopSeamGyoRaceClosed	_GOTO_MENU (event_func.cpp), before the menu is asked	firs
 CoopSeamMonicaLeaves	_LEAVE_MONICA_ITEM_CHECK (event_func.cpp), before the game's own	first	players	test_monica_leaves_items_floor
 CoopSeamSoundOpened	AudioOutputStart (Kazarov's audio.cpp), its stream just opened	first	view	fast: sound-device
 CoopSeamControllerSpeakerOff	EnsureOpen (controller_speaker.cpp)	first	present	fast: sound-device
+CoopSeamControllerSpeakerNot	FindDevice (controller_speaker.cpp)	first	present	fast: sound-device

@@ -29,6 +29,7 @@
 #include "coop/split/sound_device.hpp"
 #include "coop/present/game_api.hpp"
 #include "coop/present/local_games.hpp"
+#include "coop/present/pad_speaker.hpp"
 #include "coop/present/pane_sound.hpp"
 #include "coop/present/present.hpp"
 #include "coop/split/local_play.hpp"
@@ -46,6 +47,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -706,39 +708,77 @@ void CoopSeamPadKept(SDL_Gamepad **pad) {
     }
 }
 
+// LOCAL, lifetime: process. The sound device of this copy's own player's controller (split\sound_device.hpp), looked up twice a second (the game asks
+// at every step and sound), and Windows asked for the devices' ids only when a controller or a device came or went.
+static struct {
+    std::int64_t               looked = 0;
+    std::string                there; // the controllers and sound devices at the last look
+    std::optional<std::string> device = std::string();
+} g_pad_speaker;
+
 bool CoopSeamControllerSpeakerOff(SDL_AudioStream **speaker) {
-    // LOCAL, lifetime: process. The answer, looked up twice a second (the game asks at every step and sound).
-    static struct { bool off = false; std::int64_t looked = 0; } last;
+    auto                  &last = g_pad_speaker;
     const coop::SplitView &s = g_split;
-    if (!s.on || s.own_view < 0 || s.ring == nullptr) {
-        return false;
-    }
-    const std::int64_t now = coop::split::NowNs();
+    const bool             pane = s.on && s.own_view >= 0 && s.ring != nullptr;
+    const std::int64_t     now = coop::split::NowNs();
     if (last.looked != 0 && now - last.looked < 500'000'000) {
-        return last.off;
+        return !last.device;
     }
-    std::vector<coop::split::PadThere> there;
-    int                                count = 0;
-    SDL_JoystickID                    *ids = SDL_GetGamepads(&count);
-    for (int i = 0; ids != nullptr && i < count; i++) {
-        const SDL_GamepadType type = SDL_GetRealGamepadTypeForID(ids[i]);
-        there.push_back({type == SDL_GAMEPAD_TYPE_PS4 || type == SDL_GAMEPAD_TYPE_PS5, CoopSeamPadOpens(ids[i])});
+    last.looked = now;
+    std::optional<std::string> device = std::string(); // (one player on this PC: the first there is, as the game has it)
+    if (pane || coop::split::OwnWindowSeat() || !coop::split::LocalGames().empty()) {
+        std::vector<coop::split::PadThere>     pads;
+        std::vector<coop::split::SpeakerThere> speakers;
+        std::vector<std::string>               paths;
+        std::string                            there;
+        int                                    count = 0;
+        SDL_JoystickID                        *ids = SDL_GetGamepads(&count);
+        for (int i = 0; ids != nullptr && i < count; i++) {
+            const SDL_GamepadType type = SDL_GetRealGamepadTypeForID(ids[i]);
+            const char           *path = SDL_GetGamepadPathForID(ids[i]);
+            pads.push_back({type == SDL_GAMEPAD_TYPE_PS4 || type == SDL_GAMEPAD_TYPE_PS5, CoopSeamPadOpens(ids[i]), ""});
+            paths.push_back(path != nullptr ? path : "");
+            there += paths.back() + (pads.back().own ? "|own\n" : "\n");
+        }
+        SDL_free(ids);
+        SDL_AudioDeviceID *devices = SDL_GetAudioPlaybackDevices(&count);
+        for (int i = 0; devices != nullptr && i < count; i++) {
+            const char *name = SDL_GetAudioDeviceName(devices[i]);
+            there += std::to_string(devices[i]) + (name != nullptr ? name : "") + "\n";
+        }
+        SDL_free(devices);
+        if (there == last.there) {
+            return !last.device;
+        }
+        last.there = there;
+        if (std::any_of(pads.begin(), pads.end(), [](const coop::split::PadThere &pad) { return pad.playstation && pad.own; })) {
+            speakers = coop::SpeakersThere();
+            for (std::size_t i = 0; i < pads.size(); i++) {
+                pads[i].container = pads[i].playstation ? coop::PadContainer(paths[i]) : "";
+            }
+        }
+        device = coop::split::OwnControllersSpeaker(pads, speakers);
+    } else {
+        last.there.clear();
     }
-    SDL_free(ids);
-    const bool off = !coop::split::OwnControllersSpeaker(there);
-    if (last.looked == 0 || off != last.off) {
-        coop::LogLine("sound: view %d %s", s.view, off ? "leaves the controllers' own speakers alone" : "may use its player's controller's own speaker");
+    if (device == last.device) {
+        return !device;
     }
-    if (*speaker != nullptr && off) {
+    coop::LogLine("sound: the controller's own speaker: %s", !device ? "none is this player's" : device->empty() ? "the first there is" : device->c_str());
+    if (*speaker != nullptr && !device) {
         SDL_SetAudioStreamGain(*speaker, 0.0f); // (open still: a line that plays there runs to its end, which the game waits for)
-    } else if (*speaker != nullptr && last.off) {
+    } else if (*speaker != nullptr) {
         SDL_DestroyAudioStream(*speaker); // (it may be another controller's: found again now)
         *speaker = nullptr;
         SDL_QuitSubSystem(SDL_INIT_AUDIO); // (the start it was opened under: controller_speaker.cpp EnsureOpen)
     }
-    last.off = off;
-    last.looked = now;
-    return off;
+    last.device = device;
+    return !device;
+}
+
+bool CoopSeamControllerSpeakerNot(const char *name) {
+    const auto &own = g_pad_speaker;
+    return own.device && !own.device->empty() && *own.device != name;
 }
 
 void CoopSeamRendererEnding() {

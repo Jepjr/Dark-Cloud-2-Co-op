@@ -3,6 +3,7 @@
 // default as the controller is plugged in. No game and no SDL in it: names in, a name out (view\sound_device.cpp opens it).
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -11,15 +12,22 @@ namespace coop::split {
 // Whether a device of this name is a controller's own speaker (DC1's three words).
 bool ControllersSpeaker(const std::string &name);
 
-// A controller on this PC: whether it is a PlayStation one, which has a speaker and touch effects behind a sound device of its own, and
-// whether it is this pane's player's.
+// A controller on this PC: whether it is a PlayStation one, which has a speaker and touch effects behind a sound device of its own, whether it is
+// this copy's player's, and Windows' id of the device in the player's hands (present\pad_speaker.hpp), "" not known.
 struct PadThere {
-    bool playstation = false;
-    bool own = false;
+    bool        playstation = false;
+    bool        own = false;
+    std::string container;
 };
-// Whether a split screen's pane may use the controller's sound device it finds. Nothing says which controller a device belongs to, so only
-// when its own player's controller is the only one there that has one (DC1's DCO-497: a game drives its own player's controller only).
-bool OwnControllersSpeaker(const std::vector<PadThere> &there);
+// A sound device by its name, and the same id.
+struct SpeakerThere {
+    std::string name;
+    std::string container;
+};
+// The sound device of this copy's own player's controller, with more than one player on the PC (DC1's DCO-497: a game drives its own player's controller
+// only): the one built into it, by its name. Where Windows names none (a controller that is not on a cable, a program that stands in for its speaker):
+// "", the first there is, when that controller is the only one there that has one. Nothing: none may be used.
+std::optional<std::string> OwnControllersSpeaker(const std::vector<PadThere> &there, const std::vector<SpeakerThere> &speakers);
 
 class SoundDevice {
 public:

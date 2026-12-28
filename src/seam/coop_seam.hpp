@@ -1986,10 +1986,13 @@ bool CoopSeamPadOpens(unsigned int joystick);
 // The same routine, for each controller already open, before it looks whether it is still there: one that is another player's on this PC from now
 // on (the lobby's local seats) is closed, *pad null. Nothing else.
 void CoopSeamPadKept(SDL_Gamepad **pad);
-// EnsureOpen (controller_speaker.cpp), first: true in a split screen's pane when the PlayStation controller's sound device there may be
-// another player's: the sounds stay on the main output and the rumble goes by the motors, as with no such device. *speaker, if open, is
-// then silent; it is closed when the pane may use one again, for the game to find it anew. False, always outside a split screen.
+// EnsureOpen (controller_speaker.cpp), first: true, with more than one player on this PC, when no PlayStation controller's sound device there is
+// known to be this copy's player's: the sounds stay on the main output and the rumble goes by the motors, as with no such device. *speaker, if open, is
+// then silent; it is closed when this player's device is another one from now on, for the game to find it anew. False, always for one player alone.
 bool CoopSeamControllerSpeakerOff(SDL_AudioStream **speaker);
+// FindDevice (controller_speaker.cpp), for each sound device by its name: true when this copy's player's controller has another one, and it is
+// passed by. False, always for one player alone: the first controller's speaker there is, as the game has it.
+bool CoopSeamControllerSpeakerNot(const char *name);
 // SaveSlotsRoot (save_slots.cpp), the one function that names the saves folder: in a split screen's pane past the first whose seat a lobby
 // named, its profile's saves folder (lobby\seat_saves.hpp, DC1's DCO-292); null, always outside one: the game's own. The text stays as
 // it is to the next lobby's Start.
