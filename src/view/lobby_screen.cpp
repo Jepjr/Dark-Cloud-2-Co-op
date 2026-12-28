@@ -4,9 +4,9 @@
 // step (CoopSeamCostumeKey) and its draw after its tiles (CoopSeamCostumeDraw, ui_native.cpp). The screen's own model, loader,
 // tiles, bars, arrows and pointer are used; its three costume lines are not (the mockup's smaller choices: hat, clothes and
 // shoes are left to the game's own New Game).
-// Every player there has a card (the owner's layout, 12-28; mockup lobby-cards 05; DC1 coop_lobby_draw.ipp, coop_lobby_models): number, name and
-// what they do, Profile, Hero, and under them the hero they are on, the same on every copy, two cards on one hero too: in the dark
-// while another seat has that hero. The row of cards is centred for however many there are; an empty seat has none.
+// Every player there has a card (the owner's layout, 12-28; mockups lobby-cards 05, lobby-status 01; DC1 coop_lobby_draw.ipp, coop_lobby_models):
+// Profile with what they do beside it (Ready, Choosing), their number and name, Hero, and under them the hero they are on, the same on
+// every copy, two cards on one hero too: in the dark while another seat has that hero. The row of cards is centred for however many there are; an empty seat has none.
 // Rows: Profile (Left, Right: the room's profiles another seat does not hold, then New profile; Cross on New profile:
 // the name entry screen, through the title, frame 07b) and Hero (Left, Right: each hero; Cross on one another seat has is
 // refused, "<Hero> is <Name>'s."). Every hero's model is loaded as the screen opens (ui_native HeroModels*). Cross: ready; Circle: not
@@ -59,13 +59,17 @@ namespace {
 using session::SeatState;
 
 // CONST. The players' cards (the owner's own layout, 12-28; mockup lobby-cards 05): from one card's middle to the next, at most the mockup's
-// 480 pixels of 1920; else kMaxPlayers of them share what the window shows. A card: its name's bar, two rows (a tab over a bar), the model.
+// 480 pixels of 1920; else kMaxPlayers of them share what the window shows. A card: two rows (a tab over a bar), what its player does beside the
+// first tab, the model.
 constexpr float kCardStep = 480.0f * 480.0f / 1080.0f * 0.8f, kMiddleX = 256.0f, kBarMost = 118.0f;
 constexpr float kPart = 0.6f; // the arrows and the pointer beside a card's bars, of their size on the game's own screen
 constexpr float kPointerReach = 52.0f * kPart; // the pointer from its tip to its other end, where its sway takes it furthest (CostumePointer)
-constexpr float kLineH = 16.0f, kNameY = 56.0f, kFirstTab = 77.0f, kRowStep = 38.0f, kTabToBar = 17.0f, kInset = 6.0f, kTextDown = 1.5f;
+constexpr float kLineH = 16.0f, kFirstTab = 56.0f, kRowStep = 38.0f, kTabToBar = 17.0f, kInset = 6.0f, kTextDown = 1.5f;
 constexpr float kPointerRoom = 28.0f, kArrowRoom = 17.0f, kTabOut = 14.0f, kTabW = 50.0f; // left of a bar, right of it; a tab's start before it
-constexpr float kModelTop = 163.0f, kModelFoot = 342.0f;
+constexpr float kPlateInset = 4.0f, kPlateGap = 5.0f; // the state's plate: its word's room at each end, its room to the tab (whose shadow is 4)
+// The heroes' place: a hat stands 1/15 of it above its top and a toe 1/50 below its foot (seen from near), so they fill 131 to 345, between the
+// Hero row's shadow and the Layout row; one size, with that row and without.
+constexpr float kModelTop = 144.0f, kModelFoot = 341.0f;
 constexpr float kPointerWave = 0.05235988f; // (CMenuCostumeSel's cursor_wave a frame)
 // The Connection panel's rows, in the place of the cards' own, and the Layout row, under the models: a tab with its bar beside it.
 constexpr float kPairTabX = 122.0f, kPairTabW = 72.0f, kPairBarX = 200.0f, kPairBarW = 0xB0, kPairH = 23.0f, kPanelY = 66.0f, kPanelStep = 32.0f, kLayoutY = 346.0f;
@@ -345,36 +349,58 @@ ui::Box CardBar(const CardPlace &place, float y, const std::string &words, Playe
     return ui::Text(place.bar_x + kInset, y + kTextDown, Fitted(words, place.bar_w - 2.0f * kInset).c_str(), colour, ui::TextSize::Name);
 }
 
-// The card's first bar: the player's number and name in its colour, then what it does.
-void DrawNameBar(int s, const SeatView &view, const CardPlace &place) {
-    const PlayerRgb   colour = PlayerColour(*PlayerNo::FromNumber(s));
-    const char *const state = view.ready ? "Ready" : "Choosing";
-    const float       x = place.bar_x - kTabOut, w = place.bar_w + kTabOut + kArrowRoom - 5.0f, y = kNameY + kTextDown;
-    ui::CostumeBar(x, kNameY, w, kLineH, ui::Lit::kOwn);
-    const float   end = x + w - kInset - ui::TextWidth(state, ui::TextSize::Name);
-    const ui::Box number = ui::Text(x + kInset, y, std::to_string(s).c_str(), colour, ui::TextSize::Name);
-    const float   name_x = number.x + number.w + 5.0f;
-    const std::string shown = Fitted(view.seat->name, end - 5.0f - name_x);
-    const ui::Box name = ui::Text(name_x, y, shown.c_str(), colour, ui::TextSize::Name);
-    g_screen.shown.slot[s - 1].name = B(name);
-    g_screen.shown.state[s - 1] = B(ui::Text(name.drawn() ? name.x + name.w + 5.0f : name_x, y, state, view.ready ? ui::kPicked : ui::kDimWords, ui::TextSize::Name));
+const char *StateWord(bool ready) {
+    return ready ? "Ready" : "Choosing";
 }
 
-// The card's two rows, its player's pointer beside the one it is on. A controller here that is asked how it plays has its two answers in them.
+float StatePlateW(const char *word) {
+    return ui::TextWidth(word, ui::TextSize::Name) + 2.0f * kPlateInset;
+}
+
+// The room both states' plates leave a card's tabs, so that none changes as its player gets ready.
+float TabW(const CardPlace &place) {
+    return std::min(kTabW, place.bar_w + kTabOut - kPlateGap - std::max(StatePlateW(StateWord(false)), StatePlateW(StateWord(true))));
+}
+
+// What the card's player does, in a plate on the first tab's line, its right end the bars' (mockup lobby-status 01): a longer word widens it to
+// the left, as far as the tab.
+void DrawState(int s, const SeatView &view, const CardPlace &place) {
+    const float       end = place.bar_x + place.bar_w, most = end - (place.bar_x - kTabOut + TabW(place) + kPlateGap);
+    const char *const word = StateWord(view.ready);
+    const float       w = std::min(most, std::max(StatePlateW(StateWord(false)), StatePlateW(word)));
+    const std::string shown = Fitted(word, w - 2.0f * kPlateInset + 0.5f);
+    ui::CostumeBar(end - w, RowY(0), w, kLineH, ui::Lit::kOwn);
+    g_screen.shown.state[s - 1] = B(ui::Text(end - (w + ui::TextWidth(shown.c_str(), ui::TextSize::Name)) / 2.0f, RowY(0) + kTextDown, shown.c_str(),
+                                             view.ready ? ui::kPicked : ui::kDimWords, ui::TextSize::Name));
+}
+
+// A player's number and name; a player with no profile is named by the number alone (lobby local_seats.cpp: "Player 2").
+std::string Numbered(int s, const std::string &name) {
+    const std::string number = std::to_string(s);
+    return name.empty() || name == "Player " + number ? "Player " + number : number + " " + name;
+}
+
+// The card's two rows, its player's pointer beside the one it is on: the first has the player's number and name in its colour. A controller here
+// that is asked how it plays has its two answers in them, and its number in the first tab.
 void DrawRows(int s, const SeatView &view, const CardPlace &place, bool held) {
     CardStands       &card = g_screen.card[s - 1];
-    const std::string words[kRows] = {view.asks ? "Split Screen" : view.profile, view.asks ? "Multiwindow" : HeroName(view.hero)};
-    const char *const tabs[kRows] = {"Profile", "Hero"};
+    const std::string words[kRows] = {view.asks ? "Split Screen" : Numbered(s, view.profile), view.asks ? "Multiwindow" : HeroName(view.hero)};
+    const std::string tabs[kRows] = {view.asks ? "Player " + std::to_string(s) : "Profile", "Hero"};
+    const PlayerRgb   colour = PlayerColour(*PlayerNo::FromNumber(s));
     for (int r = 0; r < kRows; ++r) {
         const bool    on = r == view.row;
         const float   bar_y = RowY(r) + kTabToBar;
         const ui::Lit lit = on ? ui::Lit::kSelected : ui::Lit::kOwn;
         ui::Box       tab;
-        if (!view.asks) {
-            tab = ui::CostumeTab(place.bar_x - kTabOut, RowY(r), kTabW, kLineH, lit);
-            ui::Text(tab.x + kInset, tab.y + kTextDown, tabs[r], ui::kWhite, ui::TextSize::Name);
+        if (!view.asks || r == 0) {
+            tab = ui::CostumeTab(place.bar_x - kTabOut, RowY(r), TabW(place), kLineH, view.asks ? ui::Lit::kOwn : lit);
+            ui::Text(tab.x + kInset, tab.y + kTextDown, tabs[r].c_str(), view.asks ? colour : ui::kWhite, ui::TextSize::Name);
         }
-        CardBar(place, bar_y, words[r], view.asks && on ? ui::kPicked : r == 1 && held ? ui::kDimWords : ui::kWhite, on);
+        const PlayerRgb of_row = view.asks ? (on ? ui::kPicked : ui::kWhite) : r == 0 ? colour : held ? ui::kDimWords : ui::kWhite;
+        const ui::Box   said = CardBar(place, bar_y, words[r], of_row, on);
+        if (r == 0 && !view.asks) {
+            g_screen.shown.slot[s - 1].name = B(said);
+        }
         if (view.mine) {
             g_screen.shown.tab[r] = B(tab), g_screen.shown.bar[r] = {place.bar_x, bar_y, place.bar_w, kLineH};
         }
@@ -430,13 +456,13 @@ void DrawCards(bool rows) {
         i += 1.0f;
         const CardPlace place = PlaceAt(card.middle, step);
         const bool      held = !view.ready && view.hero >= 0 && lobby::HeroHolder(view.hero, s).has_value();
-        const float     top = rows ? kNameY : kModelTop;
+        const float     top = rows ? kFirstTab : kModelTop;
         g_screen.shown.seat[s - 1] = {place.left(), top, place.w(), kModelFoot - top};
         g_screen.shown.slot[s - 1].box = g_screen.shown.seat[s - 1];
         DrawHero(s, view, place, held);
         if (rows) {
-            DrawNameBar(s, view, place);
             DrawRows(s, view, place, held);
+            DrawState(s, view, place);
         }
     }
 }
@@ -446,7 +472,7 @@ void SaySeats() {
     for (int s = 1; s <= kMaxPlayers; ++s) {
         const SeatView view = ViewOf(s);
         char          *words = g_screen.shown.seat_words[s - 1];
-        const char    *state = !view.there ? "Open" : view.ready ? "Ready" : "Choosing";
+        const char    *state = !view.there ? "Open" : StateWord(view.ready);
         if (view.asks) {
             std::snprintf(words, sizeof g_screen.shown.seat_words[s - 1], "card %s", lobby::LocalSeat(s).split ? "Split Screen" : "Multiwindow");
         } else if (view.there || s <= lobby::RoomSeats()) {

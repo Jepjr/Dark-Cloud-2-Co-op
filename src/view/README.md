@@ -14,7 +14,7 @@ frames undrawn, DC1's NetplayCatchingUp at its presentation: CoopSeamFrameList t
 it (nothing rendered, nothing shown), its texture and mesh updates applied. A list that makes a picture to keep which the next one does
 not make again (an item's 3D icon, an eye's ground, a fade's old screen) is rendered a frame late, unshown.
 
-lobby_screen.cpp: a card for each player there (mockup lobby-cards; DC1's coop_lobby_draw.ipp, coop_lobby_models), with the hero its player is on
+lobby_screen.cpp: a card for each player there (mockups lobby-cards, lobby-status; DC1's coop_lobby_draw.ipp, coop_lobby_models), with the hero its player is on
 (the room's LobbySeat::hover, or its pick once ready). ui_native HeroModels*: the screen loads Maximilian, then the same load runs once more
 for each further hero, into bodies and memory of ours (seam CoopSeamMenuCharaMemory, recipe 2653) and the next texture block, so a card
 changes hero with no load.
