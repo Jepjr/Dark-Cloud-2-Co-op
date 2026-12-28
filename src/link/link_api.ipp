@@ -300,7 +300,7 @@ void CloseEnded(Link &l) {
     }
     const wire::PlayerSet own = l.start.own;
     if (scene == EndingScene::kFirst) {
-        loan::MonicaLeaves(); // (while every player is here: the scene's own return of her things knows one bag, the game's)
+        (void)loan::MonicaLeaves(); // (while every player is here: the scene's own command comes after they are let go)
     }
     const session::LeaveWhy why = scene == EndingScene::kFirst ? session::LeaveWhy::kFirstEnding : session::LeaveWhy::kLastEnding;
     Close("the game's ending", false, why);

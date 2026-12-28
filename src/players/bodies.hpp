@@ -41,8 +41,10 @@ void AsFloorBinds(void (*act)());
 int BadgeForm(const CUserDataManager &user, int badge);
 // The monster form the four-body measurement gives a player nobody is (DC2_BODY_ROOM_MEASURE=forms:<n>:<n>; bodies.cpp Measure). Nothing without it.
 std::optional<int> MeasuredForm(PlayerNo player);
-// A free spot for the player's body round `at`, on the ground there, clear of walls and of every body; false: none, spot untouched.
-bool FreeSpotBeside(PlayerNo player, const float *at, float *spot);
+// A free spot for the player's body round `at`, from the side of who faces yaw there (beside.hpp), on the ground there, clear of walls and of every body; false: none, spot untouched.
+bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot);
+// Whether another player has that point: its body stands there, or walks there on its way in (beside.hpp SpotHeld).
+bool SpotIsHeld(PlayerNo player, const float *point);
 // Everyone else in the place stands beside the first player, on a free spot, turned as it is; between passes. what: the log's word for it.
 void StandBesideFirst(const char *what);
 void ResetArrival(); // (bodies.cpp: no arrival is under way)

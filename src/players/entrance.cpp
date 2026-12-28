@@ -29,7 +29,6 @@ namespace {
 
 constexpr int   kGap = 24;      // the steps between two bodies' ways in (DC1's 0.4 s)
 constexpr float kNear = 10.0f;  // no body comes nearer to another than this (DC1 kWalkHoldBack)
-constexpr float kApart = 24.0f; // two bodies nearer than this stand in one another (bodies.cpp FreeSpotBeside)
 constexpr float kLast = 40.0f;  // this near the way's end a body walks to a spot of its own
 constexpr float kPace = 1.2f;   // ... this far a step (the entrances' own last walks: 0.7 to 1.7)
 constexpr int   kLongest = 90;  // the last walk's most steps
@@ -178,13 +177,18 @@ void PutAtSample(CCharacter2 *body, Walk &walk) {
     }
 }
 
-void Ends(PlayerNo player, Walk &walk, CCharacter2 *body) {
+// A walker is one no more, wherever it is: it stands, the entrance's motions out of its body.
+void Rests(Walk &walk, CCharacter2 *body) {
     if (walk.packed) {
         body->DeleteExtMotion(); // (the event's memory it lies in is the next event's)
     }
     Give(body, kStand);
     body->sound_info.foot_sound_id = -1; // (as the entrance's script leaves its own body's)
     walk = Walk{};
+}
+
+void Ends(PlayerNo player, Walk &walk, CCharacter2 *body) {
+    Rests(walk, body);
     LogLine("players: player %d has walked in", player.number());
 }
 
@@ -256,21 +260,20 @@ void Follow(Walk &walk, CCharacter2 *body) {
     PutAtSample(body, walk);
 }
 
-// The way's end is near: a spot of its own, where it stands if that is clear of everyone.
-void LastWalk(PlayerNo player, Walk &walk, CCharacter2 *body) {
-    const auto here = PlaceOf(body);
-    bool       clear = true;
-    for (PlayerNo each : AllPlayers()) {
-        if (CCharacter2 *const body_there = each != player ? BodyOf(each) : nullptr; body_there != nullptr) {
-            const auto there = PlaceOf(body_there);
-            clear = clear && std::hypot(here[0] - there[0], here[2] - there[2]) >= kApart;
-        }
-    }
+// A spot of the walker's own: where it stands if that is clear of everyone and of the spots the others walk to, else a free one beside it.
+std::array<float, 3> OwnSpot(PlayerNo player, CCharacter2 *body, float yaw) {
+    const auto        here = PlaceOf(body);
     alignas(16) float spot[4] = {here[0], here[1], here[2], 1.0f};
-    if (!clear) {
-        FreeSpotBeside(player, here.data(), spot); // (none: it stays where it is)
+    if (SpotIsHeld(player, here.data())) {
+        FreeSpotBeside(player, here.data(), yaw, spot); // (none: it stays where it is)
     }
-    std::copy(spot, spot + 3, walk.spot);
+    return {spot[0], spot[1], spot[2]};
+}
+
+// The way's end is near: it walks to its own spot.
+void LastWalk(PlayerNo player, Walk &walk, CCharacter2 *body) {
+    const auto spot = OwnSpot(player, body, Newest().yaw);
+    std::ranges::copy(spot, walk.spot);
     walk.last = true;
     walk.stands = false;
     Give(body, kWalk);
@@ -401,7 +404,11 @@ void WalkPart(PlayerNo player, state::Fields &fields) {
 
 // One walker's step.
 void StepWalk(PlayerNo player, Walk &walk, CCharacter2 *body) {
-    if (g_trail.samples == 0) { // (the way went with the player who led it: it stands where it got to)
+    if (g_trail.samples == 0) { // (the way went with the player who led it: it stands where it got to, on a spot of its own: they walk nearer than they stand)
+        const float yaw = YawOf(body);
+        const auto  spot = OwnSpot(player, body, yaw);
+        Put(body, spot[0], spot[1], spot[2], yaw);
+        body->ResetDAPosition();
         Ends(player, walk, body);
         return;
     }
@@ -539,6 +546,18 @@ void ResetTrail(PlayerNo player) {
     if (!g_trail.lead || g_trail.lead == player) {
         g_trail = Trail{};
     }
+}
+
+std::optional<std::array<float, 3>> HeadsFor(PlayerNo player) {
+    const Walk &walk = WalkOf(player);
+    return walk.on && walk.last ? std::optional(std::array<float, 3>{walk.spot[0], walk.spot[1], walk.spot[2]}) : std::nullopt;
+}
+
+void GoesOut(PlayerNo player) {
+    if (CActionChara *const body = BodyOf(player); WalkOf(player).on && body != nullptr) {
+        Rests(WalkOf(player), body);
+    }
+    WalkOf(player) = Walk{};
 }
 
 void ResetWalk(PlayerNo player) {

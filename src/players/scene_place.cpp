@@ -68,8 +68,8 @@ void PutBeside(PlayerNo player, CCharacter2 *lead, const Spot &there) {
     alignas(16) float   at[4] = {there.at[0], there.at[1], there.at[2], 1.0f};
     alignas(16) float   spot[4] = {there.at[0], there.at[1], there.at[2], 1.0f};
     alignas(16) float   turn[4]{};
-    FreeSpotBeside(player, at, spot); // (none free: the spot itself, ground at least)
     lead->GetRotation(turn);
+    FreeSpotBeside(player, at, turn[1], spot); // (none free: the spot itself, ground at least)
     body->SetPosition(spot);
     body->SetRotation(turn);
     body->ResetDAPosition();

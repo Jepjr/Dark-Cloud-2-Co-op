@@ -34,6 +34,65 @@ void FillBag(LocalRow::Setup &setup, long long tick) {
     Say("row: filled player " + std::to_string(setup.player) + " tick=" + std::to_string(tick));
 }
 
+// DC2_ROW_QUICK="<tick>:<item>*<n>,<item>*<n>,<item>*<n>": those piles in Monica's three active places. DC2_ROW_WORK="<tick>:<level>:<points>:
+// <synthesis>:<life>": her weapon in hand at that level with those points, her life's most that. DC2_ROW_HAD="<tick>": the story at progress 8 with
+// Monica in its party, by the game's own join, and ten ticks later out again (the hero the story had before). With either, as it changes: "row: monica tick=<t>
+// party=<bits> lent=<bits> <item>=<player 1's>/<player 2's>/<on her> ... weapon=<item> level=<n> points=<n> synthesis=<n> life=<n>".
+void MonicaRow(long long tick) {
+    const char *quick = std::getenv("DC2_ROW_QUICK"), *work = std::getenv("DC2_ROW_WORK");
+    CUserDataManager *user = GetUserDataMan();
+    if ((quick == nullptr && work == nullptr) || user == nullptr) {
+        return;
+    }
+    CHARA_DATA        &monica = user->chara_data[USER_CHARA_MONICA];
+    WEAPON_USED       &weapon = monica.equip[CHARA_EQUIP_MELEE].data.weapon;
+    int                items[3]{}, counts[3]{}, at = 0, level = 0, points = 0, synthesis = 0, life = 0;
+    const bool         piles = quick != nullptr && std::sscanf(quick, "%d:%d*%d,%d*%d,%d*%d", &at, &items[0], &counts[0], &items[1], &counts[1], &items[2], &counts[2]) == 7;
+    if (piles && !g_row.quick_put && tick >= at) {
+        g_row.quick_put = true;
+        for (int i = 0; i < 3; ++i) {
+            user->CopyGameData(&monica.active_item[i], items[i]);
+            monica.active_item[i].AddNum(counts[i] - monica.active_item[i].GetNum(), 1);
+        }
+    }
+    if (work != nullptr && !g_row.work_put && std::sscanf(work, "%d:%d:%d:%d:%d", &at, &level, &points, &synthesis, &life) == 5 && tick >= at) {
+        g_row.work_put = true;
+        weapon.level = static_cast<s16>(level);
+        weapon.abs.now = static_cast<float>(points);
+        weapon.fusion_point = static_cast<s16>(synthesis);
+        monica.hp.max = static_cast<float>(life);
+    }
+    if (const char *had = std::getenv("DC2_ROW_HAD"); had != nullptr && g_row.had_steps < 2 && tick >= std::atoi(had) + 10 * g_row.had_steps) {
+        if (g_row.had_steps++ == 0) {
+            GetSaveData()->game_progress = 8;
+            user->JoinPartyMember(USER_CHARA_MONICA);
+        } else {
+            user->LeavePartyMember(USER_CHARA_MONICA);
+        }
+    }
+    std::string now = "party=" + std::to_string(static_cast<int>(user->party_member)) + " lent=" + std::to_string(coop::loan::LentBits());
+    for (int i = 0; piles && i < 3; ++i) {
+        now += " " + std::to_string(items[i]) + "=";
+        for (coop::PlayerNo player : coop::AllPlayers()) {
+            if (const auto bag = coop::BagOf(player, items[i])) {
+                now += std::to_string(bag->count) + "/";
+            }
+        }
+        int on = 0;
+        for (CGameDataUsed &place : monica.active_item) {
+            on += place.item_no == items[i] ? place.GetNum() : 0;
+        }
+        now += std::to_string(on);
+    }
+    now += " weapon=" + std::to_string(static_cast<int>(monica.equip[CHARA_EQUIP_MELEE].item_no)) + " level=" + std::to_string(static_cast<int>(weapon.level)) +
+           " points=" + std::to_string(static_cast<int>(weapon.abs.now)) + " synthesis=" + std::to_string(static_cast<int>(weapon.fusion_point)) +
+           " life=" + std::to_string(static_cast<int>(monica.hp.max));
+    if (now != g_row.monica_line) {
+        g_row.monica_line = now;
+        Say("row: monica tick=" + std::to_string(tick) + " " + now);
+    }
+}
+
 // DC2_ROW_BAG="<tick>:<player>:<place>:<item>*<n>,<item>*<n>...": the player's bag emptied, then those piles in it from that place on, each a pile of its own.
 void PutBag(long long tick) {
     const char *text = std::getenv("DC2_ROW_BAG");

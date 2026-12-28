@@ -185,7 +185,7 @@
 // "<tick>:<player>:<map number>" stands the player at the place's own door to that map ("row: door target=<name> map=<no> at <x> <y> <z>
 // event=<n> player <n> tick=<t>"; "row: door nowhere ...", after one "row: door seen ..." line for each door there is). DC2_ROW_DOOR_TAKEN=1:
 // from there the link counts everyone here as taken in, as in a session, so a town loaded again after the door seats them (s10-part-given).
-// The ending rows (test_ending.py; s10-ending): DC2_ROW_ENDING: players_frame.ipp EndingLines.
+// The ending rows (test_ending.py; s10-ending): DC2_ROW_ENDING: players_ending.ipp EndingLines.
 // DC2_ROW_CLOCK="<tick>:1:<hour>" sets the world's clock (the save's hour), on every copy: "row: clock set=<hour> tick=<t>" (s10-time-of-day).
 // DC2_ROW_EVENT="<tick>:<player>:<event>" has the player set off that event of the town's script, as a talk or a spot does: the game's
 // own CScene::RunEvent in its own pass, on every copy ("row: event asked=<n> player <n> tick=<t>"); DC2_ROW_SCRIPT="<map name>" first
@@ -428,6 +428,10 @@ struct LocalRow {
     bool               find_aside = false; // DC2_ROW_FIND_ASIDE
     std::string        menu_holds[coop::kMaxPlayers]; // "row: menu holds", as last said
     bool               bag_put = false; // DC2_ROW_BAG, done
+    bool               quick_put = false; // DC2_ROW_QUICK, done
+    bool               work_put = false;  // DC2_ROW_WORK, done
+    int                had_steps = 0;     // DC2_ROW_HAD: in, then out
+    std::string        monica_line;       // the last "row: monica" line
     int                bag_order = 0;  // DC2_ROW_BAG_ORDER
     std::string        bag_order_said; // "row: bag order", as last said
     std::vector<Setup> floor_ids;  // DC2_ROW_FLOOR_ID (player: the dungeon, from 0; value: its floor)
@@ -606,4 +610,5 @@ using coop::testhooks::ThisCopy;
 
 } // namespace
 
+#include "coop/testhooks/players_ending.ipp"
 #include "coop/testhooks/players_frame.ipp"

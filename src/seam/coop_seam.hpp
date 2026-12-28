@@ -1216,6 +1216,9 @@ void CoopSeamSealPick(int *action, int stage, int floor, int jump, int cancel, i
 void CoopSeamSealPickDrawn();
 // _CHECK_ENABLE_CHARA_CHANGE (event_func.cpp), the story's own change check: 1 before it, 0 after; nothing is lent between.
 void CoopSeamStoryPartyRead(int start);
+// _LEAVE_MONICA_ITEM_CHECK (event_func.cpp), the story taking Monica out, before the game empties her active places into the bag in the game:
+// true when her player's own bag took them (the game's own routine, run on that bag). False: nobody holds her, the game's own.
+bool CoopSeamMonicaLeaves();
 // BuildDocument (memcard.cpp): 1 before the save's image is built, 0 after: the loans are out of the game's record between.
 void CoopSeamSaveImageLoans(int start);
 
@@ -1972,3 +1975,6 @@ int  CoopSeamChaseBomb(void (*step)(CScene *), CScene *scene, unsigned int *bomb
 int  CoopSeamChaseBombTaken();
 // sgExitBuggy, first: the chase is over.
 void CoopSeamChaseOver();
+// _GOTO_MENU (event_func.cpp), before an event's menu is asked for. Non-zero: the fish race's choice of a fish, answered as
+// cancelled in results while the race cannot be run (view race_closed.cpp); no menu opens.
+int CoopSeamGyoRaceClosed(int open_type, int *results);

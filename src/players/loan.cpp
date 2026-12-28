@@ -47,6 +47,7 @@ struct Loans {
     bool          lent[kPersons]{};
     CHARA_DATA    own[kPersons]{};
     unsigned char player[kPersons]{}; // its number, 0: none
+    bool          had[kPersons]{};    // the story has had it before (StoryHad): its record stays as it is played, none is kept
     bool          stepped = false; // Step has run in this world: before, who is lent is what it will find (LentBits)
     bool          form_known = false;
     s16           form = -1;
@@ -175,6 +176,15 @@ void ReturnItems(int person) {
     }
 }
 
+// The story has had this person in its party before and took it out for a while (Monica, from Mount Gundor's floor 16 and from chapter 7's
+// end): what it wins on loan is its own. By the story's own progress, which Monica's joining sets to 4 (s02b's cutscene_monica_joins) and
+// nothing after sets lower. Max is never taken out.
+// Asked as a loan begins, for the whole of it: her first joining in another place moves the progress here before her own copy meets it.
+bool StoryHad(int person) {
+    constexpr int kMonicaJoined = 4;
+    return person == HeroId(HeroId::Kind::Monica).chr_no() && GetSaveData()->game_progress >= kMonicaJoined;
+}
+
 void SaveBoard(std::vector<unsigned char> &to, const void *from, std::size_t size) {
     to.assign(static_cast<const unsigned char *>(from), static_cast<const unsigned char *>(from) + size);
 }
@@ -188,6 +198,7 @@ void LoanPart(PlayerNo player, state::Fields &fields) {
     if (lent != 0) {
         fields.Field("own record", &g_loans.own[person], sizeof g_loans.own[person]);
         fields.Field("player", &g_loans.player[person], 1);
+        fields.Field("had", &g_loans.had[person], 1);
     }
 }
 
@@ -198,11 +209,17 @@ static bool InWorld() {
     return PortLoopNo == LOOP_DUNGEON || PortLoopNo == LOOP_EDIT;
 }
 
-void MonicaLeaves() {
+bool MonicaLeaves() {
     const std::optional<PlayerNo> holder = roster::HolderOf(Character::Monica()); // (one who dropped keeps her, and its bag is still the session's)
-    if (holder) {
-        WithBagInGame(*holder, ActiveBack, nullptr);
+    if (!holder) {
+        return false;
     }
+    bool ran = false; // (a player with no bag: the act is not run)
+    WithBagInGame(*holder, [](void *arg) {
+        LeaveMonicaItemCheck();
+        *static_cast<bool *>(arg) = true;
+    }, &ran);
+    return ran;
 }
 
 std::int16_t MonicaForm() {
@@ -273,17 +290,24 @@ void Step() {
         const bool joined = (user->party_member & (1u << person)) != 0;
         const bool lend = (lends & (1u << person)) != 0;
         if (lend && !g_loans.lent[person]) {
-            CopyRecord(g_loans.own[person], user->chara_data[person]);
+            g_loans.had[person] = StoryHad(person);
+            if (!g_loans.had[person]) {
+                CopyRecord(g_loans.own[person], user->chara_data[person]);
+            }
             g_loans.lent[person] = true;
             Say("players: hero %d lent (players in %d, story party %d)", person, in, static_cast<int>(user->party_member));
         } else if (!lend && g_loans.lent[person]) {
-            keys::Moved(); // (a record put back spends and finds nothing)
-            ReturnItems(person);
-            CopyRecord(user->chara_data[person], g_loans.own[person]); // the story's record stands from now on
+            const bool had = g_loans.had[person];
+            if (!had) {
+                keys::Moved(); // (a record put back spends and finds nothing)
+                ReturnItems(person);
+                CopyRecord(user->chara_data[person], g_loans.own[person]); // the story's record stands from now on
+            }
             g_loans.lent[person] = false;
             g_loans.own[person] = CHARA_DATA{};
             g_loans.player[person] = 0;
-            Say("players: hero %d's loan ends (%s): its own record is back", person, joined ? "the story joined it" : "nobody's any more");
+            g_loans.had[person] = false;
+            Say("players: hero %d's loan ends (%s): its own record %s", person, joined ? "the story joined it" : "nobody's any more", had ? "stays as it was played" : "is back");
         }
         if (g_loans.lent[person] && whose[person] != 0) {
             g_loans.player[person] = whose[person];
@@ -304,7 +328,7 @@ std::vector<std::int16_t> KeysForSave() {
 }
 
 namespace {
-constexpr std::size_t kLentBytes = 2 * static_cast<std::size_t>(kPersons) + 1; // each person's player and whether its record follows, then whether the board does
+constexpr std::size_t kLentBytes = 3 * static_cast<std::size_t>(kPersons) + 1; // each person's player, whether the story had it and whether its record follows, then whether the board does
 
 // Each piece that follows, in order, as its place in the user data, and whether it is a hero's record (else the board).
 template <class Each> void Pieces(CUserDataManager &user, const Follows &differs, Each each) {
@@ -335,7 +359,7 @@ bool PieceFits(const unsigned char *bytes, std::size_t size, bool hero) {
 Follows DiffersOf(std::span<const unsigned char> bytes) {
     Follows differs;
     for (int person = 0; person < kPersons; ++person) {
-        differs.hero[person] = bytes[static_cast<std::size_t>(kPersons + person)] != 0;
+        differs.hero[person] = bytes[static_cast<std::size_t>(2 * kPersons + person)] != 0;
     }
     differs.board = bytes[kLentBytes - 1] != 0;
     return differs;
@@ -346,6 +370,9 @@ std::vector<unsigned char> AsPlayed() {
     std::vector<unsigned char> bytes;
     for (int person = 0; person < kPersons; ++person) {
         bytes.push_back(g_loans.lent[person] ? g_loans.player[person] : 0);
+    }
+    for (int person = 0; person < kPersons; ++person) {
+        bytes.push_back(g_loans.lent[person] && g_loans.had[person] ? 1 : 0);
     }
     for (int person = 0; person < kPersons; ++person) {
         bytes.push_back(g_image_differs.hero[person] ? 1 : 0);
@@ -367,6 +394,11 @@ bool AsPlayedFits(std::span<const unsigned char> bytes) {
             return false;
         }
     }
+    for (int person = 0; person < kPersons; ++person) { // (had before: Monica alone, and only while she is lent)
+        if (bytes[static_cast<std::size_t>(kPersons + person)] != 0 && (bytes[static_cast<std::size_t>(person)] == 0 || person != HeroId(HeroId::Kind::Monica).chr_no())) {
+            return false;
+        }
+    }
     std::size_t at = kLentBytes;
     bool        fits = true;
     Pieces(*user, DiffersOf(bytes), [&](const unsigned char *, std::size_t size, bool hero) {
@@ -383,7 +415,11 @@ void TakeAsPlayed(std::span<const unsigned char> bytes) {
     CUserDataManager *user = GetUserDataMan();
     for (int person = 0; person < kPersons; ++person) {
         if (bytes[static_cast<std::size_t>(person)] != 0) {
-            CopyRecord(g_loans.own[person], user->chara_data[person]);
+            g_loans.had[person] = bytes[static_cast<std::size_t>(kPersons + person)] != 0;
+            g_loans.own[person] = CHARA_DATA{};
+            if (!g_loans.had[person]) {
+                CopyRecord(g_loans.own[person], user->chara_data[person]);
+            }
             g_loans.lent[person] = true;
             g_loans.player[person] = bytes[static_cast<std::size_t>(person)];
         }
@@ -437,6 +473,10 @@ void CoopSeamHeroLoanLend(int lend) {
     }
 }
 
+bool CoopSeamMonicaLeaves() {
+    return loan::MonicaLeaves();
+}
+
 void CoopSeamStoryPartyRead(int start) {
     loan::g_bracket.story_reads += start != 0 ? 1 : -1;
 }
@@ -469,7 +509,7 @@ void CoopSeamSaveImageLoans(int start) {
             bracket.menus = std::make_unique<MenusAsHome>();
         }
         for (int person = 0; person < loan::kPersons; ++person) {
-            bracket.live_kept[person] = loan::g_loans.lent[person];
+            bracket.live_kept[person] = loan::g_loans.lent[person] && !loan::g_loans.had[person]; // (one the story had is saved as it is played)
             if (bracket.live_kept[person]) {
                 loan::CopyRecord(bracket.live[person], user->chara_data[person]);
                 loan::ReturnItems(person);

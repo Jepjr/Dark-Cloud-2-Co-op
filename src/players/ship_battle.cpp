@@ -141,18 +141,20 @@ bool BelongsAtLins(PlayerNo player) {
 void PutOnDeck(PlayerNo player, bool lins) {
     // (with a friend on that deck, beside them: who lies down is within reach, and who comes is there to help)
     alignas(16) float at[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    alignas(16) float facing[4]{}; // (of who they stand beside: their side goes by it)
     const Deck       &deck = lins ? kLins : kGaspards;
     std::memcpy(at, deck.at, sizeof deck.at);
     for (PlayerNo there : AllPlayers()) {
         if (there != player && InPlace(there) && IsAtLins(there) == lins) {
             BodyOf(there)->GetPosition(at);
+            BodyOf(there)->GetRotation(facing);
             break;
         }
     }
     alignas(16) float   spot[4] = {at[0], at[1], at[2], 1.0f};
     alignas(16) float   turn[4]{};
     CActionChara *const body = BodyOf(player);
-    FreeSpotBeside(player, at, spot); // (none free: the spot itself)
+    FreeSpotBeside(player, at, facing[1], spot); // (none free: the spot itself)
     body->SetPosition(spot);
     body->SetRotation(turn);
     body->ResetDAPosition();

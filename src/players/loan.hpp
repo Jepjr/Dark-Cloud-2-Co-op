@@ -18,6 +18,8 @@
 // saves the story's first person as active. The loan ends when the story joins
 // the person or when it is no player's any more (its player quit or plays another), never because a player dropped, the lent person's own neither:
 // the kept record goes back into the game's record and the story's stands from then on. A loaded save is the story's: its records are the ones kept from then.
+// A hero the story has had and took out for a while (Monica: Mount Gundor's floors 17 to 21, chapter 8 to the mine's floor 5) is played on as
+// its own: no record is kept, and what its weapons and life win, and what it wears, stays on it in every save and when the story takes it back.
 // A loan is of the game's world, a town or a floor: none begins outside it (the title, whose record a New Game's InitSaveData
 // replaces and whose party the New Game's story then sets), and one of a world the game left is dropped, nothing written.
 // A lent person's player never holds the story's globals while a member's person is the story's (bodies.cpp Resident): the
@@ -40,9 +42,11 @@ void Step();
 void SaveLoaded();
 // The record registry's line (a session's start): nobody is lent, nothing written back.
 void ResetLoans();
-// The first ending takes Monica out of the story's party (event 530): her active items go to the bag of the player who holds her (one who
-// dropped keeps her), on every copy, before the scene's own return of them, which knows the bag in the game alone. Nobody holds her: the scene's.
-void MonicaLeaves();
+// The story takes Monica out of its party: her active items go to the bag of the player who holds her (one who dropped keeps her), on every
+// copy, by the game's own routine; one that bag has no place for stays on her and a pile past its most is cut, as in the game. False: nobody holds her, the bag in the game's.
+// Run at the story's own command (CoopSeamMonicaLeaves). The first ending's command runs once the session is over and its other players are let
+// go, so there it is run as the session closes (link_api.ipp CloseEnded), and the command finds her places empty.
+bool MonicaLeaves();
 // The monster form Monica was last in or is to be in (the game's monster_id), whoever holds the globals and whoever plays her: hers as her player
 // has it while that player is in this place, else as it was last. Every save image has it: with a badge player leading, the globals hold that badge's.
 std::int16_t MonicaForm();

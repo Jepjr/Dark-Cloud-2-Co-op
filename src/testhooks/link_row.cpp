@@ -244,7 +244,7 @@
 //                           of a linked copy, as Quit Game will), and its row ends: "row: link close copy=<c> tick=<t>", "row: link
 //                           config file more_monsters=<true|false|none>" (its config.json as the port last wrote it, still linked),
 //                           then "row: link options closed <options>" (its options once its session ended)
-//                           Every linked row: "row: link body player=<n> frame=<f> came=<0|1> hero=<chr> at=<x>,<y>,<z> hud=<hero>:<hp>/<max> monster=<its form's number>" as a
+//                           Every linked row: "row: link body player=<n> frame=<f> came=<0|1> hero=<chr> at=<x>,<y>,<z> hud=<hero>:<hp>/<max> monster=<its form's number> faces=<x>,<z>" (the way it faces) as a
 //                           player's body comes into the place (came=1), then every 10th frame of the group's (s8-joiner-body)
 //   DC2_ROW_FIGHT=1         every frame on a floor what a boss's fight holds: its countdown, music, monsters and script (link_notes.ipp FightLine)
 //   DC2_ROW_POSES=1         every 10th frame how each body and monster is posed (link_notes.ipp PoseLine; s9-same-floor)
@@ -331,6 +331,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>

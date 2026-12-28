@@ -588,14 +588,15 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
         const bool    came = body != nullptr && !g_link_row.body_said[player.row()];
         g_link_row.body_said[player.row()] = body != nullptr;
         if (body != nullptr && (came || (now.next - 1) % 10 == 0)) {
-            float                  pos[4]{};
-            char                   line[160];
+            float                  pos[4]{}, turn[4]{};
+            char                   line[192];
             const coop::PlayerHud &hud = coop::OwnRow(player).hud;
             const bool             shown = coop::IsView(player); // (its HUD as this copy drew it last)
             body->GetPosition(pos);
-            std::snprintf(line, sizeof line, "row: link body player=%d frame=%lld came=%d hero=%d at=%.1f,%.1f,%.1f hud=%d:%d/%d monster=%d", player.number(),
+            body->GetRotation(turn);
+            std::snprintf(line, sizeof line, "row: link body player=%d frame=%lld came=%d hero=%d at=%.1f,%.1f,%.1f hud=%d:%d/%d monster=%d faces=%.3f,%.3f", player.number(),
                           static_cast<long long>(now.next - 1), came ? 1 : 0, coop::BodyChrOf(player), pos[0], pos[1], pos[2],
-                          shown ? hud.hero : -1, shown ? hud.hp : -1, shown ? hud.hp_max : -1, coop::testhooks::MonsterHeld(player));
+                          shown ? hud.hero : -1, shown ? hud.hp : -1, shown ? hud.hp_max : -1, coop::testhooks::MonsterHeld(player), std::sin(turn[1]), std::cos(turn[1]));
             Say(line);
         }
     }

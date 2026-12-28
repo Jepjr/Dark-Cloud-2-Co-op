@@ -32,6 +32,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/players/bags.hpp"
+#include "coop/players/beside.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
 #include "coop/players/bank_order.hpp"
@@ -738,65 +739,59 @@ std::optional<int> MeasuredForm(PlayerNo player) {
     return std::nullopt;
 }
 
-// A free spot round `at` for a body that comes in while the place goes on (DC1 coop_town.cpp:2682 FreeSpotRoundToan): rings round
-// it from the player's own way, the nearest first, each on ground at its height or a little below, with no wall on the way there
-// and clear of every body and character the scene holds. The world's own state alone, so every copy finds the same one. False: none.
-bool FreeSpotBeside(PlayerNo player, const float *at, float *spot) {
-    constexpr float kStep = 30.0f;  // (the step apart the place's start gives its members)
-    constexpr float kClear = 24.0f; // nearer than this two bodies stand in one another
-    constexpr float kEye = 12.0f;   // the height the way there is looked along: over a step, under a fence's top
-    constexpr float kDrop = 40.0f;  // the ground is sought this far below `at`
-    constexpr float kDiagonal = 0.70710678f;
-    constexpr float kWays[8][2] = {{1, 0}, {kDiagonal, kDiagonal}, {0, 1}, {-kDiagonal, kDiagonal}, {-1, 0}, {-kDiagonal, -kDiagonal}, {0, -1}, {kDiagonal, -kDiagonal}};
-    CScene         *scene = g_place.scene;
-    const auto      taken = [&](const float *point) {
-        const auto near = [&](CCharacter2 *body) {
+bool SpotIsHeld(PlayerNo player, const float *point) {
+    std::array<Standing, kMaxPlayers> holders{};
+    for (PlayerNo each : AllPlayers()) {
+        CCharacter2 *const body = each != player ? BodyOf(each) : nullptr;
+        if (body != nullptr) {
             sceVu0FVECTOR pos{};
-            if (body == nullptr) {
-                return false;
-            }
             body->GetPosition(pos);
-            const float dx = pos[0] - point[0], dz = pos[2] - point[2];
-            return dx * dx + dz * dz < kClear * kClear && std::fabs(pos[1] - point[1]) < 3.0f * kClear;
-        };
-        for (PlayerNo each : AllPlayers()) {
-            if (each != player && near(BodyOf(each))) {
-                return true;
-            }
+            holders[static_cast<std::size_t>(each.row())] = {std::array<float, 3>{pos[0], pos[1], pos[2]}, entrance::HeadsFor(each)};
         }
+    }
+    return SpotHeld(point, holders);
+}
+
+// A free spot round `at` for a body that comes in while the place goes on (DC1 coop_town.cpp:2682 FreeSpotRoundToan): rings round
+// it from its side by the way it faces (beside.hpp), the nearest first, each on ground at its height or a little below, with no wall on the way there
+// and clear of every body, every spot one walks to and every character the scene holds. The world's own state alone, so every copy finds the same one.
+bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot) {
+    constexpr float kEye = 12.0f;  // the height the way there is looked along: over a step, under a fence's top
+    constexpr float kDrop = 40.0f; // the ground is sought this far below `at`
+    CScene         *scene = g_place.scene;
+    const auto      character = [&](const float *point) {
         for (int slot = kParts; slot < kDngFreeSlot; ++slot) {
-            if ((scene->chara[slot].status & SCENE_DATA_ASSIGNED) != 0 && near(scene->GetCharacter(slot))) {
-                return true;
+            CCharacter2 *const body = (scene->chara[slot].status & SCENE_DATA_ASSIGNED) != 0 ? scene->GetCharacter(slot) : nullptr;
+            if (body != nullptr) {
+                sceVu0FVECTOR pos{};
+                body->GetPosition(pos);
+                if (StandsIn(point, {pos[0], pos[1], pos[2]})) {
+                    return true;
+                }
             }
         }
         return false;
     };
     const std::unique_ptr<CCPoly[]> polys(new CCPoly[256]);
-    for (int ring = 1; ring <= 4; ++ring) {
-        for (int way = 0; way < 8; ++way) {
-            const float  *turn = kWays[(way + 2 * player.row()) % 8];
-            sceVu0FVECTOR from = {at[0], at[1] + kEye, at[2], 1.0f};
-            sceVu0FVECTOR to = {at[0] + turn[0] * kStep * static_cast<float>(ring), at[1] + kEye, at[2] + turn[1] * kStep * static_cast<float>(ring), 1.0f};
-            sceVu0FVECTOR hit{};
-            mgVu0FBOX     box{};
-            for (int axis = 0; axis < 3; ++axis) {
-                box.min[axis] = std::min(from[axis], to[axis]) - (axis == 1 ? kEye + kDrop : 10.0f);
-                box.max[axis] = std::max(from[axis], to[axis]) + 10.0f;
-            }
-            box.min[3] = box.max[3] = 1.0f;
-            const int count = scene->GetColPoly(polys.get(), box, 256);
-            if (count <= 0 || CheckHit(polys.get(), count, from, to, hit, 0, 1) >= 0 ||
-                CheckHitVertical(polys.get(), count, to, -(kEye + kDrop), hit, 1) < 0) {
-                continue; // a wall on the way, or no ground there
-            }
-            const float point[3] = {to[0], hit[1], to[2]};
-            if (!taken(point)) {
-                std::copy(point, point + 3, spot);
-                return true;
-            }
+    const auto                      free = [&](float *point) {
+        sceVu0FVECTOR from = {at[0], at[1] + kEye, at[2], 1.0f};
+        sceVu0FVECTOR to = {point[0], at[1] + kEye, point[2], 1.0f};
+        sceVu0FVECTOR hit{};
+        mgVu0FBOX     box{};
+        for (int axis = 0; axis < 3; ++axis) {
+            box.min[axis] = std::min(from[axis], to[axis]) - (axis == 1 ? kEye + kDrop : 10.0f);
+            box.max[axis] = std::max(from[axis], to[axis]) + 10.0f;
         }
-    }
-    return false;
+        box.min[3] = box.max[3] = 1.0f;
+        const int count = scene->GetColPoly(polys.get(), box, 256);
+        if (count <= 0 || CheckHit(polys.get(), count, from, to, hit, 0, 1) >= 0 ||
+            CheckHitVertical(polys.get(), count, to, -(kEye + kDrop), hit, 1) < 0) {
+            return false; // a wall on the way, or no ground there
+        }
+        point[1] = hit[1];
+        return !SpotIsHeld(player, point) && !character(point);
+    };
+    return FindBeside(at, yaw, free, spot);
 }
 
 namespace {
@@ -999,13 +994,13 @@ static void StandAtFloorStart(PlayerNo player, CCharacter2 *beside) {
     if (start) {
         parts[0]->GetPosition(at);
     }
-    const bool stands = start && FreeSpotBeside(player, at, spot);
+    const bool stands = start && FreeSpotBeside(player, at, turn[0], spot);
     if (stands) {
         body->SetPosition(spot);
         body->SetRotation(0.0f, turn[0], 0.0f);
     } else if (beside != nullptr) {
         beside->GetPosition(at);
-        if (FreeSpotBeside(player, at, spot)) {
+        if (FreeSpotBeside(player, at, beside->rotation[1], spot)) {
             body->SetPosition(spot);
         }
     }
@@ -1041,7 +1036,7 @@ static bool StandOnGround(PlayerNo player, const float *at, CCharacter2 *beside)
     sceVu0FVECTOR here{}, spot{};
     beside->GetPosition(here);
     std::copy_n(here, 4, spot);
-    FreeSpotBeside(player, here, spot); // (none free: the spot itself, ground at least)
+    FreeSpotBeside(player, here, beside->rotation[1], spot); // (none free: the spot itself, ground at least)
     BodyRow(player).object->SetPosition(spot);
     BodyRow(player).object->ResetDAPosition();
     Say("players: player %d's place has no ground now (%.1f %.1f %.1f): it stands beside who is here, at %.1f %.1f %.1f", player.number(), at[0], at[1], at[2], spot[0], spot[1], spot[2]);
@@ -1256,7 +1251,7 @@ bool JoinPlace(PlayerNo player) {
             g_arrival = Arrival{std::array<float, 3>{pos[0], pos[1], pos[2]}};
         }
     }
-    if (!body.mid_place || beside == nullptr || !FreeSpotBeside(player, pos, pos)) {
+    if (!body.mid_place || beside == nullptr || !FreeSpotBeside(player, pos, beside->rotation[1], pos)) {
         pos[0] += 30.0f * static_cast<float>(before); // (at the place's start the game then stands each where the place begins)
     }
     body.object->SetPosition(pos);
@@ -1410,6 +1405,7 @@ void LeaveBody(PlayerNo player) {
         return;
     }
     rod::Leaves(player); // (while its body and its values are here)
+    entrance::GoesOut(player); // (its walk in too, whichever way it leaves)
     MenuParts(player);   // (one named gone by a drop may play on by itself, and its bag is told: StepOut)
     CallEventOff(player, "it has left"); // (its own event too: event_slot.hpp)
     ShotLeaves(player); // (its Spheda shot ends with it, while its body is here: DC1 DCO-885)
@@ -1938,7 +1934,7 @@ void StandRestBeside(CCharacter2 *first) {
         }
         sceVu0FVECTOR spot{};
         std::copy_n(at, 4, spot);
-        FreeSpotBeside(player, at, spot); // (none free: the spot itself, ground at least)
+        FreeSpotBeside(player, at, first->rotation[1], spot); // (none free: the spot itself, ground at least)
         body->SetPosition(spot);
         body->SetRotation(first->rotation);
         body->ResetDAPosition();
