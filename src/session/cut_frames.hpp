@@ -47,7 +47,7 @@ struct LockstepCounts {
     long long differ = 0;      // ... differing
     long long asks = 0;        // "say your parts" asked
     long long says = 0;        // frames of parts said to an asker
-    long long rests = 0;       // rest words read whole (another copy in a load, s7-loads)
+    long long rests = 0;       // rest words of this group taken (another copy in a load, s7-loads)
     long long leaves = 0;      // Leave words read whole (s7-leave)
     long long gones = 0;       // gone words read whole
     long long probes = 0;      // probes sent to a silent member's link

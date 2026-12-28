@@ -689,11 +689,11 @@ void Lockstep::OnRest(const wire::Datagram &datagram) {
         ++counts_.refused;
         return;
     }
-    ++counts_.rests;
     ctl_.Plays(word->own);
     if (!StaysHere(word->own, word->stay)) {
         return; // (of another group, or before its In is taken here: said again)
     }
+    ++counts_.rests;
     if (led_.leader == from) {
         led_.grew_ms = NowMs(); // (its leader in a load: it holds nobody)
     }

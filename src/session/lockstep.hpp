@@ -451,10 +451,8 @@ public:
     // than its own, whoever it met since: that one's word of it still counts.
     bool CutOff() const { return cut_.off; }
     bool CutFrom() const { return cut_.off || cut_.company; }
-    // Whom this copy steps with now: who hears no rest word of it as it asks to come back, for they would take its players for resting (offer.hpp RestToldTo).
-    // Cut off: its own players alone, from the cut itself on (OwnGroup), so another cut on the same frame is told. Company: whom a cut copy met since, and does
-    // not ask to take it back. The link's rules and the cases' (link StartArrivalWord, SetWord, AskedOf).
-    wire::PlayerSet StepsWith() const, Company() const;
+    // Whom a cut copy met since, and does not ask to take it back (link AskedOf).
+    wire::PlayerSet Company() const;
     using CutFrames = session::CutFrames; // (cut_frames.hpp)
     const CutFrames &CutAt() const { return cut_; }
     bool Lost(PlayerNo player) const, NobodyServes() const, Silent(PlayerNo player) const; void HeardLeaves(wire::PlayerSet leaving); // one of the group this copy was cut off from, gone from here (CutLost); no copy is left that could take it in; nothing heard of its copy past the gone rule; they said they leave

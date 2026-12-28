@@ -71,10 +71,6 @@ void Lockstep::CutMeets(PlayerNo took, Tick frame) {
                   static_cast<long long>(frame), took.number(), cut_.leader->number());
 }
 
-wire::PlayerSet Lockstep::StepsWith() const {
-    return InNow();
-}
-
 wire::PlayerSet Lockstep::Company() const {
     return CutFrom() ? InNow() : wire::PlayerSet{};
 }

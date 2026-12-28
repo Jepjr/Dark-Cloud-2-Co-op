@@ -470,9 +470,9 @@ private:
 };
 
 // Whom an arriver tells that its players rest: every player but its own, for another may come to the same group at that moment, and waits for these frames
-// as the rest do (in no head yet); but not whom it still steps with as it asks (`company`: Lockstep::StepsWith), who
-// would take its players for resting.
-wire::PlayerSet RestToldTo(const OfferHead &head, wire::PlayerSet asked, wire::PlayerSet own, wire::PlayerSet company);
+// as the rest do (in no head yet), whom it stepped with as it asked too: that one may be on its way to the same group. Who is still in the old group
+// drops the word by its stay (RestWord::stay, Lockstep::StaysHere).
+wire::PlayerSet RestToldTo(wire::PlayerSet own);
 // ... and whose frames say how far they rest: the group's it comes to as the offer was made (OfferHead::in_now; its giver is in it). Not that of the anchor,
 // which may be from before some of it were in, and no other group's, whose frame numbers are its own.
 wire::PlayerSet RestMovedBy(const OfferHead &head, wire::PlayerSet own);
@@ -486,11 +486,11 @@ wire::PlayerSet RestMovedBy(const OfferHead &head, wire::PlayerSet own);
 class ArrivalWord {
 public:
     // `own`: this copy's players; `arriver`: its player an offer names; `leader`: the players of the copy asked, whose head alone is taken;
-    // `company`: the group this copy still steps in as it asks (none: empty); `delay`: the link's. Told is everybody who may wait for these frames, not
+    // `delay`: the link's. Told is everybody who may wait for these frames, not
     // the copy asked alone: RestToldTo; answered is the group in the head: RestMovedBy.
     // `refused`, `before`: after an offer whose state did not go in, that offer's number and its word, said until the next head
     // comes (its player stands in the group at rest by it until the leader takes it out).
-    ArrivalWord(transport::Endpoint &endpoint, wire::PlayerSet own, PlayerNo arriver, wire::PlayerSet leader, wire::PlayerSet company, int delay,
+    ArrivalWord(transport::Endpoint &endpoint, wire::PlayerSet own, PlayerNo arriver, wire::PlayerSet leader, int delay,
                 std::uint32_t refused = 0, std::shared_ptr<LoadWord> before = nullptr);
     void                      Heard(const transport::Received &received); // the reader thread's
     std::shared_ptr<LoadWord> Word() const;                               // made once its head came (nothing before)
@@ -499,7 +499,7 @@ private:
     transport::Endpoint      &endpoint_;
     wire::PlayerSet           own_;
     PlayerNo                  arriver_;
-    wire::PlayerSet           leader_, company_;
+    wire::PlayerSet           leader_;
     int                       delay_;
     std::uint32_t             refused_;
     std::shared_ptr<LoadWord> before_;

@@ -844,18 +844,17 @@ std::vector<LoggedFrame> Arrival::TakeFrames(Tick below) {
 
 // ---- an arriver's word from its head on (s7-drop-hold) ----
 
-wire::PlayerSet RestToldTo(const OfferHead &head, wire::PlayerSet asked, wire::PlayerSet own, wire::PlayerSet company) {
-    const wire::PlayerSet plays_with = company.Without(head.in_now);
-    return wire::PlayerSet::All().Without(own).Without(plays_with);
+wire::PlayerSet RestToldTo(wire::PlayerSet own) {
+    return wire::PlayerSet::All().Without(own);
 }
 
 wire::PlayerSet RestMovedBy(const OfferHead &head, wire::PlayerSet own) {
     return head.in_now.Without(own);
 }
 
-ArrivalWord::ArrivalWord(transport::Endpoint &endpoint, wire::PlayerSet own, PlayerNo arriver, wire::PlayerSet leader, wire::PlayerSet company, int delay,
+ArrivalWord::ArrivalWord(transport::Endpoint &endpoint, wire::PlayerSet own, PlayerNo arriver, wire::PlayerSet leader, int delay,
                          std::uint32_t refused, std::shared_ptr<LoadWord> before)
-    : endpoint_(endpoint), own_(own), arriver_(arriver), leader_(leader), company_(company), delay_(delay), refused_(refused), before_(std::move(before)) {}
+    : endpoint_(endpoint), own_(own), arriver_(arriver), leader_(leader), delay_(delay), refused_(refused), before_(std::move(before)) {}
 
 void ArrivalWord::Heard(const transport::Received &received) {
     std::shared_ptr<LoadWord> word;
@@ -873,7 +872,7 @@ void ArrivalWord::Heard(const transport::Received &received) {
                         players.push_back(LoadWord::Own{player, piece->head.pads_from, AtRest(piece->head.before[player.row()])});
                     }
                 }
-                word_ = std::make_shared<LoadWord>(endpoint_, own_, RestMovedBy(piece->head, own_), RestToldTo(piece->head, leader_, own_, company_), std::move(players), delay_, piece->head.pads_from + kKept - 1, std::nullopt, piece->head.pads_from);
+                word_ = std::make_shared<LoadWord>(endpoint_, own_, RestMovedBy(piece->head, own_), RestToldTo(own_), std::move(players), delay_, piece->head.pads_from + kKept - 1, std::nullopt, piece->head.pads_from);
                 coop::LogLine("session: arrival: offer %u's head: this copy's players at rest by its word from frame %lld, said by its "
                               "reader thread\n",
                               piece->number, static_cast<long long>(piece->head.pads_from));

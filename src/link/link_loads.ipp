@@ -153,11 +153,8 @@ bool AnchorWanted(const Link &l) {
 
 // An arriver's word from its offer's head on, said by its reader thread (session ArrivalWord): set as it starts to arrive.
 // `refused`, `before`: after an offer whose state did not go in here (session ArrivalWord).
-wire::PlayerSet StepsWith(const Link &l) { // whom this copy steps with as it asks (its first arrival: nobody)
-    return l.lockstep ? l.lockstep->StepsWith() : wire::PlayerSet{};
-}
 void StartArrivalWord(Link &l, PlayerNo own, std::uint32_t refused = 0, std::shared_ptr<session::LoadWord> before = nullptr) {
-    l.arrival_word = std::make_shared<session::ArrivalWord>(*l.endpoint, l.start.own, own, l.leader, StepsWith(l), std::clamp(l.start.delay, 0, session::kMaxDelay),
+    l.arrival_word = std::make_shared<session::ArrivalWord>(*l.endpoint, l.start.own, own, l.leader, std::clamp(l.start.delay, 0, session::kMaxDelay),
                                                              refused, std::move(before));
     std::shared_ptr<session::ArrivalWord> word = l.arrival_word;
     l.endpoint->SetAnswer(transport::Endpoint::Duty::kRest, [word](const transport::Received &received) { word->Heard(received); });
@@ -201,7 +198,7 @@ void SetWord(Link &l) {
             own.push_back(session::LoadWord::Own{player, head.pads_from, session::AtRest(head.before[player.row()])});
         }
     }
-    l.word = std::make_shared<session::LoadWord>(*l.endpoint, l.start.own, session::RestMovedBy(head, l.start.own), session::RestToldTo(head, l.leader, l.start.own, StepsWith(l)), std::move(own), l.start.delay,
+    l.word = std::make_shared<session::LoadWord>(*l.endpoint, l.start.own, session::RestMovedBy(head, l.start.own), session::RestToldTo(l.start.own), std::move(own), l.start.delay,
                                                  head.pads_from + session::kKept - 1, std::nullopt, head.pads_from);
     std::shared_ptr<session::LoadWord> word = l.word;
     l.endpoint->SetAnswer(transport::Endpoint::Duty::kRest, [word](const transport::Received &received) { word->Heard(received); });
@@ -379,7 +376,7 @@ bool Apart(const Link &l) {
 // word set once its head says the commanded frame. Not in a load (its load's word would be its group's: its next frame asks).
 void RejoinAsk(Link &l) {
     const PlayerNo met = *MeetingWith(l); // (Apart)
-    l.leader = CopyOf(met); // (the one copy that serves, so no two take it in; that its player rests is told to its group: session RestToldTo)
+    l.leader = CopyOf(met); // (the one copy that serves, so no two take it in; that its player rests is told to everybody: session RestToldTo)
     PlayerNo own = *l.first;
     for (PlayerNo player : AllPlayers()) {
         own = l.start.own.Has(player) && !l.start.own.Has(own) ? player : own;
