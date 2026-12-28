@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "coop/core/switches.hpp"
+#include "coop/players/coop_settings.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/state/checksum.hpp"
@@ -35,6 +36,7 @@ struct Row {
     std::uint32_t           answers_number = 0;
     std::uint32_t           answers_crossed = 0; // ... and the number of the asked's own ask of the player that had no answer here then (0: none)
     std::uint32_t           said[kWords] = {}; // WordOf
+    std::optional<PlayerNo> needs; // whom its last pick refused for being elsewhere was of (Counts::apart)
 };
 Row g_trade[kMaxPlayers];
 
@@ -90,9 +92,10 @@ void TradePart(PlayerNo player, state::Fields &fields) {
         kept[2 + 2 * i] = static_cast<std::int16_t>(row.kept[i].chr_no);
     }
     fields.Field("kept", kept, sizeof kept);
-    std::uint32_t across[5 + kWords] = {(row.across ? 1u : 0u) | (row.became ? 2u : 0u), row.bound ? static_cast<std::uint32_t>(row.bound->number()) : 0u, row.heard ? 1u : 0u,
-                                        row.answers ? static_cast<std::uint32_t>(row.answers->number()) : 0u, row.answers_number | row.answers_crossed << 11};
-    std::copy(std::begin(row.said), std::end(row.said), across + 5);
+    std::uint32_t across[6 + kWords] = {(row.across ? 1u : 0u) | (row.became ? 2u : 0u), row.bound ? static_cast<std::uint32_t>(row.bound->number()) : 0u, row.heard ? 1u : 0u,
+                                        row.answers ? static_cast<std::uint32_t>(row.answers->number()) : 0u, row.answers_number | row.answers_crossed << 11,
+                                        row.needs ? static_cast<std::uint32_t>(row.needs->number()) : 0u};
+    std::copy(std::begin(row.said), std::end(row.said), across + 6);
     fields.Field("across", across, sizeof across);
 }
 
@@ -225,6 +228,10 @@ std::optional<Ask> AskTo(PlayerNo asked) {
 
 Counts CountsOf(PlayerNo player) {
     return RowOf(player).counts;
+}
+
+std::optional<PlayerNo> NeedsHere(PlayerNo player) {
+    return RowOf(player).needs;
 }
 
 void Asked(PlayerNo asker, Character wants) {
@@ -530,7 +537,8 @@ void Moved() {
 }
 
 namespace {
-constexpr std::size_t kRowWords = 13 + 2 * kKeptWords + kWords;
+constexpr std::size_t kRowFixed = 15; // (the words before the kept ones)
+constexpr std::size_t kRowWords = kRowFixed + 2 * kKeptWords + kWords;
 } // namespace
 
 std::vector<unsigned char> Bytes() {
@@ -542,8 +550,8 @@ std::vector<unsigned char> Bytes() {
                                            row.counts.cancelled, row.counts.traded,
                                            (row.due ? 1u : 0u) | (row.across ? 2u : 0u) | (row.heard ? 4u : 0u) | (row.became ? 8u : 0u),
                                            row.change ? static_cast<std::uint32_t>(row.change->chr_no() + 1) : 0u, number(row.bound), number(row.answers),
-                                           row.answers_number, row.answers_crossed, static_cast<std::uint32_t>(row.kept_count)};
-        std::uint32_t *at = words + 13;
+                                           row.answers_number, row.answers_crossed, static_cast<std::uint32_t>(row.kept_count), row.counts.apart, number(row.needs)};
+        std::uint32_t *at = words + kRowFixed;
         for (int i = 0; i < row.kept_count; ++i) {
             at[2 * i] = static_cast<std::uint32_t>(row.kept[i].what);
             at[2 * i + 1] = static_cast<std::uint32_t>(row.kept[i].chr_no + 1);
@@ -584,7 +592,8 @@ bool Take(const unsigned char *bytes, std::size_t size) {
         fits = fits && wants;
         row.asked = player(words[0]);
         row.wants = wants.value_or(Character::Max());
-        row.counts = Counts{words[2], words[3], words[4], words[5]};
+        row.counts = Counts{words[2], words[3], words[4], words[5], words[13]};
+        row.needs = player(words[14]);
         row.due = (words[6] & 1u) != 0;
         row.across = (words[6] & 2u) != 0;
         row.heard = (words[6] & 4u) != 0;
@@ -597,11 +606,11 @@ bool Take(const unsigned char *bytes, std::size_t size) {
         fits = fits && words[6] < 16 && (!row.became || row.due) && words[10] < kNumbers && words[11] < kNumbers && words[12] <= static_cast<std::uint32_t>(kKeptWords);
         row.kept_count = fits ? static_cast<int>(words[12]) : 0;
         for (int i = 0; i < row.kept_count; ++i) {
-            const std::uint32_t what = words[13 + 2 * i], chr_no = words[14 + 2 * i];
+            const std::uint32_t what = words[kRowFixed + 2 * i], chr_no = words[kRowFixed + 1 + 2 * i];
             fits = fits && what <= static_cast<std::uint32_t>(TradeSay::kCancel) && chr_no <= 0x100;
             row.kept[i] = fits ? PlayerTradeInput{static_cast<TradeSay>(what), static_cast<int>(chr_no) - 1} : PlayerTradeInput{};
         }
-        std::copy_n(words + 13 + 2 * kKeptWords, kWords, row.said);
+        std::copy_n(words + kRowFixed + 2 * kKeptWords, kWords, row.said);
         for (int i = 0; i < kWords; ++i) {
             fits = fits && (row.said[i] == 0 || WordFits(i, row.said[i]));
         }
@@ -632,6 +641,17 @@ bool Request(PlayerNo player, HeroId wants) {
         ++RowOf(player).counts.refused;
         return true;
     }
+    // The host's Trade only together (DC1 coop_prompt.cpp:1572 SwapSameZone, :1616): refused at once, on the asker's screen alone. Asked as the pick
+    // is decided and never again: an ask that is up stands when the host turns it on, and is answered as it was asked.
+    if (!Here(*holder) && TradeOnlyTogether() && !SwitchOn(TestSwitch::kTradeAnywhere)) {
+        coop::LogLine("players: trade: player %d may not ask player %d for hero %d: in another place, and trades are only together\n", player.number(),
+                      holder->number(), whose.number());
+        Row &row = RowOf(player);
+        ++row.counts.refused;
+        ++row.counts.apart;
+        row.needs = holder;
+        return true;
+    }
     Asked(player, whose);
     return true;
 }
@@ -657,6 +677,10 @@ std::optional<Change> ChangeNow() {
         }
     }
     return std::nullopt;
+}
+
+bool LoadDue(PlayerNo player) {
+    return RowOf(player).due || RowOf(player).change.has_value();
 }
 
 void ChangeRan(PlayerNo player) {

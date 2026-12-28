@@ -1,0 +1,329 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from a093046886e8d2b002de573685cc52591de07e12
+to a2a4f38ef5cb8d2223052e71d146307d584a6dba
+@@ -1109,0 +1110,162
++static void TownWalk(CCharacter2 *&chara, int &wait_for_map, int &next_sub_map, int &game_progress, float &distance, float *position, float *ground_position, float *line_start, float *line_end, float *closest, CCameraControl *&camera, CameraCtrlParam *&camera_param, CameraCtrlParam *&default_param) {
+=2248 165b5390fc1d2e16
++
+=2251 7cc246c81266a86c
+~1728 b1394850524d0d52|        |
+~1729 209d8820b0a5f826|        |
+~1730 dee493313cceac9c|        |
+~1731 d96206b7f2622c63|        |
+~1732 102ca5a0d88c50fa|        |
+~1733 2bc9ac5cf896767a|        |
+~1734 ae68ac91dfff2ac6|        |
++
+~1736 2195a5a5f0737a47|        |
+~1737 2626dd763598e8c0|            |
+=1794 93ec518d9f3f81ca
+~1739 bca3ada27c75c6ad|            |
+~1740 fa6072b56a92cada|            |
+=1797 090cefca9398955c
+~1742 98b13b604371c805|            |
++
+~1744 90af7812cbea292e|            |
+~1719 559d751bdf2f8cd2|                |
++            }
++
+~1748 6618ad53c4dbc642|            |
+=1794 93ec518d9f3f81ca
+~1750 aa2e30072cc90c3e|            |
+~1751 cef628bdf10b49fd|            |
+=1797 090cefca9398955c
+~1753 6eedf3ebb0e0b4f9|            |
++
+~1744 90af7812cbea292e|            |
+~1719 559d751bdf2f8cd2|                |
++            }
++
+~1759 7b26b6fdacee3de8|            |
+=1794 93ec518d9f3f81ca
+~1761 656538ad9b220cb7|            |
+~1762 3ae8a41b43455473|            |
+=1797 090cefca9398955c
+~1764 08851d7214092f3e|            |
++
+~1744 90af7812cbea292e|            |
+~1719 559d751bdf2f8cd2|                |
++            }
++
+~1770 1f5442092cd9bde2|            |
+=1794 93ec518d9f3f81ca
+~1772 2462d5d3d4e4505f|            |
+~1773 4099d59cd739fbe1|            |
+=1797 090cefca9398955c
+~1775 057cf698610f3430|            |
++
+~1744 90af7812cbea292e|            |
+~1719 559d751bdf2f8cd2|                |
++            }
++
+~1781 c725ba49cf4e20bc|            |
+=1794 93ec518d9f3f81ca
+~1783 08556cd3714e07e9|            |
+~1784 d9b0a3987d1614a4|            |
+=1797 090cefca9398955c
+~1786 f403070001bb150d|            |
++
+~1744 90af7812cbea292e|            |
+~1719 559d751bdf2f8cd2|                |
++            }
++        }
++
+~1793 d6d5c9b4e24e1e82|        |
+~1738 7c9e4c740e6814d7|        |
+~1795 db75244af44b0097|        |
+~1796 1a5bb876b2499088|        |
+~1741 13160c72b558ade2|        |
+~1798 bef2cc3745018acf|        |
++
+~1800 a7711aea645110bf|        |
+~1801 1b0535700303579c|            |
+~1802 d15e01fac25d3468|            |
++        }
++
+~1805 f9324935c00649e3|        |
+~1738 7c9e4c740e6814d7|        |
+~1807 dca28cdf341ee331|        |
+~1808 2db43bcc08828551|        |
+~1741 13160c72b558ade2|        |
+~1810 9164c4495a96a70b|        |
++
+~1812 fb9ec19fff0d6a2b|        |
+~1813 c4bc42b2b2e9e664|            |
+~1814 cbd1d3e201c82364|                |
+~1815 ee7f8845fc5abd8b|                    |
++
+~1817 d87e804c85b22da0|                    |
+~1001 77a002cc1a44e31d|                        |
++                    }
++                }
+~1821 339cb0d3a415cfdc|            |
+~1822 44979fece6736f75|                |
++            }
++        }
++
+~1826 76401aa75acd3ad8|        |
++
+~1828 a3d0a3f14fb046f7|        |
+~1829 ab63148a9d4718d6|            |
+=1794 93ec518d9f3f81ca
+~1831 5a754a4292a3231d|            |
+~1832 dfa7f050969feec9|            |
+=1797 090cefca9398955c
+~1834 69ee8f084d5927a5|            |
++
+~1836 2a931873b1c480c8|            |
+~1837 2a19ce1dcdaaa412|                |
+=1847 53208d540ca5693b
++            }
++        }
++
+~1842 972a8e101874be1d|        |
+~1843 60e9cf7729f6edb9|        |
+~1844 ce1e0be97c827e00|        |
++
+~1846 2e7fe09f756e05b2|        |
+~1838 ec6e00a6d8ed8eb3|            |
++        }
++
+~1850 ce0305514d6e3209|        |
+~1851 754cb15e5eb52d90|        |
+~1852 b115a4f445204d13|        |
++
+~1854 5347f991310b713e|        |
+~1855 503c95468ebad671|            |
++        }
++
+~1858 ba851a4ff1d6258f|        |
+~1738 7c9e4c740e6814d7|        |
+~1860 86852d38638802cb|        |
+~1861 4e4b2aced5a71ca1|        |
+~1741 13160c72b558ade2|        |
+~1863 43b8a4666f41d830|        |
+~1864 a53250983b4b7272|        |
+~1425 9ee6396802cc12e1|        |
+~1866 bffa160d5653bb65|        |
+~1867 5e823579da536193|        |
++
+~1869 3724038e9722cfdd|        |
+~1870 76295bedb6e2e7bd|            |
+~1871 670655f96643da43|            |
+~1872 8edd6e58439fe936|            |
++        } else {
+~1874 a6165fbc7065e525|            |
+~1875 2f064326914e807d|            |
++        }
++
+~1878 81550a066bd5c868|        |
++
+~1880 5da66907f94604b8|        |
+~1881 2b90aedcd8c4f7a0|            |
++        }
++    }
++}
++
+@@ -1725,159 +1887,1
+- 2e18bcc12ac7fdc3
+- e3b0c44298fc1c14
+- 7cc8179a3a9aa581
+- b1394850524d0d52
+- 209d8820b0a5f826
+- dee493313cceac9c
+- d96206b7f2622c63
+- 102ca5a0d88c50fa
+- 2bc9ac5cf896767a
+- ae68ac91dfff2ac6
+- e3b0c44298fc1c14
+- 2195a5a5f0737a47
+- 2626dd763598e8c0
+- 7c9e4c740e6814d7
+- bca3ada27c75c6ad
+- fa6072b56a92cada
+- 13160c72b558ade2
+- 98b13b604371c805
+- e3b0c44298fc1c14
+- 90af7812cbea292e
+- bbc98d305d677db4
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 6618ad53c4dbc642
+- 7c9e4c740e6814d7
+- aa2e30072cc90c3e
+- cef628bdf10b49fd
+- 13160c72b558ade2
+- 6eedf3ebb0e0b4f9
+- e3b0c44298fc1c14
+- 90af7812cbea292e
+- bbc98d305d677db4
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 7b26b6fdacee3de8
+- 7c9e4c740e6814d7
+- 656538ad9b220cb7
+- 3ae8a41b43455473
+- 13160c72b558ade2
+- 08851d7214092f3e
+- e3b0c44298fc1c14
+- 90af7812cbea292e
+- bbc98d305d677db4
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- 1f5442092cd9bde2
+- 7c9e4c740e6814d7
+- 2462d5d3d4e4505f
+- 4099d59cd739fbe1
+- 13160c72b558ade2
+- 057cf698610f3430
+- e3b0c44298fc1c14
+- 90af7812cbea292e
+- bbc98d305d677db4
+- 0bf0a088a649c22d
+- e3b0c44298fc1c14
+- c725ba49cf4e20bc
+- 7c9e4c740e6814d7
+- 08556cd3714e07e9
+- d9b0a3987d1614a4
+- 13160c72b558ade2
+- f403070001bb150d
+- e3b0c44298fc1c14
+- 90af7812cbea292e
+- bbc98d305d677db4
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- d6d5c9b4e24e1e82
+- 93ec518d9f3f81ca
+- db75244af44b0097
+- 1a5bb876b2499088
+- 090cefca9398955c
+- bef2cc3745018acf
+- e3b0c44298fc1c14
+- a7711aea645110bf
+- 1b0535700303579c
+- d15e01fac25d3468
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- f9324935c00649e3
+- 93ec518d9f3f81ca
+- dca28cdf341ee331
+- 2db43bcc08828551
+- 090cefca9398955c
+- 9164c4495a96a70b
+- e3b0c44298fc1c14
+- fb9ec19fff0d6a2b
+- c4bc42b2b2e9e664
+- cbd1d3e201c82364
+- ee7f8845fc5abd8b
+- e3b0c44298fc1c14
+- d87e804c85b22da0
+- 8f9c70415233f3f5
+- aab81fdfa3632011
+- b8d1918176757f79
+- 339cb0d3a415cfdc
+- 44979fece6736f75
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 76401aa75acd3ad8
+- e3b0c44298fc1c14
+- a3d0a3f14fb046f7
+- ab63148a9d4718d6
+- 7c9e4c740e6814d7
+- 5a754a4292a3231d
+- dfa7f050969feec9
+- 13160c72b558ade2
+- 69ee8f084d5927a5
+- e3b0c44298fc1c14
+- 2a931873b1c480c8
+- 2a19ce1dcdaaa412
+- ec6e00a6d8ed8eb3
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 972a8e101874be1d
+- 60e9cf7729f6edb9
+- ce1e0be97c827e00
+- e3b0c44298fc1c14
+- 2e7fe09f756e05b2
+- 53208d540ca5693b
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- ce0305514d6e3209
+- 754cb15e5eb52d90
+- b115a4f445204d13
+- e3b0c44298fc1c14
+- 5347f991310b713e
+- 503c95468ebad671
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- ba851a4ff1d6258f
+- 93ec518d9f3f81ca
+- 86852d38638802cb
+- 4e4b2aced5a71ca1
+- 090cefca9398955c
+- 43b8a4666f41d830
+- a53250983b4b7272
+- 1b7ce6266182e3dd
+- bffa160d5653bb65
+- 5e823579da536193
+- e3b0c44298fc1c14
+- 3724038e9722cfdd
+- 76295bedb6e2e7bd
+- 670655f96643da43
+- 8edd6e58439fe936
+- 084e1512c6c04485
+- a6165fbc7065e525
+- 2f064326914e807d
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- 81550a066bd5c868
+- e3b0c44298fc1c14
+- 5da66907f94604b8
+- 2b90aedcd8c4f7a0
+- 86afdf70a95436e8
+- 2a44168318e224e1
++        CoopSeamTownWalk(TownWalk, TownPartRead, now_load_map_no, chara, wait_for_map, next_sub_map, game_progress, distance, position, ground_position, line_start, line_end, closest, camera, camera_param, default_param);

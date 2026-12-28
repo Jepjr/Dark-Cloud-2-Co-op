@@ -297,6 +297,10 @@ void SessionForget(int *loop_no, INIT_LOOP_ARG *arg) {
     coop::LogLine("link: the session is forgotten: the next one starts as at this copy's boot (%d over)\n", g_ending.over);
 }
 
+bool EndingRuns() {
+    return g_ending.close || g_ending.plays || g_ending.title;
+}
+
 int EndingStage() {
     return g_ending.stage;
 }

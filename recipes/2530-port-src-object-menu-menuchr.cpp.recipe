@@ -1,0 +1,9 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from 7d22918887fcfb55905df9bde7c1d147b7390b81
+to c5517b4cc9039b78c12f8213c9d0d48578b2d420
+@@ -4626,0 +4627,1
++                                    CoopSeamClassOwes(convert_table[select], ghobitbl[select]);
+@@ -4667,0 +4669,1
++                                    CoopSeamClassNoPlace();

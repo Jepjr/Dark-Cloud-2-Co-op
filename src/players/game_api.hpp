@@ -103,6 +103,8 @@
 // GetKeyListPtr, now_key, motion_status with CHARA_MOTION_* (character.hpp); GetMonsterHengeParam.
 // A player's own event (event_slot.cpp; s10-own-event): ExchangeEventProgram, DropEventProgram and AnswerEventItem, which recipe 2180's last line of
 // luau_runtime.cpp puts in that file (event_program.hpp); EventScriptSetup, RandomCircle and DNG_EVENT_RANDOM_CIRCLE (dng_main.hpp).
+// The parts of a town (town_parts.cpp; s10-part-each): ReadMapNumbers and WriteMapNumbers, mapjump.cpp's map numbers, which recipe 1600's
+// last line of mapjump.cpp puts in that file (coop/state/map_numbers.hpp).
 #pragma once
 
 #include <nlohmann/json.hpp> // a model's document (story_place.cpp MotionsOf)
@@ -118,6 +120,7 @@
 #include "audio/sound_runtime.hpp"
 #include "audio_assets.hpp"
 #include "dataread.hpp"
+#include "assets/data_registry.hpp" // DataReadBufferPath: the menus' main file's own path (body_files.cpp)
 #include "platform/datapacks.hpp"
 #include "character_motion.hpp" // Actions: whether a body's motion set is posed here (world.cpp BodyTreesSay)
 #include "actscript.hpp"
@@ -169,8 +172,13 @@
 #include "platform/files.hpp"
 #include "platform/game_loop_state.hpp"
 #include "platform/input.hpp"
+#include "platform/datapacks.hpp" // PrefetchEntries: a picture document's pictures read ahead (body_files.cpp), with texture_catalog's Find
 #include "platform/model_assets.hpp" // EstimateCharacterMemory: a model's document read ahead (body_files.cpp)
 int CoopReadPictures(const std::filesystem::path &gltf); // ... and its pictures (model_pictures.ipp, the last line of model_assets.cpp: recipe 2400)
+// A picture's levels, a copy of co-op's own, recoloured in place, and the port's two copies of the game's size made (icon_sheet_pixels.ipp, the
+// last line of mg_texture.cpp: recipe 2563), by the port's own lines; on any thread. Its size as the port keeps it, then in the game.
+void CoopRecolour(std::vector<std::vector<std::uint8_t>> &levels, std::vector<std::vector<std::uint8_t>> &logical, std::vector<std::vector<std::uint8_t>> &baseline,
+                  std::uint32_t physical_width, std::uint32_t physical_height, int width, int height, int mode);
 #include "pot.hpp"
 #include "quick_loadout.hpp" // PortQuickLoadoutTarget (body_files.cpp)
 #include "save_json.hpp"
@@ -190,6 +198,7 @@ int CoopReadPictures(const std::filesystem::path &gltf); // ... and its pictures
 #include "subgame.hpp"
 #include "userdata.hpp"
 #include "inventmn.hpp"
+#include "coop/state/map_numbers.hpp"
 
 // A state with a fishing in it (fishing_as_giver.ipp): fishing.cpp's own routines, which no header of the game's declares: the cast's moves read, and
 // loaded as the cast begins. Its others: sgLoopSubGame, sgBreakSubGame, GetNowSubGameInfo, FISHING_CHARA_MODE_*, ReadBGSync.

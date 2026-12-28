@@ -80,6 +80,17 @@ struct PlayerUserData {
     // and count taken from its place at the break, made a spectrum in a place frames later), as every copy's step has it.
     // Summed (the part "hand") and carried in the anchor with the hand (DCO2-NEW-coop-s7-own-menu-rest).
     std::array<unsigned char, kPlaceBytes> aside{};
+    // What a badge's class change of its own menu owes the player still (DCO2-NEW-coop-s10-class-reward-kept): the class is raised at one act, and its reward,
+    // then the last class's item, come at a press each, so a menu that ended between them left them unpaid. Noted by kClass, settled by the press's act
+    // (kClassReward, kClassItem) or, its menu ended, as what it holds goes home (acts.cpp ItemsHome). Summed and carried with the hand.
+    struct ClassOwed {
+        static constexpr std::uint8_t kNothing = 0, kReward = 1, kItem = 2; // (kReward: the last class's item after it)
+        std::uint8_t what = kNothing;
+        std::uint8_t class_level = 0; // the class it was raised to
+        std::uint8_t entry = 0;       // the page's reward table's entry for the badge
+        std::uint8_t item = 0;        // the last class's item's number
+    };
+    ClassOwed class_owed;
     // The profile's own aquarium (the game's CFishAquarium, bags.cpp checks its size), kept with its bag: in the game's record while
     // the aquarium is not shared and the player's values are in, as the bag is (the swap set's kept field "aquarium"). Decision 161.
     static constexpr std::size_t kAquariumBytes = 0x530;
@@ -260,11 +271,12 @@ struct PlayerLoadout {
 // The same page's class change (DCO2-NEW-coop-s7-own-badge-class), its three writes as the page makes them (recipe 1390):
 // Each names the badge (a: kMonster with its place in the box) and its class as the page saw it (b: kNone, its no).
 // kClass: the badge's class raised into the n-th form of the page's list of what it may grow into (quantity: the form's place
-// in that list); kClassReward: the reward made from the badge in the bag's first free place (quantity: the page's reward
-// table's entry for it, a function static the step cannot reach); kClassItem: the last class's item got (quantity: the
-// item's number; c: kNone, its count).
+// in that list, and c what the change owes the player from then on: ClassOwes); kClassReward: the reward made from the badge in the
+// bag's first free place (quantity: the page's reward table's entry for it, a function static the step cannot reach; c: kNone, 1 where
+// its page found no free place and said so); kClassItem: the last class's item got (quantity: the item's number; c: kNone, its count).
 // kLeave: the menu closed on a way out of the place (leave.hpp; s9-floors-apart), its result's three numbers: the next loop
-// (quantity), the map (a's slot and b's, the least 100 in a) and the floor plus one (c's slot).
+// (quantity), the map (a's slot and b's, the least 100 in a) and the floor plus one (c's slot); b's slot has ten times its price too
+// (way_price.hpp WayPrice; view own_writes.cpp puts it in as the menu closes).
 // kDownLeave: a fallen player's own box took its way out to the dungeon's town (quantity: what it pays, downs.hpp DownPay);
 // kRevive: a standing player's YES to "Use a Resurrection Powder?" beside a fallen one (quantity: the fallen player's number);
 // kHelp: a fallen player's call for help (its box's Triangle). Both downs.hpp.
@@ -284,6 +296,7 @@ enum class ActKind : unsigned char {
     kAgain, // (its place is to be loaded again, its numbers as kLeave's: leave.hpp LoadAgain; asked by the link, link_again.ipp)
     kSort, // (the bag sorted on an item page: quantity the kind of item its order starts from, the game's sort_top_type as its menu had it)
     kFuse, kBoil, kName, // (written into an item in place, its note WriteNote: a spectrum put into a weapon, a fish boiled, a new name; menu_writes.hpp)
+    kEventSilent, // (another player's own event waits for that one's answer and its copy is not heard: quantity the player, its note SilentNote; event_slot.hpp)
     kBuy, kSell, // (a shop's page of its own talk: bought, or sold from the place a, its note ShopNote: shop_acts.hpp)
     kCount
 };
@@ -456,9 +469,12 @@ struct PlayerAway {
     // ... and, in a town, which villagers its group has loaded: the main map's, and times 4 the house's or part's, each 0 none, 1 the day's,
     // 2 the night's (the game's villager_time and sub_villager_time, plus one): who comes there loads the same ones (s10-time-of-day).
     std::uint32_t villagers = 0;
-    // ... and, in Palm Brinks, the part of it that group has read (11 to 14; 10: none; 0: elsewhere, or not known), in a house the one its door stands
-    // in: who comes there loads the town with it (s10-part-given; core town_map.hpp).
+    // ... and, in Palm Brinks, that player's own part of it (11 to 14; 10: none; 0: elsewhere, or not known), in a house the one its door stands in,
+    // and the parts its copy holds, by slot (core town_map.hpp PartsWord): who comes there loads the town with those (s10-part-given, s10-part-each).
     std::uint32_t part = 0;
+    // ... and the last of its own parts known (0: none, or it was elsewhere since): kept while its word is not there, from its way out and in each load,
+    // till that names another place, it quits, or its copy answers nothing any more (link_tick.ipp TalkOfSilent). s10-part-each.
+    std::uint32_t last_part = 0;
     // ... and while it has a town's own talk half done there, by its group's words, a bit for each stream they come in (kHalfOfWorld: core kTalkHalf,
     // kHalfOwn: kOwnTalkHalf): a save here waits (event_slot.hpp TalkHalfDone).
     static constexpr std::uint32_t kHalfOfWorld = 1, kHalfOwn = 2;
@@ -521,6 +537,7 @@ struct PlayerFloorRow {
     std::optional<BodySlot> body; // nothing: no body in this place (not joined, or in another place: design-principles G)
     PlayerDoor              door; // ... out by a door alone: its body is kept here for its return (s9-part-house)
     int                     broken = 0; // its Ridepod or monster form stands broken down: its ticks so far, from 1 (downs.cpp HeldBroken); 0 not
+    bool                    scene_hero = false; // a scene's script loaded a hero into its body: its own comes back as the scene is over (scene_hero.ipp)
 };
 // SHARED, lifetime: tick. Set to {} at each tick's start, then filled from the commanded pads.
 struct PlayerTickRow {

@@ -8,6 +8,7 @@ void CoopSeamFramePads() {
     }
     link::Link &l = link::g_link;
     link::PartsStart(l); // (a join's frames over 30 ms said by their parts: link_frame_parts.ipp)
+    link::SteamLinkFrame(); // (this copy's Steam friends: a friend's code picked is asked below, theirs punched)
     link::JoinAskFrame(); // (the joiner's ask, its lobby, and the host's Endpoint before any link: s7-lobby)
     link::JoinerTalkFrame();
     link::HostListenFrame();
@@ -43,8 +44,8 @@ void CoopSeamFramePads() {
         const double                     walk_us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - walk).count();
         if (sums.size() != l.parts && !l.parts_said) {
             l.parts_said = true; // (a part registered after the link opened: a bug of the parts' start, said once)
-            coop::LogLine("link: the checksum has %zu parts at frame %lld, %zu when the link opened: frames not summed\n", sums.size(),
-                          static_cast<long long>(frame), l.parts);
+            state::PartsFault("link: the checksum has " + std::to_string(sums.size()) + " parts at frame " + std::to_string(frame) + ", " + std::to_string(l.parts) +
+                              " when the link opened: frames not summed");
         }
         lockstep.Ran(frame, l.unsummed ? std::vector<std::uint64_t>{} : sums); // (no sums: a frame not compared)
         l.desync_files->Hold(frame, l.held, walk_us);
@@ -90,6 +91,7 @@ void CoopSeamFramePads() {
         std::vector<session::Command> commands;
         if (player == lockstep.members().Now().leader) { // (a cut copy's too: it names its old group gone there, Lockstep::Lost)
             link::LeftElsewhere(l, commands);
+            link::EventsOfSilent(l, player);
         }
         if (player == link::OfferingPlayer(l)) { // the leader's offers, made as asked: each In with its input (s7-join-edges: the
             link::Part(l, link::FramePart::kFeed);
@@ -193,6 +195,7 @@ void CoopSeamFramePads() {
         link::AskOver(l);
     }
     link::AskMeets(l);
+    link::TownFrame(l);
     link::MeetDeclined(l);
     link::MeetingFrame(l);
     link::BuilderGivesBack(l);
@@ -294,6 +297,7 @@ int CoopSeamEventJump(int (*once)(), int *request) {
     }
     if (story && !alone) { // (everyone of the session here: all go together, as DC1's script exit keeps a pair together)
         coop::LogTold(link::g_told, "row: link jump player=" + std::to_string(jump->goer.number()) + " takes everyone: a story scene is still to come");
+        link::SayWayIn(l, jump->goer, wire::PlayerSet::All());
         link::AllGo(l, jump->door);
         return 1;
     }
@@ -315,6 +319,7 @@ void CoopSeamLoadFloor() {
         link::g_on_floor_load();
     }
     sync::FloorLoadTold(true);
+    before::FloorLoads();
 }
 
 // EditMapJump, EditGotoInterior, EditExitInterior, before each load starts: the load is of a town's place (sync PlaceLoading: its record's
@@ -323,6 +328,7 @@ void CoopSeamLoadTown(int map_no, int interior_no) {
     sync::TownLoadTold(map_no, interior_no);
     if (map_no >= 0) {
         state::SceneGoes(); // (a map jump, no house's door: the town's own stay in the pool there)
+        ArrivalBegins();
     }
     link::g_sub_villagers = false;
 }
@@ -353,16 +359,21 @@ void CoopSeamVillagerTime(int *night) {
     }
 }
 
-// The town a load goes to, with the part of it the group there has (link_again.ipp PartComing).
+// The town a load goes to, with the parts of it the group there has (link_again.ipp RoomsComing): the first by this load, the others after it.
 void CoopSeamTownPart(int *map_no) {
-    const int own = std::exchange(*map_no, link::PartComing(link::g_link, *map_no));
-    if (*map_no != own && IsTownPart(own)) { // (no ground may lie where that load puts its player)
+    const int                      own = *map_no;
+    const std::optional<TownRooms> rooms = link::RoomsComing(link::g_link, own);
+    RoomsAsked(rooms.value_or(TownRooms{}), own);
+    if (rooms) {
+        *map_no = rooms->part[0] != 0 ? rooms->part[0] : kTownOfParts;
+    }
+    if (rooms && IsTownPart(own) && !rooms->Holds(own)) { // (no ground may lie where that load puts its player)
         StartsAtTownStart();
     }
 }
 
 // A part of the town read beside the play, on the frames it takes: noted into this copy's record, which who comes here loads by. Said once it is whole.
-void CoopSeamPartLoads(int at) {
+static void PartLoads(int at) {
     if (at == 2) {
         state::PartFileDone();
     }
@@ -378,6 +389,16 @@ void CoopSeamPartLoads(int at) {
     }
     if (const std::optional<state::LoadCounted> counted = state::LoadRecordEnds(); counted && at == 2 && link::g_link.lockstep) {
         link::LoadRecordEnd(link::g_link, *counted, true);
+    }
+}
+// ... with the room that part goes into where the game has it, around all of that (players town_parts.hpp).
+void CoopSeamPartLoads(int at) {
+    if (at == 1) {
+        PartRoomStep(at);
+    }
+    PartLoads(at);
+    if (at != 1) {
+        PartRoomStep(at);
     }
 }
 
@@ -406,6 +427,7 @@ void CoopSeamLoadStart() {
     split::LoadBegins(); // (linked or not: a split screen's window changes its layout in it)
     link::Link &l = link::g_link;
     state::LoadRecordBegins(); // (linked or not: noted, nothing set; a number is set from a group's record alone: LoadRecordStart)
+    RoomsOver();
     if (l.endpoint) {
         state::WorldTexturesInOrder(); // (so what this place loads lies in one order on every copy, whatever each loaded before)
     }
@@ -457,6 +479,7 @@ void CoopSeamLoadEnd() {
         link::JoinTaken(l);
     }
     coop::FloorArrives();
+    coop::LostChaseArrives();
     if (const std::optional<state::LoadCounted> counted = state::LoadRecordEnds(); counted && l.lockstep) { // (an arriver's, linked in it, too)
         link::LoadRecordEnd(l, *counted);
     }
@@ -517,9 +540,11 @@ void CoopSeamEventPicture(char **name) {
     }
 }
 
-// _SET_EXIT_FLAG (event_func.cpp), told: the last ending's own end for a player taken there: its save first (state ending_save.hpp).
+// _SET_EXIT_FLAG (event_func.cpp), told: the last ending's own end for a player taken there: its save first (state ending_save.hpp). With no
+// ending playing it is a loss of the script's own: the group plays on (players downs.hpp SceneLost).
 void CoopSeamSceneExit(int *exit) {
-    if (*exit != 0 && link::EndingSaves()) {
+    const bool plays_on = link::g_link.lockstep && !link::EndingRuns() && !SwitchOn(TestSwitch::kEndingKeptLinked); // (the twin's ending goes to the title linked)
+    if (*exit != 0 && (link::EndingSaves() || (plays_on && SceneLost()))) {
         *exit = 0;
     }
 }

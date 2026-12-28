@@ -248,7 +248,7 @@ std::optional<ModsKept> Read(std::span<const unsigned char> bytes) {
     return reader.AtEnd() ? std::optional(std::move(held)) : std::nullopt;
 }
 
-void WriteBeside(const std::filesystem::path &save, const ModsKept &held, Stamp stamp, kept::Patience &patience) {
+bool StageBeside(kept::Together &files, const std::filesystem::path &save, const ModsKept &held, Stamp stamp, kept::Patience &patience) {
     const std::filesystem::path path = PathOf(save);
     std::vector<unsigned char>  bytes;
     Put(bytes, kMagic);
@@ -259,12 +259,11 @@ void WriteBeside(const std::filesystem::path &save, const ModsKept &held, Stamp 
         std::error_code error;
         if (std::filesystem::exists(path, error)) {
             kept::Another(path);
-            kept::Write(path, kHead + mods::kMostKept, IsFile, {}, patience);
         }
-        return;
+        return files.Stage(path, kHead + mods::kMostKept, IsFile, {}, {}, patience);
     }
-    const bool saved = kept::Write(path, kHead + mods::kMostKept, IsFile, bytes, patience);
-    LogLine("mods: what is kept with the save %s beside it, %zu bytes, counter %llu\n", saved ? "saved" : "NOT saved", bytes.size(), static_cast<unsigned long long>(stamp.counter));
+    return files.Stage(path, kHead + mods::kMostKept, IsFile, bytes,
+                       {"mods: what is kept with the save ", " beside it, " + std::to_string(bytes.size()) + " bytes, counter " + std::to_string(stamp.counter)}, patience);
 }
 
 ModsKept ReadBeside(const std::filesystem::path &save, Stamp stamp, kept::Patience &patience) {

@@ -1,0 +1,12 @@
+// Jep (co-op): the programs' own code page is UTF-8 (Windows 10 1903 and later; an older one ignores it). Without this, every narrow
+// path (fopen, GetModuleFileNameA, a path's string()) goes through the PC's code page, and in a folder whose path has letters that
+// page lacks the programs find nothing: not their own files. In darkchronicle.exe, dc2data.exe and luau-precompile.exe (src\utf8.cmake).
+// DC1's src\added\port\icon\utf8.rc (DCO-4169).
+1 24
+BEGIN
+    "<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>"
+    "<assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0"">"
+    "<application xmlns=""urn:schemas-microsoft-com:asm.v3""><windowsSettings>"
+    "<activeCodePage xmlns=""http://schemas.microsoft.com/SMI/2019/WindowsSettings"">UTF-8</activeCodePage>"
+    "</windowsSettings></application></assembly>"
+END

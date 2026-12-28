@@ -1,0 +1,7 @@
+# port/src/render/mg_texture.cpp from Chronicle's port/src/render/mg_texture.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_texture.cpp
+base port/src/render/mg_texture.cpp
+from ee5a7fbbe02ed614d05c7f2b2224e1a615911acf
+to a63aa59f170b77898fb30750c2b38dcc0a393792
+@@ -2437,0 +2438,1
++    CoopSeamFramePart("textures: a picture document's own next", std::string(relative_json_path).c_str());

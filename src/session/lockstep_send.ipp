@@ -239,8 +239,8 @@ void Lockstep::Input(PlayerNo player, const FrameInput &read, const std::vector<
 }
 
 // This copy's own players' frames in a message to these copies: from the oldest one of them may lack, the lowest any of them said it holds plus
-// one, as many as a player's share of the message takes. Whether the newest of each is among them.
-bool Lockstep::FillFrames(FrameMessage &message, wire::PlayerSet to, std::size_t share) const {
+// one, as many as a player's share of the message takes (`last`: the newest that it takes). Whether the newest of each is among them.
+bool Lockstep::FillFrames(FrameMessage &message, wire::PlayerSet to, std::size_t share, bool last) const {
     bool newest = true;
     message.players.clear();
     for (PlayerNo player : AllPlayers()) {
@@ -256,6 +256,18 @@ bool Lockstep::FillFrames(FrameMessage &message, wire::PlayerSet to, std::size_t
         from = std::max(from, own_last_[player.row()] - kKept + 1);
         while (from <= own_last_[player.row()] && Held(from, player) == nullptr) {
             ++from; // (before this copy's first input: nothing to send)
+        }
+        if (last) {
+            std::size_t room = kFramesHead;
+            Tick        first = own_last_[player.row()] + 1;
+            while (first > from && own_last_[player.row()] - first + 1 < kWindow) {
+                room += kInputBytes + CommandBytes(Held(first - 1, player)->commands);
+                if (room > share) {
+                    break;
+                }
+                --first;
+            }
+            from = first;
         }
         FrameMessage::Frames frames{player};
         frames.first = from;
@@ -274,6 +286,15 @@ bool Lockstep::FillFrames(FrameMessage &message, wire::PlayerSet to, std::size_t
         message.players.push_back(std::move(frames));
     }
     return newest;
+}
+
+// Whether a copy's round trip takes as many frames as this message to it has of a player, or nearly: its acks come some frames after that.
+bool Lockstep::OverOneMessage(PlayerNo copy, const FrameMessage &message) const {
+    constexpr int kAckFrames = 4;
+    const double  frame_ms = settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
+    return std::ranges::any_of(message.players, [&](const FrameMessage::Frames &frames) {
+        return delay_.RoundTrip(copy) >= (static_cast<double>(frames.inputs.size()) - kAckFrames) * frame_ms;
+    });
 }
 
 void Lockstep::SendFrames(const FrameMessage &message, wire::PlayerSet to, bool apart) {
@@ -328,7 +349,10 @@ void Lockstep::Send() {
     // One message to every copy whose lacking frames and this copy's newest fit in it. One that lacks more (held for its silence, its cable
     // out) is sent its own, from its oldest on, those that lack the same together: in one message to all, from the oldest any copy
     // lacks, no other was ever sent the newest frame (DC1 netplay_hold.cpp:1133: the held player's apart, in windows; twin frames-one-for-all).
-    wire::PlayerSet near = Elsewhere();
+    // One whose round trip is longer than the frames of one message is sent the newest ones too: its acks are always a round trip old, so by the
+    // oldest alone it took one message's frames in each trip, and every copy played at half the game's pace over 400 ms (DC1 netplay_hold.cpp
+    // HostlessRestBy: its windows go on to the newest frame; twin far-oldest-only).
+    wire::PlayerSet near = Elsewhere(), far;
     for (PlayerNo copy : AllPlayers()) {
         if (!near.Has(copy) || FillFrames(message, wire::PlayerSet::Of(copy), share) || SwitchOn(TestSwitch::kFramesOneForAll)) {
             continue;
@@ -337,10 +361,15 @@ void Lockstep::Send() {
         for (PlayerNo reader : AllPlayers()) {
             if (near.Has(reader) && InNow().Has(reader) && heard_from_[reader.row()] && std::ranges::equal(acked_[reader.row()], acked_[copy.row()])) {
                 alike = alike.With(wire::PlayerSet::Of(reader));
+                far = OverOneMessage(reader, message) ? far.With(wire::PlayerSet::Of(reader)) : far;
             }
         }
         near = near.Without(alike);
         SendFrames(message, alike, true);
+    }
+    if (!far.empty() && !SwitchOn(TestSwitch::kFarOldestOnly)) {
+        (void)FillFrames(message, far, share, true);
+        SendFrames(message, far, true);
     }
     if (!near.empty() || Elsewhere().empty()) {
         (void)FillFrames(message, near, share);
@@ -357,54 +386,12 @@ void Lockstep::Send() {
     }
 }
 
-void Lockstep::SendSilence(PlayerNo player, bool answer) {
-    const SilenceHold &hold = silence_[player.row()];
-    SilenceWord        word{player};
-    word.from = hold.from >= 0 ? hold.from : HeldThrough(player) + 1;
-    word.through = std::max(hold.through, word.from - 1);
-    word.released = hold.released && !answer;
-    word.answer = answer;
-    word.rest = hold.rest;
-    // The held player's last frames before its hold, that this copy has and another lacks (lost on their way, and their sender says nothing
-    // more): that copy stood for them until the gone word (DC1 netplay_hold.cpp, the hold's record; twin held-frames-unsaid).
-    Tick            first = word.from;
-    wire::PlayerSet lack;
-    for (PlayerNo copy : AllPlayers()) {
-        if (!answer && copy != player && Elsewhere().Only(InNow()).Has(copy) && heard_from_[copy.row()] && !SwitchOn(TestSwitch::kHeldFramesUnsaid)) {
-            const Tick lacks = acked_[copy.row()][player.row()] + 1;
-            first = std::min(first, std::max(lacks, word.from - kKept + 1));
-            lack = lacks < word.from ? lack.With(wire::PlayerSet::Of(copy)) : lack;
-        }
-    }
-    std::size_t used = 64 + kInputBytes;
-    for (Tick frame = first; frame < word.from && static_cast<int>(word.inputs.size()) < kWindow; ++frame) { // (as many as the word takes: the next say has the rest)
-        const Slot *slot = Held(frame, player);
-        const std::size_t size = slot != nullptr ? kInputBytes + CommandBytes(slot->commands) : 0;
-        if (used + size > wire::kMaxPayload || (slot == nullptr && !word.inputs.empty())) {
-            break;
-        }
-        if (slot != nullptr) { // (before the first: none kept, or before its input counted)
-            word.first = word.inputs.empty() ? frame : word.first;
-            word.inputs.push_back(slot->input);
-            word.commands.push_back(slot->commands);
-            used += size;
-        }
-    }
-    if (hold.from < 0 && word.inputs.empty()) {
-        return; // (not held, and nobody lacks a frame of it this copy has)
-    }
-    unsigned char buffer[wire::kMaxPayload];
-    wire::Writer  w(buffer);
-    WriteSilenceWord(w, word);
-    if (w.ok()) {
-        SendTo(wire::Kind::kSilenceHold, hold.from >= 0 ? Elsewhere().Only(InNow()) : lack, w);
-    }
-}
-
 void Lockstep::SendLeave() {
     unsigned char buffer[32];
     wire::Writer  w(buffer);
-    WriteLeaveWord(w, LeaveWord{settings_.own, leaving_, leaving_why_});
+    // (gone on: from Next() on this copy steps none of the group's frames; its outs ride a frame the input delay later. Twin went-on-by-out)
+    const bool went = leaving_why_ == LeaveWhy::kWentOn;
+    WriteLeaveWord(w, LeaveWord{settings_.own, leaving_, leaving_why_, !went ? Tick{-1} : SwitchOn(TestSwitch::kWentOnByOut) ? leaving_ : std::min(next_, leaving_)});
     // A quit is said to every player this copy started with, a copy cut off from its group (Elsewhere then empty) too: the group it
     // went apart from may still hold its players (DC1 netplay_link.cpp NetplayExitSay: "linked or apart"; s7-landing17-reds). Any
     // other why stays its group's: a copy that comes back says no leaving to the one it comes back to.

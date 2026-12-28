@@ -138,6 +138,7 @@ void Lockstep::HeardCutOff(const wire::Datagram &datagram) {
         if (const std::optional<GoneWord> word = ReadGoneWord(reader); word && settings_.own.Has(word->player)) {
             lacks = word->lacks >= 0 ? std::optional(word->lacks) : std::nullopt;
             apart = ApartBy(*word);
+            cut_.past_gone = cut_.past_gone || !word->parted;
             if (!word->parted && !std::exchange(cut_.dropped, true)) { // (past its hold: named gone there, the way back a rejoin)
                 Tell("row: link cut dropped next=" + std::to_string(next_));
             }
@@ -186,6 +187,15 @@ void Lockstep::SayCut(Tick from) {
     Tell("row: link cut said leader=" + std::to_string(leader->number()) + " lacks=" + std::to_string(word.lacks));
 }
 
+// Whether what this group did from `lacks` on cannot be told one player alone any more: PartsAfter says why.
+bool Lockstep::ToldAlready(Tick lacks) const {
+    bool told = lacks <= told_through_;
+    for (PlayerNo came : AllPlayers()) {
+        told = told || (InNow().Has(came) && members_.Now().pads_from[came.row()] > lacks);
+    }
+    return told && !SwitchOn(TestSwitch::kLatePartsTold);
+}
+
 // One this copy named gone lives: its copy was cut off and went on alone past the gone rule, and says so now that the link is back. It parts in place
 // after all, as one whose word came in time does (OnGone): a second out, as parted, from the first of this group's frames its copy lacks. As dropped
 // it was told nothing of what this group did, and came back to it in a world of its own (s14-named-gone; twin dropped-stays-gone). DC1's answer: a drop
@@ -198,11 +208,7 @@ void Lockstep::PartsAfter(PlayerNo player, Tick lacks) {
     // Not where those frames cannot be told it alone: what was found in them was told another player already, under numbers of its own, or a copy came
     // since that has none of them. Told anew, a kill counted twice for the third (measured: 9 or 12 for 6), and this one waited for a number that
     // never comes. It stays gone then, as before, its way back a rejoin: a bound, no mend (ledger; twin late-parts-told).
-    bool told = lacks <= told_through_;
-    for (PlayerNo came : AllPlayers()) {
-        told = told || (InNow().Has(came) && members_.Now().pads_from[came.row()] > lacks);
-    }
-    if (told && !SwitchOn(TestSwitch::kLatePartsTold)) {
+    if (ToldAlready(lacks)) {
         Tell("row: link gone stays player=" + std::to_string(player.number()) + " lacks=" + std::to_string(lacks) + " told=" + std::to_string(told_through_) + " next=" + std::to_string(next_));
         return;
     }
@@ -310,6 +316,7 @@ void Lockstep::CutLost() { // (its probes: AskQuiet)
             continue;
         }
         cut_.gone = cut_.gone.With(wire::PlayerSet::Of(player));
+        cut_.past_gone = true;
         Tell("row: link cut gone player=" + std::to_string(player.number()) + " next=" + std::to_string(next_) + " since=" + std::to_string(since));
         coop::LogLine("session: lockstep: frame %lld: nothing of player %d's copy, of the group this copy was cut off from, for %lld frames: gone\n",
                       static_cast<long long>(next_), player.number(), static_cast<long long>(kHoldMost));

@@ -4,6 +4,10 @@
 //                ours under Continue (Extras and Options a place down)
 //   Multiplayer  Host New Game, Host Continue, Join, Back
 //   Join         IP address, Code, Steam, Back
+//   Steam        the Steam friends hosting, three to a page (Left and Right turn it), Back (s7-steam-join; mockup 9 frames 01-06,
+//                DC1 FriendsLook): the pointer stays on its friend as the list changes, on Back once that friend is gone; a friend on
+//                another build is dim and refused; Cross asks as any join by a code, once Steam gave the friend's (lobby steam.hpp)
+// A line of help stands in the game's window under the rows where Steam has something to say (frames 01-03, 05, 06).
 // Circle backs out a level at every level (on the top level the game's own: to PUSH START). The game's rows stay the game's:
 // on a frame with no Up or Down the game's own lines choose them, with its select on the row our cursor is on (its sound, its
 // fade, its menu). IP address and Code open the game's name entry screen (the keyword entry an event opens: SetEventKeyword
@@ -16,11 +20,13 @@
 // A title with the hard disk row (TitleHDDCheckFlag: never on a PC) is the game's own, untouched.
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "coop/core/switches.hpp"
 #include "coop/lobby/host.hpp"
@@ -29,6 +35,7 @@
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/profiles.hpp"
 #include "coop/lobby/room.hpp"
+#include "coop/lobby/steam.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/ui_native.hpp"
@@ -40,12 +47,13 @@ namespace coop {
 namespace {
 
 // CONST. The rows of each level: a game row (its TITLE_MENU_* and its plate) or ours (words).
-enum class Act { kGame, kMultiplayer, kHostNew, kHostContinue, kJoin, kJoinAddress, kJoinCode, kJoinSteam, kBack };
+enum class Act { kGame, kMultiplayer, kHostNew, kHostContinue, kJoin, kJoinAddress, kJoinCode, kJoinSteam, kFriend, kBack };
 struct Row {
     Act               act;
     const char       *words;    // ours
     int               game;     // the game's TITLE_MENU_* (kGame)
     ui::TitleGameRow  plate;    // (kGame)
+    std::size_t       friend_at = 0; // (kFriend: which of lobby Steam's list)
 };
 constexpr Row kTop[] = {
     {Act::kGame, nullptr, TITLE_MENU_NEW_GAME, ui::TitleGameRow::kNewGame},
@@ -70,14 +78,16 @@ struct Rows {
     const Row *row;
     int        count;
 };
+constexpr Row  kFriendRow = {Act::kFriend, nullptr, -1, {}};
+constexpr int  kFriendsPage = 3; // (DC1's)
 constexpr Rows kLevels[] = {
     {kTop, static_cast<int>(std::size(kTop))},
     {kMultiplayer, static_cast<int>(std::size(kMultiplayer))},
     {kJoinRows, static_cast<int>(std::size(kJoinRows))},
 };
 // CONST. The game's own plates: the first row's top, the step between rows (TitleModeDraw), its menu's full alpha, and where
-// the message window's top sits (over the rows' middle).
-constexpr int   kFirstY = 0x64, kStepY = 0x3A, kWindowY = 0xA0;
+// the message window's top sits (over the rows' middle; the line of help's: under them).
+constexpr int   kFirstY = 0x64, kStepY = 0x3A, kWindowY = 0xA0, kHelpY = 323;
 constexpr float kFullAlpha = 128.0f;
 // CONST. The name entry screen's prompts (its message window: mockup 6 frames 04, 07b).
 constexpr char kCodePrompt[] = "Enter the host's code.";
@@ -105,12 +115,89 @@ struct TitleRows {
     std::string                    profile;        // the last profile name typed (the entry starts from it)
     bool                           continue_load = false; // Host Continue: the game's load screen is open for the host's lobby
     std::optional<std::array<int, sizeof MenuArg.result / sizeof MenuArg.result[0]>> loaded; // ... and the save it loaded: the load's result, held
+    std::vector<SteamFriend>       friends;  // Join > Steam's list, as last looked at
+    std::array<Row, kFriendsPage + 1> friend_rows{}; // ... its rows: a page of them, then Back
+    int                            friend_count = 0;
+    int                            page = 0;
     TitleShown                     shown;
 };
 TitleRows g_title;
 
-const Rows &Level() {
+Rows Level() {
+    if (g_title.level == TitleLevel::kFriends) {
+        return {g_title.friend_rows.data(), g_title.friend_count};
+    }
     return kLevels[static_cast<int>(g_title.level)];
+}
+
+int FriendPages() {
+    return std::max(1, (static_cast<int>(g_title.friends.size()) + kFriendsPage - 1) / kFriendsPage);
+}
+
+// The page's rows made anew.
+void FriendRows() {
+    TitleRows &t = g_title;
+    t.page = std::clamp(t.page, 0, FriendPages() - 1);
+    t.friend_count = 0;
+    for (std::size_t i = static_cast<std::size_t>(t.page * kFriendsPage); i < t.friends.size() && t.friend_count < kFriendsPage; ++i) {
+        Row &row = t.friend_rows[static_cast<std::size_t>(t.friend_count++)];
+        row = kFriendRow;
+        row.friend_at = i;
+    }
+    t.friend_rows[static_cast<std::size_t>(t.friend_count++)] = kMultiplayer[std::size(kMultiplayer) - 1];
+}
+
+// The friend a row is, nothing for any other row.
+const SteamFriend *FriendOf(const Row &row) {
+    return row.act == Act::kFriend && row.friend_at < g_title.friends.size() ? &g_title.friends[row.friend_at] : nullptr;
+}
+
+// Join > Steam's list as Steam has it now (DC1 FriendsLook): the pointer on the same friend's game, on Back when it was there or
+// that game is gone.
+void FriendsLook() {
+    TitleRows &t = g_title;
+    if (t.friends == lobby::Steam().friends) {
+        return;
+    }
+    const SteamFriend *on = FriendOf(t.friend_rows[static_cast<std::size_t>(t.row)]);
+    const std::uint64_t was = on != nullptr ? on->lobby : 0;
+    t.friends = lobby::Steam().friends;
+    const auto still = std::find_if(t.friends.begin(), t.friends.end(), [&](const SteamFriend &f) { return was != 0 && f.lobby == was; });
+    const int  at = static_cast<int>(still - t.friends.begin());
+    if (still != t.friends.end()) {
+        t.page = at / kFriendsPage;
+    }
+    FriendRows();
+    t.row = still != t.friends.end() ? at % kFriendsPage : t.friend_count - 1;
+}
+
+// The line of help under the rows, "" for none (DC1 RowHint).
+std::string HelpWords() {
+    const SteamDoorNow &steam = lobby::Steam();
+    const Row          &on = Level().row[g_title.row];
+    if (g_title.level == TitleLevel::kJoin) {
+        return on.act == Act::kJoinSteam && !steam.set_up ? "Steam is not set up.\nRun Set up Steam.bat in the launcher folder." : "";
+    }
+    if (g_title.level != TitleLevel::kFriends) {
+        return "";
+    }
+    if (!steam.set_up) {
+        return "Steam is not set up.\nRun Set up Steam.bat in the launcher folder.";
+    }
+    if (!steam.running) {
+        return "Steam is not running.\nOpen Steam and sign in: the list fills then.";
+    }
+    if (steam.failed) {
+        return "Steam couldn't start.";
+    }
+    const std::string page = FriendPages() > 1 ? "Page " + std::to_string(g_title.page + 1) + " of " + std::to_string(FriendPages()) + "." : "";
+    if (const SteamFriend *f = FriendOf(on)) {
+        return f->build_differs ? f->name + " runs another build of\nDark Cloud 2 Co-op."
+                              : (f->invited ? f->name + " invited you: join their game." : "Join " + f->name + "'s game.") + (page.empty() ? "" : "\n" + page);
+    }
+    return !steam.listed           ? "Looking for Steam friends hosting..."
+           : g_title.friends.empty() ? "No Steam friend is hosting yet.\nThe list looks again every few seconds."
+                                     : page;
 }
 
 int TopRowOfGame(int select) {
@@ -136,6 +223,22 @@ int RowOf(const Row *rows, int count, Act act) {
     return 0;
 }
 
+// Back, or Circle: a level up, on the row that led here.
+void LevelUp() {
+    switch (g_title.level) {
+        case TitleLevel::kFriends:
+            Enter(TitleLevel::kJoin, RowOf(kJoinRows, static_cast<int>(std::size(kJoinRows)), Act::kJoinSteam));
+            return;
+        case TitleLevel::kJoin:
+            Enter(TitleLevel::kMultiplayer, RowOf(kMultiplayer, static_cast<int>(std::size(kMultiplayer)), Act::kJoin));
+            return;
+        case TitleLevel::kMultiplayer:
+        case TitleLevel::kTop:
+            Enter(TitleLevel::kTop, RowOf(kTop, static_cast<int>(std::size(kTop)), Act::kMultiplayer));
+            return;
+    }
+}
+
 // The window's frame: the ask, once the name entry gave its text. The host's Hello the same: link opens the joiner's room on
 // that verdict, and the lobby opens on the first room the host says with a seat for this copy (the joiner names its profile
 // in the lobby, its New profile row); a room with no seat ends the room and the window says why (lobby NoSeatWords: the
@@ -152,7 +255,7 @@ bool WindowKey(int push) {
         LobbyScreenNext();
         return false;
     }
-    const bool asking = join.stage == lobby::JoinStage::kAsking || join.stage == lobby::JoinStage::kSame; // (kSame: its room not heard yet)
+    const bool asking = join.stage == lobby::JoinStage::kFinding || join.stage == lobby::JoinStage::kAsking || join.stage == lobby::JoinStage::kSame; // (kSame: its room not heard yet)
     if ((push & MENU_PUSH_BUTTON_CANCEL) || (!asking && (push & MENU_PUSH_BUTTON_DECIDE))) {
         ui::Sound(asking ? ui::Se::Refused : ui::Se::Decide);
         lobby::EndJoin();
@@ -224,7 +327,7 @@ void JoinFirstPane(TitleRows &t) {
     }
     // (this pane's own ask, not answered yet, gives way to the first pane's next game: one by a code is asked for ever)
     const lobby::JoinNow &join = lobby::Join();
-    const bool            gives_way = join.stage == lobby::JoinStage::kAsking && !join.keep;
+    const bool            gives_way = join.stage == lobby::JoinStage::kAsking && !join.keep && !join.steam;
     if (game.typed != t.pane_asked && (game.typed.empty() || gives_way || (!t.window && !t.entry && join.stage == lobby::JoinStage::kNone))) {
         t.pane_asked = game.typed;
         if (!game.typed.empty()) {
@@ -272,6 +375,16 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
         t.window = true;
         ui::Sound(ui::Se::Window);
     }
+    if (t.level == TitleLevel::kFriends) {
+        lobby::SteamListSeen();
+        FriendsLook();
+        if (!t.window && lobby::Join().stage == lobby::JoinStage::kFinding) { // (an invite accepted in Steam: its join, in its window)
+            t.window = true;
+            ui::Sound(ui::Se::Window);
+        }
+    } else if (t.level == TitleLevel::kJoin) {
+        lobby::SteamLookSeen();
+    }
     if (t.window && WindowKey(push)) {
         return 1;
     }
@@ -291,8 +404,8 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
         t.row = TopRowOfGame(*select);
         t.written = *select;
     }
-    const Rows &rows = Level();
-    const Row  &on = rows.row[t.row];
+    const Rows rows = Level();
+    const Row &on = rows.row[t.row];
     const int   move = (GamePad__2.Down(PAD_DOWN) != 0 ? 1 : 0) - (GamePad__2.Down(PAD_UP) != 0 ? 1 : 0);
     if (GamePad__2.Down(PAD_DOWN) != 0 || GamePad__2.Down(PAD_UP) != 0) {
         const int to = std::clamp(t.row + move, 0, rows.count - 1);
@@ -306,6 +419,16 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
         }
         return 1;
     }
+    if (const int turn = (GamePad__2.Down(PAD_RIGHT) != 0 ? 1 : 0) - (GamePad__2.Down(PAD_LEFT) != 0 ? 1 : 0); t.level == TitleLevel::kFriends && turn != 0) {
+        const int page = std::clamp(t.page + turn, 0, FriendPages() - 1);
+        if (page != t.page) {
+            t.page = page;
+            FriendRows();
+            t.row = std::min(t.row, t.friend_count - 1);
+            ui::Sound(ui::Se::Cursor);
+        }
+        return 1;
+    }
     const bool decide = (push & MENU_PUSH_BUTTON_DECIDE) != 0 || start != 0;
     if (on.act == Act::kGame) {
         return 0; // the game's own choice and cancel, its select on this row
@@ -315,11 +438,7 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
             return 0; // the game's own: to PUSH START
         }
         ui::Sound(ui::Se::Refused);
-        if (t.level == TitleLevel::kMultiplayer) {
-            Enter(TitleLevel::kTop, RowOf(kTop, static_cast<int>(std::size(kTop)), Act::kMultiplayer));
-        } else {
-            Enter(TitleLevel::kMultiplayer, RowOf(kMultiplayer, static_cast<int>(std::size(kMultiplayer)), Act::kJoin));
-        }
+        LevelUp();
         return 1;
     }
     if (!decide) {
@@ -337,11 +456,7 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
             return 1;
         case Act::kBack:
             ui::Sound(ui::Se::Refused);
-            if (t.level == TitleLevel::kJoin) {
-                Enter(TitleLevel::kMultiplayer, RowOf(kMultiplayer, static_cast<int>(std::size(kMultiplayer)), Act::kJoin));
-            } else {
-                Enter(TitleLevel::kTop, RowOf(kTop, static_cast<int>(std::size(kTop)), Act::kMultiplayer));
-            }
+            LevelUp();
             return 1;
         case Act::kJoinAddress:
         case Act::kJoinCode:
@@ -369,8 +484,30 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
             lobby::RoomOpenHost("", lobby::ProfilesRead());
             LobbyScreenNext();
             return 1;
+        case Act::kJoinSteam:
+            if (!lobby::Steam().set_up) {
+                ui::Sound(ui::Se::Refused); // (the line of help says what to do: frame 05)
+                return 1;
+            }
+            ui::Sound(ui::Se::Decide);
+            t.friends.clear();
+            t.page = 0;
+            FriendRows();
+            Enter(TitleLevel::kFriends, 0);
+            lobby::SteamListSeen();
+            return 1;
+        case Act::kFriend: {
+            const SteamFriend *f = FriendOf(on);
+            if (f == nullptr || f->build_differs) {
+                ui::Sound(ui::Se::Refused);
+                return 1;
+            }
+            lobby::PickSteamFriend(f->lobby, f->name);
+            t.window = true;
+            ui::Sound(ui::Se::Window);
+            return 1;
+        }
         default:
-            ui::Sound(ui::Se::Refused); // Steam (Left: s7-steam's friends path gives no join target yet)
             return 1;
     }
 }
@@ -381,7 +518,7 @@ void coop::TitleRowsPlates(int x, int *row_num, int select, float menu_alpha, in
         return;
     }
     (void) select;
-    const Rows &rows = Level();
+    const Rows  rows = Level();
     TitleShown &shown = t.shown;
     ++shown.frames;
     shown.level = t.level;
@@ -390,12 +527,15 @@ void coop::TitleRowsPlates(int x, int *row_num, int select, float menu_alpha, in
     for (int r = 0; r < rows.count; ++r) {
         const Row  &row = rows.row[r];
         const float y = static_cast<float>(kFirstY + r * kStepY);
-        const bool  dim = row.act == Act::kGame && row.game == TITLE_MENU_OMAKE && omake_enabled == 0;
+        const SteamFriend *f = FriendOf(row);
+        const char *words = f != nullptr ? f->name.c_str() : row.words;
+        const bool  dim = f != nullptr ? f->build_differs : row.act == Act::kGame && row.game == TITLE_MENU_OMAKE && omake_enabled == 0;
         const ui::Box box = row.act == Act::kGame ? ui::TitleGamePlate(static_cast<float>(x), y, row.plate, dim, menu_alpha)
-                                                  : ui::TitleWordsPlate(static_cast<float>(x), y, row.words, false, menu_alpha);
+                                                  : ui::TitleWordsPlate(static_cast<float>(x), y, words, dim, menu_alpha);
         if (r < kTitleRowsMost) {
             shown.plate[r] = {box.x, box.y, box.w, box.h};
-            std::snprintf(shown.words[r], sizeof shown.words[r], "%s", row.words != nullptr ? row.words : "(game)");
+            std::snprintf(shown.words[r], sizeof shown.words[r], "%s", words != nullptr ? words : "(game)");
+            shown.dim[r] = dim;
         }
         if (r == t.row && cursor_goal_y != nullptr) {
             *cursor_goal_y = y;
@@ -409,11 +549,17 @@ void CoopSeamTitleMenuDrawn() {
     shown.window = {};
     shown.window_words[0] = 0;
     if (!g_title.window) {
+        const std::string help = g_title.entry || !g_title.full_seen ? std::string() : HelpWords();
+        if (!help.empty()) {
+            const ui::Box box = ui::MessageWindow(help.c_str(), kHelpY);
+            shown.window = {box.x, box.y, box.w, box.h};
+            std::snprintf(shown.window_words, sizeof shown.window_words, "%s", help.c_str());
+        }
         return;
     }
     const lobby::JoinNow &join = lobby::Join();
     std::string           words = join.words;
-    if (const std::string own = lobby::OwnCodeLine(); join.stage == lobby::JoinStage::kAsking && !own.empty()) {
+    if (const std::string own = lobby::OwnCodeLine(); join.stage == lobby::JoinStage::kAsking && !join.steam && !own.empty()) {
         words += "\n" + own; // a join by code: this copy's own code, for a host behind a strict router (mockup 9 frames 20, 21)
     }
     const ui::Box         box = ui::MessageWindow(words.c_str(), kWindowY);

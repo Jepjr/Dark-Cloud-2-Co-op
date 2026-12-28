@@ -1,0 +1,43 @@
+# port/src/render/mg_texture.cpp from Chronicle's port/src/render/mg_texture.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_texture.cpp
+base port/src/render/mg_texture.cpp
+from b35f08efed76ab2f4101d2704a6627fcb6e81440
+to 97d97693c57b5dba776d22d12a7f42d41c9f520d
+@@ -1718,0 +1719,19
++static void RecolouredPixels(const mgCTexture *source, MgTextureColorMode mode, CatalogPixels &pixels) {
+=1805 5d48becc25d65708
+=1806 539d76f1a14f9a0f
+=1807 457f797a58f3a84e
+=1808 2f9472144c4415c8
+=1809 0394fc34d6dabecc
++    } else {
+=1811 d8f21b80434e0730
+=1812 d5f23189346c87fd
+=1813 1b5ac05e377c8d83
+=1814 c5e917b1bb0b04a7
+=1815 3c23da54b04afeda
+=1816 6e2240332eda1976
+=1817 b39fd0de00d188b6
++        }
++    }
+=1820 b0f7d391e9560c3e
++}
++
+@@ -1805,16 +1824,1
+- 5d48becc25d65708
+- 539d76f1a14f9a0f
+- 457f797a58f3a84e
+- 2f9472144c4415c8
+- 0394fc34d6dabecc
+- d625d7ab43bcf189
+- d8f21b80434e0730
+- d5f23189346c87fd
+- 1b5ac05e377c8d83
+- c5e917b1bb0b04a7
+- 3c23da54b04afeda
+- 6e2240332eda1976
+- b39fd0de00d188b6
+- 2a44168318e224e1
+- 28d86778615f6af4
+- b0f7d391e9560c3e
++    RecolouredPixels(source, mode, pixels);

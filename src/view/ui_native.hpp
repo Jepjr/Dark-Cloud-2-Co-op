@@ -6,6 +6,7 @@
 //   Text        the game's font (CFont::DrawDirect, the shadow the menus' names have)
 //   SmallMessage  the floor's small message line (ClsMes: Preset 4, window mode 7), one of our own
 //   MapArrow    the floor map's own arrow (CMiniMapSymbol::DrawSymbol_Chara), in a player's colour
+//   *LockCorners  the lock-on's four corners (CLockOnModel::Draw), in a player's colour
 //   PlaceTitle  a place's name as the save list and the menu say it (GetMapTitle)
 //   Title*      the title menu's plates (TitleModeDraw's sprites on the title atlas: a game row's own cell, lettered by the
 //               port's DrawTitleLettering as the game's are; our words on the port's blank plate, in its ChronicleTwoTitle lettering)
@@ -17,6 +18,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -84,11 +86,25 @@ enum class TextSize { Name, Words, Message }; // (Message: the game's message wi
 Box Text(float x, float y, const char *text, PlayerRgb colour, TextSize size, float fade = 1.0f);
 // The width Text draws it at.
 float TextWidth(const char *text, TextSize size);
-// The floor map's arrow of a body, in the player's colour. Between ArrowColourIn and ArrowColourOut the game's own arrow
-// draws in that colour too.
+// The floor map's arrow of a body, in the player's colour. Between PlayerColourIn and PlayerColourOut the game's own arrow
+// and its lock-on's corners draw in that colour too.
 void MapArrow(CActionChara *body, PlayerNo player);
-void ArrowColourIn(PlayerNo player);
-void ArrowColourOut();
+void PlayerColourIn(PlayerNo player);
+void PlayerColourOut();
+// A lock-on's corners as they were drawn (CLockOnModel::Draw; mockup lock-on): the outer edges in sixteenths of the HUD's places, the
+// colour they had and how strong (0x80: whole). Not drawn: off the screen, or the monster is not near the player this copy draws.
+struct LockCorners {
+    bool      drawn = false;
+    int       left = 0, top = 0, right = 0, bottom = 0;
+    PlayerRgb colour{0, 0, 0};
+    int       strength = 0;
+};
+// The corners of a player who is locked on, whose actor is in (BesideViewPass), in its colour and fainter, so many steps outside the
+// game's place. Never for one who is not locked on: the game draws the yellow diamond then, which is each player's own.
+LockCorners BesideLockCorners(PlayerNo player, int step);
+// Around the game's own draw of the lock-on: in this player's colour (nothing: the game's red). Out says what it drew.
+void        OwnLockCornersIn(std::optional<PlayerNo> player);
+LockCorners OwnLockCornersOut();
 // The name of the place whose map the game numbers map_no, or "".
 const char *PlaceTitle(int map_no);
 

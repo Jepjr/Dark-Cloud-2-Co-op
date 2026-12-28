@@ -1,0 +1,71 @@
+# port/src/render/mg_texture.cpp from Chronicle's port/src/render/mg_texture.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_texture.cpp
+base port/src/render/mg_texture.cpp
+from a63aa59f170b77898fb30750c2b38dcc0a393792
+to b35f08efed76ab2f4101d2704a6627fcb6e81440
+@@ -1685,0 +1686,33
++static void RecolourPixels(CatalogPixels &pixels, MgTextureColorMode mode) {
+=1787 2bf38da8ebf74b3b
+=1788 c3613218df6df40a
+=1789 ebeca6ec895b4040
+=1790 790e153718800597
+=1791 712d16588be5791b
+=1792 dd7fe475e9b7cf0b
+=1793 ea1bb223ffca830e
+=1794 371eba4c922ab035
++                    }
++                    break;
+=1797 83f47fda5afaee67
+=1798 f607bd31bff09a67
++                    break;
+=1800 53d72ae1e8dbbb31
+=1801 59d7ea58d9461960
+=1802 a33371102bf7cb95
+=1803 640c3af1b68a0c3c
+=1804 d70e9009c8288b36
++                    break;
++                }
+=1807 b523151feb676961
+=1808 99d14161ce8314bf
+=1809 1385572c1f585728
+=1810 da732cc0f9aa2f60
+=1811 733d57ed9ddb9814
++                    break;
++                }
++            }
++        }
++    }
++}
++
+@@ -1787,30 +1820,1
+- 2bf38da8ebf74b3b
+- c3613218df6df40a
+- ebeca6ec895b4040
+- 790e153718800597
+- 712d16588be5791b
+- dd7fe475e9b7cf0b
+- ea1bb223ffca830e
+- 371eba4c922ab035
+- b8d1918176757f79
+- b9d8d04521689979
+- 83f47fda5afaee67
+- f607bd31bff09a67
+- b9d8d04521689979
+- 53d72ae1e8dbbb31
+- 59d7ea58d9461960
+- a33371102bf7cb95
+- 640c3af1b68a0c3c
+- d70e9009c8288b36
+- b9d8d04521689979
+- 0bf0a088a649c22d
+- b523151feb676961
+- 99d14161ce8314bf
+- 1385572c1f585728
+- da732cc0f9aa2f60
+- 733d57ed9ddb9814
+- b9d8d04521689979
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- 28d86778615f6af4
++    RecolourPixels(pixels, mode);

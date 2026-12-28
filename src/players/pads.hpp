@@ -19,6 +19,7 @@ std::optional<PlayerNo> OutsidePlayer();
 // Link's, each frame it takes (FollowApplied): who is in this copy's group, as bits, by the member table; nothing at the session's end. On every
 // copy, cut off or not: a copy's own past must not decide what a step reads, as one that was cut may have company that never was.
 void SetLinkGroup(std::optional<std::uint32_t> players);
+bool InLinkGroup(PlayerNo player); // (unlinked: everybody is)
 void ResetLinkGroup(PlayerNo player); // (the record registry's: a player that leaves is of no group)
 // After the holder's pass, which leaves its own pad in the globals: that player's again, where it is another.
 void PadAfterHolderPass();

@@ -185,6 +185,28 @@ void CoopSeamVillagerPoses(CScene *scene) {
     }
 }
 
+// Beside the photo's: every villager's step, for every player. One the game's call holds already is not taken again (its stay is counted up), so each is
+// let go once.
+void CoopSeamVillagersStay(CScene *scene, int (&stay)[32]) {
+    if (SwitchOn(TestSwitch::kVillagersStayOne)) {
+        return;
+    }
+    for (PlayerNo player : AllPlayers()) {
+        CActionChara *const body = InPlace(player) ? BodyOf(player) : nullptr;
+        if (body == nullptr) {
+            continue;
+        }
+        float near[4]{};
+        int   held[32]{};
+        body->GetPosition(near);
+        near[3] = 30.0f; // (EditLoop's own reach)
+        scene->StayNearVillager(near, held);
+        for (int i = 0; i < scene->villager_mngr.data_num; ++i) { // (the rest of stay the game leaves unset)
+            stay[i] |= held[i];
+        }
+    }
+}
+
 void CoopSeamVillagerCamera(float *direction, const float *pos, int slot) {
     float nearest = -1.0f;
     for (PlayerNo player : AllPlayers()) {

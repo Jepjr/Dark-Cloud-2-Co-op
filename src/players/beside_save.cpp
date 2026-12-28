@@ -5,6 +5,7 @@
 #include <cstring>
 #include <filesystem>
 #include <iterator>
+#include <string>
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/kept_file.hpp"
@@ -55,22 +56,19 @@ void Image(const SaveDocument *document) {
     *place = {document, g_beside.part.take()};
 }
 
-void Written(const std::filesystem::path &save, const SaveDocument *document, bool written, std::uint64_t counter, kept::Patience &patience) {
+bool Stage(kept::Together &files, const std::filesystem::path &save, const SaveDocument *document, std::uint64_t counter, kept::Patience &patience) {
     Beside::Taken *place = std::ranges::find(g_beside.taken, document, &Beside::Taken::of);
-    if (!written || place == std::end(g_beside.taken)) {
-        return;
+    if (place == std::end(g_beside.taken)) {
+        return true;
     }
     if (place->bytes.empty()) {
-        kept::Write(PathOf(save), kMost, Headed, {}, patience);
-        return;
+        return files.Stage(PathOf(save), kMost, Headed, {}, {}, patience);
     }
     std::vector<unsigned char> bytes(kHead);
     std::memcpy(bytes.data(), kMagic, sizeof kMagic);
     std::memcpy(bytes.data() + sizeof kMagic, &counter, sizeof counter);
     bytes.insert(bytes.end(), place->bytes.begin(), place->bytes.end());
-    const bool saved = kept::Write(PathOf(save), kMost, Headed, bytes, patience);
-    coop::LogLine("players: the towns' buildings not settled yet %s beside the save, counter %llu\n", saved ? "saved" : "NOT saved",
-                  static_cast<unsigned long long>(counter));
+    return files.Stage(PathOf(save), kMost, Headed, bytes, {"players: the towns' buildings not settled yet ", " beside the save, counter " + std::to_string(counter)}, patience);
 }
 
 void New() {

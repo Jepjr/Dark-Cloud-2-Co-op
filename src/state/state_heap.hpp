@@ -20,6 +20,9 @@ namespace coop::state {
 // object: 0, or what the object is for (coop_seam.hpp). Null: no room left, or none of its kind.
 void *StateHeapTake(std::size_t bytes, int object = 0);
 void  StateHeapGive(void *block);
+// The scene's slot whose map the next one made for slot 1 is: a further part of the town is loaded in slot 1's place and put in its own after
+// (players town_parts.cpp PutRoomIn). By the order they were made in, a copy that read that part alone had its map where another had none.
+void StateHeapMapSlot(int slot);
 // Whether an object lies in the block.
 bool StateHeapHolds(const void *object);
 // The bytes the scripts' memory ever took and those of the objects in it now, for the logs.

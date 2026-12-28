@@ -18,10 +18,13 @@
 // branch) ("row: debug off tick=<t>").
 // DC2_ROW_HP="<tick>:<player>:<rate>" sets the player's hero's life to that rate of its most by the game's own SetHpRate, with
 // its actor in ("row: life player <n> tick=<t> hp=<h>"): 0 is its fall (test_downs.py), above 0 what a powder gives back.
+// DC2_ROW_HP_ONCE=1: one whose player is not here at its tick is let go, not kept until that player is back (test_boss_return.py).
 // DC2_ROW_HIT="<tick>:<player>:<kind>": one of the game's own attacks, 20 strong, at the player's body for 3 ticks (1 a middling one, 2 one that
 // ignores a block, 3 one that ignores it and throws, 0 none, only the lines); from 5 ticks before it to 40 after, each tick
 // "row: guard <n> tick=<t> prog=<p> flag=<g> life=<l> shield=<shields of light up in the floor, whoever's> reels=<1 its stagger motion, 2 its throw, 0 neither>
 // pose=<1 in its model's own block motion> strikes=<effects its own strikes made> fx=<every form's effects> form=<those its own form made>".
+// DC2_ROW_GROWN="<tick>:<player>:0": the weapon in the hero's hand gets the attack and attributes the first weapon it builds up into asks, on every
+// copy (no saved moment holds one the game lets build up): "row: grown player <n> tick=<t> item=<i> into=<i>".
 // DC2_ROW_FORM_EFFECT="<tick>:<player>:<monster>": a Himarra's goo is made in flight over the player, as another
 // form's shot ("row: form effect tick=<t> ...").
 // DC2_ROW_FORM_LIFE="<tick>:<player>:<rate>": the same for its monster form's badge ("row: form life player <n> tick=<t> badge=<b> hp=<h>").
@@ -70,7 +73,7 @@
 // item=<DC2_ROW_ITEM> count=<n> worn=<w>": how many the autosave holds, on its board and both heroes, w of them on a hero, 13 nothing saved:
 // Monica joins the story's party, as its script does it (a player who plays her is lent nobody then; s9-key-items). Each save
 // says "row: saved tick=<t> ok=<0|1> kind=<k> file=<name> counter=<c> size=<n>" (the bags file beside it: its counter and
-// size, -1 with none). DC2_ROW_LOAD_MENU=1 makes DC2_ROW_LOAD load the last SaveToMc save, not the autosave. Kinds 14 to 20 are the
+// size, -1 with none), then "row: save took us=<n> kind=<k>", the game's thread's time in it. DC2_ROW_LOAD_MENU=1 makes DC2_ROW_LOAD load the last SaveToMc save, not the autosave. Kinds 14 to 20 are the
 // aquarium's (players_lines.ipp AquariumAct; s10-aquarium-setting), 21 and 26 the bags file made one of 4 or 5 (players_bags.ipp BagsBefore; s10-items-away); 22 to 24 are at the world's frame, not the copy's tick, so linked copies do
 // them alike (s10-items-pages): 22 the autosave as soon as an item is on its way between two players, 23 the same and it is loaded at once,
 // 24 the autosave loaded, 25 the autosave written again but its bags file the one from before (7, 1 and 9 in one). And DC2_ROW_AQUARIUMS=1 says "row: aquariums tick=<t> own= shared=
@@ -139,10 +142,10 @@
 // floor's unopened chest farthest from every live monster ("row: chest <i> at <x> <z> clear=<d>" for each looked at,
 // then "row: placed player <n> at chest <i> tick=<t> clear=<d>"; "row: placed nobody (no chest clear of monsters)");
 // DC2_ROW_PLACE_TALK="<tick>:<player>:0" stands it by the town's first villager whose talk area is its own spot ("row: placed
-// player <n> at villager slot=<s> tick=<t> range=<r>"; "row: placed nobody (no villager to talk to)").
+// player <n> at villager slot=<s> tick=<t> range=<r>"; "row: placed nobody (no villager to talk to)"); value -1: by the first such one of the outer part of Palm Brinks in map slot 1.
 // The one-copy fault rows (test_one_copy.py): DC2_ROW_PLACE_EXIT="<tick>:<player>:0" stands the player at the floor's exit door
 // (value 1: its key in already; value 2: not in, whatever it was, as on a floor whose gate nobody opened; in a town the value is an exit's event, m01's 510, and the player stands on its point, 510.06 60 nearer the middle;
-// ("row: placed player <n> at exit part=<i> at <x> <y> <z> flag=<f> tick=<t>"), "row: event menu tick=<t> open=<0|1>" as an event's
+// ("row: placed player <n> at exit part=<i> at <x> <y> <z> flag=<f> tick=<t>"), "row: event menu tick=<t> open=<0|1>" ("words=<n>": the message the save screen shows) as an event's
 // menu there opens and is over; DC2_ROW_PLACE_TALK="<tick>:<player>:<distance>" stands it that far from the first villager who
 // poses for a photo, facing it, and every tick each posing villager says "row: pose tick=<t> slot=<s> step=<e> faces=<angle>".
 // The key items' rows (test_key_items.py): DC2_ROW_FILL="<tick>:<player>:<k>" fills the player's board but k places, below 0: frees so many ("row: filled player
@@ -165,6 +168,8 @@
 // where a Georama town has room for a house's part ("row: editor room=<0|1> part=<id> at=<x>,<z> player <n> tick=<t>"), at the second gives
 // its open editor the parts menu's answer for that part, <held> of it held ("row: editor answer part=<id> left=<n> player <n> tick=<t>"); and
 // with <held> below 0 that part alone is held, so many of it, and no answer is given: the row opens the menu ("row: editor holds part=<id> left=<n> ...");
+// with <held> 0.5 the town has trees put down till one more meets a request, and that tree is the part ("row: editor near part=<id, 0 none> ..."), said from there on
+// as it changes: "row: editor requests met=<those met, or none> event=<the place's event that runs, 0 none> tick=<t>" (test_georama_builder_quits);
 // "row: editor builds=<0|1 a player> town=<the town's loop mode> stand=<n> held=<n> at=<x>,<y>,<z>/... tick=<t>" as it changes.
 // DC2_ROW_TOWN_PARTS=1 (test_town_again.py): "row: town parts town=<n> stand=<parts there> twice=<those on another's place> record=<the save's> tick=<t>",
 // and before the first "row: town memory arena=<address>", the town mode's own memory.
@@ -218,6 +223,7 @@
 // a copy's ticks run at the menu's pace), every 10th tick "row: sub map tick=<t> now=<n>" (the scene's sub map), and at each
 // change of the town's background map load "row: sub map load step=<s> world=<steps since the row's start> tick=<t> file=<1: the scene holds a file of it>"
 // (CScene::bg_load_step: the next step plus one, 0 when none loads), and each tick "row: body <n> tick=<t> at x y z". 1: on the player's own copy alone, 0: on every copy.
+// The outer parts of Palm Brinks (test_part_each.py; s10-part-each): DC2_ROW_PART_WALK, DC2_ROW_PART_SHOTS (players_parts.ipp).
 // The fixed camera row (test_link.py; s7-own-camera-fade): each tick a player's own fade runs outside a menu on this copy (a
 // camera's cross-fade, view own_effects.cpp), "row: own fade left <n> tick=<t> world=<mode>/<end> own=<mode> alpha=<a>
 // drawn=<d>" (d: the frames it was drawn over this copy's screen, DrawLeftFade).
@@ -276,6 +282,7 @@
 #include "coop/link/link.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/chase.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/ending_captions.hpp"
 #include "coop/players/fish_body.hpp"
@@ -345,6 +352,7 @@ struct LocalRow {
     std::vector<Setup> places; // DC2_ROW_PLACE
     std::vector<Setup> drops;  // DC2_ROW_DROP
     std::vector<Setup> lives;  // DC2_ROW_HP (value: the hero's life as a rate of its most)
+    std::vector<Setup> grown; // DC2_ROW_GROWN
     std::vector<Setup> hits; // DC2_ROW_HIT (value: the hit's kind)
     std::vector<Setup> form_effects; // DC2_ROW_FORM_EFFECT (value: the monster's number)
     std::vector<Setup> form_lives; // DC2_ROW_FORM_LIFE (value: the badge's life as a rate of its most)
@@ -394,11 +402,15 @@ struct LocalRow {
     std::string        key_world_said; // "row: key world" last said
     std::string        keys_said[coop::kMaxPlayers]; // each player's "row: keys" last said
     bool               event_menu = false; // the floor's event menu was open at the last line
+    int                event_menu_words = -1; // the message its window showed then
+    std::chrono::steady_clock::time_point save_began; // DC2_ROW_SAVES' act of this tick
     bool               town_menu = false;  // ... the town's (a house's floor list): "row: town menu tick=<t> open=<0|1>"
     std::vector<Setup> houses;  // DC2_ROW_HOUSE (value: the villager who lives in it, 0 none)
     std::vector<Setup> editors; // DC2_ROW_EDITOR (value: of the second, how many of the part are held)
     int                editor_part = 0; // ... the part, and what was last said
     std::string        editor_said;
+    bool               editor_requests = false; // ... the town's requests and its event said too, and what was last said
+    std::string        editor_told;
     std::vector<Setup> townsfolk; // DC2_ROW_TOWNSFOLK (value: none)
     const CList<mgCTexAnimeData> *eyes_said[coop::kMaxPlayers][MG_TEX_ANIME_GROUP_MAX]{}; // DC2_ROW_EYES: the record last said of each player's groups
     std::vector<Setup> fishers;   // DC2_ROW_FISH (value: none; its first plays, the others only ask to fish at their tick, value 1: end the fishing that runs)
@@ -426,6 +438,7 @@ struct LocalRow {
     std::vector<Setup> floor_maps; // DC2_ROW_FLOOR_MAP (value: the floor picked, 0 the town)
     std::vector<Setup> story;   // DC2_ROW_STORY (player: the save flag, value: what it holds)
     std::vector<Setup> clocks;  // DC2_ROW_CLOCK (value: the hour)
+    std::vector<Setup> chasers; // DC2_ROW_CHASE (value: how far before the bomb): players_chase.ipp
     std::vector<Setup> loads;   // DC2_ROW_PLACE_LOAD (tick: the world's steps since the row's start)
     long long          steps_from = -1; // the world's steps at the row's start (its tick 0, or the place's first frame)
     int                load_step = 0;   // the town's background map load's step last said (CScene::bg_load_step)
@@ -444,6 +457,8 @@ struct LocalRow {
     std::vector<Setup> shots;   // DC2_ROW_SHOT (value: the kind)
     std::vector<Setup> sphedas; // DC2_ROW_SPHEDA (the floor's clear, then the shot, value: the club; players_spheda.ipp)
     bool               spheda_ready = false; // its course is up and its players placed
+    bool               spheda_cleared = false; // this copy stood on the floor as it was cleared
+    std::string        spheda_course;          // the last "row: spheda course" line's words
     long long          shot_from = 0, shot_lines = -1; // the ticks "row: shot effects" is said for
     std::vector<Setup> rides;   // DC2_ROW_RIDEPOD
     bool               robo_voice = false;                 // DC2_ROW_RIDEPOD_VOICE: the voices are said
@@ -467,10 +482,12 @@ LocalRow g_row;
 
 #include "coop/testhooks/players_moments.ipp"
 #include "coop/testhooks/players_near.ipp"
+#include "coop/testhooks/players_parts.ipp"
 #include "coop/testhooks/players_draw_walker.ipp"
 #include "coop/testhooks/players_effects.ipp"
 #include "coop/testhooks/players_keys.ipp"
 #include "coop/testhooks/players_fish.ipp"
+#include "coop/testhooks/players_chase.ipp"
 #include "coop/testhooks/players_support.ipp"
 
 #include "coop/testhooks/players_works.ipp"
@@ -575,6 +592,7 @@ using coop::testhooks::ThisCopy;
 
 #include "coop/testhooks/players_menus.ipp"
 
+#include "coop/testhooks/players_lock_on.ipp"
 #include "coop/testhooks/players_measure.ipp"
 #include "coop/testhooks/players_room.ipp"
 

@@ -74,8 +74,8 @@ struct Stamp {
     std::uint64_t counter = 0;
     std::int64_t  played = 0;
 };
-// The file beside a save that is in place; and at its load.
-void     WriteBeside(const std::filesystem::path &save, const ModsKept &held, Stamp stamp, kept::Patience &patience);
+// The file, staged with the save's others (false: it cannot be); and at its load.
+bool     StageBeside(kept::Together &files, const std::filesystem::path &save, const ModsKept &held, Stamp stamp, kept::Patience &patience);
 ModsKept ReadBeside(const std::filesystem::path &save, Stamp stamp, kept::Patience &patience);
 
 } // namespace coop::saved

@@ -3,7 +3,8 @@
 // slots under a seqlock, the newest published, the one being read, the newest the reader took) and its slots' pixels. A view's
 // copy publishes each picture it shows (present\split_view.cpp); a reader takes each view's newest (reader.hpp). No game in it. With
 // them the words between the window (present\split_window.cpp) and its copies (s11-split-window; DC1's Control block): each pane's size,
-// player and controller, the keys held in the window, the game the first pane's player is in, for the others to join, the window's close.
+// player and controller, the keys held in the window, the game the first pane's player is in, for the others to join, the display settings
+// they all have, the moment a view's copy is in, the window's close.
 #pragma once
 
 #include <atomic>
@@ -113,6 +114,10 @@ public:
     void         SetLoading(int view, bool loading);
     bool         Loading(int view) const;
     std::int64_t LoadedNs(int view) const; // when its last load ended (NowNs), 0 none yet
+    // The moment its copy is in (moment.hpp's word) and when it said so, each frame.
+    void          SayMoment(int view, std::uint32_t word, std::int64_t ns);
+    std::uint32_t Moment(int view) const;
+    std::int64_t  MomentNs(int view) const;
     // The window's: its process (0: none yet), whether the keyboard is in it, and that it closes: every copy of it ends.
     void          SetWindow(std::uint32_t pid);
     std::uint32_t WindowPid() const;
@@ -133,6 +138,12 @@ public:
     };
     void SetGame(const Game &game);
     bool ReadGame(Game &game) const;
+    // The window's one set of display settings (display_set.hpp), as a text: said by any view, or by the window (writer kViews), each in
+    // a place of its own, so a copy that ends inside its write spoils nobody else's; the last one said is everybody's. Say returns its
+    // number (0: too long, not said); Read gives the newest past `seen`, whole, or nothing now.
+    std::uint32_t SayDisplay(int writer, const std::string &text);
+    bool          ReadDisplay(std::uint32_t &seen, std::string &text) const;
+    bool          DisplaySaid() const;
 
     struct Header; // (ring.cpp's: the mapping's layout)
 

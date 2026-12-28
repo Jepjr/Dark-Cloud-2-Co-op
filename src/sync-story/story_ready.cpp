@@ -54,6 +54,9 @@ Story g_story;
 // SHARED, lifetime: tick. The words the last StoryFrame told, the same on every copy of the group (TakeStoryTold; each copy shows its own).
 std::vector<StoryTold> g_story_told;
 
+// SHARED, lifetime: tick. The start the last StoryFrame came to, the same on every copy of the group (TakeStoryGo).
+std::optional<StoryGo> g_story_go;
+
 constexpr std::size_t kStoryBytes = 4 + 1 + 4 + 1 + 1 + session::ReadyTable::kBytes + story_call::kBytes + seal::kBytes;
 
 wire::PlayerSet Here() {
@@ -309,6 +312,7 @@ void StoryFrame(std::span<const StorySay> said, int frame_ticks) {
     session::ReadyTable          &table = g_story.table;
     const std::optional<PlayerNo> starter = table.starter();
     g_story_told.clear();
+    g_story_go.reset();
     if (g_story.way && !g_story.table.IsOpen() && !LeaveAsked()) {
         StoryWayTaken(); // (its goer's way out ended before the link read the answer: an event skipped, its player gone)
     }
@@ -370,6 +374,9 @@ void StoryFrame(std::span<const StorySay> said, int frame_ticks) {
     const bool starts = decision.outcome != session::ReadyOutcome::kCancel;
     g_story.goes = decision.goes.Only(Here()); // (who is not here does not go: a scene starts with those at its door)
     g_story.door = starts ? Door::kGoes : Door::kEnds;
+    if (starts) {
+        g_story_go = StoryGo{*starter, g_story.goes};
+    }
     for (PlayerNo player : AllPlayers()) {
         if (starts && asked.Has(player) && !g_story.goes.Has(player) && InPlace(player)) {
             Tell(player, *starter, StoryWord::kStartedWithout);
@@ -435,6 +442,10 @@ std::uint32_t StoryNumberOf(PlayerNo player) {
 
 std::vector<StoryTold> TakeStoryTold() {
     return std::exchange(g_story_told, {});
+}
+
+std::optional<StoryGo> TakeStoryGo() {
+    return std::exchange(g_story_go, std::nullopt);
 }
 
 std::vector<unsigned char> StoryBytes() {

@@ -311,6 +311,10 @@ bool LobbyScreenOpen() {
     return g_screen.open;
 }
 
+bool MultiplayerPageOpen() {
+    return g_screen.in_game && (g_screen.open || g_screen.code_wanted || g_screen.code_open);
+}
+
 const LobbyShown &LobbyScreenShown() {
     return g_screen.shown;
 }

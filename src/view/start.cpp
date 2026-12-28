@@ -32,6 +32,7 @@ constexpr PlayerRecord kViewRecords[] = {
     {"g_own_music", Lifetime::kFloor, ResetOwnMusic},
     {"g_music_part", Lifetime::kTick, ResetMusicPart},
     {"g_sound_part", Lifetime::kTick, ResetSoundPart},
+    {"g_way_price", Lifetime::kFloor, EndWayPrice},
     {"g_own_fades", Lifetime::kFloor, ResetOwnFade},
     {"g_fade_part", Lifetime::kTick, ResetFadePart},
 };

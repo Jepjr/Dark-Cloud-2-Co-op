@@ -153,4 +153,43 @@ void PoseLines(long long frame) {
     }
 }
 
+// DC2_ROW_FIGHT=1 (s11-boss-return; test_boss_return.py): what a boss's fight holds, each frame of the group's on a floor: "row: fight frame=<f>
+// countdown=<left, -1 none runs> music=<pack>/<song> monsters=<slot>:<kind>:<life>:<program>:<sum of its script's variables>,... script=<sum>/<how many> (all
+// the event script reaches, every 30th frame, else -)". No sum of a frame holds the music or a script's values, so two copies' lines at one frame are compared.
+void FightLine(long long frame) {
+    static const char *const asked = std::getenv("DC2_ROW_FIGHT");
+    CScene *const            scene = GetMainScene();
+    if (asked == nullptr || std::string(asked) != "1" || PortLoopNo != LOOP_DUNGEON || scene == nullptr || ActiveMonster == nullptr) {
+        return;
+    }
+    std::string monsters;
+    for (int i = 0; i < MONSTER_ACTIVE_MAX; ++i) {
+        const CActiveMonster *const monster = ActiveMonster->GetActiveMonster(i);
+        if (monster == nullptr || monster->state != ACTIVE_MONSTER_LIVE) {
+            continue;
+        }
+        std::uint32_t vars = 2166136261u;
+        for (const auto &list : {std::span<const ScriptVariable>(monster->script_vars), std::span<const ScriptVariable>(monster->secondary_script_vars)}) {
+            for (const std::byte one : std::as_bytes(list)) {
+                vars = (vars ^ static_cast<std::uint32_t>(one)) * 16777619u;
+            }
+        }
+        char text[96];
+        std::snprintf(text, sizeof text, "%d:%d:%d:%d:%08x,", i, static_cast<int>(monster->monster_id), static_cast<int>(monster->life),
+                      static_cast<int>(monster->prog_no), vars);
+        monsters += text;
+    }
+    std::string script = "-";
+    if (frame % 30 == 0) {
+        int                 values = 0;
+        const std::uint64_t sum = coop::testhooks::ScriptVarsSum(values);
+        char                text[48];
+        std::snprintf(text, sizeof text, "%016llx/%d", static_cast<unsigned long long>(sum), values);
+        script = text;
+    }
+    const CScene::BGM_INFO *const bgm = scene->GetActiveBgmInfo();
+    Say("row: fight frame=" + std::to_string(frame) + " countdown=" + std::to_string(EdEventInfo.stopwatch_start != 0 ? static_cast<long long>(EdEventInfo.stopwatch_limit) : -1LL) +
+        " music=" + std::to_string(bgm->load_no) + "/" + std::to_string(bgm->play_no) + " monsters=" + (monsters.empty() ? "-" : monsters) + " script=" + script);
+}
+
 } // namespace

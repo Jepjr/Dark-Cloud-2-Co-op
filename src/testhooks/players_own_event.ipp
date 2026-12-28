@@ -22,6 +22,12 @@
 // After "villager", "shop", "coins", "garment" and "paint", every fifth tick of the next sixty: "row: own stand tick=<t> player=<n> villager=<slot> away=<how far> reach=<how near a talk is asked: the villager's own, or 30>"
 //   counter in a house: the player stands before the counter of the first villager who is asked over one (its talk area is not its own spot): that area is in
 //           the counter, so a step from it towards where player 1 came in, each player at a side. Player 1 is put there first
+//   box     in a town: the player stands by the town's closed chest of its own number (the first for player 1, ...); it holds one Bread for player 1's,
+//           one Cheese for player 2's, so whose gift is whose is seen in the bags
+//   samebox in a town: the player stands by the first closed chest, each at a side
+//   book    in a town: the player stands by the first book or notice, each at a side
+//   guards  in Palm Brinks: the player stands in the spot of the gate's two guards (event 550), each at a side; the spot is on, and two villagers beside each other in
+//           the scene are the guards if none are about
 //   phrase, safe   in Palm Brinks: as "villager", and that villager is given the number, and the town the side quests, of one who asks for a
 //           phrase to join, or for the number of the mayor's safe (two name entries)
 //   paint   in a town: the player stands by Parn (villager 5, as "shop" does), who waits for the Golden Paint (an item choice) and has not joined; the paint is on
@@ -63,11 +69,12 @@ struct OwnRowSet {
 struct OwnRowSay {
     bool                   read = false;
     std::vector<OwnRowSet> sets;
-    std::string            said[coop::kMaxPlayers], asks[coop::kMaxPlayers], things[coop::kMaxPlayers], place, shop, word, kept, words[coop::kMaxPlayers];
+    std::string            said[coop::kMaxPlayers], asks[coop::kMaxPlayers], things[coop::kMaxPlayers], place, shop, word, kept, boxes, town, words[coop::kMaxPlayers];
     int                    windows[coop::kMaxPlayers]{}, serial[coop::kMaxPlayers]{};
     int                    fish_mark = -1;
     bool                   save_waits = false;
     float                  home[coop::kMaxPlayers][4]{};
+    std::string            guards;
     int                    villager[coop::kMaxPlayers]{}, last_villager = 0; // (scene slots; 0: put by none)
     long long              stood[coop::kMaxPlayers]{};
 };
@@ -317,6 +324,154 @@ std::string StandAtCounter(coop::PlayerNo player, CActionChara &body) {
     return "nowhere (nobody asked over a counter)";
 }
 
+// The town's nth closed chest, or its first book, and all of them told, for a row's writer to see.
+std::string StandAtBox(coop::PlayerNo player, CActionChara &body, bool own) {
+    CScene *const scene = GetMainScene();
+    CMap *const   map = scene != nullptr ? scene->GetMap(scene->active_map) : nullptr;
+    const int     wanted = own ? player.number() : 1;
+    int           found = -1, nth = 0;
+    std::string   there;
+    float         stands[4]{};
+    for (int i = 0; map != nullptr && i < map->tr_box_num; ++i) {
+        CMapTreasureBox *const box = map->GetTrBox(i);
+        if (box == nullptr || box->active == 0) {
+            continue;
+        }
+        float at[4]{};
+        box->GetWorldPosition(at); // (it may stand on a building's part)
+        char one[80];
+        std::snprintf(one, sizeof one, " %d=%dx%d@%.0f,%.0f,%.0f", i, box->item_no, box->item_num, at[0], at[1], at[2]);
+        there += one;
+        if (++nth == wanted) {
+            found = i;
+            std::copy(std::begin(at), std::end(at), std::begin(stands));
+        }
+    }
+    if (found < 0) {
+        return "nowhere there:" + there;
+    }
+    CMapTreasureBox *const box = map->GetTrBox(found);
+    constexpr int          kGifts[] = {0x10C, 0x10D};
+    box->item_no = kGifts[own ? player.row() % 2 : 0];
+    box->item_num = 1;
+    body.GetPosition(g_own_row.home[player.row()]);
+    body.SetPosition(stands[0] + (player.row() % 2 == 0 ? 12.0f : -12.0f), stands[1], stands[2]);
+    // (a chest without a flag comes back, one off or on a building that is not shown cannot be opened: a row that stands by such a one says nothing)
+    return "box=" + std::to_string(found) + " item=" + std::to_string(box->item_no) + " flag=" + std::to_string(box->flag_no) + " press=" +
+           std::to_string(box->func_point != nullptr && box->func_point->enable != 0 ? 1 : 0) + " shown=" +
+           std::to_string(box->GetShow() != 0 && (box->parts == nullptr || box->parts->GetShow() != 0) ? 1 : 0) + " there:" + there;
+}
+
+std::string StandAtBook(coop::PlayerNo player, CActionChara &body) {
+    CScene *const scene = GetMainScene();
+    CMap *const   map = scene != nullptr ? scene->GetMap(scene->active_map) : nullptr;
+    std::string   there;
+    CFuncPoint   *book = nullptr;
+    if (map != nullptr) {
+        map->func_point.GetStart(FUNC_POINT_EVENT);
+        for (CFuncPoint *point = map->func_point.Get(); point != nullptr; point = map->func_point.Get()) {
+            if ((point->event.flag & FUNC_EVENT_BOOK) != 0) {
+                char one[80];
+                std::snprintf(one, sizeof one, " %.0f,%.0f,%.0f", point->position[0], point->position[1], point->position[2]);
+                there += one;
+                book = book == nullptr ? point : book;
+            }
+        }
+        map->func_point.GetEnd();
+    }
+    if (book == nullptr) {
+        return "nowhere there:" + there;
+    }
+    body.GetPosition(g_own_row.home[player.row()]);
+    body.SetPosition(book->position[0] + (player.row() % 2 == 0 ? 3.0f : -3.0f), book->position[1], book->position[2]);
+    return "book there:" + there;
+}
+
+// The town's control mode as it changes: "row: own town tick=<t> mode=<1 the walk>".
+void SayTown(long long tick) {
+    const std::string said = std::getenv("DC2_ROW_SHOP_SAY") != nullptr && PortLoopNo == LOOP_EDIT ? "mode=" + std::to_string(PortTownControlMode) : "";
+    if (!said.empty() && said != std::exchange(g_own_row.town, said)) {
+        Say("row: own town tick=" + std::to_string(tick) + " " + said);
+    }
+}
+
+// The town's closed chests, as one is opened or shut or gone: "row: own boxes tick=<t> closed=<how many> taken=<how many of all the save has as taken> lids=<a chest's number:its lid's turn in hundredths>,...".
+void SayBoxes(long long tick) {
+    CScene *const scene = std::getenv("DC2_ROW_SHOP_SAY") != nullptr && PortLoopNo == LOOP_EDIT ? GetMainScene() : nullptr;
+    CMap *const   map = scene != nullptr ? scene->GetMap(scene->active_map) : nullptr;
+    if (map == nullptr) {
+        return;
+    }
+    int                 closed = 0, taken = 0;
+    std::string         lids;
+    CMapFlagData *const flags = GetSaveData()->GetMapFlag(scene->GetMainMapNo());
+    for (int i = 0; i < map->tr_box_num; ++i) {
+        CMapTreasureBox *const box = map->GetTrBox(i);
+        taken += box != nullptr && box->flag_no > 0 && flags != nullptr && flags->GetFlag(box->flag_no) != 0 ? 1 : 0;
+        if (box == nullptr || box->active == 0) {
+            continue;
+        }
+        ++closed;
+        float     turn[4]{};
+        mgCFrame *lid = box->CObjectFrame::frame != nullptr ? box->CObjectFrame::frame->SearchFrame("top") : nullptr;
+        if (lid != nullptr) {
+            lid->GetRotation(turn);
+        }
+        if (turn[0] != 0.0f) {
+            lids += (lids.empty() ? "" : ",") + std::to_string(i) + ":" + std::to_string(std::lround(turn[0] * 100.0f));
+        }
+    }
+    const std::string said = "closed=" + std::to_string(closed) + " taken=" + std::to_string(taken) + " lids=" + (lids.empty() ? "none" : lids);
+    if (said != std::exchange(g_own_row.boxes, said)) {
+        Say("row: own boxes tick=" + std::to_string(tick) + " " + said);
+    }
+}
+
+constexpr int kGuard = 50, kGuardsSpot = 550; // (m01.luau talk_to_gate_guards: the one of that number and the next in the scene)
+
+std::string StandAtGuards(coop::PlayerNo player, CActionChara &body) {
+    CScene *const scene = GetMainScene();
+    CMap *const   map = scene != nullptr && scene->GetMainMapNo() == 10 ? scene->GetMap(scene->active_map) : nullptr;
+    CFuncPoint   *spot = nullptr;
+    if (map != nullptr) {
+        map->func_point.GetStart(FUNC_POINT_EVENT);
+        for (CFuncPoint *point = map->func_point.Get(); point != nullptr; point = map->func_point.Get()) {
+            spot = point->event.point_no == kGuardsSpot ? point : spot;
+        }
+        map->func_point.GetEnd();
+    }
+    if (spot == nullptr) {
+        return "nowhere (no spot)";
+    }
+    for (int slot = SCENE_VILLAGER_SLOT_TOP; scene->SearchCharaID(kGuard) < 0 && slot + 1 < SCENE_TALK_SLOT_END; ++slot) {
+        if (scene->IsActive(1, slot) != 0 && scene->IsActive(1, slot + 1) != 0) {
+            scene->SetCharaNo(slot, kGuard);
+            scene->SetCharaNo(slot + 1, kGuard + 1);
+        }
+    }
+    spot->enable = 1;
+    body.GetPosition(g_own_row.home[player.row()]);
+    body.SetPosition(spot->position[0] + (player.row() % 2 == 0 ? 8.0f : -8.0f), spot->position[1], spot->position[2]);
+    return "guard=" + std::to_string(scene->SearchCharaID(kGuard));
+}
+
+// The guards, as their holds change: "row: own guards tick=<t> holds=<how often the first is held still>/<the second>".
+void SayGuards(long long tick) {
+    CScene *const scene = std::getenv("DC2_ROW_SHOP_SAY") != nullptr && PortLoopNo == LOOP_EDIT ? GetMainScene() : nullptr;
+    const int     guard = scene != nullptr ? scene->SearchCharaID(kGuard) : -1;
+    if (guard < 0) {
+        return;
+    }
+    std::string said;
+    for (int slot : {guard, guard + 1}) {
+        const int at = scene->villager_mngr.SearchDataIDatCharaID(slot);
+        said += (said.empty() ? "" : "/") + (at >= 0 ? std::to_string(scene->villager_mngr.GetData(at)->stay) : std::string("none"));
+    }
+    if (said != std::exchange(g_own_row.guards, said)) {
+        Say("row: own guards tick=" + std::to_string(tick) + " holds=" + said);
+    }
+}
+
 std::string StandAtCrystal(coop::PlayerNo player, CActionChara &body) {
     constexpr float kCrystal[] = {559.3f, 4.1f, 120.1f}; // Palm Brinks' first (scenevillager.cpp GameObjInfo, map 10)
     if (GetMainScene() == nullptr || GetMainScene()->GetMainMapNo() != 10) {
@@ -467,6 +622,15 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
     if (set.what == "counter") {
         return StandAtCounter(player, body);
     }
+    if (set.what == "box" || set.what == "samebox") {
+        return StandAtBox(player, body, set.what == "box");
+    }
+    if (set.what == "book") {
+        return StandAtBook(player, body);
+    }
+    if (set.what == "guards") {
+        return StandAtGuards(player, body);
+    }
     if (set.what == "save") {
         return StandAtCrystal(player, body);
     }
@@ -616,6 +780,9 @@ void OwnEventFrame(long long at, long long tick) {
         }
     }
     SayShop(tick);
+    SayBoxes(tick);
+    SayTown(tick);
+    SayGuards(tick);
     if (const std::string word = NameRegiMenuPtr != nullptr ? Nameregi_Target.keyword : "none"; word != row.word && !(row.word.empty() && word == "none")) {
         Say("row: own word tick=" + std::to_string(tick) + " " + word);
         row.word = word;

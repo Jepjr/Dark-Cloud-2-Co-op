@@ -31,6 +31,10 @@ public:
     bool answered() const {
         return answer_.has_value();
     }
+    // The host said since the last call that it is there and its Hello is not whole yet: it is asked again as before.
+    bool TakeNotYet() {
+        return std::exchange(not_yet_, false);
+    }
     bool                           heard() const {
         return heard_;
     }
@@ -67,6 +71,7 @@ private:
     long                                 frames_ = 0;
     long                                 asks_ = 0;
     bool                                 heard_ = false;
+    bool                                 not_yet_ = false; // TakeNotYet
     std::optional<transport::Received>   answer_; // the host's, the first
     transport::Address                   answered_from_;
 };

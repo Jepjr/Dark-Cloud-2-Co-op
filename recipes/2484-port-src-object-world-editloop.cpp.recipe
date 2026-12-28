@@ -1,0 +1,49 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 1bd3f2f64185b1a14a08ba254ba3a914f708ffc3
+to 48ec0b4cebccfb755780f8d5a7282f1820e57c59
+@@ -1533,0 +1534,21
++static void TownEditEnd(int &change_event) {
+=1610 bcd164aa57c09ddb
+=1611 524b2109aa5a5df8
++
+=1613 94bdc5bc6605b50c
+=1614 e06d585106a2d161
++
+=1616 b06d21ca993b6ba0
+=1617 431a9952a9516a7b
++                        }
++
+=1620 10197dd7cec4b074
+=1621 4a30579d12ae0f91
++                        }
++
+=1624 d5d4fc7c01acb7fe
+=1625 d4051c040951916c
++                        }
++                    }
++}
++
+@@ -1610,18 +1631,1
+- bcd164aa57c09ddb
+- 524b2109aa5a5df8
+- e3b0c44298fc1c14
+- 94bdc5bc6605b50c
+- e06d585106a2d161
+- e3b0c44298fc1c14
+- b06d21ca993b6ba0
+- 431a9952a9516a7b
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- 10197dd7cec4b074
+- 4a30579d12ae0f91
+- aab81fdfa3632011
+- e3b0c44298fc1c14
+- d5d4fc7c01acb7fe
+- d4051c040951916c
+- aab81fdfa3632011
+- b8d1918176757f79
++                    TownEditEnd(change_event);
+@@ -1760,0 +1765,1
++    CoopSeamTownEditEnds(TownEditEnd);

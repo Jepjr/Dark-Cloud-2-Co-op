@@ -6,6 +6,7 @@
 #include "coop/link/log_link.hpp"
 #include "coop/link/mod_acts.hpp"
 #include "coop/link/outside_door.hpp"
+#include "coop/link/steam_link.hpp"
 
 #include <algorithm>
 #include <array>
@@ -29,8 +30,10 @@
 #include "coop/core/stands.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
+#include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/coop_settings.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/ending_captions.hpp"
 #include "coop/players/event_loads.hpp"
 #include "coop/players/event_slot.hpp"
@@ -49,6 +52,7 @@
 #include "coop/players/session_settings.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/taker.hpp"
+#include "coop/players/town_parts.hpp"
 #include "coop/players/trade.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/session/arrivals.hpp"
@@ -161,6 +165,12 @@ struct FrameParts {
     bool                                  timed = false;   // a seam ran since the link opened
 };
 
+// A long cut's way back to town (link_town.ipp): the cut judged already, by its first frame (-1: none); the frame it is asked from again; what it waits for.
+struct TownWay {
+    session::Tick judged = -1, next = 0, heard = -1;
+    std::string   why;
+};
+
 // LOCAL, lifetime: link (from Open to Close). This copy's link: its Endpoint (the one sender, its reader thread), its group's
 // lockstep, and the frame in the tick rows. A copy's own: nothing here is summed (the frames it carries are, as the step reads
 // them).
@@ -202,6 +212,7 @@ struct Link {
     std::uint32_t                        again_stands = 0; // ... where that state's giver stood as it was refused
     session::Tick                        again_next = 0; // ... the frame from which it is asked for again; 0: not asked yet
     std::string                          again_why;      // ... what it waits for, said last
+    TownWay                              town_way;       // a long cut's way back to town (link_town.ipp)
     state::PlaceRecord                   place_record;   // the record this copy's load calls of one place count from (link_floor.ipp)
     std::pair<std::uint32_t, std::uint32_t> counted_from; // ... whose (the player's number) and which load's the last load call counted from; 0: its own history (OneBuild)
     long long                            load_ms = 0;
@@ -348,6 +359,7 @@ struct Link {
         std::uint32_t nonce = 0;
     };
     QuietLink                            trade_quiet[kMaxPlayers]; // by this copy's player
+    QuietLink                            event_quiet[kMaxPlayers]; // by the silent player: an own event of theirs waits (EventsOfSilent)
     QuietLink                            talk_quiet[kMaxPlayers];  // ... a half-done talk elsewhere, by its player (TalkOfSilent), and whose was let go
     wire::PlayerSet                      talk_let_go;
     bool                                 left_said[kMaxPlayers] = {}; // ... and quit there: named left by this copy, the leader's (LeftElsewhere)
@@ -449,6 +461,7 @@ namespace {
 #include "coop/link/link_state.ipp"
 #include "coop/link/link_again.ipp"
 #include "coop/link/link_newcomer.ipp"
+#include "coop/link/link_town.ipp"
 #include "coop/link/link_frame_parts.ipp"
 } // namespace
 

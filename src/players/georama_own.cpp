@@ -47,6 +47,9 @@ BuilderViews g_builder_views;
 
 // LOCAL, lifetime: process (EditLoop hands it each frame). The game's own run of the parts menu's answer (TownEditMenuClose).
 void (*g_parts_answer)() = nullptr;
+// LOCAL, lifetime: process (EditLoop hands it each frame). The game's own end of the mode, once the walk is back: the town saved, what the
+// build changed compared, its event asked (TownEditEnd). For a builder who leaves with the mode open (LeaveEditor).
+void (*g_mode_end)(int &) = nullptr;
 
 Builder BuilderOf(PlayerNo player) {
     Builder builder;
@@ -89,6 +92,21 @@ int MayPut(PlayerNo player, CEditMap &map, int part) {
 bool AnotherBuilds(std::optional<PlayerNo> player) {
     for (PlayerNo each : AllPlayers()) {
         if (each != player && Builds(each)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Another player has the mode open in this town: a builder here, or one only elsewhere (cut off), whose editor is kept for its return. The town
+// kept for the event after a build (KeepEditAnalyze) is theirs too: the end of the last of them tells what changed since.
+bool AnotherEditorOpen(std::optional<PlayerNo> player) {
+    if (SwitchOn(TestSwitch::kBuildUntoldAtLeave)) {
+        return AnotherBuilds(player);
+    }
+    for (PlayerNo each : AllPlayers()) {
+        const Builder beside = each != player && OwnEditors() ? BuilderOf(each) : Builder{};
+        if (beside.mode != 0 && beside.map == GetMainMapNo()) {
             return true;
         }
     }
@@ -217,7 +235,7 @@ BuilderPass::~BuilderPass() {
     } else if (!draw_) {
         g_builder.mode = g_builder.menu = g_builder.part = g_builder.order = 0;
         g_builder_views.projection[player_->row()] = 0.0f;
-        if (AnotherBuilds(player_)) {
+        if (AnotherEditorOpen(player_)) {
             KeepEditAnalyze(); // (what this build changed is told by its own end: the one still building starts from here)
         }
     }
@@ -328,6 +346,20 @@ void ResetBuilder() {
     g_builder = Builder{};
 }
 
+// The leave step (start.cpp's first line, while the leaver's editor is here still): a builder who leaves the session never comes to the end of
+// its mode, so the game's own lines of that end run here, once, as the last editor open in this town goes; with another open, that one's
+// end tells it. One only cut off or in another place is not here: its editor is kept (bodies.cpp StepOut).
+void LeaveEditor(PlayerNo player) {
+    const Builder builder = OwnEditors() ? BuilderOf(player) : Builder{};
+    if (g_mode_end == nullptr || builder.mode == 0 || builder.map != GetMainMapNo() || InInterior() != 0 || EditMapOf(PlaceScene()) == nullptr ||
+        SwitchOn(TestSwitch::kBuildUntoldAtLeave) || AnotherEditorOpen(player)) {
+        return;
+    }
+    int event = -1;
+    g_mode_end(event);
+    LogLine("players: player %d left with the Georama mode open: its end is told, event %d\n", player.number(), event);
+}
+
 void DrawBuilderProjection(PlayerNo player) {
     if (const float own = g_builder_views.projection[player.row()]; own > 0.0f) {
         mgSetProjection(own);
@@ -412,7 +444,7 @@ void CoopSeamTownEdit(void (*edit)()) {
 // The town as it stands before a build (KeepEditAnalyze), which its end compares for the event after it: with another building
 // already, the one kept stays (a second builder's would hide what the first changed).
 void CoopSeamTownEditKeep(void (*once)()) {
-    if (!AnotherBuilds(PassingPlayer())) {
+    if (!AnotherEditorOpen(PassingPlayer())) {
         once();
     }
 }
@@ -421,15 +453,22 @@ void CoopSeamTownEditAnswer(void (*once)()) {
     g_parts_answer = once;
 }
 
-// The control's lock for the wait after a build (EditModeChg), and its end, which comes in no pass: the builder's, both.
+void CoopSeamTownEditEnds(void (*end)(int &)) {
+    g_mode_end = end;
+}
+
+// The control's lock for the wait after a build (EditModeChg), and its end, which comes in no pass: the builder's, both. Asked in no pass it is
+// for a builder who left (LeaveEditor): nobody's control waits, as nobody's end would give it back.
 void CoopSeamTownEditLock(void (*once)(), int lock) {
-    if (!OwnEditors() || (lock != 0 && !PassingPlayer())) {
+    if (!OwnEditors()) {
         once();
         return;
     }
     if (lock != 0) {
-        once();
-        g_builder.locked = 1;
+        if (PassingPlayer()) {
+            once();
+            g_builder.locked = 1;
+        }
         return;
     }
     for (PlayerNo player : AllPlayers()) {

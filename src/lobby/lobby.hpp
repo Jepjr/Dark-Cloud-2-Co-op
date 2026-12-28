@@ -19,8 +19,8 @@ namespace coop::lobby {
 //                    USA disc install.ps1 accepts (debug\build\disc.sha256); any other image: Region::kUnknown
 //   language         LanguageCode, as the title's select (or the USA disc's English) left it
 //   data             data.json's output_sha256 (the extracted data by content: equal on every PC for one disc)
-//   mods             the packs the game mounted, in load order (CoopSeamDataPack): their count and one SHA-256 over each
-//                    pack's SHA-256 (an archive by its bytes; a folder by each file's path, size and SHA-256, in path order)
+//   mods             the packs the game mounted (CoopSeamDataPack): their count, one SHA-256 over what the step can read of them, in load
+//                    order, and by name each that counts or could not be read (hello_packs.ipp)
 //   math             the game's own math library, src\fixmath (MathMode::kFixed1): every math function the step calls is
 //                    linked from it (dllshape's runtime_math refuses an exe that imports one), so no CPU or Windows build
 //                    changes it; the system's FMA3 switch is no longer read
@@ -28,9 +28,8 @@ namespace coop::lobby {
 //   scripts          every Luau script the game runs, by name and text (core\sha256.hpp ReadScriptSet), from the folder the game itself
 //                    takes them from (CoopSeamScripts: its own index)
 //   game_mods        the MoonFactory mods it runs that change the game (hello_mods.ipp); none in a build without MoonFactory
-// The packs are read once a process, at the first call (a mod's big texture pack takes its read then, never during play);
-// data.json once too. A value the game cannot give (no data.json: a bare extract) is left as its "unknown", which differs.
-// Nothing while the scripts are still being read: once a process, by a thread of its own, begun by the first call or, sooner, by
+// data.json is read once. A value the game cannot give (no data.json: a bare extract) is left as its "unknown", which differs.
+// Nothing while the scripts or the packs are still being read: once a process, by a thread of its own each, begun by the first call or, sooner, by
 // HelloReadAhead (link's frame, once the title's Multiplayer page opened: host.hpp). An ask or an answer waits for it and no frame does.
 std::optional<session::Hello> OwnHello();
 void                          HelloReadAhead();

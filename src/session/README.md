@@ -27,11 +27,13 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   input, its commands applied to the member table; each copy's frame sums in named parts, the totals told, a differing total
   answered by "say your parts for frames a-b" and the first part and frame that differ said. One kFrame message a frame (its
   players' frames the group may lack, from the oldest one a copy has not said it holds: a lost datagram is mended by the next; a copy
-  so far behind that one message holds no newest frame is sent its own: s14-three-frames, DC1 DCO-355, twin frames-one-for-all),
+  so far behind that one message holds no newest frame is sent its own: s14-three-frames, DC1 DCO-355, twin frames-one-for-all; one whose
+  round trip is longer than a message's frames gets the newest too, or it played at half pace: s14-far-return, twin far-oldest-only),
   read whole or not at all: a tick further from its `next` than a copy keeps refuses it (DC1 DCO-986),
   kPartsAsk and kPartsSay; every byte read through the checked reader. The link (src\link) holds it and feeds the game.
   Leaving (s7-leave): Leave(why) puts each own player's out on its next frame and says kLeave (LeaveWord, on the channel; Flush
-  waits for its answer, kAnswersMs at most; a held player's quit: the leader names it left at once) before anything
+  waits for its answer, kAnswersMs at most; a held player's quit: the leader names it left at once; one that went on, through a door: out as parted
+  by the leader's word, from the first of the group's frames its copy lacks, LeaveWord::lacks, or as dropped where those were told another already, ToldAlready: s7-went-on-while-held, DC1 DCO-877; twins went-on-waits, went-on-by-out, went-on-out-again, late-parts-told) before anything
   is torn down, taken whenever it comes (after a drop too: named left). The Leave carries DC1's why (s7-leave-release,
   LeaveWhy; DCO-142, DCO-961: read by its why, never as a plain leave): left, ended (the session's first player quit: the
   session is over; from any other player it is read as left), gave up, went on (no one gone: its out is parted); a copy cut
@@ -64,7 +66,8 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   now would come late there (LateThere: the newest word's frame and age, the round trip, the delay; s7-slow-catchup, twin
   level-by-word), so that input is there in time; one that played past is cut off. Only the leader holds: a copy whose leader is silent
   waits as a held copy up to the gone rule. The hold's word brings the held player's last frames before it to a copy that lacks them
-  (twin held-frames-unsaid; without a hold too, once the leader has stood 100 ms for a copy that stands for one); a dropped copy's totals from its hold's first
+  (lockstep_hold_word.ipp, each copy from the first it lacks: s14-four-hold, twin held-one-for-all;
+  twin held-frames-unsaid; without a hold too, once the leader has stood 100 ms for a copy that stands for one); a dropped copy's totals from its hold's first
   frame are not compared, unless it answered and played it (twin dropped-totals-judged), nor on the copies that hear its gone word (GoneWord::apart, twin
   gone-totals-compared), and a mark one of them left is cleared (SetApart, twin dropped-mark-kept); its sum of a frame it was in still votes (DC1). A cut copy says and
   compares no total from its cut on (twin cut-totals-told), or from the first frame its group lacks where it ran past its hold (OwnWorld, twin
@@ -149,7 +152,10 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   step's settings, the scripts the game runs, the MoonFactory mods it runs: each by name as far as the answer has room), a tagged blob written and read by wire's writer and checked reader alone; Compare gives each difference
   as a reason code (Axis) and plain words, on the joiner's side only; Greeting asks one host (wire kHelloAsk, answered by the
   host's transport on its reader thread, which keeps nothing of the asker: no refused joiner makes a host deaf) and judges its
-  answer. The game's values: lobby\hello_fill.cpp (OwnHello).
+  answer. The game's values: lobby\hello_fill.cpp (OwnHello). The host judges too (s8-seat-asks-hello; DC1's DCO-793): HelloFit, all that
+  refuses a join as one number, is in every lobby say, and lobby_seats.hpp (SayHeard, FitsHost) gives a seat to a copy whose is the
+  host's alone; any other is told unfit (UnfitRoom), asks the Hello again and tells its player why. Selftest cases seats (twin
+  stranger-seated) and hello (the number never judges otherwise than Compare).
 - Not here yet (stage 7's later specs): the lobby's ask and its refusal window (mockup 6), resync and meet (the one way in's
   later cases; a return is the link's, below it the arriver's offer), the link's one Session, a sender of the gave-up and went-on whys (a catch-up's give-up, a copy going on alone: stages 8 and
   9; the Leave reads them already). Open for 3+ copies: a cut-off copy that is not the lowest heard one; a copy holding a silent member's frames past

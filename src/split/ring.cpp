@@ -11,9 +11,10 @@ namespace coop::split {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x32435053; // 'SPC2'
-constexpr std::uint32_t kVersion = 5; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in)
+constexpr std::uint32_t kVersion = 7; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across)
 constexpr int           kPadBytes = 256;
 constexpr int           kGameBytes = 32; // (an address with its port is 21 letters at most, a code 11)
+constexpr int           kDisplayBytes = 1024; // (the set is some 230 letters)
 
 struct Slot {
     std::atomic<std::uint32_t> state; // even: stable; odd: being written
@@ -46,6 +47,8 @@ struct Ring::Header {
         std::atomic<std::uint32_t> left;      // 1: the window saw its copy gone
         std::atomic<std::uint32_t> loading;   // 1: its game is in a load
         std::atomic<std::int64_t>  loaded_ns; // when its last load ended, 0 none yet
+        std::atomic<std::uint32_t> moment;    // the moment its copy is in (moment.hpp), 0 none
+        std::atomic<std::int64_t>  moment_ns; // when it said so last
         std::atomic<std::uint32_t> pad_lock;  // odd while pad is being written
         char                       pad[kPadBytes];
         std::atomic<std::uint32_t> key_lock;  // odd while keys are being written; a new value is new keys
@@ -59,6 +62,12 @@ struct Ring::Header {
     std::uint32_t              game_by_code;
     char                       game[kGameBytes];
     std::atomic<std::uint32_t> layout; // the layout chosen, by its number + 1; 0 none yet
+    std::atomic<std::uint32_t> displays; // how many times the display settings were said
+    struct Display {
+        std::atomic<std::uint32_t> lock;  // odd while it is being written
+        std::atomic<std::uint32_t> order; // which saying of all it is, 0 none
+        char                       text[kDisplayBytes];
+    } display[kViews + 1]; // a view's each, and the window's
 };
 
 namespace {
@@ -209,6 +218,8 @@ int Ring::Claim(std::uint32_t pid) {
                 view.left.store(0);
                 view.loading.store(0);
                 view.loaded_ns.store(0);
+                view.moment.store(0);
+                view.moment_ns.store(0);
                 return v;
             }
         }
@@ -298,6 +309,12 @@ void          Ring::SetLoading(int view, bool loading) {
 }
 bool          Ring::Loading(int view) const { return header_->view[view].loading.load() != 0; }
 std::int64_t  Ring::LoadedNs(int view) const { return header_->view[view].loaded_ns.load(); }
+void          Ring::SayMoment(int view, std::uint32_t word, std::int64_t ns) {
+    header_->view[view].moment.store(word);
+    header_->view[view].moment_ns.store(ns);
+}
+std::uint32_t Ring::Moment(int view) const { return header_->view[view].moment.load(); }
+std::int64_t  Ring::MomentNs(int view) const { return header_->view[view].moment_ns.load(); }
 void          Ring::SetLayout(int layout) { header_->layout.store(static_cast<std::uint32_t>(layout + 1)); }
 int           Ring::Layout() const { return static_cast<int>(header_->layout.load()) - 1; }
 void          Ring::SetWindow(std::uint32_t pid) { header_->window_pid.store(pid); }
@@ -327,6 +344,48 @@ bool Ring::ReadGame(Game &game) const {
     game = Game{by_code, typed};
     return true;
 }
+
+std::uint32_t Ring::SayDisplay(int writer, const std::string &text) {
+    if (writer < 0 || writer > kViews || text.size() >= kDisplayBytes) {
+        return 0;
+    }
+    Header::Display    &mine = header_->display[writer];
+    const std::uint32_t writing = mine.lock.load() | 1u; // (left odd by a copy that ended inside its write: written over)
+    mine.lock.store(writing);
+    const std::uint32_t order = header_->displays.fetch_add(1) + 1;
+    std::memset(mine.text, 0, sizeof mine.text);
+    std::memcpy(mine.text, text.data(), text.size());
+    mine.order.store(order);
+    mine.lock.store(writing + 1);
+    return order;
+}
+
+bool Ring::ReadDisplay(std::uint32_t &seen, std::string &text) const {
+    const Header::Display *newest = nullptr;
+    std::uint32_t          order = seen;
+    for (const Header::Display &said : header_->display) {
+        if (said.order.load() > order) {
+            newest = &said;
+            order = said.order.load();
+        }
+    }
+    if (newest == nullptr) {
+        return false;
+    }
+    char                read[kDisplayBytes];
+    const std::uint32_t lock = newest->lock.load();
+    order = newest->order.load();
+    std::memcpy(read, newest->text, sizeof read);
+    read[sizeof read - 1] = 0;
+    if ((lock & 1u) != 0 || newest->lock.load() != lock) {
+        return false;
+    }
+    seen = order;
+    text = read;
+    return true;
+}
+
+bool Ring::DisplaySaid() const { return header_->displays.load() != 0; }
 
 std::uint32_t Ring::Request(int view, std::int64_t ns) { // (one reader a ring: the one writer of a request)
     Header::View &v = header_->view[view];

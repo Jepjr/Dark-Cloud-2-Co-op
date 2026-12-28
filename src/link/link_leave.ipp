@@ -66,6 +66,14 @@ bool EveryCopyGoes(Link &l, wire::PlayerSet goes) {
     return Sides(l, goes, false).second.empty();
 }
 
+// Everyone here goes into a story scene, by that player's way: a split screen's window shows it once from here on (view window_copies.cpp; DC1
+// coop_worlds.cpp:22039 CoopWorldsSceneSaid, kind 4). Someone stays: each copy that goes is a group of its own till they meet, so nothing is said.
+void SayWayIn(Link &l, PlayerNo goer, wire::PlayerSet goes) {
+    if (EveryCopyGoes(l, goes)) {
+        WayInBegins(goer, Sides(l, goes, false).first.bits());
+    }
+}
+
 // Everyone in the place goes by that door (a story scene to come behind it): one arrival, its number the same on every copy.
 void AllGo(Link &l, std::uint32_t door) {
     const wire::PlayerSet all = Sides(l, wire::PlayerSet::All(), false).first;
@@ -113,6 +121,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
         // Nobody who stands here would stay: a body comes in beside one that is here (players LoadJoinersBody, JoinPlace), so a member left
         // alone without one would never have it. The group goes as one, on every copy alike, and that body comes in at the next place.
         coop::LogTold(g_told, "row: link way player=" + std::to_string(goer.number()) + " takes everyone: who would stay has no body here");
+        LeavePays(goer);
         AllGo(l, door);
         return Way::kTogether;
     }
@@ -125,6 +134,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
         return Way::kWaits;
     }
     l.way_waits = false;
+    LeavePays(goer); // (it goes from here on: a menu's way out is paid while its player stands here on every copy, players way_price.hpp)
     if (here && l.meeting && !(once && stay.empty() && l.arrival && l.arrival->head())) {
         MeetingEnds(l, "its player goes on");
     }
@@ -204,6 +214,11 @@ void LeaveFrame(Link &l) {
                 coop::LogTold(g_told, "row: link ways ahead next=" + std::to_string(l.lockstep->Next()) + " ms=" + std::to_string(ms));
             }
         }
+        return;
+    }
+    if (!LeavePayable()) {
+        LeaveAnswered(false);
+        sync::StoryWayTaken();
         return;
     }
     if (!l.lockstep || l.doors_for_all || SwitchOn(TestSwitch::kWayTakesAll)) {

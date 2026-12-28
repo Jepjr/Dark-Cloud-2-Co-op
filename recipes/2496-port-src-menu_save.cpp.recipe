@@ -1,0 +1,11 @@
+# port/src/menu_save.cpp from Chronicle's port/src/menu_save.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/menu_save.cpp
+base port/src/menu_save.cpp
+from cf2212e570e31fcd8e36c50a32e6a95104a3b846
+to 2f3a6a28798f6aee710993d9570ab95891de9cdd
+@@ -157,0 +158,1
++        CoopSeamFramePart("save: the frame before the list");
+@@ -158,0 +160,1
++        CoopSeamFramePart("save: the list of saves made");
+@@ -164,0 +167,1
++        CoopSeamFramePart("save: the list shown");

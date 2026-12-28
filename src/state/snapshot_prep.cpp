@@ -17,6 +17,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/image.hpp"
+#include "coop/state/own_words.hpp"
 
 using coop::state::Region;
 using coop::state::SnapshotPrep;
@@ -134,6 +135,7 @@ void Run(SnapshotPrep &prep) {
 } // namespace
 
 std::shared_ptr<SnapshotPrep> coop::state::SnapshotTakePrepare(const std::vector<Region> &regions) {
+    OwnWordsAhead(); // (what of the take's lists can be made before it)
     std::shared_ptr<SnapshotPrep> prep = Over(regions);
     std::thread([prep] { Run(*prep); }).detach();
     return prep;

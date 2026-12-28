@@ -2,7 +2,7 @@ lobby: the join's game side before a session, nothing drawn (s7-hello, 12-09; pl
 Each copy's own (LOCAL reads; not step code: replaylint reads core, state, players, sync-*); link asks and answers through it,
 view's lobby window (mockup 6, later) will show what it holds.
 - lobby.hpp: OwnHello, this copy's Hello from the game (hello_fill.cpp: its release and build commit, disc region from
-  data.json's source_sha256, language, data digest, the loaded datapacks by the seam CoopSeamDataPack (recipe 1056), the
+  data.json's source_sha256, language, data digest, what counts of the loaded datapacks (hello_packs.ipp, read by a thread of its own; seam CoopSeamDataPack, recipe 1056), the
   math mode (the game's own math library's version, src\fixmath), the six game.* step settings, the scripts the game
   runs by the seam CoopSeamScripts (recipe 2120), read by a thread of its own: no Hello until they are; in a build with MoonFactory the mods it runs, hello_mods.ipp:
   each one's files and settings, its role from a coop.json beside its mod.json); HelloRefused / HelloRefusalShown, the joiner's refusal by its reason
@@ -25,6 +25,11 @@ view's lobby window (mockup 6, later) will show what it holds.
 - The room in play (s8-drop-in; room.cpp, link\lobby_talk.cpp): once begun, a host's room goes on over the session's link: it seats a friend
   with no screen of the host's own, frees a seat whose copy dropped (its new copy takes it again), and says when the friend waits for a
   scene's end (LobbyRoom waits).
-  The profiles file is written by a thread of its own (profiles.cpp), never the game's: a seat in play writes it.
+  The profiles file is written by the small files' thread (small_files.hpp), never the game's: a seat in play writes it.
+- small_files.hpp (s9-small-files-thread): this copy's own small files (profiles.cpp, join.cpp, seat_saves.cpp), written by one thread of ours and
+  never in a frame; the newest text of a file wins, a reader asks Coming first, an exit waits for the rest (netlint file_write).
 - Rows: debug\test\tests\test_hello.py (src\testhooks\hello_row.cpp, DC2_HELLO_ROW); the twin hello-copy-own acts in hello_fill.cpp.
 - Not here yet: the lobby driving the ask, the session started by the lobby (stage 7, later).
+- steam.hpp (s7-steam-join): this copy's Steam as its screens read and set it: the host's Steam row, the friends hosting, the one picked or an
+  invite taken; the friend's lobby gives the host's code and the join is an ordinary join by code (join.hpp JoinSteam). Link hands it to
+  transport's door and back (steam_link.cpp). Row: debug\test\tests\test_steam_join.py (src\testhooks\steam_row.cpp, DC2_LOBBY_STEAM).

@@ -17,6 +17,7 @@
 // hud.cpp (what the HUD draw showed): CUserDataManager::active_chr_no, CBattleCharaInfo::GetNowHp_i / GetMaxHp_i, MsgTaskMan's
 // head line (dng_main.hpp, dng_event.hpp).
 #include "dng_event.hpp"
+#include "dng_hud.hpp" // ui_native.cpp: the lock-on (CLockOnModel, its texture's corners); lock_on.cpp: DNG_CHARA_SLOT_MONSTER
 #include "dng_main.hpp"
 #include "userdata.hpp" // GetBattleCharaInfo: the battle record of the player whose actor is in (the key pass is handed it)
 // dungeon_eye.cpp's ResetEyeView (no header declares it; dng_main.cpp declares it as here): the end of the eye view the key

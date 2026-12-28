@@ -41,6 +41,7 @@ HostHeld g_host_held;
 struct HelloSaid {
     std::array<int, kSessionStepSettings> settings{};
     int                                   mods_in = 0; // frames until the mods are looked at again
+    std::uint64_t                         fit = 0;     // session HelloFit of it (kept while a new one is not whole yet)
     bool                                  put = false; // false: this copy's Hello was not whole yet (its scripts still read)
 };
 HelloSaid g_hello_said;
@@ -80,10 +81,16 @@ void PutHello(transport::Endpoint &endpoint) {
     const std::optional<session::Hello> own = lobby::OwnHello();
     g_hello_said.put = own.has_value();
     if (!own) {
-        return; // (no Hello, no answer: the joiner asks again, and HelloFrame puts it once it is whole)
+        endpoint.HelloComes(); // (a joiner hears that this copy is there and asks again; HelloFrame puts the Hello once it is whole)
+        return;
     }
+    g_hello_said.fit = session::HelloFit(*own);
     const std::vector<unsigned char> hello = session::HelloBytes(*own);
     endpoint.SetHello(hello.data(), hello.size());
+}
+
+std::uint64_t HelloFitSaid() {
+    return g_hello_said.fit;
 }
 
 void HelloFrame(transport::Endpoint &endpoint) {

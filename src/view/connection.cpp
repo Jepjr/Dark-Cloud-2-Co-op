@@ -6,6 +6,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/room.hpp"
+#include "coop/lobby/steam.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/ui_native.hpp"
 
@@ -29,6 +30,39 @@ void Open(bool open) {
     g_panel.open = open;
     g_panel.row = kAddressRow;
     ui::Sound(ui::Se::Cursor);
+}
+
+// The Steam row (DC1 InvitesWord, SteamHeaderLine; mockup 9 frames 10 to 12).
+std::string SteamValue() {
+    const SteamDoorNow &steam = lobby::Steam();
+    switch (steam.invites) {
+        case SteamInvites::kOff:
+            return steam.set_up ? "Off" : "Off (not set up)";
+        case SteamInvites::kOpening:
+            return "Opening...";
+        case SteamInvites::kSetup:
+            return "Needs setup";
+        case SteamInvites::kOpenSteam:
+            return "Open Steam";
+        case SteamInvites::kWaiting:
+            return "Waiting for Steam";
+        case SteamInvites::kOn:
+            return "On";
+        case SteamInvites::kFull:
+            return "Off (game full)";
+    }
+    return "Off";
+}
+
+std::string SteamWords() {
+    const SteamDoorNow &steam = lobby::Steam();
+    const bool          wanted = lobby::SteamInvitesWanted();
+    const std::string   can = !steam.set_up                             ? "Run Set up Steam.bat in the launcher folder."
+                              : steam.invites == SteamInvites::kFull    ? "Steam opens again when a seat is free."
+                              : steam.invites == SteamInvites::kOpenSteam ? "Open Steam and sign in: friends can join then."
+                              : wanted && steam.failed                  ? "Steam couldn't start."
+                                                                        : "Friends can join from Steam.";
+    return can + (wanted ? "\nCross: turn Steam off." : "\nCross: turn Steam on.");
 }
 
 } // namespace
@@ -70,7 +104,8 @@ ConnectionKey ConnectionKeys(int keys, int push) {
             lobby::ShowAddress(!lobby::AddressShown());
             ui::Sound(ui::Se::Decide);
         } else {
-            ui::Sound(ui::Se::Refused); // (Steam: not built, as the title's Join > Steam)
+            lobby::WantSteamInvites(!lobby::SteamInvitesWanted());
+            ui::Sound(ui::Se::Decide);
         }
     } else if (const int move = (keys & MENU_SELECT_KEY_DOWN ? 1 : 0) - (keys & MENU_SELECT_KEY_UP ? 1 : 0); move != 0) {
         g_panel.row = (g_panel.row + move + kConnectionRows) % kConnectionRows;
@@ -113,7 +148,7 @@ const char *ConnectionTab(int row) {
 
 std::string ConnectionValue(int row) {
     if (row != kAddressRow) {
-        return "Off (not set up)"; // (DC1 SteamValue's look for a game where Steam is not set up)
+        return SteamValue();
     }
     if (!lobby::AddressShown()) {
         return "Hidden";
@@ -132,9 +167,11 @@ std::string ConnectionWords(const std::string &own) {
     const lobby::InternetNow &now = lobby::Internet();
     if (g_panel.open) {
         if (g_panel.row != kAddressRow) {
-            return "Steam joins come later.";
+            return SteamWords();
         }
-        return (now.port_can.empty() ? "" : now.port_can + "\n") + (lobby::AddressShown() ? "Cross: hide my IP address." : "Cross: show my IP address.");
+        // (where Steam is set up it is offered in place of a port to forward: DC1 RouterLines)
+        const std::string can = now.port_can.rfind("Port forward", 0) == 0 && lobby::SteamOffered() ? "Use the code, or use Steam." : now.port_can;
+        return (can.empty() ? "" : can + "\n") + (lobby::AddressShown() ? "Cross: hide my IP address." : "Cross: show my IP address.");
     }
     if (g_panel.refused_frames > 0 && !now.refused.empty()) {
         return now.refused + "\n" + own;
@@ -144,7 +181,9 @@ std::string ConnectionWords(const std::string &own) {
         return own;
     }
     return "Friend's code " + at + "\n" +
-           (!lobby::NoAnswerDue() ? own : "No answer yet. If this keeps up, forward UDP " + (now.port == 0 ? std::string("your port") : std::to_string(now.port)) + ".");
+           (!lobby::NoAnswerDue()   ? own
+            : lobby::SteamOffered() ? "No answer yet. If this keeps up, use Steam."
+                                    : "No answer yet. If this keeps up, forward UDP " + (now.port == 0 ? std::string("your port") : std::to_string(now.port)) + ".");
 }
 
 } // namespace coop

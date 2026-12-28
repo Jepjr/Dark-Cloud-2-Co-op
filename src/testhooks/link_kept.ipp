@@ -244,7 +244,8 @@ void OwnBagsFrame(const coop::link::Now &now) {
     if (row.bags_was != 0) {
         const auto           worn = coop::PlayerNo::FromNumber(row.bags_worn);
         const CGameDataUsed *on = worn ? WeaponOf(*worn) : nullptr;
-        said += " wears=" + (on != nullptr ? std::to_string(on->item_no) : "-") + " was=" + std::to_string(row.bags_was) + ":" + AllHold(row.bags_was);
+        said += " wears=" + (on != nullptr ? std::to_string(on->item_no) : "-") + " was=" + std::to_string(row.bags_was) + ":" + AllHold(row.bags_was) +
+                " most=" + (on != nullptr ? std::to_string(static_cast<int>(on->data.weapon.whp.max)) : "-");
     }
     if (said != row.bags_said) {
         row.bags_said = said;
@@ -495,7 +496,7 @@ void ModeFrame(const coop::link::Now &now) {
     }
 }
 
-// A map's chests marked opened on each side of a cut (DC2_ROW_SIDES_KEPT), the place whatever it is: at frame <from> the first by the side cut off, the
+// A map's chests marked opened on each side of a cut (DC2_ROW_SIDES_KEPT), the place whatever it is: at frame <from> the first by the side cut off (or gone by a door), the
 // second by the other, which marks the third at <later>. By the group's frame alone, as ModeFrame: a copy that comes back by an anchor takes the
 // group's frames again and does as the group did.
 void SidesFrame(const coop::link::Now &now) {
@@ -504,11 +505,12 @@ void SidesFrame(const coop::link::Now &now) {
         return;
     }
     const long long frame = now.next - 1;
+    const bool      apart = now.cut_off || now.parted;
     if (frame == row.sides_from) {
-        coop::sync::SetMapBit(row.sides_map, now.cut_off ? 0 : 1);
-        Say("row: sides acts copy=" + std::to_string(coop::testhooks::ThisCopy()) + " frame=" + std::to_string(frame) + " cut=" + (now.cut_off ? "1" : "0"));
+        coop::sync::SetMapBit(row.sides_map, apart ? 0 : 1);
+        Say("row: sides acts copy=" + std::to_string(coop::testhooks::ThisCopy()) + " frame=" + std::to_string(frame) + " cut=" + (apart ? "1" : "0"));
     }
-    if (frame == row.sides_later && !now.cut_off) {
+    if (frame == row.sides_later && !apart) {
         coop::sync::SetMapBit(row.sides_map, 2);
         Say("row: sides later copy=" + std::to_string(coop::testhooks::ThisCopy()) + " frame=" + std::to_string(frame));
     }

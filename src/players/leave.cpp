@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 #include "coop/core/log_line.hpp"
@@ -81,6 +82,7 @@ struct Leave {
     int                     result[3] = {};
     Said                    said = Said::kNot;
     bool                    story = false; // kQuestion: a story scene lies behind its "yes" (asked before anyone goes: LeaveToStory)
+    WayPrice                price = WayPrice::kNone; // kMenu: what it costs, not paid yet (LeavePays)
     bool                    called = false; // kMenu: onto a floor its player was called to (LeaveForFloor), or its place again (LeaveToLoadAgain)
 };
 Leave g_leave;
@@ -159,6 +161,17 @@ bool AsksBeforeScene(int flag) {
            });
 }
 
+// The game's block with the player in the game's globals (as world.cpp RunAs).
+template <class Fn> void RunAs(PlayerNo player, Fn &&block) {
+    if (swap::Live(player)) {
+        block();
+        return;
+    }
+    swap::Enter(player, false);
+    block();
+    swap::Leave(player, false);
+}
+
 // A way out as an act: the three numbers of a menu's close (player_table.hpp kLeave).
 PlayerAct WayAct(ActKind kind, int loop, int map, int floor) {
     return PlayerAct{kind, ActPlace{ActPlaceKind::kNone, map % 100, 0}, ActPlace{ActPlaceKind::kNone, map / 100, 0}, ActPlace{ActPlaceKind::kNone, floor + 1, 0}, loop};
@@ -226,6 +239,10 @@ void NoteEventNumber(int event_no) {
     g_leave_event = event_no;
 }
 
+int EventNumberNow() {
+    return g_leave_event;
+}
+
 // A floor's event that holds the floor list, the floor's load and its opening: an arrival's, or a gate's on a floor.
 bool FloorListEvent() {
     constexpr int kArrival = 1010; // (go_to_dungeon's: the floor is picked already)
@@ -264,7 +281,35 @@ std::optional<PlayerNo> LeaveAsked() {
     return g_leave.who;
 }
 
+bool LeavePayable() {
+    bool payable = true;
+    if (g_leave.who && g_leave.price != WayPrice::kNone) {
+        RunAs(*g_leave.who, [&] { payable = WayPayable(*g_leave.who, g_leave.price); });
+        if (!payable) {
+            LogLine("players: player %d's way out is refused: it has not its price any more\n", g_leave.who->number());
+        }
+    }
+    return payable;
+}
+
+void LeavePays(PlayerNo goer) {
+    if (g_leave.who == goer && g_leave.price != WayPrice::kNone) {
+        const WayPrice price = std::exchange(g_leave.price, WayPrice::kNone);
+        RunAs(goer, [&] { PayWay(goer, price); });
+    }
+}
+
+void LeaveEndsInDefeat() {
+    if (g_leave.kind == LeaveKind::kMenu && !g_leave.called && g_leave.said == Said::kNot) {
+        LogLine("players: player %d's way out ends: everyone is down\n", g_leave.who ? g_leave.who->number() : 0);
+        g_leave = Leave{};
+    }
+}
+
 void LeaveAnswered(bool goes) {
+    if (goes && g_leave.who) {
+        LeavePays(*g_leave.who); // (everyone goes, nobody parts; paid already where the link parted them)
+    }
     g_leave.said = goes ? Said::kGoes : Said::kStays;
     if (g_leave.kind == LeaveKind::kMenu && !goes) {
         g_leave = Leave{}; // (nothing runs here)
@@ -478,6 +523,10 @@ bool SceneRuns() {
     return AnyEvent() || SharedSceneRuns();
 }
 
+bool PlaceFree() {
+    return WorldInField() && !SharedSceneRuns();
+}
+
 bool OwnEventsAlone() {
     return AnyEvent() && !SharedSceneRuns();
 }
@@ -491,11 +540,20 @@ bool InItsEvent(PlayerNo player) {
     return (EventTakerNow() == player && !Shoots(player)) || TownEventTakerNow() == player; // (a town's door: until TownEventIdle, the step after its END)
 }
 
-bool LeaveByMenu(PlayerNo player, int loop, int map, int floor) {
+bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price) {
     if (g_leave.kind != LeaveKind::kNone) { // (another's question is being answered: this one is asked again by its player)
+        LogLine("players: player %d's way out is refused: player %d's is being answered\n", player.number(), g_leave.who ? g_leave.who->number() : 0);
+        if (g_leave.who && *g_leave.who != player) {
+            story_call::NoteWaits(*g_leave.who, player);
+        }
+        return false;
+    }
+    if (!WayPayable(player, price)) {
+        LogLine("players: player %d's way out is refused: it has not its price\n", player.number());
         return false;
     }
     g_leave = Leave{player, LeaveKind::kMenu, 0, 0, {loop, map, floor}, Said::kNot};
+    g_leave.price = price;
     return true;
 }
 
@@ -517,6 +575,18 @@ std::optional<PlayerAct> AlongAct() {
         return act(LOOP_DUNGEON, save.stage_id, std::max(next, 0));
     }
     return std::nullopt;
+}
+
+std::optional<PlayerAct> TownAct(PlayerNo player, const char **why) {
+    *why = CurrentPlace() != Place::kDungeon                      ? "no floor"
+           : g_leave.kind != LeaveKind::kNone                    ? "another way out"
+           : !FieldAlone()                                       ? "an event, a menu or a scene"
+           : Fishes(player) || Shoots(player) || LiesDown(player) ? "its player fishes, aims or lies down"
+                                                                 : nullptr;
+    if (*why != nullptr || JoinTown(why) < 0) {
+        return std::nullopt;
+    }
+    return WayAct(ActKind::kLeave, 0, 1, 0); // (the floor map's and the Escape Powder's own numbers: downs.cpp DownLeave)
 }
 
 void AskWaysAhead() {

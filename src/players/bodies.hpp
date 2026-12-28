@@ -32,6 +32,7 @@ void ResetViewPass(PlayerNo player); // (passes.cpp: no view pass runs for the p
 void ResetShot(PlayerNo player);     // (photo.cpp: no picture record of a shot of the player's)
 void ResetKeptPictures(PlayerNo player); // (pictures.cpp: no picture of the player's waits for the step)
 void ResetBody(PlayerNo player);
+void WornStart(); // (worn.ipp: the checksum's part of what each body was loaded from)
 // What else binds its line of the swap set as a floor's fields are bound, said once at the copy's start (one: form_guard.cpp): the bodies reach
 // none of its code.
 void AsFloorBinds(void (*act)());
@@ -42,6 +43,14 @@ int BadgeForm(const CUserDataManager &user, int badge);
 std::optional<int> MeasuredForm(PlayerNo player);
 // A free spot for the player's body round `at`, on the ground there, clear of walls and of every body; false: none, spot untouched.
 bool FreeSpotBeside(PlayerNo player, const float *at, float *spot);
+// Everyone else in the place stands beside the first player, on a free spot, turned as it is; between passes. what: the log's word for it.
+void StandBesideFirst(const char *what);
+void ResetArrival(); // (bodies.cpp: no arrival is under way)
+// A town's map load starts (EditMapJump: the town's own start and a jump in its loop): its arrival is under way until ArrivalStep finds it over.
+void ArrivalBegins();
+// Once a town's arrival event is over: the others stand beside the first player where the event left it. Every step of a town's walk
+// (CoopSeamTownStep), before the bodies' own.
+void ArrivalStep();
 // The place's scene (the dungeon's DngMainScene, the town's MainScene), or nullptr.
 CScene *PlaceScene();
 // The texture block of the game's own body on a floor (dng_main.cpp:635).

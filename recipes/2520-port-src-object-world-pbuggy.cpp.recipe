@@ -1,0 +1,59 @@
+# port/src/object/world/pbuggy.cpp from Chronicle's port/src/object/world/pbuggy.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/pbuggy.cpp
+base port/src/object/world/pbuggy.cpp
+from 0f36268c9c6296019a8c7d005c2626a31a415e44
+to dec2ae23af009f68f8ed36b13ed8a75eba8db915
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -597,0 +599,21
++static void BuggyWordsClose(CScene *scene, CPadControl *pad, ClsMes *&message) {
+=636 eb3646fa688749d2
+=637 49a336239e75d7ac
++
+=639 43576f616a88cb9d
+=640 c1d44c59dfde560e
++            }
++
+=643 a5298b35f71629d9
+=644 9a96970e287ec162
+=645 6ef56dfe0701ae3e
+=646 cd018e614f4db5d9
+=647 0d8363e1539693f8
+=648 d3dfd3c4f7ae4356
+=649 e43b415c663b0e38
+=650 f66bc0ede5ab9a08
+=651 ad7e643b2b756484
+=652 f6a57c54c080e506
++        }
++}
++
+@@ -598,0 +621,1
++    CoopSeamChaseOver();
+@@ -633,0 +657,1
++    CoopSeamChaseStatus(&CharaStatus, IntroHelpMesFlag);
+@@ -636,18 +660,1
+- eb3646fa688749d2
+- 49a336239e75d7ac
+- e3b0c44298fc1c14
+- 43576f616a88cb9d
+- c1d44c59dfde560e
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- a5298b35f71629d9
+- 9a96970e287ec162
+- 6ef56dfe0701ae3e
+- cd018e614f4db5d9
+- 0d8363e1539693f8
+- d3dfd3c4f7ae4356
+- e43b415c663b0e38
+- f66bc0ede5ab9a08
+- ad7e643b2b756484
+- f6a57c54c080e506
+- 2a44168318e224e1
++        CoopSeamChaseWords(BuggyWordsClose, scene, pad, message);
+@@ -867,0 +875,1
++    if (CoopSeamChaseControl(CharaControl, scene, pad, &CharaStatus)) return;
+@@ -1484,0 +1493,1
++    if (CoopSeamChaseBombTaken()) return 0;
+@@ -1552,0 +1562,1
++    if (CoopSeamChaseBomb(BombControl, scene, &BombStatus)) return;

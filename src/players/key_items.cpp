@@ -10,6 +10,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
+#include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
@@ -271,6 +272,9 @@ void Look() {
         if (by != 0) {
             Change(item_no, by);
             coop::LogLine("players: key items: item %d %s by this group: %d in the world\n", item_no, by > 0 ? "found" : "spent", CountOf(item_no));
+            if (by < 0 && !InNumbers(item_no) && GetItemDataType(item_no) == ITEM_DATA_KEY_ITEM) {
+                before::Spent(item_no);
+            }
         }
     }
 }
@@ -653,6 +657,13 @@ void PutFound(int item_no, std::uint32_t value) {
         EachPaid([&](Paid &, std::span<std::uint32_t> slot) { slot[0] |= slot[1] == lost ? kOwed : 0u; });
     }
     id = id != 0 ? std::min(id, value) : value;
+}
+
+void ComesBack(int item_no) {
+    if (!Off() && Shared(item_no) && CountOf(item_no) == 0) {
+        Change(item_no, 1);
+        coop::LogLine("players: key items: item %d is back: %d in the world\n", item_no, CountOf(item_no));
+    }
 }
 
 void Made(PlayerNo player, const MakeNote &make) {

@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "coop/core/log_line.hpp"
+
 namespace coop::state {
 namespace {
 
@@ -18,12 +20,24 @@ struct RegisteredWorld {
 };
 
 // CONST: the parts are the code's own, each registered once by its module at its first use and the same on every copy of a
-// build (never a fact of this copy: which parts exist is the build's).
+// build (never a fact of this copy: which parts exist is the build's). Closed once, as the link counts them, before its first frame (as the mods' door is shut).
 struct Parts {
     std::vector<Registered>      player_parts;
     std::vector<RegisteredWorld> world_parts;
+    bool                         counted = false;
 };
 Parts g_parts;
+
+// CONST: what a fault of the parts runs, handed in at the copy's start (testhooks: it ends a row's copy; none in a player's). It changes nothing of the world.
+void (*g_on_fault)() = nullptr;
+
+// Whether a new part comes too late to be summed.
+bool TooLate(const char *name) {
+    if (g_parts.counted) {
+        PartsFault(std::string("link: the checksum's part \"") + name + "\" comes after the link counted them: refused, not summed");
+    }
+    return g_parts.counted;
+}
 
 class Summing final : public Fields {
 public:
@@ -87,13 +101,30 @@ public:
 
 } // namespace
 
+void PartsCounted() {
+    g_parts.counted = true;
+}
+
+void PartsFault(const std::string &line) {
+    LogLine("%s\n", line.c_str());
+    if (g_on_fault != nullptr) {
+        g_on_fault();
+    }
+}
+
+void OnPartsFault(void (*told)()) {
+    g_on_fault = told;
+}
+
 void AddPlayerPart(const char *name, PlayerPart part) {
     for (const Registered &each : g_parts.player_parts) {
         if (std::strcmp(each.name, name) == 0) {
             return;
         }
     }
-    g_parts.player_parts.push_back({name, part});
+    if (!TooLate(name)) {
+        g_parts.player_parts.push_back({name, part});
+    }
 }
 
 std::vector<PartSum> PlayerPartSums() {
@@ -129,7 +160,9 @@ void AddWorldPart(const char *name, WorldPart part) {
             return;
         }
     }
-    g_parts.world_parts.push_back({name, part});
+    if (!TooLate(name)) {
+        g_parts.world_parts.push_back({name, part});
+    }
 }
 
 std::vector<std::string> PartNames() {

@@ -169,7 +169,8 @@ std::optional<std::vector<unsigned char>> BuildArrived(const Arrived &m) {
 }
 
 std::optional<std::vector<unsigned char>> BuildState(const State &m) {
-    Builder b(PipeKind::kState, 1 + 8 + TextRoom(m.status) + 1 + 8 + 1 + 8 + 8 + TextRoom(m.join_name) + TextRoom(m.refused));
+    Builder b(PipeKind::kState, 1 + 8 + TextRoom(m.status) + 1 + 8 + 1 + 8 + 8 + TextRoom(m.join_name) + TextRoom(m.join_code) +
+                                    TextRoom(m.refused));
     b.fits = m.listen <= 2 && m.join <= 3;
     b.w().put(static_cast<std::uint8_t>(m.up ? 1 : 0));
     b.w().put(m.self);
@@ -180,6 +181,7 @@ std::optional<std::vector<unsigned char>> BuildState(const State &m) {
     b.w().put(m.join_lobby);
     b.w().put(m.join_host);
     b.Text(m.join_name);
+    b.Text(m.join_code);
     b.Text(m.refused);
     return b.Done();
 }
@@ -284,6 +286,7 @@ std::optional<State> ReadState(const Frame &f) {
     m.join_lobby = r.take<std::uint64_t>("join_lobby");
     m.join_host = r.take<std::uint64_t>("join_host");
     m.join_name = TakeText(r, "join_name");
+    m.join_code = TakeText(r, "join_code");
     m.refused = TakeText(r, "refused");
     return Whole(r, std::move(m));
 }

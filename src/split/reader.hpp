@@ -24,6 +24,7 @@ struct ReaderOptions {
     // view is asked for its next, its pixels the taker's until it returns; and a view's copy seen gone.
     std::function<void(int view, const FrameTag &tag, const std::uint8_t *pixels)> take;
     std::function<void(int view)>                                                  gone;
+    std::function<bool(int view)> asked; // whether a view is asked for its next picture; empty: every one (a view the window does not show is not)
     bool totals = true; // false: the second's lines alone, nothing kept for a run's end (a window is open for hours)
 };
 

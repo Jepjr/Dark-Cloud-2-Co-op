@@ -2,6 +2,7 @@
 #include "coop/link/outside_door.hpp"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 
 #include "coop/core/log_line.hpp"
@@ -18,6 +19,13 @@ namespace coop::link {
 namespace {
 
 constexpr long long kPunchEveryMs = 250; // (DC1's)
+constexpr long long kSteamPunchMs = 60000; // (DC1 NatLaterTick's)
+
+// A Steam friend's address, by the code they sent, and when it was last heard.
+struct SteamFriendAt {
+    std::optional<transport::Address> at;
+    long long                         heard_ms = 0;
+};
 
 // LOCAL, lifetime: process. The host's door from its listening to its session's end, the joiner's while it asks, and a test's STUN server.
 struct HostDoor {
@@ -30,6 +38,8 @@ struct HostDoor {
     long long                         friend_ms = 0;
     long long                         punch_ms = 0; // the next punch
     PunchLog                          log;
+    std::array<SteamFriendAt, kMaxPlayers> steam;
+    long long                         steam_ms = 0; // their next punch
 };
 struct JoinDoor {
     bool     open = false;
@@ -138,7 +148,45 @@ void Friend(transport::Endpoint &endpoint, bool up, bool in) {
     PunchLogFrame(d.log, endpoint, *d.friend_at, true, in ? std::optional<transport::Address>(counts.last_from) : std::nullopt, false);
 }
 
+// Every Steam friend heard within the last minute, punched towards (a router that lets in only those written to lets them in then).
+void SteamPunch(transport::Endpoint &endpoint) {
+    HostDoor       &d = g_host_door;
+    const long long now = transport::Endpoint::NowMs();
+    if (now < d.steam_ms) {
+        return;
+    }
+    d.steam_ms = now + kPunchEveryMs;
+    for (SteamFriendAt &one : d.steam) {
+        if (one.at && now - one.heard_ms >= kSteamPunchMs) {
+            one = SteamFriendAt{};
+        } else if (one.at) {
+            endpoint.Punch(*one.at);
+        }
+    }
+}
+
 } // namespace
+
+void DoorSteamCodes(const std::vector<std::string> &codes) {
+    HostDoor &d = g_host_door;
+    if (!d.open) {
+        return;
+    }
+    for (const std::string &code : codes) {
+        const std::optional<transport::Address> at = session::ReadJoinCode(code);
+        if (!at) {
+            continue;
+        }
+        auto one = std::find_if(d.steam.begin(), d.steam.end(), [&](const SteamFriendAt &s) { return s.at && *s.at == *at; });
+        if (one == d.steam.end()) { // (a new friend: a free place, else the one longest unheard)
+            one = std::min_element(d.steam.begin(), d.steam.end(), [](const SteamFriendAt &a, const SteamFriendAt &b) { return a.heard_ms < b.heard_ms; });
+            one->at = at;
+            d.steam_ms = 0;
+            lobby::SessionLine("a Steam friend's code came: punching towards " + at->LogText());
+        }
+        one->heard_ms = transport::Endpoint::NowMs();
+    }
+}
 
 void DoorHostOpened(transport::Endpoint &endpoint, const transport::Address &home, bool loopback_only) {
     DoorHostClosed(); // (a session's, hosting again at once)
@@ -165,6 +213,7 @@ void DoorHostFrame(transport::Endpoint &endpoint) {
     SayCode(endpoint);
     SayPort(endpoint);
     Friend(endpoint, false, FriendIn());
+    SteamPunch(endpoint);
 }
 
 void DoorPlayFrame(transport::Endpoint &endpoint, bool up) {
@@ -174,6 +223,7 @@ void DoorPlayFrame(transport::Endpoint &endpoint, bool up) {
     SayCode(endpoint);
     SayPort(endpoint);
     Friend(endpoint, up, up);
+    SteamPunch(endpoint);
 }
 
 void DoorHostClosed() {

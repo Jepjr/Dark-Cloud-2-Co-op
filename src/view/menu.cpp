@@ -494,6 +494,25 @@ void OwnPauseAlone() {
     StepPadBack();
 }
 
+// Around a draw of the world with no step of it (a held frame's; another player's save screen's). The game counts a countdown down in its draw
+// (EventTimeDraw, event_func.cpp:3050: 2 a draw, with a step each), and the moon reads it in its step (moon.luau:114). In a hold only a copy with
+// no menu and no pause of its own up draws the world, so its countdown alone ran on, and the moon fell there first. Here the count is put back:
+// a tick of it is a step's. Twin countdown-in-hold: it runs on in each draw, as before (DCO2-NEW-coop-s11-boss-return).
+class StandingWorld {
+  public:
+    StandingWorld() = default;
+    StandingWorld(const StandingWorld &) = delete;
+    StandingWorld &operator=(const StandingWorld &) = delete;
+    ~StandingWorld() {
+        if (!SwitchOn(TestSwitch::kCountdownInHold)) {
+            EdEventInfo.stopwatch_limit = countdown_;
+        }
+    }
+
+  private:
+    decltype(EdEventInfo.stopwatch_limit) countdown_ = EdEventInfo.stopwatch_limit;
+};
+
 // A held frame on a copy with no own menu open, in place of the loop's world frame: its questions' keys, and this copy's own
 // pause alone; with none, the game's own draw of the world as it stands, no step, so a question over it stays on the screen and its
 // hand moves (DC1's held world is drawn too). The own-write guard is round the draw: it may change nothing the step sums.
@@ -510,6 +529,7 @@ void HeldFrame() {
             }
             DrawLeftFade(*view);
         } else {
+            const StandingWorld stands;
             DngMainDraw();
         }
         OwnGuardEnd("held draw");
@@ -836,7 +856,8 @@ void WorldForSaveScreen() {
         EditDraw();
         PortTownLoopMode = mode;
     } else {
-        const auto mode = std::exchange(DngStatus.mode, DNG_STATUS_EVENT);
+        const StandingWorld stands;
+        const auto          mode = std::exchange(DngStatus.mode, DNG_STATUS_EVENT);
         DngMainDraw();
         DngStatus.mode = mode;
         GetMainScene()->fade.Draw();

@@ -130,6 +130,8 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   friend's town counts its arenas as theirs did (TownRows, TownRecord; s14-friend-meets-host; twin newcomer-own-count, row
   test_second_session_friend_meets_host_who_loaded_more). An open seat keeps no anchor and no log. Rows test_lobby_drop_in_town, test_link_join_late_floor, twin drop-in-refused.
   While a friend comes in, each frame of the copy's over 36 ms (the game's pace is 33.3) says its parts ("row: link join frame", `link_frame_parts.ipp`); while anyone builds in the town, the same as "row: link build frame", with the town frame's control (the frame's end and the clock's wait in it), step, menus and draw (view.hpp GameFramePart).
+- A return after a long cut (s10-return-other-floor, `link_town.ipp`; Jep, 12-26): cut off past the gone rule and heard again, a copy whose old group left its floor sends its player to the
+  dungeon's town by the floor map's own way; with that group on the floor still they meet there. Judged once a cut (row test_drop_kept_other_floor, twin long-cut-stays).
 - A place loaded again (s14-friend-meets-host, `link_again.ipp`, state load_again.hpp; DC1 netplay_catchup.cpp:1705 LeaveForState): a copy whose own load counts are why a state was refused loads its
   town once more by the giver's record, by its player's act (kAgain, players AgainWaits, AgainWay), alone, when nothing of its player's or its group's is on, and asks again; once for each giver, then the hold.
   Its player stands where it stood. A floor, and Sindain while it burns, hold. Row test_second_session_common_start_after_unlike_loads; twin refused-stays.
@@ -140,3 +142,5 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   pieces. Row test_link_join_slow_floor, twin pages-whole; DC2_ROW_RATE is the slow uplink.
 - Not here yet: resync and merge (the one way in's later cases), a leader gone mid-offer (its arriver waits), shots over the link (a blob, stage 8), the game's other pad readers (an event's, a load's) mid-step, a load
   in lockstep (a load takes each copy its own time), an own menu's pace beside the world (s6-menu-pace).
+- steam_link.hpp (s7-steam-join): once a frame, what this copy's player wants of Steam to transport's door, what came of it to the lobby, and the
+  codes Steam friends sent a host to the punch (outside_door.hpp DoorSteamCodes: 250 ms apart, a minute since last heard, in the lobby and in play).

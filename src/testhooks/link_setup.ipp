@@ -329,6 +329,7 @@ void Meet() {
     }
     coop::testhooks::RowMetSay();
     const long long from = WallMs();
+    coop::stands::Held(true); // (held on purpose: no line of a copy that stands still)
     for (int far = 1; far <= g_link_row.copies; ++far) {
         while (far != copy && !coop::testhooks::RowMetBy(far)) {
             if (WallMs() - from >= kMeetMs) {
@@ -338,6 +339,7 @@ void Meet() {
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
     }
+    coop::stands::Held(false);
     Say("row: link met copy=" + std::to_string(copy) + " waited_ms=" + std::to_string(WallMs() - from));
 }
 

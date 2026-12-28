@@ -24,7 +24,12 @@ bool WrittenPages(unsigned char *at, std::size_t bytes, bool reset, unsigned cha
 std::vector<std::pair<std::uintptr_t, std::uintptr_t>> LiveHeapBlocks();
 // The processor time the calling thread has used, in ms (a measurement).
 double ThreadMs();
+// The page faults of this process so far, every thread's (a measurement).
+unsigned PageFaults();
 // The exe's path with another extension.
 std::string ExeSidePath(const char *extension);
+// The exe's path has letters this PC's code page lacks, so a narrow path names another folder: only where Windows ignored the
+// program's UTF-8 manifest (core\utf8.rc; older than 10 version 1903).
+bool ExePathLost();
 
 } // namespace coop::state

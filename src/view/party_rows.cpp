@@ -58,16 +58,6 @@ std::optional<PlayerPlace> PlaceOf(PlayerNo player) {
     return choice && roster::In(player) ? choice : WhereIs(player);
 }
 
-// Whether any player but this one is joined: alone, nothing of ours is drawn and the map's arrow stays the game's.
-bool NotAlone(PlayerNo view) {
-    for (PlayerNo player : AllPlayers()) {
-        if (player != view && roster::In(player)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool Off() { // the twin party-rows-off: no row and no arrow of ours, the screen as it was
     return SwitchOn(TestSwitch::kPartyRowsOff);
 }
@@ -126,6 +116,15 @@ int FaceOf(PlayerNo player) {
     return character ? character->OwnBody().chr_no() : -1;
 }
 
+bool NotAlone(PlayerNo view) {
+    for (PlayerNo player : AllPlayers()) {
+        if (player != view && roster::In(player)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void PartyPicturesReady() {
     if (!Off()) {
         ui::PicturesReady();
@@ -180,7 +179,7 @@ void CoopSeamViewMapArrows(int start) {
         return;
     }
     if (start == 0) {
-        ui::ArrowColourOut();
+        ui::PlayerColourOut();
         return;
     }
     const std::optional<PlayerPlace> here = PlaceOf(*view);
@@ -192,5 +191,5 @@ void CoopSeamViewMapArrows(int start) {
         }
     }
     ++g_party.shown.arrow_frames;
-    ui::ArrowColourIn(*view);
+    ui::PlayerColourIn(*view);
 }

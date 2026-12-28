@@ -18,6 +18,7 @@
 #include "coop/players/trade.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/game_api.hpp"
+#include "coop/view/notices.hpp"
 #include "coop/view/ui_native.hpp"
 #include "coop/view/view.hpp"
 
@@ -166,6 +167,9 @@ void TradeBoxesFrame() {
             ui::Sound(ui::Se::Refused);
             ++g_trade_shown.refused_sounds;
         }
+        if (const std::optional<PlayerNo> needs = trade::NeedsHere(player); needs && box.known && IsView(player) && counts.apart != box.seen.apart) {
+            ShowNotice("Trading needs " + ShownName(*needs) + " in the same area."); // (DC1 coop_prompt.cpp:1644; mockup 8's line)
+        }
         box.known = true;
         box.seen = counts;
     }
@@ -278,7 +282,7 @@ void CoopSeamDngChangeOpen(void (*open)(int unit), int unit) {
 }
 
 void CoopSeamDngHeroChange(void (*own)(), void (*close)()) {
-    if (!Resident() || (!trade::DueNow() && !trade::ChangeNow() && !g_at_change) || DngStatus.mode != DNG_STATUS_FIELD || ShooterNow() || g_dng_change_lines == nullptr) {
+    if (!Resident() || (!trade::DueNow() && !trade::ChangeNow() && !HeroBackDue() && !g_at_change) || DngStatus.mode != DNG_STATUS_FIELD || ShooterNow() || g_dng_change_lines == nullptr) {
         return;
     }
     EndOwnMenu(close); // the game has one menu: the one open on this copy ends by the loop's own close before the change's

@@ -77,7 +77,7 @@ struct OwnRow {
 
 constexpr std::uint64_t kMostInside = std::uint64_t{1} << 28; // (the giver's word, bounded as a block is: snapshot_bytes.cpp kMostBlock)
 
-std::vector<Kept> g_held; // LOCAL, lifetime: process. The loaded records of the last set this copy took, kept from ending.
+std::vector<OwnRow> g_held; // LOCAL, lifetime: process. The rows of the last set this copy took: their loaded records are kept from ending.
 
 std::uint64_t At(const void *address) {
     return reinterpret_cast<std::uintptr_t>(address);
@@ -105,6 +105,12 @@ std::vector<OwnRow> Rows(const Heads &heads) {
             in_ = heads_.Holds(row.owner);
             if (in_) {
                 rows.push_back({row, {}, {}, {}});
+            }
+        }
+        void Room(std::size_t leases, std::size_t records) override { // (thousands in one arena: grown by doubling, all were moved each time)
+            if (in_) {
+                rows.back().leases.reserve(leases);
+                rows.back().records.reserve(records);
             }
         }
         void One(const Lease &lease) override {
@@ -185,47 +191,36 @@ std::shared_ptr<const void> WithParts(const Kept &own, const Kept &named, const 
     return made;
 }
 
-void PutPointer(SideWriter &out, const void *address) {
-    out.Word(At(address));
-}
-
 const void *GetPointer(SideReader &in) {
     return reinterpret_cast<const void *>(static_cast<std::uintptr_t>(in.Word()));
 }
 
+static_assert(sizeof(Lease) == 4 * sizeof(std::uint64_t) && sizeof(LeaseNeed) == 3 * sizeof(std::uint64_t)); // (written whole, read back word by word: GetRow)
+constexpr std::size_t kRowWords = 14, kRecordWords = 14; // (PutRow's words of a row and of a record, their lists' and texts' sizes among them)
+
+std::size_t RowBytes(const OwnRow &row) {
+    std::size_t bytes = kRowWords * sizeof(std::uint64_t) + row.leases.size() * sizeof(Lease);
+    for (const Kept &kept : row.records) {
+        bytes += kRecordWords * sizeof(std::uint64_t) + kept.text.size() + kept.parts.size() + kept.value.size() + kept.needs.size() * sizeof(LeaseNeed);
+    }
+    return bytes;
+}
+
 void PutRow(SideWriter &out, const OwnRow &row) {
-    PutPointer(out, row.row.owner);
-    PutPointer(out, row.row.root);
-    PutPointer(out, row.row.parent);
-    for (const std::uint64_t word : {row.row.generation, row.row.next_lease, row.row.next_text, row.row.bound, row.row.parent_generation, row.row.parent_lease, row.row.start,
-                                     row.row.bytes, row.row.role}) {
-        out.Word(word);
-    }
+    const LeaseRow &r = row.row;
+    out.Words({At(r.owner), At(r.root), At(r.parent), r.generation, r.next_lease, r.next_text, r.bound, r.parent_generation, r.parent_lease, r.start, r.bytes, r.role});
     out.Word(row.leases.size());
-    for (const Lease &lease : row.leases) {
-        for (const std::uint64_t word : {lease.start, lease.bytes, lease.id, lease.kind}) {
-            out.Word(word);
-        }
-    }
+    out.Bytes(row.leases.data(), row.leases.size() * sizeof(Lease));
     out.Word(row.records.size());
     for (const Kept &kept : row.records) {
         const LeaseRecord &record = kept.record;
-        PutPointer(out, record.owner);
-        PutPointer(out, record.backing);
-        PutPointer(out, record.type);
-        for (const std::uint64_t word : {record.generation, record.backing_generation, record.allocation, record.start, record.bytes, record.id}) {
-            out.Word(word);
-        }
-        out.Word((record.has_text ? 1 : 0) + (kept.loaded ? 2 : 0) + (kept.in_play ? 4 : 0));
+        out.Words({At(record.owner), At(record.backing), At(record.type), record.generation, record.backing_generation, record.allocation, record.start, record.bytes, record.id,
+                   std::uint64_t{record.has_text ? 1u : 0u} + (kept.loaded ? 2u : 0u) + (kept.in_play ? 4u : 0u)});
         out.Text(kept.text);
         out.Text(kept.parts);
         out.Text(kept.value);
         out.Word(kept.needs.size());
-        for (const LeaseNeed &need : kept.needs) {
-            PutPointer(out, need.owner);
-            out.Word(need.generation);
-            out.Word(need.heap_block);
-        }
+        out.Bytes(kept.needs.data(), kept.needs.size() * sizeof(LeaseNeed));
     }
 }
 
@@ -279,8 +274,12 @@ const Kept *OwnLoaded(const std::vector<OwnRow> &here, const Kept &named) {
     const auto  row = std::lower_bound(here.begin(), here.end(), At(named.record.backing), [](const OwnRow &r, std::uint64_t owner) { return At(r.row.owner) < owner; });
     const Kept *own = row != here.end() && row->row.owner == named.record.backing ? StandsFor(row->records, named) : nullptr;
     if (own == nullptr || !Same(*own, named)) {
-        const auto held = std::find_if(g_held.begin(), g_held.end(), [&](const Kept &kept) { return Same(kept, named); });
-        own = held != g_held.end() ? &*held : own;
+        for (const OwnRow &held : g_held) {
+            const auto same = std::find_if(held.records.begin(), held.records.end(), [&](const Kept &kept) { return kept.loaded && Same(kept, named); });
+            if (same != held.records.end()) {
+                return &*same;
+            }
+        }
     }
     return own;
 }
@@ -631,31 +630,36 @@ private:
     const std::map<Number, std::shared_ptr<const void>> &made_;
 };
 
+// A row's record by its number. The port keeps them in the order of their numbers, but for a thing it only retains (number 0, put last:
+// mg_memory.cpp Retain): one not found by that order is looked for among all.
+Kept *RecordOf(OwnRow &row, std::uint64_t id) {
+    auto at = std::lower_bound(row.records.begin(), row.records.end(), id, [](const Kept &kept, std::uint64_t number) { return kept.record.id < number; });
+    if (at == row.records.end() || at->record.id != id) {
+        at = std::find_if(row.records.begin(), row.records.end(), [&](const Kept &kept) { return kept.record.id == id; });
+    }
+    return at != row.records.end() ? &*at : nullptr;
+}
+
 // The take's: which of its loaded records were made in play, and these written as their fields (none under the twin play-values-none).
 void MarkMadeInPlay(std::vector<OwnRow> &rows) {
     if (coop::SwitchOn(coop::TestSwitch::kPlayValuesNone)) {
         return;
     }
-    std::set<Number> in_play, present;
-    for (const OwnRow &row : rows) {
-        for (const Kept &kept : row.records) {
-            present.emplace(At(row.row.owner), kept.record.id);
-        }
-    }
     {
         const std::lock_guard lock(g_values.lock);
-        std::erase_if(g_values.in_play, [&](const Number &number) { // (of the set's arenas, those gone)
-            const bool of_set = std::any_of(rows.begin(), rows.end(), [&](const OwnRow &r) { return At(r.row.owner) == number.first; });
-            return of_set && !present.contains(number);
+        std::erase_if(g_values.in_play, [&](const Number &number) { // (each marks its record; of the set's arenas, those gone are forgotten)
+            const auto row = std::lower_bound(rows.begin(), rows.end(), number.first, [](const OwnRow &r, std::uint64_t owner) { return At(r.row.owner) < owner; });
+            if (row == rows.end() || At(row->row.owner) != number.first) {
+                return false;
+            }
+            Kept *const record = RecordOf(*row, number.second);
+            if (record != nullptr) {
+                record->in_play = true;
+            }
+            return record == nullptr;
         });
-        in_play = g_values.in_play;
     }
     std::map<const void *, Number> earlier;
-    for (OwnRow &row : rows) {
-        for (Kept &kept : row.records) {
-            kept.in_play = in_play.contains({At(row.row.owner), kept.record.id});
-        }
-    }
     for (OwnRow &row : rows) {
         for (Kept &kept : row.records) {
             const std::optional<ValueKind> kind = kept.in_play && kept.loaded ? KindOf(kept.record.type) : std::nullopt;
@@ -745,8 +749,10 @@ void coop::state::ArenaTurnsTake(const SetRanges &set, SideReader in, const Buil
             fields.Walk(kept.loaded, kept.record.type);
         }
     }
-    for (const Kept &kept : g_held) {
-        fields.Walk(kept.loaded, kept.record.type);
+    for (const OwnRow &row : g_held) {
+        for (const Kept &kept : row.records) {
+            fields.Walk(kept.loaded, kept.record.type);
+        }
     }
     const int in_things = fields.changed;
     TurnRegister(turns);
@@ -774,12 +780,14 @@ void coop::state::ArenaTurnsTake(const SetRanges &set, SideReader in, const Buil
         allocations += turn.allocations.size();
         records += turn.records.size();
     }
-    std::erase_if(g_held, [&](const Kept &kept) { // (a record lies in its backing's row)
-        const auto turn = turns.arenas.find(kept.record.backing);
-        return turn != turns.arenas.end() && !turn->second.records.contains(kept.record.id);
-    });
-    for (Kept &kept : g_held) {
-        TurnKept(turns, kept.record.backing, kept);
+    for (OwnRow &row : g_held) {
+        std::erase_if(row.records, [&](const Kept &kept) { // (a record lies in its backing's row)
+            const auto turn = turns.arenas.find(kept.record.backing);
+            return turn != turns.arenas.end() && !turn->second.records.contains(kept.record.id);
+        });
+        for (Kept &kept : row.records) {
+            TurnKept(turns, kept.record.backing, kept);
+        }
     }
     {
         const std::lock_guard lock(g_values.lock);
@@ -807,22 +815,23 @@ void coop::state::ArenaTurnsTake(const SetRanges &set, SideReader in, const Buil
                   static_cast<unsigned long long>(left.empty() ? 0 : *left.begin() - ImageBase()));
 }
 
-void coop::state::ArenaLeasesTake(const SetRanges &set, SideWriter &out) {
+// Some 6,000 to 9,000 loaded records in the kept logs, on the giver's frame (s9-giver-words-ahead): the bytes' room is made once, and the rows
+// themselves are what is held.
+std::size_t coop::state::ArenaLeasesTake(const SetRanges &set, SideWriter &out) {
     std::vector<OwnRow> rows = Rows(set);
     MarkMadeInPlay(rows);
+    std::size_t bytes = sizeof(std::uint64_t), records = 0;
+    for (const OwnRow &row : rows) {
+        bytes += RowBytes(row);
+        records += row.records.size();
+    }
+    out.out.reserve(out.out.size() + bytes);
     out.Word(rows.size());
     for (const OwnRow &row : rows) {
         PutRow(out, row);
     }
-    std::vector<Kept> held;
-    for (OwnRow &row : rows) {
-        for (Kept &kept : row.records) {
-            if (kept.loaded) {
-                held.push_back(std::move(kept));
-            }
-        }
-    }
-    std::swap(held, g_held); // (the last take's end here)
+    std::swap(rows, g_held); // (the last take's end here)
+    return records;
 }
 
 std::vector<coop::state::LeaseSum> coop::state::SnapshotLeases(const std::vector<Region> &regions) {

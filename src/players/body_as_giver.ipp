@@ -69,7 +69,8 @@ std::string Unlike(const MenuStorage &storage, const state::GiverArenas &giver) 
     return out;
 }
 
-// The player's body here: what it wears now in the place, what it was loaded from or left with out of it.
+// The player's body here: what it was loaded from or left with. Not its record, which may have changed since and waits for the step (worn.ipp):
+// so the copy that comes loads what the giver has, and both load the new one at one tick.
 GiverBody BodyNow(PlayerNo player) {
     GiverBody         out;
     const Body       &body = BodyRow(player);
@@ -80,7 +81,9 @@ GiverBody BodyNow(PlayerNo player) {
     out.in = InPlace(player) ? 1 : 0;
     out.worn = body.from;
     if (out.in != 0) {
-        out.worn = WornNow(*user, body.chr);
+        if (SwitchOn(TestSwitch::kWornMenuLoads)) { // (the twin: what its record says, as before)
+            out.worn = WornNow(*user, body.chr);
+        }
         out.worn.monster = MonsterIdOf(player, user);
     }
     out.room = body.game_body ? kGameRoom : body.room;
@@ -88,17 +91,34 @@ GiverBody BodyNow(PlayerNo player) {
     return out;
 }
 
-// The same body's files: the items by number (their levels and spectrums show in none).
+// The files a body is loaded from, by number: a hero's five items, the Ridepod's parts with the hat and clothes of the Max who sits in it
+// (menusys.cpp CheckEquipListNo loads it anew for those too), a form's monster. Levels and spectrums show in none. A town's model carries no
+// melee weapon, and Max's no gun (charasetup.cpp SetupMainUnit, edit_mode).
+using WornFiles = std::array<s32, std::max(std::extent_v<decltype(CHARA_DATA::equip)>, std::extent_v<decltype(ROBO_DATA::parts)> + 2) + 1>;
+WornFiles FilesOf(const Worn &worn, bool town) {
+    WornFiles files{};
+    files.back() = worn.hero;
+    if (worn.hero == USER_CHARA_ROBO) {
+        std::transform(std::begin(worn.parts), std::end(worn.parts), files.begin(), [](const CGameDataUsed &item) { return item.item_no; });
+        constexpr std::size_t kSits = std::extent_v<decltype(ROBO_DATA::parts)>;
+        files[kSits] = worn.equip[USER_CHARA_MAX][CHARA_EQUIP_HEAD].item_no;
+        files[kSits + 1] = worn.equip[USER_CHARA_MAX][CHARA_EQUIP_CLOTHES].item_no;
+    } else if (worn.hero == USER_CHARA_MONSTER) {
+        files[0] = worn.monster;
+    } else if (worn.hero == USER_CHARA_MAX || worn.hero == USER_CHARA_MONICA) {
+        const auto &equip = worn.equip[worn.hero];
+        std::transform(std::begin(equip), std::end(equip), files.begin(), [](const CGameDataUsed &item) { return item.item_no; });
+        if (town) {
+            files[CHARA_EQUIP_MELEE] = 0;
+            files[CHARA_EQUIP_SUB] = worn.hero == USER_CHARA_MAX ? 0 : files[CHARA_EQUIP_SUB];
+        }
+    }
+    return files;
+}
+
 bool SameFiles(const Worn &a, const Worn &b) {
-    const auto same = [](const CGameDataUsed &x, const CGameDataUsed &y) { return x.item_no == y.item_no; };
-    if (a.hero != b.hero) {
-        return false;
-    }
-    if (a.hero == USER_CHARA_ROBO) {
-        return std::equal(std::begin(a.parts), std::end(a.parts), std::begin(b.parts), same);
-    }
-    return a.hero == USER_CHARA_MONSTER ? a.monster == b.monster
-                                        : a.hero < 0 || std::equal(std::begin(a.equip[a.hero]), std::end(a.equip[a.hero]), std::begin(b.equip[a.hero]), same);
+    const bool town = g_place.place == Place::kTown;
+    return FilesOf(a, town) == FilesOf(b, town);
 }
 
 // What a load counts on from: each arena's counters, and the texture pool's free slots in their order.
@@ -188,28 +208,42 @@ std::array<bool, kMaxPlayers> RoomsAsGiver(const std::vector<unsigned char> &byt
     return moved;
 }
 
-// The characters' sound port as the giver's: a bank's number is its place in the order the port was filled in (snd_mngr.cpp:2140, :2202),
-// and the state names the banks by it. The port is emptied and filled again, the giver's first bank first.
-void BanksAsGiver(const std::vector<unsigned char> &bytes) {
-    std::vector<PlayerNo> order;
-    for (PlayerNo player : AllPlayers()) {
-        if (BodyRow(player).loaded && GiverOf(bytes, player).bank != -1) {
-            order.push_back(player);
-        }
-    }
-    const auto number = [&](PlayerNo player) { return static_cast<unsigned>(GiverOf(bytes, player).bank) >> 16 & 0xFF; };
-    std::stable_sort(order.begin(), order.end(), [&](PlayerNo a, PlayerNo b) { return number(a) < number(b); });
+// The characters' sound port emptied and filled again with those players' banks, in that order (bank_order.hpp).
+void FillPort(const std::vector<PlayerNo> &players) {
     sndInitPort(SND_PORT_CHARA);
     for (BankRoom &room : g_place.banks) {
         room.bank = -1;
     }
-    for (const PlayerNo player : order) {
+    for (const PlayerNo player : players) {
         LoadBank(player, BodyRow(player));
+    }
+}
+
+// The port as the giver's.
+void BanksAsGiver(const std::vector<unsigned char> &bytes) {
+    std::vector<PlayerNo>        players;
+    std::array<s32, kMaxPlayers> banks{};
+    for (PlayerNo player : AllPlayers()) {
+        banks[static_cast<std::size_t>(player.row())] = GiverOf(bytes, player).bank;
+        if (BodyRow(player).loaded && GiverOf(bytes, player).bank != -1) {
+            players.push_back(player);
+        }
+    }
+    FillPort(BankOrder(players, banks));
+    for (const PlayerNo player : players) {
         if (const s32 bank = BodyRow(player).object->sound_info.se_bank; bank != GiverOf(bytes, player).bank) {
             Say("players: bank: player %d's is %08x here, %08x on the giver's copy", player.number(), static_cast<unsigned>(bank),
                 static_cast<unsigned>(GiverOf(bytes, player).bank));
         }
     }
+}
+
+// What a hero wears, put into its record as it is.
+void PutWorn(CUserDataManager &user, const Worn &what) {
+    for (int person = 0; person < 2; ++person) {
+        std::copy(std::begin(what.equip[person]), std::end(what.equip[person]), std::begin(user.chara_data[person].equip));
+    }
+    std::copy(std::begin(what.parts), std::end(what.parts), std::begin(user.robo_data.parts));
 }
 
 // One load of the player's body as it is worn on the giver's copy, counting from `from` (none: as it stands; what it stood at is told), in
@@ -229,13 +263,7 @@ bool LoadAs(PlayerNo player, const Worn &worn, bool keeps, Way way, const Stood 
         body->GetPosition(at);
         body->GetRotation(turned);
     }
-    const auto wear = [user](const Worn &what) {
-        for (int person = 0; person < 2; ++person) {
-            std::copy(std::begin(what.equip[person]), std::end(what.equip[person]), std::begin(user->chara_data[person].equip));
-        }
-        std::copy(std::begin(what.parts), std::end(what.parts), std::begin(user->robo_data.parts));
-    };
-    wear(worn);
+    PutWorn(*user, worn);
     user->monster_id = static_cast<s16>(worn.monster);
     dc2::character::PrepareUnitReload(*scene);
     mgTexManager.DeleteBlock(storage->texb);
@@ -290,9 +318,10 @@ bool LoadAs(PlayerNo player, const Worn &worn, bool keeps, Way way, const Stood 
     if (CActionChara *body = BodyRow(player).object; body != nullptr) {
         body->SetPosition(at);
         body->SetRotation(turned);
+        body->ResetDAPosition(); // (its hair and cloth hang there too, not where the load stood it)
     }
     if (keeps) {
-        wear(was);
+        PutWorn(*user, was);
     }
     BattleParamater.SetChrNo(user->active_chr_no); // (as SetActiveChrNo: the HUD reads its items there; a form's has none)
     EndOwnPass();

@@ -6,7 +6,7 @@
 //                           select sets it (title.cpp), before any moment's anchor or join (a copy with a moment boots past the
 //                           select: GameHasJump starts it in English)
 // Lines: "row: language copy=<c> code=<n> tick=<t>" at its first frame and as it changes; for each
-// message window the step reads by its sayer's word (players.hpp TextWindowsNow), as anything of it changes, "row: text window
+// message window the step reads by its sayer's word (players.hpp TextWindowsNow; the place's and each own event's), as anything of it changes, "row: text window
 // tick=<t> serial=<s> sayer=<n> said=<0 revealing|1 a page's end|2 read to its end> own=<this copy's own State()> page=<p>/<n>
 // chars=<c> text=<its text's mark, hex> says=<0|1>".
 //   DC2_ROW_TEXT_CUT=1      once, "row: text cut <code>=<n>,...": how many bytes of each of kCut's texts a message's name has in Japanese (0),
@@ -23,13 +23,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "coop/players/event_slot.hpp"
 #include "coop/players/players.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/testhooks/players_row.hpp"
@@ -225,6 +225,28 @@ std::string NamesLine(CNameRegiMenu &menu) {
     return line;
 }
 
+void WindowLines(long long row_tick, const std::vector<coop::TextWindowNow> &windows, void (*say)(const std::string &)) {
+    for (const coop::TextWindowNow &w : windows) {
+        char words[160];
+        std::snprintf(words, sizeof words, "serial=%u sayer=%d said=%d own=%d page=%d/%d chars=%d text=%08x says=%d",
+                      static_cast<unsigned>(w.serial), w.sayer, w.said, w.own, w.page + 1, w.pages, w.chars, static_cast<unsigned>(w.text),
+                      Says(w.sayer) ? 1 : 0);
+        auto it = g_text_row.said.begin();
+        while (it != g_text_row.said.end() && it->first != w.serial) {
+            ++it;
+        }
+        if (it != g_text_row.said.end() && it->second == words) {
+            continue;
+        }
+        if (it == g_text_row.said.end()) {
+            g_text_row.said.emplace_back(w.serial, words);
+        } else {
+            it->second = words;
+        }
+        say("row: text window tick=" + std::to_string(row_tick) + " " + words);
+    }
+}
+
 } // namespace
 
 void coop::testhooks::RowLanguageAtStart() {
@@ -267,27 +289,12 @@ void coop::testhooks::TextLines(long long row_tick, void (*say)(const std::strin
         g_text_row.names_said = true;
         say(NamesLine(*NameRegiMenuPtr));
     }
-    std::vector<coop::TextWindowNow> windows = coop::TextWindowsNow();
-    for (coop::PlayerNo player : coop::AllPlayers()) { // (and those of each player's own talk)
-        std::ranges::move(coop::TextWindowsOf(player), std::back_inserter(windows));
-    }
-    for (const coop::TextWindowNow &w : windows) {
-        char words[160];
-        std::snprintf(words, sizeof words, "serial=%u sayer=%d said=%d own=%d page=%d/%d chars=%d text=%08x says=%d",
-                      static_cast<unsigned>(w.serial), w.sayer, w.said, w.own, w.page + 1, w.pages, w.chars, static_cast<unsigned>(w.text),
-                      Says(w.sayer) ? 1 : 0);
-        auto it = g_text_row.said.begin();
-        while (it != g_text_row.said.end() && it->first != w.serial) {
-            ++it;
+    WindowLines(row_tick, coop::TextWindowsNow(), say);
+    for (coop::PlayerNo player : coop::AllPlayers()) { // (a player's own event has windows of its own: a talk's in its slot, a floor's in the game's places for its tick and draw alone)
+        WindowLines(row_tick, coop::TextWindowsOf(player), say);
+        if (PortLoopNo == LOOP_DUNGEON && coop::EventViewIn(player)) {
+            WindowLines(row_tick, coop::TextWindowsNow(), say);
+            coop::EventViewOut();
         }
-        if (it != g_text_row.said.end() && it->second == words) {
-            continue;
-        }
-        if (it == g_text_row.said.end()) {
-            g_text_row.said.emplace_back(w.serial, words);
-        } else {
-            it->second = words;
-        }
-        say("row: text window tick=" + std::to_string(row_tick) + " " + words);
     }
 }

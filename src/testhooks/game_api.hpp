@@ -42,6 +42,7 @@
 // The heap count (heap_count.cpp): kz::arena::RegionFor, ArenaContains (platform/arena.hpp: a live arena's extent, asked of an
 // address), PortDungeonFieldControl / PortTownFieldControl (the quiet frame), PortLoopNo, InitArg, GetSaveData;
 // lua_gc (lua.h: the VM's own count of its heap, LUA_GCCOUNT and LUA_GCCOUNTB, which collect nothing).
+// The Hello's pack rows (lang_data_row.cpp): ArchiveMountOpen, vfs::OpenDirectory (a pack mounted as datapacks::Load does), datapacks::Base.
 // The Hello's scripts row (lang_data_row.cpp): luau_runtime::SetScriptsRoot, ModuleForScript (luau_runtime.hpp), PathsExecutable (platform/paths.hpp).
 // The camera's line (camera_row.cpp): mgPortLastListRef, mgPortPreviousListRef (gfx::DisplayList, its entries, records and cameras),
 // gfx::InvertAffineTransform, LogicalWidth and LogicalHeight, GetNowLoopNo, CScene::active_camera and event_run.
@@ -62,6 +63,7 @@
 #include "dng_main.hpp"
 #include "dng_object.hpp"
 #include "dataread.hpp" // dc2::io::ReadFile: the icon sheets the weapon panel row reads (players_row.cpp)
+#include "editanalyze.hpp"
 #include "editloop.hpp"
 #include "editevent.hpp" // EDIT_GEO_NPC_PARTS_ID: the Georama house (players_moments.ipp)
 #include "editmap.hpp"   // CEditMap's placing routines, its parts' door points: the same
@@ -108,6 +110,9 @@
 #include "stubs/nameregi.hpp" // NameRegiMenuPtr, NameRegistMax: the same
 #include "storage/password.hpp" // a fish's password: the same
 #include "text/bounded.hpp" // View: the same
+#include "platform/archive_mount.hpp" // ArchiveMountOpen: the Hello's pack rows (lang_data_row.cpp)
+#include "platform/datapacks.hpp" // Base: the same
+#include "platform/vfs.hpp" // OpenDirectory, Find, Read: the same
 #include "platform/native_config.hpp" // native_config::ReadGame: the language data row (lang_data_row.cpp)
 #include "render/renderer.hpp"
 #include "save_slots.hpp"
@@ -119,6 +124,7 @@
 #include "fishing.hpp"    // the fisher's row (players_fish.ipp): FISHING_CHARA_MODE_SUCCESS
 #include "fishingobj.hpp" // ... EndFishBattle
 #include "gameutil.hpp"   // ... CheckHit, CheckHitVertical
+#include "pbuggy.hpp"     // the chase's row (players_chase.ipp): PortBuggyPlaying; CCharacter2::GetKeyListPtr
 #include "padcontrol.hpp" // ... PAD_BTN_FISH_*, PAD_CTRL_BUTTON_MASK (PadCtrl: mainloop.hpp)
 #include "vlgr_info.hpp"
 #include "dng_debug.hpp" // dngGetDebugInfo: a hero asks a monster's talk (players_own_event.ipp)

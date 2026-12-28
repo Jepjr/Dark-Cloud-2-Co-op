@@ -20,6 +20,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/rod.hpp"
+#include "coop/players/town_parts.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/trade.hpp"
@@ -608,8 +609,8 @@ PlayerAway StandsAs(PlayerNo player) {
     }
     const CScene *const scene = CurrentPlace() == Place::kTown ? GetMainScene() : nullptr;
     row.villagers = scene == nullptr ? 0 : VillagersOf(scene->villager_time) + 4 * VillagersOf(scene->sub_villager_time);
-    const int part = scene != nullptr ? TownAround() : 0;
-    row.part = part == kTownOfParts || IsTownPart(part) ? static_cast<std::uint32_t>(part) : 0;
+    row.part = scene != nullptr ? PartsWordOf(player).Word() : 0;
+    row.last_part = static_cast<std::uint32_t>(PartsWord::From(row.part).own);
     // (after the arrival's number, which takes the floor before it back; a member's row keeps its last floor in a town)
     const bool floor = CurrentPlace() == Place::kDungeon && row.floor != 0;
     row.floor = floor ? row.floor : 0;

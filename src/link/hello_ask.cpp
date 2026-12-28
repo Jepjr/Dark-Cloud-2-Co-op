@@ -68,6 +68,8 @@ std::optional<session::Verdict> HelloAsk::Frame(const std::optional<session::Hel
         }
         if (greeting_.Judge(*received, mine.value_or(session::Hello{}))) { // (this ask's answer, whatever it says)
             answer_ = std::move(received);
+        } else if (greeting_.NotYet(*received)) {
+            not_yet_ = true;
         }
     }
     if (!mine) {

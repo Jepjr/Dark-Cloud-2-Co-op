@@ -182,6 +182,17 @@ void SceneFadePart(Fields &fields) {
     fields.Field("blur_alpha", &fade.blur_alpha, sizeof fade.blur_alpha); // (scripts set it on every copy; an area start clears it)
 }
 
+// The countdown of the place's event while it runs (EdEventInfo, the moon's: d06b03.luau:163; its monster's step reads it, moon.luau:114, and
+// ends the game at 0). The game counts it in its draw (event_func.cpp:3050), so a draw too many on one copy moved that copy's alone, and nothing
+// said so until the moon fell there. Not running it is the last one's, read by nothing; an area start clears it (EdEventMapInit).
+void CountdownPart(Fields &fields) {
+    if (EdEventInfo.stopwatch_start == 0) {
+        return;
+    }
+    fields.Field("start", &EdEventInfo.stopwatch_start, sizeof EdEventInfo.stopwatch_start);
+    fields.Field("left", &EdEventInfo.stopwatch_limit, sizeof EdEventInfo.stopwatch_limit);
+}
+
 } // namespace
 
 void WorldPartsStart() {
@@ -195,6 +206,7 @@ void WorldPartsStart() {
     AddWorldPart("debug", DebugPart); // the retail debug mode's flag (DCO2-NEW-coop-s7-debug-state)
     AddWorldPart("music", MusicPart); // the music volume the scripts read (DCO2-NEW-coop-s7-sound-owner)
     AddWorldPart("screen", SceneFadePart); // the scene's fade, the screen's, which the step reads (DCO2-NEW-coop-s7-own-fade)
+    AddWorldPart("countdown", CountdownPart); // the event's countdown (DCO2-NEW-coop-s11-boss-return)
 }
 
 } // namespace coop::state

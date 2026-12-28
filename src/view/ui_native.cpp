@@ -13,6 +13,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -35,6 +36,13 @@ constexpr int kDigit = 12, kDigitsV = 0xE8, kDigitStep = 10, kDigitsY = 14;
 constexpr int kLifeX = 137, kLifeCells = 5, kSlashX = 188, kSlashU = 0x78, kMostX = 197;
 // CONST. The floor map's arrow on TEX_SystenFrame (CMiniMapSymbol::DrawSymbol_Chara's texels).
 constexpr int kArrowU0 = 0xC4, kArrowU1 = 0xD0, kArrowV0 = 0xF2, kArrowV1 = 0x100;
+// CONST. A lock-on's four corners on TEX_SystenFrame (CLockOnModel::Draw's texels): red, its red the shade and its blue the shine
+// (mockups\lock-on). A corner's side as Draw places it, and how far each further player's stand outside the last one's: in sixteenths.
+constexpr int kCornersU0 = 0xC0, kCornersU1 = 0xE4, kCornersV0 = 0x16, kCornersV1 = 0x3A;
+constexpr int kCornerSide = 0x120, kCornersStep = 4 * 16;
+constexpr int kCornersShade = 253, kCornersShine = 255; // (the most of each on the texture)
+// CONST. How strong the corners are drawn: one's own as the game's, the others' at 5/8 (Dark Cloud Co-op's coop_lockhud.cpp).
+constexpr int kOwnStrength = 0x80, kBesideStrength = 0x50;
 // CONST. The quick-use slots' gold ring on TEX_SystenFrame (dng_status.cpp's tray, texels 236,0 to 385,47, and the weapon slot under
 // it), as two half circles: a slot's ring is broken where it joins its tray, so the left half is the first quick-use slot's and the
 // right half the weapon slot's, each whole on that side. The middle of the gold, fitted (mockups\make\ring.py), and how far the ring
@@ -125,7 +133,7 @@ struct Faces {
     static constexpr int kFrameBlock = 1;
     bool        frame_tried = false;
     mgCTexture *frame = nullptr;
-    struct Arrow { // (ArrowTexture: its texels kept while its texture lives)
+    struct Arrow { // (PlayerFrame: its texels kept while its texture lives)
         std::vector<u_long128> pixels;
         mgCTexture            *texture = nullptr;
     };
@@ -251,12 +259,12 @@ mgCTexture *LifeTexture() {
     return faces.frame;
 }
 
-// The frame texture's picture with its arrow in the player's colour at each texel's own shade: in view's own table, never in the
+// The frame texture's picture with its arrow and its lock-on corners in the player's colour at each texel's own shade: in view's own table, never in the
 // game's pool, whose order is the state's on every copy (s8-state-offer: a copy that had drawn another player's arrow had every
 // later texture one slot on, and another copy's state did not go in there).
-mgCTexture *ArrowTexture(PlayerNo player) {
+mgCTexture *PlayerFrame(PlayerNo player) {
     const mgCTexture *frame = TEX_SystenFrame;
-    if (frame == nullptr || frame->image[0] == nullptr || frame->bpp != 32 || frame->width < kArrowU1 || frame->height < kArrowV1) {
+    if (frame == nullptr || frame->image[0] == nullptr || frame->bpp != 32 || frame->width < kCornersU1 || frame->height < kArrowV1) {
         return nullptr;
     }
     Faces         &faces = TheFaces();
@@ -287,6 +295,19 @@ mgCTexture *ArrowTexture(PlayerNo player) {
                 out[1] = static_cast<unsigned char>(colour.g * texel[1] / most);
                 out[2] = static_cast<unsigned char>(colour.b * texel[1] / most);
             }
+        }
+    }
+    for (int v = kCornersV0; v < kCornersV1; ++v) {
+        for (int u = kCornersU0; u < kCornersU1; ++u) {
+            const unsigned char *texel = from + at(u, v);
+            unsigned char       *out = to + at(u, v);
+            const auto           lit = [&](int of) { // (the colour at the texel's shade, and as much of it white as it shines)
+                const int shaded = std::min(of * texel[0] / kCornersShade, 255);
+                return static_cast<unsigned char>((shaded * (kCornersShine - texel[2]) + 255 * texel[2]) / kCornersShine);
+            };
+            out[0] = lit(colour.r);
+            out[1] = lit(colour.g);
+            out[2] = lit(colour.b);
         }
     }
     std::string name = "coop_arrow" + std::to_string(player.number());
@@ -366,7 +387,7 @@ void PicturesReady() {
     const bool first = g_faces == nullptr;
     (void)LifeTexture(); // (the faces' sheet with it: one table of textures)
     for (PlayerNo player : AllPlayers()) {
-        (void)ArrowTexture(player);
+        (void)PlayerFrame(player);
     }
     if (first) {
         coop::LogLine("view: the party rows' pictures made in the place's load, %.1f ms\n",
@@ -427,25 +448,102 @@ float TextWidth(const char *text, TextSize size) {
     return static_cast<float>(w);
 }
 
-void ArrowColourIn(PlayerNo player) {
+void PlayerColourIn(PlayerNo player) {
     if (TEX_SystenFrame != nullptr) {
-        MgTextureSetDrawVariant(TEX_SystenFrame, ArrowTexture(player));
+        MgTextureSetDrawVariant(TEX_SystenFrame, PlayerFrame(player));
     }
 }
 
-void ArrowColourOut() {
+void PlayerColourOut() {
     if (TEX_SystenFrame != nullptr) {
         MgTextureSetDrawVariant(TEX_SystenFrame, nullptr);
     }
+}
+
+namespace {
+
+// The others' lock-ons: the game's own marker for each player, for the port keeps what a marker last showed by its address
+// (dng_target.cpp), and a name of each player's corners for the smoothing between two ticks, whose own is the monster's.
+struct LockMarks {
+    CLockOnModel mark[kMaxPlayers];
+    char         corners[kMaxPlayers]{};
+};
+// LOCAL, lifetime: process. Made at the first lock-on of another player drawn here.
+std::unique_ptr<LockMarks> g_lock_marks;
+
+// LOCAL, lifetime: tick. The lock-on whose draw runs now (nothing outside it): how far out and how strong its corners are, their name
+// for the smoothing (null: the game's own), and what was drawn of them.
+struct LockDraw {
+    bool        on = false;
+    int         step = 0, strength = kOwnStrength;
+    const char *name = nullptr;
+    LockCorners shown;
+};
+LockDraw g_lock_draw;
+
+// The colour the corners have on the frame texture as it is drawn now: its reddest texel's.
+PlayerRgb CornersColour() {
+    const mgCTexture *frame = TEX_SystenFrame, *drawn = MgTextureDrawVariant(TEX_SystenFrame);
+    if (frame->image[0] == nullptr || drawn->image[0] == nullptr || frame->bpp != 32 || frame->width < kCornersU1 || frame->height < kCornersV1) {
+        return {0, 0, 0};
+    }
+    const auto *from = reinterpret_cast<const unsigned char *>(frame->image[0]);
+    std::size_t best = 0;
+    int         most = -256;
+    for (int v = kCornersV0; v < kCornersV1; ++v) {
+        for (int u = kCornersU0; u < kCornersU1; ++u) {
+            const std::size_t at = (static_cast<std::size_t>(v) * static_cast<std::size_t>(frame->width) + static_cast<std::size_t>(u)) * 4;
+            if (from[at] - from[at + 2] > most) {
+                most = from[at] - from[at + 2];
+                best = at;
+            }
+        }
+    }
+    const unsigned char *texel = reinterpret_cast<const unsigned char *>(drawn->image[0]) + best;
+    return {texel[0], texel[1], texel[2]};
+}
+
+} // namespace
+
+LockCorners BesideLockCorners(PlayerNo player, int step) {
+    if (TEX_SystenFrame == nullptr || LockOnModel.scene == nullptr) {
+        return {};
+    }
+    if (!g_lock_marks) {
+        g_lock_marks = std::make_unique<LockMarks>();
+    }
+    CLockOnModel &mark = g_lock_marks->mark[player.row()];
+    mark.scene = LockOnModel.scene;
+    g_lock_draw = LockDraw{true, step, kBesideStrength, &g_lock_marks->corners[player.row()], {}};
+    PlayerColourIn(player);
+    mark.Draw();
+    CPreSprite whole; // (the game's next primitive starts with the last colour given: never the faint one)
+    Sprites(whole, TEX_SystenFrame);
+    whole.End();
+    PlayerColourOut();
+    return std::exchange(g_lock_draw, LockDraw{}).shown;
+}
+
+void OwnLockCornersIn(std::optional<PlayerNo> player) {
+    g_lock_draw = LockDraw{};
+    g_lock_draw.on = true;
+    if (player) {
+        PlayerColourIn(*player);
+    }
+}
+
+LockCorners OwnLockCornersOut() {
+    PlayerColourOut();
+    return std::exchange(g_lock_draw, LockDraw{}).shown;
 }
 
 void MapArrow(CActionChara *body, PlayerNo player) {
     if (body == nullptr) {
         return;
     }
-    ArrowColourIn(player);
+    PlayerColourIn(player);
     AutoMapGen.mini_map.DrawSymbol_Chara(body);
-    ArrowColourOut();
+    PlayerColourOut();
 }
 
 namespace {
@@ -1389,4 +1487,24 @@ void CoopSeamFrameList(std::shared_ptr<const gfx::DisplayList> *list, int read) 
         }
     }
     coop::PaceFrame(true); // (the game renders it and shows it)
+}
+
+// CLockOnModel::Draw, locked on, once it has the corners' places: top_left the first corner's, bottom_right the last one's.
+void CoopSeamLockOnCorners(CPreSprite *corners, int *top_left, int *bottom_right) {
+    using namespace coop::ui;
+    if (!g_lock_draw.on) { // the plain game
+        return;
+    }
+    for (int axis = 0; axis < 2; ++axis) {
+        top_left[axis] -= g_lock_draw.step * kCornersStep;
+        bottom_right[axis] += g_lock_draw.step * kCornersStep;
+    }
+    if (g_lock_draw.name != nullptr) { // (two on one monster: each player's corners go on from their own of the tick before)
+        gfx::Interp2D own = gfx::CurrentInterp2D();
+        own.key = static_cast<gfx::InterpKey>(reinterpret_cast<std::uintptr_t>(g_lock_draw.name));
+        gfx::SetInterp2D(own); // (Draw's own scope takes it out again)
+        corners->Color(0x80, 0x80, 0x80, g_lock_draw.strength);
+    }
+    g_lock_draw.shown = LockCorners{true, top_left[0], top_left[1], bottom_right[0] + kCornerSide, bottom_right[1] + kCornerSide,
+                                    CornersColour(), g_lock_draw.strength};
 }

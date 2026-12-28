@@ -1,0 +1,21 @@
+# port/src/object/menu/menuop.cpp from Chronicle's port/src/object/menu/menuop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuop.cpp
+base port/src/object/menu/menuop.cpp
+from d4f12a56e51b2ebb8b1c4bf0305b4c66a70be9a1
+to 41d02d7bf6dd4fd1f53f27f9d5870b6b29b1019a
+@@ -1951,0 +1952,1
++    CoopSeamFramePart("save: the frame before its page");
+@@ -1987,0 +1989,1
++        CoopSeamFramePart("save: its managers and folder");
+@@ -1988,0 +1991,1
++        CoopSeamFramePart("save: its page file read");
+@@ -1994,0 +1998,1
++        CoopSeamFramePart("save: its pictures entered");
+@@ -2043,0 +2048,1
++        CoopSeamFramePart("save: its texts set up");
+@@ -2044,0 +2050,1
++        CoopSeamFramePart("save: its page file read again");
+@@ -2065,0 +2072,1
++        CoopSeamFramePart("save: its layout parsed");
+@@ -2076,0 +2084,1
++        CoopSeamFramePart("save: its music entered");

@@ -54,6 +54,8 @@ bool Counted(int item_no);
 bool WordFits(int item_no, std::uint32_t value);
 void PutFound(int item_no, std::uint32_t value);
 void PutSpent(int item_no, std::uint32_t value);
+// An item this group used up is the world's again, found anew (before_fight.cpp: everyone fell in the fight it was used for).
+void ComesBack(int item_no);
 
 // What a player paid for a thing it made of which the world has one (the Aquarium; s10-unique-made-apart), kept with the thing's id under the
 // player's profile, whose bag it is. Two groups apart may each make one; where they hear of each other the lower id stands, and the maker of

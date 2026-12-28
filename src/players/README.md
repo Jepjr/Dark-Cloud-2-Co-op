@@ -30,10 +30,11 @@ mod_numbers.hpp: the numbers a mod may change for everybody or for one player (A
 thousandths, held by the mod door and read by one seam beside the game's literal (debug\notes\mod-door.md, "Named numbers").
 
 key_items.hpp: the world's key items, one list laid onto every player's board (s9-key-items): what the boards gained and lost since the last step goes into it first in each step; whatever else writes a board says keys::Moved first. What a player paid for a thing the world has one of is noted there too (Made), and given back where another group's stands (s10-unique-made-apart).
+before_fight.hpp: everyone fell in a boss's fight: the story's flags, its party and the story's items used up there are as before the fight, so the boss stands there again (s10-boss-again-after-defeat; core story_kept.hpp). The fight is the game's own bar on leaving a floor.
 ridepod_voice.hpp: the voice of the Ridepod a player rides is that player's: its record (the swap set's VoiceUnit), its stream, its stops
 (s12-ridepod-voice-own); what a copy hears of a friend's is view's (own_sound.cpp).
 beside_save.hpp: what a module above players keeps beside a save in a file of co-op's own, with the bags' commit (s9-items-by-id: sync-items' buildings put down apart).
-kept_file.hpp: a file of ours beside a save, read, and made room for: one that is there and was not read is put aside ("<file>.unread"), and one of another save too ("<file>.other"), before a save goes there, never written over (s14-save-put-aside).
+kept_file.hpp: a file of ours beside a save, read, and made room for: one that is there and was not read is put aside ("<file>.unread"), and one of another save too ("<file>.other"), before a save goes there, never written over (s14-save-put-aside). All the files of one save go in together with it, or none (Together; s8-save-whole).
 mod_saved.hpp: what another mod keeps with the save, the world's and each player's, in a file of its own beside it, `<save>.coop-mods`; each player's goes with its bag (bags.cpp). file_reader.hpp: the checked reader of that file and the bags'.
 
 ## A script's own jump (leave.hpp JumpAsked; s9-jump-apart)
@@ -58,3 +59,6 @@ A floor with no story scene to come opens with its dungeon's entrance, one event
 (`Begins`, from taker.cpp `FloorArrives`). `Step`, before the bodies' own step, records that body and lets each other member play its way
 later (`Follow`), then walk to a free spot (`StepLast`). `WalksOn` holds its pad (pads.cpp) and its control (view camera.cpp
 `ControlWaits`) until then. Trail and walks are SHARED, of plain values, so the state a copy is given carries them.
+scene_word.cpp: the scene everyone of the group here is in, as a split screen's window is told of it (view window_copies.cpp says it): the story's, or one shown by
+a camera of its own. No floor's walk-in or list, save point, door, Georama, or a player's own chest or talk.
+Before it the way in (view `WayInBegins`, told by link as everyone here goes): from the last yes through the load until the scene begins, or nothing of the way goes on.

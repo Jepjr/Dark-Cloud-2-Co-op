@@ -25,16 +25,26 @@ std::optional<Globals> Read(std::span<const unsigned char> bytes) {
     return active ? std::optional<Globals>(Globals{PlayerNo::FromNumber(bytes[0]), *active}) : std::nullopt;
 }
 
-unsigned Lends(unsigned story_party) {
+unsigned Lends(unsigned story_party, unsigned lent) {
     int      in = 0;
     unsigned played = 0;
+    unsigned kept = 0; // (by one who dropped, for its return: its own copy, where it is in, has the loan still, and what it changes there is told by the place)
     for (PlayerNo player : AllPlayers()) {
         in += roster::In(player) ? 1 : 0;
         if (const std::optional<HeroId> hero = roster::PersonOf(player)) { // (a badge has no record of the story's to lend)
             played |= 1u << hero->chr_no();
         }
+        const std::optional<HeroId> its = roster::Of(player).character.Person();
+        if (its && roster::HolderOf(Character::Hero(*its)) == player && !SwitchOn(TestSwitch::kLoanDroppedEnds)) {
+            kept |= 1u << its->chr_no();
+        }
     }
-    return in > 1 && !SwitchOn(TestSwitch::kHeroLoanOff) ? played & ~story_party : 0u;
+    if (SwitchOn(TestSwitch::kHeroLoanOff)) {
+        return 0u;
+    }
+    const unsigned begins = in > 1 ? played : 0u;
+    const unsigned lasts = SwitchOn(TestSwitch::kLoanEndsAlone) ? 0u : (played | kept) & lent;
+    return (begins | lasts) & ~story_party;
 }
 
 bool OfBadge(const Globals &globals) {

@@ -1,0 +1,191 @@
+// worn.ipp: what a player wears is loaded by the world's step, from the record, on every copy at one tick (part of bodies.cpp, included in
+// place). Jep, 2026-12-26; DCO2-NEW-coop-s10-weapon-back, debug\notes\weapon-back.md. DC1's: coop_combat_attack.ipp:334 (each tick, every copy:
+// the weapon a player's body holds against the save's), coop_fullmenu.hpp:167 (a menu that shows a member loads nothing into the world).
+// The game's menu loads what is put on into its preview and into the world's body in one go. A player's own menu runs on its copy alone, so
+// the other copies kept the old weapon: its model (a blow is measured at the model's frames), its class (the hero's script asks it once, as it
+// begins: the combo, each blow's time) and its body. So with players here no menu loads the world's body (CoopSeamMenuWorldBody), and the step
+// compares what each body was loaded from with the record its player's acts, a rod put away or a leave changed, and loads it.
+// It is the whole body, by the game's own SetupMainUnit (LoadAs), for a hat too: one frame of 50 to 60 ms, as the quick loadout's.
+
+namespace {
+
+bool WearsRod(Worn worn) { // (a copy: the game asks it of an item it may change)
+    return worn.hero >= 0 && worn.hero < 2 && worn.equip[worn.hero][CHARA_EQUIP_MELEE].IsFishingRod() != 0;
+}
+
+// The weapon's place in the player's scene parts, and whether anything is in it. A rod leaves it empty: the fishing shows its own.
+bool HandEmpty(PlayerNo player) {
+    const unsigned char *const entry = EntryOf(player, 1);
+    CCharacter2 *const         weapon = entry != nullptr ? reinterpret_cast<const CSceneCharacter *>(entry)->Resource().Get() : nullptr;
+    return weapon == nullptr || weapon->GetFrame() == nullptr;
+}
+
+// What keeps the player's body from being loaded now (none: nothing does): never inside a swing, a hit, a fall or with something carried (the hero's script begins anew
+// with the load), an event of its own, a shot or a fishing. All of it is the world's, so the answer is every copy's. While it is no, the body
+// and the script are the old ones on every copy alike. It has no end by the clock and needs none: what keeps a hero from standing keeps
+// its menu shut and its next attack away as well, a fallen one is loaded as it is up again, and the next place loads every body from the record.
+std::string_view Holds(PlayerNo player, const Body &body) {
+    if (HasEvent(player)) {
+        return "an event of its own";
+    }
+    if (Shoots(player)) {
+        return "a shot";
+    }
+    if (WaitsForRod(player) || (SubGameRunning() != 0 && SubGameTakerNow() == player)) {
+        return "a fishing";
+    }
+    return g_place.place != Place::kDungeon || body.object->CheckRunEvent() != 0 ? "" : "its hero does not stand"; // (a town's body has no script)
+}
+
+// Whether something of it is on its way: a place is empty that was not as the body was loaded. A menu's Equip takes the old thing out some
+// steps before the new one lands, and a hero has no body without a weapon or a hat: SetupMainUnit gives up at the empty place, before the action
+// script, which is then read from storage already filled anew (job 16104: 0xc0000005 in check_program). It lands whatever the menu does.
+bool OnItsWay(const WornFiles &now, const WornFiles &from) {
+    for (std::size_t i = 0; i + 1 < now.size(); ++i) {
+        if (now[i] <= 0 && from[i] > 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Each body's bank, as the port is now.
+std::array<s32, kMaxPlayers> BanksNow() {
+    std::array<s32, kMaxPlayers> banks;
+    banks.fill(-1);
+    for (PlayerNo player : AllPlayers()) {
+        if (const Body &body = BodyRow(player); body.loaded && body.object != nullptr) {
+            banks[static_cast<std::size_t>(player.row())] = body.object->sound_info.se_bank;
+        }
+    }
+    return banks;
+}
+
+// The sound port filled anew, in the order it was filled in before (`banks`: BanksNow, before the load; not always the lowest player first): it gives no
+// single bank back. Every copy fills it at one step: whether a bank has a room lies in the state (PlaceState), as the bodies do. It stops every hero's
+// sounds, so it is for a change that names another bank alone.
+void BanksAnew(const std::array<s32, kMaxPlayers> &banks) {
+    std::vector<PlayerNo> players;
+    for (PlayerNo player : AllPlayers()) {
+        if (const Body &body = BodyRow(player); InPlace(player) && body.loaded && body.object != nullptr) {
+            players.push_back(player);
+        }
+    }
+    FillPort(BankOrderAnew(players, banks));
+}
+
+BankRoom &BankRoomOf(PlayerNo player) {
+    return g_place.banks[static_cast<std::size_t>(player.row())];
+}
+
+// The file of a hero's sounds with those things on (Max's by his gun, the Ridepod's by its arm), as the game names it. A form's is its monster's,
+// which nothing worn changes.
+std::string SoundsOf(PlayerNo player, const Worn &worn) {
+    if (worn.hero < 0 || worn.hero >= USER_CHARA_MONSTER || !BeginOwnPass(player)) {
+        return {};
+    }
+    CUserDataManager *user = GetUserDataMan();
+    const Worn        was = WornNow(*user, user->active_chr_no);
+    PutWorn(*user, worn);
+    std::string path = dc2::character::SoundAssetPath(user, worn.hero);
+    PutWorn(*user, was);
+    EndOwnPass();
+    return path;
+}
+
+// The game's own lines at the close of a menu with a rod on (menumain.cpp MenuExitCore): the hand is emptied.
+void EmptyHand(PlayerNo player) {
+    if (!BeginOwnPass(player)) {
+        return;
+    }
+    if (auto *const weapon = static_cast<CActionChara *>(g_place.scene->GetCharacter(1)); weapon != nullptr) {
+        weapon->DeleteImage();
+        weapon->Initialize(nullptr);
+    }
+    SetupUnitMan(g_place.scene, GetUserDataMan(), BodyRow(player).chr, nullptr);
+    EndOwnPass();
+    Say("players: worn: player %d has a rod on: its hand is empty", player.number());
+}
+
+// Each player's worn files, for a desync to name: what its body here was loaded from.
+void WornPart(PlayerNo player, state::Fields &fields) {
+    const Body &body = BodyRow(player);
+    if (!InPlace(player) || !body.loaded || SwitchOn(TestSwitch::kWornMenuLoads)) {
+        return;
+    }
+    const WornFiles files = FilesOf(body.from, g_place.place == Place::kTown);
+    fields.Field("loaded from", files.data(), sizeof files);
+}
+
+} // namespace
+
+void WornStart() {
+    state::AddPlayerPart("worn", WornPart);
+}
+
+bool MenuBodyByStep() {
+    return SessionOpen() && Resident() && !SwitchOn(TestSwitch::kWornMenuLoads);
+}
+
+void WearRecords() {
+    const CUserDataManager *const user = GetUserDataMan();
+    if (!MenuBodyByStep() || user == nullptr || InPass() || g_place.scene == nullptr || !ResidentHolds() || !WorldInField()) {
+        return;
+    }
+    const bool town = g_place.place == Place::kTown;
+    for (PlayerNo player : AllPlayers()) {
+        Body &body = BodyRow(player);
+        if (!InPlace(player) || !body.loaded || body.object == nullptr || body.held_by != Body::Entries::kSwap ||
+            trade::LoadDue(player)) { // (its trade or hero change loads from the record itself)
+            continue;
+        }
+        Worn now = WornNow(*user, body.chr);
+        now.monster = body.from.monster; // (a form's change is a hero change)
+        const bool rod = !town && WearsRod(now), hero = body.chr == USER_CHARA_MAX || body.chr == USER_CHARA_MONICA;
+        const bool empty = !town && hero && now.equip[body.chr][CHARA_EQUIP_MELEE].item_no > 0 && HandEmpty(player);
+        if (rod) { // (the rod's own model is the fishing's: no body is loaded with it)
+            now.equip[body.chr][CHARA_EQUIP_MELEE] = body.from.equip[body.chr][CHARA_EQUIP_MELEE];
+        }
+        const bool same = SameFiles(now, body.from);
+        body.no_hand = body.no_hand && same;
+        const WornFiles files = FilesOf(now, town);
+        if (same && (rod ? empty : !empty || body.no_hand)) {
+            body.waits_for = {};
+            continue;
+        }
+        const std::string_view holds = OnItsWay(files, FilesOf(body.from, town)) ? "a thing on its way" : Holds(player, body);
+        if (holds != body.waits_for && !holds.empty()) {
+            Say("players: worn: player %d's body waits at place step %lu for %.*s: hero %d, items %d %d %d %d %d", player.number(), PlaceSteps(),
+                static_cast<int>(holds.size()), holds.data(), body.chr, files[0], files[1], files[2], files[3], files[4]);
+        }
+        body.waits_for = holds;
+        if (!holds.empty()) {
+            continue;
+        }
+        if (same && rod) {
+            EmptyHand(player);
+            continue;
+        }
+        const auto began = std::chrono::steady_clock::now();
+        const bool weapon = hero && now.equip[body.chr][CHARA_EQUIP_MELEE].item_no != body.from.equip[body.chr][CHARA_EQUIP_MELEE].item_no;
+        Stood      stood;
+        // (no room's bank: the one the game loaded itself, whose tables lie in the storage this load fills again. Once a place for that player at most)
+        const bool banks = BankRoomOf(player).bank == -1 || SoundsOf(player, body.from) != SoundsOf(player, now);
+        const std::array<s32, kMaxPlayers> port = BanksNow();
+        const bool loaded = LoadAs(player, now, true, Way::kAreaStart, nullptr, stood, HeroChange{});
+        if (loaded && weapon && body.chr == USER_CHARA_MONICA && BeginOwnPass(player)) {
+            BattleParamater.ClearMagicSwordPow(); // (as her menu does at a change of sword: menusys.cpp CheckEquipListNo)
+            EndOwnPass();
+        }
+        if (!town && banks) { // (a town's bodies have no banks)
+            BanksAnew(port);
+        } else if (!town) {
+            LoadBank(player, body); // (the port as it is, every hero's sounds going on: the new body takes its old bank)
+        }
+        body.no_hand = !rod && hero && !town && HandEmpty(player); // (a weapon that did not load is asked for no more till the record changes)
+        Say("players: worn: player %d's body loaded from its record at place step %lu: hero %d, items %d %d %d %d %d, %s, %.1f ms", player.number(), PlaceSteps(),
+            body.chr, files[0], files[1], files[2], files[3], files[4], loaded ? "whole" : "NOT LOADED",
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+        return; // (one a step: two whole bodies are two frames' work)
+    }
+}

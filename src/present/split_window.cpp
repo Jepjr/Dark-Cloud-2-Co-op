@@ -16,11 +16,19 @@
 //   DC2_SPLIT_VERIFY=1          a second's last frame read back: each pane's pixels against the picture taken for it
 //   DC2_SPLIT_SHOT=<n>:<path>   the composed frame written as a PNG at the <n>th second every pane has had a picture
 //   DC2_SPLIT_KEY=<n>:<scancode>  that key held for the first pane in that second
+//   DC2_SPLIT_DISPLAY=<w>x<h>   a headless window takes the size or fullscreen its display settings ask for, on a display of that size
+// Its display settings are its panes' (split\display_set.hpp): what any pane's player changes on PC SETTINGS' Display page it takes, as
+// the port's own window does (DisplayApply), presents by (V-Sync), and draws no faster than (Frame cap).
+// A moment everyone in the window is in, a story's scene, has one view across the whole of it (split\moment.hpp; s11-scene-across, DC1's
+// scene_view): the panes' own words say so, and the other games run on unseen, asked for no pictures. The change, there and back, is made
+// at once where the window is dark, else under a dip to black.
 // Lines: "split-window: ..." below, and the reader's "split: second view=..." a second.
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/present/game_api.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/split/display_set.hpp"
+#include "coop/split/moment.hpp"
 #include "coop/split/panes.hpp"
 #include "coop/split/reader.hpp"
 #include "coop/split/ring.hpp"
@@ -35,6 +43,7 @@
 #include <filesystem>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -66,7 +75,9 @@ struct ViewPane : Picture {
     split::ChangingPane change;        // where it goes and what its game has shown, a layout taken
     std::int64_t       after_ns = 0;   // the end of the last load SayAfterLoad spoke of
     std::int64_t       live_ns = 0;    // when it last had a new picture to show
+    int                lit = -1;       // how lit its last picture was, a change for a moment under way (split::LitPerMille; -1 not known)
     int                grey = -1;      // how bright its last picture of the old size was, out of its load (0 to 255; -1 none)
+    bool               still = false;  // it gave no picture for a moment's change (split::StoodStill): not the view across again while anyone says a moment
     long long          fresh = 0, unfit = 0;
 };
 
@@ -81,13 +92,22 @@ struct SplitWindow {
     bool                           changed = true; // the panes are laid out at the next frame
     bool                           verify = false;
     split::Ring::Keys              keys;
-    std::vector<std::string>       pads = std::vector<std::string>(split::kViews);
+    std::vector<split::PanePad>    pads = std::vector<split::PanePad>(split::kViews); // each pane's controller, and its last one while that is away
     std::int64_t                   pads_at = 0, closing_ns = 0;
     std::int64_t                   laid_ns = 0;   // when it took a layout a player chose
     std::int64_t                   turned_ns = 0; // when it turned to it
     bool                           turning = false; // next is taken; the panes stand in layout until Turn
     bool                           told = false;    // the games are told their sizes in it
     split::Layout                  next = split::Layout::kSide;
+    int                            across = -1;     // the view across the whole window, -1: the panes (split::AcrossPane)
+    int                            next_across = -1; // ... after the change under way
+    bool                           moment = false;  // the change under way is a moment's: turning, by MomentStep
+    int                            dip = 0;         // how black the window is over its pictures (split::Dipped)
+    std::int64_t                   told_ns = 0, black_ns = 0, still_ns = 0; // of a moment's change: its games told; the window black (0: never); the longest a pane stood still
+    split::DisplayShare            display;
+    std::string                    display_set;         // its settings' display part as they are
+    std::int64_t                   refresh_ns = 0;      // its display's
+    int                            display_w = 0, display_h = 0; // DC2_SPLIT_DISPLAY
 };
 SplitWindow g_window_of; // LOCAL, lifetime: process. The window's own: this process has no game.
 
@@ -190,22 +210,62 @@ void Blank(SplitWindow &w) {
     }
 }
 
-void LayOut(SplitWindow &w) {
+std::vector<split::Rect> PlacesIn(const SplitWindow &w, split::Layout layout, int across) {
+    std::vector<bool> there;
+    for (const ViewPane &pane : w.panes) {
+        there.push_back(pane.there);
+    }
+    return split::Places(there, w.width, w.height, layout, across);
+}
+
+// The view the panes' words put across the window now, -1 none.
+int AcrossNow(const SplitWindow &w) {
+    if (SwitchOn(TestSwitch::kSplitSceneEach)) {
+        return -1;
+    }
+    std::vector<split::MomentPane> panes;
+    for (int v = 0; v < split::kViews; v++) {
+        panes.push_back({w.panes[v].there, w.ring->Player(v), split::MomentOf(w.ring->Moment(v)), w.ring->MomentNs(v), w.panes[v].still,
+                         w.ring->Loading(v), w.ring->LoadedNs(v)});
+    }
+    return split::AcrossPane(panes, w.moment ? w.next_across : w.across, split::NowNs());
+}
+
+void LayOut(SplitWindow &w, int across) {
     w.changed = false;
     if (std::exchange(w.turning, false)) { // (its size changed while it turned: at once, every pane black till a picture of its new one)
         w.layout = w.next;
         Blank(w);
     }
-    const std::vector<split::Rect> at = split::Panes(Shown(w), w.width, w.height, w.layout);
-    std::size_t                    next = 0;
+    w.moment = false;
+    w.across = across;
+    w.dip = Shown(w) < 2 ? 0 : w.dip; // (one game left has the whole window as it is: nothing to hide, DCO-1009)
+    const std::vector<split::Rect> at = PlacesIn(w, w.layout, across);
     for (int v = 0; v < split::kViews; v++) {
         ViewPane &pane = w.panes[v];
-        pane.at = pane.there && next < at.size() ? at[next++] : split::Rect{};
-        w.ring->SetPaneSize(v, static_cast<std::uint32_t>(pane.at.w), static_cast<std::uint32_t>(pane.at.h));
-        if (pane.there) {
-            LogLine("split-window: pane %d at %d,%d %dx%d of %dx%d (%s, %d panes)", v, pane.at.x, pane.at.y, pane.at.w, pane.at.h, w.width,
-                    w.height, split::LayoutKey(w.layout), static_cast<int>(at.size()));
+        if (pane.at.w == 0) {
+            pane.shown = {}; // (not shown till now: what it has is from before)
         }
+        pane.at = at[static_cast<std::size_t>(v)];
+        w.ring->SetPaneSize(v, static_cast<std::uint32_t>(pane.at.w), static_cast<std::uint32_t>(pane.at.h));
+        if (pane.there && pane.at.w == 0) {
+            LogLine("split-window: pane %d stands unseen, pane %d across the window", v, across);
+        } else if (pane.there) {
+            LogLine("split-window: pane %d at %d,%d %dx%d of %dx%d (%s, %d panes)", v, pane.at.x, pane.at.y, pane.at.w, pane.at.h, w.width,
+                    w.height, across >= 0 ? "across" : split::LayoutKey(w.layout), Shown(w));
+        }
+    }
+}
+
+// Where each pane goes in the change that begins, nothing shown for it yet.
+void GiveTurns(SplitWindow &w, int across) {
+    const std::vector<split::Rect> at = PlacesIn(w, w.next, across);
+    for (int v = 0; v < split::kViews; v++) {
+        ViewPane &pane = w.panes[v];
+        pane.change = {};
+        pane.change.turn = at[static_cast<std::size_t>(v)];
+        pane.next.shown = {};
+        pane.grey = pane.lit = -1;
     }
 }
 
@@ -214,6 +274,9 @@ void LayOut(SplitWindow &w) {
 // whole of it; design-principles H4). Tell gives the games their new sizes; the panes stand as they are, with their games' pictures of
 // the old size, till Turn.
 void TakeLayout(SplitWindow &w) {
+    if (w.moment || w.across >= 0) { // (one chosen meanwhile comes with the panes: BeginMoment)
+        return;
+    }
     const int chosen = w.ring->Layout();
     if (chosen < 0 || static_cast<split::Layout>(chosen) == (w.turning ? w.next : w.layout)) {
         return;
@@ -230,15 +293,7 @@ void TakeLayout(SplitWindow &w) {
     w.turning = true;
     w.told = false;
     w.laid_ns = split::NowNs();
-    const std::vector<split::Rect> at = split::Panes(Shown(w), w.width, w.height, w.next);
-    std::size_t                    next = 0;
-    for (int v = 0; v < split::kViews; v++) {
-        ViewPane &pane = w.panes[v];
-        pane.change = {};
-        pane.change.turn = pane.there && next < at.size() ? at[next++] : split::Rect{};
-        pane.next.shown = {};
-        pane.grey = -1;
-    }
+    GiveTurns(w, -1);
     LogLine("split-window: the layout chosen is taken: %s, %d of %d panes in a load", split::LayoutKey(w.next), loading, Shown(w));
 }
 
@@ -316,7 +371,7 @@ void Turn(SplitWindow &w) {
             std::swap(static_cast<Picture &>(pane), pane.next);
         }
     }
-    LayOut(w);
+    LayOut(w, -1);
     for (int v = 0; v < split::kViews; v++) {
         ViewPane &pane = w.panes[v];
         if (pane.there && pane.change.ready) {
@@ -325,6 +380,103 @@ void Turn(SplitWindow &w) {
             pane.live_ns = split::NowNs();
         }
     }
+}
+
+// ---- a moment everyone here is in ----
+
+// The panes' words ask for another shape than the one there is or is on its way: the change begins, or, one under way, begins anew from where the
+// window stands. A layout chosen meanwhile, or on its way, comes with it.
+void TakeMoment(SplitWindow &w) {
+    bool said = false;
+    for (int v = 0; v < split::kViews; v++) {
+        said = said || (w.panes[v].there && split::MomentOf(w.ring->Moment(v)).kind != split::MomentKind::kNone);
+    }
+    for (ViewPane &pane : w.panes) {
+        pane.still = pane.still && said;
+    }
+    const int across = AcrossNow(w);
+    if (w.changed || across == (w.moment ? w.next_across : w.across)) { // (LayOut takes it with what else changed)
+        return;
+    }
+    const int chosen = w.ring->Layout();
+    w.next = chosen >= 0 ? static_cast<split::Layout>(chosen) : w.layout;
+    if (!w.moment) {
+        w.still_ns = w.black_ns = 0;
+    }
+    w.moment = w.turning = true;
+    w.told = false;
+    w.next_across = across;
+    w.laid_ns = split::NowNs();
+    GiveTurns(w, across);
+    if (across >= 0) {
+        LogLine("split-window: a moment of everyone's here: pane %d, player %d, goes across the window", across, w.ring->Player(across));
+    } else {
+        LogLine("split-window: a moment of everyone's no more: the panes again");
+    }
+}
+
+// Every pane shown has given a picture since the change began, and each is dark.
+bool Dark(const SplitWindow &w) {
+    return std::all_of(std::begin(w.panes), std::end(w.panes),
+                       [](const ViewPane &p) { return !p.there || p.at.w == 0 || (p.lit >= 0 && p.lit <= split::kDarkLit); });
+}
+
+// Each frame of a moment's change. The games go on in their old places till the window is dark, by itself or by the dip; then they are told their
+// new sizes, and the window changes with their first pictures of them (split::MomentTurns). So no picture stands still while it can be seen, but
+// a dark one.
+void MomentStep(SplitWindow &w) {
+    const std::int64_t now = split::NowNs();
+    for (int v = 0; v < split::kViews && !w.told && w.dip < split::kDipFull; v++) { // (told, or the dip full: the window is dark)
+        const ViewPane &pane = w.panes[v];
+        if (pane.there && pane.at.w > 0 && pane.live_ns != 0 && !w.ring->Loading(v)) {
+            w.still_ns = std::max(w.still_ns, now - std::max(w.ring->LoadedNs(v), pane.live_ns));
+        }
+    }
+    if (!w.told) {
+        const bool dark = Dark(w);
+        w.dip = dark ? w.dip : split::Dipped(w.dip, true);
+        if (!dark && w.dip < split::kDipFull) {
+            return;
+        }
+        w.black_ns = w.dip >= split::kDipFull && w.black_ns == 0 ? now : w.black_ns;
+        w.told = true;
+        w.told_ns = now;
+        for (int v = 0; v < split::kViews; v++) {
+            const split::Rect &turn = w.panes[v].change.turn;
+            w.ring->SetPaneSize(v, static_cast<std::uint32_t>(turn.w), static_cast<std::uint32_t>(turn.h));
+        }
+        return;
+    }
+    if (!split::MomentTurns(Changing(w), w.told_ns, now)) {
+        for (int v = 0; v < split::kViews; v++) { // (black: a view that hangs gives the window to another, TakeMoment)
+            if (!w.panes[v].still && split::StoodStill(Changing(w, v), w.told_ns, now)) {
+                w.panes[v].still = true;
+                LogLine("split-window: pane %d gave no picture for the change in %lld ms: nobody waits for it", v, static_cast<long long>((now - w.told_ns) / 1'000'000));
+            }
+        }
+        return;
+    }
+    w.layout = w.next;
+    w.turned_ns = now;
+    w.turning = false;
+    for (ViewPane &pane : w.panes) {
+        if (pane.change.turn.w != pane.at.w || pane.change.turn.h != pane.at.h) {
+            std::swap(static_cast<Picture &>(pane), pane.next);
+        }
+        pane.at = pane.change.turn;
+        pane.live_ns = pane.change.ready ? now : pane.live_ns;
+    }
+    const auto ms = [](std::int64_t ns) { return static_cast<long long>(ns / 1'000'000); };
+    bool       in_load = false, loaded = false; // (of the panes shown now: a load that began before their new pictures came kept the window black through it)
+    for (int v = 0; v < split::kViews; v++) {
+        const bool shown = w.panes[v].there && w.panes[v].at.w > 0;
+        in_load = in_load || (shown && w.ring->Loading(v));
+        loaded = loaded || (shown && w.ring->LoadedNs(v) > w.laid_ns);
+    }
+    LogLine("split-window: the change is made under %s: %s, still=%lld ms, black=%lld ms, told=%lld ms, load=%s", w.black_ns != 0 ? "a dip" : "a dark picture",
+            w.next_across >= 0 ? "one view across" : "the panes", ms(w.still_ns), w.black_ns != 0 ? ms(now - w.black_ns) : 0ll, ms(now - w.told_ns),
+            in_load ? "in" : loaded ? "since" : "none");
+    LayOut(w, w.next_across);
 }
 
 // Its game ended: its space goes to the others (DCO-314); the first pane's: the window ends with it.
@@ -340,6 +492,7 @@ void Gone(SplitWindow &w, int view) {
     } else if (!SwitchOn(TestSwitch::kSplitPaneKept)) {
         pane.there = false;
         w.changed = true;
+        w.moment = false; // (LayOut asks the panes left anew)
         if (std::exchange(w.turning, false)) { // (it goes on for those left, in their own layout)
             Blank(w);
         }
@@ -381,8 +534,9 @@ void Take(SplitWindow &w, int view, const split::FrameTag &tag, const std::uint8
         return;
     }
     const auto is = [&](const split::Rect &r) { return tag.width == static_cast<std::uint32_t>(r.w) && tag.height == static_cast<std::uint32_t>(r.h); };
-    const bool now = is(pane.at), turned = w.turning && is(pane.change.turn);
-    if (w.turning) { // (of any size: WithPicture)
+    const bool counts = !w.moment || (w.told && tag.shown_ns > w.told_ns); // (for a moment's change: one from before it was told may be of an earlier moment)
+    const bool now = is(pane.at), turned = w.turning && counts && is(pane.change.turn);
+    if (w.turning && counts) { // (of any size: WithPicture)
         pane.change = split::WithPicture(Changing(w, view), static_cast<int>(tag.width), static_cast<int>(tag.height), tag.shown_ns, w.laid_ns, split::NowNs());
     }
     if (!now && !turned) { // (drawn before its game took its pane's new size: never stretched)
@@ -410,6 +564,7 @@ void Take(SplitWindow &w, int view, const split::FrameTag &tag, const std::uint8
     }
     if (now) {
         pane.live_ns = split::NowNs();
+        pane.lit = w.moment ? split::LitPerMille(pixels, width, height) : pane.lit;
         pane.grey = w.turning && !w.ring->Loading(view) ? GreyOf(tag, pixels) : pane.grey;
     }
     to.shown = tag;
@@ -441,7 +596,7 @@ void DrawPanes(const SplitWindow &w) {
     };
     quad({0, 0, w.width, w.height}, 0, 0, 0, {});
     for (const ViewPane &pane : w.panes) {
-        if (pane.there && pane.shown.seq != 0) { // (until the first of a new size the last one stays, unscaled, cut to the pane)
+        if (pane.there && pane.at.w > 0 && pane.shown.seq != 0) { // (until the first of a new size the last one stays, unscaled, cut to the pane)
             gfx::TextureBinding picture;
             picture.texture = pane.texture;
             picture.filter = gfx::Filter::Nearest;
@@ -456,6 +611,13 @@ void DrawPanes(const SplitWindow &w) {
         if (pane.there && pane.at.y > 0) {
             quad({pane.at.x, pane.at.y - kLine, pane.at.w, kLine}, 0, 0, kLineGrey, {});
         }
+    }
+    if (w.dip > 0) {
+        gfx::Vertex2D corners[] = {corner(0, 0, 0, 0, 0), corner(w.width, 0, 0, 0, 0), corner(w.width, w.height, 0, 0, 0), corner(0, w.height, 0, 0, 0)};
+        for (gfx::Vertex2D &at : corners) {
+            at.color[3] = static_cast<std::uint8_t>(w.dip);
+        }
+        gfx::Draw2D(gfx::Primitive::Quads, corners, {}, {.blend = true});
     }
 }
 
@@ -496,23 +658,73 @@ void SayPads(SplitWindow &w, std::int64_t now) {
         there.emplace_back(path != nullptr ? path : "");
     }
     SDL_free(ids);
-    std::vector<std::string> has;
-    std::vector<int>         of;
     for (int v = 0; v < split::kViews; v++) {
-        if (w.panes[v].there) {
-            has.push_back(w.pads[static_cast<std::size_t>(v)]);
-            of.push_back(v);
+        w.pads[static_cast<std::size_t>(v)].there = w.panes[v].there;
+    }
+    std::vector<split::PanePad> given = split::AssignPads(w.pads, there);
+    for (int v = 0; v < split::kViews; v++) {
+        const auto  at = static_cast<std::size_t>(v);
+        const auto &now_has = given[at].has;
+        if (w.pads[at].has != now_has) {
+            w.ring->SetPad(v, now_has);
+            LogLine("split-window: pane %d has %s", v, now_has.empty() ? "no controller" : now_has == w.pads[at].last ? "its own controller back" : "a controller of its own");
         }
     }
-    const std::vector<std::string> given = split::AssignPads(has, there);
-    for (std::size_t i = 0; i < of.size(); i++) {
-        const auto v = static_cast<std::size_t>(of[i]);
-        if (w.pads[v] != given[i]) {
-            w.pads[v] = given[i];
-            w.ring->SetPad(of[i], w.pads[v]);
-            LogLine("split-window: pane %d has %s", of[i], w.pads[v].empty() ? "no controller" : "a controller of its own");
-        }
+    w.pads = std::move(given);
+}
+
+// ---- its display settings ----
+
+// How long a frame is: its display's, or the frame cap's when that is longer (DC1's window: max(display period, 1 / max fps)).
+std::int64_t PeriodNs(const SplitWindow &w) {
+    const double cap = SwitchOn(TestSwitch::kSplitSettingsEach) ? 0.0 : ConfigGet().max_fps;
+    return cap > 0.0 ? std::max(w.refresh_ns, static_cast<std::int64_t>(1e9 / cap)) : w.refresh_ns;
+}
+
+// Whether its frames wait for its own clock: no present waits for the display, or not for as long as the cap says.
+bool OwnClock(const SplitWindow &w, bool headless) {
+    return headless || PeriodNs(w) > w.refresh_ns || ConfigGet().present_mode != ConfigPresentMode::Fifo;
+}
+
+void TakeDisplay(SplitWindow &w) {
+    if (SwitchOn(TestSwitch::kSplitSettingsEach)) {
+        return;
     }
+    DisplayPump(); // (a change of mode the system finishes late, as main.cpp's PumpHost)
+    if (w.display_set.empty() || DisplayTakePumpSave()) {
+        w.display_set = split::DisplayText(ConfigSerialize(ConfigGet()));
+    }
+    const std::optional<std::string> theirs = w.display.Look(*w.ring, split::kViews, false, w.display_set);
+    if (!theirs) {
+        return;
+    }
+    const ConfigPresentMode before = ConfigGet().present_mode;
+    const Config            set = ConfigParse(split::WithDisplay(ConfigSerialize(ConfigGet()), *theirs));
+    DisplayApply([&set] { return ConfigChange(set); });
+    if (const ConfigPresentMode now = ConfigGet().present_mode; now != before) {
+        gfx::SetPresentMode(now == ConfigPresentMode::Fifo ? gfx::PresentMode::Fifo : now == ConfigPresentMode::Mailbox ? gfx::PresentMode::Mailbox : gfx::PresentMode::Immediate);
+    }
+    w.display_set = split::DisplayText(ConfigSerialize(ConfigGet())); // (a mode the system refused is not in it: said back to the panes at the next look)
+    LogLine("split-window: takes the display settings %s, a frame every %lld us", w.display_set.c_str(), static_cast<long long>(PeriodNs(w) / 1000));
+}
+
+// A row's headless window on a display of its own size (DC2_SPLIT_DISPLAY): it takes each mode as the port's window would.
+void StandOnDisplay() {
+    SplitWindow &w = g_window_of; // (what the port's window calls has no argument for it)
+    const char  *size = Env("DC2_SPLIT_DISPLAY");
+    if (size == nullptr || std::sscanf(size, "%dx%d", &w.display_w, &w.display_h) != 2) {
+        return;
+    }
+    DisplaySetOverrides(0, 0, true); // (the row's --window is the size it opened with, no player's)
+    DisplayUseWindow({.set_mode = [](const WindowConfig &asked) {
+                          const bool       full = asked.fullscreen || (asked.width <= 0 && asked.height <= 0);
+                          WindowModeResult result;
+                          result.requested = result.observed = {full, full ? g_window_of.display_w : asked.width, full ? g_window_of.display_h : asked.height};
+                          SDL_SetWindowSize(WindowHandle(), result.observed.width, result.observed.height);
+                          return result;
+                      },
+                      .current_mode = [](WindowMode &) { return false; },
+                      .take_event = [] { return false; }});
 }
 
 // ---- its run ----
@@ -603,11 +815,14 @@ void RunWindow(SplitWindow &w, bool headless) {
         SDL_InitSubSystem(SDL_INIT_GAMEPAD);
     }
     gfx::SetFrameLayout({.aspect = gfx::AspectMode::Fill, .ui_scale = 1.0f});
+    if (headless) {
+        StandOnDisplay();
+    }
     ReadSize(w);
     for (int v = 0; v < w.copies; v++) {
         w.panes[v].there = true;
     }
-    LayOut(w);
+    LayOut(w, -1);
     for (int v = 0; v < w.copies; v++) {
         if (!StartCopy(w, v)) {
             Gone(w, v);
@@ -615,9 +830,14 @@ void RunWindow(SplitWindow &w, bool headless) {
     }
     split::ReaderOptions   options;
     const SDL_DisplayMode *mode = headless ? nullptr : SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(WindowHandle()));
-    options.period_ns = static_cast<std::int64_t>(1e9 / (mode != nullptr && mode->refresh_rate > 1.0f ? mode->refresh_rate : 60.0f));
+    w.refresh_ns = static_cast<std::int64_t>(1e9 / (mode != nullptr && mode->refresh_rate > 1.0f ? mode->refresh_rate : 60.0f));
+    options.period_ns = w.refresh_ns;
     options.totals = false;
     options.take = [&w](int view, const split::FrameTag &tag, const std::uint8_t *pixels) { Take(w, view, tag, pixels); };
+    options.asked = [&w](int view) { // (a view that stands unseen draws nothing; one on its way back does)
+        const ViewPane &pane = w.panes[view];
+        return !pane.there || pane.at.w > 0 || (w.turning && pane.change.turn.w > 0);
+    };
     options.gone = [&w](int view) { Gone(w, view); };
     w.reader = std::make_unique<split::Reader>(*w.ring, options, [](const std::string &line) { LogText(line); });
     LogLine("split-window: session %s, %dx%d, %d games to start, %s, a frame every %lld us", w.session.c_str(), w.width, w.height, w.copies,
@@ -660,6 +880,7 @@ void RunWindow(SplitWindow &w, bool headless) {
                 break;
             }
         }
+        TakeDisplay(w);
         ReadSize(w);
         for (int v = 0; v < split::kViews; v++) {
             ViewPane &pane = w.panes[v];
@@ -673,12 +894,18 @@ void RunWindow(SplitWindow &w, bool headless) {
         SayKeys(w, seconds == key_at ? key : 0);
         SayPads(w, now);
         TakeLayout(w);
+        TakeMoment(w);
         if (w.changed) {
-            LayOut(w);
+            LayOut(w, AcrossNow(w));
         }
         w.reader->Step(); // (each view's newest into its texture)
-        Tell(w);
-        Turn(w);
+        if (w.moment) {
+            MomentStep(w);
+        } else {
+            w.dip = split::Dipped(w.dip, false);
+            Tell(w);
+            Turn(w);
+        }
         gfx::BeginRecording(gfx::RecordingKind::Overlay);
         DrawPanes(w);
         const gfx::DisplayListRef list = gfx::EndRecording();
@@ -686,7 +913,8 @@ void RunWindow(SplitWindow &w, bool headless) {
         presented += drawn ? 1 : 0;
         if (now - second >= 1'000'000'000) {
             std::string said;
-            bool        every = Shown(w) > 0;
+            const bool  bare = w.dip == 0; // (under a dip the frame is no picture of a game's: not read back, no second for the shot)
+            bool        every = Shown(w) > 0 && bare;
             for (int v = 0; v < split::kViews; v++) {
                 ViewPane &pane = w.panes[v];
                 if (pane.there) {
@@ -695,7 +923,7 @@ void RunWindow(SplitWindow &w, bool headless) {
                                   static_cast<unsigned long long>(pane.shown.seq), pane.fresh, pane.unfit,
                                   static_cast<int>(w.ring->Player(v)));
                     said += text;
-                    every = every && pane.fresh > 0;
+                    every = every && (pane.fresh > 0 || pane.at.w == 0);
                 }
                 pane.fresh = pane.unfit = 0;
             }
@@ -703,15 +931,16 @@ void RunWindow(SplitWindow &w, bool headless) {
                     said.c_str());
             seconds += every ? 1 : 0;
             const bool shoot = every && seconds == shot_at;
-            if (drawn && (w.verify || shoot)) {
+            if (drawn && bare && (w.verify || shoot)) {
                 ReadBack(w, shoot ? shot.c_str() : nullptr);
             }
             frames = presented = 0;
             worst_ns = 0;
             second = now;
         }
-        if (headless || !drawn) { // (a real window's present waits for its display; without one, by the clock)
-            due = std::max(due + options.period_ns, split::NowNs() - options.period_ns);
+        if (OwnClock(w, headless) || !drawn) { // (a real window's present waits for its display; without that, by the clock)
+            const std::int64_t period = PeriodNs(w);
+            due = std::max(due + period, split::NowNs() - period);
             WaitUntil(due);
         }
     }

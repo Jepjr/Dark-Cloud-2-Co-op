@@ -775,17 +775,32 @@ std::optional<std::pair<ActPlace, ActPlace>> BadgeSeen(int badge) {
     }
     return std::pair{ActPlace{ActPlaceKind::kMonster, badge, 0}, ActPlace{ActPlaceKind::kNone, record->class_level, 0}};
 }
+// LOCAL, lifetime: tick (from CoopSeamClassOwes to the class change told on the next line). What the page's tables give for that change.
+struct ClassOwes {
+    int entry = 0;
+    int item_no = 0; // (0: nothing told: no act)
+};
+ClassOwes               g_class_owes;
 std::optional<PlayerNo> BadgeOwner() {
     return SwitchOn(TestSwitch::kBadgeClassOwn) ? std::nullopt : ActOwner();
 }
 } // namespace
 
+void CoopSeamClassOwes(int entry, int item_no) {
+    TraceSeam("class owes");
+    g_class_owes = ClassOwes{entry, item_no};
+}
+
 void CoopSeamBadgeClassUp(int badge, int form) {
     TraceSeam("class");
     if (const std::optional<PlayerNo> owner = BadgeOwner()) {
-        const auto seen = BadgeSeen(badge);
-        AskLine(*owner, "class change", ActKind::kClass, seen ? std::optional(seen->first) : std::nullopt,
-                seen ? std::optional(seen->second) : std::nullopt, form);
+        const auto      seen = BadgeSeen(badge);
+        const ClassOwes owes = std::exchange(g_class_owes, ClassOwes{});
+        if (const std::optional<PlayerAct> act = seen ? ClassAct(seen->first, seen->second, form, owes.entry, owes.item_no) : std::nullopt) {
+            AskAct(*owner, *act);
+        } else {
+            SayUnnamedAct(*owner, "class change");
+        }
     }
 }
 
@@ -795,6 +810,13 @@ void CoopSeamBadgeReward(int badge, int entry) {
         const auto seen = BadgeSeen(badge);
         AskLine(*owner, "class reward", ActKind::kClassReward, seen ? std::optional(seen->first) : std::nullopt,
                 seen ? std::optional(seen->second) : std::nullopt, entry);
+    }
+}
+
+void CoopSeamClassNoPlace() {
+    TraceSeam("class no place");
+    if (const std::optional<PlayerNo> owner = ActOwner()) { // (what is owed is the player's own record's: the act names no more, and with nothing owed pays nothing)
+        AskLine(*owner, "class reward", ActKind::kClassReward, ActPlace{}, ActPlace{}, 0, ActPlace{ActPlaceKind::kNone, 1, 0});
     }
 }
 

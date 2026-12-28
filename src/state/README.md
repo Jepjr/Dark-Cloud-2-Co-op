@@ -2,6 +2,7 @@ state: the registry, the checksum, the state set; includes core, wire and the ga
 
 ## The checksum's named parts (checksum.hpp)
 A module registers a per-player part (AddPlayerPart: a name and a visit of the player's fields, values only, never an address);
+it registers at the copy's start: a part that comes after the link has counted them (PartsCounted) is refused, and a row's copy ends by it.
 PlayerPartSums gives "<part> p<n>" for players 1 to kMaxPlayers, and PlayerFieldSums one player's fields each with its own sum,
 so a part that differs between two copies names the player and then the field (B1 "summed means carried", B6). Selftest:
 debug\build\selftest\state-selftest.cpp (build-selftest "state checksum"). The players module registers "swap": each

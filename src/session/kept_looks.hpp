@@ -14,10 +14,20 @@
 #include <optional>
 #include <utility>
 
+#include "coop/core/apart.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/session/lockstep.hpp"
 
 namespace coop::session {
+
+// From which frame an out taken has its player told what this group did: the first its copy lacks. Not one this group has as parted already (its door
+// stepped here too, before its Leave was heard): it is told each frame's as it is found, and would hear them twice (twin parted-told-again).
+inline std::optional<Tick> ToldFrom(const ApartRecord &was, const OutCommand &out) {
+    if (out.why != OutWhy::kParted || out.lacks < 0 || (was.Of(out.player) == Apart::kParted && !SwitchOn(TestSwitch::kPartedToldAgain))) {
+        return std::nullopt;
+    }
+    return out.lacks;
+}
 
 inline constexpr Tick kLooksKept = kHoldMost + 64;
 

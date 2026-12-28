@@ -17,9 +17,11 @@
 #include <vector>
 
 #include "coop/core/switches.hpp"
+#include "coop/players/before_fight.hpp"
 #include "coop/players/beside_save.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/file_reader.hpp"
 #include "coop/players/loan.hpp"
 #include "coop/players/game_api.hpp"
@@ -351,11 +353,6 @@ bool IsBagsFile(const std::vector<unsigned char> &bytes) {
     std::vector<unsigned char> paid;
     std::vector<SavedParcel>   parcels;
     return ParseBags(bytes, counter, profile, bags, keys, aquarium, paid, parcels);
-}
-
-// A save's bags file, or none where no bag is kept: one there that is not whole is put aside first (kept_file.hpp).
-bool WriteBags(const std::filesystem::path &path, const std::vector<unsigned char> &bags_bytes, kept::Patience &patience) {
-    return kept::Write(path, kFileMost, IsBagsFile, bags_bytes, patience);
 }
 
 bool Named(const ProfileName &profile) {
@@ -945,10 +942,10 @@ using namespace coop;
 
 // One commit of a save and its bags. The game builds a save's image at one moment and may write it later (a floor's entry
 // is written at the floor's first controllable frame), to a name it may have to try again (the free-slot loop), and its
-// write may fail. So the bags are taken when the image is (CoopSeamSaveImage), kept by their document, and go beside the
-// save only once the game's own write of that document is in place (CoopSeamSaveWritten), through the game's own writer
+// write may fail. So the bags are taken when the image is (CoopSeamSaveImage), kept by their document, and go in
+// with the game's own file or not at all (CoopSeamSaveStage, CoopSeamSaveWritten), through the game's own writer
 // (FilesWrite: a new file beside, renamed into place): a bags file is never cut in place, and a failed or refused write
-// of the save leaves the bags file there as it was.
+// of any of the save's files leaves the older save there as it was.
 namespace {
 
 // The bags taken with one image the game built: the file's bytes, whole but for the save's counter (the game may set it
@@ -964,6 +961,19 @@ struct TakenBags {
 };
 constexpr std::size_t kCounterAt = sizeof kMagic; // the counter's place in the bytes
 
+// CONST. (The game's own bound for a save's text, save_json.hpp kSaveJsonMaxBytes, is not over it.)
+constexpr std::uintmax_t kGameFileMost = 1u << 26;
+
+// The write of a save the game is in the middle of: ours beside it, and the game's own file as it was, to put back.
+struct SaveUnderWay {
+    explicit SaveUnderWay(const std::filesystem::path &path) : save(path), files(path) {}
+    std::filesystem::path      save;
+    kept::Together             files;
+    kept::Patience             patience = kept::Patience::OfSave(); // (one for the save's files: the bags first, as at the load)
+    std::vector<unsigned char> game;
+    bool                       there = false, staged = false;
+};
+
 // LOCAL, lifetime: process. This copy's saves under way (its own files; read only to write them, never by play): the bags
 // of the documents the game holds: two at most (a floor's entry and the save it is building); the count they were taken
 // by; and the write the game announced (CoopSeamSaveWrite) and has not made yet: its document and name.
@@ -972,6 +982,8 @@ struct SavesUnderWay {
     unsigned long long    taken_count = 0;
     const SaveDocument   *announced = nullptr;
     std::filesystem::path announced_path;
+    std::optional<SaveUnderWay> now;  // from CoopSeamSaveStage to CoopSeamSaveWritten
+    bool                  undone = false; // (to CoopSeamSaveUndone, the next line)
 } g_saves;
 
 // The file's bytes for the bags as they are now: the header (the counter left zero), whose bag the game's record holds, and
@@ -1158,6 +1170,7 @@ void CoopSeamSaveImage(const SaveDocument *document) {
     }
     TakeBags(*TakenWith(document, true), true);
     beside::Image(document);
+    FloorEntryTaken(document);
 }
 
 // The game is about to write a document it built to path.
@@ -1176,48 +1189,92 @@ void CoopSeamSaveWrite(const CoopPathChar *path, const SaveDocument *document) {
 }
 
 namespace {
-// The bags taken with the document, beside its save: written, or none there where no bag is kept.
-void BagsWritten(const CoopPathChar *path, TakenBags *taken, unsigned long long counter, bool written, kept::Patience &patience) {
-    if (!taken->any) { // nobody was joined and no bag was kept when the image was built: the plain game's save
-        // (DC1 ProfileBagsWrite, coop_inventory_profilebags.ipp:850-857: no bag to keep, so the slot holds no bags file: one
-        // there is no bag of this save's, and a load reads whatever bags file is beside its save)
-        std::error_code error;
-        if (written && std::filesystem::exists(BagsPath(path), error) && WriteBags(BagsPath(path), {}, patience)) {
-            Say("players: no bags file beside the save any more: no bag is kept with it (counter %llu)", counter);
-        }
-        return;
+// Every file of ours for the save, staged (kept_file.hpp Together). False: one cannot be, and the save is not made.
+bool StageOurs(SaveUnderWay &now, const std::filesystem::path &save, const SaveDocument *document) {
+    const auto       counter = static_cast<unsigned long long>(document->image.unique_counter);
+    TakenBags *const taken = TakenWith(document, false);
+    now.staged = true;
+    if (taken == nullptr) {
+        Say("players: bags NOT saved: none were taken with this save's image (counter %llu)", counter);
+        return beside::Stage(now.files, save, document, counter, now.patience);
     }
-    if (!written) {
-        Say("players: bags not saved: the save was not written (counter %llu); the bags file there is as it was", counter);
-        return;
+    const std::filesystem::path   bags = BagsPath(save.c_str());
+    std::vector<unsigned char>    bytes;
+    kept::Together::Said          said{"players: no bags file beside the save any more: no bag is kept with it (counter " + std::to_string(counter) + ")", ""};
+    // (nobody was joined and no bag was kept when the image was built, the plain game's save: DC1 ProfileBagsWrite, coop_inventory_profilebags.ipp:850-857:
+    // no bag to keep, so the slot holds no bags file: one there is no bag of this save's, and a load reads whatever bags file is beside its save)
+    if (taken->any) {
+        StampCounter(*taken, counter);
+        bytes = taken->bytes;
+        said = {"players: bags ", ": " + std::to_string(taken->count) + " beside the save's own (profile " + TextOf(taken->profile) + "), counter " + std::to_string(counter)};
     }
-    StampCounter(*taken, counter);
-    const bool saved = WriteBags(BagsPath(path), taken->bytes, patience);
-    Say("players: bags %s: %u beside the save's own (profile %s), counter %llu", saved ? "saved" : "NOT saved", taken->count,
-        TextOf(taken->profile).c_str(), counter);
+    return now.files.Stage(bags, kFileMost, IsBagsFile, bytes, std::move(said), now.patience) && beside::Stage(now.files, save, document, counter, now.patience) &&
+           saved::StageBeside(now.files, save, taken->mods, {counter, document->image.save_data.play_time}, now.patience);
+}
+
+// The save under way, if this write is the one the game announced.
+SaveUnderWay *UnderWay(const CoopPathChar *path) {
+    return g_saves.now && path != nullptr && g_saves.now->save == std::filesystem::path(path) ? &*g_saves.now : nullptr;
 }
 } // namespace
 
-// The game's write of a save returned: the bags taken with the document go beside it when it is in place, stamped with
-// its counter. One order, always: the save, the bags' file, the towns', the other mods'. A write that stops between two leaves the later ones
-// as the save before had them, and the load says so by their counters.
-void CoopSeamSaveWritten(const CoopPathChar *path, const SaveDocument *document, int written) {
+// A save and every file of ours beside it are one: all in, or the older save as it was, and the game says that saving failed (s8-save-whole; DC1
+// slot_stage.cpp SwapIn, DCO-4195 and DCO-4196). The game's own writer stages its file itself (platform files.cpp FilesWrite), so ours are staged before it,
+// and moved in after it: the game's first, the largest, then the bags', the towns' and the mods'. In a slot with no save the game's goes last:
+// nothing is offered before it is whole. A crash between two moves leaves the later files as the save before had them, and the load says so by their
+// counters. 1: ours cannot be staged; nothing was touched, and the game's file is not written.
+int CoopSeamSaveStage(const CoopPathChar *path, const SaveDocument *document, int replace) {
+    g_saves.now.reset();
     if (!TakeAnnounced(path, document)) {
-        return; // a write nobody announced (a legacy save's conversion) has no bags of this session
+        return 0; // a write nobody announced (a legacy save's conversion) has no bags of this session
     }
-    const std::filesystem::path save(path);
+    SaveUnderWay &now = g_saves.now.emplace(std::filesystem::path(path));
+    if (SwitchOn(TestSwitch::kSaveSlotDirect)) { // (the twin: each straight into the slot once the game's is there, as before)
+        return 0;
+    }
+    const kept::Found found = kept::Look(now.save, kGameFileMost, now.game, now.patience);
+    now.there = found != kept::Found::kNone;
+    if (now.there && replace == 0) {
+        return 0; // (the name is taken: the game's writer says so, and tries the next)
+    }
+    if (found == kept::Found::kUnread) {
+        Say("players: the save there cannot be read now, so it could not be put back: not saved");
+    }
+    if (found != kept::Found::kUnread && now.files.Lock(now.patience) && StageOurs(now, now.save, document) && (now.there || now.files.Swap(now.patience))) {
+        return 0;
+    }
+    kept::Patience back = kept::Patience::OfPutBack();
+    now.files.PutBack(back);
+    g_saves.now.reset();
+    Say("players: the save is not made (counter %llu): what was there is as it was", static_cast<unsigned long long>(document->image.unique_counter));
+    return 1;
+}
+
+// The game's write of it returned.
+void CoopSeamSaveWritten(const CoopPathChar *path, const SaveDocument *document, int written) {
+    SaveUnderWay *const now = UnderWay(path);
+    if (now == nullptr) {
+        return;
+    }
     const auto     counter = static_cast<unsigned long long>(document->image.unique_counter);
-    TakenBags     *taken = TakenWith(document, false);
-    kept::Patience patience = kept::Patience::OfSave(); // (one for the save's files: the bags first, as at the load)
-    if (taken != nullptr) {
-        BagsWritten(path, taken, counter, written != 0, patience);
+    kept::Patience back = kept::Patience::OfPutBack();
+    if (written == 0) {
+        now->files.PutBack(back);
+        Say("players: bags not saved: the save was not written (counter %llu); the bags file there is as it was", counter);
+    } else if ((now->staged || StageOurs(*now, now->save, document)) && (!now->there || now->files.Swap(now->patience))) { // (not staged: the twin; or a name that was free again)
+        now->files.Keep();
     } else {
-        Say("players: bags NOT saved: none were taken with this save's image (counter %llu)", counter);
+        now->files.PutBack(back);
+        const bool whole = kept::PutBackBytes(now->save, now->there, now->game, back);
+        Say("players: the save is not made (counter %llu): %s", counter, whole ? "what was there is put back" : "what was there could NOT be put back");
+        g_saves.undone = true;
     }
-    beside::Written(save, document, written != 0, counter, patience);
-    if (taken != nullptr && written != 0) {
-        saved::WriteBeside(save, taken->mods, {counter, document->image.save_data.play_time}, patience);
-    }
+    g_saves.now.reset();
+}
+
+// 1: the write that has just returned was undone, so it failed.
+int CoopSeamSaveUndone() {
+    return std::exchange(g_saves.undone, false) ? 1 : 0;
 }
 
 // The game loaded a save into its record: the store is the save's (whose bag the record holds, every other profile's bag),
@@ -1287,6 +1344,7 @@ void CoopSeamSaveLoaded(const CoopPathChar *path, unsigned long long counter) {
         }
     }
     keys::Loaded(saved_keys && !foreign ? &*saved_keys : nullptr, own, saved_paid);
+    before::Forget();
     swap::Rests(std::nullopt); // (the save says whose its bag is by the profile's name: the give lays it from there)
     Give(g_store.record, true, "the save's load");
     PickAquarium(); // (the setting in force picks: the image's may be the one beside it)
@@ -1303,6 +1361,7 @@ void CoopSeamSaveDataNew() {
     g_aqua.own = false; // (the new world's aquarium is the record's, the shared one; every own one is empty)
     PutAquarium(g_aqua.beside, BytesOfAquarium(kNoAquarium));
     keys::New();
+    before::Forget();
     for (PlayerNo player : AllPlayers()) {
         PlayerUserData &row = SessionRow(player).user;
         if (row.has) {

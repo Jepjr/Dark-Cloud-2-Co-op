@@ -698,6 +698,12 @@ Sent Endpoint::SendToLink(PeerIx link, const wire::Datagram &datagram) {
 void Endpoint::SetHello(const unsigned char *hello, std::size_t size) {
     std::lock_guard<std::mutex> hold(lock_);
     hello_.assign(hello, hello + size);
+    hello_comes_ = false;
+}
+
+void Endpoint::HelloComes() {
+    std::lock_guard<std::mutex> hold(lock_);
+    hello_comes_ = true;
 }
 
 void Endpoint::SendToAddress(Address to, const wire::Datagram &datagram) {
@@ -816,14 +822,22 @@ std::uint32_t NewSession() {
 
 void Endpoint::Queue(const wire::Datagram &datagram, std::optional<PeerIx> link, const Address &from) {
     std::lock_guard<std::mutex> hold(queue_lock_);
-    if (queued_bytes_ + datagram.size() > kQueueMax) {
+    const bool stranger = !link && !SwitchOn(TestSwitch::kStrangersShareQueue);
+    if (stranger && stranger_bytes_ + datagram.size() > kStrangersMax) {
+        std::lock_guard<std::mutex> count(lock_);
+        if (counts_.strangers_dropped++ % 1000 == 0) {
+            coop::LogLine("transport: %zu bytes of strangers' unread by the game: one of theirs dropped (%lld so far)\n", stranger_bytes_, counts_.strangers_dropped);
+        }
+        return;
+    }
+    if (!stranger && queued_bytes_ + datagram.size() > kQueueMax) {
         std::lock_guard<std::mutex> count(lock_);
         if (counts_.overflow++ % 1000 == 0) {
             coop::LogLine("transport: %zu bytes unread by the game: a datagram dropped (%lld so far)\n", queued_bytes_, counts_.overflow);
         }
         return;
     }
-    queued_bytes_ += datagram.size();
+    (stranger ? stranger_bytes_ : queued_bytes_) += datagram.size();
     queue_.push_back(Received{datagram, link, from, Now()});
 }
 
@@ -835,7 +849,7 @@ std::optional<Received> Endpoint::Receive() {
     }
     std::optional<Received> next(std::move(queue_.front()));
     queue_.pop_front();
-    queued_bytes_ -= next->datagram.size();
+    (!next->link && !SwitchOn(TestSwitch::kStrangersShareQueue) ? stranger_bytes_ : queued_bytes_) -= next->datagram.size();
     return next;
 }
 
@@ -897,14 +911,15 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
                 ++counts_.refused;
                 return;
             }
+            const bool not_yet = hello_.empty() && hello_comes_ && !SwitchOn(TestSwitch::kHelloWaitUnsaid);
             const std::optional<wire::Datagram> answer =
-                hello_.empty() ? std::nullopt : wire::BuildHelloAnswer(ask->nonce, hello_.data(), hello_.size());
+                hello_.empty() && !not_yet ? std::nullopt : wire::BuildHelloAnswer(ask->nonce, hello_.data(), hello_.size());
             if (!answer || answer->size() > size) {
                 ++counts_.hello_unanswered;
                 return;
             }
             SendLocked(from, *answer);
-            ++counts_.hello_answers;
+            ++(not_yet ? counts_.hello_not_yet : counts_.hello_answers);
             if (SwitchOn(TestSwitch::kHelloAnswerOnce)) {
                 hello_.clear(); // (the twin: DC1's host, deaf after the first joiner it answered)
             }

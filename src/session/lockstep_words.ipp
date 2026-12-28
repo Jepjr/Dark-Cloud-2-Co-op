@@ -172,6 +172,7 @@ void WriteLeaveWord(wire::Writer &w, const LeaveWord &word) {
     w.put(word.own.bits());
     w.put(word.last);
     w.put(static_cast<std::uint8_t>(word.why));
+    w.put(word.lacks);
 }
 
 std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r) {
@@ -181,6 +182,8 @@ std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r) {
     word.own = own.value_or(wire::PlayerSet());
     word.last = r.within(r.take<Tick>("last"), 0, INT64_MAX / 2, "last");
     word.why = static_cast<LeaveWhy>(r.within(r.take<std::uint8_t>("why"), 0, static_cast<int>(LeaveWhy::kCount) - 1, "why"));
+    const bool went = word.why == LeaveWhy::kWentOn;
+    word.lacks = r.within(r.take<Tick>("lacks"), went ? 0 : -1, went ? word.last : -1, "lacks");
     if (!r.done("leave word")) {
         return std::nullopt;
     }

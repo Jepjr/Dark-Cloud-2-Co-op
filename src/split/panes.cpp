@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdio>
+#include <iterator>
 
 #include "coop/split/ring.hpp"
 
@@ -128,24 +129,44 @@ bool TurnsNow(const std::vector<ChangingPane> &panes, bool told) {
     return any && (every || plays);
 }
 
-std::vector<std::string> AssignPads(const std::vector<std::string> &has, const std::vector<std::string> &there) {
-    std::vector<std::string> out(has.size());
-    std::vector<std::string> open = there;
-    std::vector<std::size_t> without;
-    for (std::size_t p = 0; p < has.size(); p++) {
-        const auto at = has[p].empty() ? open.end() : std::find(open.begin(), open.end(), has[p]);
-        if (at != open.end()) {
-            out[p] = has[p];
-            open.erase(at);
-        } else {
-            without.push_back(p);
+std::vector<PanePad> AssignPads(std::vector<PanePad> panes, const std::vector<std::string> &there) {
+    std::vector<std::string> open;
+    std::copy_if(there.begin(), there.end(), std::back_inserter(open), [](const std::string &path) { return !path.empty(); });
+    const auto take = [&open](const std::string &path) {
+        const auto at = std::find(open.begin(), open.end(), path);
+        if (at == open.end()) {
+            return false;
+        }
+        open.erase(at);
+        return true;
+    };
+    for (PanePad &pane : panes) {
+        if (!pane.there) {
+            pane = PanePad{};
+        } else if (!pane.has.empty() && !take(pane.has)) {
+            pane.has.clear();
         }
     }
-    const std::size_t give = std::min(open.size(), without.size());
-    for (std::size_t i = 0; i < give; i++) {
-        out[without[without.size() - give + i]] = open[i];
+    for (PanePad &pane : panes) { // (after every pane kept its own)
+        if (pane.has.empty() && !pane.last.empty() && take(pane.last)) {
+            pane.has = pane.last;
+        }
     }
-    return out;
+    for (const bool had : {false, true}) {
+        std::vector<PanePad *> without;
+        for (PanePad &pane : panes) {
+            if (pane.there && pane.has.empty() && pane.last.empty() != had) {
+                without.push_back(&pane);
+            }
+        }
+        const std::size_t give = std::min(open.size(), without.size());
+        for (std::size_t i = 0; i < give; i++) {
+            PanePad &pane = *without[without.size() - give + i];
+            pane.has = pane.last = open[i];
+        }
+        open.erase(open.begin(), open.begin() + static_cast<std::ptrdiff_t>(give));
+    }
+    return panes;
 }
 
 void SetThisPane(const Pane &pane) {

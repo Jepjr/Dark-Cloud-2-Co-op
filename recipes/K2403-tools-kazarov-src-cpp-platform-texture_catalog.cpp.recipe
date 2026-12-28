@@ -1,0 +1,13 @@
+# tools/kazarov/src/cpp/platform/texture_catalog.cpp from Chronicle's tools/kazarov/src/cpp/platform/texture_catalog.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/cpp/platform/texture_catalog.cpp
+base tools/kazarov/src/cpp/platform/texture_catalog.cpp
+from 0cc9c4e84a17b6751e32a54d830ac61c9bba1dc5
+to 9dd54f003f32f10b869178983f53dafc7aa73cc6
+@@ -16,0 +17,1
++#include "coop/seam/coop_seam.hpp"
+@@ -322,0 +324,1
++    CoopSeamTextureReader([](const std::string &path, const vfs::Ref &file, Source &source) { source = ParseDocument(path, file); });
+@@ -339,0 +342,1
++    if (CoopSeamTextureDocumentKnown(key)) return &sources.emplace(key, CoopSeamTextureDocument(key)).first->second;
+@@ -350,0 +354,1
++            CoopSeamFramePart("textures: a picture document read in the frame", key.c_str());

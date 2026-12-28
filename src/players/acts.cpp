@@ -42,6 +42,9 @@
 // and the last item's) are its function statics: the acts carry the badge's entries. The page's form list (its two lines
 // at MOS_SELECT_ACTION_CLASS_CHANGE) cannot be moved into a routine unchanged (its first declares a local the page reads
 // after them): kClass calls the same game routine with the page's arguments.
+// The reward and the item come at a press each, some seconds after the class, and a scene or a friend's change may end the menu before them: the class
+// change notes what it owes (PlayerUserData::class_owed), each is paid once, by its press's act or as what an ended menu held goes home, and a press whose
+// reward is paid already pays nothing (DCO2-NEW-coop-s10-class-reward-kept).
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -304,6 +307,57 @@ MOS_CHANGE_PARAM *BadgeOf(const ActPlace &place, const ActPlace *seen = nullptr)
     return listed && (seen == nullptr || seen->no == badge->class_level) ? badge : nullptr;
 }
 
+// kClass's quantity and c: the form's place and the reward's entry; the item's number (an act place's no ends below 150: its hundreds are c's hero).
+constexpr int kClassPicks = 16; // (a quantity's low part)
+static_assert(MOS_SELECT_LEVEL_MAX <= kClassPicks, "a pick's place in the page's list");
+constexpr int kClassItems = 5; // (the page's count of the last class's item, its GetItem's own number: menuchr.cpp CLASS_REWARD)
+using ClassOwed = PlayerUserData::ClassOwed;
+
+// The class change's reward, paid from what it noted: the class as it was raised to, whatever the badge is by now. A bag with no free place gets none, as the
+// page has it (CLASS_DONE). The last class's item is owed after it. (The player's bag is the game's board.)
+void PayClassReward(PlayerNo player, ClassOwed &owed, bool page_saw_none, bool said) {
+    CGameDataUsed *const place = page_saw_none ? nullptr : GetUserDataMan()->SearchSpaceUsedDataPtr();
+    if (place != nullptr) {
+        MOS_CHANGE_PARAM raised{};
+        raised.class_level = owed.class_level;
+        s8  table[1] = {static_cast<s8>(owed.entry)};
+        int last = 0; // (the page's last-class mark: its menu's own)
+        CoopGameMosClassReward(place, 0, &raised, table, last); // the page's own lines (recipe 1390: MosClassReward)
+    }
+    if (said) {
+        if (place != nullptr) {
+            coop::LogLine("players: player %d's class reward: value %d at class %d\n", player.number(), owed.entry, owed.class_level);
+        } else {
+            coop::LogLine("players: player %d's class reward: no free place: nothing\n", player.number());
+        }
+    }
+    owed.what = owed.class_level == MONSTER_PROGRESS_LEVEL_NUM - 1 ? ClassOwed::kItem : ClassOwed::kNothing;
+}
+
+void PayClassItem(ClassOwed &owed, int count) {
+    GetUserDataMan()->GetItem(owed.item, count); // the game's own, as the page's last class gets its item (CLASS_REWARD)
+    owed = ClassOwed{};
+}
+
+bool OwesClass(const PlayerUserData &user) {
+    return user.class_owed.what != ClassOwed::kNothing && !SwitchOn(TestSwitch::kClassRewardLost);
+}
+
+// All a class change owes still, at once: its menu is over.
+void PayClass(PlayerNo player, bool said) {
+    PlayerUserData &user = SessionRow(player).user;
+    if (!OwesClass(user)) {
+        return;
+    }
+    if (user.class_owed.what == ClassOwed::kReward) {
+        PayClassReward(player, user.class_owed, false, said);
+    }
+    if (user.class_owed.what == ClassOwed::kItem) {
+        PayClassItem(user.class_owed, kClassItems);
+    }
+    user.class_owed = ClassOwed{};
+}
+
 // The item to the bag's first free place. nullptr: none is free.
 CGameDataUsed *ToBag(CGameDataUsed &item) {
     CGameDataUsed *const place = FreeInBag();
@@ -477,34 +531,28 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
                 int       forms[MOS_SELECT_LEVEL_MAX] = {};
                 const int now = monster_progress_tbl[chosen->progress][1 + chosen->class_level]; // the page's list, as it makes it
                 const int count = get_monster_tbl_bajjilevel(forms, act.a.no, now, chosen->class_level + 1); // (MOS_SELECT_ACTION_CLASS_CHANGE)
-                if (act.quantity < count) {
+                if (const int pick = act.quantity % kClassPicks; pick < count) {
+                    PayClass(player, true); // (a change before this one whose menu ended, and a new one opened on the same tick)
                     int shown = 0; // (the page's shown monster: its menu's own)
-                    CoopGameMosClassUp(chosen, forms, act.quantity, shown); // the page's own lines (recipe 1390: MosClassUp)
+                    CoopGameMosClassUp(chosen, forms, pick, shown); // the page's own lines (recipe 1390: MosClassUp)
+                    record.class_owed = ClassOwed{ClassOwed::kReward, static_cast<std::uint8_t>(chosen->class_level), static_cast<std::uint8_t>(act.quantity / kClassPicks),
+                                                  static_cast<std::uint8_t>(act.c.no + 100 * act.c.hero)};
                 }
             }
             break;
-        case ActKind::kClassReward: {
-            MOS_CHANGE_PARAM *chosen = BadgeOf(act.a, &act.b);
-            CUserDataManager *user = GetUserDataMan();
-            CGameDataUsed    *place = chosen != nullptr && act.quantity < kRewardStats ? user->SearchSpaceUsedDataPtr() : nullptr; // the page's
-            if (place != nullptr) {                                                                                                  // (CLASS_DONE)
-                s8  table[MOS_SELECT_BADGE_NUM] = {};
-                int last = 0; // (the page's last-class mark: its menu's own)
-                table[act.a.no] = static_cast<s8>(act.quantity);
-                CoopGameMosClassReward(place, act.a.no, chosen, table, last); // the page's own lines (recipe 1390: MosClassReward)
-            }
-            if (place == nullptr) { // (the world's stands: the badge not as the page saw it, or a bag with no free place: the page's NOT)
-                coop::LogLine("players: acts: player %d's class reward: badge %d %s: nothing\n", player.number(), act.a.no,
-                              chosen != nullptr ? "as its page saw it, no free place" : "not as its page saw it");
+        case ActKind::kClassReward: // (owed no more: paid as its menu ended, or its class change was refused: another player's landed first)
+            if (record.class_owed.what == ClassOwed::kReward) {
+                PayClassReward(player, record.class_owed, act.c.no != 0, true);
+            } else {
+                coop::LogLine("players: acts: player %d's class reward: none is owed: nothing\n", player.number());
             }
             break;
-        }
         case ActKind::kClassItem:
-            if (BadgeOf(act.a, &act.b) != nullptr) { // (the badge as the page saw it: its last class)
-                GetUserDataMan()->GetItem(act.quantity, act.c.no); // the game's own, as the page's last class gets its item (CLASS_REWARD)
+            if (record.class_owed.what == ClassOwed::kItem) {
+                PayClassItem(record.class_owed, act.c.no);
             }
             break;
-        case ActKind::kLeave: LeaveByMenu(player, act.quantity, act.a.no + 100 * act.b.no, act.c.no - 1); break;
+        case ActKind::kLeave: LeaveByMenu(player, act.quantity, act.a.no + 100 * (act.b.no % 10), act.c.no - 1, WayPriceOf(act.b.no / 10)); break;
         case ActKind::kSort: { // the game's own (menucommon.cpp MenuSeiton) on the bag as it is now, from the order the menu's started at
             g_bag_sort = BagSort{act.quantity};
             MenuSeiton(GetUserDataMan()->used_data, MENU_BAG_PLACE_MAX);
@@ -570,6 +618,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kFuse:
         case ActKind::kBoil:
         case ActKind::kName: writes::Run(player, act, a, b); break;
+        case ActKind::kEventSilent: LetSilentGo(act); break;
         case ActKind::kBuy:
         case ActKind::kSell: shop::Run(player, act, a); break;
         case ActKind::kCount: break;
@@ -695,6 +744,13 @@ std::optional<KeptForm> KeptFormOf(PlayerNo player) {
     return std::nullopt; // (no badge of its box makes it)
 }
 
+std::optional<PlayerAct> ClassAct(const ActPlace &of, const ActPlace &seen, int pick, int entry, int item_no) {
+    if (pick < 0 || pick >= kClassPicks || entry < 0 || entry >= kRewardStats || item_no <= 0 || item_no > 255) {
+        return std::nullopt;
+    }
+    return PlayerAct{ActKind::kClass, of, seen, ActPlace{ActPlaceKind::kNone, item_no % 100, item_no / 100}, pick + kClassPicks * entry};
+}
+
 // LOCAL, lifetime: process. A row's own act before a player's acts run (OnActsForTest); none in a player's copy.
 static void (*g_on_acts)(PlayerNo player, const PlayerActs &acts) = nullptr;
 void OnActsForTest(void (*act)(PlayerNo player, const PlayerActs &acts)) {
@@ -812,7 +868,7 @@ bool FlightLandsAt(PlayerNo player, int place) {
 }
 
 // What the player's menu has off the bag goes home: an item on its way lands as the game lands it, then the hand's and the one Spectrumise broke and made no
-// spectrum of go to the bag (its board is the game's here: WithBagInGame). Where the hand's went, or nullptr. One with no place to go to stays.
+// spectrum of go to the bag, and a class change's reward and item not given yet come (its board is the game's here: WithBagInGame). Where the hand's went, or nullptr. One with no place to go to stays.
 static CGameDataUsed *ItemsHome(PlayerNo player, bool said = true) {
     if (SwitchOn(TestSwitch::kEndingHandLost)) {
         return nullptr;
@@ -852,6 +908,7 @@ static CGameDataUsed *ItemsHome(PlayerNo player, bool said = true) {
                 coop::LogLine("players: player %d's item %d, broken by Spectrumise and no spectrum made, goes back to its bag\n", number, item_no);
             }
         }
+        PayClass(to.player, to.said);
     }, &home);
     return home.hand;
 }
@@ -860,10 +917,10 @@ void MenuItemsHome(PlayerNo player) {
     (void)ItemsHome(player);
 }
 
-// Whether the player's record has something that is in no bag.
+// Whether the player's record has something that is in no bag (a class change's reward not given yet too).
 static bool OffItsBag(const PlayerUserData &user) {
     const bool flies = std::ranges::any_of(user.flights, [](const PlayerUserData::Flight &flight) { return flight.active != 0; });
-    return ItemNoOf(user.hand) > 0 || flies || (ItemNoOf(user.aside) > 0 && !SwitchOn(TestSwitch::kMenuAsideStranded));
+    return ItemNoOf(user.hand) > 0 || flies || (ItemNoOf(user.aside) > 0 && !SwitchOn(TestSwitch::kMenuAsideStranded)) || OwesClass(user);
 }
 
 bool MenuLeft(PlayerNo player) {
@@ -898,6 +955,7 @@ struct MenusAsHome::Was {
     struct Of {
         HeldPlace                         hand{}, aside{};
         decltype(PlayerUserData::flights) flights{};
+        ClassOwed                         class_owed;
         CGameDataUsed                    *rods = nullptr; // (where the weapon its rod took the place of is)
         std::vector<unsigned char>        board;
     } of[kMaxPlayers];
@@ -938,6 +996,7 @@ MenusAsHome::MenusAsHome() {
         of.hand = row.hand;
         of.aside = row.aside;
         of.flights = row.flights;
+        of.class_owed = row.class_owed;
         of.rods = rod::KeptOf(player);
         if (const std::optional<LiveBag> bag = LiveBagOf(player)) {
             board(of.board, bag->board);
@@ -966,6 +1025,7 @@ MenusAsHome::~MenusAsHome() {
         row.hand = of.hand;
         row.aside = of.aside;
         row.flights = of.flights;
+        row.class_owed = of.class_owed;
         rod::PutKept(player, of.rods);
         if (const std::optional<LiveBag> bag = LiveBagOf(player); bag && !of.board.empty()) {
             std::memcpy(bag->board, of.board.data(), of.board.size());
@@ -993,6 +1053,7 @@ void MenuForget(PlayerNo player) {
     user.hand = {};
     user.flights = {};
     user.aside = {};
+    user.class_owed = {};
 }
 
 // The player's part "hand": its hand's bytes and the count of its acts run, as every copy's step has them.
@@ -1006,6 +1067,9 @@ void HandPart(PlayerNo player, state::Fields &fields) {
         fields.Field("flight item", flight.item.data(), flight.item.size());
     }
     fields.Field("aside", record.aside.data(), record.aside.size());
+    const ClassOwed   &owed = record.class_owed;
+    const std::uint8_t owes[] = {owed.what, owed.class_level, owed.entry, owed.item};
+    fields.Field("class owed", owes, sizeof owes);
 }
 
 void ActsStart() {
@@ -1030,7 +1094,11 @@ bool HandFits(const unsigned char *bytes) {
             return false;
         }
     }
-    return ItemFits(flight); // (the set-aside, after the flights)
+    if (!ItemFits(flight)) { // (the set-aside, after the flights)
+        return false;
+    }
+    const unsigned char *const owed = flight + PlayerUserData::kPlaceBytes; // (what a class change owes: ClassOwed's four)
+    return owed[0] <= ClassOwed::kItem && owed[1] < MONSTER_PROGRESS_LEVEL_NUM && owed[2] < kRewardStats && (owed[0] == ClassOwed::kNothing || GetItemDataType(owed[3]) != ITEM_DATA_NONE);
 }
 
 } // namespace coop

@@ -1,0 +1,85 @@
+// scene_hero.ipp: a scene's own switch of the one hero body, and each player's own hero back after it (part of bodies.cpp, included in place).
+// Jep, 2026-12-26; DCO2-NEW-coop-s11-scene-hero-back. DC1's: DCO-777 (a floor event that changes the game's player arms the same return, at the
+// first tick of play after it).
+// A script's switch (_DNG_SETUP_MAIN_UNIT) loads the hero it names into the game's own body's storage and lets the eight texture blocks from 0x10
+// go: the plain game has one body and nothing else there. Here a further body lies in a room of its own with one of those blocks, so the switch
+// loads where the body of the player it runs for lies, and lets that one's block go alone. The scene plays with the hero it was written for; as
+// the place is in its field again, whoever's body is not their own person's becomes their own again, by the game's own load; where nobody in
+// the session has the scene's hero, the player stays that one and the Roster follows (a fight written for that hero may come next: d03b02), as with
+// a lone player's own change (RunDueTrade).
+
+namespace {
+
+// Whose body a script's switch loads: the player whose values the globals hold (the one the scene runs as; a scene of nobody's: the holder).
+std::optional<PlayerNo> SwitchedPlayer() {
+    if (!SessionOpen() || g_place.place != Place::kDungeon || SwitchOn(TestSwitch::kSceneHeroStays)) {
+        return std::nullopt;
+    }
+    const std::optional<HolderNo> holder = swap::Holder();
+    const std::optional<PlayerNo> player = InPass() ? PassingPlayer() : holder ? std::optional<PlayerNo>(holder->player()) : std::nullopt;
+    return player && InPlace(*player) ? player : std::nullopt;
+}
+
+std::optional<MenuStorage> SwitchedStorage() {
+    const std::optional<PlayerNo> player = SwitchedPlayer();
+    return player ? BodyStorage(*player) : std::nullopt;
+}
+
+// By the load a place begins with (LoadAs), not the menu's hero change: that one refuses a hero the script shut out of the change (d03b02's event 510
+// shuts out the hero it takes away) and then waits for a button. A load that fails is not asked again here: the next place loads every body.
+void HeroesBack(const HeroChange &game) {
+    const CUserDataManager *const user = GetUserDataMan();
+    for (PlayerNo player : AllPlayers()) {
+        if (user == nullptr || !InPlace(player) || !std::exchange(FloorRow(player).scene_hero, false)) {
+            continue;
+        }
+        Body                          &body = BodyRow(player);
+        const std::optional<Character> own = roster::CharacterOf(player);
+        const std::optional<HeroId>    scenes = HeroId::FromChrNo(body.chr);
+        if (!own || !scenes || roster::WhoseBody(player, *scenes) == *own) {
+            continue; // (their own person, in the form the script left it)
+        }
+        if (const Character now = roster::WhoseBody(player, *scenes); roster::CharacterFree(now, player)) { // nobody's: the script's word stands, as in the plain game
+            const roster::Refusal refusal = trade::Becomes(player, now); // (told to the groups elsewhere)
+            FollowLeader(); // (it may be the story's person now, who leads: before a pass asks who does, as after a trade)
+            Say("players: scene: over: player %d stays hero %d, whom nobody plays (refusal %d)", player.number(), now.number(), static_cast<int>(refusal));
+            continue;
+        }
+        Worn worn = WornNow(*user, own->OwnBody().chr_no());
+        worn.monster = OwnMonster(player, *user);
+        Stood      stood;
+        const bool back = LoadAs(player, worn, true, Way::kAreaStart, nullptr, stood, game);
+        if (back) {
+            body.object->ResetDAPosition(); // (its hair and cloth hang where it stands, not where the load put it)
+            LoadBank(player, body);
+        }
+        Say("players: scene: over: player %d is hero %d again, not the scene's %d (%s)", player.number(), body.chr, scenes->chr_no(), back ? "loaded" : "NOT loaded");
+    }
+}
+
+} // namespace
+
+bool HeroBackDue() {
+    bool due = false;
+    for (PlayerNo player : AllPlayers()) {
+        due = due || (InPlace(player) && FloorRow(player).scene_hero);
+    }
+    return due && WorldInField();
+}
+
+std::string BodyMade(PlayerNo player) {
+    const Body                      &body = BodyRow(player);
+    const std::optional<MenuStorage> storage = body.loaded ? BodyStorage(player) : std::nullopt;
+    const CUserDataManager *const    user = GetUserDataMan();
+    if (!storage || user == nullptr) {
+        return "none";
+    }
+    int         pictures = 0;
+    std::string first = "-";
+    for (const mgCTexture *texture = mgTexManager.blocks[storage->texb].texture; texture != nullptr; texture = texture->next) {
+        first = pictures++ == 0 ? texture->name : first;
+    }
+    const int weapon = body.chr == USER_CHARA_MAX || body.chr == USER_CHARA_MONICA ? static_cast<int>(user->chara_data[body.chr].equip[CHARA_EQUIP_MELEE].item_no) : -1;
+    return "chr=" + std::to_string(body.chr) + " room=" + std::to_string(body.game_body ? -1 : body.room) + " block=" + std::to_string(storage->texb) +
+           " pictures=" + std::to_string(pictures) + " first=" + first + " weapon=" + std::to_string(weapon) + " memory=" + std::to_string(storage->buffer->stGetUsed());
+}

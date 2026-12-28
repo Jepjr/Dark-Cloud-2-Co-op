@@ -3,6 +3,7 @@
 // words on purpose: a standard template over a type of ours leaves constants of its own in the game's unit (sizelint).
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -40,6 +41,7 @@ struct LeaseNeed {
 class LeaseReader {
 public:
     virtual void Row(const LeaseRow &row) = 0;
+    virtual void Room(std::size_t, std::size_t) {} // (after its row: how many leases and records follow)
     virtual void One(const Lease &lease) = 0;
     virtual void Record(const LeaseRecord &record) = 0;
     virtual void Need(const LeaseNeed &need) = 0;

@@ -71,6 +71,13 @@ struct StoryTold {
 // The words the last StoryFrame told, once.
 std::vector<StoryTold> TakeStoryTold();
 
+// The question ended with a start in the last StoryFrame: whose door or way out it was, and who goes. Once.
+struct StoryGo {
+    PlayerNo        starter;
+    wire::PlayerSet goes;
+};
+std::optional<StoryGo> TakeStoryGo();
+
 std::vector<unsigned char> StoryBytes();
 bool                       TakeStory(std::span<const unsigned char> bytes); // false: not this build's, nothing changed
 

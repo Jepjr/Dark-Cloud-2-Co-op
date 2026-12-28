@@ -19,7 +19,10 @@
 
 #include "coop/players/player_table.hpp"
 #include "coop/state/checksum.hpp"
+#include "coop/state/game_api.hpp"
 #include "coop/state/image.hpp"
+#include "coop/state/own_words.hpp"
+#include "coop/state/own_textures.hpp"
 #include "coop/state/rand_streams.hpp"
 #include "coop/state/snapshot.hpp"
 #include "coop/state/state_heap.hpp"
@@ -99,6 +102,13 @@ std::string Near(const coop::state::Region &region, std::size_t at) {
 }
 
 void SayHeapWord(const coop::state::Region &region, std::size_t offset, std::uint64_t value, std::uint64_t block, std::size_t size) {
+    const auto *const at = region.start + offset, *const pool = reinterpret_cast<const unsigned char *>(mgTexManager.texture_buf);
+    if (pool != nullptr && at >= pool && at < pool + sizeof(mgCTexture) * static_cast<std::size_t>(mgTexManager.texture_max)) {
+        const std::size_t slot = static_cast<std::size_t>(at - pool) / sizeof(mgCTexture);
+        const mgCTexture &texture = mgTexManager.texture_buf[slot];
+        TripSay("snapshot: in the texture pool: slot %zu +0x%zx block %d name '%.32s' own %d", slot, static_cast<std::size_t>(at - pool) % sizeof(mgCTexture), static_cast<int>(texture.block), texture.name,
+                coop::state::OwnTexture(&texture) ? 1 : 0);
+    }
     if (g_trip.heap_words++ < 1000) { // (the block's first word: a table's address names its type)
         std::uint64_t first = 0;
         std::memcpy(&first, reinterpret_cast<const void *>(block), size < 8 ? size : 8);
@@ -113,6 +123,18 @@ void SayHeapWords(const std::vector<coop::state::Region> &regions) {
         coop::state::SnapshotHeapWords(regions, SayHeapWord);
         TripSay("snapshot: heap words of no known kind: %d", g_trip.heap_words);
     }
+}
+
+// The own words with the keys kept since they were first made, and with each made anew: the same bytes (s9-giver-words-ahead). Said at the take, and
+// again before the state goes back: sets loaded or let go in the ticks between would show a stale key there.
+void SayOwnWords(long long tick) {
+    std::vector<unsigned char>   kept, anew;
+    coop::state::SideWriter      kept_out{kept}, anew_out{anew};
+    const coop::state::SetRanges ranges(g_trip.regions);
+    const auto                   from_kept = coop::state::OwnWordsTake(ranges, kept_out);
+    const auto                   from_anew = coop::state::OwnWordsTake(ranges, anew_out, true);
+    TripSay("snapshot: own words tick %lld: %zu motion keys, %zu made for the kept bytes, %zu for the new, %zu bytes, alike=%d", tick, from_kept.keys, from_kept.made,
+            from_anew.made, kept.size(), kept == anew ? 1 : 0);
 }
 
 void TripTake(long long tick) {
@@ -131,6 +153,7 @@ void TripTake(long long tick) {
     TripSay("snapshot: trip took tick %lld: %zu globals, %zu arenas (%s), %zu bytes in %.1f ms; the state block %zu bytes; left out %s", tick, globals,
             g_trip.regions.size() - globals, coop::state::SnapshotPinned(g_trip.regions) ? "all pinned" : "NOT all pinned", g_trip.taken.size(), ms, coop::state::StateHeapUsed(),
             coop::state::SnapshotLeftOut().c_str());
+    SayOwnWords(tick);
     g_trip.views.clear();
     for (const coop::PlayerNo player : coop::AllPlayers()) {
         g_trip.views.push_back(coop::OwnFloorRow(player));
@@ -140,6 +163,7 @@ void TripTake(long long tick) {
 }
 
 void TripPut(long long tick) {
+    SayOwnWords(tick);
     const auto  began = std::chrono::steady_clock::now();
     std::string why;
     if (!coop::state::SnapshotApplyBytes(g_trip.taken, why)) {

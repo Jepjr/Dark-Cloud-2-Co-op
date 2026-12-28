@@ -256,6 +256,7 @@ long long                  SilenceTime(const transport::LinkStatus &status, doub
 struct Departure {
     Tick      leave = -1;     // its copy's Leave word: the frame its own out rides (-1: none heard)
     LeaveWhy  leave_why = LeaveWhy::kLeft; // ... and what it said (with leave >= 0)
+    Tick      leave_lacks = -1; // ... and, gone on, the first of the group's frames its copy lacks (LeaveWord::lacks)
     Tick      out = -1;       // the frame its out rides, as this copy decided it or heard the decider's word (-1: none)
     Tick      taken = -1;     // the frame the member table took its out at on this copy (it steps without it from the next)
     OutWhy    why = OutWhy::kCount; // ... the why it was taken with (kCount: none taken)
@@ -522,6 +523,7 @@ private:
     bool        CutOver() const;
     void        CutLost(), AskQuiet(), HeardAgain(const transport::Received &received);
     void        HeardLacks(Tick frame, PlayerNo from, Tick apart), OwnWorld(Tick from);
+    bool        ToldAlready(Tick lacks) const;
     void        PartsAfter(PlayerNo player, Tick lacks); // named gone here, and its copy lives: out as parted after all
     Tick        told_through_ = -1;                      // ToldThrough
     void        GoApart(PlayerNo leader, long long quiet_ms, long long silence_ms); // its leader silent: apart in place
@@ -542,10 +544,10 @@ private:
     double      StartTrip(PlayerNo copy) const; // a copy's round trip in the start, by its first player; under 0 none
     bool        StartGone(PlayerNo player, long long now) const;
     wire::PlayerSet StartAwaits(bool trips, long long now) const;
-    bool        FillFrames(FrameMessage &message, wire::PlayerSet to, std::size_t share) const;
+    bool        FillFrames(FrameMessage &message, wire::PlayerSet to, std::size_t share, bool last = false) const, OverOneMessage(PlayerNo copy, const FrameMessage &message) const;
     void        SendFrames(const FrameMessage &message, wire::PlayerSet to, bool apart);
     Tick        LastIn(PlayerNo player) const; // the frame its input counts from by its newest In, this copy's own not yet taken too
-    void        SendSilence(PlayerNo player, bool answer);
+    void        SendSilence(PlayerNo player, bool answer), SendSilenceWord(PlayerNo player, bool answer, Tick from, Tick first, wire::PlayerSet to);
     bool        LeadsHere() const;    // this copy plays the group's leader now (the one that holds)
     bool        SessionFirstHere() const; // this copy plays the session's first player (the host: its ended ends the session)
     bool        SessionFirst(PlayerNo player) const; // the player is the session's first (the lowest it started with)
@@ -594,6 +596,7 @@ private:
     std::vector<Kept>    kept_;                       // [kKept]
     std::vector<Command> decided_;                    // this copy's decisions (a silent member's out) for its next own frame
     Departure            departed_[kMaxPlayers];
+    Departure            twin_quit_[kMaxPlayers]; // the twin quit-mark-kept: the Leave of a copy that quit, forgotten, for its In
     wire::PlayerSet      away_;                       // the players in another place (out as parted, or left by this copy's own going)
     long long            probe_at_[kMaxPlayers] = {}; // the next probe of a quiet member's link, and the gap after it
     long long            probe_gap_[kMaxPlayers] = {};
@@ -640,6 +643,8 @@ private:
         long long               grew_ms = -1; // ... and when that last grew
         Tick                    need = -1;    // after a gap: the frame it must reach (-1: none)
         long long               stale_ms = kHaveStaleMs; // how long it may stand still
+        long long               stands_ms = -1;           // it stands for the hold's word since
+        long long               stood_ms = 0, echo_ms = -1; // its last such stand's length, and until when its leader's word of that comes back
     };
     LeaderWord           led_;
     // The start (StartTogether): in it now, over, the first delay once the leader's copy decided it, and of each copy elsewhere,
@@ -765,6 +770,7 @@ struct LeaveWord {
     wire::PlayerSet own; // the sending copy's players, every one of them leaving
     Tick            last = 0;
     LeaveWhy        why = LeaveWhy::kLeft;
+    Tick            lacks = -1; // went on: the first of the group's frames its copy lacks, `last` at most (else -1)
 };
 void                     WriteLeaveWord(wire::Writer &w, const LeaveWord &word);
 std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r);

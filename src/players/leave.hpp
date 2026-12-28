@@ -17,6 +17,7 @@
 #include "coop/core/player_types.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/story_place.hpp"
+#include "coop/players/way_price.hpp"
 
 namespace coop {
 
@@ -46,7 +47,7 @@ struct WayAgain {
 std::optional<WayAgain> AgainWay(int part);
 // Palm Brinks is loaded with another part than the load asked for: where that load puts its player (back where it stood, the station, the train
 // house's door, a save point) may have ground in its own part alone, so it starts at the town's own start, by the way of KeepPlace: on the first
-// frame it has the control, before which no body falls. A stand-in until a copy holds the part of every player (s10-part-walk): then it goes.
+// frame it has the control, before which no body falls. A stand-in until the part a comer's own load asks for is read beside the others' (s10-part-each: the ledger): then it goes.
 void StartsAtTownStart();
 // The town around this copy's players, as a load names it: in Palm Brinks its part (10 to 14; 10: the whole). -1: a house beyond a house, not known.
 int TownAround();
@@ -68,7 +69,7 @@ bool InItsEvent(PlayerNo player);
 // nothing, and the event is over here by the game's own end (JumpStays), as for who stays when another goes. On its own copy it goes on. A
 // scene of the story keeps its menu, its player and its body. Between two steps, on every copy of the group alike.
 void LetEventMenuGo(PlayerNo player);
-// That player's buttons come no more, and their body stands here in a talk, a chest's words or a book, or in a scene of the story: it is who is
+// That player's buttons come no more, and their body stands here in a talk of the place's, or in a scene of the story: it is who is
 // here's from the next step (pads.hpp OutsidePlayer: who leads those of the group who are here), its words on the screen too, so it ends by
 // their press, as for the group that stays (DC1 DCO-706: a copy keeps its own player's talk alone). A scene of the story keeps its cast: it is
 // nobody's, run as before by the holder's values and answered by who is here; one whose player is not the holder stays as it is. A door goes by
@@ -87,6 +88,8 @@ bool EventRuns();
 // floor in any mode but its field's (its events never set event_run), or a player's own (event_slot.hpp): what it loaded is in use, so one who
 // comes to the floor waits for its end, behind its own card (link_state.ipp StateMayFit).
 bool SceneRuns();
+// The world in its field and no event or scene of everyone's in it (a player's own event may run: event_slot.hpp).
+bool PlaceFree();
 // A scene everyone sees plays, or the menu it opened is up, by the place's own mode: not a town's door, which is its opener's, nor a player's own
 // event, but where that one's values are in (event_slot.hpp EventIn: its own copy's draw).
 bool SceneShown();
@@ -111,14 +114,24 @@ bool JumpToStory(const Jump &jump, int request);
 int JumpStays();
 
 // The step's (acts.cpp kLeave, every copy's): a player's own menu closed on a way out; the three numbers are the menu's result.
-// False: another way out is being answered, and the player asks again (nothing is taken).
-bool LeaveByMenu(PlayerNo player, int loop, int map, int floor);
+// False: another way out is being answered (the player is told: story_call NoteWaits), or it has not the price: nothing is taken.
+// price: paid as the way out is taken (LeavePays), never before.
+bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price = WayPrice::kNone);
+// Between two steps, every copy of the group alike. Whether the way out asked can still be paid (a powder given away while everyone was asked:
+// it is refused, nothing taken); and its price paid, once, as the link parts that player from the others or everyone goes.
+bool LeavePayable();
+void LeavePays(PlayerNo goer);
+// The defeat of everyone down begins (downs.cpp), in the step: a menu's way out not answered yet ends, unpaid. The defeat has its own.
+void LeaveEndsInDefeat();
 // Who stays on a floor another player left by its way out is asked to come along (s9-come-along; DC1 coop_worlds.cpp:16230 AskAlong): the
 // act that follows it, the player's own as its menu's close would make it, asked between two steps before the link's answer is given
 // (LeaveAnswered). The floor map's way (to town): the same one. A gate's: the floor list, as its "yes" opens it (loop LOOP_DUNGEON, the floor
 // behind the gate as the dungeon's floor first: CoopSeamDngLeave asks it, DNG_EVENT_FLOOR_START, the game's own floor list event; DC1 NetplayGoToFloor(map, -1)). Nothing in a town
 // (SD 140), with a story scene behind it (everyone was asked: the ready box), or for any other way.
 std::optional<PlayerAct> AlongAct();
+// A player's way from a floor to its dungeon's town, as an act of its own, by the game's own way there (the floor map's); nothing: not now, and why. For one
+// who was cut off for long and whose group stands on that floor no more (link link_town.ipp).
+std::optional<PlayerAct> TownAct(PlayerNo player, const char **why);
 // Whether the running event is a floor's that holds the floor list, the load of the floor picked and its opening.
 bool FloorListEvent();
 // Between two steps, once a frame: one floor more behind this place's ways out asked for its story scene (story_place.hpp AskFloorsAhead),
@@ -126,6 +139,9 @@ bool FloorListEvent();
 void AskWaysAhead();
 // The number of the event the game starts (taker.cpp, every RunEvent).
 void NoteEventNumber(int event_no);
+// ... and what was noted last: the event that runs, or ran last on this floor (-1: none yet).
+int EventNumberNow();
+int  EventNumberNow();
 // The record registry's line (start.cpp).
 void ResetLeave(PlayerNo player);
 void ResetEventNumber();

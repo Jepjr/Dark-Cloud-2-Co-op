@@ -15,6 +15,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/lobby.hpp"
+#include "coop/lobby/small_files.hpp"
 #include "coop/seam/coop_seam.hpp"
 
 namespace coop::lobby {
@@ -165,9 +166,11 @@ void SeatSavesAre(const std::string &profile_folder) {
         return;
     }
     Take(profile_folder, "lobby");
-    if (FilesWrite(KeptPath(), profile_folder.data(), profile_folder.size(), true) != FilesResult::kWritten) {
-        SessionLine("split screen: this seat's profile was not kept for its next start");
-    }
+    small_files::Write(KeptPath(), profile_folder, [](bool written, long long) { // (read at the next start alone: KeptProfile)
+        if (!written) {
+            SessionLine("split screen: this seat's profile was not kept for its next start");
+        }
+    });
 }
 
 } // namespace coop::lobby

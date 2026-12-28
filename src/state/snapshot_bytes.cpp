@@ -322,9 +322,15 @@ void coop::state::SnapshotTakeBytes(const std::vector<Region> &set, std::vector<
     const SetRanges            ranges(regions);
     std::vector<unsigned char> own, leases, towns; // beside the pages (own_words.hpp), each with its size before it
     SideWriter                 own_out{own}, leases_out{leases}, towns_out{towns};
-    OwnWordsTake(ranges, own_out);
-    ArenaLeasesTake(ranges, leases_out);
+    const unsigned    faults_before = PageFaults();
+    const auto        words_began = Clock::now();
+    const WordsTook   words = OwnWordsTake(ranges, own_out);
+    const double      words_ms = ms(words_began);
+    const auto        records_began = Clock::now();
+    const std::size_t records = ArenaLeasesTake(ranges, leases_out);
+    const double      records_ms = ms(records_began);
     TownLayoutsTake(towns_out);
+    const unsigned faults = PageFaults() - faults_before; // (the process's: other threads' in that time too)
     const std::size_t pages_end = total;
     total += 8 + own.size() + 8 + leases.size() + 8 + towns.size();
     const double side_ms = ms(layout_began);
@@ -399,9 +405,10 @@ void coop::state::SnapshotTakeBytes(const std::vector<Region> &set, std::vector<
         most += std::string(most.empty() ? "" : ", ") + (region.name.empty() ? "?" : region.name) + " " + std::to_string(tested[k].first) + " of " +
                 std::to_string(Pages(region.size));
     }
-    coop::LogLine("state: take %.1f ms: preparation %s (%.1f ms), zero test %.1f ms of %zu pages (%s), %zu kept, own words and lists %.1f ms, layout %.1f ms "
+    coop::LogLine("state: take %.1f ms: preparation %s (%.1f ms), zero test %.1f ms of %zu pages (%s), %zu kept, own words and lists %.1f ms "
+                  "(words %.1f ms, motion keys %zu, made here %zu; records %.1f ms, %zu; page faults %u), layout %.1f ms "
                   "(room %zu of %zu), copy %.1f ms\n",
-                  ms(began), known, known_ms, scan_ms, tested_all, most.c_str(), kept_all, side_ms, layout_ms, room, total, ms(copy_began));
+                  ms(began), known, known_ms, scan_ms, tested_all, most.c_str(), kept_all, side_ms, words_ms, words.keys, words.made, records_ms, records, faults, layout_ms, room, total, ms(copy_began));
 }
 
 bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike) {

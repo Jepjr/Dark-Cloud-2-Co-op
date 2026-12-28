@@ -1,0 +1,49 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from 16cce2e74702ce54e8a38b6dc43e5d4bc9faa20e
+to d83c08ec0ef038891d8de4897b06ae9a5baae01d
+@@ -4927,0 +4928,1
++    CoopSeamMenuWorldBody(&MenuLoadInfo.update_scene);
+@@ -5070,0 +5072,1
++        CoopSeamMenuWorldBody(&MenuLoadInfo.update_scene);
+@@ -6263,0 +6266,18
++static void MenuExitBody(int equip_list_no, CActionChara *field_chara, int (*GetActiveCharaNo)()) {
+=6321 2017b04fb90838ca
+=6322 f50ae3c676cf63ea
+=6323 9061deb58e6a3f14
+=6324 3441ce147c76bac2
+=6325 1b6993ec9b252ee6
++            }
++        }
++
+=6329 74e73a50132d6650
+=6330 95cc089e05962c6f
+=6331 e6c12c65b4368a86
+=6332 7e4041de3ef789e3
+=6333 9242166b08ca9ba9
++        }
++    }
++}
++
+@@ -6272,0 +6293,1
++    CoopSeamMenuWorldBodyOver(&sound_loaded, &chara_reload);
+@@ -6321,15 +6342,1
+- 2017b04fb90838ca
+- f50ae3c676cf63ea
+- 9061deb58e6a3f14
+- 3441ce147c76bac2
+- 1b6993ec9b252ee6
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 74e73a50132d6650
+- 95cc089e05962c6f
+- e6c12c65b4368a86
+- 7e4041de3ef789e3
+- 9242166b08ca9ba9
+- 2a44168318e224e1
+- 28d86778615f6af4
++    if (!CoopSeamMenuBodyByStep()) MenuExitBody(equip_list_no, field_chara, +[] { return CMenuItemInfoPt->GetActiveCharaNo(); });
+@@ -12683,0 +12691,1
++    CoopSeamMenuWorldBody(&MenuLoadInfo.update_scene);

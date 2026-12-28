@@ -47,9 +47,19 @@ void     CoopSeamTextWhole(char *field, std::size_t size, const char *text);
 void     CoopSeamNameWhole(std::string *kept, std::size_t most, const char *name);
 
 struct INIT_LOOP_ARG;
+class CFadeInOut;
+namespace vfs {
+class Ref;
+}
+namespace texture_catalog {
+struct Source;
+}
 class CMapParts;
 namespace gfx {
 struct DisplayList;
+}
+namespace vfs {
+class Mount;
 }
 // --jump event: (test_hooks.cpp ReadEventTable, testhooks/boot_row.cpp): the event table read through the datapacks,
 // as the game reads it. True: `bytes` filled; false: the port's own read of the disc's archive.
@@ -178,6 +188,21 @@ void                  CoopSeamSelectionMade(const std::shared_ptr<const void> &s
 void                  CoopSeamSelectionOwn(bool own);
 // MenuItemCharaDataLoad, MenuItemRoboDataLoad, MenuItemChrLoad, MenuMonsterLoadBG (menuchr.cpp): the menu asked for this model's file, and enters the model in a later frame.
 void CoopSeamModelAsked(const char *file);
+// texture_catalog.cpp (tools\kazarov): its private reader of a picture document (sizes and all; it enters nothing), handed over as the data is
+// loaded, for co-op's reader thread (players body_files.cpp). Find, on a document not in its table: whether that thread has read it, and it (a
+// copy, for the table there); what is not read the frame parses itself. No library template of ours in that file (sizelint).
+void                    CoopSeamTextureReader(void (*parse)(const std::string &path, const vfs::Ref &file, texture_catalog::Source &source));
+bool                    CoopSeamTextureDocumentKnown(const std::string &path);
+texture_catalog::Source CoopSeamTextureDocument(const std::string &path);
+// EnterSource (mg_texture.cpp): a document's pictures are all entered; the log says how long that took where the thread had not done with it.
+void                    CoopSeamDocumentEntered();
+// mg_texture.cpp: a picture recoloured pixel by pixel (MgTextureCreateColorVariant, its copy and its loop moved into functions): a menu's icon
+// sheet, with the pixels it has now (nullptr: the port keeps none of it), may be made already (players icon_sheets.ipp): 1, and its pixels and the
+// port's two copies of the game's size are handed over; MakeLogicalPixels, called next on them, has then nothing to do: 1.
+bool CoopSeamRecoloured(const mgCTexture *sheet, int mode, const std::vector<std::vector<std::uint8_t>> *now, std::uint32_t now_width, std::uint32_t now_height,
+                        std::vector<std::vector<std::uint8_t>> &levels, std::uint32_t &width, std::uint32_t &height,
+                        std::vector<std::vector<std::uint8_t>> &logical, std::vector<std::vector<std::uint8_t>> &baseline);
+bool CoopSeamLogicalPixelsMade(const std::vector<std::vector<std::uint8_t>> &logical);
 // _SET_LOADBG_FILE (event_background.cpp): an event's script asked for this file in the background, and enters it in a later tick.
 void CoopSeamEventFileAsked(const char *file);
 // The town: step 0 once the hero's storage is bound (co-op takes its bodies' storage from the same arena), step 1 once it is loaded.
@@ -232,6 +257,21 @@ void CoopSeamTownPart(int *map_no);
 // EditLoop's walk (editloop.cpp) around its LoadSubMap of a part, CScene::LoadMapBGStep (sceneload.cpp) around each step of it, SubMapLoadStep
 // (editloop.cpp) around its end: 1 begins, 0 ends, 2 ends and the part is whole. src\link: it is this copy's load as any, so in its record.
 void CoopSeamPartLoads(int at);
+// EditLoop's walk in Palm Brinks (its lines that read a part of the town, the game's block moved unchanged into a function): once for each player in
+// the place, with its actor and its own camera in, each seeing no other's part (players town_parts.hpp; s10-part-each). now_load: the part being read.
+class CCharacter2;
+class CCameraControl;
+class CameraCtrlParam;
+void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &next_sub_map, int &game_progress, float &distance, float *position, float *ground_position, float *line_start,
+                                       float *line_end, float *closest, CCameraControl *&camera, CameraCtrlParam *&camera_param, CameraCtrlParam *&default_param),
+                      void (*read)(int), int &now_load, CCharacter2 *&chara, int &wait_for_map, int &next_sub_map, int &game_progress, float &distance, float *position, float *ground_position,
+                      float *line_start, float *line_end, float *closest, CCameraControl *&camera, CameraCtrlParam *&camera_param, CameraCtrlParam *&default_param);
+// ... and its lines that read the one it crossed into (moved into a function).
+void CoopSeamTownPartRead(void (*once)(int), int part);
+// EditMapJump (editloop.cpp), after its town and slot 1's part: the further parts, each by the game's own lines (moved into a function).
+void CoopSeamTownRooms(void (*once)(int &, int &));
+// CScene::LoadSubVillager: its first texture block, and the ending of its textures' names, as each is known (the other nullptr).
+void CoopSeamSubVillagerRoom(int *block, char *ending, int size);
 // EditInit (editloop.cpp), after its EditMapJump and the place's set-up, before the arrival event (RunEvent(event_no), 100 by default): the
 // place is loaded. src\link: the load's record ends here, so the arrival event's begins are past it, as after a town menu's EditMapJump,
 // whose load ends before RunEvent(100) (s9-town-record).
@@ -483,6 +523,8 @@ void CoopSeamBoil(CGameDataUsed *fish);
 void CoopSeamItemNamed(CGameDataUsed *item, const char *name);
 // ... and the Escape Powder a YES of the item page takes for the way out of a dungeon, before its line.
 void CoopSeamEscape(CGameDataUsed *powder);
+// ... and the half purse the floor map's jump takes from a floor not cleared (dngmenu.cpp), before its lines: both are paid as the way out goes.
+void CoopSeamJumpPays();
 // The Seal-Breaking Scroll read on the item page (its Break Seal command), before its two lines: told as the moves' lines are.
 void CoopSeamBreakSeal(CGameDataUsed *scroll);
 // DngMenuClose and TownMenuClose, at their fishing pieces (recipes 1271, 1272: the close's sub-game lines moved unchanged into
@@ -537,6 +579,9 @@ void CoopSeamFixCameraFade(void (*fade)(CScene *), CScene *scene);
 // copy are stepped (once a world frame, as the world's) and the drawn player's drawn over the screen (view own_effects.cpp).
 void CoopSeamTownOwnFadeStep();
 void CoopSeamTownOwnFadeDraw();
+// Right after a fade of the scene's begins at a way to another place: a town's door (editevent.cpp), a town's start (EditInit), and, script
+// 1, a script's own (_SET_FADE_IN, _SET_FADE_OUT): under Transitions: Fast it runs in 10 frames at most (players transitions.cpp).
+void CoopSeamTransitionFade(CFadeInOut *fade, int script);
 
 class mgCTextureManager;
 // A player's menu and pause are its own (plan.md stage 6 task 8, the menu part; design-principles B2; view\menu.cpp). The
@@ -580,6 +625,11 @@ int CoopSeamMonsterTransform(int badge, int form);
 void CoopSeamBadgeClassUp(int badge, int form);
 void CoopSeamBadgeReward(int badge, int entry);
 void CoopSeamBadgeItem(int badge, int item_no, int count);
+// The same (recipe 2530; DCO2-NEW-coop-s10-class-reward-kept): what the class change owes from the moment the class is up, should its menu end
+// before the presses that give it (just before the class-up's seam, whose act carries it: the page's reward table's entry
+// and the last class's item), and that the page found no free place for the reward and gives none (CLASS_DONE's other branch).
+void CoopSeamClassOwes(int entry, int item_no);
+void CoopSeamClassNoPlace();
 // PortShowQuickChangeBanner (menuchr.cpp: the quick change's name banner, a picture of this copy's screen), handed the hero:
 // non-zero inside the pass of a player this copy does not draw (its change runs on every copy: the banner is its own screen's,
 // view trade.cpp RunChange), where the banner is not shown; zero anywhere else (the plain game, the drawn player's change).
@@ -642,9 +692,12 @@ typedef wchar_t CoopPathChar;
 #else
 typedef char CoopPathChar;
 #endif
-// datapacks::Load and Clear (datapacks.cpp): each pack the game mounts, in load order (its archive or folder), as it mounts it;
-// nothing (nullptr) when the game's packs are cleared. The Hello's mod set is what the game loaded (lobby\hello_fill.cpp).
-void CoopSeamDataPack(const CoopPathChar *location);
+// datapacks::Load and Clear (datapacks.cpp): each pack of the game's load order, told twice: with no mount as the game goes to open it (one
+// that stays so is missing or cannot be read), then with its mount (its archive or folder). No location: the game's packs are cleared.
+// The Hello compares what the mounts hold (lobby\hello_packs.ipp).
+void CoopSeamDataPack(const CoopPathChar *location, const std::shared_ptr<const vfs::Mount> &mount);
+// ... and the game plays without any: it could not read one of them, or their list (datapacks.json).
+void CoopSeamDataPacksOff();
 // BuildIndex (luau_runtime.cpp): the scripts the game runs, each by its name and its file, from the one folder it takes them from
 // (not called when it has none). The Hello compares them (lobby\hello_fill.cpp).
 void CoopSeamScripts(const std::unordered_map<std::string, std::filesystem::path> &modules);
@@ -663,10 +716,14 @@ void CoopSeamSaveImage(const SaveDocument *document);
 // SaveToMc and SaveSlotWriteAutosave, before each write of a document they built to path: co-op is told which document
 // goes where (a write the game makes of any other document, a converted legacy save, has no bags of this session).
 void CoopSeamSaveWrite(const CoopPathChar *path, const SaveDocument *document);
-// SaveSlotWrite (save_slots.cpp, the one writer of every save), after the game's write: written 1 when the save is in
-// place: co-op then puts the bags taken with that document beside it; a write that failed or found the name taken (0)
-// leaves every file as it was.
+// SaveSlotWrite (save_slots.cpp, the one writer of every save), before the game's write: co-op's files for that document
+// are staged beside it. 1: they cannot be, nothing was touched: the game writes nothing and its save fails.
+int CoopSeamSaveStage(const CoopPathChar *path, const SaveDocument *document, int replace);
+// ... after the game's write: written 1 when the save is in place: co-op then moves its files in beside it, or puts
+// the older save back; a write that failed or found the name taken (0) leaves every file as it was.
 void CoopSeamSaveWritten(const CoopPathChar *path, const SaveDocument *document, int written);
+// ... and then: 1: the older save was put back: the game's save fails.
+int CoopSeamSaveUndone();
 // LoadFromMc, once the save's image is in the game's record: co-op gives each player the bag saved under its profile.
 void CoopSeamSaveLoaded(const CoopPathChar *path, unsigned long long counter);
 // InitSaveData (mainloop.cpp), once the game's save data is set to a new world's (a new game, the title, an extra): co-op
@@ -687,6 +744,8 @@ void CoopSeamKeptSpot(std::optional<AutosaveSpawn> *spot);
 void CoopSeamKeptSpotTaken();
 // ... and before it writes: 1, not in this frame (a player's talk here is half done).
 int CoopSeamAutosaveWaits();
+// SaveSlotWriteAutosave (memcard.cpp), before a floor's record is written: 1, it is left out (a friend's talk was half done as it was taken).
+int CoopSeamFloorEntryHalf(const SaveDocument *document);
 struct SV_CONFIG_OPTION;
 // A player's own HUD (plan.md stage 6 task 8; design-principles B2; view\hud.cpp). DngMainDraw's HUD part (the lock-on, the
 // gauges, the damage numbers and notices, the status board, the minimap, the message strip and windows, the camera item's
@@ -721,6 +780,9 @@ void CoopSeamPhotoStep(void (*shutter_done)(), void (*store_done)(), CInventUser
 void CoopSeamVillagerPose(void (*game)(int), int slot);
 void CoopSeamVillagerPoses(CScene *scene);
 void CoopSeamVillagerCamera(float *direction, const float *pos, int slot);
+// EditLoop, after the game kept the villagers near its one player still for this tick (CScene::StayNearVillager): those near every other player here too,
+// by the same routine. stay: whom the tick's end lets go again (CancelStayVillager), by villager.
+void CoopSeamVillagersStay(CScene *scene, int (&stay)[32]);
 // The party rows and the players on the floor map (plan.md stage 6, mockup 5; view\party_rows.cpp). Each does nothing with no
 // player joined in the place: the plain game.
 // DngHudDraw after the status board, EditDrawCore before the town's message windows: co-op is told, and draws a row for
@@ -730,6 +792,14 @@ void CoopSeamViewPartyRows(int shown);
 // the floor with the game's own arrow routine, each in its player's colour, and gives the game's arrow the colour of the
 // player this copy draws; at its end (0) the colour is the game's again.
 void CoopSeamViewMapArrows(int start);
+// DngHudDraw, around the game's own lock-on (mockup lock-on; view\lock_on.cpp): at its start (1) co-op draws the corners of every other
+// player here who is locked on, each in its colour, and gives the game's the colour of the player this copy draws; at its end (0)
+// the colour is the game's again.
+void CoopSeamViewLockOn(int start);
+// CLockOnModel::Draw (dng_hud.cpp), locked on, as it has the places of its four corners (sixteenths; the first and the last one's):
+// co-op moves another player's a step outward, draws them fainter and says what was drawn (view\ui_native.cpp).
+class CPreSprite;
+void CoopSeamLockOnCorners(CPreSprite *corners, int *top_left, int *bottom_right);
 // The hero trade (plan.md stage 6, mockup 3; players\trade.hpp, view\trade.cpp).
 // LoopDungeonMain's first line, handed the menu-open block and the menu-close block: a trade that the tick before made due
 // runs here, between two ticks: the game's own hero change (its menu's open, keys and close) for each of the two players.
@@ -741,6 +811,14 @@ void CoopSeamDngHeroChange(void (*once)(), void (*close)());
 // further body's room holds one; the game's own body, and the plain game, take the game's). The arena's lifetime is the
 // object's: one arena re-shared for a second body retires the first body's trail (and so its whole character).
 mgCMemory *CoopSeamTrailStack(mgCMemory *game);
+// What a hero puts on in a menu (players worn.ipp): with players in the place the step loads it into the world's body on every copy, from the
+// record, and the menu its preview alone. MenuWorldBody: the item page's word that its load goes into the world too, just set (CheckLoadInfo, the
+// page's start, its change of hero). MenuWorldBodyOver: the page's end (ExitEnd), before it enters the hero's sounds and its body of another
+// weapon class. MenuBodyByStep: non-zero, so the page's end starts no script anew and the menu's close empties no hand of a rod. All of it
+// the game's own lines in the plain game.
+void CoopSeamMenuWorldBody(signed char *into_world);
+void CoopSeamMenuWorldBodyOver(unsigned char *sound, short *body);
+int  CoopSeamMenuBodyByStep();
 // CManualMenu::KeyStep, a movie topic of the manual (menuop.cpp; game: the bodies' character storage MenuArg.chara_stack,
 // cleared for the topic's help file): the storage the file is read into. In a player's own menu it is a block of the menu's
 // own, the same size: the bodies are the world's, which runs beside the menu (DCO2-NEW-coop-s7-menu-workbuf). Else the game's.
@@ -1024,6 +1102,9 @@ void CoopSeamTownEditLock(void (*once)(), int lock);
 void CoopSeamTownEditMenuClose(void (*once)());
 // EditLoop, each frame: that branch's function, for the step, which runs it with a builder's own parts menu's answer (s9-georama-parts-menu).
 void CoopSeamTownEditAnswer(void (*once)());
+// EditLoop, each frame: the mode's end once the walk is back (its lines moved unchanged into a function), for the leave step, which runs it for a
+// builder who left with the mode open.
+void CoopSeamTownEditEnds(void (*end)(int &));
 // The parts menu's writes of the world (editmenu.cpp), each told before it is made: parts made (count below 0: scrapped), a material paid
 // (back 1: given back), and around what its open tells the player of (done 0, then 1).
 void CoopSeamPartsMade(int part, int count);
@@ -1101,6 +1182,22 @@ void CoopSeamHeroLoanLend(int lend);
 // _DNG_SETUP_MAIN_UNIT (event_func.cpp), a floor sealed for one hero puts the other on it: in a session *chara_no becomes the one who is
 // there already, so the script switches nobody; who plays whom is the Roster's (players seal.hpp).
 void CoopSeamSealSwitch(int *chara_no, int active);
+// _GET_ACTIVE_CHR_NO and _SET_ACTIVE_CHR_NO (event_func.cpp), in the ship battle's event 510 alone (players ship_battle.hpp). DeckHero: the script is
+// told the hero whose deck the fight leaves, not the one the event's player is. DeckHeroKept: nobody's hero changes (false: the game's own line runs).
+void CoopSeamDeckHero(int *chara_no);
+bool CoopSeamDeckHeroKept();
+// _RUN_EVENT_SCRIPT, _CREATE_MONSTER and _SET_ATTRIB (runscript_opcodes.cpp), for the ship battle's monsters alone (players ship_battle.hpp). True: the
+// ask for the deck change, the flames made twice, the end of the lock-on are not done. Else the game's own lines run.
+bool CoopSeamMonsterAsksEvent(const CActiveMonster *monster, int event);
+bool CoopSeamMonsterMakes(const CActiveMonster *monster, int made);
+bool CoopSeamMonsterAttrib(const CActiveMonster *monster, int mask, int on);
+// The same command's load of the hero, in a session: where the body of the player it runs for lies (players scene_hero.ipp). The buffer, the part
+// workspaces and the texture block the game names, or that body's own; each of the game's eight blocks from 0x10 is that body's one, for the others are
+// the further bodies'. SceneHeroLoaded: it is loaded; the other members' sound banks, gone with the port it emptied, come back beside it.
+mgCMemory *CoopSeamSceneHeroBuffer(mgCMemory *game);
+mgCMemory *CoopSeamSceneHeroStacks(mgCMemory *game);
+int        CoopSeamSceneHeroBlock(int game);
+void       CoopSeamSceneHeroLoaded(CActionChara *chara);
 // GetEnableCharaChangeFlag, after it read the floor's status: the seal's bits off where a player here is the floor's hero.
 void CoopSeamSealChange(unsigned short *flags);
 // CMenuTreeMap::StepMapCore (dngmenu.cpp), the floor list's action this frame, before it is acted on: a floor picked whose one hero another
@@ -1121,6 +1218,7 @@ void CoopSeamSaveImageLoans(int start);
 int CoopSeamSharedKeyItem(int item_no);
 // CUserDataManager's GetNumSameItem, DeleteItem and SearchAllHaveItem (userdata.cpp), at each hero whose places they go through: 1, another player
 // than the one whose bag is in the game holds that hero, so what it wears is neither counted, spent nor found (players\\bags.cpp; s10-inventions).
+// CheckItemLimmitOver (the same) and the Items page's full marks (menusys.cpp) the same: nor is it part of the most a player may own (s9-small-losses).
 int CoopSeamAnothersHero(int person);
 // _ADD_ITEM (event_func.cpp: a script gives an item, as a chest's or a story's), before the game's GetItem: the player whose bag takes it
 // found it, and one the others hear of is said to those apart (players\finds.hpp; s9-notices-apart).
@@ -1239,7 +1337,8 @@ void CoopSeamMovieFrame();
 void CoopSeamMovieAsked(const char *name, int size, int *captions);
 // _LOAD_IMG and _SPRITE_SET_TEXTURE, the picture's file or texture name as the script gave it (co-op may name another).
 void CoopSeamEventPicture(char **name);
-// _SET_EXIT_FLAG, told: the scene's exit flag as the script set it (co-op may hold it back while the save menu is open).
+// _SET_EXIT_FLAG, told: the scene's exit flag as the script set it (co-op may hold it back while the save menu is open, or take it back: a lost
+// chase leads to the locomotive before it).
 void CoopSeamSceneExit(int *exit);
 // The pause's frame and end (PauseFrame, PauseEnd, nowload.cpp; CoopSeamPauseOwn's own routines): its hold of the sound the step
 // reads and its replay (`own`: the BGM and event sequences, the voice stream, or the end's replay of them). Co-op runs it, or not
@@ -1293,6 +1392,9 @@ void CoopSeamMesRevealed(ClsMes *mes);
 struct Config;
 void CoopSeamConfigSaving(Config *config);
 void CoopSeamConfigSaved(Config *config);
+// The write itself (view\window_copies.cpp, config_write.hpp; DCO2-NEW-coop-s7-settings-write-whole), first, at the head of WriteReplacing: `text` goes
+// to `path` through the game's FilesWrite (a temporary name of its own, flushed, moved over). True: done, `written` says whether it was.
+bool CoopSeamConfigWrite(const std::filesystem::path &path, std::string_view text, bool &written);
 // This copy's window (view\window_copies.cpp; DCO2-NEW-coop-s7-window-mode), all told. Opening: the settings are read, the window not
 // made yet (a second copy from this folder takes its own display choices). Opened: it is there (a second copy's goes beside the
 // first's). DisplayChosen: PC SETTINGS stepped this row of `config`, not yet in force (Windowed gets a size, so it is a window).
@@ -1841,3 +1943,15 @@ bool CoopSeamSaveAdded(const CoopPathChar *save);
 // CoopSeamSavesListed added, entry is a copy of the row that says it is none, so the game asks as for any save. Left as it is, always
 // outside a split screen.
 void CoopSeamSaveAsks(const SaveSlot **entry);
+// The buggy chase (pbuggy.cpp; players chase.cpp, view camera.cpp). sgLoopBuggy, first: the player's bomb state, and whether the first words are
+// up. Its words' close: once for each member. CharaControl and BombControl, first: non-zero when co-op ran it, the player's control once for
+// each member in its pass, the bomb's tick once, as the player who has the bomb. TakeBombCheck, first: non-zero when another player has it.
+class CPadControl;
+void CoopSeamChaseStatus(int *status, int words);
+class ClsMes;
+void CoopSeamChaseWords(void (*close)(CScene *, CPadControl *, ClsMes *&), CScene *scene, CPadControl *pad, ClsMes *&message);
+int  CoopSeamChaseControl(void (*control)(CScene *, CPadControl *), CScene *scene, CPadControl *pad, const int *status);
+int  CoopSeamChaseBomb(void (*step)(CScene *), CScene *scene, unsigned int *bomb);
+int  CoopSeamChaseBombTaken();
+// sgExitBuggy, first: the chase is over.
+void CoopSeamChaseOver();

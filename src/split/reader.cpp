@@ -143,7 +143,7 @@ struct ReaderRun {
     // DCO-578: after the reads of every view, so an answer has the period to come; a copy that is gone is asked for nothing.
     void Ask(int v, std::int64_t now) {
         Watched &w = views[v];
-        if (w.pid == 0 || w.gone) {
+        if (w.pid == 0 || w.gone || (options.asked && !options.asked(v))) {
             return;
         }
         const std::int64_t  asked_ns = NowNs();

@@ -58,14 +58,10 @@ void EndTalkByScript(PlayerNo player) {
         LogLine("players: player %d's own talk with %d is not ended by its script: not in its pass", player.number(), slot.thing);
         return;
     }
-    const auto stays = [&slot] {
-        const CVillagerData *const villager = VillagerOf(slot);
-        return villager != nullptr ? static_cast<int>(villager->stay) : 0;
-    };
-    const int stay = stays();
-    int       resumes = 0;
-    bool      loads = EdEventInfo.request == EVENT_REQUEST_LOAD_SCRIPT; // (it waited to load another: its rest is that one)
-    bool      more = loads;
+    const Holds held = HoldsNow();
+    int         resumes = 0;
+    bool        loads = EdEventInfo.request == EVENT_REQUEST_LOAD_SCRIPT; // (it waited to load another: its rest is that one)
+    bool        more = loads;
     g_talk_ends = true;
     while (!EventScript.end && !more && resumes < kResumesMost) {
         EdEventInfo.request = EVENT_REQUEST_NONE;
@@ -79,7 +75,7 @@ void EndTalkByScript(PlayerNo player) {
     if (loads && !slot.told) {
         GetSaveData()->SetBitFlag(kCameraFlag, 0); // (the scene it stands for is in the script that does not come: the next talk asks again)
     }
-    slot.holds += stays() - stay; // (as TickTalk counts them: PutTalkBack takes off what is left)
+    NoteHolds(slot, held); // (as TickTalk counts them: PutTalkBack takes off what is left)
     LogLine("players: player %d's own talk with %d %s by its script, unseen: %d resumes", player.number(), slot.thing,
             EventScript.end ? "is ended" : more ? "asks for more and is not ended" : "goes on and on and is not ended", resumes);
 }

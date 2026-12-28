@@ -10,6 +10,8 @@ core: the types every module shares; includes nothing of ours (plan.md 8.1).
 - words_had.hpp: WordsHad, which of them a group has in its record: the last number of each player's stream of an epoch, a new
   epoch with every change of who is in the group, the same on every copy (s9-words-kept). sync-world holds the one instance.
   And the frame everyone last parted at (parted, s9-same-floor): the number two groups share for a floor neither has heard of.
+- story_kept.hpp: StoryKept, the story as a group came onto its floor, put back when everyone falls in a boss's fight; players
+  before_fight.cpp holds the one instance (s10-boss-again-after-defeat).
 - apart.hpp: ApartRecord, who is apart from the group, one state a player (here, parted, dropped, quit, coming); the words
   table holds the one record, changed by its Take alone, called in link's ChangeApart alone (apartlint; s9-apart-record).
 - switches.hpp: the test switches (DC2_MUTATE), one table with each twin's row and day (design-principles E2); SwitchOn.

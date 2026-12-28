@@ -2,12 +2,15 @@
 #include "coop/players/body_files.hpp"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <exception>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -36,7 +39,23 @@ namespace {
 struct Sidecar {
     std::string                 identity;
     std::shared_ptr<const void> parsed; // nothing until it is read
+    bool                        done = false; // the reader has all of it: this, the document, its pictures
+    bool                        late = false; // the frame came for it before that, and the log says so
 };
+// A menu's file, a directory of documents, and the names of the picture documents in it to be read; and one of those as read.
+struct PicturePack {
+    dc2::io::FileRead         file;
+    std::vector<const char *> pictures;
+};
+struct PictureDocument {
+    std::shared_ptr<const texture_catalog::Source> source;
+    std::string                                    pack;
+    bool                                           done = false; // its pictures too
+};
+// The three packs, by a name of ours that is asked of the reader as a file's is.
+constexpr const char *kMenusPack = "menus.pac";
+constexpr const char *kPagesPack = "mb2.pac";
+constexpr const char *kKeepersPack = "shop.pac";
 // LOCAL, lifetime: process. What two threads look at: the lock, held for a look in or an entry to the port's table of read
 // documents or to what is here (never while a file is read), and, by model path, the gameplay files of the models asked for and
 // the memory the port counted for them. All of it goes as the port empties its own tables (CoopSeamDocumentsCleared).
@@ -44,9 +63,12 @@ struct ReadFiles {
     std::mutex                                               lock;
     std::condition_variable_any                              asked_one;
     std::deque<std::filesystem::path>                        asked; // not yet begun
+    bool                                                     icons = false; // the icon sheets asked for: made once nothing of the above is left
     std::map<std::string, Sidecar>                           sidecars;
     std::map<std::pair<std::string, std::string>, std::size_t> memory; // ... and by profile
     unsigned                                                 clears = 0; // how often the port emptied its tables
+    std::map<std::string, PicturePack>                       packs;     // the menus' main file and a keeper's page's, once asked for
+    std::map<std::string, PictureDocument>                   documents; // their picture documents as read, by path: the frame that enters one copies it
 };
 ReadFiles g_files;
 
@@ -67,8 +89,18 @@ std::pair<const void *, long long> SelectionKey(const std::shared_ptr<const void
     return {source.get(), index ? static_cast<long long>(*index) : -1};
 }
 
+#include "coop/players/icon_sheets.ipp"
+
 // LOCAL, lifetime: process. The one reader, from the first file asked for to the process's end. Nothing waits for it before that.
 std::jthread g_reader;
+
+// A document the game's thread enters before the reader is done with it, and since when.
+struct LateDocument {
+    std::string                           path;
+    std::chrono::steady_clock::time_point since;
+};
+// LOCAL, lifetime: process. The one entered now, for the log's line alone.
+std::optional<LateDocument> g_late_document;
 
 // LOCAL, lifetime: process. On the reader: the count of clears as its read began. What it began before a clear is entered nowhere
 // after it: each entry compares the two under the lock the clear holds. The game's thread clears, so it is never late itself.
@@ -104,6 +136,79 @@ std::size_t Bytes(const nlohmann::json &value) {
         bytes = sizeof(std::string) + value.get_ref<const std::string &>().capacity();
     }
     return bytes;
+}
+
+// LOCAL, lifetime: process. The port's own reader of a picture document, as its data's load last handed it over (texture_catalog.cpp
+// ParseDocument): it enters nothing. The port's table of them has no lock, so only the game's thread, in Find, looks in it.
+void (*g_parse)(const std::string &path, const vfs::Ref &file, texture_catalog::Source &source) = nullptr;
+
+// The document as the port's Find would have it: the first of its files that parses.
+std::shared_ptr<const texture_catalog::Source> Parse(const std::string &path) {
+    for (const vfs::Ref &file : datapacks::Candidates(path)) {
+        try {
+            auto source = std::make_shared<texture_catalog::Source>();
+            g_parse(path, file, *source);
+            return source;
+        } catch (const std::exception &) { // (a pack's file the port cannot use: the next, as there)
+        }
+    }
+    return nullptr;
+}
+
+// A menu's picture document, found by its name in the menu's file (GetMenuMainIMGPtr's; its members may be of another folder's name:
+// the first look into a directory lists the port's whole archive, some 40 ms once a process). Read with its pictures' sizes, handed over,
+// then its pictures one at a time into the port's own cache of decoded ones, so that one thread reads and not eight. The frame that enters
+// it takes what is there and reads the rest itself.
+void ReadPictureDocument(const std::string &pack, const dc2::io::FileRead &file, const char *name) {
+    const std::string path = dc2::assets::ResolveDirectoryMember(file, name).value_or(std::string());
+    {
+        const std::lock_guard<std::mutex> held(g_files.lock);
+        if (g_files.documents.contains(path)) { // (another menu's too)
+            return;
+        }
+    }
+    const std::shared_ptr<const texture_catalog::Source> source = Parse(path);
+    if (source == nullptr) {
+        LogLine("players: the picture document %s (%s) not read ahead\n", path.c_str(), name);
+        return;
+    }
+    {
+        const std::lock_guard<std::mutex> held(g_files.lock);
+        if (Late()) {
+            return;
+        }
+        g_files.documents.insert_or_assign(path, PictureDocument{source, pack, false});
+    }
+    std::size_t bytes = 0;
+    for (const texture_catalog::Entry &entry : source->entries) {
+        const texture_catalog::Entry *const one = &entry;
+        datapacks::PrefetchEntries({&one, 1});
+        IconSheetRead(entry);
+        for (const texture_catalog::Entry::Variant &variant : entry.variants) {
+            bytes += variant.levels.empty() ? 0 : static_cast<std::size_t>(entry.width) * static_cast<std::size_t>(entry.height) * 4;
+        }
+    }
+    {
+        const std::lock_guard<std::mutex> held(g_files.lock);
+        if (const auto found = g_files.documents.find(path); found != g_files.documents.end()) {
+            found->second.done = true;
+        }
+    }
+    LogLine("players: the picture document %s read ahead: %d entries, about %d KB of pictures as the disc has them\n", path.c_str(), static_cast<int>(source->entries.size()),
+            static_cast<int>(bytes / 1024));
+}
+
+void ReadPicturePack(const std::string &name) {
+    PicturePack pack;
+    {
+        const std::lock_guard<std::mutex> held(g_files.lock);
+        if (const auto found = g_files.packs.find(name); found != g_files.packs.end()) {
+            pack = found->second;
+        }
+    }
+    for (const char *picture : pack.pictures) {
+        ReadPictureDocument(name, pack.file, picture);
+    }
 }
 
 // The list is read: what is kept now, in the log, and how many of the models' picture files the reader had the port read so far.
@@ -159,29 +264,54 @@ bool CountsAlone(const std::filesystem::path &file) {
 void ReadAsked(const std::stop_token &stop) {
     int                          pictures = 0;
     std::unique_lock<std::mutex> held(g_files.lock);
-    while (g_files.asked_one.wait(held, stop, [] { return !g_files.asked.empty(); }) && !stop.stop_requested()) {
+    while (g_files.asked_one.wait(held, stop, [] { return !g_files.asked.empty() || g_files.icons; }) && !stop.stop_requested()) {
+        if (g_files.asked.empty()) {
+            g_files.icons = false;
+            held.unlock();
+            MakeIconSheets();
+            held.lock();
+            continue;
+        }
         const std::filesystem::path file = std::move(g_files.asked.front());
         g_files.asked.pop_front();
         g_began = g_files.clears;
         held.unlock();
-        std::string no_profile;
-        // (the port's one public call that reads a document and enters nothing in the game: no profile has this name, so it
-        // ends at the read)
-        model_assets::EstimateCharacterMemory(file, "(read ahead)", no_profile);
-        // (and its memory counted, as the frame that enters it would: kept by CoopSeamModelMemory)
-        if (!SwitchOn(TestSwitch::kWeaponSwitchInFrame) && CountsAlone(file)) {
-            model_assets::EstimateCharacterMemory(file, "info", no_profile);
-        }
-        if (!SwitchOn(TestSwitch::kMenuPicturesInFrame)) {
-            pictures += CoopReadPictures(file);
+        if (file.extension() == ".pac") { // (a menu's file: the directories asked for)
+            ReadPicturePack(file.generic_string());
+        } else {
+            std::string no_profile;
+            // (the port's one public call that reads a document and enters nothing in the game: no profile has this name, so it
+            // ends at the read)
+            model_assets::EstimateCharacterMemory(file, "(read ahead)", no_profile);
+            // (and its memory counted, as the frame that enters it would: kept by CoopSeamModelMemory)
+            if (!SwitchOn(TestSwitch::kWeaponSwitchInFrame) && CountsAlone(file)) {
+                model_assets::EstimateCharacterMemory(file, "info", no_profile);
+            }
+            if (!SwitchOn(TestSwitch::kMenuPicturesInFrame)) {
+                pictures += CoopReadPictures(file);
+            }
         }
         held.lock();
+        if (const auto found = g_files.sidecars.find(Key(file)); !Late() && found != g_files.sidecars.end()) {
+            found->second.done = true;
+        }
         if (g_files.asked.empty()) {
             held.unlock();
             SayKept(pictures);
             held.lock();
         }
     }
+}
+
+// The reader looks at what is asked for: started, the first time.
+void WakeReader() {
+    if (!g_reader.joinable()) {
+        // (asked for while the game runs, so it runs before the port's table, made before main, goes at the process's end)
+        static const int at_end = std::atexit([] { g_reader = std::jthread(); });
+        static_cast<void>(at_end);
+        g_reader = std::jthread(ReadAsked);
+    }
+    g_files.asked_one.notify_one();
 }
 
 // Has the reader read each that is not kept yet, and says how many those are. From here on its gameplay file stays.
@@ -199,13 +329,7 @@ int Ask(const std::vector<std::filesystem::path> &files) {
             return 0;
         }
     }
-    if (!g_reader.joinable()) {
-        // (asked for while the game runs, so it runs before the port's table, made before main, goes at the process's end)
-        static const int at_end = std::atexit([] { g_reader = std::jthread(); });
-        static_cast<void>(at_end);
-        g_reader = std::jthread(ReadAsked);
-    }
-    g_files.asked_one.notify_one();
+    WakeReader();
     return fresh;
 }
 
@@ -307,6 +431,44 @@ std::vector<std::string> HeroBundles(CUserDataManager &user) {
     return bundles;
 }
 
+// Whether that is one of the documents asked for and the reader has not done with it (its name there may have a hash behind it). The lock held.
+bool StillRead(const std::string &path) {
+    if (const auto found = g_files.documents.find(path); found != g_files.documents.end()) {
+        return !found->second.done;
+    }
+    const std::string name = std::filesystem::path(path).stem().string();
+    return std::ranges::any_of(g_files.packs, [&name](const auto &pack) {
+        const auto asked = g_files.sidecars.find(pack.first);
+        return asked != g_files.sidecars.end() && !asked->second.done &&
+               std::ranges::any_of(pack.second.pictures, [&name](const char *picture) { return name.starts_with(std::filesystem::path(picture).stem().string()); });
+    });
+}
+
+// Whether that menu's pictures are to be asked for now: once a process. Its switch: what a moment's replay (every switch held off) read goes.
+bool PackWanted(const char *name, TestSwitch in_frame) {
+    const std::lock_guard<std::mutex> held(g_files.lock);
+    if (SwitchOn(in_frame)) {
+        std::erase_if(g_files.documents, [name](const auto &one) { return one.second.pack == name; });
+        return false;
+    }
+    return !g_files.packs.contains(name);
+}
+
+void AskPack(const char *name, const char *whose, std::vector<const char *> pictures, dc2::io::FileRead (*read)()) {
+    const auto        began = std::chrono::steady_clock::now();
+    dc2::io::FileRead file = read();
+    if (!file) {
+        return;
+    }
+    {
+        const std::lock_guard<std::mutex> held(g_files.lock);
+        g_files.packs.insert_or_assign(name, PicturePack{std::move(file), std::move(pictures)});
+    }
+    const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - began);
+    LogLine("players: %s pictures asked for ahead, by %s, in %lld us\n", whose, name, static_cast<long long>(took.count()));
+    Ask({std::filesystem::path(name)});
+}
+
 } // namespace
 
 void ReadPlayedFilesAhead(unsigned long step) {
@@ -348,6 +510,39 @@ void ReadPlayedFilesAhead(unsigned long step) {
     }
 }
 
+void ReadModelsAhead(const std::vector<std::string> &models, const char *whose) {
+    const int fresh = Ask(std::vector<std::filesystem::path>(models.begin(), models.end()));
+    LogLine("players: %s %d models asked for ahead, %d of them not read yet\n", whose, static_cast<int>(models.size()), fresh);
+}
+
+void ReadMenuPicturesAhead() {
+    if (g_parse == nullptr) {
+        return;
+    }
+    // (the file is the place's own load's: its few hundred bytes read once more, for the reader to keep. The port's index of files is this thread's)
+    if (MenuArg.pack != nullptr && PackWanted(kMenusPack, TestSwitch::kMenuDocumentInFrame)) {
+        AskPack(kMenusPack, "the menus' main", {"frametex.json"}, [] {
+            const std::optional<std::string> path = DataReadBufferPath(MenuArg.pack);
+            return path ? dc2::io::ReadResourceFile("/" + *path) : dc2::io::FileRead{};
+        });
+    }
+    // (the pages of a player's own menu: menumain.cpp RetainCommonTextures' list, whose allitem and spectre a keeper's page may share)
+    if (PackWanted(kPagesPack, TestSwitch::kPagePicturesInFrame)) {
+        AskPack(kPagesPack, "the menus' pages'", {"edmenu.json", "allitem.json", "spectre.json"}, [] { return dc2::menu::ReadMenuFile("mb2.pac"); });
+    }
+    // (a keeper's page, by CShopMenu::InitEnd's list: from a town's first step on, behind the menus' own)
+    if (PortLoopNo == LOOP_EDIT && PackWanted(kKeepersPack, TestSwitch::kShopPicturesInFrame)) {
+        AskPack(kKeepersPack, "a keeper's page's", {"allitem.json", "spectre.json", "img.json"}, [] { return dc2::menu::ReadMenuFile("shop.pac"); });
+    }
+    if (IconSheetsWanted()) {
+        {
+            const std::lock_guard<std::mutex> held(g_files.lock);
+            g_files.icons = true;
+        }
+        WakeReader();
+    }
+}
+
 void ReadBodyFilesAhead(bool town) {
     CUserDataManager *user = GetUserDataMan();
     if (user == nullptr) {
@@ -384,7 +579,13 @@ void CoopSeamDocuments(int held) {
 bool CoopSeamSidecarKnown(const std::filesystem::path &gltf, std::string &error, std::string &identity) {
     const std::lock_guard<std::mutex> held(coop::g_files.lock);
     const auto                        found = coop::g_files.sidecars.find(coop::Key(gltf));
-    if (found == coop::g_files.sidecars.end() || found->second.parsed == nullptr) {
+    if (found == coop::g_files.sidecars.end()) {
+        return false;
+    }
+    if (!coop::g_began && !found->second.done && !std::exchange(found->second.late, true)) { // (not the reader itself)
+        coop::LogLine("players: %s asked for ahead and not all read yet: the frame reads the rest itself\n", found->first.c_str());
+    }
+    if (found->second.parsed == nullptr) {
         return false;
     }
     error.clear();
@@ -400,7 +601,8 @@ std::shared_ptr<const void> CoopSeamSidecar(const std::filesystem::path &gltf) {
 void CoopSeamSidecarRead(const std::filesystem::path &gltf, const std::string &identity, std::shared_ptr<const void> parsed) {
     const std::lock_guard<std::mutex> held(coop::g_files.lock);
     if (const auto found = coop::g_files.sidecars.find(coop::Key(gltf)); !coop::Late() && found != coop::g_files.sidecars.end()) {
-        found->second = {identity, std::move(parsed)};
+        found->second.identity = identity;
+        found->second.parsed = std::move(parsed);
     }
 }
 
@@ -417,6 +619,8 @@ void CoopSeamDocumentsCleared() {
     coop::g_files.asked.clear();
     coop::g_files.sidecars.clear();
     coop::g_files.memory.clear();
+    coop::g_files.packs.clear();
+    coop::g_files.documents.clear();
     coop::g_selections.clear();
 }
 
@@ -469,6 +673,33 @@ void CoopSeamModelMemory(const std::filesystem::path &gltf, std::string_view pro
     }
 }
 
+void CoopSeamTextureReader(void (*parse)(const std::string &path, const vfs::Ref &file, texture_catalog::Source &source)) {
+    coop::g_parse = parse;
+}
+
+bool CoopSeamTextureDocumentKnown(const std::string &path) {
+    const std::lock_guard<std::mutex> held(coop::g_files.lock);
+    coop::g_late_document.reset();
+    if (coop::StillRead(path)) {
+        coop::g_late_document = coop::LateDocument{path, std::chrono::steady_clock::now()};
+    }
+    return coop::g_files.documents.contains(path);
+}
+
+void CoopSeamDocumentEntered() {
+    if (const auto late = std::exchange(coop::g_late_document, std::nullopt)) {
+        const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - late->since);
+        coop::LogLine("players: the picture document %s was not all read ahead yet: the frame read the rest itself, %.1f ms\n", late->path.c_str(), static_cast<double>(took.count()) / 1000);
+        CoopSeamFramePart("late: a picture document", late->path.c_str());
+    }
+}
+
+// (asked for only after Known said so, on the one thread that ever lets it go)
+texture_catalog::Source CoopSeamTextureDocument(const std::string &path) {
+    const std::lock_guard<std::mutex> held(coop::g_files.lock);
+    return *coop::g_files.documents.at(path).source;
+}
+
 void CoopSeamModelAsked(const char *file) {
     if (file != nullptr && *file != '\0' && !coop::SwitchOn(coop::TestSwitch::kMenuModelsReread)) {
         coop::Ask({std::filesystem::path(file)});
@@ -480,4 +711,38 @@ void CoopSeamEventFileAsked(const char *file) {
     if (file != nullptr && std::string_view(file).ends_with(".gltf") && !coop::SwitchOn(coop::TestSwitch::kEventFilesInFrame)) {
         coop::Ask({std::filesystem::path(file)});
     }
+}
+
+bool CoopSeamRecoloured(const mgCTexture *sheet, int mode, const std::vector<std::vector<std::uint8_t>> *now, std::uint32_t now_width, std::uint32_t now_height,
+                        std::vector<std::vector<std::uint8_t>> &levels, std::uint32_t &width, std::uint32_t &height,
+                        std::vector<std::vector<std::uint8_t>> &logical, std::vector<std::vector<std::uint8_t>> &baseline) {
+    coop::g_pixels_handed = {};
+    if (mode < 0 || mode >= coop::kIconColours) {
+        return false;
+    }
+    std::optional<coop::SheetPixels> kept;
+    if (now != nullptr && coop::IsIconSheet(sheet->name) && !coop::SwitchOn(coop::TestSwitch::kIconSheetsInFrame)) {
+        kept = coop::TakeIconSheet(*sheet, mode, *now, now_width, now_height);
+    }
+    if (!kept) {
+        CoopSeamFramePart("icons: up to a sheet recoloured in the frame", sheet->name);
+        return false;
+    }
+    levels = std::move(kept->levels);
+    logical = std::move(kept->logical);
+    baseline = std::move(kept->baseline);
+    width = now_width;
+    height = now_height;
+    coop::g_pixels_handed = {&logical, logical.empty() ? nullptr : logical.front().data()};
+    return true;
+}
+
+bool CoopSeamLogicalPixelsMade(const std::vector<std::vector<std::uint8_t>> &logical) {
+    if (const auto late = std::exchange(coop::g_late_sheet, std::nullopt)) {
+        const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - *late);
+        coop::LogLine("players: a recoloured icon sheet was not made yet: the frame recoloured it itself, %.1f ms of it the colours\n", static_cast<double>(took.count()) / 1000);
+        CoopSeamFramePart("late: a recoloured icon sheet");
+    }
+    const coop::HandedOver handed = std::exchange(coop::g_pixels_handed, {});
+    return handed.where == &logical && handed.pixels != nullptr && !logical.empty() && logical.front().data() == handed.pixels;
 }

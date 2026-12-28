@@ -4,7 +4,7 @@ void TakeIntoRoster(Link &l, PlayerNo player, std::optional<Character> pick); //
 // The Roster's rows as an anchor carries them (its co-op part): each player's state, whether it said it quit, its hero, and whether the
 // link took it in; then each player's hand (the item its own menu holds, as every copy's step has it: players' acts.cpp,
 // DCO2-NEW-coop-s7-own-menu-acts), the count of its acts run (four bytes, low first) and its items on their way (each: whether, its mode,
-// its landing place's kind, slot and hero, the item), then its Spectrumise's set-aside (an item: DCO2-NEW-coop-s7-own-menu-rest); then the
+// its landing place's kind, slot and hero, the item), then its Spectrumise's set-aside (an item: DCO2-NEW-coop-s7-own-menu-rest) and what a class change of its owes it (four bytes: s10-class-reward-kept); then the
 // world's values of the game's statics an own part keeps for itself (view OwnStaticsWorld: the menu's refresh count, which a copy that
 // comes back had its own of, s7-drop-hold); then the session settings in force, a byte each (players SessionSettingsBytes: the arriver
 // plays on the leader's, DCO2-NEW-coop-s7-host-settings); then whose the game's globals are
@@ -14,10 +14,11 @@ void TakeIntoRoster(Link &l, PlayerNo player, std::optional<Character> pick); //
 // towns' things, the hero trades' rows (asks, counts and turns: summed, s9-trade-apart); last every profile's bag the world keeps (players
 // BagsCarried: DCO2-NEW-coop-s7-profile-bags, so a seat's bag and a profile's kept bag are the leader's on the arriver). Read back through
 // the checked reader. After the questions, other mods' values that outlive a place (players ModValuesCarried) and the items between players (players
-// items_between.hpp), then the lent heroes and the item board as they are played (players loan.hpp AsPlayed), then the game's own values of every player (players PlayersValuesCarried; taken at the area's start: TakeSwapValues). Last, in a town's save alone, the load record its town is loaded by (link_newcomer.ipp TownRecord; none: no bytes), and its `away` rows say where the giver's group stands.
+// items_between.hpp), then the lent heroes and the item board as they are played (players loan.hpp AsPlayed), then the story as the group came onto its floor (players before_fight.hpp; taken
+// at the area's start too, after the arriver's own load of that floor), then the game's own values of every player (players PlayersValuesCarried; taken at the area's start: TakeSwapValues). Last, in a town's save alone, the load record its town is loaded by (link_newcomer.ipp TownRecord; none: no bytes), and its `away` rows say where the giver's group stands.
 constexpr std::size_t kRowBytes = 4;
 constexpr std::size_t kFlightBytes = 5 + PlayerUserData::kPlaceBytes;
-constexpr std::size_t kHandBytes = PlayerUserData::kPlaceBytes + 4 + PlayerUserData::kFlights * kFlightBytes + PlayerUserData::kPlaceBytes;
+constexpr std::size_t kHandBytes = PlayerUserData::kPlaceBytes + 4 + PlayerUserData::kFlights * kFlightBytes + PlayerUserData::kPlaceBytes + 4;
 std::vector<unsigned char> RowsBytes(const Link &l, const std::vector<unsigned char> &away, const std::vector<unsigned char> *town_record) { // (nullptr: no town's save)
     std::vector<unsigned char> bytes;
     for (PlayerNo player : AllPlayers()) {
@@ -38,12 +39,13 @@ std::vector<unsigned char> RowsBytes(const Link &l, const std::vector<unsigned c
             bytes.insert(bytes.end(), flight.item.begin(), flight.item.end());
         }
         bytes.insert(bytes.end(), user.aside.begin(), user.aside.end());
+        bytes.insert(bytes.end(), {user.class_owed.what, user.class_owed.class_level, user.class_owed.entry, user.class_owed.item});
     }
     bytes.append_range(OwnStaticsWorld());
     bytes.append_range(SessionSettingsBytes());
     bytes.append_range(away);
     bytes.append_range(lead::Bytes(GlobalsNow()));
-    for (const std::vector<unsigned char> &sized : {sync::Had().Bytes(), l.words.kept.Bytes(), LookBehind(l), sync::ThingsBytes(), trade::Bytes(), BagsCarried(), sync::StoryBytes(), swap::ModValuesCarried(), between::Bytes(), loan::AsPlayed(),
+    for (const std::vector<unsigned char> &sized : {sync::Had().Bytes(), l.words.kept.Bytes(), LookBehind(l), sync::ThingsBytes(), trade::Bytes(), BagsCarried(), sync::StoryBytes(), swap::ModValuesCarried(), between::Bytes(), loan::AsPlayed(), before::Bytes(),
                                                     town_record == nullptr ? PlayersValuesCarried() : std::vector<unsigned char>{}, town_record != nullptr ? *town_record : std::vector<unsigned char>{}}) {
         for (int shift = 0; shift < 32; shift += 8) {
             bytes.push_back(static_cast<unsigned char>(sized.size() >> shift));
@@ -54,7 +56,7 @@ std::vector<unsigned char> RowsBytes(const Link &l, const std::vector<unsigned c
 }
 
 // Where its parts of no fixed length begin, and those parts, in its order; nothing: the bytes are cut short, or are longer.
-constexpr std::size_t kSizedParts = 12;
+constexpr std::size_t kSizedParts = 13;
 std::size_t SizedAt() {
     return static_cast<std::size_t>(kMaxPlayers) * (kRowBytes + kHandBytes) + OwnStaticsWorldBytes() + static_cast<std::size_t>(kSessionSettings) + sync::kAwayBytes +
            lead::kBytes;
@@ -92,8 +94,8 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
     if (!sized) {
         return std::nullopt;
     }
-    const auto &[had, kept, behind, things, trades, bags, story, mod_values, items, played, values, town_record] = *sized; // (town_record: read before, TownRecordTaken)
-    if (!CarriedBagsFit(bags.data(), bags.size()) || !swap::ModValuesFit(mod_values.data(), mod_values.size()) || !loan::AsPlayedFits(played) ||
+    const auto &[had, kept, behind, things, trades, bags, story, mod_values, items, played, story_before, values, town_record] = *sized; // (town_record: read before, TownRecordTaken)
+    if (!CarriedBagsFit(bags.data(), bags.size()) || !swap::ModValuesFit(mod_values.data(), mod_values.size()) || !loan::AsPlayedFits(played) || !before::Fits(story_before) ||
         (l.arrival->head()->town ? !values.empty() : !PlayersValuesFit(values.data(), values.size()))) {
         return std::nullopt;
     }
@@ -160,6 +162,8 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
             flight += kFlightBytes;
         }
         std::copy(flight, flight + PlayerUserData::kPlaceBytes, user.aside.begin());
+        const unsigned char *const owed = flight + PlayerUserData::kPlaceBytes;
+        user.class_owed = PlayerUserData::ClassOwed{owed[0], owed[1], owed[2], owed[3]};
     }
     TakeOwnStaticsWorld(bytes.data() + kStaticsAt);
     (void)sync::Had().Take(had.data(), had.size()); // (read whole above, both)
@@ -170,6 +174,7 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
     l.words.behind.assign(behind.begin(), behind.end());
     TakeCarriedBags(bags.data(), bags.size()); // (after the Roster took each in: its joins gave bags from this copy's own store)
     swap::TakeModValues(mod_values.data(), mod_values.size());
+    (void)before::Take(story_before); // (its fit read above)
     loan::TakeAsPlayed(played); // (over the document's, whose heroes and board are as a save has them; the bags are played ones already)
     return globals;
 }
@@ -177,5 +182,8 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
 // At the anchor's area start: every player's own values as its giver had them at this moment (a town's save carries none). false: not this copy's.
 bool TakeSwapValues(const std::vector<unsigned char> &bytes) {
     const auto sized = SizedParts(bytes);
+    if (sized) {
+        (void)before::Take((*sized)[kSizedParts - 3]); // (this copy's own load of the floor said it came there now)
+    }
     return !sized || (*sized)[kSizedParts - 2].empty() || TakePlayersValues((*sized)[kSizedParts - 2].data(), (*sized)[kSizedParts - 2].size());
 }

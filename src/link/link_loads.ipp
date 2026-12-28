@@ -657,6 +657,7 @@ bool Open(const Start &start, std::unique_ptr<transport::Endpoint> endpoint, std
     l.start = start;
     l.first = first;
     l.parts = state::PartNames().size();
+    state::PartsCounted();
     session::DesyncFiles::Settings files; // (beside this copy's log, else its saves: started at the first desync, joined at Close)
     files.save_folder = state::SaveFolder();
     files.told = SayVerdict;

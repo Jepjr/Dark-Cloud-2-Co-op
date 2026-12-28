@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,6 +12,8 @@
 #include "coop/core/player_types.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/way_price.hpp"
+#include "coop/view/ui_native.hpp"
 
 class CCameraControl;
 class CScene;
@@ -245,6 +248,12 @@ void ResetOwnInvent(PlayerNo player);
 void OwnShopOpens(PlayerNo player); // (own_shop.cpp) its shop's page opens here: what was refused before it is not said on it. Also the record registry's line.
 void ResetRodPage(); // the Bait board on an Item page (rod_page.cpp): the record registry's line
 void ResetActsView(PlayerNo player);
+// The price of the way out a player's own menu closes on (own_writes.cpp; players way_price.hpp): held from the menu's YES, put into the
+// close's act (AskAct), dropped as the menu ends any other way (ResetOwnFade). While it is held the menu shows it as paid.
+void HoldWayPrice(PlayerNo player, WayPrice price);
+bool WayPriceHeld(PlayerNo player);
+void PutWayPrice(PlayerNo player, PlayerAct &act);
+void EndWayPrice(PlayerNo player); // (also the record registry's line)
 void ActsViewPut(PlayerNo player); // (another copy's state is in: its count of the acts run is not the one this copy's menus counted on)
 void ResetViewPart(PlayerNo player);
 // MenuDataSwap's run on this copy (its seams at its top and its end): a GameDataSwap inside it is its act's, not one of its own.
@@ -426,6 +435,23 @@ void ViewCameraBehind(PlayerNo player, const float *pos, float yaw);
 CCameraControl *TownControlCamera(CScene *scene);
 
 
+// Whether any player but this one is joined: alone, nothing of ours is drawn, and the map's arrow and the lock-on stay the game's
+// (party_rows.cpp).
+bool NotAlone(PlayerNo view);
+
+// Who has locked on to what (lock_on.cpp; mockup lock-on): the corners this copy's last HUD drew, by the player they are of.
+struct LockOnShown {
+    std::optional<PlayerNo> view; // whose screen it was; nothing: that HUD drew no lock-on (hidden, the plain game)
+    struct Of {
+        int             monster = -1; // the scene slot it is locked on to; -1: not locked on, or nothing drawn for it
+        int             step = 0;     // how many players' corners are inside its own
+        ui::LockCorners corners;
+    };
+    Of of[kMaxPlayers];
+};
+const LockOnShown &LockOnsShown();
+void               LockOnsBegin(); // (the HUD's draw begins: hud.cpp)
+
 // The party rows (party_rows.cpp; mockup 5): what this copy's last frame drew of them, in the HUD's own places, for the rows'
 // numbers (anything drawn is checked by numbers logged per frame). A row: the player it is of, its boxes (w 0: not drawn),
 // whether it showed a life row or a place, and what it said.
@@ -498,11 +524,14 @@ void CoopSettingsFrame();
 void WindowOpensAs(int number);
 // Once a frame (CoopSeamFramePad): the window to its place after a press changed it, and aside as another copy starts.
 void WindowFrame();
+// Everyone of the group here goes into a story scene now, by that player's door or way out: those players, a bit each (s11-way-in-across). Told by link, on
+// every copy alike; a split screen's window shows one view from here on (players scene_word.hpp).
+void WayInBegins(PlayerNo goer, std::uint32_t players);
 
 // The title's Multiplayer rows (title_rows.cpp; mockup 6 frames 01-04): what this copy's last title frames drew, in the
 // title's own places (640 by 480), for the rows' numbers: the level, our cursor, each plate's box and words ("(game)": a game
 // row's own cell), and the message window's box and words (w 0: none).
-enum class TitleLevel { kTop, kMultiplayer, kJoin };
+enum class TitleLevel { kTop, kMultiplayer, kJoin, kFriends }; // (kFriends: Join > Steam's list)
 inline constexpr int kTitleRowsMost = 5;
 struct TitleShown {
     long        frames = 0;
@@ -510,7 +539,8 @@ struct TitleShown {
     int         row = 0;
     int         rows = 0;
     SettingsBox plate[kTitleRowsMost];
-    char        words[kTitleRowsMost][16]{};
+    char        words[kTitleRowsMost][64]{};
+    bool        dim[kTitleRowsMost]{};
     SettingsBox window;
     char        window_words[160]{};
     int         entry = 0; // the name entry the title opened and has not had back: 0 none, 1 address, 2 code, 3 profile
@@ -590,6 +620,7 @@ struct CodeEntryNow {
 CodeEntryNow      CodeEntryShown();
 void              SetClipboardChoice(std::optional<std::string> text);
 bool              LobbyScreenOpen();
+bool              MultiplayerPageOpen(); // the game menu's Multiplayer page is up, its friend's code entry too (a host's Steam runs while it is)
 void              LobbyScreenDraw();
 int               LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase); // (the key seam's own part)
 const LobbyShown &LobbyScreenShown();

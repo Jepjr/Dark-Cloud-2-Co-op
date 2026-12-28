@@ -10,6 +10,7 @@
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/ship_battle.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
 
@@ -158,9 +159,12 @@ void RankAll() {
             }
         }
     }
-    for (const Own &one : own) {
-        if (one.monster != nullptr) {
-            one.monster->priority = one.rank;
+    const bool by_deck = ship_battle::RanksByDeck();
+    for (int i = 0; i < MONSTER_ACTIVE_MAX; ++i) {
+        if (own[i].monster != nullptr) {
+            // (the game's one list, or in the ship battle the rank among those near the player it goes after: ship_battle.hpp)
+            const std::optional<PlayerNo> player = by_deck ? PlayerAtSlot(own[i].monster->target_no) : std::nullopt;
+            own[i].monster->priority = player && g_near.here[player->row()] ? g_near.row[i].rank[player->row()] : own[i].rank;
         }
     }
 }

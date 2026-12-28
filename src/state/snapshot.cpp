@@ -30,6 +30,10 @@ bool ReadGlobals(std::vector<Region> &out, std::vector<std::uint64_t> &owners) {
     std::FILE *in = std::fopen(file.c_str(), "r");
     if (in == nullptr) {
         coop::LogLine("snapshot: no state set: could not read %s", file.c_str());
+        if (coop::state::ExePathLost()) {
+            coop::LogLine("snapshot: this folder's name has letters Windows' language setting lacks, and this Windows is older than 10 version 1903: a friend who drops "
+                          "cannot come back and a desync is not repaired. Move the game to a folder named in plain English letters");
+        }
         return false;
     }
     char                    line[1024];

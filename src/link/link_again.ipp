@@ -54,10 +54,21 @@ const char *AgainHeld(const Link &l, wire::PlayerSet goes) {
     return why;
 }
 
-// The part of the town the giver whose state was refused has now (0: not told, or elsewhere).
+// The parts of the town that player's copy holds, by its word (players town_parts.hpp): in a house, where none is read, the one its door stands in.
+TownRooms RoomsOf(PlayerNo player) {
+    const PartsWord word = PartsWord::From(SessionRow(player).away.part);
+    return word.rooms.Code() != 0 || !IsTownPart(word.own) ? word.rooms : TownRooms{{word.own}};
+}
+// ... and the part a load by them is asked with (0: not told, or elsewhere): this copy's own where that is held there, else the first.
+int PartAmong(PlayerNo player, int own) {
+    const TownRooms rooms = RoomsOf(player);
+    return SessionRow(player).away.part == 0 ? 0 : rooms.Holds(own) ? own : rooms.part[0] != 0 ? rooms.part[0] : kTownOfParts;
+}
+
+// That part, of the giver whose state was refused.
 int PartOfGiver(const Link &l) {
     const std::optional<PlayerNo> giver = PlayerNo::FromNumber(l.again.For());
-    return giver && !SwitchOn(TestSwitch::kPartOwn) ? static_cast<int>(SessionRow(*giver).away.part) : 0;
+    return giver && !SwitchOn(TestSwitch::kPartOwn) ? PartAmong(*giver, TownAround()) : 0;
 }
 
 // Each frame while a load is due: the way out asked for once it may start. Whether a story scene would begin there is asked in the act's step, by
@@ -123,33 +134,36 @@ const state::LoadRecord *AgainRecord(const Link &l, const std::optional<PlaceKey
     return place && l.again_place.Same(*place) && !SwitchOn(TestSwitch::kLoadOwnCount) ? l.again.Record() : nullptr;
 }
 
-// ---- Palm Brinks' part (s10-part-given; core town_map.hpp) ----
-// The town has one part of itself read at a time, and a state goes in only over the giver's: so who comes loads the town with that one, by the game's
-// own way for a save made in a part (EditMapJump's 11 to 14), and nobody there does anything. DC1's answer: netplay_catchup.cpp:91, the giver's
-// place by name, :1705 LeaveForState. Alike on every copy of the comer's group: it goes by the words of who stands there, as the villagers do.
-int PartComing(const Link &l, int map_no) {
+// ---- Palm Brinks' parts (s10-part-given, s10-part-each; core town_map.hpp) ----
+// A state goes in only over the parts its giver holds: so who comes loads the town with those, slot 1's by the game's own way for a save made in a part
+// (EditMapJump's 11 to 14), the others' after it (players town_parts.hpp), and nobody there does anything. DC1's answer: netplay_catchup.cpp:91, the
+// giver's place by name, :1705 LeaveForState. Alike on every copy of the comer's group: it goes by the words of who stands there, as the villagers do.
+// Nothing: the load brings what it brings alone.
+std::optional<TownRooms> RoomsComing(const Link &l, int map_no) {
     if (!l.lockstep || !sync::Had().apart.Any() || TownMap(map_no, -1, false) != kTownOfParts || SwitchOn(TestSwitch::kPartOwn)) {
-        return map_no;
+        return std::nullopt;
     }
     const std::optional<PlaceKey> place = sync::PlaceLoading();
     if (!place || place->floor != 0) {
-        return map_no;
+        return std::nullopt;
     }
     const std::optional<PlayerNo> there = AgainRecord(l, place) != nullptr ? PlayerNo::FromNumber(l.again.Giver()) : StandsAt(*place);
-    const int                     part = there ? static_cast<int>(SessionRow(*there).away.part) : 0;
-    if (part != 0 && part != map_no) {
-        coop::LogTold(g_told, "row: link part of player=" + std::to_string(there->number()) + " part=" + std::to_string(part) + " own=" + std::to_string(map_no));
+    if (!there || SessionRow(*there).away.part == 0) {
+        return std::nullopt;
     }
-    return part != 0 ? part : map_no;
+    const TownRooms rooms = RoomsOf(*there);
+    coop::LogTold(g_told, "row: link parts of player=" + std::to_string(there->number()) + " parts=" + std::to_string(rooms.part[0]) + "," + std::to_string(rooms.part[1]) + "," +
+                              std::to_string(rooms.part[2]) + " own=" + std::to_string(map_no));
+    return rooms;
 }
 
-// The part of the town read here, outdoors (10: none; 0: not that town, or in a house: a house is read in the part's place).
+// The parts of the town this copy holds, outdoors, as one number (0: not that town, or in a house: a house is read in a part's place).
 int PartHere() {
     const int part = CurrentPlace() == Place::kTown && DoorBehind() == 0 ? TownAround() : 0;
-    return part == kTownOfParts || IsTownPart(part) ? part : 0;
+    return part == kTownOfParts || IsTownPart(part) ? 1 + static_cast<int>(RoomsNow().Code()) : 0;
 }
 
-// Where a hold stands, and where its giver does: with the part each has, as another part may let the state in.
+// Where a hold stands, and where its giver does: with the parts each has, as others may let the state in.
 std::uint64_t HoldPlace() {
     const std::uint64_t place = PlaceHere();
     return place == 0 ? 0 : std::max<std::uint64_t>(1, place ^ static_cast<std::uint64_t>(PartHere()) * 0x9E3779B97F4A7C15ull);

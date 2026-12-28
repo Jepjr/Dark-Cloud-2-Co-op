@@ -65,6 +65,8 @@ struct Heap {
 // CONST: its address is the arena's owner (it picks the pinned place); nothing is kept in it.
 const int g_owner = 1;
 std::mutex     g_lock;            // LOCAL, lifetime: process. One thread in the block at a time.
+// SHARED, lifetime: tick (set and put back around a call of the game's, on its thread: StateHeapMapSlot). The slot the next map made for slot 1 is of.
+int            g_map_slot = 1;
 unsigned char *g_block = nullptr; // LOCAL, lifetime: process. The block's address, the same on every copy.
 
 // Four classes an octave from 64 bytes on: at most a quarter of a piece unused.
@@ -174,12 +176,16 @@ int PlacesTaken(int object) {
 
 } // namespace
 
+void coop::state::StateHeapMapSlot(int slot) {
+    g_map_slot = slot;
+}
+
 void *coop::state::StateHeapTake(std::size_t bytes, int object) {
     const std::lock_guard<std::mutex> lock(g_lock);
     Heap                             &heap = TheHeap();
     const bool                        ordered = object != 0 && coop::SwitchOn(coop::TestSwitch::kObjectsByOrder);
     if (object != 0 && !ordered && !coop::SwitchOn(coop::TestSwitch::kMapsAmongScripts)) {
-        return TakePlace(heap, bytes, object);
+        return TakePlace(heap, bytes, object == kCoopStateMap + 1 ? kCoopStateMap + g_map_slot : object);
     }
     std::size_t size = 0;
     int         which = ClassOf(bytes, &size);

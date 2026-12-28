@@ -1,0 +1,9 @@
+# port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/event_func.cpp
+base port/src/object/event/event_func.cpp
+from a0024d540e9dcfe69c6e3eaf7e2cafd2d9b015eb
+to e5767261d7354d784d18b3ec4e3fc0f513e61976
+@@ -5190,0 +5191,1
++    CoopSeamDeckHero(&dc2::script::RunOutput(stack).val.i);
+@@ -5210,0 +5212,1
++    if (CoopSeamDeckHeroKept()) return true;

@@ -37,6 +37,7 @@
 #include <utility>
 #include <vector>
 
+#include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/link/leave_release.hpp"
 #include "coop/link/link.hpp"
@@ -49,6 +50,7 @@
 #include "coop/state/rand_streams.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/testhooks/players_row.hpp"
+#include "coop/testhooks/testplay.hpp"
 #include "coop/view/view.hpp"
 
 namespace {
@@ -381,6 +383,13 @@ std::string Where() {
 
 void CoopSeamStart(int *loop_no, INIT_LOOP_ARG *arg) {
     Configure();
+    if (!Env("DC2_ROW_LOG").empty()) { // (a row's copy: a fault of the checksum's parts hides every desync, so it ends here, and every row is red by its exit)
+        coop::state::OnPartsFault([] {
+            coop::LogSettle(); // (the fault's line)
+            std::fflush(nullptr);
+            std::_Exit(6);
+        });
+    }
     coop::PlayersStart(); // the record registry, in its one order: players' lines, then view's, then state's
     coop::ViewStart();
     coop::WatchDraws(coop::DrawGuard); // (DC2_OWN_GUARD: a draw changes nothing the step sums)
@@ -388,7 +397,7 @@ void CoopSeamStart(int *loop_no, INIT_LOOP_ARG *arg) {
     coop::link::SetPadsWatch(moment.loading ? SaveAtPads : nullptr);
     coop::roster::StartSession();
     coop::testhooks::LocalPlayersStart();
-    if (!moment.loading) {
+    if (coop::testplay::Start(loop_no, arg) || !moment.loading) {
         return;
     }
     if (coop::testhooks::LinkJoinsHere()) { // the join row's arriver: its leader's anchor (the one way in), its ticks from its area
@@ -424,6 +433,7 @@ void CoopSeamAreaStart(int loop_no) {
             MakeAnchor(frame);
         }
     }
+    coop::testplay::AreaStart(loop_no);
     coop::link::AreaStart(loop_no); // (after a moment's own: a leader's anchor is the area's start as the copy has it)
 }
 
@@ -534,4 +544,5 @@ void CoopSeamFrameEnd(int frame) {
     RowsFrame(frame);
     coop::SoundShareFrame(); // (every loop's frames end here, the title's and a pause's among them)
     coop::link::FrameDrawn(); // (after the rows' lines: the frame they stamp is drawn)
+    coop::testplay::FrameEnd(frame);
 }

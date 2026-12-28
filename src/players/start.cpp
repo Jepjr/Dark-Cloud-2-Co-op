@@ -4,8 +4,10 @@
 // names a player to a line here.
 #include <iterator>
 
+#include "coop/core/switches.hpp"
 #include "coop/players/acts.hpp"
 #include "coop/players/bags.hpp"
+#include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/chest_event.hpp"
 #include "coop/players/coop_settings.hpp"
@@ -14,6 +16,7 @@
 #include "coop/players/event_slot.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/finds.hpp"
+#include "coop/players/chase.hpp"
 #include "coop/players/fish_body.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/form_guard.hpp"
@@ -29,21 +32,26 @@
 #include "coop/players/records.hpp"
 #include "coop/players/ridepod_voice.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/scene_place.hpp"
 #include "coop/players/shop_acts.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/monster_near.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/taker.hpp"
+#include "coop/players/town_parts.hpp"
 #include "coop/players/seal.hpp"
+#include "coop/players/ship_battle.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/support.hpp"
 #include "coop/players/trade.hpp"
+#include "coop/players/transitions.hpp"
 #include "coop/players/world.hpp"
 
 namespace coop {
 namespace {
 
 constexpr PlayerRecord kPlayersRecords[] = {
+    {"g_builder_views", Lifetime::kFloor, ResetBuilderView, nullptr, LeaveEditor}, // (first: its editor is the swap set's, its town the place's)
     {"g_place", Lifetime::kFloor, ResetBody, nullptr, LeaveBody},
     {"g_takers", Lifetime::kFloor, ResetTakes},
     {"g_near", Lifetime::kFloor, ResetNear},
@@ -51,15 +59,21 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_refused", Lifetime::kSession, shop::ResetRefused},
     {"g_event_slots", Lifetime::kFloor, ResetEventSlot}, // (a leaver's own event is called off with its body: LeaveBody)
     {"g_event_rooms", Lifetime::kFloor, ResetEventRoom},
+    {"g_own_parts", Lifetime::kFloor, ResetTownPart},
     {"g_event_reads", Lifetime::kFloor, DropEventReads, nullptr, nullptr, nullptr, DropEventReads},
     {"g_event_loads", Lifetime::kFloor, ResetEventLoads},
     {"g_trail", Lifetime::kFloor, entrance::ResetTrail},
     {"g_walks", Lifetime::kFloor, entrance::ResetWalk},
+    {"g_stood", Lifetime::kFloor, scene_place::ResetStood},
+    {"g_astray", Lifetime::kFloor, ship_battle::ResetAstray},
     {"g_downs", Lifetime::kFloor, ResetDown},
     {"g_form_guards", Lifetime::kFloor, ResetFormGuard},
     {"g_chest_openings", Lifetime::kFloor, ResetChestOpenings},
     {"g_save_screen", Lifetime::kFloor, ResetSaveScreen, "the game's screen is open on every copy: a leaver's closes at its next step (view menu.cpp CoopSeamSaveScreenKey)"},
     {"g_fish_body", Lifetime::kFloor, ResetFishBody},
+    {"g_bomb_taker", Lifetime::kFloor, ResetChase},
+    {"g_chase_bodies", Lifetime::kFloor, ResetChase},
+    {"g_chase_set", Lifetime::kFloor, ResetChase},
     {"g_leave", Lifetime::kFloor, ResetLeave},
     {"g_hidden", Lifetime::kTick, ResetHiddenPrims},
     {"g_passing", Lifetime::kTick, ResetPassing},
@@ -70,7 +84,6 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_own_rows", Lifetime::kSession, ResetOwnRow},
     {"g_shots", Lifetime::kSession, ResetShot},
     {"g_kept_pictures", Lifetime::kSession, ResetKeptPictures},
-    {"g_builder_views", Lifetime::kFloor, ResetBuilderView},
     {"g_own_floor_rows", Lifetime::kFloor, ResetOwnFloorRow},
     {"g_session_rows.away", Lifetime::kSession, ResetSessionAway},
     {"g_session_rows.user", Lifetime::kSession, ResetUserData,
@@ -95,6 +108,11 @@ constexpr PlayerRecord kPlayersRecords[] = {
 
 constexpr WholeRecord kPlayersWhole[] = {
     {"g_leave_event", Lifetime::kFloor, ResetEventNumber},
+    {"g_town_rooms", Lifetime::kFloor, ResetTownRooms},
+    {"g_room_read", Lifetime::kFloor, ResetRoomRead},
+    {"g_room_in", Lifetime::kTick, ResetRoomIn},
+    {"g_arrival", Lifetime::kFloor, ResetArrival},
+    {"g_plain_arrival", Lifetime::kFloor, ResetPlainArrival},
     {"g_talk_picks", Lifetime::kFloor, support::ResetTalkPick},
     {"g_defeat", Lifetime::kFloor, ResetDefeat},
     {"g_form_kept", Lifetime::kFloor, ResetFormShot}, // (the live value; each player's is its swap copy, g_swap's)
@@ -116,6 +134,7 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_rooms", Lifetime::kSession, mods::ResetSession}, // (every value a mod registered, lent memory or its own: state mod_door.hpp)
     {"other mods' values of a place", Lifetime::kFloor, mods::ResetPlace},
     {"g_pick", Lifetime::kSession, seal::ResetPick},
+    {"g_scene", Lifetime::kFloor, scene_place::ResetScene},
 };
 
 } // namespace
@@ -127,6 +146,8 @@ void PlayersStart() {
     NearStart();
     TakerStart();
     entrance::Start();
+    scene_place::Start();
+    ship_battle::Start();
     ShotStart();
     EventSlotStart();
     DownsStart();
@@ -136,11 +157,16 @@ void PlayersStart() {
     AsksStart();
     loan::Start();
     keys::Start();
+    before::Start();
     swap::Start();
     ActsStart();
     TextWindowsStart();
     support::TalkPickStart();
     SessionSettingsStart();
+    TownPartsStart();
+    if (!SwitchOn(TestSwitch::kWornPartLate)) {
+        WornStart();
+    }
 }
 
 } // namespace coop

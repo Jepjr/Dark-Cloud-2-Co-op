@@ -10,9 +10,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <utility>
 #include <vector>
 
 #include "coop/core/switches.hpp"
+#include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/body_files.hpp"
@@ -23,6 +25,8 @@
 #include "coop/players/monster_near.hpp"
 #include "coop/players/pads.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/scene_place.hpp"
+#include "coop/players/ship_battle.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/taker.hpp"
@@ -148,8 +152,11 @@ void BeginWorldStep() {
     ++g_world_steps.steps;
     if (!g_passing.in_pass) {
         keys::Settle(); // the world's key items: what the last step found and spent, on every board (key_items.hpp)
+        before::Step(); // a boss's fight: which of the story's flags are its marks (before_fight.hpp)
         ReadPlayedFilesAhead(PlaceSteps());
+        ReadMenuPicturesAhead();
         RunWorldAsks(); // each member's asks of the world in its pass, first in the world's step (asks.cpp)
+        WearRecords();  // ... and a body whose record they changed is loaded from it (worn.ipp)
     }
 }
 
@@ -520,6 +527,8 @@ void CoopSeamPlayerBodyPass(void (*pass)(float, float *), float power, float *wi
     if (coop::ResidentHolds()) {
         coop::entrance::Step(); // (who walks in on this floor, before the bodies' own step)
     }
+    coop::scene_place::Step();
+    coop::ship_battle::Step(); // (after it: a scene that fetched everyone to one deck)
     EachPlayer([&](std::optional<coop::PlayerNo>) { pass(power, wind); }, false);
 }
 
@@ -615,16 +624,23 @@ void CoopSeamFrameStepPass(void (*pass)()) {
 void CoopSeamTownCharaPass(void (*pass)(CScene *, CPadControl *), CScene *scene, CPadControl *pad) {
     EachPlayer(
         [&](std::optional<coop::PlayerNo> player) {
-            const bool stood = scene->event_run != 0; // (asked before: by an earlier player's pass, or by no press)
-            pass(scene, pad);
-            if (!stood) {
-                coop::TalkAsked(player); // (a press at a save point: editctrl.cpp CheckMapEvent)
-            }
+            coop::PressAlone(player, *scene, [&] {
+                const bool asked = scene->event_run != 0;
+                pass(scene, pad);
+                if (player && !asked && (coop::BeginBox(*player) || coop::BeginSpot(*player))) {
+                    coop::TalkBegins(*player);
+                } else if (!asked) {
+                    coop::TalkAsked(player); // (a press at a save point: editctrl.cpp CheckMapEvent)
+                }
+            });
         },
         false);
 }
 
 void CoopSeamTownScenePass(void (*pass)(CScene *), CScene *scene, int draw) {
+    if (draw == 0) {
+        coop::scene_place::Step();
+    }
     EachPlayer([&](std::optional<coop::PlayerNo>) { pass(scene); }, draw != 0);
 }
 
@@ -632,6 +648,9 @@ void CoopSeamTownScenePass(void (*pass)(CScene *), CScene *scene, int draw) {
 // has its first tick in the frame that starts it, as it has in single player. In the first pass, after that question, they were a
 // frame late for it. The twin fishing-start-late: there, as before.
 void CoopSeamTownStep() {
+    if (coop::ResidentHolds() && !coop::InPass()) {
+        coop::ArrivalStep(); // (never while an event has the town: the first step here after the arrival's is its end)
+    }
     coop::HeldFishingStep();
     if (!coop::SwitchOn(coop::TestSwitch::kFishingStartLate)) {
         coop::BeginWorldStep();

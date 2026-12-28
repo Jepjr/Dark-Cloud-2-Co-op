@@ -56,6 +56,8 @@ void DropCoin(LocalRow::Setup &setup, long long tick, int type = PULL_ITEM_MONEY
 void SetLife(LocalRow::Setup &setup, long long tick, bool form = false) {
     const auto player = coop::PlayerNo::FromNumber(setup.player);
     if (!player || !coop::BeginOwnPass(*player)) {
+        static const char *const once = std::getenv("DC2_ROW_HP_ONCE");
+        setup.done = once != nullptr && std::string(once) == "1"; // (its player is not here at its tick: not later either, when that player is back)
         return;
     }
     setup.done = true;
@@ -75,6 +77,30 @@ void SetLife(LocalRow::Setup &setup, long long tick, bool form = false) {
         std::snprintf(line, sizeof line, "row: life player %d tick=%lld hp=%d", setup.player, tick, hp);
     }
     Say(line);
+}
+
+// DC2_ROW_GROWN: the weapon in the hero's hand made ready for its first build-up (CGameDataUsed::IsBuildUp asks 0.9 of each value).
+void GrowWeapon(LocalRow::Setup &setup, long long tick) {
+    const auto        player = coop::PlayerNo::FromNumber(setup.player);
+    CUserDataManager *user = GetUserDataMan();
+    const int         chr = player ? coop::BodyChrOf(*player) : -1;
+    if (user == nullptr || (chr != USER_CHARA_MAX && chr != USER_CHARA_MONICA) || !coop::BeginOwnPass(*player)) {
+        return;
+    }
+    setup.done = true;
+    CGameDataUsed     &held = user->GetCharaDataPtr(chr)->equip[CHARA_EQUIP_MELEE];
+    const CDataWeapon *now = GameItemDataManage.GetWeaponData(held.item_no);
+    const int          into = now != nullptr ? now->buildup_weapon[0] : 0;
+    if (const CDataWeapon *next = GameItemDataManage.GetWeaponData(into); next != nullptr) {
+        WEAPON_USED &weapon = held.data.weapon;
+        weapon.status[WEAPON_STAT_ATTACK] = std::max<float>(weapon.status[WEAPON_STAT_ATTACK], next->status[WEAPON_STAT_ATTACK]);
+        for (int i = 0; i < 8; ++i) {
+            weapon.attribute[i] = std::max<float>(weapon.attribute[i], next->attribute[i]);
+        }
+    }
+    const int item = held.item_no;
+    coop::EndOwnPass();
+    Say("row: grown player " + std::to_string(setup.player) + " tick=" + std::to_string(tick) + " item=" + std::to_string(item) + " into=" + std::to_string(into));
 }
 
 // DC2_ROW_HIT: an attack of the game's own table at the player's body, in the name of nobody's slot (so it is a monster's).
@@ -225,8 +251,10 @@ void PhotoLines(long long tick) {
 }
 
 void SaidSaved(long long tick, bool ok, int kind, const std::filesystem::path &save) {
+    const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - g_row.save_began).count();
     Say("row: saved tick=" + std::to_string(tick) + " ok=" + (ok ? "1" : "0") + " kind=" + std::to_string(kind) +
         " file=" + save.filename().string() + BagsFileText(BagsFile(save)));
+    Say("row: save took us=" + std::to_string(took) + " kind=" + std::to_string(kind));
 }
 
 // The game's own SaveToMc as a new save, on a manager of the row's own. taken: another save takes the free slot while the
@@ -360,6 +388,7 @@ void SaveGame(long long tick, int kind = 1, int value = 0) {
         AquariumAct(tick, kind, value);
         return;
     }
+    g_row.save_began = std::chrono::steady_clock::now();
     const std::filesystem::path autosave = SaveSlotAutosavePath();
     std::filesystem::path       link = BagsFile(autosave);
     link += ".row-link";
@@ -681,6 +710,27 @@ void SayHands(long long tick) {
     if (said != g_row.hands_said) {
         g_row.hands_said = said;
         Say("row: hands tick=" + std::to_string(tick) + said);
+    }
+}
+
+// DC2_ROW_EDITOR with <held> 0.5 (s9-build-told-at-leave): the town one tree short of a request met, and from there on the town's requests that
+// are met and the place's event that runs, as they change.
+void NearRequest(LocalRow::Setup &setup, long long tick) {
+    setup.done = true;
+    g_row.editor_part = coop::sync::RowNearRequest();
+    g_row.editor_requests = true;
+    Say("row: editor near part=" + std::to_string(g_row.editor_part) + " player " + std::to_string(setup.player) + " tick=" + std::to_string(tick));
+}
+
+void SayRequests(long long tick) {
+    const CScene *scene = GetMainScene();
+    if (!g_row.editor_requests || scene == nullptr) {
+        return;
+    }
+    const std::string told = "met=" + coop::sync::RowRequests() + " event=" + std::to_string(scene->event_run != 0 ? scene->event_no : 0);
+    if (told != g_row.editor_told) {
+        g_row.editor_told = told;
+        Say("row: editor requests " + told + " tick=" + std::to_string(tick));
     }
 }
 

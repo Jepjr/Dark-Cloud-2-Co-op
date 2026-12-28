@@ -5,11 +5,13 @@
 // frame takes them where it would have read them (DC1: DataReadPrefetch, its recipe 0024). Only time hangs on it: nothing waits
 // for the thread, and what it has not finished the frame reads itself, as before; what is entered, and when, is the same.
 // A shot's script enters its bank in one tick with its models, five ticks after its start (s10-spheda).
+// A keeper's page enters its sounds and its music in the frame that opens it (12 to 14 ms of it): read as its player's talk begins.
 #include "coop/players/body_files.hpp"
 
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <deque>
 #include <exception>
 #include <map>
 #include <memory>
@@ -24,6 +26,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/players/body_files.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/player_table.hpp"
 #include "coop/seam/coop_seam.hpp"
 
 namespace coop {
@@ -48,6 +51,14 @@ Reader g_read = nullptr;
 // LOCAL, lifetime: process. Whether the thread still reads.
 std::atomic<bool> g_reading{false};
 
+// What to read after what the thread reads now: a start's banks asked for meanwhile.
+struct NextBanks {
+    std::vector<std::string> bundles;
+    const char              *whose = nullptr;
+};
+// LOCAL, lifetime: process. Under BankFiles::lock, as g_reading's turn to false is: an asking finds the thread busy and is read, or finds it done.
+std::deque<NextBanks> g_next;
+
 // LOCAL, lifetime: process. The one thread.
 std::jthread g_reader;
 
@@ -68,6 +79,7 @@ template <class Map, class Key> bool Has(Map BankFiles::*map, const Key &key) {
     const bool                        has = (g_files.*map).contains(key);
     if (!has && g_reading) {
         LogLine("players: a sound file asked for while others are still read ahead: the frame reads it itself\n");
+        CoopSeamFramePart("late: a sound file");
     }
     return has;
 }
@@ -116,10 +128,9 @@ bool ReadBundle(Reader read, const std::string &path) {
     return false;
 }
 
-void ReadAll(Reader read, const std::vector<std::string> &bundles, const char *whose) {
+void ReadThese(Reader read, const std::vector<std::string> &bundles, const char *whose) {
     const auto began = std::chrono::steady_clock::now();
     int        banks = 0;
-    g_is_reader = true;
     for (const std::string &bundle : bundles) {
         try {
             banks += ReadBundle(read, bundle) ? 1 : 0;
@@ -127,23 +138,42 @@ void ReadAll(Reader read, const std::vector<std::string> &bundles, const char *w
             LogLine("players: the sound bundle %s not read ahead: %s\n", bundle.c_str(), error.what());
         }
     }
-    g_reading = false;
     const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began);
     LogLine("players: %s %d sound banks read ahead in %lld ms; %d banks put\n", whose, static_cast<int>(bundles.size()), static_cast<long long>(took.count()),
             banks);
 }
 
+void ReadAll(Reader read, NextBanks these) {
+    g_is_reader = true;
+    for (;;) {
+        ReadThese(read, these.bundles, these.whose);
+        const std::lock_guard<std::mutex> held(g_files.lock);
+        if (g_next.empty()) {
+            g_reading = false;
+            return;
+        }
+        these = std::move(g_next.front());
+        g_next.pop_front();
+    }
+}
+
 // LOCAL, lifetime: process. The heroes' banks are to be read: a floor began, or the game's thread asked for a bank since.
 bool g_heroes_wanted = false;
+
+// LOCAL, lifetime: process. A keeper's page's banks are here and nothing took or dropped one since: the next talk reads none again.
+bool g_keeper_kept = false;
+
+std::string FishingPack() {
+    return LanguageCode >= 2 ? "sg/fish/fishing2_" + std::to_string(LanguageCode) + ".pak" : "sg/fish/fishing2.pak";
+}
 
 // The bundles the fishing is about to load (fishing.cpp StepDataLoading): a name wrong here only reads for nothing.
 std::vector<std::string> FishingBundles(CScene &scene) {
     std::vector<std::string> bundles;
     const int                music = scene.GetDefBgmNo(0x205);
     if (scene.CheckLoadBGM(music) != 0) { // (its music is in the fishing's own pack)
-        const std::string pack = LanguageCode >= 2 ? "sg/fish/fishing2_" + std::to_string(LanguageCode) + ".pak" : "sg/fish/fishing2.pak";
         const std::string file = scene.GetBgmFile(music);
-        if (const auto path = dc2::assets::ResolveDirectoryMember(dc2::io::ReadResourceFile(pack), dc2::assets::MemberName(file))) {
+        if (const auto path = dc2::assets::ResolveDirectoryMember(dc2::io::ReadResourceFile(FishingPack()), dc2::assets::MemberName(file))) {
             bundles.push_back(*path);
         }
     }
@@ -152,13 +182,26 @@ std::vector<std::string> FishingBundles(CScene &scene) {
     return bundles;
 }
 
+// The models the fishing's load enters from its pack in the frame after its banks (fishing.cpp StepDataLoading): the rod, the cursor,
+// the float and the hook, and last the lure's rod (which of the two rods is not said here). A bait or a lure is not asked for. As above: a name wrong here only reads for nothing.
+std::vector<std::string> FishingModels() {
+    const dc2::io::FileRead  pack = dc2::io::ReadResourceFile(FishingPack());
+    std::vector<std::string> models;
+    for (const char *name : {"f_rod.gltf", "c_point.gltf", "uki.gltf", "hari.gltf", "f_rod2.gltf"}) {
+        if (const auto path = dc2::assets::ResolveDirectoryMember(pack, name)) {
+            models.push_back(*path);
+        }
+    }
+    return models;
+}
+
 // The one thread, on the bundles. (Asked for while the game runs, so it runs before the port's tables, made before main, go at the
 // process's end.)
 void StartReader(std::vector<std::string> bundles, const char *whose) {
     static const int at_end = std::atexit([] { g_reader = std::jthread(); });
     static_cast<void>(at_end);
     g_reading = true;
-    g_reader = std::jthread([read = g_read, bundles = std::move(bundles), whose] { ReadAll(read, bundles, whose); });
+    g_reader = std::jthread([read = g_read, bundles = std::move(bundles), whose] { ReadAll(read, NextBanks{bundles, whose}); });
 }
 
 } // namespace
@@ -178,17 +221,41 @@ void ReadBanksAhead(std::vector<std::string> bundles, const char *whose) {
     if (g_read == nullptr) {
         return;
     }
-    if (g_reading) { // (the last start's are still read: nothing waits for them, this one's frame reads its own)
-        LogLine("players: %s sound banks not read ahead: the last start's still are\n", whose);
-        return;
-    }
     {
         const std::lock_guard<std::mutex> held(g_files.lock);
-        g_files.texts.clear();
-        g_files.banks.clear();
-        g_files.sequences.clear();
+        if (g_reading) { // (others are still read: nothing waits for them, these come next)
+            g_next.push_back(NextBanks{std::move(bundles), whose});
+            return;
+        }
+        if (!g_keeper_kept) { // (a talk may be about to take its page's)
+            g_files.texts.clear();
+            g_files.banks.clear();
+            g_files.sequences.clear();
+        }
     }
     StartReader(std::move(bundles), whose);
+}
+
+// (who is no keeper reads them for the next talk: what a villager is, its script alone says, as it asks for the page)
+void ReadKeeperBanksAhead(PlayerNo player, CScene &scene) {
+    constexpr int kMusic = 0x32; // (CShopMenu::InitEnd's, as the sounds)
+    if (g_read == nullptr || !OwnRow(player).PlaysNow() || g_keeper_kept || SwitchOn(TestSwitch::kShopBanksInFrame)) {
+        return;
+    }
+    std::vector<std::string> bundles{"snd2/sp/SP_042.sound.json"};
+    if (scene.CheckLoadBGM(kMusic) != 0) {
+        bundles.push_back(scene.GetBgmFile(kMusic));
+    }
+    g_keeper_kept = bundles.size() == 2; // (with this music on already, it is looked at again as the next talk begins)
+    constexpr const char *kWhose = "a keeper's page's";
+    {
+        const std::lock_guard<std::mutex> held(g_files.lock);
+        if (g_reading) {
+            g_next.push_back(NextBanks{std::move(bundles), kWhose});
+            return;
+        }
+    }
+    StartReader(std::move(bundles), kWhose); // (what is here stays, as the heroes': another player's fishing may be about to take its own)
 }
 
 } // namespace coop
@@ -196,6 +263,9 @@ void ReadBanksAhead(std::vector<std::string> bundles, const char *whose) {
 void CoopSeamFishingBanks(CScene *scene) {
     if (scene != nullptr && !coop::SwitchOn(coop::TestSwitch::kFishingStartLate)) {
         coop::ReadBanksAhead(coop::FishingBundles(*scene), "the fishing's");
+    }
+    if (scene != nullptr && !coop::SwitchOn(coop::TestSwitch::kFishingModelsInFrame)) {
+        coop::ReadModelsAhead(coop::FishingModels(), "the fishing's");
     }
 }
 
@@ -217,6 +287,8 @@ bool CoopSeamSoundBankReady(std::string_view document) {
 }
 
 std::shared_ptr<audio::Bank> CoopSeamSoundBank(std::string_view document) {
+    coop::g_keeper_kept = false;
+    CoopSeamFramePart("sounds: a bank entered as read ahead");
     return coop::Take(&coop::BankFiles::banks, document);
 }
 
@@ -235,6 +307,7 @@ void coop::EventBankWanted() {
 
 void coop::DropBanksReadAhead() {
     const std::lock_guard<std::mutex> held(g_files.lock);
+    g_keeper_kept = false;
     LogLine("players: %d sound banks read ahead dropped\n", static_cast<int>(g_files.banks.size()));
     g_files.texts.clear();
     g_files.banks.clear();

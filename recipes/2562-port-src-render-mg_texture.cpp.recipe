@@ -1,0 +1,9 @@
+# port/src/render/mg_texture.cpp from Chronicle's port/src/render/mg_texture.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_texture.cpp
+base port/src/render/mg_texture.cpp
+from 97d97693c57b5dba776d22d12a7f42d41c9f520d
+to e0b238a0caf9356c34bba83211535d558084d3e5
+@@ -738,0 +739,1
++    if (CoopSeamLogicalPixelsMade(pixels.logical_levels)) return;
+@@ -1720,0 +1722,1
++    if (CoopSeamRecoloured(source, static_cast<int>(mode), stored == catalog_pixels.end() ? nullptr : &stored->second.levels, stored == catalog_pixels.end() ? 0 : stored->second.width, stored == catalog_pixels.end() ? 0 : stored->second.height, pixels.levels, pixels.width, pixels.height, pixels.logical_levels, pixels.baseline)) return;

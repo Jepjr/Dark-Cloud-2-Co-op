@@ -20,6 +20,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/body_files.hpp"
 #include "coop/players/event_loads.hpp"
 #include "coop/players/event_program.hpp"
 #include "coop/players/event_rooms.hpp"
@@ -31,6 +32,7 @@
 #include "coop/players/shot.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/state/arrival_document.hpp"
 #include "coop/state/checksum.hpp"
 
 namespace coop {
@@ -65,6 +67,7 @@ constexpr int         kGameMemory = 4, kEventStacks = 4; // the scene's stacks 5
 constexpr int         kSharedBlocks = 4; // the scene counts an event's blocks from character 8 on: 8 to 11 are the place's (Spheda's course)
 constexpr int         kFloorWindows = 2; // the scene's windows on a floor: an event's own, and the system's one it borrows
 constexpr int         kTalk = 1000; // a town's talk (editloop.cpp TownPlayerTalk)
+constexpr int         kVillagers = 32; // the entries of a town's villagers (villagermngr.hpp CVillagerMngr::data)
 constexpr int         kSpot = 400; // a town's event asked at a spot of its map or at its save crystal (editctrl.cpp CheckMapEvent; CScene::GetMapEvent)
 // The towns' and dungeon entries' maps whose event 400 is the save and nothing else (their scripts, src\luau\map: `script[400]` opens menu 7, with a fade or
 // around a value it keeps: SaveMarks). In every other map the 400 is a scene, a way out or a place's own business: the place's.
@@ -97,6 +100,7 @@ struct EventSlot {
     int        event_no = -1;
     bool       starting = false; // asked: its first tick runs the game's setup
     bool       gave = false; // its script has given an item
+    bool       silent = false; // this step's act said its player's copy is not heard (LetSilentGo): its next tick looks, once
     bool       kept = false; // a town's talk: its script has changed something the save keeps (talk_end.ipp)
     bool       told = false; // the save flag that goes back with a cut event, as the event began (a floor's: kStoneFlag; a town's: kCameraFlag)
     int        cuts = 0; // how many of the player's events were called off on this floor (view menu.cpp CoopSeamDngFadeStep)
@@ -107,8 +111,9 @@ struct EventSlot {
     int        menu_no = 0; // the menu it asked last, counted on through the floor's events (1 to 99)
     LoopValues loop;
     CSceneEventData asked; // a town's talk: whom its press found
-    int             holds = 0; // the holds its script has on that villager now (CVillagerData::stay counts everyone's: another may speak to the same one)
+    std::array<std::int8_t, kVillagers> holds{}; // the holds its script has on each villager now (CVillagerData::stay counts everyone's: another may speak to the same one)
     bool            menu = false; // a town's talk waits for its player's own menu
+    CEditEvent      box; // a town's chest or book as the game steps it (town_box.ipp)
     bool            frees = false; // ... and whom it is with is free for the others meanwhile (a shop's keeper; one who waits for an item or a word is not)
     char            keyword[64]{}, topic[128]{}; // what a name entry its script opens asks for (SetEventKeyword), and the word it is right with
     int             keyword_code = 0;
@@ -560,19 +565,15 @@ void LetThingsGo() {
 
 // The slot's own words, its globals' values gone or handed over.
 void Empty(EventSlot &slot) {
-    slot.runs = slot.starting = slot.gave = slot.menu = slot.kept = slot.told = false;
+    slot.runs = slot.starting = slot.gave = slot.menu = slot.kept = slot.told = slot.silent = false;
     slot.event_no = slot.thing = -1;
-    slot.waits = slot.holds = slot.keyword_code = 0;
+    slot.waits = slot.keyword_code = 0;
+    slot.holds.fill(0);
+    slot.box.Reset();
     slot.frees = false;
     std::ranges::fill(slot.keyword, 0);
     std::ranges::fill(slot.topic, 0);
     slot.loop = LoopValues{};
-}
-
-CVillagerData *VillagerOf(const EventSlot &slot) {
-    CVillagerMngr &villagers = PlaceScene()->villager_mngr;
-    const int      at = OnFloor() || slot.event_no != kTalk ? -1 : villagers.SearchDataIDatCharaID(slot.thing);
-    return at >= 0 ? villagers.GetData(at) : nullptr;
 }
 
 // The slot is over, in its player's pass or not: the loop values the globals hold are the place's from here.
@@ -682,11 +683,12 @@ void EventPart(PlayerNo player, state::Fields &fields) {
     fields.Field("runs", &runs, sizeof runs);
     fields.Field("event", &slot.event_no, sizeof slot.event_no);
     fields.Field("thing", &slot.thing, sizeof slot.thing);
-    const int gave = (slot.gave ? 1 : 0) | (slot.starting ? 2 : 0) | (slot.menu ? 4 : 0) | (slot.kept ? 8 : 0) | (slot.told ? 16 : 0) | (slot.frees ? 32 : 0);
+    const int gave = (slot.gave ? 1 : 0) | (slot.starting ? 2 : 0) | (slot.menu ? 4 : 0) | (slot.kept ? 8 : 0) | (slot.told ? 16 : 0) | (slot.frees ? 32 : 0) |
+                     (slot.silent ? 64 : 0);
     fields.Field("gave", &gave, sizeof gave);
     fields.Field("cuts", &slot.cuts, sizeof slot.cuts);
     fields.Field("waits", &slot.waits, sizeof slot.waits);
-    fields.Field("holds", &slot.holds, sizeof slot.holds);
+    fields.Field("holds", slot.holds.data(), sizeof slot.holds);
     const int marks = slot.marks.no_music << 16 | static_cast<u16>(slot.marks.spot);
     fields.Field("marks", &marks, sizeof marks);
     fields.Field("menu", &slot.menu_no, sizeof slot.menu_no);
@@ -694,16 +696,17 @@ void EventPart(PlayerNo player, state::Fields &fields) {
     fields.Field("pause", &slot.loop.pause, sizeof slot.loop.pause);
 }
 
+#include "coop/players/town_spots.ipp"
+
+// A save at a crystal: its number, where that is no listed spot's (Girard's pick-up has the same).
+bool IsSave(const EventSlot &slot) {
+    return slot.event_no == kSpot && !IsTownSpot(kSpot);
+}
+
 // A talk that ends before its script's end: whom its script hid stands there again, and whom it held is let go.
 void PutTalkBack(PlayerNo player) {
     ShowAsBefore();
-    const EventSlot &slot = SlotOf(player);
-    if (CVillagerData *const villager = VillagerOf(slot); villager != nullptr && slot.holds != 0) {
-        villager->stay = static_cast<decltype(villager->stay)>(std::max(villager->stay - slot.holds, 0));
-        if (villager->stay == 0 && villager->place != nullptr) { // (another who speaks to it holds it still)
-            villager->req_motion = villager->place->motion; // (StepVillager sets it and puts the villager where it stood)
-        }
-    }
+    LetVillagersGo(SlotOf(player));
 }
 
 SaveMarks MarksNow() {
@@ -723,6 +726,7 @@ bool SavesHere(const CScene &scene) {
 }
 
 #include "coop/players/talk_end.ipp"
+#include "coop/players/town_box.ipp"
 
 // The event's first tick: the game's setup, its script to its first wait.
 void Start(PlayerNo player) {
@@ -891,7 +895,62 @@ bool BeginTalk(PlayerNo player) {
     slot.thing = event_no == kTalk ? asked.chara_slot : -1; // (a save point has room for everyone)
     slot.marks = MarksNow();
     slot.asked = asked;
+    ReadKeeperBanksAhead(player, scene);
     return slot.runs;
+}
+
+bool AnyTownChest() {
+    return std::ranges::any_of(g_event_slots, [](const EventSlot &slot) { return slot.runs && OpensChest(slot); });
+}
+
+bool BeginBox(PlayerNo player) {
+    CScene &scene = *PlaceScene();
+    if (OnFloor() || !OwnEvents() || scene.event_run == 0 || scene.event_no != kTownBox || (scene.event_data.event.flag & FUNC_EVENT_DOOR) != 0 ||
+        (scene.event_data.event.flag & (FUNC_EVENT_TREASURE_BOX | FUNC_EVENT_BOOK)) == 0) {
+        return false;
+    }
+    const CSceneEventData asked = scene.event_data;
+    const bool            chest = (asked.event.flag & FUNC_EVENT_TREASURE_BOX) != 0;
+    const int             thing = chest ? asked.map_event.point_no : -1;
+    scene.event_run = 0; // (its player's own, or a press that asks nothing: another opens that chest)
+    bool opened = false;
+    for (PlayerNo has : AllPlayers()) {
+        opened = opened || (has != player && HasEvent(has) && OpensChest(SlotOf(has)) && SlotOf(has).thing == thing);
+    }
+    if (!EventCanStart(player) || (chest && !SwitchOn(TestSwitch::kBoxForTwo) && (opened || !ChestStands(thing)))) {
+        return false;
+    }
+    BeginEvent(player, kTownBox);
+    EventSlot &slot = SlotOf(player);
+    slot.thing = thing;
+    slot.asked = asked;
+    return slot.runs;
+}
+
+bool BeginSpot(PlayerNo player) {
+    CScene &scene = *PlaceScene();
+    if (OnFloor() || !OwnEvents() || scene.event_run == 0 || !IsTownSpot(scene.event_no)) {
+        return false;
+    }
+    const CSceneEventData asked = scene.event_data;
+    const int             number = scene.event_no;
+    const bool            pressed = SpotPressed(asked);
+    bool                  taken = false;
+    for (PlayerNo has : AllPlayers()) {
+        taken = taken || (has != player && HasEvent(has) && SlotOf(has).event_no == number);
+    }
+    const bool starts = EventCanStart(player) && !(pressed && taken);
+    if (!starts && !pressed) {
+        return false; // (another's talk waits to load its script: the barrier holds all the same, as the town's own event)
+    }
+    scene.event_run = 0; // (its player's own, or a press that asks nothing)
+    if (!starts) {
+        return false;
+    }
+    BeginEvent(player, number);
+    SlotOf(player).thing = -1;
+    SlotOf(player).asked = asked;
+    return HasEvent(player);
 }
 
 void BeginEvent(PlayerNo player, int event_no) {
@@ -903,9 +962,9 @@ void BeginEvent(PlayerNo player, int event_no) {
     EventSlot &slot = SlotOf(player);
     ResetEventLoads(player);
     slot.runs = slot.starting = true;
-    slot.gave = slot.kept = false;
+    slot.gave = slot.kept = slot.silent = false;
     slot.event_no = event_no;
-    slot.thing = ThingOf(event_no);
+    slot.thing = OnFloor() ? ThingOf(event_no) : -1; // (a town's: whoever begins it says it)
     if (OnFloor()) {
         std::ranges::copy(EdEventInfo.monster_talk, slot.talk);
         GeoStone.GetPosition(slot.stone[0]);
@@ -938,18 +997,84 @@ void EventPassOut(PlayerNo player) {
     g_event_in.loop.reset();
 }
 
+// Whether the event stands at a menu or at words on a window: its script goes on at its player's answer alone.
+static bool WaitsForAnswer(PlayerNo player) {
+    if (EventMenuNo(player) != 0) {
+        return true;
+    }
+    WholeIn(player);
+    bool words = false;
+    for (int window = 0; window < (OnFloor() ? kFloorWindows : kTownWindows); ++window) {
+        const ClsMes *mes = PlaceScene()->GetMessage(window);
+        words = words || (mes != nullptr && mes->open != 0 && mes->mes_no != -1);
+    }
+    WholeOut();
+    return words;
+}
+
+// Once a tick, in the player's pass: whether the event is to be called off for the silence. The mark is taken whatever the event does now, so one
+// that came at a menu cuts no words after it. One that has given its item ends by itself on a floor; a town's talk waits for a press after it too.
+static bool EndsForSilence(PlayerNo player) {
+    EventSlot &slot = SlotOf(player);
+    return std::exchange(slot.silent, false) && !slot.starting && !(OnFloor() && slot.gave) && WaitsForAnswer(player);
+}
+constexpr const char *kNotHeard = "it waits for them, and their copy is not heard";
+
+// What a word on a silent player's event names it by, so one that comes late ends no other.
+struct SilentNote {
+    int event_no = -1, thing = -1, cuts = 0;
+    friend bool operator==(const SilentNote &, const SilentNote &) = default;
+};
+static_assert(sizeof(SilentNote) <= PlayerAct::kNoteBytes, "a silent player's event fits its act");
+
+static SilentNote NoteOf(PlayerNo player) {
+    const EventSlot &slot = SlotOf(player);
+    return SilentNote{slot.event_no, slot.thing, slot.cuts};
+}
+
+std::optional<PlayerAct> SilentEventAct(PlayerNo player) {
+    if (!HasEvent(player) || (OnFloor() && SlotOf(player).gave) || SwitchOn(TestSwitch::kSilentEventStays)) {
+        return std::nullopt;
+    }
+    PlayerAct act;
+    act.kind = ActKind::kEventSilent;
+    act.quantity = player.number();
+    const SilentNote note = NoteOf(player);
+    std::memcpy(act.note.data(), &note, sizeof note);
+    return act;
+}
+
+// No mark while an event of the place's holds the talks: none is ticked to take it, and their player may be back before one is. The leader asks again.
+void LetSilentGo(const PlayerAct &act) {
+    if (PlaceHoldsTalks()) {
+        return;
+    }
+    const std::optional<PlayerNo> player = PlayerNo::FromNumber(act.quantity);
+    SilentNote                    note;
+    std::memcpy(&note, act.note.data(), sizeof note);
+    if (player && HasEvent(*player) && note == NoteOf(*player)) {
+        SlotOf(*player).silent = true;
+    }
+}
+
 // A town's talk, once a tick in its player's pass. start: the game's start of an event (EditStep's, moved into a function); run: the town
 // loop's event branch, which ends it, or leaves it to the place.
 void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &run) {
-    if (!HasEvent(player) || g_event_in.loop != player || SlotOf(player).menu) { // (its menu is open: the talk waits for the menu's answer)
+    if (!HasEvent(player) || g_event_in.loop != player) {
         return;
     }
-    EventSlot           &slot = SlotOf(player);
-    CScene              &scene = *PlaceScene();
-    CVillagerData *const villager = VillagerOf(slot);
-    const int            stay = villager != nullptr ? villager->stay : 0;
-    const bool           saves = slot.event_no == kSpot;
-    const SaveMarks      marks = MarksNow();
+    if (EndsForSilence(player)) { // (its shop's page too: it closes itself, and what was bought stays bought)
+        CallEventOff(player, kNotHeard);
+        return;
+    }
+    if (SlotOf(player).menu) { // (its menu is open: the talk waits for the menu's answer)
+        return;
+    }
+    EventSlot      &slot = SlotOf(player);
+    CScene         &scene = *PlaceScene();
+    const Holds     held = HoldsNow();
+    const bool      saves = IsSave(slot);
+    const SaveMarks marks = MarksNow();
     RecordAside(); // (outside the marks put in for the script: they are no change of the save's)
     if (saves) {
         PutMarks(slot.marks);
@@ -963,9 +1088,13 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
         scene.fade = CFadeInOut{}; // (the place's may be another's door's black)
         scene.fade.cross_texture = captured;
         PortTownControlMode = WalkMode();
-        start(slot.event_no);
+        if (IsBox(slot)) {
+            StartBox(slot);
+        } else {
+            start(slot.event_no);
+        }
         if (PortTownControlMode == WalkMode()) {
-            LogLine("players: player %d's own talk did not start", player.number());
+            LogLine("players: player %d's own %s did not start", player.number(), IsBox(slot) ? "chest or book" : "talk");
             if (saves) {
                 PutMarks(marks);
             }
@@ -974,7 +1103,11 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
         }
     } else {
         WholeIn(player);
-        run();
+        if (IsBox(slot)) {
+            StepBox(slot);
+        } else {
+            run();
+        }
     }
     if (g_event_in.whole != player) {
         return; // (it is the place's now, or its player has gone with its jump)
@@ -984,7 +1117,7 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
         PutMarks(ModeNow() == WalkMode() ? SaveMarks{marks.no_music, slot.marks.spot} : marks); // (over: the spot stays, as the game leaves it)
     }
     slot.kept = slot.kept || RecordChanged();
-    slot.holds += villager != nullptr ? villager->stay - stay : 0;
+    NoteHolds(slot, held);
     for (int window = 0; window < kTownWindows; ++window) { // (as EditStep and the end of the town's frame step the place's)
         if (ClsMes *const mes = scene.GetMessage(window); mes != nullptr) {
             mes->Step();
@@ -995,7 +1128,7 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
     }
     scene.fade.FadeStep();
     if (ModeNow() == WalkMode()) {
-        LogLine("players: player %d's own talk is over", player.number());
+        LogLine("players: player %d's own %s is over", player.number(), IsBox(slot) ? "chest or book" : "talk");
         Over(player);
         return;
     }
@@ -1026,7 +1159,8 @@ bool KeepEventKeyword(const char *keyword, const char *topic, int code) {
 
 bool TalkIsHalf(PlayerNo player) {
     const EventSlot &slot = SlotOf(player);
-    return HasEvent(player) && slot.kept && slot.event_no != kSpot && !(slot.menu && slot.frees); // (two may save at once: neither waits)
+    // (two may save at once: neither waits; a chest gives its item and is taken in one step, so a save may be made beside its words: twin box-holds-save)
+    return HasEvent(player) && slot.kept && !IsSave(slot) && !(IsBox(slot) && !SwitchOn(TestSwitch::kBoxHoldsSave)) && !(slot.menu && slot.frees);
 }
 
 std::optional<PlayerNo> TalkHalfDone(std::optional<PlayerNo> but) {
@@ -1118,6 +1252,10 @@ void TickEvent(PlayerNo player, int (*run)()) {
         CallEventOff(player, "they have fallen");
         return;
     }
+    if (EndsForSilence(player)) {
+        CallEventOff(player, kNotHeard);
+        return;
+    }
     if (slot.starting) {
         Start(player);
         return;
@@ -1151,7 +1289,7 @@ int EventMenuNo(PlayerNo player) {
 }
 
 void PutSaveMarks(PlayerNo player) {
-    if (HasEvent(player) && SlotOf(player).event_no == kSpot && !OnFloor()) {
+    if (HasEvent(player) && !OnFloor() && IsSave(SlotOf(player))) {
         PutMarks(SlotOf(player).marks);
     }
 }
@@ -1223,6 +1361,8 @@ void CallEventOff(PlayerNo player, const char *why) {
     }
     if (OnFloor()) {
         PutThingBack(SlotOf(player));
+    } else if (IsBox(SlotOf(player))) {
+        PutBoxBack(SlotOf(player));
     } else {
         if (SlotOf(player).kept && !SwitchOn(TestSwitch::kTalkCutHalf)) {
             EndTalkByScript(player);
@@ -1255,6 +1395,32 @@ void CallEventsOff(const char *why, std::optional<PlayerNo> but) {
         if (player != but) {
             CallEventOff(player, why);
         }
+    }
+}
+
+void HalfTalksOff(const char *why, std::optional<PlayerNo> but) {
+    for (PlayerNo player : AllPlayers()) {
+        if (player != but && TalkIsHalf(player)) {
+            CallEventOff(player, why);
+        }
+    }
+}
+
+// A floor's autosave is the game as that floor's load event began (memcard.cpp SaveSlotRecordFloorEntry), so what counts is whether a friend's talk
+// was half done as that document was built, not as it is written.
+namespace {
+// SHARED, lifetime: process. The newest document built with half a talk in it (never read through: compared alone).
+const SaveDocument *g_half_entry = nullptr;
+} // namespace
+
+void FloorEntryTaken(const SaveDocument *document) {
+    if (state::TakingAnchor()) {
+        return; // (a newcomer's document, between a floor's record and its write: the mark stays the record's)
+    }
+    const std::optional<PlayerNo> talks = SwitchOn(TestSwitch::kFloorSaveMidTalk) ? std::nullopt : TalkHalfDone();
+    g_half_entry = talks ? document : g_half_entry == document ? nullptr : g_half_entry;
+    if (talks) {
+        LogLine("players: a save's image is taken while player %d's talk is half done: a floor's record so taken is not written", talks->number());
     }
 }
 
@@ -1624,6 +1790,12 @@ void CoopSeamEventPaid() {
     if (const std::optional<coop::PlayerNo> player = coop::EventScriptOf()) {
         coop::LockPaid(coop::SlotOf(*player));
     }
+}
+
+// SaveSlotWriteAutosave (memcard.cpp), before a floor's record is written: 1, it has half of a friend's talk, so this floor's autosave is left out,
+// nobody waits, and the next floor makes one. The twin floor-save-mid-talk: written, the paint gone and Parn not there.
+int CoopSeamFloorEntryHalf(const SaveDocument *document) {
+    return document != nullptr && document == coop::g_half_entry ? 1 : 0;
 }
 
 // AutosaveTown (mainloop.cpp), before it writes: 1, a talk here, this copy's player's or a friend's, is half done, so it is written on the first

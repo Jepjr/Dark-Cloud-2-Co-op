@@ -1,0 +1,13 @@
+# port/src/script/runscript_opcodes.cpp from Chronicle's port/src/script/runscript_opcodes.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/script/runscript_opcodes.cpp
+base port/src/script/runscript_opcodes.cpp
+from 4c665de38838fafe0b1ab1a818fe946358c8aec0
+to 9dad835ca7544eb3c628a4789020a90b3d482361
+@@ -43,0 +44,1
++#include "coop/seam/coop_seam.hpp"
+@@ -3503,0 +3505,1
++    if (CoopSeamMonsterMakes(nowMonster, id)) return 0;
+@@ -3572,0 +3575,1
++    if (CoopSeamMonsterAttrib(nowMonster, mask, GetStackInt(stack))) return 1;
+@@ -4030,0 +4034,1
++    if (CoopSeamMonsterAsksEvent(nowMonster, v)) return 1;

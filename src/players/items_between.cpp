@@ -31,7 +31,7 @@ struct RowField {
     int         end;
 };
 constexpr RowField kRowFields[] = {{"on their way", 0, kReceiptsAt},        {"receipts", kReceiptsAt, kAskAt},    {"ask", kAskAt, kTakeAt},
-                                   {"take", kTakeAt, kAnswersAt},          {"answers", kAnswersAt, kTakenAt},   {"takes decided", kTakenAt, kWords},
+                                   {"take", kTakeAt, kAnswersAt},          {"answers", kAnswersAt, kTakenAt},   {"takes decided", kTakenAt, kMovedAt},   {"takes moved", kMovedAt, kWords},
                                    {"what every copy works out", kWords, kRowWords}};
 constexpr bool EveryWordSummed() {
     int at = 0;
@@ -467,17 +467,9 @@ void OnlyOne(PlayerNo giver, int slot) {
     coop::LogLine("items: given twice player=%d by=%d item=%d: the other's stands (out of the bag: %d)", twice->to.number(), twice->giver.number(), item.item_no, look.found ? 1 : 0);
 }
 
-bool TakeAnswered(PlayerNo taker, std::uint32_t id) {
-    for (PlayerNo player : AllPlayers()) {
-        if (Read(At(player, kTakenAt + taker.row())).id == id) {
-            return true;
-        }
-    }
-    return false;
-}
 void TakeOf(PlayerNo taker, const PlayerAct &act) {
     const Note note = NoteOf(act);
-    const std::optional<PlayerNo> by = roster::LowestIn(); // (alike on every copy of the taker's group, the only one that runs this act)
+    const std::optional<PlayerNo> by = DeciderFor(g_between, taker, roster::In); // (alike on every copy of the taker's group, the only one that runs this act)
     if (!by || note.id == 0 || note.id > kIdMost || note.profile == 0 || !IsItemNumber(note.item_no) || Takes(taker)) {
         return;
     }
@@ -489,13 +481,18 @@ void TakeOf(PlayerNo taker, const PlayerAct &act) {
     At(taker, kTakeId) = note.id;
     coop::LogLine("items: take player=%d away=%08x item=%d by=%d", taker.number(), note.profile, note.item_no, by->number());
 }
-// Once a tick, in the group the deciding player stands in: each take that has no answer, the lowest taker's first. One whose decider's link dropped stands
-// till it is back: it may have decided it by itself.
+// Once a tick, in the group the deciding player stands in: each take that has no answer, the lowest taker's first. One whose decider is
+// gone without a word goes on to another, in the group its taker stands in (TakeMoves).
 void Decide() {
     for (PlayerNo taker : AllPlayers()) {
         const std::uint32_t id = At(taker, kTakeId);
-        if (id == 0 || !roster::In(taker) || TakeAnswered(taker, id)) {
+        if (!roster::In(taker) || !Takes(taker)) {
             continue;
+        }
+        if (const std::optional<PlayerNo> named = PlayerIn(At(taker, kTakeBy)); InPlace(taker) && named && !Quit(*named)) { // (a quit ends it: QuitStep)
+            if (const std::optional<PlayerNo> now = TakeMoves(g_between, taker, roster::In)) {
+                coop::LogLine("items: take moved player=%d by=%d now=%d", taker.number(), named->number(), now->number());
+            }
         }
         const std::optional<PlayerNo> by = DeciderOf(g_between, taker, roster::LowestIn());
         if (!by || !InPlace(*by) || !SessionRow(*by).user.has) {
@@ -669,15 +666,10 @@ Ended AskEnded(PlayerNo asker) {
 }
 
 bool Takes(PlayerNo taker) {
-    return At(taker, kTakeId) != 0 && !TakeAnswered(taker, At(taker, kTakeId));
+    return At(taker, kTakeId) != 0 && TakeEnded(taker).id == 0;
 }
 Ended TakeEnded(PlayerNo taker) {
-    for (PlayerNo player : AllPlayers()) {
-        if (const Ended ended = Read(At(player, kTakenAt + taker.row())); ended.id != 0 && ended.id == At(taker, kTakeId)) {
-            return ended;
-        }
-    }
-    return Ended{};
+    return TakeEndedIn(g_between, taker);
 }
 
 Ended GiveEnded(PlayerNo giver) {
@@ -694,7 +686,7 @@ Landed LastLanded(PlayerNo player) {
 // What a player who quit left open: its asks and those asked of it are over, the takes that were its to decide too, and an item of its own that goes back
 // is in its bag again, for it or for whoever takes from it. On every copy, in every group.
 static void QuitStep(PlayerNo player) {
-    TakesOver(g_between, player);
+    TakesOver(g_between, player, InPlace);
     for (PlayerNo asker : AllPlayers()) {
         if (asker == player || PlayerIn(At(asker, kAskOf)) == player) {
             At(asker, kAskId) = 0;
@@ -772,6 +764,9 @@ bool WordFits(int index, std::uint32_t word) {
         const int item_no = static_cast<std::int16_t>(word >> 16); // (an item's first four bytes: its family, then its number)
         return in == 0 ? item_no == 0 || IsItemNumber(item_no) : in == kTo ? to() : in == kId ? word <= kIdMost : true;
     }
+    if (index >= kMovedAt) {
+        return word <= kIdMost;
+    }
     if (index < kAskAt || index >= kAnswersAt) {
         return mark();
     }
@@ -787,7 +782,17 @@ void PutWord(PlayerNo player, int index, std::uint32_t word) {
     if (!WordFits(index, word)) {
         return;
     }
-    if (!PutIn(g_between, player, index, word)) {
+    const std::optional<std::uint32_t> ended = PutIn(g_between, player, index, word);
+    if (index >= kMovedAt) { // (what that decider gave for this take, heard before: over, and the weapon back in this group's copy of its bag)
+        const std::optional<PlayerNo> decider = PlayerNo::FromRow(index - kMovedAt);
+        if (const std::optional<int> slot = decider ? MovedOff(g_between, *decider, word) : std::nullopt) {
+            CGameDataUsed item;
+            std::memcpy(static_cast<void *>(&item), &At(*decider, *slot * kParcelWords), sizeof item);
+            IntoAway(At(*decider, *slot * kParcelWords + kFrom), item);
+        }
+        return;
+    }
+    if (!ended) {
         return;
     }
     // A parcel from a bag that is away: this group's copy of that bag follows (its id is the last word of it told).
@@ -795,7 +800,7 @@ void PutWord(PlayerNo player, int index, std::uint32_t word) {
     const int           slot = index / kParcelWords;
     CGameDataUsed       item;
     std::memcpy(static_cast<void *>(&item), &At(player, index - kId), sizeof item);
-    switch (AwayMoveOf(g_between, player, slot)) {
+    switch (AwayMoveOf(g_between, player, slot, *ended)) {
         case AwayMove::kNone: break;
         case AwayMove::kOut:
             if (!OutOfAway(from, item) && !PlayerOfProfile(from)) { // (its player is back: the weapon may be anywhere, and nothing says it was given twice)

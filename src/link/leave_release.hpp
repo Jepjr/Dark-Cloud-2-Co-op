@@ -56,6 +56,7 @@ void        HeardEnding(const session::Lockstep &lockstep);
 EndingScene EndingDue();                            // (with SessionCloseDue: the ending the link closes for)
 void        EndingAlone(const wire::PlayerSet &own); // its link closed: every other player let go
 EndingScene EndingSentTo();                         // the ending this copy was taken to from another place, while it plays there
+bool        EndingRuns();                           // the session ends or has ended here, its title not come yet (an ending's scene plays, or a quit)
 bool        EndingSaves();                          // the last ending's exit, for a player taken there: its save menu opens first (state ending_save.hpp)
 bool        EndingSaveAsked();                      // ... it is asked for and not up yet
 // An ended taken and the link still open: the link closes at the next frame's start (after the frame that freed the player).

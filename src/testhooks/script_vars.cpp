@@ -5,6 +5,7 @@
 // tables there and the functions of the libraries they use) is read, and from the second look on
 //   "row: script vars tick=<t> values=<n> changed=<k> deep=<how many places lay too deep to look> looked=<functions and tables> [<where> ..]"
 // (where: <module>:<line of the function>#<number of its variable>, then .<key> into a table). Reads alone: it pushes and pops on the VM's stack.
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -99,7 +100,31 @@ void Look(lua_State *vm, const std::string &where, ScriptLook &look, int depth) 
     }
 }
 
+// Every value the place's event script reaches now.
+ScriptLook LookNow() {
+    ScriptLook                   look;
+    const coop::EventScriptTable table = coop::FindEventScriptTable(&EventScript);
+    if (table.vm != nullptr && lua_checkstack(table.vm, 4) != 0) {
+        lua_getref(table.vm, table.ref);
+        Look(table.vm, "script", look, 0);
+        lua_pop(table.vm, 1);
+    }
+    return look;
+}
+
 } // namespace
+
+std::uint64_t coop::testhooks::ScriptVarsSum(int &values) {
+    const ScriptLook look = LookNow();
+    std::uint64_t    sum = 14695981039346656037ull;
+    for (const auto &[name, value] : look.values) {
+        for (const char c : name + "=" + value + ";") {
+            sum = (sum ^ static_cast<unsigned char>(c)) * 1099511628211ull;
+        }
+    }
+    values = static_cast<int>(look.values.size());
+    return sum;
+}
 
 void coop::testhooks::ScriptVarsFrame(long long at, void (*say)(const char *)) {
     ScriptVars &mine = g_script_vars;
@@ -115,13 +140,7 @@ void coop::testhooks::ScriptVarsFrame(long long at, void (*say)(const char *)) {
         return;
     }
     mine.ticks.erase(mine.ticks.begin());
-    ScriptLook                   look;
-    const coop::EventScriptTable table = coop::FindEventScriptTable(&EventScript);
-    if (table.vm != nullptr && lua_checkstack(table.vm, 4) != 0) {
-        lua_getref(table.vm, table.ref);
-        Look(table.vm, "script", look, 0);
-        lua_pop(table.vm, 1);
-    }
+    ScriptLook look = LookNow();
     if (mine.any) {
         std::string where;
         int         changed = 0;

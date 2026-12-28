@@ -117,7 +117,15 @@ if (-not $env:DC2_PLAY_NOSTART) {
         $from = Join-Path $mod $(if ($n -eq 1) { 'log.txt' } else { "log.$n.txt" })
         if (Test-Path -LiteralPath $from) { Move-Item -LiteralPath $from -Destination (Join-Path $mod "log.$($n + 1).txt") -Force }
     }
-    Start-Process -FilePath (Join-Path $mod 'darkchronicle.exe') -WorkingDirectory $mod -RedirectStandardError (Join-Path $mod 'log.txt') `
-        -ArgumentList $gameArgs
+    $game = Join-Path $mod 'darkchronicle.exe'
+    $log = Join-Path $mod 'log.txt'
+    if ($mod -match '[\[\]]') {   # (Start-Process reads [ ] in a path as a pattern: no start, or no log)
+        $info = New-Object Diagnostics.ProcessStartInfo (Join-Path $env:SystemRoot 'System32\cmd.exe')
+        $info.Arguments = "/d /v:off /s /c `"`"$game`" $gameArgs 2>`"$log`"`""
+        $info.WorkingDirectory = $mod; $info.UseShellExecute = $false
+        [void][Diagnostics.Process]::Start($info)
+    } else {
+        Start-Process -FilePath $game -WorkingDirectory $mod -RedirectStandardError $log -ArgumentList $gameArgs
+    }
 }
 exit 0

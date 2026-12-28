@@ -261,6 +261,9 @@ void DrawLeftFade(PlayerNo player) {
 // The record registry's line for g_own_fades (start.cpp), and a menu's close (menu.cpp CloseMenu, outside every part): the
 // player's own fade ends; its next part takes the world's again.
 void ResetOwnFade(PlayerNo player) {
+    if (!OwnRow(player).menu.open) {
+        EndWayPrice(player); // (a menu's way out is paid after the fade its YES began: the menu ended, whoever ended it)
+    }
     g_own_fades.rows[player.row()] = CFadeInOut{};
     g_own_fades.begun[player.row()] = false;
     g_own_fades.left[player.row()] = false;

@@ -1,5 +1,5 @@
 // event_slot.hpp: a player's own event (s10-own-event; debug\notes\own-event.md; the owner, 2026-12-23: a chest, a talk, a shop or a menu of
-// one player's holds nobody else). Internal to players and view. Jep, 2026-12-23.
+// one player's holds nobody else). Internal to players and view; the link asks SilentEventAct alone. Jep, 2026-12-23.
 // The game has one event: one script, one camera for it, one window, one mode of the floor. An own event has a slot by its player's row: what
 // one running event has of its own. The game's start, loop and end run once a tick in that player's pass with the slot's values in the
 // globals; between them the globals are the place's, whose mode stays the field's, so the floor's own frame runs for everyone. It is
@@ -19,6 +19,7 @@
 
 #include "coop/core/player_types.hpp"
 
+struct SaveDocument;
 struct SYSTEM_SCRIPT_INFO;
 class mgCCamera;
 class mgCMemory;
@@ -28,6 +29,7 @@ struct FileReadState;
 
 namespace coop {
 
+struct PlayerAct;
 struct PlayerEye;
 
 // Whether events are their players' own here: on a floor with members (not the plain game, nor the twin event-holds-place).
@@ -69,6 +71,13 @@ bool TalkIsWithTaken();
 // A town's: the talk, or the save, the player's press asked of the scene (CScene::RunEvent) is that one's own, and nothing is asked of the scene any more. False:
 // none was asked, or a talk waits for the others' to end.
 bool BeginTalk(PlayerNo player);
+// The same for a town's chest or book, asked in the player's walk (town_box.ipp); a chest that another player opens asks nothing. A door stays the town's.
+bool BeginBox(PlayerNo player);
+// A spot of the town that is its player's own (town_spots.ipp), just asked by that player's press or walk: begun, or a press that asks nothing (another
+// has it). false: not begun, or no such spot; the ask stands where it is the town's.
+bool BeginSpot(PlayerNo player);
+// Whether a player has a town's chest open: the part it stands on keeps its place (link link_words.ipp, sync-items SettleTown).
+bool AnyTownChest();
 // Its tick, in its player's pass (view talk.cpp CoopSeamTownTalks). TalkAsksMenu: inside it, the menu its script asks for is its player's own
 // (EventMenuNo below), and the talk waits; a shop's keeper is free for the others meanwhile.
 void TalkAsksMenu(PlayerNo player);
@@ -85,6 +94,10 @@ bool TalkWaitsForScript(PlayerNo player);
 bool TalkIsHalf(PlayerNo player);
 // A player (but this one) with such a talk, here or in another place (PlayerAway::half): a save taken now has half of it.
 std::optional<PlayerNo> TalkHalfDone(std::optional<PlayerNo> but = std::nullopt);
+// Every such talk here but that player's is ended by its script, unseen (CallEventOff): the others lose its last words, not what it gives.
+void HalfTalksOff(const char *why, std::optional<PlayerNo> but);
+// A save's image was built (bags.cpp CoopSeamSaveImage): whether it has half of such a talk is kept, for a floor's record is written later.
+void FloorEntryTaken(const SaveDocument *document);
 // Whether the town runs an event of everyone's: the own talks stand still meanwhile, and go on after it.
 bool PlaceHoldsTalks();
 // Its tick, in its player's pass with that one's screen fade in (run: the game's RunMainEvent).
@@ -101,6 +114,11 @@ void AnswerEventMenu(PlayerNo player, int menu_no, int item_no);
 // took it has paid for. No other: own-event.md has what each kind keeps. but: whose stays.
 void CallEventOff(PlayerNo player, const char *why);
 void CallEventsOff(const char *why, std::optional<PlayerNo> but = std::nullopt);
+// A player whose copy nobody hears holds a chest, a monster or a villager while its event waits for its answer (a stop at a message, a menu). The leader's
+// copy says so, as an act of its own player's (the link's EventOfSilent; std::nullopt: no such event, or a floor's that has given its item): every copy runs
+// it on one tick, the silent one too as it comes back, and the event's next tick calls it off if it waits then. One still going on by itself goes on.
+std::optional<PlayerAct> SilentEventAct(PlayerNo player);
+void                     LetSilentGo(const PlayerAct &act);
 // Whether a talk is being ended so now: its script reads each message as shown and closed (CoopSeamMesStepView, CoopSeamEventButton), and no sound is made.
 bool TalkEnds();
 // How many of the player's events were called off on this floor: with each, the fade it left on its player's screen goes too (view CoopSeamDngFadeStep).

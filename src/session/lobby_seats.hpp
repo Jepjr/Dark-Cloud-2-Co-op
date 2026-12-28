@@ -5,6 +5,7 @@
 // is an old one: a friend who has begun passes the Start over); one who chooses again (its game started anew) has the seat as before its
 // Start; and one who leaves the lobby, or whose copy is gone, has it freed. DC1's answer: coop_lobby_step.ipp SeatFreed (a seat is
 // freed however its friend came).
+// Who gets a seat at all is here too (SayHeard; s8-seat-asks-hello): a copy whose Hello is the host's, in the lobby and in a game under way.
 // Game-free: the link's lobby talk (src\link\lobby_talk.cpp) drives it. Selftest case seats (twins start-seats-held, late-say-back, seat-back-guessed).
 #pragma once
 
@@ -25,6 +26,7 @@ inline constexpr long kStartSays = 10;
 struct HostSeat {
     std::optional<transport::Address> at;
     LinkWatch                         watch;
+    std::uint64_t                     fit = 0; // its last say's (HelloFit): judged again each frame, as the host's own may change
     // In a game under way: the link row its watch probes by (the table's free rows from its top: the session's own rows are taken
     // from its foot, link TakeArriver), and the times Start was said to it once it is the session's (-1: it is not;
     // kStartSays: all said, its player not in yet).
@@ -52,6 +54,34 @@ inline int SeatAt(const HostSeats &seats, const transport::Address &from) {
         seat = one.row && one.at == from ? s : seat;
     }
     return seat;
+}
+
+// Whether a copy's Hello fits the host's own, each as its HelloFit. (Twin stranger-seated: any does, as before.)
+inline bool FitsHost(std::uint64_t host, std::uint64_t fit) {
+    return (host != 0 && host == fit) || SwitchOn(TestSwitch::kStrangerSeated);
+}
+
+enum class SayIs {
+    kSeats,  // from a seat's address: that seat's
+    kAsks,   // from no seat, its copy's Hello the host's: it asks for one
+    kUnfit,  // from no seat, its copy's Hello another or none: no seat and no profile, told so (UnfitRoom)
+    kNobody, // a Bye from no seat
+};
+
+// A say as the host hears it, before anything of it is taken. `seat`: the seat its address holds, 0 none (its fit is kept there).
+inline SayIs SayHeard(HostSeats &seats, int seat, const LobbySay &say, std::uint64_t host) {
+    if (seat != 0) {
+        seats[static_cast<std::size_t>(seat - 1)].fit = say.fit;
+        return SayIs::kSeats;
+    }
+    return say.bye ? SayIs::kNobody : FitsHost(host, say.fit) ? SayIs::kAsks : SayIs::kUnfit;
+}
+
+// The answer to one whose Hello is not the host's: it asks the Hello again and tells its player why (link JoinerTalkFrame).
+inline LobbyRoom UnfitRoom() {
+    LobbyRoom room;
+    room.unfit = true;
+    return room;
 }
 
 // At the host's Start: a friend who sat here has had its Start said, as one who came in later has; `row`: its link row in the

@@ -11,6 +11,9 @@
 // {"address": <text>, "code": <text>, "friend": <the friend's code a host took last: internet.hpp>}, written when link read the text as one, read when an entry opens; the first address
 // entry starts at this PC's network ("192.168.1.", DC1's subnet start; link says this PC's address, JoinHere).
 // DCO2-NEW-coop-s7-lobby-seats-title.
+// A join through a Steam friend (steam.hpp, s7-steam-join) is the same ask: the friend's lobby is entered first (kFinding), its code
+// is then asked as a typed one is, under the friend's name; no code was typed, so nobody has one to pass on by hand: it gives up
+// after kSteamDirectFrames with DC1's words (NatSteamTick's 15 s).
 #pragma once
 
 #include <optional>
@@ -23,9 +26,11 @@ namespace coop::lobby {
 
 inline constexpr long kNoAnswerFrames = 300; // ten seconds of the game's frames: fifteen asks (link::HelloAsk::kAskEvery)
 inline constexpr long kCodeNoteFrames = 600; // a code's: twenty seconds (DC1's)
+inline constexpr long kSteamDirectFrames = 450; // a Steam friend's: fifteen seconds (DC1's)
 
 enum class JoinStage {
     kNone,     // no ask
+    kFinding,  // a Steam friend's game: on the way into their lobby on Steam, its code not here yet
     kAsking,   // asking the host's Hello
     kNoAnswer, // no answer in kNoAnswerFrames
     kRefused,  // the host's Hello differs: words says why
@@ -47,6 +52,8 @@ struct JoinNow {
     bool                              answered = false; // the host answered: only this copy's own Hello is waited for
     long                              asks = 0;   // asks made (link's count, for the rows)
     bool                              keep = true; // typed by its player: kept for the next run
+    bool                              steam = false; // through a Steam friend's lobby
+    std::string                       game;  // what the words call the game joined: what was typed, or "<friend>'s game"
 };
 
 // What link is to ask: the Join row and the text typed on it.
@@ -58,6 +65,10 @@ struct JoinAsk {
 // The title's Join, with the text typed: the ask starts (stage kAsking; link reads the text, JoinUnread if it is none).
 // keep false: not its player's own typing (a split screen's pane joins the first pane's game), so not kept for the next run
 void AskJoin(session::JoinBy by, const std::string &typed, bool keep = true);
+// A Steam friend's game picked (steam.hpp): their lobby is on its way in; then its code came, and the ask starts; or Steam refused it.
+void JoinSteam(const std::string &name);
+void JoinSteamCode(const std::string &code);
+void JoinSteamRefused(const std::string &words);
 // The window closed (Circle or Cross on it): no ask, stage kNone. The typed text stays for the next entry's start.
 void EndJoin();
 const JoinNow &Join();
@@ -81,6 +92,8 @@ void JoinHere(const std::string &address);
 std::optional<JoinAsk> JoinAsking();
 void                   JoinUnread();
 void                   JoinAsked(const std::string &host, long asks, bool answered);
+// Link's: the host said that it is there and its Hello is not whole yet: kNoAnswerFrames count from this frame anew.
+void                   JoinHostThere();
 void                   JoinHeard(const session::Verdict &verdict);
 // join_heard.cpp's answer to the ask: the stage (kSame or kRefused) and its words.
 void JoinAnswered(JoinStage stage, const std::string &words);

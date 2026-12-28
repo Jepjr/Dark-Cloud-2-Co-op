@@ -34,10 +34,19 @@ std::optional<Layout> LayoutOf(std::string_view key);
 // count does not offer is the count's default (DC1 DCO-735). Nothing for no pane or no window.
 std::vector<Rect> Panes(int panes, int width, int height, Layout layout);
 
-// Whose controller is whose: for each pane the controller it opens ("": none, by its device path, the same in every process), from
-// what each has now and the controllers there are. A pane keeps the one it has while it is there; the free ones go in order to
-// the panes with none, and when they are fewer than those panes, to the last of them: the first pane has the keyboard.
-std::vector<std::string> AssignPads(const std::vector<std::string> &has, const std::vector<std::string> &there);
+// Whose controller is whose: for each pane the controller it opens (by its device path, the same in every process) and the last one it
+// had, from what each has now and the controllers there are (one with no path no game can open: it counts for nobody). A pane keeps the
+// one it has while it is there. One that comes back goes to the pane that had it last, before any other rule. The free ones go in
+// order to the panes that never had one, then to those whose own is away, at once: a player with a dead battery picks up another, and
+// it is that player's from then on. When they are fewer than such panes, to the last of them: the first pane has the keyboard. A pane
+// that is gone has none and is owed none.
+struct PanePad {
+    bool        there = false;
+    std::string has;  // "": none
+    std::string last; // the one it has, or had until it went; "": it never had one
+    bool        operator==(const PanePad &) const = default;
+};
+std::vector<PanePad> AssignPads(std::vector<PanePad> panes, const std::vector<std::string> &there);
 
 // This copy's pane: its session's ring and its view there (present\split_view.cpp, once it has one); nullptr and -1 otherwise.
 struct Pane {

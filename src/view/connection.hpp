@@ -2,7 +2,7 @@
 // (s7-friend-code-ui; mockup 9 frames 07 to 09, 13, 15 to 19, 22, 23; DC1 coop_lobby_connection.ipp StepConnection, OpenCodeEntry,
 // StepCodeEntry, coop_lobby_draw.ipp FriendValue, RouterLines). Jep, 2026-12-15. Each copy's own (LOCAL): the host's alone, as DC1's.
 //   Triangle     opens and closes the panel: IP address and Steam stand in the places of Profile and Hero; Circle closes it
-//   Up, Down     move in it; Cross acts: shows or hides this PC's address (kept for next time), and is refused on Steam (not built)
+//   Up, Down     move in it; Cross acts: shows or hides this PC's address (kept for next time), and turns Steam on or off for friends (lobby steam.hpp)
 //   Select       the friend's code, from the lobby, the panel or the page in play: the game's name entry screen (name_code.cpp)
 // The lobby's own keys are off while it is open. The places and the drawing are lobby_screen.cpp's.
 #pragma once

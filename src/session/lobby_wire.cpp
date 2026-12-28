@@ -53,6 +53,7 @@ void WriteLobbySay(wire::Writer &w, const LobbySay &say) {
     w.put(static_cast<std::int8_t>(say.hero));
     w.put(static_cast<std::uint8_t>(say.ready ? 1 : 0));
     w.put(static_cast<std::uint8_t>(say.bye ? 1 : 0));
+    w.put(say.fit);
 }
 
 std::optional<LobbySay> ReadLobbySay(wire::Reader &r) {
@@ -62,6 +63,7 @@ std::optional<LobbySay> ReadLobbySay(wire::Reader &r) {
     say.hero = TakeHero(r, "lobby say: hero");
     say.ready = TakeFlag(r, "lobby say: ready");
     say.bye = TakeFlag(r, "lobby say: bye");
+    say.fit = r.take<std::uint64_t>("lobby say: fit"); // (any number: SayHeard judges it)
     r.fits(!say.ready || say.hero >= 0, "lobby say: ready with no hero", say.hero);
     r.fits(!say.bye || !say.ready, "lobby say: bye while ready", 0);
     r.fits(!say.ready || !say.profile.empty(), "lobby say: ready with no profile", 0);
@@ -85,6 +87,7 @@ void WriteLobbyRoom(wire::Writer &w, const LobbyRoom &room) {
     }
     w.put(static_cast<std::uint8_t>(room.closed ? 1 : 0));
     w.put(static_cast<std::uint8_t>(room.waits ? 1 : 0));
+    w.put(static_cast<std::uint8_t>(room.unfit ? 1 : 0));
 }
 
 std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
@@ -112,13 +115,16 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
     }
     room.closed = TakeFlag(r, "lobby room: closed");
     room.waits = TakeFlag(r, "lobby room: waits");
+    room.unfit = TakeFlag(r, "lobby room: unfit");
     r.fits(!room.waits || (room.yours != 0 && !room.start), "lobby room: waits with no seat or with a start", room.yours);
-    // a closed room is the word alone: no seat of the reader's, no start, nothing listed (lobby_wire.hpp)
+    // a closed room, and one that says unfit, is the word alone: no seat of the reader's, no start, nothing listed (lobby_wire.hpp)
     bool any_seat = false;
     for (const LobbySeat &seat : room.seats) {
         any_seat = any_seat || seat.state != SeatState::kOpen;
     }
-    r.fits(!room.closed || (room.yours == 0 && !room.start && room.profiles.empty() && !any_seat), "lobby room: closed with a seat or a start", room.yours);
+    const bool alone = room.yours == 0 && !room.start && room.profiles.empty() && !any_seat;
+    r.fits(!room.closed || alone, "lobby room: closed with a seat or a start", room.yours);
+    r.fits(!room.unfit || (alone && !room.closed), "lobby room: unfit with a seat or a start", room.yours);
     // two seats on one hero: each player a different hero (design-principles F2)
     for (std::size_t a = 0; a < room.seats.size(); ++a) {
         for (std::size_t b = a + 1; b < room.seats.size(); ++b) {

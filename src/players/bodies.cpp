@@ -34,6 +34,7 @@
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
+#include "coop/players/bank_order.hpp"
 #include "coop/players/comes_in.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/fish_body.hpp"
@@ -41,6 +42,7 @@
 #include "coop/players/game_api.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/key_items.hpp"
+#include "coop/players/leave.hpp"
 #include "coop/players/loan.hpp"
 #include "coop/players/place_lead.hpp"
 #include "coop/players/player_table.hpp"
@@ -52,9 +54,11 @@
 #include "coop/players/shot.hpp"
 #include "coop/players/support.hpp"
 #include "coop/players/swap_set.hpp"
+#include "coop/players/town_parts.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/players/trade.hpp"
 #include "coop/players/world.hpp"
+#include "coop/state/checksum.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/own_textures.hpp"
 #include "coop/state/own_words.hpp"
@@ -94,6 +98,8 @@ struct Body {
     bool          loaded = false;
     bool          game_body = false; // the game's own (the first member's): its entries are the scene's
     bool          mid_place = false; // loaded while the place went on: it stands where it is put, not where the place begins
+    bool          no_hand = false;   // its weapon did not load by the step, and its record is as it was then (worn.ipp)
+    std::string_view waits_for;      // what holds its load by the step back, for the log alone
     bool          refused = false;   // it had no room here, or did not load: the place's next start loads it
     int           chr = -1;
     int           room = -1;
@@ -153,6 +159,15 @@ struct PlaceState {
 };
 PlaceState g_place;
 
+// A town's map was loaded and its arrival event is not over yet. from: where the first player stood as the others were stood beside it (JoinPlace);
+// none: nobody was stood in it (a map jump in the town's loop keeps the bodies where they stood in the place before).
+struct Arrival {
+    std::optional<std::array<float, 3>> from;
+};
+// SHARED, lifetime: floor. From a town's map load until its arrival event is over (ArrivalStep). sum: none: carried with a state (one may be taken
+// in that event); what it decides, where they stand, is summed.
+std::optional<Arrival> g_arrival;
+
 Body &BodyRow(PlayerNo player) {
     return g_place.bodies[static_cast<std::size_t>(player.row())];
 }
@@ -190,7 +205,7 @@ std::optional<PlayerNo> StartsPlace() {
     if (user == nullptr || SwitchOn(TestSwitch::kHeroByNumber) || SwitchOn(TestSwitch::kPlaceBodyStory)) {
         return GameBodyPlayer();
     }
-    return lead::Starts(GlobalsNow(), SwitchOn(TestSwitch::kLentLeads) ? 0u : lead::Lends(user->party_member));
+    return lead::Starts(GlobalsNow(), SwitchOn(TestSwitch::kLentLeads) ? 0u : lead::Lends(user->party_member, loan::LentBits()));
 }
 
 // The room of a player's further body, by the two numbers alone, never by who loaded first (DC1 coop_party_gapstandin.ipp:8 BodyBlockPair,
@@ -332,10 +347,16 @@ int BadgeForm(const CUserDataManager &user, int badge) {
 namespace {
 
 // The monster number the player's body loads by: a badge's its own form (BadgeForm), a hero's none (it loads as its person).
-s16 FormToLoad(PlayerNo player, const CUserDataManager &user) {
+s16 MonsterToLoad(PlayerNo player, const CUserDataManager &user) {
     const std::optional<Character> character = roster::CharacterOf(player);
     const std::optional<int>       badge = character ? character->badge() : std::nullopt;
     return badge ? static_cast<s16>(BadgeForm(user, *badge)) : s16{0};
+}
+
+// The monster number the player keeps with its own character: the one that loads by, a hero's Monica's own (as PlaceBody leaves it).
+s16 OwnMonster(PlayerNo player, const CUserDataManager &user) {
+    const std::optional<Character> own = roster::CharacterOf(player);
+    return own && own->badge() ? MonsterToLoad(player, user) : loan::MonicaForm();
 }
 
 // Before the game loads its own body at a place's start: the globals name the body of the player it is (StartsPlace), so a badge player's
@@ -367,7 +388,7 @@ void PlaceBody() {
         }
     }
     if (plays.badge()) {
-        user->monster_id = FormToLoad(*starts, *user);
+        user->monster_id = MonsterToLoad(*starts, *user);
     }
     user->SetActiveChrNo(plays.OwnBody().chr_no());
     Say("players: the place's own body is player %d's: hero %d, monster %d", starts->number(), static_cast<int>(user->active_chr_no),
@@ -586,7 +607,7 @@ void LoadBodies(std::span<u8> read, CUserDataManager *user, int town) {
             }
             body.room = r;
             room.user = player.row();
-            if (LoadBody(body, Into(room), read, user, town, FormToLoad(player, *user))) {
+            if (LoadBody(body, Into(room), read, user, town, MonsterToLoad(player, *user))) {
                 Say("players: player %d's body loaded as hero %d (monster %d), room %d, texture block %d, model %s", player.number(), body.chr, body.from.monster, r,
                     room.texb, ModelRead(body, room.texb).c_str());
             }
@@ -628,6 +649,9 @@ void BindSessionFields() {
     if (user == nullptr) {
         Say("players: no user data at the place's start: the swap set is not bound");
         return;
+    }
+    if (SwitchOn(TestSwitch::kWornPartLate)) {
+        WornStart();
     }
     swap::BindAddress(&BattleParamater, sizeof BattleParamater, "BattleParamater");
     swap::Bind(&user->active_chr_no, sizeof user->active_chr_no, "active_chr_no");
@@ -916,7 +940,7 @@ bool LoadJoinersBody(PlayerNo player, int wanted) {
         if (!game) {
             g_place.rooms[storage].user = player.row();
         }
-        if (LoadBody(body, into, std::span<u8>(reinterpret_cast<u8 *>(read.get()), kReadQuadwords * sizeof(u_long128)), user, floor ? 0 : 1, FormToLoad(player, *user))) {
+        if (LoadBody(body, into, std::span<u8>(reinterpret_cast<u8 *>(read.get()), kReadQuadwords * sizeof(u_long128)), user, floor ? 0 : 1, MonsterToLoad(player, *user))) {
             texb = into.texb;
             break;
         }
@@ -945,6 +969,9 @@ static void AwayNoMore(PlayerNo player, const std::optional<ResidentNo> &residen
     const PlayerAway here = resident ? SessionRow(resident->player()).away : away;
     away = PlayerAway{.map = away.map, .stands = away.stands, .number = away.number, .door = here.door, .floor = here.floor, .build = here.build,
                        .house = here.house, .villagers = here.villagers, .part = here.part};
+    if (resident) {
+        PartAsBeside(player, resident->player());
+    }
     trade::Moved();
     if (g_place.place == Place::kDungeon) {
         support::FloorReveals(player);
@@ -1000,7 +1027,7 @@ static void StandAtFloorStart(PlayerNo player, CCharacter2 *beside) {
 
 // Whether the place has ground there, at the feet or a little below: the game's own look under a body that walks (gameutil.cpp MoveCheck), as
 // wide as its feet, so one that stands past an edge has ground.
-static bool GroundAt(const float *at) {
+bool GroundAt(const float *at) {
     constexpr float               kEye = 12.0f, kDrop = 40.0f, kRound = 10.0f;
     const std::unique_ptr<CCPoly[]> polys(new CCPoly[256]);
     sceVu0FVECTOR                 from = {at[0], at[1] + kEye, at[2], 1.0f}, ground{};
@@ -1017,9 +1044,10 @@ static bool GroundAt(const float *at) {
 
 // The ground it went from may be gone as it comes back (another part of the town is read now: DCO2-NEW-coop-s10-part-given): it stands
 // beside who is here then, as one who comes into a running place does. By the place's own ground, so alike on every copy.
-static void StandOnGround(PlayerNo player, const float *at, CCharacter2 *beside) {
+// Whether it stays where it was.
+static bool StandOnGround(PlayerNo player, const float *at, CCharacter2 *beside) {
     if (beside == nullptr || GroundAt(at) || SwitchOn(TestSwitch::kDoorPlaceStays)) {
-        return;
+        return true;
     }
     sceVu0FVECTOR here{}, spot{};
     beside->GetPosition(here);
@@ -1028,6 +1056,7 @@ static void StandOnGround(PlayerNo player, const float *at, CCharacter2 *beside)
     BodyRow(player).object->SetPosition(spot);
     BodyRow(player).object->ResetDAPosition();
     Say("players: player %d's place has no ground now (%.1f %.1f %.1f): it stands beside who is here, at %.1f %.1f %.1f", player.number(), at[0], at[1], at[2], spot[0], spot[1], spot[2]);
+    return false;
 }
 
 // A player who went out of this place by a door comes back to it (StepOut): its body, its fields and its resources are here as it
@@ -1051,6 +1080,8 @@ static bool JoinAtDoor(PlayerNo player) {
     if (inside != 0 && inside != door.inside) {
         TakeWayOut(player, resident->player());
     }
+    const PlayerAway &said = SessionRow(player).away;
+    int part = said.part != 0 ? PartsWord::From(said.part).own : static_cast<int>(said.last_part); // (its own part of the town, by its word: unchanged, it is not said again)
     swap::Enter(player, false);
     body.object->SetPosition(door.at);
     body.object->SetRotation(0.0f, mgAngleLimit(std::numbers::pi_v<float> + door.turn[1]), 0.0f);
@@ -1058,12 +1089,13 @@ static bool JoinAtDoor(PlayerNo player) {
     if (floor) {
         StandAtFloorStart(player, BodyRow(resident->player()).object);
     } else if (inside == 0) {
-        StandOnGround(player, door.at, BodyRow(resident->player()).object);
+        part = StandOnGround(player, door.at, BodyRow(resident->player()).object) ? part : 0;
     }
     BattleParamater.SetChrNo(GetUserDataMan()->active_chr_no);
     swap::Leave(player, false);
     door = PlayerDoor{};
     AwayNoMore(player, resident);
+    PartKept(player, inside == 0 ? part : 0);
     FloorRow(player).body = BodySlot::FromSlot(0);
     if (IsResident(player)) {
         swap::Handover(resident->player(), player);
@@ -1085,9 +1117,10 @@ std::uint32_t DoorBehind() {
 void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
     Body &body = BodyRow(player);
     const PlayerAway was = SessionRow(player).away;
+    const std::uint32_t last_part = !InPlace(player) ? was.last_part : CurrentPlace() == Place::kTown ? static_cast<std::uint32_t>(PartsWordOf(player).own) : 0;
     const PlayerAway now{.away = true, .map = keeps_where ? was.map : 0, .stands = keeps_where ? was.stands : 0, .number = was.number,
                          .floor = keeps_where ? was.floor : 0, .build = keeps_where ? was.build : 0, .house = keeps_where ? was.house : 0,
-                         .villagers = keeps_where ? was.villagers : 0, .part = keeps_where ? was.part : 0, .half = keeps_where ? was.half : 0};
+                         .villagers = keeps_where ? was.villagers : 0, .part = keeps_where ? was.part : 0, .last_part = last_part, .half = keeps_where ? was.half : 0};
     if (!InPlace(player) || body.object == nullptr) {
         if (roster::In(player)) { // (in the group, its body still to come here: elsewhere now all the same, so no place of this group's
             SessionRow(player).away = now; // loads one, and its next In does)
@@ -1233,6 +1266,9 @@ bool JoinPlace(PlayerNo player) {
     if (beside != nullptr) {
         beside->GetPosition(pos);
         body.object->SetRotation(beside->rotation);
+        if (!body.mid_place && g_place.place == Place::kTown && !g_arrival) { // (a jump's own mark stays: the others were stood by nobody)
+            g_arrival = Arrival{std::array<float, 3>{pos[0], pos[1], pos[2]}};
+        }
     }
     if (!body.mid_place || beside == nullptr || !FreeSpotBeside(player, pos, pos)) {
         pos[0] += 30.0f * static_cast<float>(before); // (at the place's start the game then stands each where the place begins)
@@ -1509,8 +1545,8 @@ std::optional<PlayerPlace> WhereIs(PlayerNo player) {
     }
     if (const PlayerAway &away = SessionRow(player).away; away.away) {
         std::optional<PlayerPlace> place = PlaceOfWord(away.map);
-        if (place && place->kind == Place::kTown && place->map_no == kTownOfParts && IsTownPart(static_cast<int>(away.part))) {
-            place->part = static_cast<int>(away.part);
+        if (place && place->kind == Place::kTown && place->map_no == kTownOfParts && IsTownPart(PartsWord::From(away.part).own)) {
+            place->part = PartsWord::From(away.part).own;
         }
         return place;
     }
@@ -1518,7 +1554,8 @@ std::optional<PlayerPlace> WhereIs(PlayerNo player) {
     if (g_place.place != Place::kTown) {
         return PlayerPlace{g_place.place, main};
     }
-    const int sub = GetSubMapNo(); // (the scene's own number of it stays from the town before: MapJump sets this one alone back)
+    // (the scene's own number of it stays from the town before: MapJump sets this one alone back; outdoors each player's own part)
+    const int sub = InInterior() != 0 ? GetSubMapNo() : OwnPart(player);
     return PlayerPlace{g_place.place, TownMap(main, sub, InInterior() != 0), main == kTownOfParts && IsTownPart(sub) ? sub : 0};
 }
 
@@ -1815,15 +1852,18 @@ void GoneBodiesOut() {
 }
 
 #include "coop/players/body_as_giver.ipp"
+#include "coop/players/scene_hero.ipp"
+#include "coop/players/worn.ipp"
 
 std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
     std::vector<PlayerNo> changed;
-    if (InPass() || g_place.scene == nullptr || (!trade::DueNow() && !trade::ChangeNow())) {
+    if (InPass() || g_place.scene == nullptr || (!trade::DueNow() && !trade::ChangeNow() && !HeroBackDue())) {
         return changed;
     }
     if (!WorldInField()) {
         return changed; // the world is not in its field (a scene): the change waits for it
     }
+    HeroesBack(game); // (a scene's hero first: a trade then finds each as the Roster has them)
     while (const std::optional<trade::Change> change = trade::ChangeNow()) { // each player's own change, the lowest first
         const Character now = roster::WhoseBody(change->player, change->to);
         const bool      floors = seal::GivesKept(now); // (the floor's rule, before the body changes)
@@ -1907,9 +1947,66 @@ void ArrivalPasses(void (*place)(CScene *), CScene *scene) {
             placed += player ? 1 : 0;
         },
         [](PlayerNo) { return true; }, false);
+    g_arrival.reset(); // (the game has stood each of them itself)
     Say("players: a door's arrival placed %d members", placed);
 }
+
+// Whoever else is in the place stands beside its first player: at the free spot nearest to that one, turned as that one is.
+void StandRestBeside(CCharacter2 *first) {
+    sceVu0FVECTOR at{};
+    first->GetPosition(at);
+    for (PlayerNo player : AllPlayers()) {
+        CCharacter2 *const body = InPlace(player) && !IsResident(player) ? BodyOf(player) : nullptr;
+        if (body == nullptr) {
+            continue;
+        }
+        sceVu0FVECTOR spot{};
+        std::copy_n(at, 4, spot);
+        FreeSpotBeside(player, at, spot); // (none free: the spot itself, ground at least)
+        body->SetPosition(spot);
+        body->SetRotation(first->rotation);
+        body->ResetDAPosition();
+    }
+}
 } // namespace
+
+namespace coop {
+
+void ResetArrival() {
+    g_arrival.reset();
+}
+
+void ArrivalBegins() {
+    g_arrival.reset();
+    if (Resident()) { // (bodies stand from the place before; at a place's start there are none, and JoinPlace says where it stood them)
+        g_arrival.emplace();
+    }
+}
+
+// A town's arrival event moves the body of "the player" alone, after everyone was stood beside it (JoinPlace) or with the others still where they
+// stood in the place before (a map jump, editloop.cpp TownMenuMove): it is over, so the others go where the first one is now (DC1
+// coop_town.cpp SeatPlaceRound, at its load too). Not before: a scene shows whom the game shows, where it has them.
+void ArrivalStep() {
+    if (!g_arrival || !PlaceFree()) {
+        return;
+    }
+    const Arrival                   arrival = *std::exchange(g_arrival, std::nullopt);
+    const std::optional<ResidentNo> resident = Resident();
+    CCharacter2 *const              first = resident ? BodyOf(resident->player()) : nullptr;
+    if (first == nullptr || SwitchOn(TestSwitch::kArrivalRestStays)) {
+        return;
+    }
+    constexpr float kMoved = 24.0f; // (nearer: the others stand beside it still)
+    sceVu0FVECTOR   at{};
+    first->GetPosition(at);
+    if (arrival.from && std::hypot(at[0] - (*arrival.from)[0], at[1] - (*arrival.from)[1], at[2] - (*arrival.from)[2]) < kMoved) {
+        return;
+    }
+    StandRestBeside(first);
+    Say("players: the place's arrival is over: the others stand beside player %d at %.1f %.1f %.1f", resident->player().number(), at[0], at[1], at[2]);
+}
+
+} // namespace coop
 
 void CoopSeamFishingRead(const int *loop, const int *mode, const int *moves, int *fish_read, const int *bait, const int *baits, FISH_DATA *fish,
                          std::span<unsigned char> (*into)()) {
@@ -1935,31 +2032,72 @@ int CoopSeamEachBodyFirst(void (*place)(CScene *), CScene *scene) {
 // The game put its own player (the resident: its values are in the globals between steps) and this copy's camera at a loaded town autosave's
 // spot, on every copy after the same frame: whoever else is in the place stands beside it, as at the place's start, not left where that was.
 void CoopSeamKeptSpotTaken() {
+    StandBesideFirst("the save's kept spot");
+}
+
+void coop::StandBesideFirst(const char *what) {
     const std::optional<ResidentNo> resident = Resident();
     CCharacter2 *const              first = resident && !InPass() && ResidentHolds() ? BodyOf(resident->player()) : nullptr;
     if (first == nullptr) {
         return; // (the plain game)
     }
-    sceVu0FVECTOR at{};
-    first->GetPosition(at);
-    for (PlayerNo player : AllPlayers()) {
-        CCharacter2 *const body = InPlace(player) && !IsResident(player) ? BodyOf(player) : nullptr;
-        if (body == nullptr) {
-            continue;
-        }
-        sceVu0FVECTOR spot{};
-        std::copy_n(at, 4, spot);
-        FreeSpotBeside(player, at, spot); // (none free: the spot itself, ground at least)
-        body->SetPosition(spot);
-        body->SetRotation(first->rotation);
-        body->ResetDAPosition();
-    }
+    g_arrival.reset(); // (it is stood by here)
+    StandRestBeside(first);
     for (PlayerNo player : AllPlayers()) {
         if (const CCharacter2 *body = InPlace(player) ? BodyOf(player) : nullptr; body != nullptr) {
             sceVu0FVECTOR stands{};
             BodyOf(player)->GetPosition(stands);
-            Say("players: the save's kept spot: player %d at %.1f %.1f %.1f", player.number(), stands[0], stands[1], stands[2]);
+            Say("players: %s: player %d at %.1f %.1f %.1f", what, player.number(), stands[0], stands[1], stands[2]);
         }
+    }
+}
+
+mgCMemory *CoopSeamSceneHeroBuffer(mgCMemory *game) { // (the load begins: whether it succeeds or not, the body is no more what it was)
+    const std::optional<MenuStorage> own = SwitchedStorage();
+    if (const std::optional<PlayerNo> player = SwitchedPlayer(); own && player && GetUserDataMan() != nullptr) {
+        BodyRow(*player).chr = GetUserDataMan()->active_chr_no;
+        FloorRow(*player).scene_hero = true;
+    }
+    return own ? own->buffer : game;
+}
+
+mgCMemory *CoopSeamSceneHeroStacks(mgCMemory *game) {
+    const std::optional<MenuStorage> own = SwitchedStorage();
+    return own ? own->stacks : game;
+}
+
+int CoopSeamSceneHeroBlock(int game) {
+    const std::optional<MenuStorage> own = SwitchedStorage();
+    return own ? own->texb : game;
+}
+
+void CoopSeamSceneHeroLoaded(CActionChara *chara) {
+    const std::optional<PlayerNo> player = SwitchedPlayer();
+    const CUserDataManager *const user = GetUserDataMan();
+    if (!player || user == nullptr) {
+        return;
+    }
+    Body &body = BodyRow(*player);
+    body.object = chara;
+    body.from = WornNow(*user, body.chr);
+    CoopSeamCharaPortOpened(chara, 1);
+    Say("players: scene: its script puts hero %d into player %d's body", body.chr, player->number());
+}
+
+int CoopSeamMenuBodyByStep() {
+    return MenuBodyByStep() ? 1 : 0;
+}
+
+void CoopSeamMenuWorldBody(signed char *into_world) {
+    if (MenuBodyByStep()) {
+        *into_world = 0;
+    }
+}
+
+void CoopSeamMenuWorldBodyOver(unsigned char *sound, short *body) {
+    if (MenuBodyByStep()) {
+        *sound = 0;
+        *body = 0;
     }
 }
 
@@ -2070,6 +2208,7 @@ void CoopSeamCharaPortOpened(CActionChara *chara, int open_port) {
 void CoopSeamTownReady(CScene *scene, mgCMemory *arena, int step) {
     if (step == 0) {
         NewPlace(Place::kTown, scene, arena);
+        RoomsReserved(arena); // (a session open or not: before the bodies', so alike)
         if (SessionOpen()) {
             PlaceBody(); // (the town reads the active body next: editloop.cpp:858)
             BindPlaceFields(scene);

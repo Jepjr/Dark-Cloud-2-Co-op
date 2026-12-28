@@ -20,6 +20,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/ship_battle.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/arrival_document.hpp"
@@ -182,8 +183,8 @@ void SaveBoard(std::vector<unsigned char> &to, const void *from, std::size_t siz
 }
 
 void LoanPart(PlayerNo player, state::Fields &fields) {
-    const std::optional<HeroId> hero = roster::PersonOf(player);
-    const int                   person = hero ? hero->chr_no() : -1;
+    const std::optional<HeroId> hero = roster::Of(player).character.Person(); // (one who dropped has its loan still)
+    const int                   person = hero && roster::HolderOf(Character::Hero(*hero)) == player ? hero->chr_no() : -1;
     const unsigned char         lent = person >= 0 && person < kPersons && g_loans.lent[person] ? 1 : 0;
     fields.Field("lent", &lent, 1);
     fields.Field("Monica's form", &g_loans.form, sizeof g_loans.form);
@@ -222,15 +223,22 @@ std::int16_t MonicaForm() {
     return g_loans.form;
 }
 
-unsigned LentBits() {
-    if (const CUserDataManager *user = GetUserDataMan(); !g_loans.stepped) {
-        return user != nullptr && InWorld() ? lead::Lends(user->party_member) : 0u;
-    }
+namespace {
+// The loans under way, as party bits.
+unsigned UnderWay() {
     unsigned bits = 0;
     for (int person = 0; person < kPersons; ++person) {
         bits |= g_loans.lent[person] ? 1u << person : 0u;
     }
     return bits;
+}
+} // namespace
+
+unsigned LentBits() {
+    if (const CUserDataManager *user = GetUserDataMan(); !g_loans.stepped) {
+        return user != nullptr && InWorld() ? lead::Lends(user->party_member, UnderWay()) : 0u;
+    }
+    return UnderWay();
 }
 
 void Step() {
@@ -254,13 +262,14 @@ void Step() {
     }
     (void)MonicaForm(); // (as it is now, before a trade or a badge player's lead)
     g_loans.stepped = true;
-    const unsigned lends = lead::Lends(user->party_member);
+    const unsigned lends = lead::Lends(user->party_member, UnderWay());
     int            in = 0;
-    unsigned char  played[kPersons]{};
+    unsigned char  whose[kPersons]{};
     for (PlayerNo player : AllPlayers()) {
         in += roster::In(player) ? 1 : 0;
-        if (const std::optional<HeroId> hero = roster::PersonOf(player)) { // (a badge has no record of the story's to lend)
-            played[hero->chr_no()] = static_cast<unsigned char>(player.number());
+        const std::optional<HeroId> hero = roster::Of(player).character.Person(); // (a badge has no record of the story's to lend)
+        if (hero && roster::HolderOf(Character::Hero(*hero)) == player) {
+            whose[hero->chr_no()] = static_cast<unsigned char>(player.number());
         }
     }
     for (int person = 0; person < kPersons; ++person) {
@@ -277,10 +286,10 @@ void Step() {
             g_loans.lent[person] = false;
             g_loans.own[person] = CHARA_DATA{};
             g_loans.player[person] = 0;
-            Say("players: hero %d's loan ends (%s): its own record is back", person, joined ? "the story joined it" : "not played");
+            Say("players: hero %d's loan ends (%s): its own record is back", person, joined ? "the story joined it" : "nobody's any more");
         }
-        if (g_loans.lent[person] && played[person] != 0) {
-            g_loans.player[person] = played[person];
+        if (g_loans.lent[person] && whose[person] != 0) {
+            g_loans.player[person] = whose[person];
         }
     }
 }
@@ -410,7 +419,9 @@ void CoopSeamHeroLoanParty(int *party) {
 
 void CoopSeamHeroLoanChange(int *change, int change_mask) {
     if (change != nullptr) {
-        *change |= static_cast<int>(loan::Lent()) & change_mask;
+        const CUserDataManager *const user = GetUserDataMan();
+        const bool                    opens = user != nullptr && ship_battle::Opens(); // (the mask is the ship battle's script's: none here)
+        *change |= opens ? user->chara_change | static_cast<int>(loan::Lent()) : static_cast<int>(loan::Lent()) & change_mask;
     }
 }
 

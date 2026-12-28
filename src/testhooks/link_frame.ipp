@@ -134,20 +134,29 @@ void WorldMapFrame(const coop::link::Now &now) {
     std::istringstream setups(maps != nullptr ? maps : "");
     for (std::string setup; came && setups >> setup;) {
         long long frame = 0;
-        int       number = 0, map = 0, floor = 0, alone = 0; // (alone: on that copy only, as a player's way is while it is cut off: the others hear nothing of it)
-        if (std::sscanf(setup.c_str(), "%lld:%d:%d:%d:%d", &frame, &number, &map, &floor, &alone) < 3 || static_cast<long long>(now.next) != frame ||
+        char      name[32]{}; // (a map's number, or its name as the scripts have it: f01, i03h03)
+        int       number = 0, floor = 0, alone = 0; // (alone: on that copy only, as a player's way is while it is cut off: the others hear nothing of it)
+        if (std::sscanf(setup.c_str(), "%lld:%d:%31[^:]:%d:%d", &frame, &number, name, &floor, &alone) < 3 || static_cast<long long>(now.next) != frame ||
             (alone != 0 && alone != coop::testhooks::ThisCopy())) {
             continue;
         }
         if (alone != 0 && !g_link_row.world_map_taken.insert(setup).second) {
             continue; // (that copy's own way, gone already: a replay of the giver's frames holds no second one)
         }
+        char      *end = nullptr;
+        const long given = std::strtol(name, &end, 10);
+        const bool named = *end != '\0';
+        const int  map = named ? SearchMapNo(name) : static_cast<int>(given);
+        if (map < 0) {
+            Say("row: link world map nowhere: no map is named " + std::string(name));
+            continue;
+        }
         if (const auto player = coop::PlayerNo::FromNumber(number); player && coop::BodyOf(*player) != nullptr) {
             if (floor > 0) {
                 coop::link::TakenForTest(); // (the dungeon's first event runs on the tick its mode starts: they stand there by then, as in play)
             }
             coop::LeaveByMenu(*player, floor > 0 ? LOOP_DUNGEON : LOOP_EDIT, map, floor);
-            Say("row: link world map player=" + std::to_string(number) + " map=" + std::to_string(map) + " frame=" + std::to_string(frame));
+            Say("row: link world map player=" + std::to_string(number) + " map=" + std::to_string(map) + " frame=" + std::to_string(frame) + (named ? " name=" + std::string(name) : std::string()));
         }
     }
 }
@@ -407,6 +416,7 @@ void CultureFrame(const coop::link::Now &now) {
 } // namespace
 
 #include "coop/testhooks/link_kept.ipp"
+#include "coop/testhooks/link_ship.ipp"
 
 // DC2_LINK_LATE_SEAT: copy 1's friend seated in its game under way, as the lobby's room does (lobby_talk.cpp).
 void LateSeat(long long row_tick, const coop::link::Now &now) {
@@ -494,6 +504,7 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
     KeptFrame(now);
     coop::testhooks::ModRowFrame(Say);
     CutRowFrame(now, row_tick);
+    ShipFrame(now);
     WorldMapFrame(now);
     BuildFrame(now);
     CultureFrame(now);
@@ -571,6 +582,7 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
     if ((now.next - 1) % 10 == 0) {
         PoseLines(static_cast<long long>(now.next - 1));
     }
+    FightLine(static_cast<long long>(now.next - 1));
     if (const int clock = GetPlayTimeCountFlag() != 0 ? 1 : 0; clock != g_link_row.clock) {
         g_link_row.clock = clock; // the world's play-time count, on or off (an own pause never stops it)
         Say("row: link clock frame=" + std::to_string(now.next - 1) + " on=" + std::to_string(clock));
@@ -718,7 +730,8 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
         // off: on again at its frame 1, as an arriver's)
         g_link_row.offers_said = g_link_row.anchors_said = g_link_row.moves_said = g_link_row.wait_ms_seen = 0;
         g_link_row.arrived_said = g_link_row.arriving_said = false;
-        g_link_row.clock_on = g_link_row.clock_on && !g_link_row.arrives;
+        // (so does a joiner restarted: it asks its leader for an offer again, though it opens as it first did)
+        g_link_row.clock_on = g_link_row.clock_on && !g_link_row.arrives && (back || g_link_row.join_copy != copy);
         if (std::all_of(std::begin(g_link_row.peer), std::end(g_link_row.peer), [](std::uint32_t at) { return at == 0; })) {
             // (one PC: its link closed the Endpoint the row opened at its start; opened again at the port it linked on, so the
             // other copy hears it at its address, as a copy restarted there)

@@ -44,7 +44,14 @@ constexpr std::uint64_t kTex0Key = 0x3FFFull | (0x3FFFull << 37);
 // LOCAL, lifetime: process. Where a window's message table was put (its own two fields), and each table's key, made once.
 [[clang::no_destroy]] std::vector<const dc2::text::MessageTable *> g_holders; // (never destroyed, this and the next: a static arena's end asks MainStackBegun)
 [[clang::no_destroy]] std::map<std::uint64_t, std::string> g_tables; // LOCAL, lifetime: process. By the table's address, which the game never frees.
-std::vector<const Mot_List *>                g_motions; // LOCAL, lifetime: process. Every motion set's anchor registered here (a live one: MotionKey).
+// A motion set by its anchor, and its key as made for the registration of that stamp (character_motion.cpp Register gives each its own, and
+// its actions never change after).
+struct MotionSet {
+    const Mot_List *anchor;
+    std::uint32_t   stamp = 0;
+    std::string     key;
+};
+std::vector<MotionSet> g_motions; // LOCAL, lifetime: process. Every motion set registered here (a live one: MotionKeys).
 
 std::uint64_t At(const void *address) {
     return reinterpret_cast<std::uintptr_t>(address);
@@ -140,12 +147,36 @@ Word StampWord(const Mot_List *anchor) {
     return {at & ~std::uint64_t{7}, std::uint64_t{0xFFFFFFFFu} << ((at & 7) * 8)};
 }
 
-std::vector<Thing> Things(const SetRanges &set) {
+// Every live motion set with its key; those forgotten, their arena handed out again, go. How many keys were made now.
+std::size_t MotionKeys(bool afresh) {
+    std::size_t made = 0;
+    std::erase_if(g_motions, [&](MotionSet &set) {
+        tagMOTION_TYPE motion{};
+        motion.motion_list = const_cast<Mot_List *>(set.anchor);
+        if (character_motion::Actions(motion).empty()) { // (asked first: it reads the anchor only while that memory is its own)
+            return true;
+        }
+        std::uint32_t stamp = 0;
+        std::memcpy(&stamp, set.anchor->unk_1C, sizeof stamp);
+        if (afresh || set.key.empty() || set.stamp != stamp) {
+            set.stamp = stamp;
+            set.key = MotionKey(set.anchor);
+            made++;
+        }
+        return false;
+    });
+    return made;
+}
+
+std::vector<Thing> Things(const SetRanges &set, coop::state::WordsTook *took = nullptr, bool afresh = false) {
     std::vector<Thing> out;
-    std::erase_if(g_motions, [](const Mot_List *anchor) { return MotionKey(anchor).empty(); }); // (forgotten, its arena handed out again)
-    for (const Mot_List *anchor : g_motions) {
-        if (set.Holds(anchor) && !coop::SwitchOn(coop::TestSwitch::kMotionStampGiver)) { // (the twin motion-stamp-giver: the giver's stamp, as before)
-            out.push_back({kMotion, At(anchor), MotionKey(anchor), {StampWord(anchor)}});
+    const std::size_t  made = MotionKeys(afresh || coop::SwitchOn(coop::TestSwitch::kGiverKeysAfresh)); // (the twin: each at every take, as before)
+    if (took != nullptr) {
+        *took = {g_motions.size(), made};
+    }
+    for (const MotionSet &motion : g_motions) {
+        if (set.Holds(motion.anchor) && !coop::SwitchOn(coop::TestSwitch::kMotionStampGiver)) { // (the twin motion-stamp-giver: the giver's stamp, as before)
+            out.push_back({kMotion, At(motion.anchor), motion.key, {StampWord(motion.anchor)}});
         }
     }
     for (int i = 0; mgTexManager.texture_buf != nullptr && i < mgTexManager.texture_max; ++i) {
@@ -215,8 +246,13 @@ bool coop::state::SetRanges::Holds(std::uint64_t address) const {
     return next != ranges_.begin() && address < std::prev(next)->second;
 }
 
-void coop::state::OwnWordsTake(const SetRanges &set, SideWriter &out) {
-    const std::vector<Thing> things = Things(set);
+void coop::state::OwnWordsAhead() {
+    MotionKeys(false);
+}
+
+coop::state::WordsTook coop::state::OwnWordsTake(const SetRanges &set, SideWriter &out, bool afresh) {
+    WordsTook                took;
+    const std::vector<Thing> things = Things(set, &took, afresh);
     out.Word(things.size());
     for (const Thing &thing : things) {
         out.Word(thing.kind);
@@ -234,6 +270,7 @@ void coop::state::OwnWordsTake(const SetRanges &set, SideWriter &out) {
         out.Word(map.resource_dependencies->size());
         out.Bytes(map.resource_dependencies->data(), map.resource_dependencies->size() * sizeof(Entry));
     });
+    return took;
 }
 
 std::vector<coop::state::GiverTexture> coop::state::TexturesOf(SideReader in) {
@@ -344,8 +381,8 @@ std::vector<std::uint64_t> coop::state::OwnWordAddresses(const SetRanges &set) {
 }
 
 void CoopSeamMotionSet(const Mot_List *anchor) {
-    if (anchor != nullptr && std::find(g_motions.begin(), g_motions.end(), anchor) == g_motions.end()) {
-        g_motions.push_back(anchor);
+    if (anchor != nullptr && std::none_of(g_motions.begin(), g_motions.end(), [&](const MotionSet &set) { return set.anchor == anchor; })) {
+        g_motions.push_back({.anchor = anchor});
     }
 }
 

@@ -14,6 +14,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/ship_battle.hpp"
 #include "coop/players/trade.hpp"
 #include "coop/seam/coop_seam.hpp"
 
@@ -370,7 +371,15 @@ void Break(PlayerNo player, CGameDataUsed *scroll) {
 using namespace coop;
 
 void CoopSeamSealSwitch(int *chara_no, int active) {
-    if (!SessionOpen() || BattleAreaScene == nullptr || *chara_no == active || SwitchOn(TestSwitch::kSealGameOwn)) {
+    if (!SessionOpen() || BattleAreaScene == nullptr || *chara_no == active) {
+        return;
+    }
+    if (ship_battle::KeepsHero()) {
+        LogLine("players: ship battle: event 510 asks for hero %d: nobody is switched\n", *chara_no);
+        *chara_no = active;
+        return;
+    }
+    if (SwitchOn(TestSwitch::kSealGameOwn)) {
         return;
     }
     const std::optional<HeroId> hero = seal::FloorsHero(BattleAreaScene->floor_status);

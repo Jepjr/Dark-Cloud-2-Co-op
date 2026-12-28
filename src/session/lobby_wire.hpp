@@ -8,6 +8,8 @@
 // Each carries its end (s7-lobby-leave; DC1 coop_lobby.cpp kBye, kTableClosed): a joiner's say with bye is its leave (said
 // three times, its seat freed at once), a room with closed is the host's (said three times to every seated joiner before its
 // Endpoint closes), so no copy is left waiting on one that went (design-principles B5).
+// A say carries its copy's Hello as one number (session HelloFit), and the host gives a seat only to one that is its own
+// (lobby_seats.hpp SayHeard; DC1's DCO-793, the host judges too); a room with unfit answers any other: it asks the Hello again.
 #pragma once
 
 #include <array>
@@ -43,6 +45,7 @@ struct LobbySay {
     int         hero = -1;
     bool        ready = false;
     bool        bye = false;
+    std::uint64_t fit = 0; // its copy's HelloFit (0: none, which fits no host); link's to fill, not the lobby's
     friend bool operator==(const LobbySay &, const LobbySay &) = default;
 };
 
@@ -57,6 +60,7 @@ struct LobbySeat {
 
 // The host's room as one joiner reads it. yours: the reader's seat, 1 to kMaxPlayers (0: no seat, the room is full).
 // closed: the host left its lobby, the room ended (no seat, no start, nothing listed: the word alone).
+// unfit: the reader's Hello is not the host's now: no seat, the word alone too (a stranger is told nobody's name).
 struct LobbyRoom {
     std::array<LobbySeat, kMaxPlayers> seats{};
     int                                yours = 0;
@@ -64,6 +68,7 @@ struct LobbyRoom {
     std::vector<std::string>           profiles;
     bool                               closed = false;
     bool                               waits = false; // the reader is ready and the host's game goes on in a place nobody can join now (s8-drop-in)
+    bool                               unfit = false;
     friend bool operator==(const LobbyRoom &, const LobbyRoom &) = default;
 };
 

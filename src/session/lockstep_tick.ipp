@@ -195,6 +195,9 @@ Due Lockstep::Take() {
     // What this copy knew of a player's earlier copy, or of its leaving: nothing of it is the one's that comes now.
     const auto forget = [this](PlayerNo player) {
         const int row = player.row();
+        if (departed_[row].leave >= 0 && SaidQuit(OutOfLeave(departed_[row].leave_why))) {
+            twin_quit_[row] = departed_[row]; // (the twin quit-mark-kept sets it again at this player's In)
+        }
         departed_[row] = Departure{};
         silence_[row] = SilenceHold{};
         hold_said_[row] = HoldSaid{};
@@ -205,7 +208,9 @@ Due Lockstep::Take() {
         heard_next_[row] = 0;
         pace_of_[row] = CatchUpPace{};
         totals_heard_[row] = -1;
-        apart_from_[row] = std::numeric_limits<Tick>::max();
+        if (!SwitchOn(TestSwitch::kInMarkKept)) {
+            apart_from_[row] = std::numeric_limits<Tick>::max();
+        }
         for (Tick &held : acked_[row]) {
             held = -1;
         }
@@ -223,6 +228,7 @@ Due Lockstep::Take() {
             Cut("player " + std::to_string(outcome.sender.number()) + "'s copy took this copy's player " + std::to_string(out->player.number()) +
                     " out at frame " + std::to_string(due.frame),
                 due.frame + 1, out->why == OutWhy::kCatchUp ? std::optional<Tick>(due.frame + 1) : std::nullopt); // (a catch-up's: its play counted through it)
+            cut_.past_gone = cut_.past_gone || out->why == OutWhy::kDropped;
         } else if (out && !settings_.own.Has(out->player)) {
             if (out->hero) { // (a friend new in the session: s8-drop-in)
                 forget(out->player);
@@ -283,6 +289,10 @@ Due Lockstep::Take() {
             catch_out_[row] = due.frame; // (weighed again from its own input's frames)
             in_again_[row] = SwitchOn(TestSwitch::kBackTotalsCompared) ? Tick{-1} : due.frame;
             forget(in->player);
+            if (SwitchOn(TestSwitch::kQuitMarkKept) && twin_quit_[row].leave >= 0) { // (the twin: DC1 DCO-4190)
+                departed_[row].leave = twin_quit_[row].leave, departed_[row].leave_why = twin_quit_[row].leave_why;
+                twin_quit_[row] = Departure{};
+            }
             Tell("row: link in again player=" + std::to_string(in->player.number()) + " frame=" + std::to_string(due.frame) + " pads_from=" +
                  std::to_string(in->pads_from));
         }

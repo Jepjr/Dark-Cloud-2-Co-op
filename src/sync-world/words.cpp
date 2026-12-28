@@ -14,6 +14,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
+#include "coop/players/before_fight.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
@@ -155,7 +156,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kItems: return between::WordFits(word.index, v);
         case WorldWhat::kFloorStood: return true; // (place 0, no floor: its value the house's door in a town, 0 outdoors)
         case WorldWhat::kVillagers: return v % 4 <= 2 && v / 4 <= 2;
-        case WorldWhat::kPart: return v == 0 || v == static_cast<std::uint32_t>(kTownOfParts) || IsTownPart(static_cast<int>(v));
+        case WorldWhat::kPart: return PartsWord::Fits(v);
         case WorldWhat::kPaidFor: return keys::PaidFits(word.index, v);
         case WorldWhat::kFound: return IsItem(word.index) && v <= static_cast<std::uint32_t>(SAVE_DUNGEON_FLOOR_NUM);
         case WorldWhat::kCount: break;
@@ -211,6 +212,10 @@ bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
                 swap::ModPlaceValuesOver(owner);
             }
         }
+        const std::uint32_t parts_town = PlaceWord(PlayerPlace{Place::kTown, kTownOfParts});
+        if (word.index == 0 && word.value != away.map && away.map != 0 && away.map != parts_town && away.house == 0 && away.part == 0) {
+            away.last_part = 0; // (it was in another place, no house, and goes on: its part of Palm Brinks is no more)
+        }
         if (!older) {
             (word.index == 0 ? away.map : away.stands) = word.value;
         }
@@ -234,7 +239,9 @@ bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
         return true;
     }
     if (word.what == WorldWhat::kPart) {
-        SessionRow(owner).away.part = word.value;
+        PlayerAway &away = SessionRow(owner).away;
+        away.part = word.value;
+        away.last_part = word.value != 0 ? static_cast<std::uint32_t>(PartsWord::From(word.value).own) : away.last_part;
         return true;
     }
     if (word.what == WorldWhat::kOwnTalkHalf) {
@@ -298,7 +305,11 @@ void PutWorld(const Record &record, const WorldWord &word) {
     CInventUserData  &ideas = user.invent_data;
     CEditData        *towns = GetSaveData()->edit_data;
     switch (word.what) {
-        case WorldWhat::kStoryBit: Bit(record.story[i / 32], i % 32, word.value != 0); break;
+        case WorldWhat::kStoryBit:
+            if (before::Heard(i, word.value != 0)) {
+                Bit(record.story[i / 32], i % 32, word.value != 0);
+            }
+            break;
         case WorldWhat::kMapBit: Bit(record.maps[i / kMapBits].flag[i % kMapBits / 32], i % 32, word.value != 0); break;
         case WorldWhat::kFloorBit: {
             u32 marks = record.floors[i / 16].flag;
@@ -550,7 +561,7 @@ std::vector<unsigned char> AwayBytes() {
 std::vector<unsigned char> AwayBytes(const PlayerAway (&rows)[kMaxPlayers]) {
     std::vector<unsigned char> bytes;
     for (const PlayerAway &away : rows) {
-        for (const std::uint32_t value : {away.away ? 1u : 0u, away.map, away.stands, away.number, away.door, away.floor, away.build, away.house, away.villagers, away.part, away.half}) {
+        for (const std::uint32_t value : {away.away ? 1u : 0u, away.map, away.stands, away.number, away.door, away.floor, away.build, away.house, away.villagers, away.part, away.last_part, away.half}) {
             for (int shift = 0; shift < 32; shift += 8) {
                 bytes.push_back(static_cast<unsigned char>(value >> shift));
             }
@@ -563,7 +574,7 @@ void TakeAway(const unsigned char *bytes) {
     for (PlayerNo player : AllPlayers()) {
         PlayerAway   &row = SessionRow(player).away;
         std::uint32_t away = 0;
-        for (std::uint32_t *value : {&away, &row.map, &row.stands, &row.number, &row.door, &row.floor, &row.build, &row.house, &row.villagers, &row.part, &row.half}) {
+        for (std::uint32_t *value : {&away, &row.map, &row.stands, &row.number, &row.door, &row.floor, &row.build, &row.house, &row.villagers, &row.part, &row.last_part, &row.half}) {
             *value = 0;
             for (int shift = 0; shift < 32; shift += 8) {
                 *value |= static_cast<std::uint32_t>(*bytes++) << shift;

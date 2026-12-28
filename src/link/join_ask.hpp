@@ -1,6 +1,7 @@
 // join_ask.hpp: the joiner's ask on the game's frame (s7-lobby; join_ask.cpp). Jep, 2026-12-09.
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -18,6 +19,8 @@ void HostListenFrame();
 // each it sends: NetplayHelloMake). The answer stays the reader thread's: a host in a load answers all the same.
 void PutHello(transport::Endpoint &endpoint);
 void HelloFrame(transport::Endpoint &endpoint);
+// The Hello last put, as one number (session HelloFit; 0: none whole yet): whom this host gives a seat to.
+std::uint64_t HelloFitSaid();
 
 // The lobby's messages (lobby_talk.cpp). The joiner's: the ask's Endpoint taken over once the Hello is the same, then once a
 // frame. The host's: once a frame on its listening Endpoint, given back (nothing once Start opened the link on its port).

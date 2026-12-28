@@ -37,7 +37,11 @@ namespace coop::transport {
 struct SteamOptions {
     std::string helper; // the helper's path; "": dc2steam.exe beside this exe
     std::string api;    // steam_api64.dll's path for the helper; "": beside the helper
+    std::string script; // a test's: the helper named is an interpreter, and this file its first argument ("": none)
 };
+// Whether the helper may be started at all: never the real one (no helper named) in a copy a test started, as such a copy asks
+// nothing outside this PC (socket.hpp MayAskOutside): no test reaches a Steam account.
+bool MayUseSteam(const SteamOptions &options);
 // The two paths the options name, as the helper and the check use them ("" when this exe's own path is not to be had).
 std::wstring SteamHelperPath(const SteamOptions &options);
 std::wstring SteamApiPath(const SteamOptions &options);
@@ -67,6 +71,11 @@ public:
     void LobbySet(const std::string &key, const std::string &value);
     void CloseSession(std::uint64_t id);
 
+    // This copy's own join code to the host whose lobby it is in, as DC1 sends it ("DCNAT <code>"), and the codes Steam friends
+    // sent this copy since the last look, in the order they came (at most kCodesMost kept). Any other bytes go to the sink.
+    void                     SendCode(std::uint64_t to, const std::string &code);
+    std::vector<std::string> TakeCodes();
+
     // The Endpoint's: a datagram to a Steam user (false: not queued, the helper gone or kOutMax queued), and where the
     // datagrams that arrive go, called on the reader thread (an empty one drops them). Setting it waits for a call under way.
     bool Send(std::uint64_t to, const wire::Datagram &datagram, wire::SenderKey key);
@@ -83,6 +92,8 @@ public:
 
     static constexpr std::size_t kOutMax = 4u << 20;
     static constexpr int         kQuitMs = 3000;
+    static constexpr std::size_t kCodesMost = 32;
+    static constexpr std::size_t kCodeMost = 16; // (a code is 11 letters at most, its hyphen in)
 
 private:
     SteamHelper() = default;
@@ -106,6 +117,7 @@ private:
     wire::pipe::State                      state_;
     wire::pipe::Friends                    friends_;
     std::map<std::uint64_t, int>           sessions_;
+    std::vector<std::string>               codes_;
     std::string                            ended_;
     Counts                                 counts_;
     std::atomic<bool>                      running_{true};

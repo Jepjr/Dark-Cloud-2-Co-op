@@ -51,8 +51,9 @@ void LookThingsOpen(ThingsSaid &say);
 void PutThing(const WorldThing &thing);
 // album_in_hands: a player of this group has a menu open, as the frame's input says (the same on every copy of the group): the game's menu
 // keeps the album's place it moves a picture to from its question to its answer (inventmn.cpp menu_invent_command_info_move_album_Space_info),
-// so no picture of another group goes in or out meanwhile (photos.cpp).
-void SettleTown(ThingsSaid &say, bool album_in_hands = false);
+// so no picture of another group goes in or out meanwhile (photos.cpp). chest_open: a player has a chest of the town open (players event_slot.hpp
+// AnyTownChest): the part it stands on keeps its place.
+void SettleTown(ThingsSaid &say, bool album_in_hands = false, bool chest_open = false);
 // Whether the table has room for more to wait: the leader gives things only then. An event, the Georama mode or a house does not hold
 // them back (they wait in the table, SettleTown), so the plain words behind them are not held up either.
 bool ThingsMayCome();
@@ -119,6 +120,10 @@ void        SetTownReloads(void (*reloads)(bool begins));
 bool        RowRoom(int part, float (&at)[4]);
 int         RowLeft(int part);
 std::string RowStand(int part);
+// test_georama_builder_quits's: the town's requests that are met ("none": none), as the mode's end compares them; and trees put down till one more
+// meets a request: that tree's part, 0 with none that does.
+std::string RowRequests();
+int         RowNearRequest();
 // test_town_again.py's: the parts that stand in the town played now, how many of them stand where another of the same kind does, and how
 // many its record has; empty in no town.
 std::string RowParts();

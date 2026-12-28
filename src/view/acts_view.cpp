@@ -134,6 +134,11 @@ bool Pending(PlayerNo player) {
     return static_cast<std::int32_t>(OwnRow(player).acts_until - SessionRow(player).user.acts_run) > 0;
 }
 
+// Whether its menu shows more than the world has: those acts, or a way out's price not asked yet (own_writes.cpp).
+bool ShowsAhead(PlayerNo player) {
+    return Pending(player) || WayPriceHeld(player);
+}
+
 // Where in the region's run an offset lies, for a line: the save image's offset, or the practice record.
 std::string NameOffset(const std::vector<Span> &spans, std::size_t offset) {
     std::size_t at = 0;
@@ -262,6 +267,7 @@ bool AskAct(PlayerNo player, const PlayerAct &act) {
     }
     PlayerAct &told = own.acts.list[static_cast<std::size_t>(own.acts.count)];
     told = act;
+    PutWayPrice(player, told);
     told.seen = ActSeen{!in_part || g_view_part.press < 0, 0, 0};
     if (in_part) {
         g_view_part.press = g_view_part.press < 0 ? own.acts.count : g_view_part.press;
@@ -299,7 +305,7 @@ void BeginActsView(PlayerNo player) {
         OwnRow(player).acts_until = SessionRow(player).user.acts_run;
         view = ActsView{};
     }
-    if (!Pending(player)) {
+    if (!ShowsAhead(player)) {
         ViewCaughtUp(player, g_view_part.spans, g_view_part.world);
         return;
     }
@@ -336,10 +342,10 @@ void EndActsView() {
     if (g_view_part.refused) { // (none of its press goes: the menu shows what it showed before it, its hand too)
         const PlayerUserData &record = SessionRow(player).user;
         if (CGameDataUsed *hand = MenuHand()) {
-            const bool before = Pending(player) && view.hand.size() == sizeof *hand;
+            const bool before = ShowsAhead(player) && view.hand.size() == sizeof *hand;
             std::memcpy(static_cast<void *>(hand), before ? view.hand.data() : record.hand.data(), sizeof *hand);
         }
-    } else if (Pending(player)) {
+    } else if (ShowsAhead(player)) {
         view.runs = std::move(runs);
         view.region = now.size();
         if (const CGameDataUsed *hand = MenuHand()) {

@@ -4,7 +4,8 @@
 // thread with the same bytes for every asker and keeps nothing of it (transport Endpoint::SetHello), so a joiner refused, or
 // one that never comes back, leaves the host as it was (DC1 R3 row 2: a refused joiner made the host deaf for the session).
 // The joiner compares the host's Hello with its own, axis by axis, and refuses itself with each difference's reason in plain
-// words; the host is never asked to judge and shows nothing (C5: "on the joiner's side only"). Each difference is a reason
+// words; the host shows nothing (C5: "on the joiner's side only"). The host judges too, by one number (HelloFit) in the joiner's
+// lobby word: no seat for a copy that never compared, or whose Hello has changed since (DC1 DCO-793). Each difference is a reason
 // code (Axis, and the setting for kSettings) for the lobby's window (mockup 6: "not drawn here"), and its words for the log.
 // The axes, each a field and a tag on the wire:
 //   release   the release a player names (core\build_id.hpp kRelease)
@@ -14,8 +15,9 @@
 //             DCO-946): two PAL copies in different languages play together, each reading its own; what the step reads of
 //             a message window is the same on every copy (players text_windows.cpp)
 //   data      data.json's output_sha256: the extracted disc data, by content
-//   mods      the datapacks the game loaded, in load order: their count and one SHA-256 over each pack's SHA-256 (a USA
-//             install's usa-overlay is one; a mod's gameplay JSON comes only in a pack)
+//   mods      the datapacks the game loaded: how many (said, never compared) and one SHA-256 over what the step can read of them, in load
+//             order (lobby\hello_packs.ipp: not their pictures, notes, archive or layout); then each that counts by name (a field of
+//             its own each, tags from kPackTag: an older release steps over them), for the refusal's words alone
 //   math      how the step's math is done: the game's own library (src\fixmath, musl's, the same bits on every CPU; s7-fixed-math),
 //             or, in a release before it, the runtime's (ucrtbase) on its FMA3 path or not (stage5-review root 6; plan K13)
 //   settings  config.json's settings the step reads (plan.md 2.8): named, never refused (the joiner plays on the host's for the
@@ -146,6 +148,32 @@ inline GameMods GameModsOf(std::vector<HelloMod> all) {
     return set;
 }
 
+// A datapack that holds something everyone needs alike, or one its copy could not read. The name and the hash serve the words; what refuses
+// is Hello::mods alone.
+struct HelloPack {
+    std::string   name;           // plain letters, at most kMaxPackName
+    std::uint64_t hash = 0;       // what counts of it; 0: nothing that could be read
+    bool          unread = false; // it, or a file in it, could not be read on that PC
+    bool          more = false;   // no pack: the list goes on past what is named
+    friend bool   operator==(const HelloPack &, const HelloPack &) = default;
+};
+inline constexpr std::size_t  kMaxHelloPacks = 6; // named at most (DC1's kSameEntries)
+inline constexpr std::size_t  kMaxPackName = 28;
+inline constexpr std::uint8_t kPackTag = 32; // the first one's tag on the wire: past every axis's, before the mods'
+// The packs as a Hello says them, from all of a copy's that count (inline as GameModsOf: lobby calls it).
+inline std::vector<HelloPack> PackListOf(std::vector<HelloPack> all) {
+    for (HelloPack &pack : all) {
+        std::replace_if(pack.name.begin(), pack.name.end(), [](char c) { return c < 0x20 || c > 0x7E; }, '?');
+        pack.name = pack.name.empty() ? "?" : Clipped(pack.name, kMaxPackName);
+    }
+    if (all.size() > kMaxHelloPacks) {
+        all.resize(kMaxHelloPacks);
+        all.back() = HelloPack{};
+        all.back().more = true;
+    }
+    return all;
+}
+
 struct Hello {
     std::string   release;
     std::string   build;
@@ -154,6 +182,7 @@ struct Hello {
     Sha256Digest  data{};
     std::uint16_t packs = 0;
     Sha256Digest  mods{};
+    std::vector<HelloPack> pack_list;
     MathMode      math = MathMode::kUnknown;
     std::int32_t  settings[kStepSettings] = {};
     Sha256Digest  scripts{};               // all zero: the game has no script of its own to run
@@ -181,6 +210,9 @@ struct Difference {
 // two does (a build brings its own), and mods the host's game does not say when either differs. The language and a step setting's
 // value are never one (Named says them); the settings refuse only unsaid or with one this copy does not know.
 std::vector<Difference> Compare(const Hello &mine, const Hello &host);
+// All that refuses a join, as one number: the same on two copies when, and only when, Compare finds no difference between them (every
+// axis but the language and the step settings' values, a new one with no line here). 0: a copy no other fits (a mod for the host alone).
+std::uint64_t HelloFit(const Hello &hello);
 // The axes on which the host's Hello differs from this copy's and that never refuse, in plain words for the log: the language
 // ("The host plays in English; you play in French."), when both say it, and each step setting whose value differs, which the
 // joiner takes for the session ("You play with the host's More monsters: On (yours: Off).": the joiner's join answer says it).
@@ -234,8 +266,13 @@ public:
     void SearchLan(transport::Endpoint &endpoint);
     // The verdict when `received` is this ask's answer (kHelloAnswer from the host's address, with its nonce); else nothing.
     std::optional<Verdict> Judge(const transport::Received &received, const Hello &mine) const;
+    // Whether `received` is this ask's answer that the host is there and its Hello not whole yet (the nonce alone): ask again.
+    bool NotYet(const transport::Received &received) const;
 
 private:
+    // The Hello's bytes in this ask's answer (none: not whole yet); nothing when `received` is no answer to it.
+    std::optional<wire::Reader> AnswerTo(const transport::Received &received) const;
+
     transport::Address host_;
     std::uint32_t      nonce_;
     bool               lan_ = false;

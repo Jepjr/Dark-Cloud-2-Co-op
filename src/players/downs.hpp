@@ -34,6 +34,12 @@ bool InMonsterForm(PlayerNo player);
 bool GetsUp(PlayerNo player);
 // Whether the defeat of everyone down runs (its event written, its way out not taken yet): nobody's box is up then.
 bool DefeatRuns();
+// A script set the place's exit flag, with no ending playing (link CoopSeamSceneExit): a loss of its own (debug\test\selftest\test_scene_exits.py names every
+// such script). On a floor it is the defeat, its way out decision 117's. In the train's chase (map s03) everyone goes to the locomotive before it (map
+// s08): true, the flag is taken back.
+bool SceneLost();
+// A load is over (link CoopSeamLoadEnd): that locomotive's: the others stand beside the first player.
+void LostChaseArrives();
 // The fallen player's calls for help on this floor (kHelp): a count, the same on every copy (view shows each new one).
 std::uint32_t HelpCalls(PlayerNo player);
 // Whether the player's bag holds one of the game's item item_no (its board and overflow places, as SearchItemOnItemBrd reads them).

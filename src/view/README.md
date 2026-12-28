@@ -31,6 +31,8 @@ window_copies.cpp: this copy's window (s7-window-mode): what a press on PC SETTI
 always has a size, since the port's 0 x 0 is fullscreen), its place beside the others' on one PC, and a second copy's own three
 display fields (coop_windows.json beside config.json; DC1's PrepareFolder without its folder). copy_number.cpp: which of the
 copies started from one folder this is. Twin display-trap.
+A split screen's pane has its window's display settings, any pane's change everyone's (split's display_set). Twin split-settings-each.
+It also says, once a frame, whose pane it is and the moment its player is in (split\moment): the window shows a scene of everyone's once.
 
 accents.cpp: an accented letter on an English copy (discs-names), whose font page has none: the font's own lookups give each a number of its
 own (seams CoopSeamFont*, recipe 2140), drawn as itself by the port's outline letters, as the plain letter by the bitmap. Twin accent-lost.
@@ -38,3 +40,5 @@ own (seams CoopSeamFont*, recipe 2140), drawn as itself by the port's outline le
 sound_share.cpp: which copy plays each sound when several play into one output, a split screen's panes or two copies on one device
 (s11-split-sound; DC1's DCO-335): the game read for split's sound_board. The table: debug\notes\split-sound.md. Twins
 split-sound-all, split-music-each.
+title_rows.cpp's Steam level and connection.cpp's Steam row (s7-steam-join; mockup 9 frames 01 to 06, 10 to 12): the friends hosting, three
+to a page, and the host's Steam on or off, both read from lobby steam.hpp. Twin steam-codes-unsent.

@@ -76,6 +76,9 @@ void JoinAskFrame() {
     }
     const std::optional<session::Verdict> verdict = g_join_ask.ask->Frame(lobby::OwnHello());
     lobby::JoinAsked(host->Text(), g_join_ask.ask->asks(), g_join_ask.ask->answered());
+    if (g_join_ask.ask->TakeNotYet()) {
+        lobby::JoinHostThere();
+    }
     DoorJoinFrame(*g_join_ask.ask, verdict && verdict->same());
     if (verdict) {
         lobby::SessionLine("join: " + host->LogText() + (verdict->same() ? " answered yes" : " refused") + " after " +

@@ -696,11 +696,12 @@ static void GiveUp(const WorldThing &thing) {
 }
 
 // What nobody's hands are on is asked of what every copy of the group has alike (a map read beside the play is each copy's own).
-static bool TownFree() {
+// chest_open: a player of this group has one of the town's chests open (its part keeps its place).
+static bool TownFree(bool chest_open) {
     const CScene *scene = GetMainScene();
     return PortLoopNo != LOOP_EDIT || (scene != nullptr && PortTownLoopMode == EDIT_LOOP_WALK && !TownBuilt() && PortTownControlMode == EDIT_CONTROL_PLAYER &&
                                        SubGameRunning() == 0 && InInterior() == 0 && scene->event_run == 0 &&
-                                       EditEvent.state == EDIT_EVENT_STATE_IDLE); // (the town's own event, a door's from its press to the house: it keeps a part's place)
+                                       EditEvent.state == EDIT_EVENT_STATE_IDLE && !chest_open); // (the town's own event, a door's from its press to the house: it keeps a part's place)
 }
 
 bool ThingsMayCome() {
@@ -710,13 +711,13 @@ bool ThingsMayCome() {
 // A town nobody has built in keeps no parts in the record, though its first ones stand (editmap.cpp InitialPlaceParts): a table begun
 // while players stand in it has them nowhere, and each group would name them apart, as its own building. So they go into the record and are
 // named by what they are, as at a load, on the first frame no hands are on the town, the same one on every copy of the group.
-static bool FirstPartsUnnamed() {
+static bool FirstPartsUnnamed(bool chest_open) {
     const int town = TownStood();
     if (!g_things.begun || town < 0 || g_things.towns[town].count != 0 || SwitchOn(TestSwitch::kFirstPartsUnnamed)) {
         return false;
     }
     // (the count of saves is not asked: a friend who left first may have told that it began the town, with nothing in this record yet)
-    return PortTownLayout(GetSaveData()->edit_data[town]).parts.empty() && TownFree() && !PlacesLoaded(LoadedMap()).empty();
+    return PortTownLayout(GetSaveData()->edit_data[town]).parts.empty() && TownFree(chest_open) && !PlacesLoaded(LoadedMap()).empty();
 }
 
 // CONST: the code's own, set once at the copy's start (SetTownReloads), the same on every copy of a build.
@@ -732,14 +733,14 @@ static void TownReloadTold(bool begins) {
     }
 }
 
-void SettleTown(ThingsSaid &say, bool album_in_hands) {
+void SettleTown(ThingsSaid &say, bool album_in_hands, bool chest_open) {
     SettlePictures(album_in_hands);
     SettleFish(album_in_hands);
-    if (FirstPartsUnnamed()) {
+    if (FirstPartsUnnamed(chest_open)) {
         ThingsTownLoaded(say);
     }
     const bool more = std::exchange(g_things.came, false) && g_things.waiting_count < kWaitingMost / 2;
-    if (!g_things.begun || g_things.waiting_count == 0 || !g_things.settle || more || !TownFree()) {
+    if (!g_things.begun || g_things.waiting_count == 0 || !g_things.settle || more || !TownFree(chest_open)) {
         return;
     }
     g_things.settle = false;

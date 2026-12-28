@@ -366,7 +366,7 @@ std::uint64_t StandsHere(const Link &l) {
 // Where the player this copy's group is to ask stands (0: none, a rejoin's).
 std::uint32_t GiverStands(const Link &l) {
     const std::optional<PlayerNo> with = MeetingWith(l);
-    return with ? SessionRow(*with).away.stands ^ SessionRow(*with).away.part << 24 : 0; // (with the part of the town it has)
+    return with ? SessionRow(*with).away.stands ^ SessionRow(*with).away.part * 0x9E3779B9u : 0; // (with the parts of the town it has)
 }
 
 // The hold's end, each frame an arrival asks: this copy's place or its giver's player's changed.
@@ -505,7 +505,7 @@ bool StateReturn(Link &l) {
     const auto                 most = static_cast<std::int64_t>(job->beside.size());
     wire::Reader               r("state beside", job->beside.data(), job->beside.size());
     const auto                 place = r.take<std::uint64_t>("state place");
-    const int                  part = r.within(r.take<std::uint8_t>("state part"), 0, kLastPart, "state part");
+    const int                  part = r.within(r.take<std::uint8_t>("state part"), 0, TownRooms::kRoomCodes, "state part");
     const auto                 pad_size = static_cast<std::size_t>(r.within(r.take<std::uint32_t>("state pad"), 1, static_cast<std::int64_t>(kMostPad), "state pad"));
     const unsigned char *const pad = r.bytes(pad_size, "state pad");
     const session::PlaceRows   rows = session::PlaceRows::Read(r);
@@ -554,7 +554,7 @@ bool StateReturn(Link &l) {
         if (const std::optional<PlayerNo> giver = AgainGiver(l)) {
             l.again.PartRefused(*giver, part);
         }
-        StateRefused(l, "part " + std::to_string(part) + " of the town is read there, " + std::to_string(PartHere()) + " here", lasting, &*record);
+        StateRefused(l, "the parts " + std::to_string(part) + " of the town are read there, " + std::to_string(PartHere()) + " here", lasting, &*record);
         return false;
     }
     switch (BodiesLoading(l, *job, worn, mid_place, *events, *record)) {

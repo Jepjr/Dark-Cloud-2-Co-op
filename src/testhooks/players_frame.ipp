@@ -247,7 +247,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
     const long long tick = moment ? row_tick : frame; // (the lines' own clock: what they say, as before)
     TookLines(tick);
     if (!moment || row_tick > 0) { // the setups that wait for a line: due now is their tick
-        for (std::vector<LocalRow::Setup> *list : {&g_row.places, &g_row.chests, &g_row.talks, &g_row.exits, &g_row.circles, &g_row.hits, &g_row.loads}) {
+        for (std::vector<LocalRow::Setup> *list : {&g_row.places, &g_row.chests, &g_row.talks, &g_row.exits, &g_row.circles, &g_row.hits, &g_row.loads, &g_row.doors}) {
             const bool      steps = list == &g_row.loads; // (the world's steps: its own clock)
             const long long now_at = steps ? static_cast<long long>(coop::WorldSteps()) - g_row.steps_from : at;
             for (LocalRow::Setup &setup : *list) {
@@ -361,6 +361,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
             Say("row: calls anew player=" + std::to_string(setup.player) + " tick=" + std::to_string(at));
         }
     }
+    ChaseLines(at);
     for (LocalRow::Setup &setup : g_row.clocks) {
         if (!setup.done && at >= setup.tick) {
             setup.done = true;
@@ -436,11 +437,12 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         }
         for (LocalRow::Setup &setup : g_row.editors) {
             if (!setup.done && at >= setup.tick) {
-                EditorCase(setup, at);
+                setup.value == 0.5f ? NearRequest(setup, at) : EditorCase(setup, at);
                 break;
             }
         }
         SayEditor(at);
+        SayRequests(at);
         SayHands(at);
         SayTownParts(at);
         SayPoses(tick);
@@ -456,6 +458,9 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
             AskAhead(ahead);
         }
         PartLoads(moment, row_tick, frame);
+        if (!moment || row_tick >= 0) {
+            PartWalksFrame();
+        }
         for (LocalRow::Setup &setup : g_row.fades) {
             if (!setup.done && at >= setup.tick) {
                 FadeVillager(setup, at);
@@ -592,6 +597,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
             }
         }
         NearFrame(at, tick);
+        LockOnFrame(tick);
         EffectsFrame(at, tick);
         for (LocalRow::Setup &setup : g_row.faces) {
             if (!setup.done && at >= setup.tick) {
@@ -616,6 +622,11 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         for (LocalRow::Setup &setup : g_row.drops) {
             if (!setup.done && at >= setup.tick) {
                 DropCoin(setup, at);
+            }
+        }
+        for (LocalRow::Setup &setup : g_row.grown) {
+            if (!setup.done && at >= setup.tick) {
+                GrowWeapon(setup, at);
             }
         }
         for (LocalRow::Setup &setup : g_row.lives) {

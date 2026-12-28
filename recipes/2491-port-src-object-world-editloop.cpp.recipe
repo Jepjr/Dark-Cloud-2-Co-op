@@ -1,0 +1,7 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 48ec0b4cebccfb755780f8d5a7282f1820e57c59
+to 82f082e89b8932defab648a9a498d39df67ceeb4
+@@ -954,0 +955,1
++    CoopSeamTransitionFade(&MainScene->fade, 0);

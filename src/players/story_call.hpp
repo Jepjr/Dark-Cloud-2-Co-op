@@ -78,7 +78,10 @@ void          PutWord(PlayerNo player, int index, std::uint32_t word);
 struct Need {
     PlayerNo                hero;
     std::optional<PlayerNo> setter;
+    bool                    waits = false; // no scene held: hero's way out is being answered, so setter's was refused ("Waiting for You")
 };
+// A way out refused because goer's is being answered (leave.cpp LeaveByMenu): told to the refused player, in goer's row.
+void              NoteWaits(PlayerNo goer, PlayerNo refused);
 void              NoteNeed(int scene, unsigned persons, std::optional<PlayerNo> setter);
 std::vector<Need> TakeNeeds();
 void              ResetNeeds(); // (its line in players' whole-record registry: start.cpp)

@@ -1,0 +1,29 @@
+# port/src/object/menu/menushop.cpp from Chronicle's port/src/object/menu/menushop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menushop.cpp
+base port/src/object/menu/menushop.cpp
+from 24a2671f298b9e79612e7c73602f768d2b1c6a18
+to 321b545f5f39623ecefff83a1c5c4d14b94d280c
+@@ -622,0 +623,1
++        CoopSeamFramePart("shop: the price list read and parsed");
+@@ -624,0 +626,1
++            CoopSeamFramePart("shop: pictures entered", imglist[image]);
+@@ -636,0 +639,1
++    CoopSeamFramePart("shop: its own layout and names parsed");
+@@ -646,0 +650,1
++    CoopSeamFramePart("shop: its sounds entered");
+@@ -658,0 +663,1
++    CoopSeamFramePart("shop: its board set up");
+@@ -660,0 +666,1
++    CoopSeamFramePart("shop: its music entered");
+@@ -671,0 +678,1
++    CoopSeamFramePart("shop: its script run");
+@@ -1830,0 +1838,1
++    CoopSeamFramePart("shop: the frame before its page");
+@@ -1849,0 +1858,1
++    CoopSeamFramePart("shop: up to its pictures");
+@@ -1850,0 +1860,1
++    CoopSeamFramePart("shop: the menus' main pictures entered");
+@@ -1907,0 +1918,1
++    CoopSeamFramePart("shop: the common texts and layout");
+@@ -1912,0 +1924,1
++    CoopSeamFramePart("shop: its page file read");

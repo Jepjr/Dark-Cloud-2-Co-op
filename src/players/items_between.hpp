@@ -18,9 +18,10 @@
 // An ask is its asker's record (whose bag, the item, how many), the owner's answer the owner's record, by the ask's id: a question is open
 // while the owner's last answer to that asker has another id. The item is followed by what it is, not by its place (things have ids).
 // A weapon taken from a profile that is away (s10-items-away; decision 167): nobody is asked, but one player's group decides: the take names the
-// lowest player in the session as it is asked, so one take is decided once, whoever comes in meanwhile. (Two takes of one weapon may name two, if a lower player comes in
+// lowest player in the session as it is asked (but none who was gone with a take of the same taker's before), so one take is decided once, whoever comes in meanwhile. (Two takes of one weapon may name two, if a lower player comes in
 // beside the second taker in the frames before the first is answered: then the lower giver's stands and the other is taken back, items_words.hpp GivenTwice.) That player quits:
-// the take is over, and may be asked anew. A take is its taker's record (whose bag, the weapon, who decides), the
+// the take is over, and may be asked anew. It is gone without a word (a crash, a link that dropped): the taker's group names the next lowest, under the same id, and
+// what the one gone had decided of it, should it come back with that, counts no more (items_words.hpp TakeMoves). A take is its taker's record (whose bag, the weapon, who decides), the
 // answer the deciding player's, and the weapon goes as a parcel of that player's that names the profile it came from. A group that hears
 // the parcel's id takes the weapon out of its own copy of that bag, and puts it back as it hears the id go (it had no room).
 // Every player's record goes to the other groups as its own words (core world_word.hpp kItems), so near and far are one path.
@@ -49,7 +50,7 @@ inline constexpr int kCells = 27;    // an item's bytes, in fours
 inline constexpr int kParcelWords = kCells + 3;
 inline constexpr int kAskWords = 5;
 inline constexpr int kTakeWords = 6;
-inline constexpr int kWords = kParcels * kParcelWords + kReceipts + kAskWords + kTakeWords + 2 * kMaxPlayers;
+inline constexpr int kWords = kParcels * kParcelWords + kReceipts + kAskWords + kTakeWords + 3 * kMaxPlayers;
 static_assert(kReceipts > kParcels * kMaxPlayers, "a receipt is kept as long as its parcel is there");
 
 // How an ask, a give or a parcel ended.

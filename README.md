@@ -51,7 +51,11 @@ profile keeps your bag in the host's save.
 A code has not been tried between two homes yet. Over the internet the sure way is a VPN such as Tailscale and **Join** by
 **IP address**, which also works on a home network. If a code gets no answer, the host can press Select in the lobby and type
 in the code on the friend's screen. While you host, the game asks your router to open its port; to stop that, put
-`{ "netplay_upnp": false }` in `coop_settings.json` in the mod's folder. Steam joins aren't in this version.
+`{ "netplay_upnp": false }` in `coop_settings.json` in the mod's folder.
+
+**Join** > **Steam** lists the Steam friends who are hosting, so nobody types a code. Each of you first runs `Set up Steam.bat` in the
+`launcher` folder once and has Steam open; the host turns Steam on in the lobby (Triangle, then Steam). It has not been tried between
+two real accounts yet.
 
 In the game, L3 asks to swap heroes. On the Items page, R1 turns to your friend's bag. In town, Select opens Georama.
 

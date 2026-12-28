@@ -4,6 +4,8 @@
 // their own, read in the part's place, and those are other places. Every compare of two places in a town goes by this name. Game-free.
 #pragma once
 
+#include <cstdint>
+
 #include "coop/core/switches.hpp"
 
 namespace coop {
@@ -21,5 +23,46 @@ inline int TownMap(int main, int sub, bool house) {
     }
     return IsTownPart(main) && !SwitchOn(TestSwitch::kPartInName) ? kTownOfParts : main;
 }
+
+// The parts a copy holds of it, one for each of the scene's further map slots, 1 to 3 (0: none in it): players town_parts.hpp.
+inline constexpr int kTownRooms = 3;
+struct TownRooms {
+    int  part[kTownRooms] = {};
+    bool Holds(int which) const {
+        return which != 0 && (part[0] == which || part[1] == which || part[2] == which);
+    }
+    // One number for them (0: none; below kRoomCodes), and the parts of it.
+    std::uint32_t Code() const {
+        std::uint32_t code = 0;
+        for (int slot = kTownRooms; slot-- > 0;) {
+            code = code * kPartKinds + static_cast<std::uint32_t>(IsTownPart(part[slot]) ? part[slot] - kTownOfParts : 0);
+        }
+        return code;
+    }
+    static TownRooms From(std::uint32_t code) {
+        TownRooms rooms;
+        for (int &one : rooms.part) {
+            one = code % kPartKinds != 0 ? kTownOfParts + static_cast<int>(code % kPartKinds) : 0;
+            code /= kPartKinds;
+        }
+        return rooms;
+    }
+    static constexpr std::uint32_t kPartKinds = kLastPart - kTownOfParts + 1, kRoomCodes = kPartKinds * kPartKinds * kPartKinds;
+};
+// What a player's word says of the town (PlayerAway::part): its own part (kTownOfParts: none; 0: elsewhere) and the parts its copy holds.
+struct PartsWord {
+    int           own = 0;
+    TownRooms     rooms;
+    std::uint32_t Word() const {
+        return static_cast<std::uint32_t>(own) | rooms.Code() << 8;
+    }
+    static PartsWord From(std::uint32_t word) {
+        return {static_cast<int>(word & 0xFF), TownRooms::From(word >> 8)};
+    }
+    static bool Fits(std::uint32_t word) {
+        const std::uint32_t own = word & 0xFF;
+        return word >> 8 < TownRooms::kRoomCodes && (word == 0 || own == static_cast<std::uint32_t>(kTownOfParts) || IsTownPart(static_cast<int>(own)));
+    }
+};
 
 } // namespace coop

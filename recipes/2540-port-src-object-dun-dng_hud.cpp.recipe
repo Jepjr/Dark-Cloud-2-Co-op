@@ -1,0 +1,9 @@
+# port/src/object/dun/dng_hud.cpp from Chronicle's port/src/object/dun/dng_hud.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_hud.cpp
+base port/src/object/dun/dng_hud.cpp
+from 0a2e75dc7c37eb913b71ab040f9217c9f5928272
+to 761a76b57e4a0583312451a0f8e028fe2c65d985
+@@ -8,0 +9,1
++#include "coop/seam/coop_seam.hpp"
+@@ -716,0 +718,1
++        CoopSeamLockOnCorners(&prim, top_left, bottom_right);

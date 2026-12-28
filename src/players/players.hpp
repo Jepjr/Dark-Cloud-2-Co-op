@@ -63,6 +63,10 @@ void EntriesSeen();
 // next place. wanted: the room to take if nobody has it, the one the giver of a world named (-1: none named: the game's own storage for the
 // player whose it was, else its number's). True: it loaded one.
 bool LoadJoinersBody(PlayerNo player, int wanted = -1);
+// The step's, after the players' asks: one player's body whose record says other clothes or weapons than it was loaded from is loaded anew, on
+// every copy at that step, once its hero stands (worn.ipp). MenuBodyByStep: so no menu loads the world's body; false: the plain game.
+void WearRecords();
+bool MenuBodyByStep();
 // Who waits outside this place, a rod being out: decided here for every player, once a frame, at its end, before any body loads (comes_in.hpp).
 void ComersLook();
 // A body that went while its place goes on (its player quit, was named gone, changed hero or place: every way ends in the body's record
@@ -110,6 +114,8 @@ using SummedField = state::PartField;
 std::vector<SummedField> SummedFields();
 // The player's body in the place, or nullptr.
 CActionChara *BodyOf(PlayerNo player);
+// Whether the place has ground at the feet of who stands there, or a little below.
+bool GroundAt(const float *at);
 // Every body here (each player's, each monster's): its pointers into its model (the entry frames a hit or an item is looked for at,
 // the deforming frames) that lead outside the frame tree its pose writes, and its motion sets no pose finds (a registration
 // another process stamped: character_motion.cpp Lookup). One line, and one per such body; each: one per body. The number of such bodies.
@@ -247,6 +253,8 @@ void                    Arrives(PlayerNo player, std::uint32_t number, std::uint
 // OnFloor: a member stands on a floor just built (PlayerAway::floor, build): its build is the way behind it, so all who stand on one build
 // of a floor stand in one place, whichever way each came.
 void                    OnFloor(PlayerNo player, std::uint32_t floor, std::uint32_t build);
+// FloorWay: what DoorBehind answers on that build of a floor. A cut takes the floor out of its own players' rows (Arrives) and leaves them this.
+std::uint32_t           FloorWay(std::uint32_t floor, std::uint32_t build);
 // keeps_where: its copy's words of where it stands came first; in_place: parted by a cut, it stands on in this place
 void                    StepOut(PlayerNo player, bool keeps_where = false, bool in_place = false);
 // A way out that is no house's door (a gate, a town's edge, the world map) gives, for the door, this and its arrival's number until a
@@ -268,6 +276,10 @@ struct HeroChange {
     std::function<void()> close;
 };
 std::vector<PlayerNo> RunDueTrade(const HeroChange &game);
+// Whether a scene is over whose script put another hero into a player's body: RunDueTrade gives each their own back (scene_hero.ipp).
+bool HeroBackDue();
+// A row's line of what the player's body is made of where it lies: its hero, room and texture block, the block's pictures, its weapon and memory.
+std::string BodyMade(PlayerNo player);
 // Before the game's MenuMainInit, with the menu's player's pass begun: the menu's arguments take the storage of that player's
 // body (its character buffer, part workspaces and texture block; the game's own for the game's own body), so a hero change
 // in the menu loads into the body it changes.
@@ -551,6 +563,9 @@ bool MenuLeft(PlayerNo player);
 // Whether something would be off its bag still with all sent home: the bag is full to its last place.
 bool MenuNoRoom(PlayerNo player);
 void MenuLeftHome(PlayerNo player);
+// A class change's act (kClass) says what it owes the player, the page's two tables' entries for the badge: the reward's (0 to 9) and the last class's item's
+// number (1 to 255), in the act's quantity beside the pick's place in the page's list (0 to 15) and in its c. Nothing: a number out of its range.
+std::optional<PlayerAct> ClassAct(const ActPlace &of, const ActPlace &seen, int pick, int entry, int item_no);
 // Nothing in its hand, on its way or set aside: its world is gone (a load).
 void MenuForget(PlayerNo player);
 // What is off its bag still, taken out of the record: for a seat whose bag had no place for it (bags.cpp Give).

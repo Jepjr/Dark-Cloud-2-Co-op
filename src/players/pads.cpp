@@ -147,6 +147,10 @@ void SetLinkGroup(std::optional<std::uint32_t> players) {
     g_link_group.players = players;
 }
 
+bool InLinkGroup(PlayerNo player) {
+    return !g_link_group.players || (*g_link_group.players & 1u << player.row()) != 0;
+}
+
 void ResetLinkGroup(PlayerNo player) {
     if (g_link_group.players) {
         *g_link_group.players &= ~(1u << player.row());

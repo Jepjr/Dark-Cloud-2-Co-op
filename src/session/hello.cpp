@@ -104,7 +104,9 @@ void PutDigest(wire::Writer &w, const Sha256Digest &digest) {
 
 constexpr std::size_t kMaxHello = wire::kHelloAskSize - sizeof(std::uint32_t); // the answer holds the ask's nonce too
 constexpr std::size_t kModSetSize = 2 + 2 * sizeof(std::uint8_t) + sizeof(Sha256Digest); // the axis's own field, whole
-static_assert(static_cast<int>(Axis::kCount) < kModTag && kModTag + kMaxHelloMods <= 255, "the mods' tags are past every axis's");
+static_assert(static_cast<int>(Axis::kCount) < kPackTag && kPackTag + kMaxHelloPacks <= kModTag && kModTag + kMaxHelloMods <= 255,
+              "the packs' tags are past every axis's, the mods' past those");
+constexpr std::uint8_t kPackUnread = 1, kPackMore = 2; // a pack's flags on the wire
 
 // One mod's field, whole; empty when a text of it is too long.
 std::vector<unsigned char> ModField(std::size_t index, const HelloMod &mod) {
@@ -129,10 +131,47 @@ std::vector<unsigned char> ModField(std::size_t index, const HelloMod &mod) {
     return std::vector<unsigned char>(bytes, bytes + 2 + f.size());
 }
 
-// The mods, after every axis's field: the axis's own, then each mod's as far as they fit the answer.
-bool PutGameMods(wire::Writer &w, const GameMods &set) {
+// The datapacks that count, each in a field of its own: false when one does not fit (PackListOf made it fit).
+bool PutPacks(std::vector<unsigned char> &out, const std::vector<HelloPack> &packs) {
+    if (packs.size() > kMaxHelloPacks) {
+        return false;
+    }
+    for (std::size_t i = 0; i < packs.size(); ++i) {
+        const HelloPack &pack = packs[i];
+        unsigned char    bytes[2 + sizeof(std::uint8_t) + sizeof pack.hash + kMaxPackName];
+        wire::Writer     f(bytes);
+        f.put(static_cast<std::uint8_t>(kPackTag + i));
+        f.put(static_cast<std::uint8_t>(sizeof(std::uint8_t) + sizeof pack.hash + pack.name.size()));
+        f.put(static_cast<std::uint8_t>((pack.unread ? kPackUnread : 0) | (pack.more ? kPackMore : 0)));
+        f.put(pack.hash);
+        f.bytes(pack.name.data(), pack.name.size());
+        if (!f.ok()) {
+            return false;
+        }
+        out.insert(out.end(), f.data(), f.data() + f.size());
+    }
+    return true;
+}
+
+HelloPack TakePack(wire::Reader &r) {
+    HelloPack  pack;
+    const auto flags = r.within(r.take<std::uint8_t>("hello: a pack's flags"), 0, kPackUnread | kPackMore, "hello: a pack's flags");
+    pack.unread = (flags & kPackUnread) != 0;
+    pack.more = (flags & kPackMore) != 0;
+    pack.hash = r.take<std::uint64_t>("hello: a pack's hash");
+    r.fits(r.left() <= kMaxPackName, "hello: a pack's name", static_cast<long long>(r.left()));
+    pack.name = r.ok() ? TakeText(r, r.left(), "hello: a pack's name").value_or("") : "";
+    return pack;
+}
+
+// The packs' and the mods' own fields, after every axis's (tags rising): the mods axis's own first, then each pack's, then each mod's as
+// far as they fit the answer.
+bool PutGameMods(wire::Writer &w, const GameMods &set, const std::vector<HelloPack> &packs) {
     std::vector<unsigned char> named;
-    std::uint8_t               count = 0;
+    if (!PutPacks(named, packs)) {
+        return false;
+    }
+    std::uint8_t count = 0;
     for (const HelloMod &mod : set.mods) {
         const std::vector<unsigned char> field = ModField(count, mod);
         if (field.empty()) {
@@ -252,6 +291,58 @@ std::string GameModsWords(const GameMods &mine, const GameMods &host) {
                                     : "Your mods differ from the host's, past the first " + std::to_string(std::min(mine.mods.size(), host.mods.size())) + ".";
     }
     return first + (more == 0 ? "" : more == 1 ? " 1 more mod differs." : " " + std::to_string(more) + " more mods differ.");
+}
+
+// Why the two games' datapacks keep the joiner out (DC1 SameDataDiffers): the first in full, then how many more. One a PC could not read
+// comes first: whether it differs is not known (DCO-4236). Twin pack-unread-unsaid: it is as one that PC does not have.
+std::string PacksWords(const Hello &mine, const Hello &host) {
+    std::string first;
+    int         more = 0;
+    const auto  add = [&](const std::string &words) {
+        more += first.empty() ? 0 : 1;
+        first = first.empty() ? words : first;
+    };
+    const bool say_unread = !SwitchOn(TestSwitch::kPackUnreadUnsaid);
+    const auto named = [](const Hello &on, const std::string &name) {
+        const auto at = std::find_if(on.pack_list.begin(), on.pack_list.end(), [&name](const HelloPack &pack) { return !pack.more && pack.name == name; });
+        return at != on.pack_list.end() ? &*at : nullptr;
+    };
+    const auto has = [](const Hello &on, const HelloPack &pack) { // (whatever it is called there)
+        return std::any_of(on.pack_list.begin(), on.pack_list.end(), [&pack](const HelloPack &held) { return !held.unread && held.hash == pack.hash; });
+    };
+    const auto goes_on = [](const Hello &on) { return !on.pack_list.empty() && on.pack_list.back().more; };
+    for (const Hello *on : {&mine, &host}) {
+        for (const HelloPack &pack : on->pack_list) {
+            if (pack.unread && say_unread) {
+                add((on == &mine ? "Your game" : "The host's game") + std::string(" could not read the datapack ") + pack.name + ".");
+            }
+        }
+    }
+    for (const Hello *on : {&mine, &host}) {
+        const Hello &facing = on == &mine ? host : mine;
+        for (const HelloPack &pack : on->pack_list) {
+            if (pack.unread || pack.more || has(facing, pack)) {
+                continue;
+            }
+            const HelloPack *there = named(facing, pack.name);
+            if (there != nullptr && (!there->unread || say_unread)) {
+                if (!there->unread && on == &mine) { // (said once, and one a PC could not read is said above)
+                    add("The datapack " + pack.name + " has other contents here than on the host's game.");
+                }
+            } else if (!goes_on(facing)) { // (else it may be among the rest)
+                add("The datapack " + pack.name + (on == &mine ? " is on here, not on the host's game." : " is on the host's game, not here."));
+            }
+        }
+    }
+    if (!first.empty()) {
+        return first + (more == 0 ? "" : more == 1 ? " 1 more datapack differs." : " " + std::to_string(more) + " more datapacks differ.");
+    }
+    if (!mine.pack_list.empty() && !host.pack_list.empty() && !goes_on(mine) && !goes_on(host)) {
+        return "Your datapacks are the host's, but they load in another order.";
+    }
+    return host.packs != mine.packs ? "Your datapacks differ from the host's: the host loads " + std::to_string(host.packs) + ", you load " +
+                                          std::to_string(mine.packs) + "."
+                                    : "Your datapacks differ from the host's: as many, with other contents.";
 }
 
 // A field's bytes, read whole from its own reader: false (the message refused) when they do not read as its axis.
@@ -396,7 +487,7 @@ bool WriteHello(wire::Writer &w, const Hello &hello) {
                PutDigest(f, hello.scripts);
                return true;
            }) &&
-           PutGameMods(w, hello.game_mods);
+           PutGameMods(w, hello.game_mods, hello.pack_list);
 }
 
 std::vector<unsigned char> HelloBytes(const Hello &hello) {
@@ -406,6 +497,27 @@ std::vector<unsigned char> HelloBytes(const Hello &hello) {
         return {};
     }
     return std::vector<unsigned char>(w.data(), w.data() + w.size());
+}
+
+std::uint64_t HelloFit(const Hello &hello) {
+    const std::vector<HelloMod> &mods = hello.game_mods.mods;
+    if (std::any_of(mods.begin(), mods.end(), [](const HelloMod &mod) { return mod.role == ModRole::kHostOnly; })) {
+        return 0;
+    }
+    Hello refuses = hello;
+    refuses.language = 0;
+    std::fill(std::begin(refuses.settings), std::end(refuses.settings), 0);
+    refuses.game_mods.mods.clear(); // (their digest and count stay: every mod is in it)
+    const std::vector<unsigned char> bytes = HelloBytes(refuses);
+    if (bytes.empty()) {
+        return 0;
+    }
+    const Sha256Digest digest = Sha256Of(bytes.data(), bytes.size());
+    std::uint64_t      fit = 0;
+    for (std::size_t i = 0; i < sizeof fit; ++i) {
+        fit = fit << 8 | digest[i];
+    }
+    return fit != 0 ? fit : 1;
 }
 
 std::optional<Hello> ReadHello(wire::Reader &r) {
@@ -421,6 +533,15 @@ std::optional<Hello> ReadHello(wire::Reader &r) {
         r.fits(tag > last, "hello: tag", tag); // (rising: each axis once, in one order)
         last = tag;
         const unsigned char *bytes = r.bytes(size, "hello: field");
+        if (bytes != nullptr && tag >= kPackTag && tag < kPackTag + kMaxHelloPacks) {
+            wire::Reader    field("a hello pack", bytes, size);
+            const HelloPack pack = TakePack(field);
+            if (!r.fits(field.done("hello: a pack's end") && tag == kPackTag + hello.pack_list.size(), "hello: a pack", tag)) {
+                break;
+            }
+            hello.pack_list.push_back(pack);
+            continue;
+        }
         if (bytes != nullptr && tag >= kModTag && tag < kModTag + kMaxHelloMods) {
             wire::Reader field("a hello mod", bytes, size);
             const HelloMod mod = TakeMod(field);
@@ -482,12 +603,8 @@ std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
                                              : "Your game data differs from the host's, from the same disc: extract it again from "
                                                "your disc.");
     }
-    if (differs(Axis::kMods, host.packs == mine.packs && host.mods == mine.mods)) {
-        add(Axis::kMods, unsaid(Axis::kMods) ? not_said + "datapacks."
-                         : host.packs != mine.packs
-                             ? "Your datapacks differ from the host's: the host loads " + std::to_string(host.packs) + ", you load " +
-                                   std::to_string(mine.packs) + "."
-                             : "Your datapacks differ from the host's: as many, with other contents.");
+    if (differs(Axis::kMods, host.mods == mine.mods)) {
+        add(Axis::kMods, unsaid(Axis::kMods) ? not_said + "datapacks." : PacksWords(mine, host));
     }
     if (differs(Axis::kMath, host.math == mine.math)) {
         add(Axis::kMath, unsaid(Axis::kMath) ? not_said + "math."
@@ -601,7 +718,7 @@ void Greeting::SearchLan(transport::Endpoint &endpoint) {
     lan_ = true;
 }
 
-std::optional<Verdict> Greeting::Judge(const transport::Received &received, const Hello &mine) const {
+std::optional<wire::Reader> Greeting::AnswerTo(const transport::Received &received) const {
     const wire::Datagram &d = received.datagram;
     if (d.header().kind != wire::Kind::kHelloAnswer || (!(received.from == host_) && !lan_)) {
         return std::nullopt;
@@ -610,8 +727,21 @@ std::optional<Verdict> Greeting::Judge(const transport::Received &received, cons
     if (r.take<std::uint32_t>("nonce") != nonce_ || !r.ok()) {
         return std::nullopt; // (another ask's answer, or one too short to say: not this ask's)
     }
+    return r;
+}
+
+bool Greeting::NotYet(const transport::Received &received) const {
+    const std::optional<wire::Reader> r = AnswerTo(received);
+    return r && r->left() == 0;
+}
+
+std::optional<Verdict> Greeting::Judge(const transport::Received &received, const Hello &mine) const {
+    std::optional<wire::Reader> r = AnswerTo(received);
+    if (!r || r->left() == 0) {
+        return std::nullopt;
+    }
     Verdict                    verdict;
-    const std::optional<Hello> host = ReadHello(r);
+    const std::optional<Hello> host = ReadHello(*r);
     verdict.readable = host.has_value();
     verdict.host = host;
     if (host) {

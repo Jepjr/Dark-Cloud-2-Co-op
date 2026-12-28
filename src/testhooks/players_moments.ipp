@@ -267,8 +267,8 @@ void ShotLines(long long tick) {
 }
 
 // The first villager of the town whose talk area is its own spot (the villager manager's talk rect of kind 0), its slot: -1 none.
-int TalkVillager(CScene *scene, float (&rect)[4]) {
-    for (int slot = SCENE_VILLAGER_SLOT_TOP; scene != nullptr && slot < SCENE_TALK_SLOT_END; ++slot) {
+int TalkVillager(CScene *scene, float (&rect)[4], int from = SCENE_VILLAGER_SLOT_TOP) {
+    for (int slot = from; scene != nullptr && slot < SCENE_TALK_SLOT_END; ++slot) {
         CCharacter2 *villager = scene->IsActive(1, slot) != 0 ? scene->GetCharacter(slot) : nullptr;
         if (villager != nullptr && scene->villager_mngr.GetTalkRect(slot, rect) == 0) {
             return slot;
@@ -356,7 +356,7 @@ void PlaceAtVillager(LocalRow::Setup &setup, long long tick) {
         PlaceForPhoto(setup, tick, *body, scene);
         return;
     }
-    if (const int slot = body != nullptr ? TalkVillager(scene, rect) : -1; slot >= 0) {
+    if (const int slot = body != nullptr ? TalkVillager(scene, rect, setup.value < 0.0f ? SCENE_SUB_VILLAGER_SLOT_TOP : SCENE_VILLAGER_SLOT_TOP) : -1; slot >= 0) {
         CCharacter2 *villager = scene->GetCharacter(slot);
         float        pos[4]{};
         villager->GetPosition(pos);
@@ -597,6 +597,9 @@ void SayEventMenu(long long tick) {
     if (open != g_row.event_menu) {
         g_row.event_menu = open;
         Say("row: event menu tick=" + std::to_string(tick) + " open=" + (open ? "1" : "0"));
+    }
+    if (const int words = open && MenuDCMsg[2] != nullptr ? MenuDCMsg[2]->mes_no : -1; words != std::exchange(g_row.event_menu_words, words) && words > 0) {
+        Say("row: event menu words=" + std::to_string(words) + " tick=" + std::to_string(tick));
     }
 }
 

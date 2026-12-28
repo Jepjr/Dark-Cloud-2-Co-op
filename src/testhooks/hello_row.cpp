@@ -18,6 +18,9 @@
 //     game-mods            its Hello with one MoonFactory mod more, planted (the test PC's build has no MoonFactory: no real mod is run)
 //     scripts              its Hello as it is, and copy 2 does run other scripts: from its start the game takes them from a folder
 //                          of the copy's own (scripts\, the game's own SetScriptsRoot), the exe's scripts with one changed (kChanged)
+//     pack-same, pack-value, pack-unread
+//                          its Hello as it is, and each copy loads a datapack of its own, row-pack (HelloRowPack, lang_data_row.cpp): of the same
+//                          values, of one value changed, or one copy 2 cannot open
 //     open                 two joiners on copy 2: the first differs in region and is refused; once it is, a second one (its own
 //                          Endpoint, the next port) asks with the true Hello: the host still hears and answers it
 // The host's end (HelloRowEnds): copy 2 leaves hello-pid.txt at its start and hello-done.txt once its last verdict is in (or its row ends);
@@ -29,6 +32,7 @@
 // (its own Hello as the game filled it), copy 1 "row: hello host open port=<p>" (or "row: hello failed <why>"), every 100th
 // tick and at the end "row: hello host tick=<t> answers=<n> unanswered=<n> linked=<0|1>"; copy 2 "row: hello asking joiner=<j>
 // port=<p> mode=<m>",
+// (pack-*) each copy "row: hello pack kind=<folder|zip> files=<n> planted=<0|1> mounted=<0|1>" before its own Hello,
 // (scripts) "row: hello scripts files=<n> changed=<name|none>" at copy 2's start,
 // each verdict "row: hello verdict joiner=<j> same=<0|1> axes=<a,b|-> asks=<n> text=<the plain words>", then "row: hello lobby
 // verdicts=<n> refusals=<n> axes=<a,b|->" (what the lobby module holds: the reason codes).
@@ -257,6 +261,9 @@ void coop::testhooks::HelloRowFrame(long long row_tick) {
     }
     if (!g_hello_row.started) {
         g_hello_row.started = true;
+        if (g_hello_row.mode.starts_with("pack-")) {
+            Say("row: hello pack " + HelloRowPack(g_hello_row.mode));
+        }
         const session::Hello own = Own();
         {
             coop::testhooks::RowNote("hello-pid.txt", std::to_string(GetCurrentProcessId()));

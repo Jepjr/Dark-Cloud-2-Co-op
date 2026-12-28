@@ -90,6 +90,7 @@ constexpr Line kTable[] = {
     {"ActiveCharaNo", kTown, kV},
     {"CharaAngleTarget", kTown, kV},
     {"CharaAngleTargetFlag", kTown, kV},
+    {"CharaOldPos", kTown, kV, false, false, kFresh}, // (where it stood a step ago, for the lines of Palm Brinks' walk: town_parts.hpp; no town's start sets it)
     {"CharaFallFlag", kTown, kV},
     {"CharaMotionMode", kTown, kV},
     {"CharaMotionModeCnt", kTown, kV},
@@ -217,6 +218,7 @@ constexpr Line kTable[] = {
     {"WallPutPos", kTown, kV, false, false, false, kFirst},
     {"WallInfo", kTown, kV, false, false, false, kFirst},
     {"GeoramaMouseCamera consumed_read", kTown, kV, false, false, kFresh},
+    {"CharaStatus", kTown, kV, false, false, kFresh}, // (the buggy chase: what the player does with the bomb, pbuggy.cpp)
     {"PreMenuCount", kTown, kW},
     {"PreMenuMaxCount", kTown, kW},
     {"EditHelpMesNo", kTown, kW},

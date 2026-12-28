@@ -15,6 +15,9 @@
 //   everyone down: the last fall writes the event, which runs once in its taker's pass on every copy at one tick (DCO-284): the game's
 //     defeat sequence, GAME OVER, its press. Its way out goes to the dungeon's town by the floor menu's own lines (DngMenuMove), the
 //     exit's own cure heals the heroes (PlayerPartyCure), and each member's purse is halved by the game's AddMoney (decision 117).
+//   a loss of the script's own (a flame at the ship's gunner, the moon down, the fish fight lost: DCO2-NEW-coop-s11-boss-game-over): its
+//     event shows its GAME OVER and sets the scene's exit flag with nobody down. SceneLost, told of the flag, makes it that same defeat. The
+//     train's chase has no dungeon: its question's "return to the title" puts everyone in the locomotive before the chase (map s08), no money taken.
 //   a breakdown (death-rule.md rule 4): the Ridepod or the monster form at its end is no down while its player's own hero can take over
 //     (the game's own answer, CheckQuickChange): no event. The game's own breakdown first (DCO2-NEW-coop-s10-breakdown-show), at its own pace: the form
 //     stands broken down for 60 ticks (dungeon.luau run_defeat_sequence's two waits), the Ridepod in its broken-down motion and smoke,
@@ -30,17 +33,22 @@
 //     player's way out by leave.cpp as its menu's); Use an Escape Powder (the item's own: one taken, the same way out); Request help
 //     (CallForHelp: a count view shows on the others' screens). A standing member beside it is asked "Use a Resurrection Powder?":
 //     YES uses one from its own bag on the fallen hero by the Items page's own use (ReviveHero; acts.cpp kRevive), which gets it up.
-// Twins: down-off (every fall writes the event, as before), breakdown-event (a breakdown alone does), breakdown-at-once (the hero change with
+// Twins: loss-title (a script's own loss goes to the title, as before), down-off (every fall writes the event, as before), breakdown-event (a breakdown alone does), breakdown-at-once (the hero change with
 // nothing shown first), defeat-title (the everyone-down way out is the game's: the title),
 // down-leave-free (the box's Leave keeps the purse), escape-kept (its Escape Powder stays in the bag), revive-off (the question's YES uses nothing).
 #include "coop/players/downs.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cstdio>
+#include <cstring>
 #include <optional>
+#include <utility>
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
+#include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
@@ -73,6 +81,13 @@ constexpr int kBreakTicks = 60; // (dungeon.luau run_defeat_sequence: two waits 
 constexpr int kBreakOver = kBreakTicks + 2;
 char          kBrokenMotion[] = "\x8C\xCC\x8F\xE1";                 // CONST. "broken down", the event's own name for it
 char          kSmokeName[] = "\x83\x8D\x83\x7B\x8C\xCC\x8F\xE1"; // CONST. "Ridepod broken down" (effscript.cpp, its robot_malfunction)
+
+// The locomotive before the chase (map s08): where its script stands the hero of a save loaded there (s08.luau default_event), turned to 0.
+constexpr float kLocomotiveSpot[4] = {38.0f, 36.1f, -100.0f, 1.0f};
+constexpr int   kChaseBegun = 204; // the save flag the chase's opening sets (s03.luau): unset, s08 is as before it, its way out the chase
+
+// SHARED, lifetime: tick. The lost chase's jump to the locomotive is asked, and its load not over yet (the same tick: LostChaseArrives).
+bool g_to_locomotive = false;
 
 // SHARED, lifetime: floor. The defeat of everyone down runs: set by its fall, used up by its way out.
 bool g_defeat = false;
@@ -313,34 +328,21 @@ void DownLeave(PlayerNo player, int pay) {
         LogLine("players: player %d's way out from lying down: not lying any more\n", player.number());
         return;
     }
-    CGameDataUsed *powder = nullptr;
-    if (pay == static_cast<int>(DownPay::kEscapePowder)) {
-        powder = user->SearchItemOnItemBrd(ITEM_ID_ESCAPE_POWDER, ITEM_BOARD_ALL);
-        if (powder == nullptr) { // (its box saw one; the world's bag has none now)
-            LogLine("players: player %d's Escape Powder: none in its bag\n", player.number());
-            return;
-        }
-    }
+    const bool     by_powder = pay == static_cast<int>(DownPay::kEscapePowder);
+    const WayPrice price = SwitchOn(by_powder ? TestSwitch::kEscapeKept : TestSwitch::kDownLeaveFree) ? WayPrice::kNone
+                           : by_powder                                                                 ? WayPrice::kEscapePowder
+                                                                                                       : WayPrice::kHalfPurse;
     // The escape item's way out (menusys.cpp: result 1, 1, 0 on MENU_END_DNG_MOVE), as the player's own menu's close makes it (view menu.cpp
-    // CoopSeamMenuMove: loop 0 on a floor, map 1, floor 0): the dungeon's town, arrival event 100 (dng_main.cpp).
-    if (!LeaveByMenu(player, 0, 1, 0)) {
-        LogLine("players: player %d's way out from lying down waits: another is being answered\n", player.number());
+    // CoopSeamMenuMove: loop 0 on a floor, map 1, floor 0): the dungeon's town, arrival event 100 (dng_main.cpp). Paid as it is taken
+    // (leave.hpp LeavePays): everyone may be asked first, and the defeat may come before their answer.
+    const bool first = SwitchOn(TestSwitch::kWayPaidFirst);
+    if (!LeaveByMenu(player, 0, 1, 0, first ? WayPrice::kNone : price)) {
         return;
     }
-    const int before = static_cast<int>(user->money);
-    if (powder != nullptr) {
-        if (!SwitchOn(TestSwitch::kEscapeKept)) {
-            powder->DeleteNum(1); // the game's own (menusys.cpp, the item's YES)
-        }
-    } else if (!SwitchOn(TestSwitch::kDownLeaveFree)) {
-        int money = -user->money; // the game's own lines (dngmenu.cpp TREE_MAP_ACTION_JUMP, jump_pay: half the purse to jump)
-        if (money < 0) {
-            ++money;
-        }
-        user->AddMoney(money >> 1);
+    if (first) {
+        PayWay(player, price);
     }
-    LogLine("players: player %d leaves lying down by %s: purse %d to %d\n", player.number(), powder != nullptr ? "an Escape Powder" : "Leave",
-            before, static_cast<int>(user->money));
+    LogLine("players: player %d asks to leave lying down by %s\n", player.number(), by_powder ? "an Escape Powder" : "Leave");
 }
 
 std::optional<int> ReviveHero(PlayerNo reviver, int fallen) {
@@ -367,6 +369,46 @@ void CallForHelp(PlayerNo player) {
 void ResetDefeat() {
     g_defeat = false;
     g_downs.smoke = {}; // (the floor's effects are the new floor's)
+}
+
+bool SceneLost() {
+    if (!Resident() || g_defeat || SwitchOn(TestSwitch::kLossTitle)) { // (g_defeat: everyone down's own, its way out known)
+        return false;
+    }
+    if (SwitchOn(TestSwitch::kDownOff) || SwitchOn(TestSwitch::kBreakdownEvent)) {
+        return false; // (those twins' falls run the floor's event as before: its way out is as before too)
+    }
+    if (CurrentPlace() == Place::kDungeon) {
+        g_defeat = true; // (the way out is CoopSeamDefeatExit's, as everyone down's: one defeat, whoever falls meanwhile)
+        LogLine("players: the floor's own game over: the defeat's way out\n");
+        return false;
+    }
+    CScene *const     scene = PlaceScene();
+    const char *const map = scene != nullptr ? scene->GetMapName(scene->active_map) : nullptr;
+    if (map == nullptr || std::strcmp(map, "s03") != 0) {
+        return false;
+    }
+    // The script's own way to s08 (s03.luau leave_to_s08), its arrival the place's own (event 100). The jump is nobody's event's: everyone goes.
+    GetSaveData()->SetBitFlag(kChaseBegun, 0);
+    if (CCharacter2 *const body = BodyOf(Resident()->player()); body != nullptr) { // (as s07.luau's way into s08: before the jump)
+        sceVu0FVECTOR at;
+        std::copy_n(kLocomotiveSpot, 4, at);
+        body->SetPosition(at);
+        body->SetRotation(0.0f, 0.0f, 0.0f);
+    }
+    EdEventInfo.jump_point = -1;
+    std::snprintf(EdEventInfo.jump_map_name, sizeof EdEventInfo.jump_map_name, "s08");
+    EdEventInfo.event_no = 100;
+    EdEventInfo.request = EVENT_REQUEST_MAP_JUMP;
+    g_to_locomotive = true;
+    LogLine("players: the train is lost and nobody goes to the title: the locomotive before the chase\n");
+    return true;
+}
+
+void LostChaseArrives() {
+    if (std::exchange(g_to_locomotive, false)) {
+        StandBesideFirst("the locomotive"); // (the jump loads the map alone: whoever is not the first keeps its body and its spot of the map before)
+    }
 }
 
 void DownsStart() {
@@ -404,6 +446,9 @@ void CoopSeamPlayerFalls(void (*event)(CScene *), CScene *scene) {
         return;
     }
     g_defeat = true;
+    if (!SwitchOn(TestSwitch::kWayPaidFirst)) {
+        LeaveEndsInDefeat(); // (its goer's purse is halved once: by the defeat's way out)
+    }
     LogLine("players: player %d falls with everyone down: the defeat runs\n", player.number());
     event(scene);
 }
@@ -470,6 +515,7 @@ void CoopSeamDefeatExit(void (*move)(), int exit_flag) {
             LogLine("players: player %d leaves with half its purse: %d to %d\n", player.number(), before, static_cast<int>(user->money));
         });
     }
+    before::EveryoneFell(); // (before the move: the town is entered in the story as it was)
     move();
     FloorLeft();
     LogLine("players: everyone down: the way out is the dungeon's town\n");

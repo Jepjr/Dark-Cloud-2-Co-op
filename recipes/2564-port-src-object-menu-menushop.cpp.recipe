@@ -1,0 +1,9 @@
+# port/src/object/menu/menushop.cpp from Chronicle's port/src/object/menu/menushop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menushop.cpp
+base port/src/object/menu/menushop.cpp
+from 321b545f5f39623ecefff83a1c5c4d14b94d280c
+to 9f608e3e4c6cc0e424e506de6e68b7f95e4d480c
+@@ -652,0 +653,1
++    CoopSeamFramePart("shop: up to its icon sheets");
+@@ -653,0 +655,1
++    CoopSeamFramePart("shop: its icon sheets recoloured");

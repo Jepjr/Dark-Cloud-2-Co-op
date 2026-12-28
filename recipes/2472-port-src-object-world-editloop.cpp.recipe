@@ -1,0 +1,31 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from a2a4f38ef5cb8d2223052e71d146307d584a6dba
+to 1bd3f2f64185b1a14a08ba254ba3a914f708ffc3
+@@ -880,0 +881,1
++    CoopSeamActorStatic(&CharaOldPos, static_cast<int>(sizeof(CharaOldPos)), "CharaOldPos");
+@@ -2448,0 +2450,11
++static void TownPartWhole(int &sub_map_no, int &loaded_sub) {
+~2606 c2febcee9b88d6c2|    |
+=655 966f92ba1989320c
++
+~2609 996b51b983993af0|    |
+~1425 d59698c96d54664c|        |
+~1426 13b789a507e8a35f|        |
+~2612 2579b10bb84d0429|        |
++    }
++}
++
+@@ -2606,8 +2618,1
+- c2febcee9b88d6c2
+- 9912f59a41f3ce0f
+- e3b0c44298fc1c14
+- 996b51b983993af0
+- d59698c96d54664c
+- 13b789a507e8a35f
+- 2579b10bb84d0429
+- 2a44168318e224e1
++        TownPartWhole(sub_map_no, loaded_sub);
+@@ -2619,0 +2625,1
++    CoopSeamTownRooms(TownPartWhole);

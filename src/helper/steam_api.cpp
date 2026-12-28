@@ -268,6 +268,9 @@ void SteamApi::Tick() {
         return;
     }
     Pump();
+    if (state_.join == 2) { // (the host's code: its lobby's key, there on entering or set once the host knows its address)
+        state_.join_code = wire::pipe::CutText(LobbyData(state_.join_lobby, "nat"));
+    }
     if (listing_) {
         Gather();
     }
@@ -361,6 +364,7 @@ void SteamApi::JoinLobby(std::uint64_t lobby, const std::string &name) {
     state_.join_lobby = lobby;
     state_.join_host = 0;
     state_.join_name = name;
+    state_.join_code.clear();
     state_.refused.clear();
     join_call_ = api_->JoinLobby(match_, lobby);
     state_.status = "Steam: joining " + name + "'s game...";
@@ -380,6 +384,7 @@ void SteamApi::Pick(std::uint64_t lobby, const std::string &tag) {
         state_.join = 0;
         state_.join_lobby = state_.join_host = 0;
         state_.join_name.clear();
+        state_.join_code.clear();
         state_.refused.clear();
         state_.status = "Steam: ready";
         return;

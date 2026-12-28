@@ -10,6 +10,7 @@
 #include <span>
 
 #include "coop/core/player_types.hpp"
+#include "coop/core/switches.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/roster.hpp"
 
@@ -27,18 +28,23 @@ constexpr std::size_t kBytes = 2;
 std::array<unsigned char, kBytes> Bytes(const Globals &globals);
 std::optional<Globals>            Read(std::span<const unsigned char> bytes);
 
-// The persons to lend, as party bits: each one played whom the story's party (its bits) does not have, while more than one player is in.
-unsigned Lends(unsigned story_party);
+// The persons to lend, as party bits: each one played whom the story's party (its bits) does not have, from when more than one player is in. A loan
+// under way (`lent`, the same bits) lasts as long as its hero is its player's: though everyone else dropped or left, and while that player is the one
+// who dropped, until it says it quit (roster HolderOf). So it lasts on every copy alike, and a return finds every item in the same place on both sides.
+unsigned Lends(unsigned story_party, unsigned lent);
 
-// Who leads those players: the lowest whose person is the story's, else the lowest.
+// Who leads those players: the lowest whose person is the story's, else the lowest. One who dropped and whose body still stands here (a copy cut off
+// keeps it) is who it was, by the character kept for it: a drop alone changes no leader, since nothing hands the globals over at one.
 template <class Among> std::optional<PlayerNo> LeadOf(Among among, unsigned lent) {
     std::optional<PlayerNo> lowest;
     for (PlayerNo player : AllPlayers()) {
         if (!among(player)) {
             continue;
         }
-        const std::optional<HeroId> hero = roster::PersonOf(player);
-        if (hero ? (lent & (1u << hero->chr_no())) == 0 : !roster::In(player)) {
+        const roster::Entry         row = roster::Of(player);
+        const bool                  kept = row.state == roster::Member::kGone && !row.said_quit && !SwitchOn(TestSwitch::kGoneLeads);
+        const std::optional<HeroId> hero = kept ? row.character.Person() : roster::PersonOf(player);
+        if (hero ? (lent & (1u << hero->chr_no())) == 0 : !kept && !roster::In(player)) {
             return player;
         }
         lowest = lowest ? lowest : std::optional<PlayerNo>(player);

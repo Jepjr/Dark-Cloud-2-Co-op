@@ -3,19 +3,16 @@
 #include "coop/lobby/profiles.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cctype>
-#include <condition_variable>
 #include <cstdio>
 #include <filesystem>
-#include <mutex>
 #include <optional>
 #include <system_error>
-#include <thread>
 
 #include "coop/core/switches.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/lobby.hpp"
+#include "coop/lobby/small_files.hpp"
 
 namespace coop::lobby {
 namespace {
@@ -30,16 +27,6 @@ std::vector<Profile> g_profiles;
 // LOCAL, lifetime: process (each ProfilesRead sets it). The file is there and could not be read: it is kept as it is, never
 // written over with this session's names alone.
 bool g_unread = false;
-// LOCAL, lifetime: process. The profiles file's writer (s8-drop-in: a friend seated in a game under way wrote it on the host's game
-// thread, 38 ms of a 72 ms frame on the test PC): the newest text to write, taken by its own thread; a read waits for it first.
-struct ProfilesWriter {
-    std::mutex                 lock;
-    std::condition_variable_any changed;
-    std::optional<std::string> text;          // to be written (the newest only: an older one is no longer the profiles)
-    bool                       writing = false;
-    std::jthread               thread;        // (last: the first to end, asked to and waited for, as the process ends)
-};
-ProfilesWriter g_writer;
 
 constexpr std::uintmax_t kFileMost = 1u << 16; // sixteen short lines: anything larger is not ours
 
@@ -90,36 +77,18 @@ void WriteProfiles() {
     for (const Profile &profile : g_profiles) {
         root["profiles"].push_back({{"name", FileText(profile.name)}, {"last", profile.last}});
     }
-    std::unique_lock<std::mutex> held(g_writer.lock);
-    g_writer.text = root.dump(2) + "\n";
-    if (!g_writer.thread.joinable()) {
-        g_writer.thread = std::jthread([](const std::stop_token &stop) {
-            std::unique_lock<std::mutex> hold(g_writer.lock);
-            while (!stop.stop_requested() || g_writer.text) {
-                if (!g_writer.text) {
-                    g_writer.changed.wait(hold, stop, [] { return g_writer.text.has_value(); });
-                    continue;
-                }
-                const std::string text = *std::exchange(g_writer.text, std::nullopt);
-                g_writer.writing = true;
-                hold.unlock();
-                const auto began = std::chrono::steady_clock::now();
-                const bool written = FilesWrite(ProfilesPath(), text.data(), text.size(), true) == FilesResult::kWritten;
-                const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
-                SessionLine(written ? "the profiles written, on a thread of their own, in " + std::to_string(ms) + " ms" : "the profiles were not written");
-                hold.lock();
-                g_writer.writing = false;
-                g_writer.changed.notify_all();
-            }
-        });
-    }
-    g_writer.changed.notify_all();
+    small_files::Write(ProfilesPath(), root.dump(2) + "\n", [](bool written, long long ms) {
+        SessionLine(written ? "the profiles written, on a thread of their own, in " + std::to_string(ms) + " ms" : "the profiles were not written");
+    });
 }
 
-// Every write asked for is done (a read after it reads what it wrote).
-void WritesDone() {
-    std::unique_lock<std::mutex> held(g_writer.lock);
-    g_writer.changed.wait(held, [] { return !g_writer.text && !g_writer.writing; });
+// The file's text, or the one still to be written, into `text`, sized as it is.
+bool ReadInto(std::string &text, const std::optional<std::string> &coming, const std::filesystem::path &path) {
+    if (coming) {
+        text = *coming;
+        return true;
+    }
+    return FilesRead(path, text.data(), text.size()) == text.size();
 }
 
 Profile *Named(const std::string &name) {
@@ -134,16 +103,16 @@ Profile *Named(const std::string &name) {
 } // namespace
 
 std::vector<std::string> ProfilesRead() {
-    WritesDone();
     g_profiles.clear();
     g_unread = false;
     std::error_code      error;
     const auto           path = ProfilesPath();
-    const bool           there = std::filesystem::exists(path, error) || error; // (not known: as one there, unread)
-    const std::uintmax_t size = there ? std::filesystem::file_size(path, error) : 0;
+    const std::optional<std::string> coming = small_files::Coming(path); // (written last and not on the disk yet: read as if it were)
+    const bool           there = coming || std::filesystem::exists(path, error) || error; // (not known: as one there, unread)
+    const std::uintmax_t size = coming ? coming->size() : there ? std::filesystem::file_size(path, error) : 0;
     if (!SwitchOn(TestSwitch::kLobbyProfilesUnread) && there) {
         std::string          text(static_cast<std::size_t>(!error && size <= kFileMost ? size : 0), ' ');
-        const nlohmann::json root = !error && size > 0 && size <= kFileMost && FilesRead(path, text.data(), text.size()) == text.size()
+        const nlohmann::json root = !error && size > 0 && size <= kFileMost && ReadInto(text, coming, path)
                                         ? nlohmann::json::parse(text, nullptr, false)
                                         : nlohmann::json();
         const auto list = root.is_object() ? root.find("profiles") : root.end();

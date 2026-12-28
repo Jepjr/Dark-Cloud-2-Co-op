@@ -49,7 +49,7 @@
 //                           player 1 plays the moment's own (s9-floors-land)
 //   DC2_ROW_TAKEN=<f>       at the group's frame f everyone in the place is as one the link took in, as in play: for a row that starts all in and
 //                           whose copy loads its town by a change of mode (s10-shop-meets)
-//   DC2_ROW_WORLD_MAP="<f>:<p>:<map>[:<floor>[:<copy>]] ..." player p's world map closes on that map (with a floor: on that floor of the dungeon
+//   DC2_ROW_WORLD_MAP="<f>:<p>:<map number or name>[:<floor>[:<copy>]] ..." player p's world map closes on that map (with a floor: on that floor of the dungeon
 //                           of that number, from 0) at the group's frame f on every copy it stands on, as the act its menu's close sends (view menu.cpp CoopSeamMenuMove), in a replay of that frame
 //                           again: "row: link world map player=<p> map=<map> frame=<f>" (s9-floors-land); with a copy: on that copy alone and once, no replay again, as a player leaves who is cut off or in another group (s14-cut-look)
 //   DC2_ROW_QUIT=<c>:<t>    copy c ends at the row's tick t as a closed window does (std::exit: its exit handlers, the link's Leave
@@ -105,13 +105,14 @@
 //   DC2_ROW_OWN_BAGS="<f> <item 1> <item 2> ..." at the group's frame f each player gets one of its own item and 1000 Gilda a player's number:
 //                           "row: own bags frame= p1=<profile>:<Gilda>:<of item 1>:<of item 2> p2=..", again as it changes (s10-join-bag-seats)
 //   DC2_ROW_OWN_WORN=<p>    player p's hero wears its own of those items from that frame on; the line then ends " wears=<item on> was=<item before>:<how
-//                           many of that each player in has, in their order>" (s10-lent-worn)
+//                           many of that each player in has, in their order> most=<the durability the item on has at most>" (s10-lent-worn)
 //   DC2_ROW_POISON="<f>:<p>:<n>:<g>" at the group's frame f player p's poison count is at n, as one's who came from another floor, and at frame g it is
 //                           poisoned, where it stands: "row: poison frame= player= count=" (s10-list-desync)
 //   DC2_ROW_VIEWS=1: every player's battle view and its time by name, "row: view frame= player= chr= .. time= band=", as they change (s10-list-desync)
 //   DC2_ROW_GROUND="<f>:<p> ..." at the group's frame f player p stands on the Georama town's building ground, on every copy it stands on, in a replay of
 //                           that frame again: "row: ground player= frame= map= room=<0|1> at="; then "row: builders frame= open=<0|1> builds=<a digit
 //                           a player>" as it changes (s10-join-bag-seats)
+//   DC2_ROW_SHIP=<rest>[:<what>:<n>:<m>] the ship battle fought on both decks (test_ship_battle.py): link_ship.ipp
 //   DC2_ROW_FLOOR_LIST="<f>:<p> ..." at the group's frame f the floor list opens for player p, on every copy they stand on, in a replay of that frame
 //                           again: "row: floor list player= frame= asked=<1, or 0: not in the field then>"; one player a
 //                           frame: a floor has one event asked at a time (s10-join-bag-seats)
@@ -127,7 +128,7 @@
 //                           one put, then one made and one put on each side of the cut: "row: mode acts copy= frame= put="; every copy "row:
 //                           mode frame= open=<0|1> town<n>=<parts>:<their ids' sum> held=" as it changes; with <last>: one more made at the frame before it, and at it
 //                           the town's first such part painted and the town saved, painted again by the side that stays just before its act: "row: mode paints frame= done="
-//   DC2_ROW_SIDES_KEPT=<c>:<map>:<from>:<later> copy c's cable out: at the group's frame <from> the side cut off marks map <map>'s chest 0 opened, the other chest
+//   DC2_ROW_SIDES_KEPT=<c>:<map>:<from>:<later> copy c's cable out, or c gone by a door: at the group's frame <from> that side marks map <map>'s chest 0 opened, the other chest
 //                           1, and at <later> chest 2: "row: sides acts copy= frame= cut="; "row: sides later copy= frame="; every copy "row: sides frame= chests=<0><1><2>"
 //   DC2_ROW_LOOKS=<from>:<n> on the copy not cut off, at the group's frame <from>: <n> looks more kept for who is named gone, as a long absence's
 //                           (link::LooksForTest): "row: looks added frame="; then "row: world words kept from= said= looks= us= bytes=" as it parts
@@ -240,6 +241,7 @@
 //                           then "row: link options closed <options>" (its options once its session ended)
 //                           Every linked row: "row: link body player=<n> frame=<f> came=<0|1> hero=<chr> at=<x>,<y>,<z> hud=<hero>:<hp>/<max> monster=<its form's number>" as a
 //                           player's body comes into the place (came=1), then every 10th frame of the group's (s8-joiner-body)
+//   DC2_ROW_FIGHT=1         every frame on a floor what a boss's fight holds: its countdown, music, monsters and script (link_notes.ipp FightLine)
 //   DC2_ROW_POSES=1         every 10th frame how each body and monster is posed (link_notes.ipp PoseLine; s9-same-floor)
 //   DC2_LINK_JOIN_LATE=1    a join row's other copies open at the moment's tick as the link rows' do, not at its area start
 //                           (s7-join-edges): no anchor is kept, so an offer's anchor is to come, at the next mode start
@@ -322,6 +324,7 @@
 // frames stopped), then the arrival's lines again ("row: link arrived ...", "row: link arrival over ...").
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -330,6 +333,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>

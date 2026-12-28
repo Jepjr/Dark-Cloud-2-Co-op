@@ -6,19 +6,23 @@
 // Nothing of a camera rule is here: this file only says whose image the object holds.
 
 #include <cstring>
+#include <functional>
 #include <vector>
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/chase.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/scene_word.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/taker.hpp"
+#include "coop/players/town_parts.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/sync-story/story_ready.hpp"
 #include "coop/view/game_api.hpp"
@@ -329,20 +333,6 @@ void ThrowInItsFrame(mgCCamera *camera) {
     }
 }
 
-// Whether the camera that is in looks at that body (a follow camera's point is 30 above it): a scene that puts no camera leaves each copy its own
-// player's view. No camera: it does.
-bool LooksAt(CActionChara &body) {
-    constexpr float kNear = 200.0f;
-    CScene *const    scene = GetMainScene();
-    mgCCamera *const camera = scene != nullptr ? scene->GetCamera(scene->active_camera) : nullptr;
-    float            ref[4]{}, pos[4]{};
-    if (camera != nullptr) {
-        camera->GetRef(ref);
-        body.GetPosition(pos);
-    }
-    return mgDistVector(ref, pos) < kNear;
-}
-
 // Whether this copy shows a scene everyone sees, by the scene's own camera: the town and the floor are then hidden by whose scene it is, as single
 // player hides them by its one player. A player's own event is that one's, on its copy (EventIn: its values are in for the draw).
 bool ShowsScene(CActionChara &own) {
@@ -350,7 +340,7 @@ bool ShowsScene(CActionChara &own) {
         const CScene *const scene = GetMainScene();
         return scene != nullptr && scene->event_run != 0 && !EventTakerNow() && !TownEventTakerNow();
     }
-    return !EventIn() && SceneShown() && !LooksAt(own);
+    return !EventIn() && SceneShown() && !SceneLooksAt(own);
 }
 
 } // namespace
@@ -383,18 +373,19 @@ void ViewStaticsOut(PlayerNo player) {
 
 // Behind the body at once, by the camera's own calls as the game's _RESET_CAMERA makes them (event_func.cpp), in the player's own image.
 void ViewCameraBehind(PlayerNo player, const float *pos, float yaw) {
-    if (CurrentPlace() != Place::kDungeon || !SeatedMember(player)) {
+    CCameraControl *const camera = CurrentPlace() == Place::kDungeon ? &MainCamera : TownControlCamera(GetMainScene());
+    if (camera == nullptr || !SeatedMember(player)) { // (a house's fixed cameras go by where the player stands)
         return;
     }
     constexpr float kTurnedAbout = 3.1415927f;
-    CameraIn(player, &MainCamera);
-    MainCamera.FollowOn();
-    MainCamera.SetFollow(pos[0], pos[1], pos[2]);
-    MainCamera.SetAngleSoon(mgAngleLimit(yaw + kTurnedAbout));
-    MainCamera.Step(-1);
-    MainCamera.Step(1);
-    CameraOut(player, &MainCamera);
-    CameraOfView(&MainCamera);
+    CameraIn(player, camera);
+    camera->FollowOn();
+    camera->SetFollow(pos[0], pos[1], pos[2]);
+    camera->SetAngleSoon(mgAngleLimit(yaw + kTurnedAbout));
+    camera->Step(-1);
+    camera->Step(1);
+    CameraOut(player, camera);
+    CameraOfView(camera);
 }
 
 CCameraControl *TownControlCamera(CScene *scene) {
@@ -521,28 +512,102 @@ int CoopSeamPlayerKeyPass(int (*pass)(CBattleCharaInfo *, CCameraControl *), CCa
     return answer;
 }
 
+// A town's walk by the pad, the game's block, once for each member "only" names, with its actor, its pad and its own camera in.
+static void EachWalks(const std::function<void(std::optional<PlayerNo>)> &block, const std::function<bool(PlayerNo)> &only) {
+    CCameraControl *camera = TownControlCamera(GetMainScene());
+    EachMemberPass(
+        [&](std::optional<PlayerNo> player) {
+            CameraIn(player, camera);
+            if (player && camera != nullptr && TickRow(*player).pad.read) { // (the step's angle is the player's, never the image's)
+                camera->angle = TickRow(*player).pad.yaw;
+            }
+            block(player);
+            OwnAngleBack(player, camera);
+            CameraOut(player, camera);
+        },
+        only);
+    CameraOfView(camera);
+}
+
 // The town's control of the player (the game's EditControl with its lock check, moved unchanged into a function): once for
 // each member with its actor, its pad and its own camera in, as the dungeon's key pass.
 void CoopSeamTownControlPass(void (*pass)()) {
-    CCameraControl *camera = TownControlCamera(GetMainScene());
-    EachMemberPass(
+    EachWalks(
         [&](std::optional<PlayerNo> player) {
             if (player && SubGameTakerNow() && g_sub_game_says.control[player->row()] < 3) {
                 coop::LogLine("players: town control pass: player %d enters with player %d's sub game running (lock %d, mode %d)\n", player->number(),
                               SubGameTakerNow()->number(), PortTownLockChara, static_cast<int>(PortTownLoopMode));
                 ++g_sub_game_says.control[player->row()];
             }
-            CameraIn(player, camera);
-            if (player && camera != nullptr && TickRow(*player).pad.read) { // (the step's angle is the player's, never the image's)
-                camera->angle = TickRow(*player).pad.yaw;
-            }
             pass();
-            OwnAngleBack(player, camera);
-            CameraOut(player, camera);
         },
         [](PlayerNo player) { return !Builds(player) && !Fishes(player) && !HasEvent(player); }); // (a talk's script moves its player; a builder's pad is its editor's: players georama_own.cpp;
                                                                           // a fisher's is its sub game's: CoopSeamTownSubGame)
-    CameraOfView(camera);
+}
+
+// CharaControl (pbuggy.cpp), first: the buggy chase's control, the game's own, once for each member, as the town's (players chase.hpp).
+int CoopSeamChaseControl(void (*control)(CScene *, CPadControl *), CScene *scene, CPadControl *pad, const int *status) {
+    if (!ChaseForAll() || InPass()) {
+        return 0;
+    }
+    int ran = 0;
+    EachWalks(
+        [&](std::optional<PlayerNo> player) {
+            if (player) { // (nobody here: the game's own lines)
+                {
+                    const ChaseBodyIn in(*player);
+                    control(scene, pad);
+                }
+                ChaseControlled(*player, *status);
+                ran = 1;
+            }
+        },
+        [](PlayerNo) { return true; });
+    return ran;
+}
+
+// EditLoop's walk in Palm Brinks (the game's block, moved unchanged into a function): the lines that read a part of the town, the one it waits at, the
+// square's event and the slope's camera, once for each player in the place, with its actor and its own camera in (s10-part-each; players
+// town_parts.hpp). It asked player 1 alone: who came to a part first otherwise found no ground there, and it took away the one another stood on. In a
+// scene the walk is the game's one player's, as the scene is. Who stands at a line whose part is still being read is put back a step; a press of any
+// player's waits it out for all, as the game's: a talk or a menu reads into the same buffer. The plain game, no player here, or the twin
+// part-first-alone: the game's block alone, as before.
+void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &next_sub_map, int &game_progress, float &distance, float *position, float *ground_position, float *line_start,
+                                       float *line_end, float *closest, CCameraControl *&camera, CameraCtrlParam *&camera_param, CameraCtrlParam *&default_param),
+                      void (*read)(int), int &now_load, CCharacter2 *&chara, int &wait_for_map, int &next_sub_map, int &game_progress, float &distance, float *position, float *ground_position,
+                      float *line_start, float *line_end, float *closest, CCameraControl *&camera, CameraCtrlParam *&camera_param, CameraCtrlParam *&default_param) {
+    const auto run = [&] {
+        walk(chara, wait_for_map, next_sub_map, game_progress, distance, position, ground_position, line_start, line_end, closest, camera, camera_param, default_param);
+    };
+    if (!Resident() || SwitchOn(TestSwitch::kPartFirstAlone)) {
+        run();
+        return;
+    }
+    CScene *const         scene = GetMainScene();
+    CCameraControl *const seen = TownControlCamera(scene);
+    const bool            in_scene = PortTownControlMode == EDIT_CONTROL_EVENT;
+    bool                  waits = false;
+    EachMemberPass(
+        [&](std::optional<PlayerNo> player) {
+            CameraIn(player, seen);
+            waits = waits || PadCtrl.Btn(PAD_BTN_CONFIRM) != 0 || PadCtrl.Btn(PAD_BTN_MENU) != 0; // (one that begins in this step too)
+            wait_for_map = 0;
+            if (player) {
+                PartWalk own(*player, now_load);
+                if (!HasEvent(*player) || !SwitchOn(TestSwitch::kTalkerStands)) { // (in its own talk too: the game asks the lines in any event, and a script may move who talks)
+                    run();
+                }
+                if (!HasEvent(*player)) { // (nobody is put back against a script)
+                    own.Ends(wait_for_map != 0);
+                }
+            }
+            CameraOut(player, seen);
+        },
+        [&](PlayerNo player) { return !in_scene || IsResident(player); }, false);
+    CameraOfView(seen);
+    chara = scene->GetCharacter(scene->player_chara);
+    wait_for_map = waits ? 1 : 0;
+    PartsStep(read);
 }
 
 // EditLoop's player branch while a sub game runs (s9-fishing-own; DC1 DCO-02: each player fishes for itself, the others go on).

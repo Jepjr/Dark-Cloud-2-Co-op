@@ -7,23 +7,34 @@
 // (CoopSeamWindowOpening), and round each of its ConfigSaves config.json's own are back in (CoopSeamDisplaySaving, Saved), so
 // neither copy writes the other's. Everything else in config.json stays one for all. Each copy's own (LOCAL): the step never
 // reads any of it.
+// A split screen's panes have one window, so one set of display settings, whoever changes it (ShareDisplay; s11-one-display, DC1's
+// DCO-317), and its three fields are kept where the window's are: a pane is no copy of its own here, it has the window's number
+// (DC2_SPLIT_COPY, the window's word to the games it starts).
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
 
+#include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 #include <nlohmann/json.hpp>
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/players/player_table.hpp"
+#include "coop/players/scene_word.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/view/config_write.hpp"
 #include "coop/view/copy_number.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
 #include "coop/view/window_rule.hpp"
+#include "coop/split/display_set.hpp"
+#include "coop/split/moment.hpp"
 #include "coop/split/panes.hpp"
 
 namespace coop {
@@ -44,6 +55,17 @@ struct WindowCopy {
     std::optional<WindowAt> opened;            // where the window opened: still there, its player has not moved it
 };
 WindowCopy g_window;
+
+// LOCAL, lifetime: process. This pane's part in its window's display settings.
+struct PaneDisplay {
+    std::optional<Config> looked; // the settings at the last look
+    std::string           set;    // the display's in them
+    split::DisplayShare   share;
+};
+PaneDisplay g_pane_display;
+
+// LOCAL, lifetime: process. The scene seen here, and the way into one (players SceneWordNow): for this pane's window alone.
+SceneSeen g_pane_scene;
 
 DisplayChoice DisplayOf(const Config &config) {
     return {config.fullscreen, config.window_width, config.window_height};
@@ -134,6 +156,55 @@ std::optional<WindowAt> WindowNow() {
     return at;
 }
 
+// A split screen's pane, once a frame: what its player changed goes to every pane and the window, what another's did is taken as this
+// player's own change would be (ConfigChange: the port's hook puts it in force).
+void ShareDisplay() {
+    const split::Pane &pane = split::ThisPane();
+    if (pane.ring == nullptr || SwitchOn(TestSwitch::kSplitSettingsEach)) {
+        return;
+    }
+    PaneDisplay &mine = g_pane_display;
+    if (!mine.looked || *mine.looked != ConfigGet()) {
+        mine.looked = ConfigGet();
+        mine.set = split::DisplayText(ConfigSerialize(*mine.looked));
+    }
+    if (const std::optional<std::string> theirs = mine.share.Look(*pane.ring, pane.view, pane.view == 0, mine.set)) {
+        ConfigChange(ConfigParse(split::WithDisplay(ConfigSerialize(ConfigGet()), *theirs)));
+        LogLine("split: view %d takes the window's display settings: %s", pane.view, theirs->c_str());
+    }
+}
+
+// A split screen's pane, once a frame: the moment its player is in, for the window (split\moment.hpp; s11-scene-across, s11-way-in-across).
+void SayMoment() {
+    const split::Pane &pane = split::ThisPane();
+    if (pane.ring == nullptr) {
+        return;
+    }
+    split::Moment moment;
+    if (const std::optional<SceneWord> scene = SceneWordNow(g_pane_scene)) {
+        moment = {scene->way ? split::MomentKind::kWayIn : split::MomentKind::kScene, scene->players, scene->reads ? scene->reads->number() : 0, false};
+    }
+    if (const std::optional<PlayerNo> view = ViewPlayer()) {
+        const PlayerOwnRow &own = OwnRow(*view);
+        moment.asks = own.menu.open || own.menu.paused || own.asked;
+    }
+    if (split::SayMoment(moment)) {
+        LogLine("split: view %d says moment kind=%d players=%x reader=%d asks=%d", pane.view, static_cast<int>(moment.kind), moment.players, moment.reader,
+                moment.asks ? 1 : 0);
+    }
+}
+
+// The number this copy's display choices are kept by: its own among the folder's copies, a split screen's pane its window's.
+int WindowNumber(int own) {
+    const char *window = std::getenv("DC2_SPLIT_COPY");
+    if (std::getenv("DC2_SPLIT_WINDOW") != nullptr) {
+        SDL_setenv_unsafe("DC2_SPLIT_COPY", std::to_string(own).c_str(), 1);
+    } else if (window != nullptr && std::getenv("DC2_SPLIT_VIEW") != nullptr && !SwitchOn(TestSwitch::kSplitSettingsEach)) {
+        return std::max(1, std::atoi(window));
+    }
+    return own;
+}
+
 } // namespace
 
 void WindowOpensAs(int number) {
@@ -156,9 +227,17 @@ void WindowOpensAs(int number) {
             g_window.own.fullscreen ? "Fullscreen" : "Windowed", g_window.own.width, g_window.own.height);
 }
 
+void WayInBegins(PlayerNo goer, std::uint32_t players) {
+    if (!SwitchOn(TestSwitch::kSplitWayPanes)) {
+        g_pane_scene.way = {goer, players};
+    }
+}
+
 // Once a frame (CoopSeamFramePad). A copy whose window its player has not moved makes room as another starts.
 void WindowFrame() {
     split::SayMyPlayer(ViewPlayer()); // (a split screen's pane: whose it is, for the others in its window)
+    SayMoment();
+    ShareDisplay();
     if (g_window.place) {
         g_window.place = false;
         g_window.count = CopiesThere();
@@ -188,7 +267,7 @@ void WindowFrame() {
 using namespace coop;
 
 void CoopSeamWindowOpening() {
-    WindowOpensAs(ClaimCopyNumber((PathsSaveRoot() / "..").lexically_normal()));
+    WindowOpensAs(WindowNumber(ClaimCopyNumber((PathsSaveRoot() / "..").lexically_normal())));
 }
 
 void CoopSeamWindowOpened() {
@@ -210,6 +289,11 @@ void CoopSeamDisplayChosen(const char *row, Config *config) {
     }
     PutDisplay(*config, DisplayChosen(before, DisplayOf(*config), mode_row, WindowFull(before), width, height));
     g_window.place = true;
+}
+
+bool CoopSeamConfigWrite(const std::filesystem::path &path, std::string_view text, bool &written) {
+    written = coop::ConfigWriteWhole(path, text);
+    return true;
 }
 
 void CoopSeamDisplaySaving(Config *config) {

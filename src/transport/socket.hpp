@@ -169,11 +169,13 @@ struct Counts {
     long long no_route = 0;    // players a datagram was for that this copy has no way to
     long long resets = 0;      // the system's word that a datagram sent found no one at the port, whoever it was for (a link's own: LinkStatus)
     long long overflow = 0;    // datagrams dropped because the game left kQueueMax bytes unread
+    long long strangers_dropped = 0; // datagrams of no link's address dropped, their own share of the queue full (kStrangersMax)
     long long hello_answers = 0;    // Hello asks answered (SetHello)
     long long hello_unanswered = 0; // of the asks that fit, those not answered: no Hello set, or an answer bigger than the ask
     long long steam_unsent = 0; // datagrams for a Steam user not given to the helper: none in use, or its queue full
     long long cut_drop = 0;     // datagrams sent or read while a test's cable was out (Cut), dropped
     long long restarts = 0;     // a player's copy heard under a new session (its earlier copy gone), each once
+    long long hello_not_yet = 0;    // Hello asks told that the Hello is not whole yet (HelloComes)
     // A join by code's story (DC1 NetSocketUdpCounts, NetSocketUdpFresh): what went to the socket, Steam's aside, the punches
     // among them; what came, the punches among them, STUN's aside; what came from an address this socket had never sent to (it
     // proves the port open: an answer to our own comes through the hole we made), and each one's last sender.
@@ -288,6 +290,9 @@ public:
     wire::PlayerSet SendToPlayers(wire::Kind kind, PlayerNo from, wire::PlayerSet to, const void *payload, std::size_t size);
     // "Are you there" down one link; the far reader thread answers, and Status counts the answer.
     Sent Probe(PeerIx link, std::uint32_t nonce);
+    // This copy's Hello is not whole yet (its scripts are still read): until SetHello, an ask is answered with its nonce alone, so the
+    // asker hears that this copy is there. A Hello already set goes on being the answer.
+    void HelloComes();
     // This copy's Hello (session::WriteHello's bytes): from now on the reader thread answers every kHelloAsk with them, from
     // anyone, and keeps nothing of the asker, so no joiner, refused or not, changes what this copy hears (design-principles C5;
     // DC1 R3 row 2: a refused joiner made the host deaf for the session). Empty: no answer.
@@ -308,6 +313,9 @@ public:
     Counts                  counts() const;
 
     static constexpr std::size_t kQueueMax = 4u << 20;
+    // ... of which no address a link row holds has this much for all of them, beside the links' own (s8-seat-asks-hello): what a stranger
+    // may say is a lobby word or a Hello's answer, said again until heard. Full, only a stranger's is dropped.
+    static constexpr std::size_t kStrangersMax = 64u << 10;
 
 private:
     Endpoint() = default;
@@ -354,6 +362,7 @@ private:
     std::vector<Held>     held_;
     double                uplink_free_ms_ = 0; // the shaping's slow uplink: when the last datagram given to it has left
     std::vector<unsigned char> hello_; // this copy's Hello, the same for every asker
+    bool                  hello_comes_ = false; // HelloComes, until SetHello
     Counts                counts_;
     std::uint32_t         session_ = 0; // this copy's (Options::session)
     // Each player's copy's session as the reader took them (s7-join-edges): the one it speaks under now, and the earlier ones,
@@ -390,7 +399,8 @@ private:
 
     std::mutex           queue_lock_;
     std::deque<Received> queue_;
-    std::size_t          queued_bytes_ = 0;
+    std::size_t          queued_bytes_ = 0;   // the links'
+    std::size_t          stranger_bytes_ = 0; // ... and everyone else's (Received::link: none)
 
     std::shared_ptr<SteamHelper> steam_; // (under lock_)
 

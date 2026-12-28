@@ -122,11 +122,15 @@ long long Lockstep::NowMs() const {
 
 #include "coop/session/lockstep_send.ipp"
 
+#include "coop/session/lockstep_hold_word.ipp"
+
 #include "coop/session/lockstep_verdict.ipp"
 
 #include "coop/session/lockstep_start.ipp"
 
 #include "coop/session/lockstep_tick.ipp"
+
+#include "coop/session/lockstep_leave.ipp"
 
 #include "coop/session/lockstep_drops.ipp"
 #include "coop/session/lockstep_cut.ipp"

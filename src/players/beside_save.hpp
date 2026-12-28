@@ -1,6 +1,6 @@
 // beside_save.hpp: what a module above players keeps beside a save, in co-op's own file ("<save>.coop-towns"; the game's save
-// format is untouched). Jep, 2026-12-16. The bags' way (bags.hpp): taken as the game builds the save's image, written once the
-// game's own write of that image is in place, through the game's own writer; nothing to keep removes the file. One user: the towns'
+// format is untouched). Jep, 2026-12-16. The bags' way (bags.hpp): taken as the game builds the save's image, in with the
+// save or not at all (kept_file.hpp Together); nothing to keep removes the file. One user: the towns'
 // buildings put down apart whose spot no one has asked yet (sync-items town.cpp). Read only with the save it was
 // stamped with; another save's is not given, and is put aside before a save goes there (kept_file.hpp).
 #pragma once
@@ -22,7 +22,7 @@ void Keep(const Part &part); // (the copy's start)
 
 // bags.cpp's, with the bags:
 void Image(const SaveDocument *document);
-void Written(const std::filesystem::path &save, const SaveDocument *document, bool written, std::uint64_t counter, kept::Patience &patience);
+bool Stage(kept::Together &files, const std::filesystem::path &save, const SaveDocument *document, std::uint64_t counter, kept::Patience &patience);
 void Loaded(const std::filesystem::path &save, std::uint64_t counter, kept::Patience &patience);
 void New(); // a new game
 

@@ -1,0 +1,7 @@
+# port/src/platform/config.cpp from Chronicle's port/src/platform/config.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/config.cpp
+base port/src/platform/config.cpp
+from aa9a3aa617bcfb8276a6fb5ab580e01a1f532211
+to 84fa7162499cbeab8418b4c24c85a9c6f003675c
+@@ -504,0 +505,1
++    if (CoopSeamConfigWrite(path, text, g_saved)) return g_saved;

@@ -39,7 +39,7 @@ void SettleClock();
 WordsHad &Had();
 
 // Where each player apart stands and every player's arrival (PlayerAway), as an arriver's anchor carries it: every copy's the same, so summed too.
-inline constexpr std::size_t kAwayBytes = static_cast<std::size_t>(kMaxPlayers) * 44;
+inline constexpr std::size_t kAwayBytes = static_cast<std::size_t>(kMaxPlayers) * 48;
 std::vector<unsigned char>   AwayBytes();
 std::vector<unsigned char>   AwayBytes(const PlayerAway (&rows)[kMaxPlayers]);
 // ... and where a player in this copy's place stands, as its word says it (Changes) and a friend's town save carries it (link

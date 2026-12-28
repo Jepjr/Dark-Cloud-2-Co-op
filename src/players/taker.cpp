@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -42,6 +43,7 @@
 #include "coop/players/story_place.hpp"
 #include "coop/players/support.hpp"
 #include "coop/players/swap_set.hpp"
+#include "coop/players/transitions.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
 
@@ -58,6 +60,8 @@ struct EventTakers {
     int                     held_story = -1; // the story event last held (its log line is said once, though a spot asks it each tick)
     bool                    goes_on = false; // the event that runs goes on in another script: its next start is no new event
     bool                    story = false;   // the event that runs is a story scene, or wrote a save flag: its jump is everyone's
+    bool                    scene = false;   // the event that runs is the story's scene from its start (EventIsScene), over all its scripts
+    bool                    marks = false;   // ... changes a save flag, as asked ahead (EventMarks)
     std::optional<PlayerNo> asker;           // who set off the event that runs, where its scene is another's hero's (StoryHeld)
     std::optional<PlayerNo> jumper;          // whose event just ended on a jump (TakeJumper: the same step)
     std::optional<PlayerNo> editor;          // whose event just ended by opening the Georama mode (TakeEditor: the same step)
@@ -68,6 +72,7 @@ struct EventTakers {
     bool                    loads = false;   // an own talk became the place's to go on in another script (TalkTickEnds)
     bool                    ends_talks = false; // the place's script is to be another: this step ends the talks in it, and the next loads it
     std::optional<PlayerNo> loader;          // ... whose own talk loads it (nothing: the place's event)
+    bool                    ends_half = false; // the floor list is asked for: this step ends the talks that are half done, by their script
     std::optional<PlayerNo> voice;           // whose own talk last became the place's: its voice stays on that one's channel (TalkVoiceNow)
     unsigned long           begun = ~0ul;    // the step the town's event last started on (CoopSeamTownEventBegin)
     bool                    left = false;    // the event that runs had a taker who left the place (EventTakerLeft)
@@ -150,6 +155,7 @@ void NoteShown(std::array<signed char, std::extent_v<decltype(CScene::chara)>> &
 // An event begins: no story yet, and the scene's characters as they stand.
 void NoteEventBegins() {
     g_event_takers.story = false;
+    g_event_takers.scene = g_event_takers.marks = false;
     g_event_takers.left = false;
     g_event_takers.asker.reset();
     NoteShown(g_event_takers.shown);
@@ -182,6 +188,7 @@ SceneFor SceneOf(int event_no) {
 // hero's if that one is here, else as the game runs it. A place whose arrival has a scene takes everyone in (StoryDoor).
 bool StoryHeld(int event_no, bool can_wait) {
     const auto [persons, story] = SceneOf(event_no);
+    g_event_takers.marks = g_event_takers.marks || story;
     if (persons == 0) {
         return false;
     }
@@ -194,6 +201,7 @@ bool StoryHeld(int event_no, bool can_wait) {
         return true;
     }
     g_event_takers.story = story;
+    g_event_takers.scene = g_event_takers.scene || story;
     const int  person = std::countr_zero(persons);
     const auto plays = [&](PlayerNo player) {
         const std::optional<HeroId> hero = roster::PersonOf(player);
@@ -292,6 +300,9 @@ void EventTakesPart(PlayerNo player, state::Fields &fields) {
             fields.Field("taken", &what, sizeof what);
         }
     }
+    if (const bool scene_hero = FloorRow(player).scene_hero; scene_hero) {
+        fields.Field("scene hero", &scene_hero, sizeof scene_hero);
+    }
 }
 
 } // namespace
@@ -332,7 +343,7 @@ void NoteAsked(PlayerNo player, const Asked &before) {
             Take(Taken::kEvent, player);
         }
     }
-    if (!before.sub_game && after.sub_game) {
+    if (!before.sub_game && after.sub_game && (GetSubGameNo() != SUBGAME_BUGGY || SwitchOn(TestSwitch::kChaseOnePlayer))) { // (the chase is everyone's: chase.hpp)
         Take(Taken::kSubGame, player);
     }
 }
@@ -378,6 +389,10 @@ std::optional<PlayerNo> TakeJumper() {
     return std::exchange(g_event_takers.jumper, std::nullopt);
 }
 
+bool SceneIsEveryones(bool taken) {
+    return CurrentPlace() == Place::kDungeon || !taken || g_event_takers.story;
+}
+
 void ShowAsBefore() {
     CScene *const                 scene = PlaceScene();
     const std::optional<PlayerNo> own = CurrentPlace() == Place::kTown ? EventScriptOf() : std::nullopt;
@@ -407,6 +422,21 @@ void TalkAsked(std::optional<PlayerNo> player) {
     }
     if (player && OwnEvents() && !HasEvent(*player) && StorySceneFor(PlaceScene()->event_no).persons == 0 && BeginTalk(*player)) {
         TalkBegins(*player);
+    }
+}
+
+// The game's RunEvent writes the later ask over the first, so a chest pressed with another's door took the door's place, under the wrong player.
+// Here the place keeps its first.
+void PressAlone(std::optional<PlayerNo> player, CScene &scene, const std::function<void()> &press) {
+    const bool stands = player && scene.event_run != 0 && !SwitchOn(TestSwitch::kAskOverwritten);
+    const auto first = std::pair(scene.event_no, scene.event_data);
+    if (stands) {
+        scene.event_run = 0;
+    }
+    press();
+    if (stands) {
+        scene.event_run = 1;
+        std::tie(scene.event_no, scene.event_data) = first;
     }
 }
 
@@ -476,11 +506,28 @@ void TalksOfOldScriptEnd() {
     if (std::exchange(g_event_takers.ends_talks, false)) {
         CallEventsOff("the town goes on in another script", std::exchange(g_event_takers.loader, std::nullopt));
     }
+    if (std::exchange(g_event_takers.ends_half, false)) {
+        HalfTalksOff("the floor list opens", std::nullopt); // (who asked for it: its talk is the place's by now)
+    }
 }
 
 std::optional<PlayerNo> EventTakerNow() {
     const std::optional<TakerNo> taker = TakerOf(Taken::kEvent);
     return taker ? std::optional<PlayerNo>(taker->player()) : std::nullopt;
+}
+
+bool EventIsScene() {
+    return g_event_takers.scene;
+}
+
+bool EventMarks() {
+    return g_event_takers.marks;
+}
+
+bool EventGoesOn() {
+    const CScene *const scene = PlaceScene();
+    const bool          floor = CurrentPlace() == Place::kDungeon && BattleAreaScene != nullptr && BattleAreaScene->script.event_no != -1;
+    return floor || (g_event_takers.goes_on && scene != nullptr && scene->event_run != 0);
 }
 
 bool OwnTalks() {
@@ -587,11 +634,15 @@ void Arrives(PlayerNo player, std::uint32_t number, std::uint32_t door) {
     SessionRow(player).away.floor = SessionRow(player).away.build = 0; // (until the floor it goes to is built: OnFloor)
 }
 
+std::uint32_t FloorWay(std::uint32_t floor, std::uint32_t build) {
+    return kWayBehind | (build ^ build >> 16 ^ floor << 8);
+}
+
 void OnFloor(PlayerNo player, std::uint32_t floor, std::uint32_t build) {
     PlayerAway &away = SessionRow(player).away;
     away.floor = floor;
     away.build = build;
-    away.door = kWayBehind | (build ^ build >> 16 ^ floor << 8);
+    away.door = FloorWay(floor, build);
 }
 
 // A floor's one event holds the floor list, the load of the floor picked and the floor's opening scene. The list is its player's who took
@@ -604,6 +655,7 @@ void FloorArrives() {
     }
     const CSaveDataDungeon       &save = GetSaveData()->save_dungeon;
     const std::vector<FloorScene> scenes = FloorScenes(save.stage_id, save.floor_id[save.stage_id]);
+    g_event_takers.scene = !scenes.empty();
     // (no scene: the floor's entrance, the first walker's; nobody's when nobody walks in after it)
     const std::optional<PlayerNo> hero = scenes.empty() ? entrance::Begins(save.stage_id, save.floor_id[save.stage_id]) : PlaysHere(scenes.front().persons);
     const bool                    pass = InPass() && PassingPlayer() == EventTakerNow();
@@ -737,6 +789,9 @@ int CoopSeamEventStart(int (*run)(int, CScene *), int *event_no, CScene *scene) 
     NoteChestsBefore();
     NoteEventNumber(*event_no); // (whether its question is a way out: leave.hpp)
     support::TalkScriptStarts();
+    if (!InPass()) { // (in its taker's pass it comes through here again)
+        NoteArrival(*event_no);
+    }
     if (Plain()) {
         return 0;
     }
@@ -883,17 +938,24 @@ int CoopSeamSubGameAside() {
 }
 
 // EditLoop's talk check (the game's block, moved unchanged into a function): once for each member in its pass, lowest first;
-// the game's own check asks nothing once the scene runs an event, and the member whose pass asked is its taker.
+// the game's own check asks nothing once the scene runs an event, and the member whose pass asked is its taker. An event that another's press
+// asked in this tick (a door) keeps nobody else from a talk; one that nobody's press asked, or this member's own, does.
 void CoopSeamTownTalkPass(void (*talk)(CCharacter2 *&), CCharacter2 *&chara) {
     if (Plain()) {
         talk(chara);
         return;
     }
-    const std::function<bool(PlayerNo)> only = [](PlayerNo player) { return !AskedNow().event && !Builds(player) && !Fishes(player) && !HasEvent(player); };
+    const std::function<bool(PlayerNo)> only = [](PlayerNo player) {
+        const std::optional<TakerNo> asker = TakerOf(Taken::kEvent);
+        const bool                   free = !AskedNow().event || (asker && asker->player() != player && !SwitchOn(TestSwitch::kAskOverwritten));
+        return free && !Builds(player) && !Fishes(player) && !HasEvent(player);
+    };
     EachMemberPass(
         [&](std::optional<PlayerNo> player) {
-            talk(chara);
-            TalkAsked(player);
+            PressAlone(player, *PlaceScene(), [&] {
+                talk(chara);
+                TalkAsked(player);
+            });
         },
         only);
 }
@@ -950,6 +1012,14 @@ int CoopSeamEventAsks(int request) {
     }
     if (script) {
         EdEventInfo.command_mode = EVENT_COMMAND_RUN;
+    }
+    // Who picks a floor in the list takes the place along, or a save from it, and a friend's half-done talk would be cut there: Parn paid, and neither
+    // the paint nor Parn. So those talks end by their script now, unseen, as they do on a floor (twin list-cuts-talk: they stay as they stand).
+    if (!script && EdEventInfo.command_mode == EVENT_COMMAND_SUB_MODE && MenuArg.open_type == MENU_OPEN_DNG_TREE_MAP && !SwitchOn(TestSwitch::kListCutsTalk)) {
+        g_event_takers.ends_half = true;
+        if (!InPass()) { // (an event nobody took: no pass to wait out)
+            TalksOfOldScriptEnd();
+        }
     }
     if (player && (script || EdEventInfo.command_mode == EVENT_COMMAND_SUB_MODE)) {
         g_event_takers.loads = g_event_takers.loads || script;
@@ -1116,22 +1186,16 @@ void coop::LetEventMenuGo(PlayerNo player) {
 
 void coop::HandEventOn(PlayerNo player) {
     const bool script = Slot(Taken::kEvent) == player && !Shoots(player);
-    const bool town = Slot(Taken::kTownEvent) == player && (EditEvent.type == EDIT_EVENT_TYPE_TREASURE_BOX || EditEvent.type == EDIT_EVENT_TYPE_BOOK);
     const bool menu = (PortLoopNo == LOOP_DUNGEON && DngStatus.mode == DNG_STATUS_EVENT_MENU) || (PortLoopNo == LOOP_EDIT && PortTownLoopMode == EDIT_LOOP_WALK_MENU);
     const bool story = g_event_takers.story;
-    if ((!script && !town) || Plain() || g_event_takers.let_go || (menu && !story) || LeaveUnderWay() || SwitchOn(TestSwitch::kCutTalkKept)) {
+    if (!script || Plain() || g_event_takers.let_go || (menu && !story) || LeaveUnderWay() || SwitchOn(TestSwitch::kCutTalkKept)) {
         return;
     }
     const std::optional<PlayerNo> here = OutsidePlayer();
     if (!here || *here == player || !InPlace(*here) || (story && !swap::Holds(player))) {
         return;
     }
-    if (script) {
-        Slot(Taken::kEvent) = story ? std::nullopt : here;
-    }
-    if (town) {
-        Slot(Taken::kTownEvent) = here;
-    }
+    Slot(Taken::kEvent) = story ? std::nullopt : here;
     if (g_event_takers.asker == player) { // (else its jump would be the absent player's: CoopSeamEventLoop)
         g_event_takers.asker.reset();
     }

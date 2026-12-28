@@ -36,7 +36,7 @@ class Endpoint;
 namespace coop::wire {
 
 inline constexpr std::uint8_t kMagic = 0xD2;
-inline constexpr std::uint8_t kVersion = 2; // (2: the session, s7-join-edges)
+inline constexpr std::uint8_t kVersion = 3; // (2: the session, s7-join-edges; 3: a Leave's `lacks`, s7-went-on-while-held)
 inline constexpr std::size_t  kHeaderSize = 12;
 // One limit for every datagram, built, sent, read or passed on: under an internet path's usual 1,280 to 1,500 bytes with
 // UDP's and a relay service's own headers on top.
@@ -216,7 +216,8 @@ std::optional<Datagram>       BuildProbe(Kind kind, std::optional<PlayerNo> from
 
 // kHelloAsk: the asker's number for this ask, and filler (kProbeFill) to kHelloAskSize bytes of payload. A copy answers an ask
 // only with an answer no bigger than the ask: no stranger can have a copy send a third address more than the stranger sent.
-// kHelloAnswer: the ask's nonce, then the Hello's bytes (session\hello.hpp: read only by session::ReadHello).
+// kHelloAnswer: the ask's nonce, then the Hello's bytes (session\hello.hpp: read only by session::ReadHello). The nonce alone: this
+// copy is there and its Hello is not whole yet (s7-host-silent-row); the asker asks again.
 struct HelloAsk {
     std::uint32_t nonce = 0;
     std::uint16_t filler = 0;

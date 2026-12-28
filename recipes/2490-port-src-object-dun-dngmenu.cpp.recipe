@@ -1,0 +1,7 @@
+# port/src/object/dun/dngmenu.cpp from Chronicle's port/src/object/dun/dngmenu.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dngmenu.cpp
+base port/src/object/dun/dngmenu.cpp
+from e2cc630890f7c1a8223e6847dd46d3e593ce9042
+to 60e9d88a4b85973fba66e141c040912b564a144d
+@@ -3221,0 +3222,1
++                        CoopSeamJumpPays();

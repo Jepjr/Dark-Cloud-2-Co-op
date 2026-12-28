@@ -62,6 +62,10 @@ void Needed(PlayerNo player, int scene, std::optional<PlayerNo> setter) {
 
 } // namespace
 
+void NoteWaits(PlayerNo goer, PlayerNo refused) {
+    g_needs.push_back(Need{goer, refused, true});
+}
+
 void NoteNeed(int scene, unsigned persons, std::optional<PlayerNo> setter) {
     if (!AskedAgain(scene) || persons == 0) {
         return;

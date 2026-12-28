@@ -88,6 +88,7 @@ struct State {
     std::uint64_t join_lobby = 0;
     std::uint64_t join_host = 0; // the friend hosting it, once in it
     std::string   join_name;     // that friend's Steam name
+    std::string   join_code;     // the lobby's "nat" key once in it: its host's join code ("" none yet)
     std::string   refused;       // why it refused this copy (join 3)
     friend bool   operator==(const State &, const State &) = default;
 };

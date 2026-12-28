@@ -97,6 +97,7 @@ void CoopSeamViewHudDraw(void (*draw)(mgCTextureManager *, SV_CONFIG_OPTION *), 
         draw(tex_man, config);
         return;
     }
+    LockOnsBegin();
     const bool in = Enter(*view);
     if (in) {
         ViewIcons();

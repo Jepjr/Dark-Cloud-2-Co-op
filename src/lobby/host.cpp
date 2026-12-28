@@ -3,6 +3,8 @@
 
 #include <utility>
 
+#include "coop/lobby/steam.hpp"
+
 namespace coop::lobby {
 namespace {
 
@@ -28,6 +30,7 @@ void HostStart(bool new_game) {
     g_host.now = HostNow{};
     g_host.now.wanted = true;
     g_host.now.new_game = new_game;
+    SteamHostStarts();
 }
 
 void HostEnd() {

@@ -363,7 +363,9 @@ void FollowApart(Link &l, const session::Due &due, bool anchored) {
             }
             if (const std::optional<session::OutCommand> out = session::AsOut(outcome.command)) {
                 steps.push_back(ApartStep{ApartStep::Kind::kOut, wire::PlayerSet::Of(out->player).bits(), OutState(out->why)});
-                told_from = out->why == session::OutWhy::kParted && out->lacks >= 0 ? std::min(told_from.value_or(out->lacks), out->lacks) : told_from;
+                if (const std::optional<session::Tick> from = session::ToldFrom(had.apart, *out)) {
+                    told_from = std::min(told_from.value_or(*from), *from);
+                }
             } else if (const std::optional<session::InCommand> in = session::AsIn(outcome.command)) {
                 steps.push_back(ApartStep{ApartStep::Kind::kIn, wire::PlayerSet::Of(in->player).bits()});
             }
@@ -453,9 +455,15 @@ void FollowWords(Link &l, const session::Due &due, bool anchored = false) {
         if (world && outcome.refusal == session::Refusal::kNone && world->thing && world->thing->say == ThingSay::kTalkSilent) {
             if (world->thing->id < static_cast<std::uint64_t>(kMaxPlayers)) { // (this group's leader's own to it: TalkOfSilent)
                 const PlayerNo talks = *PlayerNo::FromRow(static_cast<int>(world->thing->id));
-                SessionRow(talks).away.half = 0;
-                coop::LogLine("link: frame %lld: player %d's half-done talk elsewhere holds no save here: its copy answers nothing\n", static_cast<long long>(due.frame),
-                              talks.number());
+                PlayerAway &away = SessionRow(talks).away;
+                if (std::exchange(away.half, 0) != 0) {
+                    coop::LogLine("link: frame %lld: player %d's half-done talk elsewhere holds no save here: its copy answers nothing\n",
+                                  static_cast<long long>(due.frame), talks.number());
+                }
+                if (const std::uint32_t part = std::exchange(away.last_part, 0); part != 0) {
+                    coop::LogLine("link: frame %lld: player %d's part %u of the town is held for it no more: its copy answers nothing\n",
+                                  static_cast<long long>(due.frame), talks.number(), static_cast<unsigned>(part));
+                }
             }
             continue;
         }
@@ -507,7 +515,7 @@ void FollowWords(Link &l, const session::Due &due, bool anchored = false) {
         for (PlayerNo player : AllPlayers()) {
             menu = menu || ((sync::Had().group >> player.row() & 1) != 0 && (due.players[player.row()].input.held & session::kHeldMenu) != 0);
         }
-        sync::SettleTown(settled, menu); // (the group's, on this frame, is in the anchor; what it left to the next frame is this copy's there too)
+        sync::SettleTown(settled, menu, AnyTownChest()); // (the group's, on this frame, is in the anchor; what it left to the next frame is this copy's there too)
     }
     NumberThings(l, settled);
     TellAside(l);

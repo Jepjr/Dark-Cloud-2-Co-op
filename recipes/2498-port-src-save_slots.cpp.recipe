@@ -1,0 +1,17 @@
+# port/src/save_slots.cpp from Chronicle's port/src/save_slots.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/save_slots.cpp
+base port/src/save_slots.cpp
+from 19ec6cfa15f39a004b87b5b53e97c6f016d3eaab
+to 046e58ee8b6b5e90b897dddb9c04c733696499d9
+@@ -254,0 +255,1
++    CoopSeamFramePart("save: a save of the list read");
+@@ -641,0 +643,1
++    CoopSeamFramePart("save: the saves' folder gone through");
+@@ -645,0 +648,1
++    CoopSeamFramePart("save: the frame before the writing");
+@@ -646,0 +650,1
++    CoopSeamFramePart("save: its text made");
+@@ -647,0 +652,1
++    CoopSeamFramePart("save: its file written");
+@@ -648,0 +654,1
++    CoopSeamFramePart("save: the players' files beside it written");

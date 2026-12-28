@@ -1,6 +1,8 @@
 // players_row.hpp: two pads in one copy for the players rows (players_row.cpp). Called by moment.cpp's seams. Jep, 2026-12-08.
 #pragma once
 
+#include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 
@@ -76,6 +78,8 @@ void LobbyRowFrame(long long frame);
 // The opening cards' row (boot_row.cpp): each frame (from LobbyRowFrame), DC2_BOOT_ROW set, the boot's mode and the cards' press,
 // until the title shows.
 void BootRowFrame(long long frame);
+// The Steam row (steam_row.cpp): each frame (from LobbyRowFrame), DC2_LOBBY_STEAM set, what this copy's Steam says.
+void SteamRowFrame(long long frame);
 // The lost card row (card_row.cpp): at the end of frame DC2_ROW_CARD_LOST, the renderer is handed a lost device once.
 void CardRowFrame(long long frame);
 // ... and before LocalPlayersStart seats players: DC2_LOBBY_ROOM's room seated and its profiles named, as the lobby's Start
@@ -87,6 +91,10 @@ void HelloRowEnd(long long row_tick);
 bool HelloRowEnds();
 // Its scripts mode, copy 2: the game takes its scripts from a folder of this copy's own from here on, one changed; the line's words.
 std::string HelloRowOwnScripts();
+// The Hello's pack rows (hello_row.cpp): this copy's own row-pack, made as the mode says, mounted and told as the game's loader does; said in
+// one line's words. RowTellPack: any folder or archive so.
+std::string HelloRowPack(const std::string &mode);
+bool        RowTellPack(const std::filesystem::path &pack);
 
 // The voice row (av_row.cpp): DC2_ROW_PLAYER_CLOCK makes one copy a windowed player's before the link opens, DC2_ROW_VOICE plays
 // a voice line on every copy from a row tick and says the frame its state first reads END. Each frame's end on a copy loading a
@@ -156,6 +164,8 @@ void ScriptStateFrame(long long frame, long long row_tick);
 
 // The event script's variables (script_vars.cpp; s10-own-event), DC2_ROW_SCRIPT_VARS=<tick>;...: which changed between two looks. Read only.
 void ScriptVarsFrame(long long at, void (*say)(const char *));
+// One sum of all of them as they stand, and how many (link_notes.ipp FightLine). Read only.
+std::uint64_t ScriptVarsSum(int &values);
 
 // The heap count (heap_count.cpp; stage 8's first measurement, debug\test\measure\heap_count.py): DC2_HEAP_COUNT=<file>, at a
 // quiet frame and 600 later, which words of the game's globals and arenas point into the heap. Read only. Each frame's end (in

@@ -6,10 +6,10 @@
 namespace coop::lobby {
 namespace {
 
-// The join's words: "Joined <host>.", then the host's step settings this copy plays with for the session (Verdict::settings: "You
+// The join's words: "Joined <game>.", then the host's step settings this copy plays with for the session (Verdict::settings: "You
 // play with the host's More monsters: On (yours: Off)."), as DC1 told its joiner the host's options (DCO-26).
 std::string JoinedWords(const session::Verdict &verdict) {
-    return "Joined " + Join().typed + "." + (verdict.settings.empty() ? "" : "\n" + verdict.settings);
+    return "Joined " + Join().game + "." + (verdict.settings.empty() ? "" : "\n" + verdict.settings);
 }
 
 } // namespace

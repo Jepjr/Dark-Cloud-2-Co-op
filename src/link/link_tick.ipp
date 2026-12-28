@@ -126,13 +126,14 @@ bool AskedIfThere(Link &l, Link::QuietLink &probe, std::optional<PlayerNo> with)
 // A player in another place whose talk is half done there by its word (PlayerAway::half), and whose copy answers nothing past the gone rule's time (its
 // PC died, its cable is out): nobody names it gone, and it would hold every save here till it is back. This group's leader says so to it, once, by a
 // command: Silent is each copy's own clock. Its next word of a talk holds again.
+// So with the part of Palm Brinks it was last in (last_part): held here for it, whether it is only elsewhere or named gone since.
 void TalkOfSilent(Link &l, PlayerNo player, std::vector<session::Command> &commands) {
     if (player != l.lockstep->members().Now().leader) {
         return;
     }
     for (PlayerNo talks : AllPlayers()) {
         const PlayerAway &away = SessionRow(talks).away;
-        const bool        half = roster::In(talks) && away.away && away.half != 0;
+        const bool        half = away.away && ((roster::In(talks) && away.half != 0) || away.last_part != 0);
         const wire::PlayerSet one = wire::PlayerSet::Of(talks);
         l.talk_let_go = half ? l.talk_let_go : l.talk_let_go.Without(one);
         if (!AskedIfThere(l, l.talk_quiet[talks.row()], half ? std::optional(talks) : std::nullopt) || l.talk_let_go.Has(talks) || !l.lockstep->Silent(talks) ||
@@ -144,20 +145,37 @@ void TalkOfSilent(Link &l, PlayerNo player, std::vector<session::Command> &comma
     }
 }
 
+// Whether that copy has answered nothing for the time after which nothing waits for its answer (AskedIfThere; nullopt: nobody is asked).
+bool AnswersNothing(Link &l, std::optional<PlayerNo> with, Link::QuietLink &probe) {
+    return AskedIfThere(l, probe, with) && transport::Endpoint::NowMs() - probe.since_ms >= session::Ctl::kSilentWordsMs;
+}
+
 // An own player's question with a player in another place whose copy is not heard at all any more (it crashed; one that quit is named
 // left: LeftElsewhere): ended by this player's own word, so on every copy of its group at one tick (DC1 coop_prompt.cpp:285
 // QuestionGone). The time is the one after which nothing waits for that copy's answer (session ctl.hpp).
 // Nothing else goes between two places while nothing happens, so a quiet link is asked first (transport's probe, answered by that copy's
 // reader thread, in a load too).
 void TradeWithSilent(Link &l, PlayerNo player) {
-    const std::optional<PlayerNo>  with = trade::AcrossWith(player);
-    const std::optional<long long> quiet = with ? l.lockstep->QuietMs(*with) : std::nullopt;
-    const Link::QuietLink         &probe = l.trade_quiet[player.row()];
-    if (!AskedIfThere(l, l.trade_quiet[player.row()], with)) {
-        return;
+    const std::optional<PlayerNo> with = trade::AcrossWith(player);
+    if (AnswersNothing(l, with, l.trade_quiet[player.row()]) && trade::EndByWord(player, OwnRow(player).trade, TickRow(player).held)) {
+        coop::LogLine("link: player %d's question with player %d ends: its copy answers nothing for %lld ms\n", player.number(), with->number(),
+                      l.lockstep->QuietMs(*with).value_or(0));
     }
-    if (transport::Endpoint::NowMs() - probe.since_ms >= session::Ctl::kSilentWordsMs && trade::EndByWord(player, OwnRow(player).trade, TickRow(player).held)) {
-        coop::LogLine("link: player %d's question with player %d ends: its copy answers nothing for %lld ms\n", player.number(), with->number(), *quiet);
+}
+
+// The leader's copy, its own player `leader`: an own event of a player held for its silence holds its chest, its monster or whom it speaks to while it waits for
+// that one's answer. After the same time as a question's it is let go, by the leader's player's act (players event_slot.hpp SilentEventAct);
+// said again after as long, for one that comes to wait only then.
+void EventsOfSilent(Link &l, PlayerNo leader) {
+    for (PlayerNo each : AllPlayers()) {
+        Link::QuietLink               &probe = l.event_quiet[each.row()];
+        const std::optional<PlayerAct> act = !l.start.own.Has(each) && l.lockstep->SilenceHeld(each) ? SilentEventAct(each) : std::nullopt;
+        const bool silent = AnswersNothing(l, act ? std::optional<PlayerNo>(each) : std::nullopt, probe) || (act && SwitchOn(TestSwitch::kStalledEventGoes));
+        if (silent && AskAct(leader, *act)) {
+            coop::LogLine("link: player %d's own event is to be let go if it waits: its copy answers nothing for %lld ms\n", each.number(),
+                          l.lockstep->QuietMs(each).value_or(0));
+            probe.since_ms = transport::Endpoint::NowMs();
+        }
     }
 }
 
@@ -292,6 +310,8 @@ void ReadyAsCommand(PlayerNo player, std::vector<session::Command> &commands) {
     box.said = ReadySaid::kNone;
 }
 
+void SayWayIn(Link &l, PlayerNo goer, wire::PlayerSet goes); // (link_leave.ipp)
+
 // The frame's words on the ready question, and what they come to (sync-story): as the frame is taken, before its hold is judged, so a
 // place where everyone is asked is answered though it is held.
 void StoryTaken(const session::Due &due) {
@@ -302,6 +322,9 @@ void StoryTaken(const session::Due &due) {
         }
     }
     sync::StoryFrame(said, WorldFrameRate());
+    if (const std::optional<sync::StoryGo> go = sync::TakeStoryGo()) {
+        SayWayIn(g_link, go->starter, go->goes);
+    }
     const bool replays = Replays(g_link, due.frame); // (old news in a frame it replays: told then)
     for (const sync::StoryTold &told : sync::TakeStoryTold()) {
         if (replays || !g_link.start.own.Has(told.to)) {
@@ -328,7 +351,8 @@ void StoryNeeds(Link &l) {
         for (PlayerNo to : AllPlayers()) {
             const bool told = need.setter ? to == *need.setter : InPlace(to) && to != need.hero;
             if (told && l.start.own.Has(to)) {
-                ShowPlayerNotice(need.hero, ShownName(need.hero) + " is needed for a story scene", kRowNeeded);
+                ShowPlayerNotice(need.hero, ShownName(need.hero) + (need.waits ? " is waiting for you" : " is needed for a story scene"),
+                                 need.waits ? kRowWaitingForYou : kRowNeeded);
                 break; // (its row, once on this copy's screen)
             }
         }

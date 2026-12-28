@@ -9,6 +9,8 @@ transport: sockets, Steam relay, UPnP, link shaping; includes core, wire; no gam
 - Endpoint::SetAnswer, the reader thread's duties: kRest (a busy copy's rest word), kOffer (an arriver served), kLog (the copies'
   logs: session\partner_log.hpp). A log's datagrams (wire::LogKind) are that duty's alone: never queued for the game's thread,
   never counted as heard, so a copy whose frames stopped is as silent as before.
+- The queue for the game's thread (s8-seat-asks-hello): 4 MB for what the links bring (kQueueMax), and beside it 64 KB for everyone no link
+  row holds (kStrangersMax): full, only a stranger's is dropped. Selftest net, strangers (twin strangers-share-queue).
 - steam.hpp: transport::SteamHelper, the game's end of dc2steam.exe (src\helper): starts it with two anonymous pipes as its
   standard input and output (no other handle inherited), one writer thread with a bounded queue (datagrams past it dropped
   and counted, requests never), one reader thread through wire::pipe::PipeStream; the helper ended when it says what does not
@@ -29,3 +31,6 @@ transport: sockets, Steam relay, UPnP, link shaping; includes core, wire; no gam
   debug\build\selftest\steam-real.ps1 (the owner's Steam on both PCs; nothing runs it but the owner).
 - How a copy is heard (s14-quiet-behind): `StatusTo(copy)` is its link's status, or, of a copy behind a relay (a star's joiner to another), what the datagrams
   naming its players say; `ProbeTo(copy)` goes through the relay by name and that copy's reader thread answers the same way. No wire word of its own.
+- steam_door.hpp (s7-steam-join; DC1 SteamGate, NatSteamTick): the way in through Steam friends: the helper run only while a screen wants it, the
+  friends hosting, a pick or an invite, the two join codes handed over; play never goes over Steam. A test's copy has no Steam (MayUseSteam).
+  Selftest cases door (twin steam-codes-unsent). What two real accounts must show: debug\notes\steam-real-try.md.

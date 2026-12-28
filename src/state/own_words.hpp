@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <set>
 #include <string>
@@ -51,6 +52,9 @@ struct SideWriter {
     void Bytes(const void *from, std::size_t size) {
         const auto *at = static_cast<const unsigned char *>(from);
         out.insert(out.end(), at, at + size);
+    }
+    void Words(std::initializer_list<std::uint64_t> values) {
+        Bytes(values.begin(), values.size() * sizeof(std::uint64_t));
     }
     void Text(const std::string &text) {
         Word(text.size());
@@ -97,7 +101,13 @@ struct KeptWord {
     std::uint64_t at, mask, value;
 };
 
-void OwnWordsTake(const SetRanges &set, SideWriter &out);
+// A motion set's key is made once, at the first preparation or take after its registration, and goes with it. OwnWordsAhead (a preparation's
+// start, on the game's thread) makes those not made yet, frames before the take. afresh: every key made again (a row compares the bytes).
+struct WordsTook {
+    std::size_t keys = 0, made = 0; // of the motion sets; of these, made in this take
+};
+void      OwnWordsAhead();
+WordsTook OwnWordsTake(const SetRanges &set, SideWriter &out, bool afresh = false);
 // Before anything is written: every own thing of the giver's found here and the same, its words read into kept. What is not is
 // named, one a line of refused. A motion set where nothing in use leads (left_out.idle) is not asked for; one refused that was made in
 // play is counted there.
@@ -123,7 +133,7 @@ std::vector<std::uint64_t> OwnWordAddresses(const SetRanges &set);
 // A loaded record of the giver's no handle of its set names (two words: its arena, its number) needs none like it here: it is left out.
 // HandleNames: of the records asked for, those the set's bytes name; inside the arenas told, only where something outside leads (reached.hpp).
 using HandleNames = std::function<std::set<ThingNumber>(const std::set<ThingNumber> &, ArenasTold &)>;
-void ArenaLeasesTake(const SetRanges &set, SideWriter &out);
+std::size_t ArenaLeasesTake(const SetRanges &set, SideWriter &out); // (how many records)
 // Before a set the check found to fit goes in: this copy's numbers of the arenas that are the giver's but for them become the giver's,
 // wherever one is held (arena_turns.ipp; s10-floor-word-late). None such: nothing is done. Only for a place built alike.
 void ArenaTurnsTake(const SetRanges &set, SideReader in, const BuiltAlike &alike);

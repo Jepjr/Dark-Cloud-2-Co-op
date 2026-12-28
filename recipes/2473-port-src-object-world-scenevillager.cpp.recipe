@@ -1,0 +1,9 @@
+# port/src/object/world/scenevillager.cpp from Chronicle's port/src/object/world/scenevillager.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/scenevillager.cpp
+base port/src/object/world/scenevillager.cpp
+from 2137638a27954f4a72064d15fb461db884b71e4f
+to 5c4bc5f74b6de7dcb59490fed7fe7734d682ff1b
+@@ -770,0 +771,1
++    CoopSeamSubVillagerRoom(&texb, nullptr, 0);
+@@ -818,0 +820,1
++            CoopSeamSubVillagerRoom(nullptr, suffix, static_cast<int>(sizeof(suffix)));

@@ -7,6 +7,7 @@ CoopSeamBootCardPress	SCElogoFade (nowload.cpp), its fade loop and its hold	firs
 CoopSeamBootCardsSkipped	TitleCopyRightStep (title.cpp)	first	view	test_boot_skip_cards_usa
 CoopSeamMessageFileSameAs	Identify (message_text.cpp)	first	view	usa_save_wording
 CoopSeamDataPack	Load, Clear (datapacks.cpp)	told	lobby	test_hello_same_town
+CoopSeamDataPacksOff	Load (datapacks.cpp), when it refuses	told	lobby	test_hello_packs_unread_town
 CoopSeamScripts	BuildIndex (luau_runtime.cpp)	told	lobby	test_hello_refused_scripts_town
 CoopSeamArchiveOpened	ArchiveMount (archive_mount.cpp)	told	lobby	test_boot_opens_by_the_directory
 CoopSeamArchiveFailed	ArchiveMount's reads (archive_mount.cpp)	told	lobby	test_boot_opens_by_the_directory
@@ -43,6 +44,12 @@ CoopSeamSelectionKnown	SelectModel (model_assets.cpp)	first	players	test_weapon_
 CoopSeamSelection	SelectModel (model_assets.cpp)	first	players	test_weapon_switch_floor
 CoopSeamSelectionMade	SelectModel (model_assets.cpp)	told	players	test_weapon_switch_floor
 CoopSeamSelectionOwn	BuildActions (model_assets.cpp)	told	players	test_weapon_switch_floor
+CoopSeamTextureReader	SetCandidateResolver (texture_catalog.cpp)	told	players	test_menu_main_pictures
+CoopSeamTextureDocumentKnown	Find (texture_catalog.cpp)	first	players	test_menu_main_pictures
+CoopSeamTextureDocument	Find (texture_catalog.cpp)	first	players	test_menu_main_pictures
+CoopSeamRecoloured	MgTextureCreateColorVariant (mg_texture.cpp)	first	players	test_shop_page_ahead
+CoopSeamLogicalPixelsMade	MakeLogicalPixels (mg_texture.cpp)	first	players	test_shop_page_ahead
+CoopSeamDocumentEntered	EnterSource (mg_texture.cpp)	told	players	test_menu_page_pictures
 CoopSeamModelAsked	MenuItemCharaDataLoad, MenuItemRoboDataLoad, MenuItemChrLoad, MenuMonsterLoadBG (menuchr.cpp)	told	players	test_menu_hitches_floor
 CoopSeamEventFileAsked	_SET_LOADBG_FILE (event_background.cpp)	told	players	test_spheda_shot_beside
 CoopSeamDngBody	LoadDungeonMain	told	players	test_badge_pair_floor
@@ -64,6 +71,10 @@ CoopSeamVillagerTime	CScene::GetNowVillagerTime (scenevillager.cpp)	told	link	te
 CoopSeamSubVillagers	CScene::LoadSubVillager (scenevillager.cpp)	told	link	test_time_of_day_menu_town
 CoopSeamTownPart	EditMapJump (editloop.cpp)	first	link	test_town_part_from_town
 CoopSeamPartLoads	EditLoop, SubMapLoadStep (editloop.cpp); CScene::LoadMapBGStep (sceneload.cpp)	told	link	test_town_part_from_town
+CoopSeamTownWalk	EditLoop (editloop.cpp)	first	view	test_part_each_crosses
+CoopSeamTownPartRead	TownWalk (editloop.cpp)	told	players	test_part_each_crosses
+CoopSeamTownRooms	EditMapJump (editloop.cpp)	told	players	test_part_each_crosses
+CoopSeamSubVillagerRoom	CScene::LoadSubVillager (scenevillager.cpp)	told	players	test_part_each_crosses
 CoopSeamPlaceLoaded	EditInit (editloop.cpp)	told	link	test_town_record
 CoopSeamLoadStart	MainLoop, before LoopExit; EditGotoInterior, EditExitInterior, EditMapJump (editloop.cpp); LoadDungeonMapFile, LoadMonsterFile (dng_event.cpp)	told	link	test_load_slow_house_town_usa
 CoopSeamLoadWork	MainLoop, before LoopExit; EditGotoInterior, EditExitInterior, EditMapJump (editloop.cpp); LoadDungeonMapFile, LoadMonsterFile (dng_event.cpp)	told	testhooks	test_load_slow_house_town_usa
@@ -104,6 +115,8 @@ CoopSeamMonsterTransform	CMenuMosSelect::KeyStep (menuchr.cpp)	first	view	test_l
 CoopSeamBadgeClassUp	CMenuMosSelect::KeyStep (menuchr.cpp)	told	view	test_link_own_badge_class_floor
 CoopSeamBadgeReward	CMenuMosSelect::KeyStep (menuchr.cpp)	told	view	test_link_own_badge_class_floor
 CoopSeamBadgeItem	CMenuMosSelect::KeyStep (menuchr.cpp)	told	view	test_link_own_badge_class_floor
+CoopSeamClassOwes	CMenuMosSelect::KeyStep (menuchr.cpp)	told	view	test_menu_ended_class_reward
+CoopSeamClassNoPlace	CMenuMosSelect::KeyStep (menuchr.cpp)	told	view	test_menu_ended_class_reward
 CoopSeamQuickChangeBanner	PortShowQuickChangeBanner (menuchr.cpp)	first	view	test_link_own_chr_page_floor
 CoopSeamDngMenuGone	LoopDungeonMain	first	view	test_menu_own_floor
 CoopSeamDngMenuClose	LoopDungeonMain	first	view	test_menu_own_floor
@@ -123,7 +136,9 @@ CoopSeamFramePadEnd	EditLoop, LoopDungeonMain	told	view	test_pause_own_town
 CoopSeamActorAddress	SetFishingGamePreEquip, ReEquipFishingGameWeapon, CheckFishingWeapon (userdata.cpp); DungeonFirstPersonWalk (first_person_walk.cpp)	told	players	players_swap_round_trip
 CoopSeamSaveImage	BuildDocument (memcard.cpp)	told	players	userdata_bags_floor_entry
 CoopSeamSaveWrite	CMemoryCardManager::SaveToMc, SaveSlotWriteAutosave (memcard.cpp)	told	players	userdata_bags_slot_taken
+CoopSeamSaveStage	SaveSlotWrite (save_slots.cpp)	first	players	userdata_save_whole
 CoopSeamSaveWritten	SaveSlotWrite (save_slots.cpp)	told	players	userdata_bags_save_fails
+CoopSeamSaveUndone	SaveSlotWrite (save_slots.cpp)	first	players	userdata_save_whole
 CoopSeamSaveLoaded	CMemoryCardManager::LoadFromMc (memcard.cpp)	told	players	userdata_bags_saved
 CoopSeamSaveDataNew	InitSaveData (mainloop.cpp)	told	players	userdata_bags_dropped_kept
 CoopSeamViewHudDraw	DngMainDraw (dng_main.cpp)	first	view	test_hud_view_own_floor
@@ -133,6 +148,7 @@ CoopSeamPhotoInDraw	DrawTakePhoto (photo.cpp)	first	players	test_photo_step_same
 CoopSeamPhotoTook	SetTookPhotoData (photo.cpp)	first	players	test_photo_step_same_floor
 CoopSeamPhotoPicture	DrawTakePhoto (photo.cpp); DngHudDraw (dng_main.cpp); EditDrawCore (editloop.cpp)	first	players	test_photo_step_same_floor
 CoopSeamPhotoStep	LoopTakePhoto (photo.cpp)	first	players	test_photo_step_same_floor
+CoopSeamVillagersStay	EditLoop (editloop.cpp), after StayNearVillager	told	players	test_villager_stays_town
 CoopSeamVillagerPose	EditDrawCore (editloop.cpp)	first	players	test_photo_villager_town
 CoopSeamVillagerPoses	CScene::StepVillager (scenevillager.cpp)	first	players	test_photo_villager_town
 CoopSeamVillagerCamera	CVillagerMngr::Step (villagermngr.cpp)	told	players	test_photo_villager_town
@@ -148,6 +164,9 @@ CoopSeamQuickLoadoutPanel	PortQuickLoadoutPad (quick_loadout.cpp)	first	view	tes
 CoopSeamDngMenuInit	LoopDungeonMain	first	view	test_menu_own_floor
 CoopSeamDngFadeStep	LoopDungeonMain	first	view	test_link_own_menu_fade_floor
 CoopSeamViewDngProjection	LoopDungeonMain	told	view	test_menu_own_floor
+CoopSeamMenuWorldBody	CMenuItemInfo::CheckLoadInfo, the item page's start and its change of hero (menusys.cpp)	first	players	test_link_own_menu_wrench_seen_floor
+CoopSeamMenuWorldBodyOver	CMenuItemInfo::ExitEnd (menusys.cpp)	first	players	test_link_own_menu_sword_seen_floor
+CoopSeamMenuBodyByStep	CMenuItemInfo::ExitEnd (menusys.cpp), MenuExitCore (menumain.cpp)	first	players	test_link_own_menu_sword_seen_floor
 CoopSeamTrailStack	MenuItemCharaDataLoadPack (menuchr.cpp), CMenuItemInfo::ExitEnd (menusys.cpp)	first	players	test_hero_trade_yes_floor
 CoopSeamManualStorage	CManualMenu::KeyStep (menuop.cpp)	first	view	test_link_own_manual_floor
 CoopSeamManualParty	CManualMenu::KeyStep, MenuManualDraw (menuop.cpp)	first	view	test_link_own_manual_floor
@@ -265,6 +284,7 @@ CoopSeamFuse	CBaseMenuClass::IsSpectolFusion (menusys.cpp)	told	view	test_menu_f
 CoopSeamBoil	the Boil command (menusys.cpp)	told	view	test_menu_boil_town
 CoopSeamItemNamed	NameRegistKey (nameregi.cpp)	told	view	test_menu_name_town
 CoopSeamEscape	the item page's Escape question (menusys.cpp)	told	view	test_menu_escape_floor
+CoopSeamJumpPays	the floor map's jump, its half purse (dngmenu.cpp)	told	view	test_way_price_jump_floor
 CoopSeamMenuSoundQuiet	MenuSePlay (menucommon.cpp)	first	view	test_link_own_item_floor
 CoopSeamMenuActSound	MenuUseItemCheckFunc (menucls1.cpp)	first	view	test_link_own_item_floor
 CoopSeamHeroLoanParty	CheckQuickChange, GetEnableCharaChangeFlag, IsCheckParty (userdata.cpp); CMenuChrCngMenu (menuchr.cpp); the item menu pages (menusys.cpp); the weapon board, the status board (menudraw.cpp); the item use target (menucls1.cpp)	first	players	test_players_loan_floor
@@ -335,6 +355,7 @@ CoopSeamMesOwnView	_CHECK_MES_COMPLETE, _CHECK_MES_WAIT, _CHECK_MES, _GET_MES_ST
 CoopSeamMesStepPageTurn	_MES_NEXTPAGE (event_func.cpp), EditEvent, the fishing catch	told	players	test_link_story_language_town
 CoopSeamMesRevealed	ClsMes::MyTextureMake (nd_meswin.cpp)	told	players	test_link_story_language_town
 CoopSeamReadQueue	DataReadIndex (dataread.cpp)	told	view	test_link_own_menu_reads_town
+CoopSeamConfigWrite	WriteReplacing (config.cpp)	first	view	test_window_mode_windowed
 CoopSeamConfigSaving	ConfigSave (config.cpp)	told	players	test_lobby_join_host_settings
 CoopSeamConfigSaved	ConfigSave (config.cpp)	told	players	test_lobby_join_host_settings
 CoopSeamWindowOpening	main (main.cpp)	told	view	test_window_mode_windowed
@@ -380,6 +401,7 @@ CoopSeamTownEditHands	EditDraw (editloop.cpp)	told	view	test_georama_hands_seen
 CoopSeamTownEditKeep	EditLoop	first	players	test_georama_own_walks_on
 CoopSeamTownEditMenuClose	TownMenuClose (editloop.cpp)	first	view	test_georama_parts_menu
 CoopSeamTownEditAnswer	EditLoop	told	players	test_georama_parts_menu
+CoopSeamTownEditEnds	EditLoop	told	players	test_georama_builder_quits
 CoopSeamPartsMade	the parts menu (editmenu.cpp)	told	view	test_georama_parts_menu
 CoopSeamPartsPaid	the parts menu (editmenu.cpp)	told	view	test_georama_parts_menu
 CoopSeamPartsTold	MakeDownLoadAnaunce (editmenu.cpp)	told	view	test_georama_parts_menu
@@ -394,7 +416,8 @@ CoopSeamFishFed	CAquaFish::ParamStep	told	view	test_aquarium_acts_together
 CoopSeamFishTrained	CAquaFish::ParamStep	told	view	test_aquarium_acts_together
 CoopSeamFishHp	CGameDataUsed::AddFishHp	told	view	test_aquarium_acts_together
 CoopSeamAutosaveWaits	AutosaveTown (mainloop.cpp)	first	players	test_own_event_autosave_waits
-CoopSeamFramePart	MenuMainKey, MenuItemInitCore, MenuItemKey, MenuItemCharaDataLoad, ReadMainCharaBG, KeyMainCharaBG, InitMainCharaBGCore, LoopDungeonMain, the main loop, mgEndFrame (menumain.cpp, menusys.cpp, menuchr.cpp, dng_main.cpp, mainloop.cpp, mglib.cpp)	told	testhooks	test_aquarium_acts_together
+CoopSeamFloorEntryHalf	SaveSlotWriteAutosave (memcard.cpp)	first	players	test_own_event_floor_save
+CoopSeamFramePart	MenuMainKey, MenuItemInitCore, MenuItemKey, MenuItemCharaDataLoad, ReadMainCharaBG, KeyMainCharaBG, InitMainCharaBGCore, LoopDungeonMain, the main loop, mgEndFrame, MenuSaveInit, CSaveMenuClass::KeyStep, SaveToMc, SaveSlotWriteAutosave, SaveSlotScan, SaveSlotWrite (menumain.cpp, menusys.cpp, menuchr.cpp, dng_main.cpp, mainloop.cpp, mglib.cpp, menuop.cpp, menu_save.cpp, memcard.cpp, save_slots.cpp); Find (texture_catalog.cpp); MgTextureEnterDocument (mg_texture.cpp); MenuShopInit, CShopMenu::InitEnd (menushop.cpp)	told	testhooks	test_aquarium_acts_together
 CoopSeamModelPart	model_assets Read, EnterTextureSet, ImageExtent (model_assets.cpp); Prefetch (datapacks.cpp)	told	testhooks	test_aquarium_acts_together
 CoopSeamPictureReady	mgEndFrame (mglib.cpp)	told	testhooks	test_menu_hitches_floor
 CoopSeamFishDead	CAquarium::Step	told	view	test_aquarium_acts_together
@@ -406,6 +429,15 @@ CoopSeamPlayerLies	MainKeyCore (dng_main.cpp): DngPlayerScriptPass, DngPlayerEve
 CoopSeamFloorEffects	LoadDungeonMain (dng_main.cpp), after the floor's effects	told	players	test_downs_breakdown_show_floor
 CoopSeamDefeatExit	LoopDungeonMain, before its exit flag	first	players	test_downs_defeat_floor
 CoopSeamSealSwitch	_DNG_SETUP_MAIN_UNIT (event_func.cpp)	first	players	test_sealed_floor_both_heroes
+CoopSeamDeckHero	_GET_ACTIVE_CHR_NO (event_func.cpp)	first	players	test_ship_battle_floor
+CoopSeamDeckHeroKept	_SET_ACTIVE_CHR_NO (event_func.cpp)	first	players	test_ship_battle_floor
+CoopSeamMonsterAsksEvent	_RUN_EVENT_SCRIPT (runscript_opcodes.cpp)	first	players	test_ship_battle_floor
+CoopSeamMonsterMakes	_CREATE_MONSTER (runscript_opcodes.cpp)	first	players	test_ship_battle_floor
+CoopSeamMonsterAttrib	_SET_ATTRIB (runscript_opcodes.cpp)	first	players	test_ship_battle_floor
+CoopSeamSceneHeroBuffer	_DNG_SETUP_MAIN_UNIT (event_func.cpp)	first	players	test_scene_hero_back_floor
+CoopSeamSceneHeroStacks	_DNG_SETUP_MAIN_UNIT (event_func.cpp)	first	players	test_scene_hero_back_floor
+CoopSeamSceneHeroBlock	_DNG_SETUP_MAIN_UNIT (event_func.cpp)	first	players	test_scene_hero_back_floor
+CoopSeamSceneHeroLoaded	_DNG_SETUP_MAIN_UNIT (event_func.cpp)	told	players	test_scene_hero_back_floor
 CoopSeamSealChange	GetEnableCharaChangeFlag (userdata.cpp)	first	players	test_sealed_floor_both_heroes
 CoopSeamSealPick	CMenuTreeMap::StepMapCore (dngmenu.cpp), the floor list's action	first	players	test_limited_floor_cancel
 CoopSeamSealPickDrawn	CMenuTreeMap::Draw (dngmenu.cpp)	told	view	test_limited_floor_cancel
@@ -461,7 +493,7 @@ CoopSeamAbilityRun	CMenuChrCngMenu, a townsperson's ability used (menuchr.cpp)	f
 CoopSeamAbilityUsed	CMenuChrCngMenu, a townsperson's ability used (menuchr.cpp)	told	view	test_support_ability_own_hero
 CoopSeamNearStun	CMonsterMan::SetNearAreaPiyori (monster.cpp)	first	view	test_support_ability_own_hero
 CoopSeamAbilities	PortStepQuickChangeEffect (menuchr.cpp)	told	players	test_support_ability_own_hero
-CoopSeamAnothersHero	CUserDataManager::GetNumSameItem, DeleteItem, SearchAllHaveItem (userdata.cpp)	first	players	test_inventions_worn_floor
+CoopSeamAnothersHero	CUserDataManager::GetNumSameItem, DeleteItem, SearchAllHaveItem, CheckItemLimmitOver (userdata.cpp), the Items page's full marks (menusys.cpp)	first	players	test_inventions_worn_floor
 CoopSeamSaveScreenKey	CSaveMenuClass::KeyStep (menu_save.cpp)	first	view	test_own_save_player_1
 CoopSeamSaveScreenShut	CSaveMenuClass::KeyStep (menu_save.cpp)	first	view	test_own_save_player_1
 CoopSeamSaveScreenClose	Close (menu_save.cpp)	first	view	test_own_save_player_1
@@ -501,3 +533,12 @@ CoopSeamEffectsPast	CEffectScriptMan::ClearEffectFromChrid (effscript.cpp), for 
 CoopSeamEffectAnothers	CEffectScriptMan::DeleteEffSpt(group, slot) (effscript.cpp)	first	players	test_hero_effects_old_glow_floor
 CoopSeamFormScript	CActionChara::RunScript (actionchara.cpp), around its run of the script	told	players	test_form_block_floor
 CoopSeamDrawWalker	EditDrawCore (editloop.cpp), DngMainDraw (dng_main.cpp), before what they hide by where the player stands	first	view	test_draw_walker_town
+CoopSeamChaseStatus	sgLoopBuggy (pbuggy.cpp)	told	players	test_buggy_chase_both_play
+CoopSeamChaseWords	sgLoopBuggy (pbuggy.cpp), its first words' close	first	players	test_buggy_chase_both_play
+CoopSeamChaseControl	CharaControl (pbuggy.cpp)	first	view	test_buggy_chase_both_play
+CoopSeamChaseBomb	BombControl (pbuggy.cpp)	first	players	test_buggy_chase_both_play
+CoopSeamChaseBombTaken	TakeBombCheck (pbuggy.cpp)	first	players	test_buggy_chase_both_play
+CoopSeamChaseOver	sgExitBuggy (pbuggy.cpp)	told	players	test_buggy_chase_both_play
+CoopSeamTransitionFade	CEditEvent::Step (editevent.cpp), EditInit (editloop.cpp), _SET_FADE_IN, _SET_FADE_OUT (event_func.cpp), after the fade begins	told	players	test_fast_house_door_town
+CoopSeamViewLockOn	DngHudDraw (dng_main.cpp)	told	view	test_lock_on_corners_floor
+CoopSeamLockOnCorners	CLockOnModel::Draw (dng_hud.cpp)	told	view	test_lock_on_corners_floor

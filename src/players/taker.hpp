@@ -13,6 +13,7 @@
 
 #include "coop/core/player_types.hpp"
 
+class CScene;
 class CSphida;
 
 namespace coop {
@@ -50,6 +51,15 @@ int   SphidaStepBeside(CSphida *sphida);
 std::optional<PlayerNo> TakeJumper();
 // The event that just ended by opening the Georama mode: the player whose it was, once (nothing: nobody's).
 std::optional<PlayerNo> TakeEditor();
+// Whether the place's event that just ended was everyone's: a floor's own (one of a player's has its slot: event_slot.hpp), or in a town a story
+// scene or one nobody set off (taken: it had a taker).
+bool SceneIsEveryones(bool taken);
+// Of the place's event that runs, for a split screen's window (scene_word.hpp). EventIsScene: it is the story's scene, made for a hero (StoryHeld), or
+// a floor's opening with one (FloorArrives). EventMarks: a town's, it changes a save flag as asked ahead (the game's own note at an arrival does too).
+// EventGoesOn: its script is over and the next one of it is asked and not begun.
+bool EventIsScene();
+bool EventMarks();
+bool EventGoesOn();
 // The scene's characters as they were when that event began, shown or hidden: put back where its script left one otherwise (who stays).
 void ShowAsBefore();
 // A town's own talk (event_slot.hpp) with the place's one event: as it begins; around its tick; its event is the place's from here, its player's
@@ -57,6 +67,8 @@ void ShowAsBefore();
 void TalkBegins(PlayerNo player);
 // After a town's pass that may ask an event, in it: a talk or a save it asked is its player's own from here, or nothing when whoever it is with speaks to another.
 void TalkAsked(std::optional<PlayerNo> player);
+// A town's pass that looks at that player's press, by itself: what another's press of this tick asked stands aside meanwhile.
+void PressAlone(std::optional<PlayerNo> player, CScene &scene, const std::function<void()> &press);
 void TalkTickBegins();
 void TalkTickEnds(PlayerNo player);
 void TalkToPlace(PlayerNo player);

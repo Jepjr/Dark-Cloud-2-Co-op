@@ -102,6 +102,7 @@ void Configure() {
     g_row.lives = ReadSetups("DC2_ROW_HP");
     g_row.form_lives = ReadSetups("DC2_ROW_FORM_LIFE");
     g_row.hits = ReadSetups("DC2_ROW_HIT");
+    g_row.grown = ReadSetups("DC2_ROW_GROWN");
     g_row.form_effects = ReadSetups("DC2_ROW_FORM_EFFECT");
     g_row.faces = ReadSetups("DC2_ROW_FACE");
     g_row.chests = ReadSetups("DC2_ROW_PLACE_CHEST");
@@ -126,6 +127,7 @@ void Configure() {
     g_row.goer_gone = std::getenv("DC2_ROW_GOER_GONE") != nullptr;
     g_row.story = ReadSetups("DC2_ROW_STORY");
     g_row.clocks = ReadSetups("DC2_ROW_CLOCK");
+    g_row.chasers = ReadSetups("DC2_ROW_CHASE");
     g_row.key_list = std::getenv("DC2_ROW_KEY_LIST") != nullptr;
     g_row.fills = ReadSetups("DC2_ROW_FILL");
     g_row.finds = ReadSetups("DC2_ROW_FIND");

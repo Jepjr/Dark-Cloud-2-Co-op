@@ -2,9 +2,11 @@
 // as socket.cpp's are (the port's own headers and the system's do not go together). Windows only, as socket.cpp.
 #include "coop/transport/steam.hpp"
 #include "coop/core/log_line.hpp"
+#include "coop/transport/socket.hpp"
 
 #include <chrono>
 #include <cstdio>
+#include <utility>
 
 #if !defined(_WIN32)
 #error "transport/steam.cpp: the helper process calls of this system are not written yet (Windows only)"
@@ -71,6 +73,25 @@ std::wstring Wide(const std::string &text) {
     return wide;
 }
 
+// CONST. What a code over Steam starts with (DC1 NatSteamTick's).
+constexpr char kCodeWord[] = "DCNAT ";
+
+// The code in a Steam user's message, "" when it is none: the word, then letters, digits and a hyphen, no more than a code has.
+std::string CodeOf(const std::vector<unsigned char> &bytes) {
+    const std::string text(bytes.begin(), bytes.end());
+    const std::size_t word = sizeof kCodeWord - 1;
+    if (text.rfind(kCodeWord, 0) != 0 || text.size() == word || text.size() > word + SteamHelper::kCodeMost) {
+        return std::string();
+    }
+    const std::string code = text.substr(word);
+    for (const char c : code) {
+        if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || c == '-')) {
+            return std::string();
+        }
+    }
+    return code;
+}
+
 std::wstring BesideThisExe(const wchar_t *name) {
     wchar_t       here[1024];
     unsigned long size = GetModuleFileNameW(nullptr, here, 1024);
@@ -84,6 +105,10 @@ std::wstring BesideThisExe(const wchar_t *name) {
 }
 
 } // namespace
+
+bool MayUseSteam(const SteamOptions &options) {
+    return !options.helper.empty() || MayAskOutside("steam");
+}
 
 std::wstring SteamHelperPath(const SteamOptions &options) {
     return options.helper.empty() ? BesideThisExe(L"dc2steam.exe") : Wide(options.helper);
@@ -108,6 +133,9 @@ std::unique_ptr<SteamHelper> SteamHelper::Start(const SteamOptions &options, std
         coop::LogLine("steam: %s\n", what.c_str());
         return std::unique_ptr<SteamHelper>();
     };
+    if (!MayUseSteam(options)) {
+        return fail("Steam: a test's copy never uses it");
+    }
     const std::wstring path = SteamHelperPath(options);
     if (path.empty() || GetFileAttributesW(path.c_str()) == kNoFile) {
         return fail("Steam: the Steam helper (dc2steam.exe) is missing beside the game");
@@ -126,7 +154,7 @@ std::unique_ptr<SteamHelper> SteamHelper::Start(const SteamOptions &options, std
     SetHandleInformation(helper_reads, kInheritFlag, kInheritFlag);
     SetHandleInformation(helper_writes, kInheritFlag, kInheritFlag);
 
-    std::wstring line = L"\"" + path + L"\" --pipes";
+    std::wstring line = L"\"" + path + L"\"" + (options.script.empty() ? std::wstring() : L" \"" + Wide(options.script) + L"\"") + L" --pipes";
     if (!options.api.empty()) {
         line += L" --api \"" + Wide(options.api) + L"\"";
     }
@@ -244,6 +272,16 @@ void SteamHelper::LobbySet(const std::string &key, const std::string &value) {
 
 void SteamHelper::CloseSession(std::uint64_t id) {
     Queue(wire::pipe::BuildId(wire::pipe::PipeKind::kCloseSession, id));
+}
+
+void SteamHelper::SendCode(std::uint64_t to, const std::string &code) {
+    const std::string text = kCodeWord + code;
+    Queue(wire::pipe::BuildSend({to, std::vector<unsigned char>(text.begin(), text.end())}));
+}
+
+std::vector<std::string> SteamHelper::TakeCodes() {
+    std::lock_guard<std::mutex> hold(lock_);
+    return std::exchange(codes_, {});
 }
 
 bool SteamHelper::Send(std::uint64_t to, const wire::Datagram &datagram, wire::SenderKey key) {
@@ -366,6 +404,12 @@ void SteamHelper::Dispatch(const wire::pipe::Frame &frame) {
         {
             std::lock_guard<std::mutex> hold(lock_);
             ++counts_.arrived;
+            if (std::string code = CodeOf(m->bytes); !code.empty()) {
+                if (codes_.size() < kCodesMost) {
+                    codes_.push_back(std::move(code));
+                }
+                return;
+            }
         }
         std::lock_guard<std::mutex> hold(sink_lock_);
         if (sink_) {

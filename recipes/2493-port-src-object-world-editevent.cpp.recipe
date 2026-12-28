@@ -1,0 +1,15 @@
+# port/src/object/world/editevent.cpp from Chronicle's port/src/object/world/editevent.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editevent.cpp
+base port/src/object/world/editevent.cpp
+from fe453aa405639efc201910d1d1b859b974190a58
+to d3783c9ff01df067dba2a12ec4b808ca71d78a24
+@@ -266,0 +267,1
++                            CoopSeamTransitionFade(&scene->fade, 0);
+@@ -288,0 +290,1
++                            CoopSeamTransitionFade(&scene->fade, 0);
+@@ -297,0 +300,1
++                        CoopSeamTransitionFade(&scene->fade, 0);
+@@ -358,0 +362,1
++                    CoopSeamTransitionFade(&scene->fade, 0);
+@@ -370,0 +375,1
++                        CoopSeamTransitionFade(&scene->fade, 0);

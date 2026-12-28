@@ -58,9 +58,12 @@ struct Counts {
     unsigned refused = 0;   // ... that the asked answered no, or whose yes the game's own rule refused; and picks of a hero somebody gone keeps
     unsigned cancelled = 0; // ... that the player took back
     unsigned traded = 0;    // trades the player was one of the two of
+    unsigned apart = 0;     // ... of the refused: picks of a character whose player is in another place, the host's Trade only together on
     friend constexpr bool operator==(const Counts &, const Counts &) = default;
 };
 Counts CountsOf(PlayerNo player);
+// Whom the last of its picks counted in apart was of: who the asker is told to have here (view trade.cpp).
+std::optional<PlayerNo> NeedsHere(PlayerNo player);
 
 // The step's own ask: the game's request block, run for the player, answered a character that another player in plays.
 void Asked(PlayerNo asker, Character wants);
@@ -127,13 +130,16 @@ struct Change {
 };
 void Changes(PlayerNo player, HeroId to);
 // A player's pick of a hero or form, in the step (the game's request block answered it, or its Character page said it):
-// an ask of the player whose character it is, or, that player gone and the character kept for its return, a refusal (true: nothing changes
-// now), else the player's own change (false).
+// an ask of the player whose character it is, or a refusal: that player gone and the character kept for its return, or in another place with the host's Trade
+// only together on (true: nothing changes now), else the player's own change (false). A sealed floor's agreed swap asks by Asked, past that
+// setting, as in DC1 (coop_worlds.cpp:14885): it is the called player's own answer to the floor's rule.
 bool Request(PlayerNo player, HeroId wants);
 // A player's pick in its own menu, in the step (the Character page's hero, the Monster Transform's form): an ask of the player
 // whose character it is (gone: refused, as Request), else, where the game lets the player change now (may), its own change; else nothing.
 void Pick(PlayerNo player, HeroId wants, MayChange may);
 std::optional<Change> ChangeNow();
+// A trade or a change of its own is due for the player: its body is loaded by that.
+bool LoadDue(PlayerNo player);
 void ChangeRan(PlayerNo player);
 void ChangeRefused(PlayerNo player);
 

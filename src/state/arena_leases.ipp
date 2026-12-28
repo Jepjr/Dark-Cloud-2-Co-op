@@ -22,6 +22,7 @@ void coop::state::ReadLeases(LeaseReader &reader) {
             row.role = static_cast<std::uint64_t>(bound.role);
         }
         reader.Row(row);
+        reader.Room(from.leases.size(), from.texts.size());
         for (const auto &lease : from.leases) {
             reader.One({lease.start, lease.bytes, lease.id, static_cast<std::uint64_t>(lease.kind)});
         }

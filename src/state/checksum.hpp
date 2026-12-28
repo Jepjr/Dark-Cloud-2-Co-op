@@ -68,6 +68,13 @@ using WorldPart = void (*)(Fields &fields);
 void AddWorldPart(const char *name, WorldPart part);
 void WorldPartsStart();
 
+// The link has counted the parts as it opened (every frame is summed by that count, and one with another count by none): from here the list stands, and a new
+// name is refused and told. A module registers at the copy's start (players start.cpp), a mod's value and the link's own before the count (link AddLinkParts).
+void PartsCounted();
+// A fault of the parts, said in the copy's log; `told` runs after it (testhooks: it ends a row's copy, so every row is red by it).
+void PartsFault(const std::string &line);
+void OnPartsFault(void (*told)());
+
 // The frame's checksum in named parts (the lockstep's, session\lockstep.hpp): every world part by its name, then every
 // per-player part for each player 1..kMaxPlayers as "<part> p<n>", each in registration order: the build's, the same on
 // every copy. Names and sums in one order.

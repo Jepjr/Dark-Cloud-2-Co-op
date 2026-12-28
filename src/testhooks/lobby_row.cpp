@@ -18,7 +18,8 @@
 //                            session's link is open and the file is in its folder: "row: lobby quit frame=<f>"; the file's
 //                            word is "quit"; "leave": its link closes as a closed window's does (link::Close, a plain leave: the others
 //                            play on), the copy left in its place: "row: lobby leave frame=<f>"; "outvoted": it leads, and is put out to catch
-//                            up as every other player has quit (link::OutvotedForTest, s14-outvoted-alone): "row: lobby outvoted frame=<f>"
+//                            up as every other player has quit (link::OutvotedForTest, s14-outvoted-alone): "row: lobby outvoted frame=<f>";
+//                            "cable": its cable out 3 s, both ways (link::CutForTest): "row: lobby cable frame=<f>"
 //   DC2_LOBBY_PACED=1        from its first session's link on the copy runs on the real-time clock, as a player's game (headless runs
 //                            flat out: a host a thousand frames on by the time its joiner's load ends, and the two copies apart
 //                            by what either waits in real time: the word "The host quit")
@@ -30,11 +31,12 @@
 //   DC2_LOBBY_PROFILE=<n1,n2> what a profile's name entry gives on copy 1, 2, ... (view SetProfileTypedChoice)
 //   DC2_LOBBY_MORE_MONSTERS=<c>  copy c plays with More monsters on (the port's ConfigChange, as its Game page stores it, into
 //                            the copy's own config.json): its Hello differs from the host's on a step setting
-//   DC2_LOBBY_EXTRA_PACK=<c>  copy c's Hello names one datapack more than the game mounted (a file of its own folder,
-//                            extra-pack.bin, told by the datapacks seam at the title's first frame): its Hello differs on the
+//   DC2_LOBBY_EXTRA_PACK=<c>  copy c's Hello names one datapack more than the game mounted (a folder of its own
+//                            with one document the disc lacks, told by the datapacks seam at the title's first frame): its Hello differs on the
 //                            datapacks, which refuse a join (a step setting's value no longer does: s7-host-settings)
 //   DC2_LOBBY_SCRIPTS_LATE=<c>:<n>  copy c's own scripts stay unread for its Hello until n frames after its host answered its
-//                            join's ask (a slow disk's order, no load): "row: lobby scripts frame=<f> held", "... let go"
+//                            join's ask, or, whichever copy it is, until scripts-go.txt is in its folder (a slow disk's order,
+//                            no load): "row: lobby scripts frame=<f> held", "... let go"
 //   DC2_LOBBY_SAY=<c>:<f>:<h> copy c (a joiner), at its frame f, says Ready on hero h as its screen's Cross says it (lobby
 //                            SetMine), whatever the room it heard last: a Cross in flight while another seat's Ready on h
 //                            reaches the host first ("row: lobby said frame=<f> hero=<h> ready=1")
@@ -65,7 +67,7 @@
 //                            lobby typed frame=<f> read" once DC2_LOBBY_TYPED_FILE is read (a row writes that file when the
 //                            other copy is ready for this one: the anchor "typed read")
 // Lines (DC2_ROW_LOG): "row: lobby player-host every=<0|1>" once at the start (where a player's copy, not a row's, would
-// host: 1 every address; s7-pt1-crash); then each when what it says changes: "row: lobby title frame=<f> level=<top|multiplayer|join> row=<r>
+// host: 1 every address; s7-pt1-crash); then each when what it says changes: "row: lobby title frame=<f> level=<top|multiplayer|join|friends> row=<r>
 // plates=<words|...> boxes=<x,y,w,h;...> entry=<0 none|1 address|2 code|3 profile> start=<the text the entry opened with; - none>" (what the title's last frame drew:
 // "(game)" a game row's own cell; the name entry open from it), "row: lobby window
 // frame=<f> box=<x,y,w,h> words=<the window's words, line feeds as '/'>" (w 0: none), "row: lobby join frame=<f> stage=<s>
@@ -464,6 +466,8 @@ const char *LevelName(coop::TitleLevel level) {
             return "multiplayer";
         case coop::TitleLevel::kJoin:
             return "join";
+        case coop::TitleLevel::kFriends:
+            return "friends";
     }
     return "?";
 }
@@ -472,6 +476,8 @@ const char *StageName(coop::lobby::JoinStage stage) {
     switch (stage) {
         case coop::lobby::JoinStage::kNone:
             return "none";
+        case coop::lobby::JoinStage::kFinding:
+            return "finding";
         case coop::lobby::JoinStage::kAsking:
             return "asking";
         case coop::lobby::JoinStage::kNoAnswer:
@@ -541,67 +547,7 @@ std::string Slashed(std::string text) {
 
 // DC2_LOBBY_THIRD: once a frame from its frame, while this copy has joined a host (its join's host) and the ask has not been
 // answered with no seat: the third copy's ask, its say and its rooms (the joiner's own path: link join_ask.cpp, lobby_talk.cpp).
-void ThirdFrame(long long frame) {
-    LobbyRow &r = g_lobby_row;
-    if (r.third_at < 0 || frame < r.third_at) {
-        return;
-    }
-    if (!r.third_ask && !r.third_endpoint) {
-        const std::optional<coop::transport::Address> host = coop::transport::Address::Parse(coop::lobby::Join().host.c_str(), coop::transport::kFirstPort);
-        if (!host) {
-            return; // (no host joined yet)
-        }
-        std::string why;
-        r.third_host = *host;
-        r.third_ask = coop::link::HelloAsk::Open(*host, coop::transport::PortsOfCopy(0), true, 0x7417du, &why);
-        if (!r.third_ask) {
-            std::fprintf(r.log, "row: lobby third frame=%lld cannot ask: %s\n", frame, why.c_str());
-            std::fflush(r.log);
-            r.third_at = -1;
-            return;
-        }
-    }
-    if (r.third_ask) {
-        const std::optional<coop::session::Verdict> verdict = r.third_ask->Frame(coop::lobby::OwnHello());
-        if (!verdict) {
-            return;
-        }
-        std::fprintf(r.log, "row: lobby third frame=%lld hello same=%d\n", frame, verdict->same() ? 1 : 0);
-        std::fflush(r.log);
-        r.third_endpoint = verdict->same() ? r.third_ask->TakeEndpoint() : nullptr;
-        r.third_ask.reset();
-        if (!r.third_endpoint) {
-            r.third_at = -1;
-            return;
-        }
-    }
-    if (r.third_frames++ % 20 == 0) { // the joiner's say again every kSayEvery frames (lobby_talk.cpp): an unnamed seat, choosing
-        unsigned char       buffer[coop::wire::kMaxPayload];
-        coop::wire::Writer  w(buffer);
-        coop::session::WriteLobbySay(w, coop::session::LobbySay{});
-        if (const std::optional<coop::wire::Datagram> d =
-                w.ok() ? coop::wire::Datagram::Build(coop::wire::Kind::kLobbySay, std::nullopt, coop::wire::PlayerSet(), w.data(), w.size()) : std::nullopt) {
-            r.third_endpoint->SendToAddress(r.third_host, *d);
-        }
-    }
-    while (std::optional<coop::transport::Received> received = r.third_endpoint->Receive()) {
-        if (received->datagram.header().kind != coop::wire::Kind::kLobbyRoom || !(received->from == r.third_host)) {
-            continue;
-        }
-        coop::wire::Reader                           reader = received->datagram.payload("lobby room");
-        const std::optional<coop::session::LobbyRoom> room = coop::session::ReadLobbyRoom(reader);
-        if (!room) {
-            continue;
-        }
-        const std::optional<std::string> words = coop::lobby::NoSeatWords(*room);
-        SayChanged(r.third_said, "third", frame, "seat=" + std::to_string(room->yours) + " words=" + (words ? Slashed(*words) : std::string("-")));
-        if (words) { // no seat: the ask is answered, as a joiner's room ends (lobby RoomHeard)
-            r.third_endpoint.reset();
-            r.third_at = -1;
-            return;
-        }
-    }
-}
+#include "coop/testhooks/lobby_third.ipp"
 
 } // namespace
 
@@ -653,6 +599,7 @@ void coop::testhooks::LobbyRowStart() {
 
 void coop::testhooks::LobbyRowFrame(long long frame) {
     CardRowFrame(frame);
+    SteamRowFrame(frame);
     BootRowFrame(frame); // (the boot cards row, before the title: boot_row.cpp)
     Configure();
     if (!g_lobby_row.on) {
@@ -662,12 +609,15 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
     SayChanged(g_lobby_row.settings, "settings", frame, "more_monsters=" + std::to_string(ConfigGet().more_monsters ? 1 : 0));
     if (title.frames > 0 && g_lobby_row.extra_pack) { // (after the game mounted its own: the seam's list is whole)
         g_lobby_row.extra_pack = false;
-        const std::filesystem::path pack = std::filesystem::current_path() / "extra-pack.bin";
-        if (std::FILE *file = std::fopen(pack.string().c_str(), "wb"); file != nullptr) {
-            std::fputs("a datapack the host does not load\n", file);
+        // (a document the disc does not have; as long a name as the window's words hold, so its line is past the screen until it is fitted)
+        const std::filesystem::path pack = std::filesystem::current_path() / "more datapacks than the host";
+        std::error_code             error;
+        std::filesystem::create_directories(pack / "gameplay" / "row", error);
+        if (std::FILE *file = std::fopen((pack / "gameplay" / "row" / "extra.json").string().c_str(), "wb"); file != nullptr) {
+            std::fputs("{\"row\": 1}\n", file);
             std::fclose(file);
         }
-        CoopSeamDataPack(pack.c_str());
+        RowTellPack(pack);
         std::fprintf(g_lobby_row.log, "row: lobby extra-pack frame=%lld\n", frame);
         std::fflush(g_lobby_row.log);
     }
@@ -687,7 +637,8 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
                "stage=" + std::string(StageName(join.stage)) + " asks=" + std::to_string(join.asks) + " host=" + (join.host.empty() ? "-" : join.host));
     if (g_lobby_row.scripts_late >= 0) {
         SayChanged(g_lobby_row.scripts, "scripts", frame, "held");
-        if (join.answered && g_lobby_row.scripts_late-- == 0) {
+        if (std::filesystem::exists("scripts-go.txt") || (join.answered && g_lobby_row.scripts_late-- == 0)) {
+            g_lobby_row.scripts_late = -1;
             lobby::HoldScriptsForTest(false);
             SayChanged(g_lobby_row.scripts, "scripts", frame, "let go");
         }
@@ -834,6 +785,11 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
             g_lobby_row.quit_file.clear();
             std::fprintf(g_lobby_row.log, "row: lobby outvoted frame=%lld\n", frame);
             std::fflush(g_lobby_row.log);
+        } else if (word == "cable") { // (the link lost, not left: nothing in or out for 3 s)
+            g_lobby_row.quit_file.clear();
+            std::fprintf(g_lobby_row.log, "row: lobby cable frame=%lld\n", frame);
+            std::fflush(g_lobby_row.log);
+            link::CutForTest(3000);
         } else if (word == "leave" || word == "quit") { // (else the row is still writing it)
             g_lobby_row.quit_file.clear();
             std::fprintf(g_lobby_row.log, "row: lobby %s frame=%lld\n", word.c_str(), frame);

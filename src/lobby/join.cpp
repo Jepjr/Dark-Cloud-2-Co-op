@@ -13,6 +13,8 @@
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/lobby.hpp"
+#include "coop/lobby/steam.hpp"
+#include "coop/lobby/small_files.hpp"
 
 namespace coop::lobby {
 namespace {
@@ -42,20 +44,25 @@ std::filesystem::path KeptPath() {
     return (PathsSaveRoot() / ".." / "coop_join.json").lexically_normal();
 }
 
-// The kept file's text for a row, read now ("" when none, not ours, or unread). An address or code is ASCII (the name entry's
-// digits, letters, dot, colon and hyphen); anything else is not a value we wrote.
-std::string KeptRead(int row) {
+// The kept file's whole text, or the one still to be written ("" when none, not ours, or unread).
+std::string KeptText() {
+    const auto path = KeptPath();
+    if (std::optional<std::string> coming = small_files::Coming(path)) {
+        return *coming;
+    }
     std::error_code      error;
-    const auto           path = KeptPath();
     const std::uintmax_t size = std::filesystem::exists(path, error) ? std::filesystem::file_size(path, error) : 0;
     if (error || size == 0 || size > kFileMost) {
         return "";
     }
     std::string text(static_cast<std::size_t>(size), ' ');
-    if (FilesRead(path, text.data(), text.size()) != text.size()) {
-        return "";
-    }
-    const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
+    return FilesRead(path, text.data(), text.size()) == text.size() ? text : std::string();
+}
+
+// The kept text for a row, read now ("" when none). An address or code is ASCII (the name entry's
+// digits, letters, dot, colon and hyphen); anything else is not a value we wrote.
+std::string KeptRead(int row) {
+    const nlohmann::json root = nlohmann::json::parse(KeptText(), nullptr, false);
     const auto           value = root.is_object() ? root.find(kKeys[row]) : root.end();
     if (value == root.end() || !value->is_string()) {
         return "";
@@ -88,12 +95,9 @@ void KeptWrite(std::initializer_list<int> rows, const std::string &typed) {
             root[kKeys[r]] = value;
         }
     }
-    const std::string text = root.dump(2) + "\n";
-    if (FilesWrite(KeptPath(), text.data(), text.size(), true) != FilesResult::kWritten) {
-        SessionLine("coop_join.json was not written");
-        return;
-    }
-    SessionLine(std::string("join: the last ") + kKeys[*rows.begin()] + " kept");
+    small_files::Write(KeptPath(), root.dump(2) + "\n", [key = kKeys[*rows.begin()]](bool written, long long) {
+        SessionLine(written ? std::string("join: the last ") + key + " kept" : "coop_join.json was not written");
+    });
 }
 
 } // namespace
@@ -107,8 +111,33 @@ void AskJoin(session::JoinBy by, const std::string &typed, bool keep) {
     if (keep) {
         g_join.last[Row(by)] = typed;
     }
+    now.game = typed;
     now.stage = JoinStage::kAsking;
     now.words = "Joining " + typed + ".";
+}
+
+void JoinSteam(const std::string &name) {
+    JoinNow &now = g_join.now;
+    now = JoinNow{};
+    now.by = session::JoinBy::kCode;
+    now.keep = false;
+    now.steam = true;
+    now.game = name + "'s game";
+    now.stage = JoinStage::kFinding;
+    now.words = "Joining " + now.game + "...";
+}
+
+void JoinSteamCode(const std::string &code) {
+    if (g_join.now.stage == JoinStage::kFinding) {
+        g_join.now.typed = code;
+        g_join.now.stage = JoinStage::kAsking;
+    }
+}
+
+void JoinSteamRefused(const std::string &words) {
+    g_join.now.stage = JoinStage::kRefused;
+    g_join.now.words = words;
+    SessionLine("join: refused through Steam");
 }
 
 void EndJoin() {
@@ -166,9 +195,15 @@ std::optional<JoinAsk> JoinAsking() {
     if (!now.answered || SwitchOn(TestSwitch::kNoAnswerCountsOn)) {
         ++now.frames;
     }
-    if (now.by == session::JoinBy::kCode) {
+    if (now.steam) {
+        if (now.frames > kSteamDirectFrames) {
+            now.stage = JoinStage::kNoAnswer;
+            now.words = "No direct link to the host in 15 s.\nTry Code, or IP address with the\nhost's port forwarded.";
+            return std::nullopt;
+        }
+    } else if (now.by == session::JoinBy::kCode) {
         if (now.frames == kCodeNoteFrames) {
-            now.words = "No answer yet."; // (over this copy's code for the host; a strict NAT is the log's: transport socket.cpp)
+            now.words = SteamOffered() ? "No answer yet. If this keeps up, use Steam." : "No answer yet."; // (over this copy's code for the host; a strict NAT is the log's: transport socket.cpp)
         }
     } else if (now.frames > kNoAnswerFrames) {
         now.stage = JoinStage::kNoAnswer;
@@ -176,6 +211,15 @@ std::optional<JoinAsk> JoinAsking() {
         return std::nullopt;
     }
     return JoinAsk{now.by, now.typed};
+}
+
+void JoinHostThere() {
+    JoinNow &now = g_join.now;
+    if (now.stage != JoinStage::kAsking) {
+        return;
+    }
+    now.frames = 0;
+    now.words = "Joining " + now.typed + "."; // (over a code's "No answer yet.")
 }
 
 void JoinUnread() {

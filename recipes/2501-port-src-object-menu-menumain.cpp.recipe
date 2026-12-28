@@ -1,0 +1,31 @@
+# port/src/object/menu/menumain.cpp from Chronicle's port/src/object/menu/menumain.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menumain.cpp
+base port/src/object/menu/menumain.cpp
+from 0267437b212be11801378be2b1f0bbc8831d7b60
+to 46a8139a555c213b496ff9097896ccaf781da078
+@@ -2607,0 +2608,13
++static void MenuExitRodHand(CCharacter2 *&chara, int active_chara) {
+~1633 3c0afdd5870283e7|    |
+~2690 07fbdd6243520752|        |
++
+=2653 7cc8179a3a9aa581
+~2693 ddec859378a23948|            |
+~2694 d88bf836c217eeb0|            |
++        }
++
+~2697 43172fddb8761028|        |
++    }
++}
++
+@@ -2689,10 +2702,1
+- 95c6847c88d31435
+- 07fbdd6243520752
+- e3b0c44298fc1c14
+- 565bb0919dbdc064
+- ddec859378a23948
+- d88bf836c217eeb0
+- b8d1918176757f79
+- e3b0c44298fc1c14
+- 43172fddb8761028
+- 0bf0a088a649c22d
++                if (!CoopSeamMenuBodyByStep()) MenuExitRodHand(chara, active_chara);

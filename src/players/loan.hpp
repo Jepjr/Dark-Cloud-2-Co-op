@@ -16,8 +16,8 @@
 // swap with its own item where that is, else to a free place of its player's bag, and Monica's active items by the game's own
 // LeaveMonicaItemCheck. A save made with an active person lent
 // saves the story's first person as active. The loan ends when the story joins
-// the person, when no player in plays it, or with one player left: the kept record goes back into the game's record and the
-// story's stands from then on. A loaded save is the story's: its records are the ones kept from then.
+// the person or when it is no player's any more (its player quit or plays another), never because a player dropped, the lent person's own neither:
+// the kept record goes back into the game's record and the story's stands from then on. A loaded save is the story's: its records are the ones kept from then.
 // A loan is of the game's world, a town or a floor: none begins outside it (the title, whose record a New Game's InitSaveData
 // replaces and whose party the New Game's story then sets), and one of a world the game left is dropped, nothing written.
 // A lent person's player never holds the story's globals while a member's person is the story's (bodies.cpp Resident): the

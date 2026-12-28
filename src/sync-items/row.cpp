@@ -359,6 +359,54 @@ std::string RowStand(int part) {
     return " stand=" + std::to_string(stand) + " held=" + std::to_string(RowHeld(part)) + line;
 }
 
+std::string RowRequests() {
+    if (TownStood() < 0) {
+        return "";
+    }
+    std::string met;
+    for (int entry = 0; entry < EDIT_ANALYZE_DATA_MAX; ++entry) { // (what the mode's end compares: editloop.cpp EditAnalyzeChanged)
+        met += GetSaveData()->GetEditData(TownStood())->GetAnalyzeFlag(TownStood(), entry) != 0 ? (met.empty() ? "" : ",") + std::to_string(entry) : "";
+    }
+    return met.empty() ? "none" : met;
+}
+
+int RowNearRequest() {
+    if (TownStood() < 0) {
+        return 0;
+    }
+    CEditMap  &map = LoadedMap();
+    const auto save = [&map] {
+        map.GroundBalance(1); // (as the mode does after each putting and taking up)
+        map.UpdateHouse();
+        EditDataSave();
+    };
+    save();
+    const std::string before = RowRequests();
+    for (const int tree : {0x07, 0x13, 0x1D, 0x23}) { // (a town's plain trees: editanalyze.cpp GetTreeNum; a request asks for so many)
+        const CEditPartsInfo *info = map.GetePartsInfoAtID(tree);
+        while (info != nullptr && map.GetePlacePartsAtInfoID(tree, nullptr, 0) < info->max_num) {
+            std::vector<Spot>      spots = SpotsFor(map, tree);
+            const std::vector<int> stood = PlacesLoaded(map);
+            GetSaveData()->AddBuildPartsNum(tree, 1);
+            if (spots.empty() || !RowPut(map, tree, spots.back().at, spots.back().on)) {
+                break;
+            }
+            save();
+            if (RowRequests() == before) {
+                continue;
+            }
+            for (const int slot : PlacesLoaded(map)) {
+                if (std::ranges::find(stood, slot) == stood.end() && TakeUp(map, slot)) {
+                    break;
+                }
+            }
+            save();
+            return RowRequests() == before ? tree : 0;
+        }
+    }
+    return 0;
+}
+
 std::string RowParts() {
     if (TownStood() < 0) {
         return "";
