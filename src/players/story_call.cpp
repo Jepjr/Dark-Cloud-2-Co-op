@@ -1,6 +1,8 @@
 // story_call.cpp: the story scene's words between places (story_call.hpp). Jep, 2026-12-17.
 #include "coop/players/story_call.hpp"
 
+#include <algorithm>
+#include <array>
 #include <bit>
 #include <cstring>
 #include <utility>
@@ -20,6 +22,19 @@ struct Words {
     std::uint32_t heard[kMaxPlayers][kWords] = {};
 };
 Words g_words;
+
+// SHARED, lifetime: session. What each starter asked for, by its call's number: held while that call asks, due once it may begin, beginning until
+// it is let through.
+struct KeptStart {
+    enum class Phase : std::uint8_t { kNone, kHeld, kDue, kBegins, kCount };
+    Start         start;
+    Phase         phase = Phase::kNone;
+    std::uint32_t number = 0;
+};
+KeptStart g_held_starts[kMaxPlayers];
+
+// SHARED, lifetime: tick. The calls heard over before who they asked here had come (TakeCancelled).
+bool g_cancelled[kMaxPlayers][kMaxPlayers] = {}; // (its starter's row, then the asked one's)
 
 // SHARED, lifetime: session. The held scene last asked and the step it was asked on (NoteNeed's once a scene, again 4 s after).
 struct Asked {
@@ -81,6 +96,11 @@ std::optional<PlayerNo> YesTo(PlayerNo player) {
     return std::nullopt;
 }
 
+std::optional<Start> StartIn(PlayerNo starter, KeptStart::Phase phase) {
+    const KeptStart &held = g_held_starts[starter.row()];
+    return held.phase == phase && held.number == CallOf(starter).number ? std::optional<Start>(held.start) : std::nullopt;
+}
+
 } // namespace
 
 std::optional<PlayerNo> WayTo(PlayerNo player) {
@@ -129,7 +149,18 @@ bool AnyApart() {
     return false;
 }
 
-bool RefusedApart(PlayerNo starter, int key) {
+bool RefusedApart(PlayerNo starter, int key, const Start &start) {
+    if (StartIn(starter, KeptStart::Phase::kBegins)) {
+        const std::uint32_t number = CallOf(starter).number;
+        bool                asked = true;
+        for (PlayerNo player : AllPlayers()) {
+            asked = asked && (!Apart(player) || !AnswerOf(player, starter, number).value_or(true));
+        }
+        BeginsOver(starter);
+        if (asked) {
+            return false; // (who is apart said no to it)
+        }
+    }
     if (!AnyApart()) {
         return false;
     }
@@ -139,6 +170,7 @@ bool RefusedApart(PlayerNo starter, int key) {
         LogLine("story: call %u: player %d's way to a story scene is refused while players are apart; they are called\n", static_cast<unsigned>(number),
                 starter.number());
     }
+    g_held_starts[starter.row()] = KeptStart{start, KeptStart::Phase::kHeld, CallOf(starter).number};
     if (AskedAgain(key)) {
         for (PlayerNo player : AllPlayers()) {
             if (Apart(player)) {
@@ -149,11 +181,18 @@ bool RefusedApart(PlayerNo starter, int key) {
     return true;
 }
 
-std::vector<NotCome> CallsOver() {
+std::vector<NotCome> CallsOver(std::uint32_t at) {
     std::vector<NotCome> not_come;
     for (PlayerNo starter : AllPlayers()) {
         const Call call = CallOf(starter);
         if (!roster::In(starter) || !InPlace(starter) || call.state != CallState::kAsks || call.floor_hero) { // (a floor's: seal.cpp ends it)
+            continue;
+        }
+        const std::optional<Start> start = StartIn(starter, KeptStart::Phase::kHeld);
+        if (start && at != 0 && start->at != 0 && start->at != at) {
+            SayCall(starter, Call{call.number, CallState::kOver});
+            BeginsOver(starter);
+            LogLine("story: call %u of player %d is dropped: it left the place it asked in\n", static_cast<unsigned>(call.number), starter.number());
             continue;
         }
         bool open = false;
@@ -165,13 +204,54 @@ std::vector<NotCome> CallsOver() {
         }
         SayCall(starter, Call{call.number, CallState::kOver});
         LogLine("story: call %u of player %d is over: everyone apart said no to it, or is here\n", static_cast<unsigned>(call.number), starter.number());
+        bool came = false;
         for (PlayerNo player : AllPlayers()) {
             if (Apart(player) && AnswerCodeOf(player, starter, call.number) == Answer::kLapsed) {
                 not_come.push_back(NotCome{starter, player});
             }
+            came = came || (player != starter && InPlace(player) && AnswerOf(player, starter, call.number).value_or(false));
+        }
+        if (start && start->kind != Start::Kind::kNone && came) {
+            g_held_starts[starter.row()].phase = KeptStart::Phase::kDue;
+        } else {
+            BeginsOver(starter);
         }
     }
     return not_come;
+}
+
+std::optional<Start> DueOf(PlayerNo starter) {
+    return StartIn(starter, KeptStart::Phase::kDue);
+}
+
+std::optional<Start> BeginningOf(PlayerNo starter) {
+    return StartIn(starter, KeptStart::Phase::kBegins);
+}
+
+void Begins(PlayerNo starter) {
+    g_held_starts[starter.row()].phase = KeptStart::Phase::kBegins;
+}
+
+void BeginsOver(PlayerNo starter) {
+    g_held_starts[starter.row()] = KeptStart{};
+}
+
+void ResetCancelled(PlayerNo player) {
+    for (int row = 0; row < kMaxPlayers; ++row) {
+        g_cancelled[player.row()][row] = g_cancelled[row][player.row()] = false;
+    }
+}
+
+std::vector<NotCome> TakeCancelled() {
+    std::vector<NotCome> cancelled;
+    for (PlayerNo starter : AllPlayers()) {
+        for (PlayerNo player : AllPlayers()) {
+            if (std::exchange(g_cancelled[starter.row()][player.row()], false)) {
+                cancelled.push_back(NotCome{starter, player});
+            }
+        }
+    }
+    return cancelled;
 }
 
 std::vector<Need> TakeNeeds() {
@@ -232,8 +312,20 @@ bool WordFits(int index, std::uint32_t word) {
 }
 
 void PutWord(PlayerNo player, int index, std::uint32_t word) {
-    if (WordFits(index, word)) {
-        g_words.heard[player.row()][index] = word;
+    if (!WordFits(index, word)) {
+        return;
+    }
+    const Call was = CallOf(player);
+    g_words.heard[player.row()][index] = word;
+    const Call now = CallOf(player);
+    if (index != 0 || was.state != CallState::kAsks || was.floor_hero || now.state == CallState::kAsks || InPlace(player)) {
+        return;
+    }
+    for (PlayerNo one : AllPlayers()) { // (who said no, or gave it up, waits for nothing; who asks one it calls itself comes to that one)
+        const bool comes_here = AnswerCodeOf(player, one, CallOf(one).number) == Answer::kYes;
+        if (one != player && roster::In(one) && InPlace(one) && AnswerOf(one, player, was.number).value_or(true) && !comes_here) {
+            g_cancelled[player.row()][one.row()] = true;
+        }
     }
 }
 
@@ -244,6 +336,8 @@ void ResetNeeds() {
 
 void Reset() {
     g_words = Words{};
+    std::ranges::fill(g_held_starts, KeptStart{});
+    (void)TakeCancelled();
     ResetNeeds();
 }
 
@@ -256,19 +350,36 @@ void ResetPlayer(PlayerNo player) {
     }
 }
 
+// The held starts as numbers: phase, call, kind, place, its four numbers.
+using StartWords = std::array<std::array<std::uint32_t, 8>, kMaxPlayers>;
+
 std::vector<unsigned char> Bytes() {
     std::vector<unsigned char> bytes(kBytes);
-    static_assert(sizeof(Words) == kBytes);
-    std::memcpy(bytes.data(), &g_words, kBytes);
+    static_assert(sizeof(Words) + sizeof(StartWords) == kBytes);
+    StartWords starts{};
+    for (int row = 0; row < kMaxPlayers; ++row) {
+        const KeptStart &held = g_held_starts[row];
+        starts[row] = {static_cast<std::uint32_t>(held.phase), held.number, static_cast<std::uint32_t>(held.start.kind), held.start.at};
+        std::ranges::transform(held.start.number, starts[row].begin() + 4, [](std::int32_t number) { return static_cast<std::uint32_t>(number); });
+    }
+    std::memcpy(bytes.data(), &g_words, sizeof g_words);
+    std::memcpy(bytes.data() + sizeof g_words, &starts, sizeof starts);
     return bytes;
 }
 
 bool Take(std::span<const unsigned char> bytes, bool put) {
-    Words words;
+    Words      words;
+    StartWords starts;
     if (bytes.size() != kBytes) {
         return false;
     }
-    std::memcpy(&words, bytes.data(), kBytes);
+    std::memcpy(&words, bytes.data(), sizeof words);
+    std::memcpy(&starts, bytes.data() + sizeof words, sizeof starts);
+    for (const auto &start : starts) {
+        if (start[0] >= static_cast<std::uint32_t>(KeptStart::Phase::kCount) || start[2] >= static_cast<std::uint32_t>(Start::Kind::kCount)) {
+            return false;
+        }
+    }
     for (const auto *table : {&words.said, &words.heard}) {
         for (int row = 0; row < kMaxPlayers; ++row) {
             for (int i = 0; i < kWords; ++i) {
@@ -280,6 +391,12 @@ bool Take(std::span<const unsigned char> bytes, bool put) {
     }
     if (put) {
         g_words = words;
+        for (int row = 0; row < kMaxPlayers; ++row) {
+            const auto &from = starts[row];
+            KeptStart       &held = g_held_starts[row];
+            held = KeptStart{Start{static_cast<Start::Kind>(from[2]), {}, from[3]}, static_cast<KeptStart::Phase>(from[0]), from[1]};
+            std::ranges::transform(from.begin() + 4, from.end(), held.start.number, [](std::uint32_t number) { return static_cast<std::int32_t>(number); });
+        }
     }
     return true;
 }

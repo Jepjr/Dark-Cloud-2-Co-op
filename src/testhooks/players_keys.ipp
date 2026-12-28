@@ -186,8 +186,8 @@ void FindBesideRod(LocalRow::Setup &setup, long long tick) {
 // DC2_ROW_FISH_END: a fishing that has run so many of the world's steps ends by the game's own way out, in the fisher's pass, after one
 // step of the world on every copy. One that ended before, or none: nothing.
 void EndFishing() {
-    const std::optional<coop::PlayerNo> fisher = coop::SubGameTakerNow();
-    if (g_row.fish_end <= 0 || !fisher || SubGameRunning() == 0 || GetSubGameNo() != SUBGAME_FISHING) {
+    const std::optional<coop::PlayerNo> fisher = coop::FirstFisher();
+    if (g_row.fish_end <= 0 || !fisher) {
         g_row.fish_from = -1;
         return;
     }
@@ -196,7 +196,7 @@ void EndFishing() {
         g_row.fish_from = now;
     }
     if (now - g_row.fish_from >= g_row.fish_end) {
-        coop::AsSubGameTaker([] { return sgBreakSubGame(); });
+        coop::rod::StopFishing(*fisher);
         Say("row: fishing of player " + std::to_string(fisher->number()) + " ended after " + std::to_string(now - g_row.fish_from) + " steps");
         g_row.fish_from = -1;
     }

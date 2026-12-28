@@ -217,6 +217,9 @@ bool SessionLink(PeerIx row) {
 
 Closed Quit() {
     ForgetNotices(); // (its own choice: its title waits for no word about the others)
+    if (lobby::Room().role == lobby::RoomRole::kJoiner) {
+        split::KeepGamesPlaying();
+    }
     if (!g_link.lockstep) { // (arriving: nothing of the session's to end but its own way in)
         const Closed closed = Close("its Quit Game");
         EndSession("its Quit Game");
@@ -298,13 +301,13 @@ void SessionEnded() {
 void CloseEnded(Link &l) {
     const EndingScene scene = EndingDue();
     if (scene == EndingScene::kNone) {
-        Close("its session ended: the session's first player quit the game");
+        Close("its session ended: the session's first player quit the game, or its copy is gone");
         SessionClosed();
         return;
     }
     const wire::PlayerSet own = l.start.own;
     if (scene == EndingScene::kFirst) {
-        (void)loan::MonicaLeaves(); // (while every player is here: the scene's own command comes after they are let go)
+        (void)loan::MonicaLeaves(true); // (while every player is here: the scene's own command comes after they are let go)
     }
     const session::LeaveWhy why = scene == EndingScene::kFirst ? session::LeaveWhy::kFirstEnding : session::LeaveWhy::kLastEnding;
     Close("the game's ending", false, why);

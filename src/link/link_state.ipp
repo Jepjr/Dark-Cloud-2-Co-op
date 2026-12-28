@@ -30,7 +30,7 @@ std::vector<unsigned char> BesideState(const Link &l) {
     }
     w.put(static_cast<std::int8_t>(state::PrizeTable()));
     w.put(static_cast<std::uint8_t>(FieldAlone() ? 1 : 0));
-    w.put(static_cast<std::uint8_t>(l.scene ? l.scene_with.bits() : 0));
+    w.put((l.scene ? l.scene_with : wire::PlayerSet()).bits());
     for (const std::vector<unsigned char> *sized : {&bags, &kept, &behind, &record, &mods, &events}) {
         w.sized(*sized);
     }
@@ -181,6 +181,7 @@ void StatePacked(Link &l) {
 // Before a put: the bodies that changed while this copy was apart loaded as the giver's (players BodiesAsGiver), in this copy's own
 // world, by its loop's next hero change block. Not waited for past kLoadFrames: a scene of this copy's own holds that block off.
 constexpr int kLoadFrames = 60;
+constexpr int kReadFrames = 30;
 
 void BodiesOver(Link &l) {
     if (l.bodies.arenas) {
@@ -192,6 +193,7 @@ void BodiesOver(Link &l) {
 // A return's state let go, gone in or not, and with it the load that reads its bytes: the one way either ends.
 void StateOver(Link &l) {
     BodiesOver(l);
+    BodiesForStateOver();
     EventLoadsOver(std::exchange(l.events_ahead, {}));
     l.unpacking.reset();
 }
@@ -270,20 +272,35 @@ state::BuiltAlike OneBuild(const Link &l, const state::LoadRecord &record) {
 
 enum class Bodies { kLoading, kLoaded, kWait, kNever };
 
+std::vector<PlayerNo> ListOf(wire::PlayerSet set) {
+    std::vector<PlayerNo> players;
+    for (PlayerNo player : AllPlayers()) {
+        if (set.Has(player)) {
+            players.push_back(player);
+        }
+    }
+    return players;
+}
+
 Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place,
                      const std::vector<EventLoad> &events, const state::LoadRecord &record) {
     if (l.bodies_of != job.number) {
         l.bodies_of = job.number;
         l.bodies_frames = 0;
         BodiesEnd(l);
-        l.bodies = BodiesAsGiver(worn, mid_place, events, state::GiverArenasOf(job.read, OneBuild(l, record)));
+        l.bodies = BodiesAsGiver(worn, mid_place, events, state::GiverArenasOf(job.read, OneBuild(l, record)), ListOf(l.start.own));
         if (l.bodies_never = PlaceUnlike(l.bodies); !l.bodies_never.empty()) { // (asked first: its players keep their forms, its menu stays)
             l.bodies = {};
             return Bodies::kNever;
         }
         if (l.bodies.Any()) {
             EndOwnMenuHere(); // (the game has one menu, which loads into the body's own storage)
+            ReadBodiesAhead(l.bodies); // (on the reader's thread, this copy playing on: DC1 DCO-950)
+            l.bodies_given = l.bodies_go = false;
             LoadAtHeroChange([&l](const HeroChange &game) {
+                if (!l.bodies_go) {
+                    return false; // (their files are not read yet, or the wait before this step was not given up)
+                }
                 // What a load writes is the giver's own: found as this copy's change it would undo what came since. So what changed here
                 // is found before it; in a group with others, whose looks come on one frame, it stays behind the record for the next look.
                 // That group's record is not the giver's: this copy's frames are not summed from here till a state is in, or its
@@ -297,7 +314,10 @@ Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, co
                 }
                 l.events_ahead = l.bodies.events;
                 FormsKept(l); // (as they are at the load: its player may have taken one since the state came)
-                LoadBodiesAsGiver(l.bodies, game);
+                if (LoadBodiesAsGiver(l.bodies, game)) { // (one a frame: the next in the next step)
+                    l.bodies_frames = 0;
+                    l.bodies_go = false;
+                }
                 if (l.words.shadow) {
                     sync::ShadowAgain(*l.words.shadow);
                     sync::ShadowPutBehind(*l.words.shadow, behind.data(), behind.size());
@@ -310,6 +330,13 @@ Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, co
         l.unsummed = (MusicAsGiver(l.bodies) && !Alone(l)) || l.unsummed; // (as the bodies' load: a state refused after it leaves this copy in its old group)
         BodiesOver(l);
         return Bodies::kLoaded;
+    }
+    // A load is in the step, on top of the wait for the clock that ended the frame before (some 28 ms): so that wait is given up, a frame ahead,
+    // for each load in turn. One not taken (the loop's change block did not run) gives up no more. The files are read first; those not read after
+    // kReadFrames the frame reads itself.
+    if (WorldInField() && !l.bodies_go && (l.bodies_given || BodiesRead(l.bodies) || l.bodies_frames >= kReadFrames)) {
+        l.bodies_go = std::exchange(l.bodies_given, true);
+        PaceFree(true);
     }
     return ++l.bodies_frames <= kLoadFrames ? Bodies::kLoading : Bodies::kWait;
 }
@@ -496,7 +523,7 @@ bool StateReturn(Link &l) {
     // While an event runs at the giver's its things are in use and go with it: what does not go in now may once it is over, and the giver
     // offers again then (StateMayFit), so such a refusal sets no hold.
     const bool                 lasting = r.within(r.take<std::uint8_t>("state field"), 0, 1, "state field") != 0;
-    const auto                 scene_with = wire::PlayerSet::FromBits(r.take<std::uint8_t>("state scene"));
+    const auto                 scene_with = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("state scene"));
     const auto                 bags_size = static_cast<std::size_t>(r.within(r.take<std::uint32_t>("state bags"), 0, most, "state bags"));
     const unsigned char *const bags = r.bytes(bags_size, "state bags");
     const auto                 kept_size = static_cast<std::size_t>(r.within(r.take<std::uint32_t>("state words"), 0, most, "state words"));

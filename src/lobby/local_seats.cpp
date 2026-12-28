@@ -3,13 +3,16 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <map>
+#include <random>
 #include <utility>
 #include <vector>
 
 #include "coop/core/player_types.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/host.hpp"
+#include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/profiles.hpp"
 #include "coop/lobby/room.hpp"
@@ -32,6 +35,8 @@ struct Pressed {
 struct LocalSeatRow {
     LocalSeatNow now;
     std::string  pad;
+    std::uint64_t who = 0;     // its player's number
+    session::LobbySay said;    // at a joining PC: as last said to the host
     bool         came = false; // its game is in its seat
     bool         starts = false; // its game is asked for (the split asked last)
 };
@@ -49,6 +54,10 @@ struct LocalSeats {
     bool                                       page_read = false; // ... and the controllers were read since
     std::chrono::steady_clock::time_point      started;
     LocalSound                                 sound = LocalSound::kNone;
+    int                                        asker_port = 0; // at a joining PC: AskerPortIs
+    std::chrono::steady_clock::time_point      looked;         // Starting's last look
+    std::vector<std::pair<std::uint64_t, std::string>> asks;  // at a joining PC: players with no seat yet, and their controllers
+    std::vector<std::uint64_t>                 byes;  // ... those whose seat is given back, to be said
 };
 LocalSeats g_seats;
 
@@ -104,8 +113,31 @@ LocalSeatRow &Row(int seat) {
 }
 
 // This copy's game as a copy on this PC reaches it: the port it listens on, never the one its code holds (its router's).
-std::string OwnGame() {
-    return "127.0.0.1:" + std::to_string(HostPort());
+bool AtHost() {
+    return Room().role == RoomRole::kHost;
+}
+
+std::uint64_t NewWho() {
+    std::random_device  random;
+    const std::uint64_t who = static_cast<std::uint64_t>(random()) << 32 | random();
+    return who != 0 ? who : 1;
+}
+
+// The game the players here join: this copy's own, or, at a joining PC, the one it joined, in the way it did.
+split::SplitAsk OwnGame() {
+    if (AtHost()) {
+        return {.join = "127.0.0.1:" + std::to_string(HostPort()), .players = {}, .language = LanguageCode};
+    }
+    return {.join = Join().typed, .by_code = Join().by == session::JoinBy::kCode, .elsewhere = true, .asker_port = g_seats.asker_port, .players = {}, .language = LanguageCode};
+}
+
+// A seat here given back: the room's at once, or, at a joining PC, the host is told.
+void LeaveSeat(int seat) {
+    if (AtHost()) {
+        RoomLeave(seat, false);
+    } else {
+        g_seats.byes.push_back(g_seats.seats[seat - 1].who);
+    }
 }
 
 // A controller some player here past the first has: one of the lobby's, of a game started here, or the one another pane has now.
@@ -137,7 +169,14 @@ void Choose(LocalSeatRow &row, int seat, bool ready) {
     const std::vector<std::string> &kept = Room().room.profiles;
     row.now.say.new_profile = std::none_of(kept.begin(), kept.end(), [&](const std::string &p) { return SameProfile(p, row.now.say.profile); });
     std::string why;
-    if (!RoomTake(seat, row.now.say, &why)) {
+    if (!AtHost()) { // (the host's to take: its room says so; what this copy knows to be another's is refused at once)
+        const std::optional<int> hero = HeroHolder(row.now.say.hero, seat), profile = ProfileHolder(row.now.say.profile, seat);
+        if (ready && (hero || profile)) {
+            row.now.say.ready = false;
+            g_seats.sound = LocalSound::kRefused;
+            SessionLine(Who(seat) + ": refused: its " + (hero ? "hero" : "profile") + " is seat " + std::to_string(hero ? *hero : *profile) + "'s");
+        }
+    } else if (!RoomTake(seat, row.now.say, &why)) {
         row.now.say.ready = false;
         g_seats.sound = LocalSound::kRefused;
         SessionLine(Who(seat) + ": refused: " + why);
@@ -150,23 +189,58 @@ void GiveBack(int seat) {
     row = LocalSeatRow{};
 }
 
+void SayFull() {
+    session::LobbyRoom full = Room().room;
+    full.yours = 0;
+    RoomNote(*NoSeatWords(full));
+    g_seats.sound = LocalSound::kRefused;
+}
+
+// At a joining PC, the host not begun: this seat's game is closed, and the split window with the last of them.
+void EndGameHere(int seat) {
+    split::EndPaneGame(seat);
+    bool any = false;
+    for (int each = 1; each <= kMaxPlayers; ++each) {
+        any = any || split::PaneGameThere(each);
+    }
+    if (!any && split::HandOverNow() == split::HandOver::kStarting) {
+        g_seats.starting = false;
+        split::SetHandOver(split::HandOver::kNone);
+    }
+}
+
+bool SeatOpen() {
+    const auto &seats = Room().room.seats;
+    return std::any_of(seats.begin(), seats.begin() + RoomSeats(), [](const session::LobbySeat &seat) { return seat.state == session::SeatState::kOpen; });
+}
+
+void SeatTaken(int seat, const std::string &pad, std::uint64_t who);
+
 // Start on a controller nobody plays with (DC1 TakeLocalSeat).
 void TakeSeat(const std::string &pad) {
-    const std::optional<int> seat = RoomSeat();
-    if (!seat) {
-        session::LobbyRoom full = Room().room;
-        full.yours = 0;
-        RoomNote(*NoSeatWords(full));
-        g_seats.sound = LocalSound::kRefused;
+    if (!AtHost() && (SeatOpen() || RoomBegun())) { // (the host gives it: LocalSeatsHeard; in play it alone knows whether one is open)
+        g_seats.asks.emplace_back(NewWho(), pad);
+        split::HoldPad(pad);
+        SessionLine("room: a controller on this PC asks the host for a seat");
         return;
     }
-    LocalSeatRow &row = Row(*seat);
+    const std::optional<int> seat = AtHost() ? RoomSeat() : std::nullopt;
+    if (!seat) {
+        SayFull();
+        return;
+    }
+    SeatTaken(*seat, pad, NewWho());
+}
+
+void SeatTaken(int seat, const std::string &pad, std::uint64_t who) {
+    LocalSeatRow &row = Row(seat);
     row = LocalSeatRow{};
+    row.who = who;
     row.now.stage = LocalStage::kAsks;
     row.pad = pad;
     split::HoldPad(pad);
     g_seats.sound = LocalSound::kDecide;
-    SessionLine(Who(*seat) + " presses Start: Split Screen or Multiwindow");
+    SessionLine(Who(seat) + " presses Start: Split Screen or Multiwindow");
 }
 
 // Its card answered (DC1 PickScreen).
@@ -175,8 +249,10 @@ void PickScreen(int seat) {
     SessionLine(Who(seat) + " picks " + (row.now.split ? "Split Screen" : "Multiwindow"));
     g_seats.sound = LocalSound::kDecide;
     if (!row.now.split) { // (its own window joins this lobby as a friend's copy does, its controller with it)
-        split::AskOwnWindow({.join = OwnGame(), .players = {{.seat = seat, .profile = {}, .hero = -1, .pad = row.pad}}, .language = LanguageCode});
-        RoomLeave(seat, false);
+        split::SplitAsk ask = OwnGame();
+        ask.players = {{.seat = seat, .profile = {}, .hero = -1, .pad = row.pad, .who = NewWho()}};
+        split::AskOwnWindow(std::move(ask));
+        LeaveSeat(seat);
         GiveBack(seat); // (its controller is its game's from the ask: local_play.hpp LocalGame)
         return;
     }
@@ -197,7 +273,7 @@ void StepSeat(int seat, int push) {
         } else if (push & kInputCross) {
             PickScreen(seat);
         } else if (push & kInputCircle) {
-            RoomLeave(seat, false);
+            LeaveSeat(seat);
             GiveBack(seat);
             g_seats.sound = LocalSound::kCancel;
         }
@@ -208,7 +284,7 @@ void StepSeat(int seat, int push) {
         if (now.say.ready) {
             Choose(row, seat, false);
         } else {
-            RoomLeave(seat, false);
+            LeaveSeat(seat);
             GiveBack(seat);
         }
         return;
@@ -241,6 +317,11 @@ void StepSeat(int seat, int push) {
 // The host's Start waits for this PC's games: all in their seats, the room starts; one that failed gives the lobby back. In play the session is
 // there already: this copy's picture goes to the split window, and they join.
 void Starting() {
+    // (only while this copy's frames go on: a first load stands them still, and the games' answers with them)
+    const auto now = std::chrono::steady_clock::now();
+    if (const auto stood = now - std::exchange(g_seats.looked, now); stood > std::chrono::seconds(1)) {
+        g_seats.started += stood;
+    }
     bool every = true;
     for (const LocalSeatRow &row : g_seats.seats) {
         every = every && (!row.starts || row.came);
@@ -260,7 +341,7 @@ void Starting() {
         RoomStart();
         return;
     }
-    if (split::HandOverNow() == split::HandOver::kFailed || std::chrono::steady_clock::now() - g_seats.started > kStartWait) {
+    if (split::HandOverNow() == split::HandOver::kFailed || now - g_seats.started > kStartWait) {
         g_seats.starting = false;
         split::SetHandOver(split::HandOver::kFailed);
         RoomNote("Split screen did not start.");
@@ -299,6 +380,10 @@ void LocalSeatsEnd() {
     for (int seat = 1; seat <= kMaxPlayers; ++seat) {
         GiveBack(seat);
     }
+    for (const auto &each : std::exchange(g_seats.asks, {})) {
+        split::LetPadGo(each.second);
+    }
+    g_seats.byes.clear();
     g_seats.starting = g_seats.joining = g_seats.start_held = false;
     split::EndLocalPlay();
 }
@@ -318,17 +403,22 @@ void LocalSeatsFrame() {
             s.joining = s.joining || (Row(seat).came && (ring == nullptr || !ring->Plays(seat - 1)));
         }
     }
-    const bool page = RoomBegun() && Room().role == RoomRole::kHost && (s.page || s.starting);
-    const bool lobby = (Room().role == RoomRole::kHost && !RoomBegun()) || page;
+    const bool page = RoomBegun() && Room().role != RoomRole::kNone && (s.page || s.starting);
+    const bool lobby = (Room().role != RoomRole::kNone && Room().room.yours != 0 && !RoomBegun()) || page;
+    const bool sits = lobby || Room().role == RoomRole::kNone;
     if (split::ThisPane().ring != nullptr && !split::OwnSplit()) {
         return; // (a pane of a window another copy started: that one seats the players here)
     }
-    if ((RoomBegun() && !page) || Room().role == RoomRole::kJoiner) { // (the game's: each controller stays where it is)
+    if (split::HandedSeat() || !sits) { // (the game's: each controller stays where it is)
         for (int seat = 1; seat <= kMaxPlayers; ++seat) { // (the page closed under one who was choosing)
             if (LocalSeatWaits(seat)) {
-                RoomLeave(seat, false);
+                LeaveSeat(seat);
                 GiveBack(seat);
             }
+        }
+        for (const auto &each : std::exchange(s.asks, {})) {
+            split::LetPadGo(each.second);
+            s.byes.push_back(each.first);
         }
         s.start_held = s.page_read = false;
         s.before.clear();
@@ -351,12 +441,17 @@ void LocalSeatsFrame() {
         for (int each = 1; each <= kMaxPlayers; ++each) {
             seat = Row(each).now.stage != LocalStage::kNone && Row(each).pad == pad.pad ? each : seat;
         }
-        if (!lobby) {
+        const bool asked = std::any_of(s.asks.begin(), s.asks.end(), [&](const auto &each) { return each.second == pad.pad; });
+        if (asked) {
+            s.start_held = s.start_held || (pad.held & kInputStart) != 0;
+        } else if (!lobby) {
             s.host_pad = push != 0 ? pad.pad : s.host_pad; // (who chose Host at the title is the host)
         } else if (s.starting) {
             continue;
         } else if (seat != 0) {
-            StepSeat(seat, push);
+            if (!Row(seat).came) { // (one who plays here already: its presses are its game's)
+                StepSeat(seat, push);
+            }
         } else if (pad.pad != s.host_pad && !Taken(pad.pad)) {
             s.start_held = s.start_held || ((pad.held | before) & kInputStart) != 0;
             if (push & kInputStart) {
@@ -385,12 +480,12 @@ bool LocalStartHeld() {
 }
 
 bool LocalStart() {
-    split::SplitAsk ask{.join = OwnGame(), .players = {}, .language = LanguageCode};
+    split::SplitAsk ask = OwnGame();
     for (int seat = 1; seat <= kMaxPlayers; ++seat) {
         LocalSeatRow &row = Row(seat);
-        if (row.now.stage == LocalStage::kChooses && !row.came) { // (one who came plays here already)
+        if (row.now.stage == LocalStage::kChooses && row.now.say.ready && !row.came) { // (one who came plays here already)
             row.starts = true;
-            ask.players.push_back({seat, row.now.say.profile, row.now.say.hero, row.pad});
+            ask.players.push_back({seat, row.now.say.profile, row.now.say.hero, row.pad, row.who});
         }
     }
     if (ask.players.empty()) {
@@ -399,7 +494,7 @@ bool LocalStart() {
     SessionLine("room: " + std::string(RoomBegun() ? "in the game under way" : "the host starts") + ", " + std::to_string(ask.players.size()) +
                 " more on this PC in a split screen");
     g_seats.starting = true;
-    g_seats.started = std::chrono::steady_clock::now();
+    g_seats.started = g_seats.looked = std::chrono::steady_clock::now();
     split::AskSplit(std::move(ask));
     return true;
 }
@@ -420,10 +515,10 @@ bool LocalSeatWaits(int seat) {
     return LocalSeat(seat).stage != LocalStage::kNone && !Row(seat).came;
 }
 
-std::optional<int> LocalSeatFor(const std::string &profile) {
+std::optional<int> LocalSeatFor(std::uint64_t who) {
     for (int seat = 1; seat <= kMaxPlayers; ++seat) {
         const LocalSeatRow &row = Row(seat);
-        if (g_seats.starting && row.starts && !row.came && SameProfile(row.now.say.profile, profile)) {
+        if (g_seats.starting && row.starts && !row.came && who != 0 && row.who == who) {
             return seat;
         }
     }
@@ -432,6 +527,77 @@ std::optional<int> LocalSeatFor(const std::string &profile) {
 
 void LocalSeatCame(int seat) {
     Row(seat).came = true;
+}
+
+std::uint64_t OwnWho() {
+    const char *given = std::getenv("DC2_LOCAL_WHO");
+    const auto  who = given != nullptr ? std::strtoull(given, nullptr, 16) : 0ull;
+    return who != 0 ? who : NewWho();
+}
+
+void AskerPortIs(int port) {
+    g_seats.asker_port = port;
+}
+
+std::vector<session::LobbySay> LocalAsks(bool again) {
+    std::vector<session::LobbySay> says;
+    for (const std::uint64_t who : std::exchange(g_seats.byes, {})) {
+        says.push_back({.bye = true, .who = who});
+    }
+    for (const auto &each : g_seats.asks) {
+        if (again) {
+            says.push_back({.who = each.first});
+        }
+    }
+    for (LocalSeatRow &row : g_seats.seats) {
+        if (AtHost() || row.now.stage == LocalStage::kNone || row.came) {
+            continue;
+        }
+        session::LobbySay say = row.now.say;
+        say.who = row.who;
+        if (again || !(say == row.said)) {
+            row.said = say;
+            says.push_back(say);
+        }
+    }
+    if (again && says.empty() && RoomBegun() && g_seats.page) {
+        says.emplace_back(); // (nobody's: the page shows the room as it is now)
+    }
+    return says;
+}
+
+void LocalSeatsHeard() {
+    const session::LobbyRoom &room = Room().room;
+    for (int seat = 1; seat <= kMaxPlayers; ++seat) {
+        LocalSeatRow       &row = Row(seat);
+        const std::uint64_t who = room.asked[static_cast<std::size_t>(seat - 1)];
+        const bool          open = room.seats[static_cast<std::size_t>(seat - 1)].state == session::SeatState::kOpen;
+        if (row.now.stage != LocalStage::kNone && who == row.who && row.now.say.ready && !row.starts &&
+            room.seats[static_cast<std::size_t>(seat - 1)].state == session::SeatState::kChoosing) { // (another seat's Ready came first at the host)
+            Choose(row, seat, true);
+        }
+        if (row.now.stage != LocalStage::kNone && who != row.who && !(row.came && RoomBegun())) { // (one who plays: its game's own matter)
+            if (!open && row.starts && !row.came) { // (the host hears its own copy now)
+                LocalSeatCame(seat);
+            } else if (open || !row.came) { // (freed at the host, or another's by now)
+                SessionLine(Who(seat) + " has its seat no more");
+                EndGameHere(seat);
+                GiveBack(seat);
+            }
+        }
+        const auto ask = std::find_if(g_seats.asks.begin(), g_seats.asks.end(), [&](const auto &each) { return who != 0 && each.first == who; });
+        if (ask != g_seats.asks.end()) {
+            const std::string pad = ask->second;
+            g_seats.asks.erase(ask);
+            SeatTaken(seat, pad, who);
+        }
+    }
+    if (!g_seats.asks.empty() && !SeatOpen()) { // (another took the last one first)
+        for (const auto &each : std::exchange(g_seats.asks, {})) {
+            split::LetPadGo(each.second);
+        }
+        SayFull();
+    }
 }
 
 } // namespace coop::lobby

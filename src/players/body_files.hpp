@@ -51,6 +51,10 @@ void ReadHeroBanksAhead(std::vector<std::string> bundles);
 void EventBankWanted();
 // A load's models by path, asked for as it starts (the fishing's); whose names them in the log.
 void ReadModelsAhead(const std::vector<std::string> &models, const char *whose);
+// The model files the game's SetupMainUnit reads that body from, as the game's record has the person equipped and the form's monster now.
+std::vector<std::string> ModelsOfBody(HeroId hero, bool town);
+// Whether the reader is done with each of them (one never asked for: it is).
+bool ModelsRead(const std::vector<std::string> &models);
 // ... and a load's banks read ahead (the fishing's, a Spheda shot's; whose names them in the log): what the last such read left goes.
 void ReadBanksAhead(std::vector<std::string> bundles, const char *whose);
 // A player's talk begins in a town: on its own copy, where its page would open, the sounds and the music of a keeper's page, should it be one (they

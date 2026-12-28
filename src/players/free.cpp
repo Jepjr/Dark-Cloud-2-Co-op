@@ -51,7 +51,7 @@ constexpr Doing kDoings[] = {
     // (a story's question stands at an event of the place's, its starter's door: the others are asked beside it)
     {"an event of everyone's", [](PlayerNo) { return EventRuns() && !ShotAlone(); }, kOwnWord | Bits({Question::kStory, Question::kFloorCall})},
     // (a trade may end a fishing: the change puts the rod away first, bodies.cpp ChangeHero; DC1 DCO-02)
-    {"its fishing", [](PlayerNo player) { return AskedNow().sub_game && SubGameTakerNow() == player; }, kOwnWord | Bits({Question::kTrade})},
+    {"its fishing", [](PlayerNo player) { return Fishes(player) || (AskedNow().sub_game && SubGameTakerNow() == player); }, kOwnWord | Bits({Question::kTrade})},
     {"its building", [](PlayerNo player) { return Builds(player); }, kOwnWord},
     // (its own box is what it is asked then; an asker who falls has that box in place of the waiting one)
     {"its fall", [](PlayerNo player) { return LiesDown(player); }, Bits({Question::kReadyBox, Question::kDown})},

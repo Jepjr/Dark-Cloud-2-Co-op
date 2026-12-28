@@ -61,6 +61,7 @@ std::string TextureKey(const mgCTexture &texture);
 
 // The pool's order for a body loaded twice (players LoadBodiesAsGiver): its free slots, the next first; and, of a block loaded with
 // the pool in that order, the order that gives each texture the slot the giver's copy of it has.
+// The two loads are frames apart: OrderPool keeps each free slot at its turn, and a turn whose slot is held now takes a free one the order has not.
 struct GiverTexture;
 std::vector<mgCTexture *> PoolOrder();
 void                      OrderPool(const std::vector<mgCTexture *> &order);
@@ -90,9 +91,10 @@ bool StandIn(const mgCTexture &texture);
 // for nothing; the state's check then refuses as before. The same name entered twice takes the record's next slot of that name; a
 // replacement in place keeps the game's slot (CoopSeamTextureReplaced). DC1 moved each picture onto the state's entry of its name
 // (DCO-333); the port's registry is kept by the slot's address (mg_texture.cpp:965-1012), so a texture is entered into its slot.
-// SceneGoes: a map jump's load begins. The scene before leaves its game objects' and its sky's textures in the pool till their new ones enter,
-// after the map, so a slot the record names for the map may still be theirs: such a block is given up when a named texture asks for its
-// slot (s14-town-mode-memory).
+// SceneGoes: a map jump's load begins. The scene before leaves its game objects' textures in the pool till their new ones enter, after the
+// map, so a slot the record names for the map may still be theirs: such a block is given up when a named texture asks for its slot
+// (s14-town-mode-memory). Its sky's go at once, with its map: a place with no sky of its own (map_info.sky_info 0) enters none, the game
+// kept the old ones there undrawn (sceneevent.cpp DrawSky) where each copy's way had put them, and no state went in (later-chapters-rest).
 struct LoadRecord;
 struct TextureSlot;
 void                     TexturesNamed(const LoadRecord *from); // a load's start (none: not counting from a record); its end, none

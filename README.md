@@ -5,7 +5,7 @@
 [![Disc](https://img.shields.io/badge/disc-PAL%20%7C%20USA-orange?style=flat-square)](#dark-cloud-2-co-op)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey?style=flat-square)](#dark-cloud-2-co-op)
 
-Online co-op for Dark Cloud 2 (Dark Chronicle in Europe), for two players on two PCs. It is built on
+Online co-op for Dark Cloud 2 (Dark Chronicle in Europe), for two players, on two PCs or in split screen on one. It is built on
 [ChronicleTwo](https://github.com/TheMoonPeople/ChronicleTwo), the PC port that TheMoonPeople are making from their
 decompilation of the game.
 
@@ -15,6 +15,7 @@ I think a lot of people have divisive opinions on Dark Cloud 2 but it's the one 
 
 - Go your own ways in one world. One of you can be walking around Palm Brinks while the other is down a dungeon floor, and you meet up again by going to the same place. Nobody waits while the other opens a chest or talks to someone.
 - Your friend can join a game you have already started.
+- Play on one PC too: a second controller joins and the screen splits.
 - One of you is Max and the other Monica, each with your own bag, menus and camera. Digging through your inventory doesn't pause anyone else.
 - Fight through a floor side by side. What either of you uncovers goes on both maps, with your friend's arrow on it.
 - Go down, and your friend can stand over you with a Resurrection Powder.
@@ -26,7 +27,7 @@ I think a lot of people have divisive opinions on Dark Cloud 2 but it's the one 
 
 ## Install
 
-Version 0.1.1 is a proof of concept. Testing has been very light and hasn't gone very far into the game, so keep your own
+Version 0.2.0 is a proof of concept. Testing has been very light and hasn't gone very far into the game, so keep your own
 copies of any saves you care about. It is meant for playing with people you trust.
 
 You need Windows 10 or 11 (64-bit), a graphics card with Vulkan, and your own disc image: either the European disc
@@ -38,6 +39,9 @@ version of the mod. No game files are included.
 3. The first time, it asks to download the game's tables and scripts from ChronicleTwo, about 27 MB. Type `y`, or type the
    path of a ChronicleTwo folder you already have at the same commit.
 4. Choose your disc image. Reading it takes a few minutes and only happens once.
+
+To update, close the game and copy the new download's `Dark Cloud 2 Co-op` folder over your old one. Keep a copy of
+`saves` first: an older version cannot read everything a newer one saves.
 
 Your saves, settings and logs stay in the mod's folder. The programs aren't signed, so if Windows says it protected your PC,
 click **More info** and then **Run anyway**.
@@ -57,6 +61,11 @@ in the code on the friend's screen. While you host, the game asks your router to
 `launcher` folder once and has Steam open; the host turns Steam on in the lobby (Triangle, then Steam). It has not been tried between
 two real accounts yet.
 
+For split screen, press Start on a second controller in the lobby when it says so. During a game, open **Multiplayer** in
+the game menu first.
+
+A friend on another version of the mod is told which version each of you has.
+
 In the game, L3 asks to swap heroes. On the Items page, R1 turns to your friend's bag. In town, Select opens Georama.
 
 If you go down in a dungeon, press Triangle to call for help; your friend revives you by pressing Cross beside you. A door with
@@ -67,9 +76,9 @@ and bag as the host's game has them.
 
 ## Known issues
 
-- If your friend loses connection while you are building in Georama and goes to another area before the connection is
-  back, the parts you made before the drop are counted twice for them, so they hold a few too many. The town itself is not
-  affected.
+- There is no way to quit from the game's menus: close the window. In split screen that ends the game for both players.
+- In split screen, when everyone falls, GAME OVER shows in both halves.
+- If your connection drops during the buggy chase, you wait outside until the chase is over.
 
 To report a problem, open an [issue](https://github.com/Jepjr/Dark-Cloud-2-Co-op/issues) and attach `log.txt` and the `logs`
 folder from both players, and `saves\crashes` if the game closed.
@@ -80,9 +89,9 @@ I'm already developing separately but compatibly the Monster Badge mod which wil
 
 ## Building
 
-The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 338 recipe files that the
-build applies to its own copy of the port. 0.1.1 is built against ChronicleTwo `d81b691` (named in `upstream.pin`) with the
-Kazarov commit that one carries, `584cd2e`. The build scripts and the 589 tests, which run the game without a window, are not
+The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 426 recipe files that the
+build applies to its own copy of the port. 0.2.0 is built against ChronicleTwo `d81b691` (named in `upstream.pin`) with the
+Kazarov commit that one carries, `584cd2e`. The build scripts and the 66 game tests, which run the game without a window, are not
 in this repository, so you can't build it from here.
 
 ## Credits

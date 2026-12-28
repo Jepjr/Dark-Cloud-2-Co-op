@@ -21,6 +21,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/leave.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/support.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -145,6 +146,7 @@ void CoopSeamTalkPad(int *down) {
     if (support::PickNow().step == Step::kDown) {
         *down = PAD_DOWN | PAD_RIGHT; // (the list's next line, whichever way its window lists them)
     }
+    coop::QuestionPad(down);
 }
 
 int CoopSeamTalkSound() {

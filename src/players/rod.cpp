@@ -141,9 +141,7 @@ bool IsFree(const CGameDataUsed &place) {
 } // namespace
 
 void StopFishing(PlayerNo player) {
-    if (SubGameTakerNow() == player && SubGameRunning() != 0 && GetSubGameNo() == SUBGAME_FISHING) {
-        AsSubGameTaker([] { return sgBreakSubGame(); });
-    }
+    AsFisher(player, [] { sgBreakSubGame(); });
 }
 
 void PutAway(PlayerNo player) {

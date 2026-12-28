@@ -84,13 +84,24 @@ bool AnyGameEnds() {
 
 void EndGames(bool windows_too) {
     for (LocalGame &game : g_local.games) {
-        game.ends = game.ends || windows_too || !game.window;
+        game.ends = game.ends || (!game.stays && (windows_too || !game.window));
     }
 }
 
 void EndPaneGame(int seat) {
     for (LocalGame &game : g_local.games) {
         game.ends = game.ends || (game.seat == seat && !game.window);
+    }
+}
+
+void KeepGamesPlaying() {
+    bool pane = false;
+    for (LocalGame &game : g_local.games) {
+        game.stays = !game.ends && game.pid != 0;
+        pane = pane || (game.stays && !game.window);
+    }
+    if (pane) {
+        EndThisCopy();
     }
 }
 

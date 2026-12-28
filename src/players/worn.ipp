@@ -31,7 +31,7 @@ std::string_view Holds(PlayerNo player, const Body &body) {
     if (Shoots(player)) {
         return "a shot";
     }
-    if (WaitsForRod(player) || (SubGameRunning() != 0 && SubGameTakerNow() == player)) {
+    if (WaitsForRod(player) || Fishes(player)) {
         return "a fishing";
     }
     return g_place.place != Place::kDungeon || body.object->CheckRunEvent() != 0 ? "" : "its hero does not stand"; // (a town's body has no script)
@@ -136,6 +136,7 @@ void WearRecords() {
     for (PlayerNo player : AllPlayers()) {
         Body &body = BodyRow(player);
         if (!InPlace(player) || !body.loaded || body.object == nullptr || body.held_by != Body::Entries::kSwap ||
+            body.for_state || // (loaded as another copy has it, for the state about to go in: body_as_giver.ipp)
             trade::LoadDue(player)) { // (its trade or hero change loads from the record itself)
             continue;
         }

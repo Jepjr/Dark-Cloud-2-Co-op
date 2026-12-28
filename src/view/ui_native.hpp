@@ -1,6 +1,7 @@
 // ui_native.hpp: the one wrapper over the game's own UI parts (plan.md 8.3; own-ui-rule). Jep, 2026-12-08.
 // Everything view draws goes through here and is one of the game's elements, named with the place the game uses it:
 //   LifeRow     the status board's life row (DrawMainUnitStatusBord: the heart and bar frame, the fill, the digits), at a scale
+//   HitCount    a Spheda count under a life row: the life row's digits and Spheda's ball (CSphida::DrawStatusSprite's), tinted
 //   Portrait    the Character page's faces (CMenuChrCngMenu: texture chr0, the layout's parts fc<chr>), each in the gold ring of the
 //               status board's quick-use slots (DrawMainUnitStatusBord's tray)
 //   Text        the game's font (CFont::DrawDirect, the shadow the menus' names have)
@@ -54,6 +55,13 @@ private:
 float StatusBoardRate();
 // The status board's life row for life of most, its frame's top left at (x, y), at scale of the game's size.
 Box LifeRow(float x, float y, float scale, int life, int most);
+// "2/5" in that row's own digits, on the line of its numbers and left of them, for the life row whose frame's top left is (x, y); before it the
+// ball in its colour (0 red, 1 blue; none: no ball, the digits where they were). Answers the box each covered.
+struct HitCountShown {
+    Box  count, ball;
+    bool sheet = false; // the ball is from Spheda's sheet, which the game has loaded while a course stands (else the status board's jewel)
+};
+HitCountShown HitCount(float x, float y, float scale, int hits, int par, std::optional<int> ball_color);
 // CONST. The status board's ailment icons in a party row (mockup party-ailments): half the board's 24, half its step of 26, and where the
 // board's own end (the drawn player's, dng_status.cpp DrawMainUnitStatusBord: from 74 down).
 inline constexpr float kAilmentSize = 12.0f, kAilmentStep = 13.0f;

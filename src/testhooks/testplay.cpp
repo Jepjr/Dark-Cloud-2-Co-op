@@ -51,6 +51,7 @@ struct Play {
     bool                     late = false; // it comes late
     long long                ends = 0;
     bool                     closes = false; // it ends by its window's close, as a player's does
+    bool                     dies = false;   // ... or with no word, as a PC that lost its power
     int                      flag = -1; // the host's save flag set as it begins: the story stands past it
     InputScript              pads;
     std::optional<long long> shift;
@@ -113,6 +114,8 @@ Play *Playing() {
                 play.flag = std::stoi(value);
             } else if (key == "closes") {
                 play.closes = value != "0";
+            } else if (key == "dies") {
+                play.dies = value != "0";
             } else if (key == "ends") {
                 play.ends = std::stoll(value);
             } else {
@@ -365,6 +368,9 @@ void FrameEnd(int frame) {
     }
     if (*now.ran >= play->ends) {
         std::fclose(play->log);
+        if (play->dies) {
+            std::_Exit(0);
+        }
         if (play->closes) {
             play->closing = true;
             SDL_Event close{};
@@ -372,6 +378,7 @@ void FrameEnd(int frame) {
             SDL_PushEvent(&close);
             return;
         }
+        link::Close("the game was played to its end", true); // (said as left: the others play theirs to the end)
         std::exit(0);
     }
 }

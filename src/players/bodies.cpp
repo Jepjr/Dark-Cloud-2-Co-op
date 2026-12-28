@@ -34,6 +34,7 @@
 #include "coop/players/beside.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
+#include "coop/players/body_rooms.hpp"
 #include "coop/players/bank_order.hpp"
 #include "coop/players/comes_in.hpp"
 #include "coop/players/downs.hpp"
@@ -76,14 +77,14 @@ namespace {
 
 constexpr int kStacks = 7;          // ... and its part workspaces (CHARA_MEM_STACK_NUM)
 constexpr int kParts = 6;           // a hero's scene parts: body, two weapons, hat, two packs (charasetup.cpp:193)
-constexpr int kRooms = kMaxPlayers - 1; // further bodies a place holds room for (the game's own is the first member's)
+using rooms::kGameRoom, rooms::kNoRoom, rooms::kRooms; // (body_rooms.hpp: which body lies in which room)
 constexpr int kDngFreeSlot = 120;   // the dungeon's unused slots 120-127 (census 0.1)
 constexpr int kDngFreeSlots = 8;
 constexpr int kAliasSlot = kDngFreeSlot; // stage 6 task 6: one alias slot per player, by its row (monsters' targets, prims' owners)
 constexpr int kDngTexFirst = 17, kDngTexLast = 23; // the dungeon's free texture blocks (M2), one per further body
 constexpr int kTownTexFirst = 71, kTownTexLast = 99;
 constexpr int kTownGameTexb = 70; // the game's own body's block (dng_main.cpp:635, editloop.cpp:859)
-static_assert(kAliasSlot + kMaxPlayers <= kDngFreeSlot + kDngFreeSlots, "an alias slot for every player inside 120-127");
+static_assert(kMaxPlayers <= kDngFreeSlots, "8 players at most: the game leaves eight character slots of a dungeon's scene free (120 to 127), and every player needs one there");
 static_assert(kParts <= kAliasSlot, "bodies load through slots 0-5, apart from the alias slots");
 constexpr int kBankQuadwords = 4650; // a hero's bank's tables: the human layout's stack 3 (charasetup.cpp mem_table), where the game loads them
 static_assert(kRooms <= kDngTexLast - kDngTexFirst + 1 && kRooms <= kTownTexLast - kTownTexFirst + 1, "a texture block per body");
@@ -105,6 +106,7 @@ struct Body {
     bool          game_body = false; // the game's own (the first member's): its entries are the scene's
     bool          mid_place = false; // loaded while the place went on: it stands where it is put, not where the place begins
     bool          no_hand = false;   // its weapon did not load by the step, and its record is as it was then (worn.ipp)
+    bool          for_state = false; // loaded as another copy has it, for a state that is not in yet: its record is not what it wears (body_as_giver.ipp)
     std::string_view waits_for;      // what holds its load by the step back, for the log alone
     bool          refused = false;   // it had no room here, or did not load: the place's next start loads it
     int           chr = -1;
@@ -221,11 +223,30 @@ std::optional<PlayerNo> StartsPlace() {
     return lead::Starts(GlobalsNow(), lead::Lends(user->party_member, loan::LentBits()));
 }
 
-// The room of a player's further body, by the two numbers alone, never by who loaded first (DC1 coop_party_gapstandin.ipp:8 BodyBlockPair,
-// coop_town.cpp:12730 TownBodyBlock): player k's is the k-th but one, and player 1's is the one of whoever the game's own body is, which
-// needs none (DC1 coop_members.cpp PartnerPlayer). So of two copies whose game body is one player's, every body lies in the same room.
+// The room of a player's further body, by the two numbers alone, never by who loaded first (body_rooms.hpp; DC1 coop_town.cpp:12730 TownBodyBlock,
+// coop_members.cpp PartnerPlayer). So of two copies whose game body is one player's, every body lies in the same room.
 int RoomOf(PlayerNo player) {
-    return (player.row() == 0 && g_place.game >= 0 ? g_place.game : player.row()) - 1;
+    return rooms::RoomOf(player, g_place.game);
+}
+
+// Which room each body here lies in.
+rooms::Rooms RoomsHere() {
+    rooms::Rooms here;
+    here.game = g_place.game;
+    for (PlayerNo player : AllPlayers()) {
+        if (const Body &body = BodyRow(player); body.loaded) {
+            here.Of(player) = body.game_body ? kGameRoom : body.room;
+        }
+    }
+    return here;
+}
+
+// Whether a body can be loaded there now: a room nobody has, or the game's own body's storage once nobody's body lies in it.
+bool RoomFree(int room) {
+    if (room == kGameRoom) {
+        return !rooms::WhoIn(RoomsHere(), kGameRoom) && g_place.game_parts[0] != nullptr && g_place.game_arena != nullptr;
+    }
+    return room >= 0 && room < kRooms && g_place.rooms[room].ready && g_place.rooms[room].texb >= 0 && g_place.rooms[room].user < 0;
 }
 
 int FreeTextureBlock(int from, int to) {
@@ -862,18 +883,6 @@ namespace {
 
 void LoadBank(PlayerNo player, Body &body);
 
-// Whether the player's body goes into the game's own body's storage: that body was this player's as the place began (as RoomOf goes by it), and
-// nobody's body lies there now. Alike on two copies that hold two players; with more, g_place.game can differ between copies (body_as_giver.ipp
-// RoomsAsGiver swaps two bodies and moves none into an empty storage).
-bool TakesGameStorage(PlayerNo player) {
-    for (PlayerNo each : AllPlayers()) {
-        if (BodyRow(each).loaded && BodyRow(each).game_body) {
-            return false;
-        }
-    }
-    return g_place.game == player.row() && g_place.game_parts[0] != nullptr && g_place.game_arena != nullptr;
-}
-
 // Whether the player, coming in beside others, waits for a rod: in a town the fishing's things lie in the game's own body's storage, whoever's
 // rod it is (editloop.cpp:1360; a floor lends none, dng_main.cpp:1091), so no body loads there meanwhile. By whose storage it is, never by where
 // this copy's body lies: one that went into a room here (the storage failed) waits as long as on the copy that has it in the storage.
@@ -900,7 +909,7 @@ void ComersLook() {
     }
 }
 
-bool LoadJoinersBody(PlayerNo player, int wanted) {
+bool LoadJoinersBody(PlayerNo player, std::optional<int> wanted) {
     Body                          &body = BodyRow(player);
     const std::optional<Character> character = roster::CharacterOf(player);
     CUserDataManager              *user = GetUserDataMan();
@@ -909,24 +918,22 @@ bool LoadJoinersBody(PlayerNo player, int wanted) {
         return false;
     }
     ResetBody(player); // (one whose load failed as the place began still holds that load's entries and its room)
-    const auto unused = [](const Room &room) { return room.ready && room.texb >= 0 && room.user < 0; };
-    const int  own = wanted >= 0 && wanted < kRooms && unused(g_place.rooms[wanted]) ? wanted : RoomOf(player);
-    const bool named = wanted >= 0; // (the giver has it in that room: there, or the worlds would name two places for one body)
-    if (!named && WaitsForRod(player)) {
+    if (!wanted && WaitsForRod(player)) {
         return false; // (once the rod is in)
     }
-    constexpr int    kGames = -1; // (the game's own body's storage: Body::room's number for it)
-    std::vector<int> storages;    // where it may load, the first that takes it
-    if (!named && TakesGameStorage(player)) {
-        storages.push_back(kGames);
-    }
-    if (own >= 0 && unused(g_place.rooms[own])) {
-        storages.push_back(own);
-    }
-    for (int r = 0; r < kRooms; ++r) { // (its own is taken: any room nobody has)
-        if (r != own && unused(g_place.rooms[r])) {
-            storages.push_back(r);
+    std::vector<int> storages; // where it may load, the first that takes it
+    const auto       may = [&storages](int room) {
+        if (RoomFree(room) && std::ranges::find(storages, room) == storages.end()) {
+            storages.push_back(room);
         }
+    };
+    if (wanted) { // (the giver has it in that room: there, or the worlds would name two places for one body)
+        may(*wanted);
+    }
+    may(rooms::RoomForComer(RoomsHere(), player));
+    may(RoomOf(player));
+    for (int r = 0; r < kRooms; ++r) { // (its own is taken: any room nobody has)
+        may(r);
     }
     if (storages.empty()) {
         body.refused = true;
@@ -940,7 +947,7 @@ bool LoadJoinersBody(PlayerNo player, int wanted) {
     const bool floor = g_place.place == Place::kDungeon;
     int        texb = -1;
     for (const int storage : storages) { // (all in this one frame: a player taken in here without a body would be seen by nobody till the next place)
-        const bool        game = storage == kGames;
+        const bool        game = storage == kGameRoom;
         const MenuStorage games = GameStorage();
         const LoadsInto   into = game ? LoadsInto{g_place.game_parts.data(), g_place.game_arena, games.buffer,
                                                 games.stacks, games.texb, true}
@@ -1071,6 +1078,13 @@ static bool StandOnGround(PlayerNo player, const float *at, CCharacter2 *beside)
     return false;
 }
 
+// Its own camera behind a player who came into the running place, by the game's own call as where a walk in ends (entrance.cpp Over): the place's start
+// stood no camera for it, and it looked on from wherever it was last (DC1 DCO-202, DCO-205).
+static void LooksAhead(PlayerNo player) {
+    const CCharacter2 *const body = BodyRow(player).object;
+    CameraBehind(player, body->position, body->rotation[1]);
+}
+
 // A player who went out of this place by a door comes back to it (StepOut): its body, its fields and its resources are here as it
 // left them, so it stands again where it went in, turned about, as the game's own way out puts a player (mapjump.cpp
 // ExitInteriorChara), and its battle view is the game's own rebuild for the person it plays. One who went by another door than the
@@ -1115,6 +1129,7 @@ static bool JoinAtDoor(PlayerNo player) {
     if (inside != 0) {
         StandInside(player);
     }
+    LooksAhead(player);
     Say("players: player %d is back in the place, at the door it %s", player.number(), inside != 0 ? "came in by" : floor ? "came to the floor by" : "went by");
     return true;
 }
@@ -1306,6 +1321,9 @@ bool JoinPlace(PlayerNo player) {
     }
     if (g_place.place == Place::kDungeon && comes) {
         entrance::ComesIn(player);
+    }
+    if (body.mid_place || comes) { // (else the place starts, and the game stands its camera)
+        LooksAhead(player);
     }
     Say("players: player %d joined the place as hero %d (%d fields)", player.number(), body.chr, swap::FieldCount());
     return true;
@@ -2199,6 +2217,7 @@ void CoopSeamDngBody() {
 
 void CoopSeamDngReady() {
     NewPlace(Place::kDungeon, DngMainScene, MainBuffer__2);
+    fisher::RoomsReserved(MainBuffer__2); // (a session open or not, before the bodies': as a town's)
     if (!SessionOpen()) {
         return;
     }
@@ -2236,6 +2255,7 @@ void CoopSeamTownReady(CScene *scene, mgCMemory *arena, int step) {
         }
         NewPlace(Place::kTown, scene, arena);
         RoomsReserved(arena); // (a session open or not: before the bodies', so alike)
+        fisher::RoomsReserved(arena);
         if (SessionOpen()) {
             PlaceBody(); // (the town reads the active body next: editloop.cpp:858)
             BindPlaceFields(scene);

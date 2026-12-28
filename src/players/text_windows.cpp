@@ -41,7 +41,7 @@
 namespace coop {
 namespace {
 
-constexpr int           kOwn = 8 + 4 * kMaxPlayers; // windows a place makes the step read (the event's four, the book's, the catch's; four of each own event)
+constexpr int           kOwn = 8 + 5 * kMaxPlayers; // windows a place makes the step read (the event's four, the book's; four of each own event, each one's catch's)
 constexpr int           kSaid = 2 * kOwn;         // windows a place keeps the words of (a serial's slot: serial % kSaid; DC1's kMade)
 constexpr std::uint32_t kSerials = 1u << 24;      // a serial is 1 to kSerials - 1 (the session's kShownSerials)
 constexpr int           kRevealing = 0, kPageEnd = 1, kReadToEnd = 2;
@@ -131,7 +131,8 @@ std::uint32_t TextMark(const ClsMes &mes) {
 // Whose windows the globals hold now.
 int OwnerNow() {
     const std::optional<PlayerNo> player = EventScriptOf();
-    return player ? player->number() : 0;
+    const std::optional<PlayerNo> lands = player ? player : CatchWindowOwner(); // (each who fishes has the catch's window for its own)
+    return lands ? lands->number() : 0;
 }
 
 // The slot of g_ids holding the window, or -1.

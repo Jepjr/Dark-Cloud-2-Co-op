@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
@@ -199,7 +200,7 @@ struct Kit {
 };
 // SHARED, lifetime: process. The file and the body are the same on every copy of a place (one disc: a PAL and a USA copy never share a session); the
 // lead's motion, the one part that moves, begins anew at each fishing.
-std::unique_ptr<Kit> g_kit;
+std::unique_ptr<Kit> g_kit[kMaxPlayers]; // by the row of who fishes by it
 
 // Who fishes by the lead, and the step's own weights: the same on every copy of the place (its moves are the game's fishing's, run in the
 // fisher's pass). No state is taken while a sub game runs (state_carry.cpp's "a sub game").
@@ -210,14 +211,23 @@ struct FishBody {
     Tree                               frames{}, lead_frames{};
     std::array<KeptFrame, kMostFrames> kept{};
     KeptFrame                          rod, held;
-    bool                               seated = false, routing = false;
+    bool                               seated = false;
     float                              full = 0.0f, arms = 0.0f, hold = 0.0f;
     const CHRINFO_KEY_SET             *last = nullptr;
     V3                                 ankle[2], grip_want; // where this step wanted them, in the model (FishBodyNow)
     float                              lead_fingers = 0.0f;
 };
-// SHARED, lifetime: floor. The one sub game's fisher (above).
-FishBody g_fish_body;
+// SHARED, lifetime: floor. By the fisher's row (above).
+FishBody g_fish_body[kMaxPlayers];
+// SHARED, lifetime: tick. One of the sub game's routines runs already, in a fisher's pass (CoopSeamSubGameBody).
+bool g_fish_routing = false;
+
+FishBody &BodyFor(PlayerNo player) {
+    return g_fish_body[player.row()];
+}
+std::unique_ptr<Kit> &KitOf(PlayerNo player) {
+    return g_kit[player.row()];
+}
 
 int Frames(mgCFrame *frame, int parent, Tree &out, Rig *rig, int count) {
     if (frame == nullptr || count < 0) {
@@ -326,19 +336,20 @@ V3 LeftPalm(const Rig &rig) { // the rod's hold in the left hand's own frame: th
 }
 
 // ---- the kit ----
-Kit *ReadyKit() {
+Kit *ReadyKit(PlayerNo player) {
+    std::unique_ptr<Kit> &own = KitOf(player);
     const std::string lead_file = HeroModelFile(HeroId(HeroId::Kind::Max), CurrentPlace() == Place::kTown);
-    if (g_kit != nullptr && g_kit->in.file == lead_file) {
-        return g_kit->ready ? g_kit.get() : nullptr;
+    if (own != nullptr && own->in.file == lead_file) {
+        return own->ready ? own.get() : nullptr;
     }
     if (lead_file.empty()) {
         return nullptr;
     }
     const auto began = std::chrono::steady_clock::now(); // (for the line below alone)
-    if (g_kit == nullptr) {
-        g_kit = std::make_unique<Kit>();
+    if (own == nullptr) {
+        own = std::make_unique<Kit>();
     }
-    Kit &kit = *g_kit;
+    Kit &kit = *own;
     kit.ready = false;
     if (!LoadStandIn(kit.in, lead_file)) {
         return nullptr;
@@ -369,13 +380,14 @@ bool Is(const CHRINFO_KEY_SET *key, const char *name) {
 }
 
 // The body still is the one the fishing began on (a costume's change or a reload makes another: the routines bind it anew).
-bool Stands() {
-    return g_fish_body.player && g_kit != nullptr && g_kit->ready && g_fish_body.body->CObjectFrame::frame == g_fish_body.root;
+bool Stands(PlayerNo player) {
+    const FishBody &fish = BodyFor(player);
+    return fish.player && KitOf(player) != nullptr && KitOf(player)->ready && fish.body->CObjectFrame::frame == fish.root;
 }
 
-void Solve(bool stepped) {
-    FishBody          &fish = g_fish_body;
-    Kit               &kit = *g_kit;
+void Solve(PlayerNo player, bool stepped) {
+    FishBody          &fish = BodyFor(player);
+    Kit               &kit = *KitOf(player);
     const Rig         &from = kit.from, &to = kit.to;
     const CCharacter2 &lead = *kit.in.body;
     Poses             &led = kit.led, &own = kit.own, &pose = kit.pose;
@@ -523,8 +535,8 @@ void Play(CCharacter2 &body, const char *motion) {
 }
 
 // The fisher's own clip under the pose: its walk and run with the lead's, its stand for everything else.
-void OwnMotion() {
-    CCharacter2 &body = *g_fish_body.body, &lead = *g_kit->in.body;
+void OwnMotion(PlayerNo player) {
+    CCharacter2 &body = *BodyFor(player).body, &lead = *KitOf(player)->in.body;
     const bool   walks = Is(lead.next_key, kWalk);
     Play(body, walks ? kOwnWalk : Is(lead.next_key, kRun) ? kOwnRun : kStand);
     if (walks) {
@@ -532,18 +544,16 @@ void OwnMotion() {
     }
 }
 
-void End() {
-    FishBody &fish = g_fish_body;
-    if (Stands()) {
-        for (int i = 0; i < g_kit->to.count; ++i) {
+void End(PlayerNo player) {
+    FishBody &fish = BodyFor(player);
+    if (Stands(player)) {
+        for (int i = 0; i < KitOf(player)->to.count; ++i) {
             PutFrameBack(FrameOf(fish.frames, i), fish.kept[static_cast<std::size_t>(i)]);
         }
         Play(*fish.body, kStand); // (as sgExitFishing leaves the one it ran on)
         LogLine("players: player %d's fishing in its own body ends", fish.player->number());
     }
-    const bool routing = fish.routing;
     fish = FishBody{};
-    fish.routing = routing;
 }
 
 // The body in the fisher's slot and the lead's frames, when the body has no hand for the rod. False: the game's own fishing.
@@ -556,11 +566,11 @@ bool Bind(PlayerNo player) {
         body->CObjectFrame::frame->SearchFrame(rod_frame) != nullptr) {
         return false;
     }
-    Kit *const kit = ReadyKit();
+    Kit *const kit = ReadyKit(player);
     if (kit == nullptr) {
         return false;
     }
-    FishBody   &fish = g_fish_body;
+    FishBody   &fish = BodyFor(player);
     std::string why = ReadRig(body->CObjectFrame::frame, kit->to);
     why = why.empty() && (kit->to.palm < 0 || kit->to.tail < 0) ? "no palm or no hair root" : why;
     why = why.empty() && (Frames(body->CObjectFrame::frame, -1, fish.frames, nullptr, 0) != kit->to.count ||
@@ -582,15 +592,16 @@ bool Bind(PlayerNo player) {
 
 // As a fishing starts in the player's pass: the lead from the same beginning on every copy, whatever it last played.
 void Begin(PlayerNo player) {
-    End();
+    End(player);
     if (!Bind(player)) {
         return;
     }
-    CCharacter2 &lead = *g_kit->in.body;
-    for (int i = 0; i < g_kit->from.count; ++i) {
+    const Kit   &kit = *KitOf(player);
+    CCharacter2 &lead = *kit.in.body;
+    for (int i = 0; i < kit.from.count; ++i) {
         sceVu0FMATRIX rest;
-        ToMatrix(g_kit->from.rest[i], rest);
-        FrameOf(g_fish_body.lead_frames, i)->SetTransMatrix(rest);
+        ToMatrix(kit.from.rest[i], rest);
+        FrameOf(BodyFor(player).lead_frames, i)->SetTransMatrix(rest);
     }
     lead.DeleteExtMotion(); // (and its first motion from its first frame)
     lead.step = lead.now_key != nullptr ? lead.now_key->step : 0.0f;
@@ -606,45 +617,54 @@ CSceneCharacter *FisherSlot() {
 } // namespace
 
 FisherBodyIn::FisherBodyIn() {
-    CSceneCharacter *const slot = FisherSlot();
-    if (!Stands() || g_fish_body.seated || slot == nullptr || slot->Resource().Get() != g_fish_body.body) {
+    CSceneCharacter *const        slot = FisherSlot();
+    const std::optional<PlayerNo> player = InPass() ? PassingPlayer() : std::nullopt;
+    if (!player || !Stands(*player) || BodyFor(*player).seated || slot == nullptr || slot->Resource().Get() != BodyFor(*player).body) {
         return;
     }
-    in_ = g_fish_body.seated = true;
-    SamePlace(*g_fish_body.body, *g_kit->in.body);
-    g_kit->in.body->UpdatePosition();
-    ExchangeSlot(*slot, g_kit->in.seat);
+    in_ = player;
+    BodyFor(*player).seated = true;
+    StandIn &lead = KitOf(*player)->in;
+    SamePlace(*BodyFor(*player).body, *lead.body);
+    lead.body->UpdatePosition();
+    ExchangeSlot(*slot, lead.seat);
 }
 
 FisherBodyIn::~FisherBodyIn() {
     if (!in_) {
         return;
     }
-    ExchangeSlot(PlaceScene()->chara[PlaceScene()->player_chara], g_kit->in.seat);
-    g_fish_body.seated = false;
-    SamePlace(*g_kit->in.body, *g_fish_body.body);
-    OwnMotion();
+    StandIn &lead = KitOf(*in_)->in;
+    ExchangeSlot(PlaceScene()->chara[PlaceScene()->player_chara], lead.seat);
+    BodyFor(*in_).seated = false;
+    SamePlace(*lead.body, *BodyFor(*in_).body);
+    OwnMotion(*in_);
     if (SubGameRunning() == 0) {
-        End();
+        End(*in_);
     }
 }
 
 bool FishesByLead() {
-    return g_fish_body.player.has_value();
+    return std::ranges::any_of(g_fish_body, [](const FishBody &fish) { return fish.player.has_value(); });
 }
 
 void ResetFishBody(PlayerNo player) {
-    if (g_fish_body.player == player) {
-        g_fish_body = FishBody{}; // (its body goes with it, or with the place: nothing of it is put back)
-    }
+    BodyFor(player) = FishBody{}; // (its body goes with it, or with the place: nothing of it is put back)
 }
 
 std::optional<FishBodySays> FishBodyNow() {
-    FishBody &fish = g_fish_body;
-    if (!Stands() || fish.arms <= 0.0f) {
+    std::optional<PlayerNo> who; // (the lowest)
+    for (const PlayerNo player : AllPlayers()) {
+        if (!who && Stands(player) && BodyFor(player).arms > 0.0f) {
+            who = player;
+        }
+    }
+    if (!who) {
         return std::nullopt;
     }
-    const Rig &to = g_kit->to, &from = g_kit->from;
+    FishBody  &fish = BodyFor(*who);
+    Kit       &kit = *KitOf(*who);
+    const Rig &to = kit.to, &from = kit.from;
     const auto drawn = [](mgCFrame *frame) {
         sceVu0FMATRIX matrix;
         frame->GetLWMatrix(matrix);
@@ -659,7 +679,7 @@ std::optional<FishBodySays> FishBodyNow() {
     const V3    end = drawn(FrameOf(fish.lead_frames, from.held)).at;
     FishBodySays says;
     says.player = fish.player->number();
-    if (const CHRINFO_KEY_SET *const key = g_kit->in.body->now_key; key != nullptr) {
+    if (const CHRINFO_KEY_SET *const key = kit.in.body->now_key; key != nullptr) {
         for (std::size_t i = 0; key->name[i] != 0 && 2 * i + 2 < sizeof says.motion; ++i) {
             std::snprintf(says.motion + 2 * i, 3, "%02x", static_cast<unsigned char>(key->name[i]));
         }
@@ -706,48 +726,78 @@ using namespace coop;
 // chase a player's its stand-in's.
 void CoopSeamCharaPosed(CCharacter2 *character) {
     ChasePosed(character);
-    if (g_fish_body.player && character == g_fish_body.body && Stands() && !g_fish_body.seated) {
-        SamePlace(*character, *g_kit->in.body);
-        g_kit->in.body->UpdatePosition();
-        g_kit->in.body->NormalDrive();
-        Solve(true);
+    for (const PlayerNo player : AllPlayers()) {
+        if (const FishBody &fish = BodyFor(player); fish.player && character == fish.body && Stands(player) && !fish.seated) {
+            CCharacter2 &lead = *KitOf(player)->in.body;
+            SamePlace(*character, lead);
+            lead.UpdatePosition();
+            lead.NormalDrive();
+            Solve(player, true);
+        }
     }
 }
 
 // The sub game's routines of subgame.cpp but its loop (CoopSeamSubGameLoop), first: each in the fisher's pass with the lead in its slot.
 // sgLoopSubGame2 ran outside every pass: the string went to the hand of whoever's body the scene held, the resident's, not the fisher's.
 // type: the sub game as one starts, -1 for the loop's second half, 0 for the rest.
+// In a pass: its player's. Outside every pass (the second half, a place's end): once for each fisher, lowest first.
 int CoopSeamSubGameBody(int (*once)(int, SubGameInfo *), int type, SubGameInfo *info, int *answer) {
     const bool starts = type == SUBGAME_FISHING, second = type < 0;
-    if (g_fish_body.routing || !(starts || (second && SubGameRunning() != 0) || g_fish_body.player || (!InPass() && fisher::AnyFishes()))) {
+    if (g_fish_routing) {
         return 0;
     }
-    const std::optional<PlayerNo> fisher = InPass() ? PassingPlayer() : SubGameTakerNow();
-    const bool                    pass = !InPass();
-    if (!fisher || (pass && (!InPlace(*fisher) || !BeginOwnPass(*fisher)))) {
+    const auto run = [&](PlayerNo player) {
+        g_fish_routing = true;
+        if (starts) {
+            fisher::Begins();
+            Begin(player);
+        } else if (BodyFor(player).player && !Stands(player) && !Bind(player)) {
+            End(player);
+        }
+        {
+            const FisherBodyIn in;
+            const FishBody    &fish = BodyFor(player);
+            if (second && fish.seated && KitOf(player)->in.body->now_key != fish.last) {
+                Solve(player, false); // (InitCasting steps the hero itself: its frames are the clip's again)
+                fish.body->StepDA(1); // (... and the hair with them)
+            }
+            int got = 0;
+            if (starts) { // (the fishing takes its first block from the scene: each row its own five)
+                SubGameInfo own = *info;
+                fisher::StartsWith(own);
+                words::FishingStartsAnew();
+                const int past = fisher::BlocksPast();
+                own.scene->tex_block_base += past;
+                own.scene->tex_block_count -= past;
+                got = once(type, &own);
+                own.scene->tex_block_base -= past;
+                own.scene->tex_block_count += past;
+            } else {
+                got = once(type, info);
+            }
+            if (answer != nullptr) {
+                *answer = got;
+            }
+        }
+        g_fish_routing = false;
+    };
+    if (InPass()) {
+        const std::optional<PlayerNo> player = PassingPlayer();
+        if (!player || !(starts || fisher::Fishes(*player))) {
+            return 0;
+        }
+        run(*player);
+        return 1;
+    }
+    const std::vector<PlayerNo> fishers = Fishers();
+    if (starts || fishers.empty()) {
         return 0;
     }
-    g_fish_body.routing = true;
-    if (starts) {
-        fisher::Begins();
-        Begin(*fisher);
-    } else if (g_fish_body.player == fisher && !Stands() && !Bind(*fisher)) {
-        End();
-    }
-    {
-        const FisherBodyIn in;
-        if (second && g_fish_body.seated && g_kit->in.body->now_key != g_fish_body.last) {
-            Solve(false); // (InitCasting steps the hero itself: its frames are the clip's again)
-            g_fish_body.body->StepDA(1); // (... and the hair with them)
+    for (const PlayerNo player : fishers) {
+        if (BeginOwnPass(player)) {
+            run(player);
+            EndOwnPass();
         }
-        const int got = once(type, info);
-        if (answer != nullptr) {
-            *answer = got;
-        }
-    }
-    g_fish_body.routing = false;
-    if (pass) {
-        EndOwnPass();
     }
     return 1;
 }

@@ -104,9 +104,14 @@ unsigned Lent() {
     return g_bracket.story_reads > 0 ? 0u : LentBits();
 }
 
-// Whether the player is in another place: its bag and its hero's record are written by its own copy alone, which tells what a loan's end changed of them.
+// Whether the player plays in another place: its bag and its hero's record are written by its own copy alone, which tells what a loan's end changed of
+// them. So does the copy of one named gone that did not say it quit: it may play on, and tells what its player did as it returns.
 bool Elsewhere(std::optional<PlayerNo> player) {
-    return player && roster::In(*player) && SessionRow(*player).away.away;
+    if (!player) {
+        return false;
+    }
+    const roster::Entry row = roster::Of(*player);
+    return row.state == roster::Member::kGone ? !row.said_quit : roster::In(*player) && SessionRow(*player).away.away;
 }
 
 // Whether the place holds the person's own item: the kept one in every byte, or by its number.
@@ -254,10 +259,13 @@ static bool InWorld() {
     return PortLoopNo == LOOP_DUNGEON || PortLoopNo == LOOP_EDIT;
 }
 
-bool MonicaLeaves() {
+bool MonicaLeaves(bool ends) {
     const std::optional<PlayerNo> holder = roster::HolderOf(Character::Monica()); // (one who dropped keeps her, and its bag is still the session's)
     if (!holder) {
         return false;
+    }
+    if (!ends && Elsewhere(holder)) {
+        return true; // (they stay on her: QuickItemsBack, as her loan begins where her player is)
     }
     bool ran = false; // (a player with no bag: the act is not run)
     WithBagInGame(*holder, [](void *arg) {
@@ -554,7 +562,7 @@ void CoopSeamHeroLoanLend(int lend) {
 }
 
 bool CoopSeamMonicaLeaves() {
-    return loan::MonicaLeaves();
+    return loan::MonicaLeaves(false);
 }
 
 void CoopSeamStoryPartyRead(int start) {

@@ -47,6 +47,14 @@ struct LobbySay {
     bool        ready = false;
     bool        bye = false;
     std::uint64_t fit = 0; // its copy's HelloFit (0: none, which fits no host); link's to fill, not the lobby's
+    // Whose say it is: a random number of the player's own, by which the host knows its seat whatever address it comes from (0: none said). asker:
+    // the player whose copy asks for this one, a second controller at a joining PC, whose own copy is not there yet (0: its own copy speaks).
+    // DC1 Wire::identity, Wire::asker (DCO-4225). An asker with no `who` asks for nobody: it wants the room said to it (its page in play).
+    std::uint64_t who = 0;
+    std::uint64_t asker = 0;
+    // An asker's word of the way to that player's own copy, which has no seat yet: the port the internet sees it at (its router's), at the asker's own
+    // address, so that the host's router lets it in (session punch_list.hpp; DC1 DCO-4231). No seat is asked for by it. 0: none said.
+    std::uint16_t door = 0;
     friend bool operator==(const LobbySay &, const LobbySay &) = default;
 };
 
@@ -71,6 +79,7 @@ struct LobbyRoom {
     bool                               closed = false;
     JoinWait                           waits = JoinWait::kNone; // the reader is ready and cannot start now in the host's game: why (s8-drop-in)
     bool                               unfit = false;
+    std::array<std::uint64_t, kMaxPlayers> asked{}; // by seat: the `who` it was asked for, by a copy beside its player's, till that player's own speaks (0: none)
     friend bool operator==(const LobbyRoom &, const LobbyRoom &) = default;
 };
 

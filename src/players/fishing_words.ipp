@@ -90,6 +90,14 @@ void coop::words::AddFishingWords(const WordSink &fields) {
     AddPlain(fields, UkiCameraInfo);
 }
 
+// The loader asked for its file, or is about to, and has not taken it from the game's one queue of reads yet. The rod is the first thing it makes of it.
+bool coop::words::FishingFileAwaited() {
+    return fgLoopMode == 0 && ThreadRunning != 0 && step_end_flag == 0 && UkiRod == nullptr;
+}
+void coop::words::FishingStartsAnew() {
+    UkiRod = nullptr;
+}
+
 coop::words::FishingArenas coop::words::FishingArenasOfGame() {
     return {&EsaStack, &SndStack, &MotionBuff, &ReadStack, &FishStack};
 }

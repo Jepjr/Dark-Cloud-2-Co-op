@@ -215,7 +215,11 @@ void CoopSeamTownEditDraw(void (*draw)()) {
         return;
     }
     if (!view || !Builds(*view) || PortTownControlMode != EDIT_CONTROL_PLAYER || !MemberViewEnter(*view)) {
+        if (view) {
+            CatchWindowIn(*view); // (the fish it holds up: its words are its own)
+        }
         draw();
+        CatchWindowOut();
         GameFramePartMark(GameFramePart::kDraw);
         return;
     }

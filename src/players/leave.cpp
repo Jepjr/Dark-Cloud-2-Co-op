@@ -146,6 +146,7 @@ RowsOut RowsOutNow() {
     return {};
 }
 
+constexpr int kAnyRow = 1 << 16;
 // The event's window whose list of answers stands open, its cursor on one that leads away; -1: none.
 int QuestionWindow(int rows) {
     for (int i = 0; i < 2; ++i) {
@@ -387,52 +388,139 @@ static int TownOf(int map_no) {
     return GetMapType(map_no) == MAP_TYPE_INTERIOR ? kInParts : TownMap(map_no, -1, false);
 }
 
-// In by the house's door of that name (DoorTo): the player is stood at it and opens it, as by its own press.
-static void OpenDoor(PlayerNo player, std::uint32_t house) {
-    CScene *const       scene = PlaceScene();
-    CCharacter2 *const  body = BodyOf(player);
-    CMap               *maps[8]{};
-    const int           count = scene != nullptr && body != nullptr ? scene->GetActiveMap(maps, 8) : 0;
-    const auto          opens = [&](CFuncPointMngr &points, CMapParts *part) {
-        std::vector<std::array<float, 4>> doors; // (the game's look below walks the same points: they are read first)
+// The first point of this place's maps the wanted one, as the player's own press there would find it: what it is, and where.
+struct PointFound {
+    CSceneEventData      event{};
+    std::array<float, 4> at{};
+};
+template <class Asks, class Wanted> static std::optional<PointFound> FindPoint(const Asks &asks, const Wanted &wanted) {
+    CScene *const             scene = PlaceScene();
+    CMap                     *maps[8]{};
+    const int                 count = scene != nullptr ? scene->GetActiveMap(maps, 8) : 0;
+    std::optional<PointFound> found;
+    const auto                looks = [&](CFuncPointMngr &points, CMapParts *part) {
+        std::vector<std::array<float, 4>> spots; // (the game's look below walks the same points: they are read first)
         points.GetStart(FUNC_POINT_EVENT);
         while (const CFuncPoint *point = points.Get()) {
-            if ((point->event.flag & FUNC_EVENT_DOOR) != 0 && (point->event.flag & FUNC_EVENT_CLOSE_DOOR) == 0) {
-                doors.push_back({point->position[0], point->position[1], point->position[2], 1.0f});
+            if (asks(point->event)) {
+                spots.push_back({point->position[0], point->position[1], point->position[2], 1.0f});
             }
         }
-        for (std::array<float, 4> &at : doors) {
+        for (std::array<float, 4> &at : spots) {
             if (part != nullptr) {
                 sceVu0FMATRIX to_world;
                 part->GetLWMatrix(to_world);
                 sceVu0ApplyMatrix(at.data(), to_world, at.data());
             }
-            CSceneEventData event{};
-            if (scene->GetMapEvent(at.data(), MAP_EVENT_CHECK_ACTION, &event) == 0 || (event.event.flag & FUNC_EVENT_DOOR) == 0 || DoorName(event) != house) {
-                continue;
+            for (const int check : {MAP_EVENT_CHECK_ACTION, MAP_EVENT_CHECK_TOUCH}) { // (a gate is walked into, a door pressed)
+                PointFound here{.at = at};
+                if (!found && scene->GetMapEvent(at.data(), check, &here.event) != 0 && wanted(here.event)) {
+                    found = here;
+                }
             }
-            body->SetPosition(at.data());
-            const bool pass = BeginOwnPass(player);
-            scene->RunEvent(EDIT_LOOP_EVENT_EDIT_EVENT, &event);
-            if (pass) {
-                EndOwnPass();
-            }
-            LogLine("players: player %d goes in by the door of house %u, where it was called\n", player.number(), static_cast<unsigned>(house));
-            return true;
         }
-        return false;
+        return found.has_value();
     };
     for (int no = 0; no < count; ++no) {
-        if (opens(maps[no]->func_point, nullptr)) {
-            return;
+        if (looks(maps[no]->func_point, nullptr)) {
+            return found;
         }
         for (int i = 0; i < maps[no]->place_parts_max; ++i) {
             CMapParts &part = maps[no]->place_parts[i];
-            if (part.name[0] != 0 && opens(part.func_point_mngr, &part)) {
-                return;
+            if (part.name[0] != 0 && looks(part.func_point_mngr, &part)) {
+                return found;
             }
         }
     }
+    return std::nullopt;
+}
+
+// The door that leads to that house (DoorName), or out of this one; its event asked in the player's own pass, as by its press.
+static std::optional<PointFound> FindDoor(std::uint32_t house, bool out) {
+    return FindPoint([](const CFuncPoint::EventData &point) { return (point.flag & FUNC_EVENT_DOOR) != 0 && (point.flag & FUNC_EVENT_CLOSE_DOOR) == 0; },
+                     [&](const CSceneEventData &event) {
+                         return (event.event.flag & FUNC_EVENT_DOOR) != 0 && (std::strcmp(event.event.target, "exit") == 0) == out && (out || DoorName(event) == house);
+                     });
+}
+
+static void AskEvent(PlayerNo player, int event_no, CSceneEventData *event) {
+    const bool pass = BeginOwnPass(player);
+    PlaceScene()->RunEvent(event_no, event);
+    if (pass) {
+        EndOwnPass();
+    }
+}
+
+// In by the house's door of that name (DoorTo): the player is stood at it and opens it, as by its own press.
+static void OpenDoor(PlayerNo player, std::uint32_t house) {
+    CCharacter2 *const        body = BodyOf(player);
+    std::optional<PointFound> door = body != nullptr ? FindDoor(house, false) : std::nullopt;
+    if (door) {
+        body->SetPosition(door->at.data());
+        AskEvent(player, EDIT_LOOP_EVENT_EDIT_EVENT, &door->event);
+        LogLine("players: player %d goes in by the door of house %u, where it was called\n", player.number(), static_cast<unsigned>(house));
+    }
+}
+
+std::uint32_t PlaceHere(PlayerNo player) {
+    if (!InPlace(player)) {
+        return 0;
+    }
+    if (CurrentPlace() == Place::kDungeon) {
+        const CSaveDataDungeon &save = GetSaveData()->save_dungeon;
+        return kWayBehind | FloorRecord(save.stage_id, save.floor_id[save.stage_id]);
+    }
+    const std::uint32_t map = PlaceWord(WhereIs(player));
+    return map != 0 ? (map ^ DoorBehind() * 0x01000193u) & ~kWayBehind : 0;
+}
+
+story_call::Start EventStart(PlayerNo setter, int event_no, int row) {
+    return {story_call::Start::Kind::kEvent, {event_no, row}, PlaceHere(setter)};
+}
+
+story_call::Start LeaveStart(PlayerNo goer) {
+    if (g_leave.kind == LeaveKind::kQuestion) {
+        return EventStart(goer, g_leave_event, g_leave.row);
+    }
+    return {story_call::Start::Kind::kWay, {g_leave.result[0], g_leave.result[1], g_leave.result[2], static_cast<int>(g_leave.price)}, PlaceHere(goer)};
+}
+
+bool BeginStart(PlayerNo starter, const story_call::Start &start) {
+    constexpr int kTalk = 1000; // (editloop.cpp:1529: a villager's talk, whose words are who stands before the player)
+    const auto   &number = start.number;
+    if (start.kind == story_call::Start::Kind::kWay) {
+        return LeaveByMenu(starter, number[0], number[1], number[2], static_cast<WayPrice>(number[3]));
+    }
+    if (start.kind == story_call::Start::Kind::kDoor) {
+        std::optional<PointFound> door = FindDoor(static_cast<std::uint32_t>(number[0]), number[1] != 0);
+        if (door) {
+            AskEvent(starter, EDIT_LOOP_EVENT_EDIT_EVENT, &door->event);
+        }
+        return door.has_value();
+    }
+    if (start.kind != story_call::Start::Kind::kEvent || number[0] == kTalk) {
+        return false;
+    }
+    const auto                is = [&](const CFuncPoint::EventData &point) { return point.point_no == number[0]; };
+    std::optional<PointFound> point = FindPoint(is, [&](const CSceneEventData &event) { return is(event.event); });
+    AskEvent(starter, number[0], point ? &point->event : nullptr); // (one of no point is asked with none: editloop.cpp:1236)
+    return true;
+}
+
+// The row of the running event's question its player answered before the others were called (BeginStart); -1: none, or it is let through.
+static int RowAnswered() {
+    const std::optional<PlayerNo>          taker = EventTakerNow();
+    const std::optional<story_call::Start> start = taker ? story_call::BeginningOf(*taker) : std::nullopt;
+    return start && start->kind == story_call::Start::Kind::kEvent && start->number[0] == g_leave_event && g_leave.kind == LeaveKind::kNone ? start->number[1] : -1;
+}
+
+void QuestionPad(int *down) {
+    const int row = RowAnswered(), window = row >= 0 ? QuestionWindow(kAnyRow) : -1;
+    if (window < 0) {
+        return;
+    }
+    const int at = GetEventMessage(window)->select;
+    *down = at == row ? 0 : at < row ? PAD_DOWN | PAD_RIGHT : PAD_UP | PAD_LEFT; // (whichever way its window lists them)
 }
 
 void Follow(PlayerNo player, PlayerNo caller) {
@@ -813,6 +901,10 @@ void CoopSeamEventButton(int button, int *pressed) {
         return;
     }
     support::TalkPress(button, pressed);
+    if (const int row = RowAnswered(); row >= 0 && button == EVENT_BUTTON_CONFIRM) { // (its words turn, and the row answered is taken: QuestionPad)
+        const int window = QuestionWindow(kAnyRow);
+        *pressed = window < 0 || GetEventMessage(window)->select == row ? 1 : 0;
+    }
     if (button != EVENT_BUTTON_CANCEL && button != EVENT_BUTTON_CONFIRM) {
         return;
     }
@@ -834,7 +926,7 @@ void CoopSeamEventButton(int button, int *pressed) {
         return;
     }
     if (out.here) { // (its "yes" starts a story scene here: with players apart it does not take, and they are called; DC1 W:11974)
-        if (story_call::RefusedApart(*taker, -4000 - g_leave_event)) {
+        if (story_call::RefusedApart(*taker, -4000 - g_leave_event, EventStart(*taker, g_leave_event, GetEventMessage(window)->select))) {
             LogLine("players: player %d's yes to %s's event %d does not take: its story scene waits for the players apart\n", taker->number(), MapName(), g_leave_event);
             *pressed = 0;
         }

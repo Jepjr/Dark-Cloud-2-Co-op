@@ -321,7 +321,7 @@ void JoinFirstPane(TitleRows &t) {
     // (a player's own window, opened from the lobby of this PC's host: it joins that lobby, once; DC1 NetplayLocalSpawnWindowPc)
     if (const char *own = std::getenv("DC2_LOCAL_WINDOW"); own != nullptr && pane.ring == nullptr && t.pane_asked != own) {
         t.pane_asked = own;
-        lobby::AskJoin(session::JoinBy::kAddress, own, false);
+        lobby::AskJoin(std::getenv("DC2_LOCAL_CODE") != nullptr ? session::JoinBy::kCode : session::JoinBy::kAddress, own, false);
         t.window = true;
         ui::Sound(ui::Se::Window);
         return;

@@ -54,11 +54,14 @@ enum class Hole { kNone, kIn, kChest }; // not in; in, its prize to come; its pr
 
 // SHARED, lifetime: floor. By the player's row, seated or not: its ball on this floor's course, as it lies while it is not in, and as it lay
 // before the shot that runs; whether it is in the hole, and the pin as its player sees it (the script takes it away as the ball drops in, and
-// the others play on to it). Whoever comes later finds the course's own start there. Summed: the player part "ball"; sum: carried.
+// the others play on to it); and its count, which its friends see on after the course. Whoever comes later finds the course's own start there.
+// Summed: the player part "ball"; sum: carried.
 struct BallRow {
     Ball now, before;
     Hole hole = Hole::kNone;
     bool pins[2] = {true, true};
+    int  holed_hits = 0;               // with its ball in the hole: the hits it went in with
+    int  last_hits = 0, last_par = 0;  // ... of the course that is gone (0: none, or no hit)
 };
 BallRow g_balls[kMaxPlayers];
 // SHARED, lifetime: floor. Whether the rows are this floor's course's; the ball it lays down for each; the fewest hits a ball went in with
@@ -178,7 +181,15 @@ void StandCourse() {
 }
 
 void ForgetCourse() {
-    std::ranges::fill(g_balls, BallRow{});
+    for (PlayerNo player : AllPlayers()) {
+        const std::optional<HitsSeen> seen = HitsSeenOf(player);
+        BallRow                      &row = g_balls[player.row()];
+        row = BallRow{};
+        if (seen && seen->hits > 0) {
+            row.last_hits = seen->hits;
+            row.last_par = seen->par;
+        }
+    }
     g_course.stands = false;
 }
 
@@ -234,8 +245,9 @@ void CourseSettles() {
 }
 
 void BallPart(PlayerNo player, state::Fields &fields) {
-    const Ball ball = g_ball_in.of == player ? BallInNow() : g_balls[player.row()].now;
-    const int  hole = static_cast<int>(g_balls[player.row()].hole);
+    const Ball     ball = g_ball_in.of == player ? BallInNow() : g_balls[player.row()].now;
+    const BallRow &row = g_balls[player.row()];
+    const int      hole = static_cast<int>(row.hole);
     fields.Field("play", &ball.play, sizeof ball.play);
     fields.Field("at", ball.at, sizeof ball.at);
     fields.Field("color", &ball.color, sizeof ball.color);
@@ -243,6 +255,9 @@ void BallPart(PlayerNo player, state::Fields &fields) {
     fields.Field("last", &ball.last, sizeof ball.last);
     fields.Field("hits", &ball.hits, sizeof ball.hits);
     fields.Field("hole", &hole, sizeof hole);
+    fields.Field("holed_hits", &row.holed_hits, sizeof row.holed_hits);
+    fields.Field("last_hits", &row.last_hits, sizeof row.last_hits);
+    fields.Field("last_par", &row.last_par, sizeof row.last_par);
     fields.Field("gage", &ball.gage.count, sizeof ball.gage.count);
     fields.Field("gage_state", &ball.gage.state, sizeof ball.gage.state);
 }
@@ -428,6 +443,7 @@ void SphedaTicked(PlayerNo player) {
     if (BallRow &row = g_balls[player.row()]; Shoots(player) && row.hole == Hole::kNone && sphida.play_flag != 0 && !DngMainScene->IsActive(SCENE_DATA_CHARA, kBalls[0]) &&
         !DngMainScene->IsActive(SCENE_DATA_CHARA, kBalls[1])) {
         row.hole = Hole::kIn;
+        row.holed_hits = BallInNow().hits + 1; // (the par goes down for it as the shot ends: minigame.luau consume_sphida_shot)
         LogLine("players: player %d's ball is in the hole", player.number());
     }
 }
@@ -455,6 +471,20 @@ std::optional<BallSeen> BallSeenOf(PlayerNo player) {
     }
     const Ball &ball = g_balls[player.row()].now;
     return BallSeen{{ball.at[0], ball.at[1], ball.at[2]}, ball.color, ball.par, static_cast<float>(ball.gage.count)};
+}
+
+std::optional<HitsSeen> HitsSeenOf(PlayerNo player) {
+    const BallRow &row = g_balls[player.row()];
+    if (!g_course.stands) {
+        return row.last_hits > 0 ? std::optional(HitsSeen{row.last_hits, row.last_par, std::nullopt}) : std::nullopt;
+    }
+    const Ball ball = g_ball_in.of == player ? BallInNow() : row.now;
+    const bool holed = row.hole != Hole::kNone;
+    const int  hits = holed ? row.holed_hits : ball.hits;
+    if (hits == 0 && !Shoots(player)) {
+        return std::nullopt;
+    }
+    return HitsSeen{hits, ball.hits + ball.par, holed || ball.play == 0 ? std::nullopt : std::optional(ball.color)};
 }
 
 bool Holed(PlayerNo player) {
@@ -496,16 +526,15 @@ int CoopSeamScriptCharaKept(int slot) {
     return g_course.stands && EventScriptOf() && IsSpheda(*EventScriptOf()) && std::ranges::find(kCourse, slot) != std::end(kCourse) ? 1 : 0;
 }
 
-// _POST_TREASURE_BOX (event_func.cpp), before the chest stands: the prize of a ball in the hole, whose try is done with it. The hit it went in
-// by goes off the par only as the shot ends (minigame.luau consume_sphida_shot), so it is one more here. The fewest of the tries are the
-// floor's. A chest stands at the pin already: this one's place is a free one beside it.
+// _POST_TREASURE_BOX (event_func.cpp), before the chest stands: the prize of a ball in the hole, whose try is done with it. The fewest
+// of the tries are the floor's. A chest stands at the pin already: this one's place is a free one beside it.
 void CoopSeamSphedaPrize(float *position) {
     const std::optional<PlayerNo> player = EventScriptOf();
     if (!player || g_ball_in.of != player || !Shoots(*player) || g_balls[player->row()].hole != Hole::kIn) {
         return;
     }
     g_balls[player->row()].hole = Hole::kChest;
-    const int hits = BallInNow().hits + 1;
+    const int hits = g_balls[player->row()].holed_hits;
     if (g_course.best == 0 || hits < g_course.best) {
         g_course.best = hits;
     }

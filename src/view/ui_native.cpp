@@ -33,6 +33,15 @@ constexpr int kFillLeftTop = 26, kFillLeftBottom = 21, kFillTop = 6, kFillBottom
 constexpr int kFillU0 = 0x46, kFillU1 = 0x4E, kFillV0 = 0xA2, kFillV1 = 0xA7;
 constexpr int kDigit = 12, kDigitsV = 0xE8, kDigitStep = 10, kDigitsY = 14;
 constexpr int kLifeX = 137, kLifeCells = 5, kSlashX = 188, kSlashU = 0x78, kMostX = 197;
+// CONST. A Spheda count in the same measure (mockup spheda-hits, 01): the ball clear of the heart, then the digits, and two of two digits end before five of life.
+// The ball ends a pixel over the digits' last row, as low as it may (measured there): nothing of the count is lower than the life's numbers.
+constexpr float kBallX = 20.5f, kBallY = 14.0f + 1.0f / 3.0f, kBallSize = 11.0f, kCountX = 35.0f;
+static_assert(kCountX + kDigitStep * 4 + kDigit < kLifeX && kBallY + kBallSize <= kDigitsY + kDigit + 1);
+// The ball on Spheda's own sheet, silver alone (CSphida::DrawStatusSprite draws it beside the shots left), and its tint by the game's colour: red, blue. The tint is
+// ours (0x80: the texel as it is): the pure colours of the map's marks (automap.cpp symbol_table) would leave none of its shading.
+constexpr int kSheetBallU = 98, kSheetBallV = 2, kSheetBallTexels = 20, kBallTint[][3] = {{255, 72, 64}, {64, 128, 255}};
+// ... and for when the game has not that sheet: the status board's small jewels (dng_status.cpp:392).
+constexpr int kJewelTexels = 8, kJewelU[] = {219, 229}, kJewelV = 207;
 // CONST. The status board's ailment icons, in its order from left to right: each one's bit and its cell of 24 by 24 on the sheet
 // "status_icon" (dng_status.cpp DrawMainUnitStatusBord's status_mask and status_glyph).
 struct AilmentCell {
@@ -82,6 +91,15 @@ void Rect(CPreSprite &sprite, float x, float y, float w, float h, int u, int v, 
     sprite.Vertex4(static_cast<int>(x * 16.0f), static_cast<int>(y * 16.0f), 0);
     sprite.TextureCrd4((u + tw) * 16, (v + th) * 16);
     sprite.Vertex4(static_cast<int>((x + w) * 16.0f), static_cast<int>((y + h) * 16.0f), 0);
+}
+
+// Digits, and a slash between them, of the life row's numbers, from (x, y).
+void Figures(CPreSprite &sprite, const char *text, float x, float y, float s) {
+    for (int i = 0; text[i] != 0; ++i) {
+        const bool slash = text[i] == '/';
+        const int  h = slash ? kDigit : kDigit + 1;
+        Rect(sprite, x + kDigitStep * i * s, y, kDigit * s, h * s, slash ? kSlashU : kDigit * (text[i] - '0'), kDigitsV, kDigit, h);
+    }
 }
 
 void Sprites(CPreSprite &sprite, mgCTexture *texture, int primitive = MG_PRIM_SPRITE) {
@@ -320,15 +338,9 @@ Box LifeRow(float x, float y, float scale, int life, int most) {
     std::snprintf(life_text, sizeof life_text, "%d", std::clamp(life, 0, 99999));
     std::snprintf(most_text, sizeof most_text, "%d", std::clamp(most, 0, 99999));
     const int life_digits = static_cast<int>(std::strlen(life_text)), most_digits = static_cast<int>(std::strlen(most_text));
-    for (int i = 0; i < life_digits; ++i) { // right-aligned in the board's five cells
-        Rect(sprite, x + (kLifeX + kDigitStep * (kLifeCells - life_digits + i)) * s, y + kDigitsY * s, kDigit * s, (kDigit + 1) * s,
-             kDigit * (life_text[i] - '0'), kDigitsV, kDigit, kDigit + 1);
-    }
-    Rect(sprite, x + kSlashX * s, y + kDigitsY * s, kDigit * s, kDigit * s, kSlashU, kDigitsV, kDigit, kDigit);
-    for (int i = 0; i < most_digits; ++i) {
-        Rect(sprite, x + (kMostX + kDigitStep * i) * s, y + kDigitsY * s, kDigit * s, (kDigit + 1) * s, kDigit * (most_text[i] - '0'),
-             kDigitsV, kDigit, kDigit + 1);
-    }
+    Figures(sprite, life_text, x + (kLifeX + kDigitStep * (kLifeCells - life_digits)) * s, y + kDigitsY * s, s); // right-aligned in the board's five cells
+    Figures(sprite, "/", x + kSlashX * s, y + kDigitsY * s, s);
+    Figures(sprite, most_text, x + kMostX * s, y + kDigitsY * s, s);
     sprite.End();
     if (life > 0 && most > 0) {
         const int   width = static_cast<int>(kFillFull * (static_cast<float>(life) / static_cast<float>(most)));
@@ -350,6 +362,40 @@ Box LifeRow(float x, float y, float scale, int life, int most) {
         sprite.End();
     }
     return {x, y, (kMostX + kDigitStep * (most_digits - 1) + kDigit) * s, (kDigitsY + kDigit + 1) * s};
+}
+
+HitCountShown HitCount(float x, float y, float scale, int hits, int par, std::optional<int> ball_color) {
+    mgCTexture *frame = LifeTexture();
+    if (frame == nullptr) {
+        return {};
+    }
+    const float   s = scale;
+    char          text[16];
+    HitCountShown shown;
+    std::snprintf(text, sizeof text, "%d/%d", std::clamp(hits, 0, 99), std::clamp(par, 0, 99)); // (the game's par is 99 at most: sphida.cpp SetUp)
+    if (ball_color) {
+        char        name[] = "sphida_bar"; // (the course's own, loaded as it is set up: minigame.luau set_up_sphida_course)
+        mgCTexture *sheet = mgTexManager.GetTexture(name, -1);
+        const int   color = *ball_color == 0 ? 0 : 1;
+        CPreSprite  ball;
+        Sprites(ball, sheet != nullptr ? sheet : frame);
+        shown.ball = {x + kBallX * s, y + kBallY * s, kBallSize * s, kBallSize * s};
+        shown.sheet = sheet != nullptr;
+        if (shown.sheet) {
+            ball.Color(kBallTint[color][0], kBallTint[color][1], kBallTint[color][2], 0x80);
+            Rect(ball, shown.ball.x, shown.ball.y, shown.ball.w, shown.ball.h, kSheetBallU, kSheetBallV, kSheetBallTexels, kSheetBallTexels);
+            ball.Color(0x80, 0x80, 0x80, 0x80); // (the game's next primitive starts with the last colour given)
+        } else {
+            Rect(ball, shown.ball.x, shown.ball.y, shown.ball.w, shown.ball.h, kJewelU[color], kJewelV, kJewelTexels, kJewelTexels);
+        }
+        ball.End();
+    }
+    CPreSprite sprite;
+    Sprites(sprite, frame);
+    shown.count = {x + kCountX * s, y + kDigitsY * s, static_cast<float>(kDigitStep * (static_cast<int>(std::strlen(text)) - 1) + kDigit) * s, (kDigit + 1) * s};
+    Figures(sprite, text, shown.count.x, shown.count.y, s);
+    sprite.End();
+    return shown;
 }
 
 float AilmentsWidth(unsigned ailments) {

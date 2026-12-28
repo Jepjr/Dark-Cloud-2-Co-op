@@ -704,29 +704,30 @@ void OpenAsked(PlayerNo player) {
 // camera in, as a town's (camera.cpp CoopSeamTownSubGame), and the menu it asks for is that player's own; then the step goes on for the others: its
 // passes leave the fisher out, and in theirs no sub game runs.
 int CoopSeamFloorSubGame(int (*sub)()) {
-    const std::optional<PlayerNo> fisher = SubGameTakerNow();
-    if (!Resident() || !fisher || !OwnFishing() || !InPlace(*fisher)) {
+    const std::vector<PlayerNo> fishers = Fishers();
+    if (!Resident() || fishers.empty()) {
         return sub();
     }
     CCameraControl *camera = DungeonCamera();
-    AsSubGameTaker([&] {
-        CameraIn(fisher, camera);
-        if (camera != nullptr && TickRow(*fisher).pad.read) { // (the step's angle is the player's, never the image's)
-            camera->angle = TickRow(*fisher).pad.yaw;
-        }
-        g_held.clear();
-        HoldScreenOfWorld();
-        const auto world = DngStatus.mode;
-        sub();
-        if (DngStatus.mode != world) { // (its triangle: the menu is its player's, the mode stays the world's)
-            PutHeldBack();
-            OpenAsked(*fisher);
-        }
-        g_held.clear(); // (else what it wrote is the fishing's own, its first cross-fade, and stands)
-        OwnAngleBack(fisher, camera);
-        CameraOut(fisher, camera);
-        return 0;
-    });
+    for (const PlayerNo fisher : fishers) {
+        AsFisher(fisher, [&] {
+            CameraIn(fisher, camera);
+            if (camera != nullptr && TickRow(fisher).pad.read) { // (the step's angle is the player's, never the image's)
+                camera->angle = TickRow(fisher).pad.yaw;
+            }
+            g_held.clear();
+            HoldScreenOfWorld();
+            const auto world = DngStatus.mode;
+            sub();
+            if (DngStatus.mode != world) { // (its triangle: the menu is its player's, the mode stays the world's)
+                PutHeldBack();
+                OpenAsked(fisher);
+            }
+            g_held.clear(); // (else what it wrote is the fishing's own, its first cross-fade, and stands)
+            OwnAngleBack(fisher, camera);
+            CameraOut(fisher, camera);
+        });
+    }
     CameraOfView(camera);
     return 1;
 }

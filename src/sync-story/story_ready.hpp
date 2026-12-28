@@ -61,6 +61,7 @@ std::optional<PlayerNo> FloorAskerOf(PlayerNo player);
 enum class StoryWord : std::uint8_t {
     kStartedWithout, // "Started the Story Scene Without You": the starter began it, `to` was asked and is not with it (DC1 W:17535)
     kDidNotCome,     // a line, no row's: "<about> didn't make it.": `about` said it goes to the floor `to` picked, and is not there
+    kCancelled,      // a line, no row's: "<about> cancelled the invite.": `about` left the place it asked in, and `to` was asked or on its way
     kWaitingForYou,  // "Waiting for You": `to` said yes from another place; `about` waits there (its row says where)
 };
 struct StoryTold {

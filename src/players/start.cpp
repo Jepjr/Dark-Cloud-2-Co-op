@@ -11,6 +11,7 @@
 #include "coop/players/chest_event.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/entrance.hpp"
+#include "coop/players/course_loads.hpp"
 #include "coop/players/event_loads.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/fisher_slot.hpp"
@@ -97,6 +98,8 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_roster", Lifetime::kSession, roster::ResetRow, "the membership row is what the leave writes (gone, said it quit)"},
     {"g_trade", Lifetime::kSession, trade::ResetPlayer},
     {"g_words", Lifetime::kSession, story_call::ResetPlayer},
+    {"g_held_starts", Lifetime::kSession, story_call::BeginsOver},
+    {"g_cancelled", Lifetime::kTick, story_call::ResetCancelled},
     {"g_between", Lifetime::kSession, between::ResetPlayer, "an item on its way from or to one who left lands or goes back all the same: none is lost with a link (a quit: between::Step)"},
     {"g_kept", Lifetime::kSession, ResetKeptAsks},
     {"g_table_leader", Lifetime::kSession, ResetTableLeader},
@@ -114,6 +117,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
 constexpr WholeRecord kPlayersWhole[] = {
     {"g_leave_event", Lifetime::kFloor, ResetEventNumber},
     {"g_town_rooms", Lifetime::kFloor, ResetTownRooms},
+    {"g_fisher_rooms", Lifetime::kFloor, fisher::ResetRooms},
     {"g_room_read", Lifetime::kFloor, ResetRoomRead},
     {"g_room_in", Lifetime::kTick, ResetRoomIn},
     {"g_arrival", Lifetime::kFloor, ResetArrival},
@@ -125,10 +129,12 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_ids", Lifetime::kFloor, ResetTextWindows},
     {"g_own", Lifetime::kFloor, ResetTextWindows, ForgetTextWords},
     {"g_course", Lifetime::kFloor, ResetCourse},
+    {"g_course_loads", Lifetime::kFloor, ResetCourseLoads},
     {"g_ball_in", Lifetime::kTick, ResetBallIn},
     {"g_near_held", Lifetime::kTick, ResetNearHeld},
     {"g_event_in", Lifetime::kTick, ResetEventIn},
     {"g_fisher_in", Lifetime::kTick, fisher::ResetIn},
+    {"g_window_shown", Lifetime::kTick, fisher::ResetWindowShown},
     {"g_statics", Lifetime::kSession, ResetActorStatics}, // (the live values; each player's are its swap copies, g_swap's)
     {"g_builder", Lifetime::kFloor, ResetBuilder}, // (the live value; each player's is its swap copy, g_swap's)
     {"g_loans", Lifetime::kSession, loan::ResetLoans},

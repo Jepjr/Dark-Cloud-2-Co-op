@@ -334,7 +334,7 @@ void Lockstep::Pump() {
     }
     while (std::optional<transport::Received> received = ctl_.Receive()) { // (a control word as if it had come alone: ctl.hpp)
         const wire::Header &h = received->datagram.header();
-        if (h.kind == wire::Kind::kLobbySay) { // (a friend in the room of this game under way: from no player yet, s8-drop-in)
+        if (h.kind == wire::Kind::kLobbySay || h.kind == wire::Kind::kLobbyRoom) { // (the room of this game under way: from no player, s8-drop-in)
             if (settings_.lobby) {
                 settings_.lobby(*received);
             }

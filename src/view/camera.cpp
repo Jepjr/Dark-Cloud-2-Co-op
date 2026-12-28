@@ -352,11 +352,14 @@ void ViewCameraBehind(PlayerNo player, const float *pos, float yaw) {
     }
     constexpr float kTurnedAbout = 3.1415927f;
     CameraIn(player, camera);
+    const float was = camera->angle;
     camera->FollowOn();
     camera->SetFollow(pos[0], pos[1], pos[2]);
     camera->SetAngleSoon(mgAngleLimit(yaw + kTurnedAbout));
     camera->Step(-1);
     camera->Step(1);
+    LogLine("view: the camera goes behind player %d, who stands turned %.4f (it looked %.4f, now %.4f)", player.number(), static_cast<double>(yaw),
+            static_cast<double>(was), static_cast<double>(camera->angle));
     CameraOut(player, camera);
     CameraOfView(camera);
 }
@@ -503,9 +506,9 @@ static void EachWalks(const std::function<void(std::optional<PlayerNo>)> &block,
 void CoopSeamTownControlPass(void (*pass)()) {
     EachWalks(
         [&](std::optional<PlayerNo> player) {
-            if (player && SubGameTakerNow() && g_sub_game_says.control[player->row()] < 3) {
+            if (player && FirstFisher() && g_sub_game_says.control[player->row()] < 3) {
                 coop::LogLine("players: town control pass: player %d enters with player %d's sub game running (lock %d, mode %d)\n", player->number(),
-                              SubGameTakerNow()->number(), PortTownLockChara, static_cast<int>(PortTownLoopMode));
+                              FirstFisher()->number(), PortTownLockChara, static_cast<int>(PortTownLoopMode));
                 ++g_sub_game_says.control[player->row()];
             }
             pass();
@@ -579,7 +582,7 @@ void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &
 
 // EditLoop's player branch while a sub game runs (s9-fishing-own; DC1 DCO-02: each player fishes for itself, the others go on).
 // The game ran the sub game's tick there instead of the town's branch (its doors, its walk, its talk), so one player's fishing
-// stood everyone. Here the tick (the game's line, moved unchanged into a function) runs in its taker's pass with that player's
+// stood everyone. Here the tick (the game's line, moved unchanged into a function) runs once for each who fishes, in its pass with that player's
 // own camera in, as the control pass runs a walk (the fishing turns and walks by it); then the town's branch (the game's block,
 // moved unchanged into a function) runs as with nobody fishing, for everyone else: its passes leave the fisher out (Fishes),
 // and in theirs no sub game runs (players taker.cpp CoopSeamSubGameOf). A door that takes the town elsewhere ends the
@@ -587,32 +590,35 @@ void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &
 // taker: the tick alone.
 void CoopSeamTownSubGame(void (*sub)(), void (*town)(int &, int &, int &, int &, CCharacter2 *&), int &event_result, int &reset_event, int &open_menu,
                          int &menu_mode, CCharacter2 *&chara) {
-    const std::optional<PlayerNo> fisher = SubGameTakerNow();
+    const std::vector<PlayerNo> fishers = Fishers();
     if (g_sub_game_says.branch < 3) {
-        coop::LogLine("players: town sub game branch: taker %d own %d in place %d loop mode %d\n", fisher ? fisher->number() : 0, OwnFishing() ? 1 : 0,
-                      fisher && InPlace(*fisher) ? 1 : 0, static_cast<int>(PortTownLoopMode));
+        coop::LogLine("players: town sub game branch: %zu fish, the first player %d, loop mode %d\n", fishers.size(), fishers.empty() ? 0 : fishers.front().number(),
+                      static_cast<int>(PortTownLoopMode));
         ++g_sub_game_says.branch;
     }
-    if (!fisher || !OwnFishing() || !InPlace(*fisher)) {
+    if (fishers.empty()) {
         sub();
         return;
     }
     CCameraControl *camera = TownControlCamera(GetMainScene());
-    AsSubGameTaker([&] {
-        CameraIn(fisher, camera);
-        if (camera != nullptr && TickRow(*fisher).pad.read) { // (the step's angle is the player's, never the image's)
-            camera->angle = TickRow(*fisher).pad.yaw;
-        }
-        sub();
-        OwnAngleBack(fisher, camera);
-        CameraOut(fisher, camera);
-        return 0;
-    });
+    for (const PlayerNo fisher : fishers) {
+        AsFisher(fisher, [&] {
+            CameraIn(fisher, camera);
+            if (camera != nullptr && TickRow(fisher).pad.read) { // (the step's angle is the player's, never the image's)
+                camera->angle = TickRow(fisher).pad.yaw;
+            }
+            sub();
+            OwnAngleBack(fisher, camera);
+            CameraOut(fisher, camera);
+        });
+    }
     CameraOfView(camera);
     town(event_result, reset_event, open_menu, menu_mode, chara);
-    if (DoorGoer(event_result) && SubGameRunning() != 0 && SubGameTakerNow() == fisher) {
-        coop::LogLine("players: player %d's fishing ends: player %d's door takes the town elsewhere\n", fisher->number(), DoorGoer(event_result)->number());
-        AsSubGameTaker([] { return sgExitSubGame(); });
+    if (const std::optional<PlayerNo> goer = DoorGoer(event_result)) {
+        for (const PlayerNo fisher : Fishers()) {
+            coop::LogLine("players: player %d's fishing ends: player %d's door takes the town elsewhere\n", fisher.number(), goer->number());
+            AsFisher(fisher, [] { sgExitSubGame(); });
+        }
     }
 }
 

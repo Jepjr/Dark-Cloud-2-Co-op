@@ -33,8 +33,8 @@ std::optional<Datagram> Datagram::Parse(const void *data, std::size_t size) {
     const auto magic = r.take<std::uint8_t>("magic");
     r.fits(magic == kMagic, "magic", magic);
     const auto version = r.take<std::uint8_t>("version");
-    r.fits(version == kVersion, "version", version);
     const auto kind = r.within(r.take<std::uint8_t>("kind"), 1, static_cast<int>(Kind::kCount) - 1, "kind");
+    r.fits(version == VersionOf(static_cast<Kind>(kind)), "version", version);
     const auto flags = r.take<std::uint8_t>("flags");
     r.fits((flags & ~kFlagBits) == 0, "flags", flags);
     const auto from = r.within(r.take<std::uint8_t>("from"), 0, kMaxPlayers, "from");
@@ -51,7 +51,7 @@ std::optional<Datagram> Datagram::Parse(const void *data, std::size_t size) {
     }
     Datagram d; // (the bytes as they came, size of them: the length field only ever agrees with that)
     d.header_ = Header{static_cast<Kind>(kind), (flags & kRelayed) != 0, sender, to.value_or(PlayerSet()), static_cast<std::uint16_t>(size - kHeaderSize),
-                       session};
+                       session, static_cast<std::uint8_t>(version)};
     const auto *first = static_cast<const unsigned char *>(data);
     d.bytes_.assign(first, first + size);
     return d;
@@ -62,11 +62,11 @@ std::optional<Datagram> Datagram::Build(Kind kind, std::optional<PlayerNo> from,
         return std::nullopt;
     }
     Datagram d;
-    d.header_ = Header{kind, false, from, to, static_cast<std::uint16_t>(size)};
+    d.header_ = Header{kind, false, from, to, static_cast<std::uint16_t>(size), 0, VersionOf(kind)};
     d.bytes_.resize(kHeaderSize + size);
     Writer w(d.bytes_.data(), d.bytes_.size());
     w.put(kMagic);
-    w.put(kVersion);
+    w.put(VersionOf(kind));
     w.put(static_cast<std::uint8_t>(kind));
     w.put(std::uint8_t{0});
     w.put(static_cast<std::uint8_t>(from ? from->number() : 0));

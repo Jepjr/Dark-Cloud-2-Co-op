@@ -567,6 +567,25 @@ std::optional<Hello> ReadHello(wire::Reader &r) {
     return hello;
 }
 
+// Two discs that differ, one of them perhaps none the game knows (another dump: DC1 names the discs that can play, netplay_hello.cpp:596).
+static std::string DiscWords(Region mine, Region host) {
+    const std::string known = RegionName(mine == Region::kUnknown ? host : mine);
+    if (mine == Region::kUnknown) {
+        return "Your disc is not one this game knows. The host plays the " + known + " disc; you need that one too.";
+    }
+    if (host == Region::kUnknown) {
+        return "The host's disc is not one this game knows. You play the " + known + " disc; the host needs that one too.";
+    }
+    return std::string("The host plays the ") + RegionName(host) + " disc; you play " + known + ".";
+}
+
+// The game data differs and the disc does not, as far as this game knows it: one it knows is the very same image, so one of the two was
+// extracted by an older release, or is damaged. Of two it does not know the discs themselves differ, and extracting again mends nothing.
+static std::string DataWords(Region region) {
+    return region == Region::kUnknown ? "Your disc and the host's differ, and this game knows neither. Both players need the PAL disc, or both the USA disc."
+                                      : "Your game data differs from the host's, from the same disc: extract it again on both PCs.";
+}
+
 std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
     std::vector<Difference> out;
     const auto differs = [&](Axis axis, bool same) { return (host.said & Bit(axis)) == 0 || (mine.said & Bit(axis)) == 0 || !same; };
@@ -586,14 +605,10 @@ std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
     }
     const bool region = differs(Axis::kRegion, host.region == mine.region);
     if (region) {
-        add(Axis::kRegion, unsaid(Axis::kRegion) ? not_said + "disc."
-                                                 : std::string("The host plays the ") + RegionName(host.region) + " disc; you play " +
-                                                       RegionName(mine.region) + ".");
+        add(Axis::kRegion, unsaid(Axis::kRegion) ? not_said + "disc." : DiscWords(mine.region, host.region));
     }
     if (!region && differs(Axis::kData, host.data == mine.data)) {
-        add(Axis::kData, unsaid(Axis::kData) ? not_said + "game data."
-                                             : "Your game data differs from the host's, from the same disc: extract it again from "
-                                               "your disc.");
+        add(Axis::kData, unsaid(Axis::kData) ? not_said + "game data." : DataWords(mine.region));
     }
     if (differs(Axis::kMods, host.mods == mine.mods)) {
         add(Axis::kMods, unsaid(Axis::kMods) ? not_said + "datapacks." : PacksWords(mine, host));

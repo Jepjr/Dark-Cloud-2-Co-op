@@ -69,6 +69,16 @@ template <class T> void AddEmpty(Fields &fields, T &value) {
     fields.list[static_cast<std::size_t>(fields.count - 1)].make = [](unsigned char *at, std::size_t bytes) { std::memset(at, 0, bytes); };
 }
 
+// A window but for its two message tables (buff, buff_system), which stay the place's: each is an address of this process's heap, and a state mends
+// those at the windows alone (state own_words.cpp), so one who came in the middle of an event read the giver's at that event's next message.
+// No own event of a floor binds a table: the floor's load does, on every copy for itself. (A template: the game's window is its includer's to name.)
+template <class Window> void AddWindow(Fields &fields, Window &window) {
+    auto *const at = reinterpret_cast<unsigned char *>(&window), *const tables = reinterpret_cast<unsigned char *>(&window.buff);
+    auto *const after = reinterpret_cast<unsigned char *>(&window.buff_system + 1); // (the two lie side by side: nd_meswin.hpp)
+    AddBytes(fields, at, static_cast<std::size_t>(tables - at));
+    AddBytes(fields, after, static_cast<std::size_t>(at + sizeof window - after));
+}
+
 inline std::size_t Bytes(const Fields &fields) {
     std::size_t bytes = 0;
     for (const Field &field : fields) {

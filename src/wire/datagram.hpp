@@ -2,7 +2,8 @@
 // Jep, 2026-12-08. The header says what a copy needs to pass a datagram on without reading further: who it is from and which
 // players it is for. Relaying reads only this, on the socket's reader thread (transport\socket.cpp).
 //   byte 0  kMagic     not ours otherwise (a stray datagram, a scan)
-//   byte 1  kVersion   the header's own; a copy of another version is refused here, by name, before the Hello
+//   byte 1  kVersion   the header's own; a copy of another version is refused here, by name, before the Hello;
+//                      the greeting (kHelloAsk, kHelloAnswer) alone always goes as kGreetingVersion, so two releases can say which
 //   byte 2  kind       wire::Kind, 1 to kCount - 1
 //   byte 3  flags      kRelayed: passed on once by a copy it was not for; any other bit refuses it
 //   byte 4  from       the player who sent it, 1 to kMaxPlayers; 0: no player yet (a copy before it is a member)
@@ -84,6 +85,9 @@ static_assert(kMaxPlayers <= std::numeric_limits<PlayerSet::Bits>::digits, "a pl
 
 inline constexpr std::uint8_t kMagic = 0xD2;
 inline constexpr std::uint8_t kVersion = 3; // (2: the session, s7-join-edges; 3: a Leave's `lacks`, s7-went-on-while-held)
+// The greeting's version, v0.1.0's, never raised (DCO2-NEW-coop-release-chores): a copy of any release reads the other's Hello and
+// says which release it is (session\hello.hpp). Its header and payload keep that shape; what a later release adds goes in the Hello.
+inline constexpr std::uint8_t kGreetingVersion = 2;
 inline constexpr std::size_t  kHeaderSize = 11 + sizeof(PlayerSet::Bits);
 // One limit for every datagram, built, sent, read or passed on: under an internet path's usual 1,280 to 1,500 bytes with
 // UDP's and a relay service's own headers on top.
@@ -155,6 +159,10 @@ constexpr bool EventKind(Kind kind) {
            kind == Kind::kWorldWords || kind == Kind::kWorldHad || kind == Kind::kLoadRecord || kind == Kind::kOfferOver;
 }
 
+constexpr std::uint8_t VersionOf(Kind kind) {
+    return kind == Kind::kHelloAsk || kind == Kind::kHelloAnswer ? kGreetingVersion : kVersion;
+}
+
 struct Header {
     Kind                    kind = Kind::kProbe;
     bool                    relayed = false;
@@ -162,6 +170,7 @@ struct Header {
     PlayerSet               to;
     std::uint16_t           length = 0;
     std::uint32_t           session = 0; // (0: from a copy before any link)
+    std::uint8_t            version = kVersion; // (VersionOf(kind))
 };
 
 // The one sender's key to a datagram's bytes: only transport's Endpoint can make one.

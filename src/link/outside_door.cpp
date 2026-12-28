@@ -2,7 +2,7 @@
 #include "coop/link/outside_door.hpp"
 
 #include <algorithm>
-#include <array>
+#include <cstdlib>
 #include <optional>
 
 #include "coop/core/log_line.hpp"
@@ -10,22 +10,21 @@
 #include "coop/lobby/host.hpp"
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/lobby.hpp"
+#include "coop/lobby/local_seats.hpp"
 #include "coop/lobby/room.hpp"
 #include "coop/session/join_code.hpp"
+#include "coop/session/lobby_wire.hpp"
 #include "coop/session/port_check.hpp"
+#include "coop/session/punch_list.hpp"
 #include "coop/transport/upnp.hpp"
+#include "coop/wire/datagram.hpp"
+#include "coop/wire/writer.hpp"
 
 namespace coop::link {
 namespace {
 
-constexpr long long kPunchEveryMs = 250; // (DC1's)
-constexpr long long kSteamPunchMs = 60000; // (DC1 NatLaterTick's)
-
-// A Steam friend's address, by the code they sent, and when it was last heard.
-struct SteamFriendAt {
-    std::optional<transport::Address> at;
-    long long                         heard_ms = 0;
-};
+constexpr long long kPunchEveryMs = session::PunchList::kEveryMs; // (DC1's)
+constexpr int       kDoorEvery = 8; // frames between a copy's words of its own door to the copy that started it (said again: UDP keeps no promise)
 
 // LOCAL, lifetime: process. The host's door from its listening to its session's end, the joiner's while it asks, and a test's STUN server.
 struct HostDoor {
@@ -38,12 +37,12 @@ struct HostDoor {
     long long                         friend_ms = 0;
     long long                         punch_ms = 0; // the next punch
     PunchLog                          log;
-    std::array<SteamFriendAt, kMaxPlayers> steam;
-    long long                         steam_ms = 0; // their next punch
+    session::PunchList                heard;  // Steam friends, and the further players' own copies at a joining PC
 };
 struct JoinDoor {
     bool     open = false;
     bool     lan = false;
+    long     frames = 0;
     PunchLog log;
 };
 HostDoor    g_host_door;
@@ -148,43 +147,43 @@ void Friend(transport::Endpoint &endpoint, bool up, bool in) {
     PunchLogFrame(d.log, endpoint, *d.friend_at, true, in ? std::optional<transport::Address>(counts.last_from) : std::nullopt, false);
 }
 
-// Every Steam friend heard within the last minute, punched towards (a router that lets in only those written to lets them in then).
-void SteamPunch(transport::Endpoint &endpoint) {
-    HostDoor       &d = g_host_door;
-    const long long now = transport::Endpoint::NowMs();
-    if (now < d.steam_ms) {
+// Everybody heard of within the last minute, punched towards (a router that lets in only those written to lets them in then).
+void PunchHeard(transport::Endpoint &endpoint) {
+    g_host_door.heard.Frame(transport::Endpoint::NowMs(), [&](const transport::Address &at) { endpoint.Punch(at); });
+}
+
+// This copy was started for a player beside another at a joining PC: its own door, once STUN has told it, goes to that copy, whose link takes it to
+// the host (DC1 WindowPunchTick, NetSocketTellWindowCode). It has no seat yet, so the host hears nothing of it.
+void SayDoor(transport::Endpoint &endpoint, const transport::Address &outside) {
+    static const int asker = [] { // CONST: that copy's port
+        const char *port = std::getenv("DC2_LOCAL_ASKER");
+        return port != nullptr ? std::atoi(port) : 0;
+    }();
+    if (asker <= 0 || asker > 0xFFFF || g_join_door.frames % kDoorEvery != 0) {
         return;
     }
-    d.steam_ms = now + kPunchEveryMs;
-    for (SteamFriendAt &one : d.steam) {
-        if (one.at && now - one.heard_ms >= kSteamPunchMs) {
-            one = SteamFriendAt{};
-        } else if (one.at) {
-            endpoint.Punch(*one.at);
-        }
+    unsigned char buffer[wire::kMaxPayload];
+    wire::Writer  w(buffer);
+    session::WriteLobbySay(w, {.who = lobby::OwnWho(), .door = outside.port});
+    if (const auto d = w.ok() ? wire::Datagram::Build(wire::Kind::kLobbySay, std::nullopt, wire::PlayerSet(), w.data(), w.size()) : std::nullopt) {
+        endpoint.SendToAddress(transport::Address{.ip = 0x7F000001u, .port = static_cast<std::uint16_t>(asker)}, *d);
     }
 }
 
 } // namespace
 
-void DoorSteamCodes(const std::vector<std::string> &codes) {
+void DoorFor(const transport::Address &at, const char *who) {
     HostDoor &d = g_host_door;
-    if (!d.open) {
-        return;
+    if (d.open && d.heard.Heard(at, transport::Endpoint::NowMs())) {
+        lobby::SessionLine(std::string(who) + ": punching towards " + at.LogText());
     }
+}
+
+void DoorSteamCodes(const std::vector<std::string> &codes) {
     for (const std::string &code : codes) {
-        const std::optional<transport::Address> at = session::ReadJoinCode(code);
-        if (!at) {
-            continue;
+        if (const std::optional<transport::Address> at = session::ReadJoinCode(code)) {
+            DoorFor(*at, "a Steam friend's code came");
         }
-        auto one = std::find_if(d.steam.begin(), d.steam.end(), [&](const SteamFriendAt &s) { return s.at && *s.at == *at; });
-        if (one == d.steam.end()) { // (a new friend: a free place, else the one longest unheard)
-            one = std::min_element(d.steam.begin(), d.steam.end(), [](const SteamFriendAt &a, const SteamFriendAt &b) { return a.heard_ms < b.heard_ms; });
-            one->at = at;
-            d.steam_ms = 0;
-            lobby::SessionLine("a Steam friend's code came: punching towards " + at->LogText());
-        }
-        one->heard_ms = transport::Endpoint::NowMs();
     }
 }
 
@@ -213,7 +212,7 @@ void DoorHostFrame(transport::Endpoint &endpoint) {
     SayCode(endpoint);
     SayPort(endpoint);
     Friend(endpoint, false, FriendIn());
-    SteamPunch(endpoint);
+    PunchHeard(endpoint);
 }
 
 void DoorPlayFrame(transport::Endpoint &endpoint, bool up) {
@@ -223,7 +222,7 @@ void DoorPlayFrame(transport::Endpoint &endpoint, bool up) {
     SayCode(endpoint);
     SayPort(endpoint);
     Friend(endpoint, up, up);
-    SteamPunch(endpoint);
+    PunchHeard(endpoint);
 }
 
 void DoorHostClosed() {
@@ -256,6 +255,10 @@ void DoorJoinFrame(HelloAsk &ask, bool in) {
         ask.SearchLan();
         coop::LogLine("punch: the host's code has this PC's internet address: looking on the LAN too\n");
     }
+    if (outside && !in) {
+        SayDoor(ask.endpoint(), *outside);
+    }
+    ++d.frames;
     const bool lan = in && !(ask.answered_from() == ask.host());
     PunchLogFrame(d.log, ask.endpoint(), ask.host(), false, in ? std::optional<transport::Address>(ask.answered_from()) : std::nullopt, lan);
 }

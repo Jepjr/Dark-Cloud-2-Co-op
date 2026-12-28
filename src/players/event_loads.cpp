@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/course_loads.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/leave.hpp"
@@ -50,7 +51,8 @@ template <std::size_t N> bool Fits(char (&to)[N], const char *from) {
 // A file of the game's data by its name, and a place an event's character may have.
 bool Sound(const EventLoad &load) {
     const auto ended = [](const auto &text) { return text[0] != 0 && std::memchr(text, 0, sizeof text) != nullptr; };
-    if (!ended(load.path) || !ended(load.name) || !EventCharacter(load.chara) || load.stack < kFirstStack || load.stack > kLastStack || !PlayerNo::FromNumber(load.player)) {
+    const bool own = EventCharacter(load.chara) && load.stack >= kFirstStack && load.stack <= kLastStack && PlayerNo::FromNumber(load.player);
+    if (!ended(load.path) || !ended(load.name) || (!own && load.player != kNoPlayers)) { // (a course's: CourseLoadsSound)
         return false;
     }
     const std::string_view path(load.path);
@@ -113,10 +115,14 @@ std::string Unlike(PlayerNo player, const std::vector<EventLoad> &loads, const s
     return out;
 }
 
-std::vector<EventLoad> Of(PlayerNo player, const std::vector<EventLoad> &loads) {
+std::vector<EventLoad> Of(int number, const std::vector<EventLoad> &loads) {
     std::vector<EventLoad> its;
-    std::ranges::copy_if(loads, std::back_inserter(its), [&](const EventLoad &load) { return load.player == player.number(); });
+    std::ranges::copy_if(loads, std::back_inserter(its), [&](const EventLoad &load) { return load.player == number; });
     return its;
+}
+
+std::vector<EventLoad> Of(PlayerNo player, const std::vector<EventLoad> &loads) {
+    return Of(player.number(), loads);
 }
 
 void LoadAsGiver(PlayerNo player, const std::vector<EventLoad> &loads, const state::GiverArenas &giver) {
@@ -179,7 +185,9 @@ bool EventReadsUnderWay() {
 }
 
 std::vector<unsigned char> EventLoadsNow() {
-    std::vector<unsigned char> bytes;
+    const std::vector<EventLoad> course = CourseLoadsNow();
+    const auto *const            first = reinterpret_cast<const unsigned char *>(course.data());
+    std::vector<unsigned char>   bytes(first, first + course.size() * sizeof(EventLoad));
     for (PlayerNo player : AllPlayers()) {
         const EventLoads &loads = g_event_loads[player.row()];
         if (HasEvent(player) && loads.count <= kMostLoads) {
@@ -191,14 +199,21 @@ std::vector<unsigned char> EventLoadsNow() {
 }
 
 std::optional<std::vector<EventLoad>> EventLoadsOf(const unsigned char *bytes, std::size_t size) {
-    if (size % sizeof(EventLoad) != 0 || size > sizeof(EventLoad) * kMostLoads * kMaxPlayers) {
+    if (size % sizeof(EventLoad) != 0 || size > sizeof(EventLoad) * kMostLoads * (kMaxPlayers + 1)) {
         return std::nullopt;
     }
     std::vector<EventLoad> loads(size / sizeof(EventLoad));
     if (size > 0) {
         std::memcpy(loads.data(), bytes, size);
     }
-    return std::ranges::all_of(loads, Sound) ? std::optional(std::move(loads)) : std::nullopt;
+    return std::ranges::all_of(loads, Sound) && CourseLoadsSound(Of(kNoPlayers, loads)) ? std::optional(std::move(loads)) : std::nullopt;
+}
+
+std::vector<EventLoad> EventLoadsDue(std::vector<EventLoad> loads, const state::GiverArenas &giver) {
+    if (const std::vector<EventLoad> course = Of(kNoPlayers, loads); !course.empty() && CurrentPlace() == Place::kDungeon && CourseAlike(course, giver)) {
+        std::erase_if(loads, [](const EventLoad &load) { return load.player == kNoPlayers; });
+    }
+    return loads;
 }
 
 void LoadEventsAsGiver(const std::vector<EventLoad> &loads, const state::GiverArenas &giver) {
@@ -208,6 +223,9 @@ void LoadEventsAsGiver(const std::vector<EventLoad> &loads, const state::GiverAr
     if (DngMainScene == nullptr || PortLoopNo != LOOP_DUNGEON || SceneRuns()) {
         LogLine("players: an event's %d characters are not loaded as the giver's: an event runs here", static_cast<int>(loads.size()));
         return;
+    }
+    if (const std::vector<EventLoad> course = Of(kNoPlayers, loads); !course.empty()) { // (first: the own events' rooms lie behind its memory)
+        LoadCourseAsGiver(course, giver);
     }
     for (PlayerNo player : AllPlayers()) {
         if (const std::vector<EventLoad> its = Of(player, loads); !its.empty()) {
@@ -220,6 +238,9 @@ void EventLoadsOver(const std::vector<EventLoad> &loads) {
     if (DngMainScene == nullptr || PortLoopNo != LOOP_DUNGEON) {
         return;
     }
+    if (!Of(kNoPlayers, loads).empty()) {
+        CourseLoadsOver();
+    }
     for (PlayerNo player : AllPlayers()) {
         if (const std::vector<EventLoad> its = Of(player, loads); !its.empty() && !HasEvent(player)) { // (else its event here has put its own there since)
             WithEventRoom(player, true, [&] { LetGo(its); });
@@ -229,7 +250,7 @@ void EventLoadsOver(const std::vector<EventLoad> &loads) {
 }
 
 std::vector<const mgCMemory *> EventLoadArenas(const std::vector<EventLoad> &loads) {
-    std::vector<const mgCMemory *> arenas;
+    std::vector<const mgCMemory *> arenas = Of(kNoPlayers, loads).empty() ? std::vector<const mgCMemory *>{} : CourseArenas();
     for (PlayerNo player : AllPlayers()) {
         if (!Of(player, loads).empty()) {
             const std::vector<const mgCMemory *> room = EventRoomArenas(player);
@@ -245,7 +266,7 @@ std::vector<const mgCMemory *> EventLoadArenas(const std::vector<EventLoad> &loa
 // script sets a directory, names its ring and coin in it and sets it back in one tick, and who comes has no such directory.
 void CoopSeamEventCharaAsked(int stack_no, const char *path, const char *name, int chara_no, int mode) {
     const std::optional<coop::PlayerNo> player = coop::EventScriptOf();
-    if (!player) {
+    if (coop::NoteCourseModel(stack_no, path, name, chara_no) || !player) {
         return;
     }
     if (coop::CurrentPlace() == coop::Place::kTown) { // (a train that leaves, the ticket gate: they take the town's one event memory and its places)

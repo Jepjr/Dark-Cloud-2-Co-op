@@ -3,12 +3,14 @@
 // its line asks Split Screen or Multiwindow (Left, Right, Up, Down; Cross; Circle gives the seat back). Split Screen: that controller
 // then picks its profile, hero and Ready here, and the game splits as the host starts it. Multiwindow: that player's own window opens at
 // once and joins this lobby, its controller with it. Each copy's own (LOCAL): the room has the seats, as it has a friend's.
-// In play the same, on the game menu's Multiplayer page alone (DC1 coop_lobby_playing.ipp StepPlayingSeats, HandOffPlaying): once every new
-// player here is ready their games start and join the game under way as a friend's does; the page closed before that, their seats are free.
+// In play the same, on the game menu's Multiplayer page alone, the host's or a joiner's (DC1 coop_lobby_playing.ipp StepPlayingSeats,
+// StepPlayingGuestSeats, HandOffPlaying): once every new player here is ready their games start and join the game under way as a friend's does; the page closed before that, their seats are free.
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "coop/session/lobby_wire.hpp"
 
@@ -41,11 +43,24 @@ bool LocalJoining();
 // Link: this seat is a new player's here whose game has not come for it yet (nobody's to free).
 bool LocalSeatWaits(int seat);
 
-// The host's Start: with players on Split Screen their games start first (true), and the room starts once each is in its seat.
+// The host's Start: with players on Split Screen their games start first (true), and the room starts once each is in its seat. At a joining PC, once
+// the host's Start is heard: theirs start, into the game under way.
 bool LocalStart();
 bool LocalStarting();
-// Link: the seat held here for the game that says this profile, and that it has it.
-std::optional<int> LocalSeatFor(const std::string &profile);
+// Link: the seat held here for the game of this player (LobbySay::who), and that it has it.
+std::optional<int> LocalSeatFor(std::uint64_t who);
 void               LocalSeatCame(int seat);
+
+
+// At a joining PC the same, in its lobby (DC1 coop_lobby_seats.ipp StepGuestLocalPads): the seat is the host's to give, so this copy asks for it, and
+// goes on asking till that player's own copy is there. Their games start as the host starts (HandOffGuestLocals), and join its game as this copy did.
+// This copy's own player's number; a game started for a seat has its seat's.
+std::uint64_t OwnWho();
+// Link: this copy's own port at the host it joined, by which the games it starts say their way in (split SplitAsk::asker_port).
+void AskerPortIs(int port);
+// Link, each frame: what to say to the host for the players beside this copy's; `again`: all of it, else what changed. A seat given back is a bye, once.
+std::vector<session::LobbySay> LocalAsks(bool again);
+// Room: the host's room was heard: the seats it gave to those asked for.
+void LocalSeatsHeard();
 
 } // namespace coop::lobby

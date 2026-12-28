@@ -521,6 +521,12 @@ void CoopSeamFrameStart() {
         g_frame_start_hook.run(); // (the link's, first: a move of its frame clock counts nothing of this frame's work)
     }
     CSaveData *save = GetSaveData();
+    if (PortLoopNo == LOOP_DUNGEON && save != nullptr) { // (where this copy is, for the line of a frame over 100 ms: core long_frame.hpp)
+        const int stage = save->save_dungeon.stage_id;
+        stands::At({FramePlace::Kind::kFloor, stage, save->save_dungeon.floor_id[stage]});
+    } else {
+        stands::At(PortLoopNo == LOOP_EDIT ? FramePlace{FramePlace::Kind::kTown, GetMainMapNo(), 0} : FramePlace{});
+    }
     if (!g_session_options.held || save == nullptr || !roster::LowestIn()) {
         return;
     }

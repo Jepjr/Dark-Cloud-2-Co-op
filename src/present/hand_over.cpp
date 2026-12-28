@@ -58,7 +58,7 @@ bool Keep(const split::LocalPlayer &player, bool window, HANDLE process) {
 void Begin(const split::SplitAsk &ask) {
     HandingOver &h = g_handing;
     bool         ok = true;
-    if (!h.offscreen) {
+    if (!h.offscreen && h.window == nullptr) { // (asked again before this copy's picture is in it: to the same window)
         h.session = "h" + std::to_string(GetCurrentProcessId()) + "x" + std::to_string(++h.sessions);
         ok = BecomeView(h.session);
         split::SetOwnSplit(ok);
@@ -74,7 +74,7 @@ void Begin(const split::SplitAsk &ask) {
             ok = Keep(player, false, StartPlayerGame(h.session, ask, player, panes));
         }
     }
-    if (ok && !h.offscreen) {
+    if (ok && !h.offscreen && h.window == nullptr) {
         h.window = StartSplitWindow(h.session, views);
         ok = h.window != nullptr;
     }
@@ -128,7 +128,7 @@ bool WatchGames() {
     return lost;
 }
 
-void OpenOwnWindow(const std::string &join, const split::LocalPlayer &player) {
+void OpenOwnWindow(const split::SplitAsk &ask, const split::LocalPlayer &player) {
     HandingOver &h = g_handing;
     if (h.job == nullptr) {
         h.job = CreateJobObjectW(nullptr, nullptr);
@@ -136,9 +136,11 @@ void OpenOwnWindow(const std::string &join, const split::LocalPlayer &player) {
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         SetInformationJobObject(h.job, JobObjectExtendedLimitInformation, &limits, sizeof limits);
     }
-    HANDLE window = StartOwnWindow(join, player);
+    HANDLE window = StartOwnWindow(ask, player);
     if (Keep(player, true, window)) {
-        AssignProcessToJobObject(h.job, window);
+        if (!ask.elsewhere) { // (at a joining PC it plays on without this copy: DC1 DCO-586)
+            AssignProcessToJobObject(h.job, window);
+        }
         AllowSetForegroundWindow(GetProcessId(window));
     }
 }
@@ -155,7 +157,7 @@ void HandOverStep() {
     if (!split::AnyGameEnds()) { // (a seat's next game takes its view, its folder and its controller once the one before is gone)
         if (const auto own = split::TakeOwnWindowAsk()) {
             for (const split::LocalPlayer &player : own->players) {
-                OpenOwnWindow(own->join, player);
+                OpenOwnWindow(*own, player);
             }
             SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); // (two windows, one in front: each player's controller is heard in its own)
         }

@@ -36,6 +36,10 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
 // it; once ready, it is the session's (link TakeArriver) and the room says it start: it begins as a joiner at Start does.
 void                                 HostPlayHeard(const transport::Received &received);
 void                                 HostPlayFrame(transport::Endpoint &endpoint);
+// The joiner's side of it, for the players beside it (a second controller on the Multiplayer page, or one whose game starts at the host's Start): the
+// host's room and their games' doors as the lockstep reads them, and once a frame what this copy asks for them (DC1 StepPlayingGuestSeats).
+void                                 JoinerPlayHeard(transport::Endpoint &endpoint, const transport::Received &received);
+void                                 JoinerPlayFrame(transport::Endpoint &endpoint);
 // The host left its lobby before Start (host_listen.cpp, before its Endpoint closes): its room closed, said kEndSays times to
 // every seated joiner (DC1 kTableClosed), and its seats forgotten.
 void                                 HostTalkClose(transport::Endpoint &endpoint);

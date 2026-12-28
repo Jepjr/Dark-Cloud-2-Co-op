@@ -25,7 +25,7 @@ struct EventLoad {
     char path[96]{};
     char name[32]{};
     int  stack = 0, chara = 0, mode = 0;
-    int  player = 0; // whose event's (its number)
+    int  player = 0; // whose event's (its number); 0: the floor's Spheda course, nobody's (course_loads.hpp)
 };
 
 void ResetEventLoads(PlayerNo player); // its event begins or is over; the registry's line (start.cpp)
@@ -38,9 +38,14 @@ void NoteEventFileAsked();
 bool EventReadsUnderWay();
 
 // Beside a state: the loads of the own events that run, in their order. EventLoadsOf: read back, each value checked; none: malformed.
+// The floor's Spheda course goes with them.
 std::vector<unsigned char>            EventLoadsNow();
 std::optional<std::vector<EventLoad>> EventLoadsOf(const unsigned char *bytes, std::size_t size);
 
+// ... less a course this copy has as the giver has it.
+std::vector<EventLoad> EventLoadsDue(std::vector<EventLoad> loads, const state::GiverArenas &giver);
+// The picture an event's script loads (CoopSeamEventPicture): the course's is noted (course_loads.cpp).
+void NoteCoursePicture(const char *path);
 // On the comer's copy, in its own floor with no event there, before the put. EventLoadsOver: the state did not go in, and they
 // go again (after a put they are the world's).
 void LoadEventsAsGiver(const std::vector<EventLoad> &loads, const state::GiverArenas &giver);

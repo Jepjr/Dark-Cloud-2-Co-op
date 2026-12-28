@@ -1,0 +1,9 @@
+# port/src/object/character/dynamicanime.cpp from Chronicle's port/src/object/character/dynamicanime.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/character/dynamicanime.cpp
+base port/src/object/character/dynamicanime.cpp
+from 4b7d9006499cea957d22dd29851ff43fef20a3d2
+to 3759d459ac515dba019670fe483500b9e77cbecd
+@@ -7,0 +8,1
++#include "coop/seam/coop_seam.hpp"
+@@ -1468,0 +1470,1
++    CoopSeamClothLoaded(&dynNowDA, &dynTopFrame);

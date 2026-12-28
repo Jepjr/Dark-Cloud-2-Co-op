@@ -23,6 +23,7 @@ void CoopSeamFramePads() {
         link::Part(l, link::FramePart::kTalk);
         if (l.lockstep) {
             link::HostPlayFrame(*l.endpoint); // (the host's room in its game under way: a friend seated as it plays on, s8-drop-in)
+            link::JoinerPlayFrame(*l.endpoint); // (... and a joiner's asks for the players beside it)
             link::Part(l, link::FramePart::kRoom);
         }
     }
@@ -153,6 +154,7 @@ void CoopSeamFramePads() {
     const bool host_apart = lockstep.CutOff() || link::PartedFrom(l).Has(*l.first) || !lockstep.members().Now().in.Has(*l.first);
     link::HeardEnded(lockstep, host_apart ? l.first : std::nullopt);
     link::HeardEnding(lockstep, l.first);
+    link::HeardHostLost(lockstep, *l.first); // (after the host's own words: a quit or an ending it told goes first)
     if (l.offers) {
         l.offers->Log(session::LogOf(*l.due));
         link::OffersDone(l);
@@ -288,7 +290,7 @@ int CoopSeamEventJump(int (*once)(), int *request) {
     const bool      story = (!alone || story_call::AnyApart()) && JumpToStory(*jump, *request);
     const int       read = state::ScriptsReadInPlay() - unread;
     const long long asked = transport::Endpoint::NowMs();
-    if (story && story_call::RefusedApart(jump->goer, -3000 - jump->goer.number())) { // (players apart: refused, as DC1 W:20198 its exit)
+    if (story && story_call::RefusedApart(jump->goer, -3000 - jump->goer.number(), EventStart(jump->goer, EventNumberNow()))) { // (players apart: refused, as DC1 W:20198 its exit)
         coop::LogTold(link::g_told, "row: link jump player=" + std::to_string(jump->goer.number()) + " refused: a story scene is still to come and players are apart");
         *request = JumpStays();
         return 1;
@@ -532,6 +534,7 @@ void CoopSeamEventPicture(char **name) {
     if (link::EndingSentTo() == link::EndingScene::kLast) {
         *name = state::LastEndingPicture(*name);
     }
+    NoteCoursePicture(*name);
 }
 
 // _SET_EXIT_FLAG (event_func.cpp), told: the last ending's own end for a player taken there: its save first (state ending_save.hpp). With no

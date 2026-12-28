@@ -398,12 +398,21 @@ std::vector<mgCTexture *> coop::state::PoolOrder() {
 }
 
 void coop::state::OrderPool(const std::vector<mgCTexture *> &order) {
-    std::vector<mgCTexture *> now = PoolOrder(), in = order;
-    std::sort(now.begin(), now.end());
-    std::sort(in.begin(), in.end());
-    if (now == in) { // (the same free slots, in another order)
-        std::copy(order.begin(), order.end(), mgTexManager.texture_stack + mgTexManager.texture_num);
+    const std::vector<mgCTexture *> now = PoolOrder();
+    std::vector<mgCTexture *>       free = now, named = order, spare, out;
+    std::sort(free.begin(), free.end());
+    std::sort(named.begin(), named.end());
+    std::copy_if(now.begin(), now.end(), std::back_inserter(spare), [&](mgCTexture *slot) { return !std::binary_search(named.begin(), named.end(), slot); });
+    auto next = spare.begin();
+    for (mgCTexture *slot : order) {
+        if (std::binary_search(free.begin(), free.end(), slot)) {
+            out.push_back(slot);
+        } else if (next != spare.end()) {
+            out.push_back(*next++);
+        }
     }
+    out.insert(out.end(), next, spare.end());
+    std::copy(out.begin(), out.end(), mgTexManager.texture_stack + mgTexManager.texture_num);
 }
 
 std::vector<mgCTexture *> coop::state::OrderAsGiver(const std::vector<mgCTexture *> &order, int block, const std::vector<GiverTexture> &giver) {
@@ -416,9 +425,12 @@ std::vector<mgCTexture *> coop::state::OrderAsGiver(const std::vector<mgCTexture
         if (turn == order.end() || there == giver.end()) {
             continue;
         }
-        const auto slot = std::find(out.begin(), out.end(), reinterpret_cast<mgCTexture *>(static_cast<std::uintptr_t>(there->at)));
+        mgCTexture *const wanted = reinterpret_cast<mgCTexture *>(static_cast<std::uintptr_t>(there->at));
+        const auto        slot = std::find(out.begin(), out.end(), wanted);
         if (slot != out.end()) {
             std::iter_swap(out.begin() + (turn - order.begin()), slot);
+        } else { // (another body's still: free once that one lies in its own slots)
+            out[static_cast<std::size_t>(turn - order.begin())] = wanted;
         }
     }
     return out;
@@ -524,7 +536,7 @@ struct Named {
     bool      keep_next = false;
     int       held_last = 0;
     // The blocks of the scene before that a map jump's load gives up only as their new ones enter, after the map (editloop.cpp:2368
-    // LoadGameObject's 0xA4, :871 the sky's four), and that nothing has entered yet in this load (SceneGoes to the record's end).
+    // LoadGameObject's 0xA4), and that nothing has entered yet in this load (SceneGoes to the record's end).
     std::vector<int> leaving;
 };
 Named g_named; // LOCAL, lifetime: process (its list made anew at each load's start).
@@ -535,14 +547,12 @@ bool BodySlot(const mgCTexture *texture) {
 
 constexpr int kGameObjects = 0xA4, kSky = 169; // (editloop.cpp:2368, :871)
 
-// A named slot held by the scene before, which this load gives up later: its block is given up now, as the game does it. The sky's only
-// where the record names one in that block: else the place has none of its own, and the game keeps the one before.
+// A named slot held by the scene before, which this load gives up later: its block is given up now, as the game does it.
 bool GivenUp(mgCTextureManager &pool, std::uint16_t slot) {
     const mgCTexture &holder = pool.texture_buf[slot];
     const int         block = holder.block;
     const auto        left = std::find(g_named.leaving.begin(), g_named.leaving.end(), block);
-    if (!Live(holder) || left == g_named.leaving.end() || Own(&holder) || BodySlot(&holder) ||
-        (block != kGameObjects && std::none_of(g_named.list.textures.begin(), g_named.list.textures.end(), [&](const coop::state::TextureSlot &one) { return one.block == block; }))) {
+    if (!Live(holder) || left == g_named.leaving.end() || Own(&holder) || BodySlot(&holder)) {
         return false;
     }
     g_named.leaving.erase(left);
@@ -580,7 +590,10 @@ void coop::state::TexturesNamed(const LoadRecord *from) {
 }
 
 void coop::state::SceneGoes() {
-    g_named.leaving = {kGameObjects, kSky, kSky + 1, kSky + 2, kSky + 3};
+    g_named.leaving = {kGameObjects};
+    for (int block = kSky; mgTexManager.texture_buf != nullptr && block < kSky + 4; ++block) {
+        mgTexManager.DeleteBlock(block);
+    }
 }
 
 std::vector<coop::state::TextureSlot> coop::state::WorldTextureSlots(std::uint16_t &pool) {

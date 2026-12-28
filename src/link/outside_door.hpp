@@ -28,6 +28,9 @@ void DoorHostClosed();
 // The codes this copy's Steam friends sent while it hosts (steam_link.cpp; DC1 NatLaterTick): each punched towards every 250 ms
 // for a minute since it was last heard, beside the typed one, in the lobby and in play; never kept, shown or written.
 void DoorSteamCodes(const std::vector<std::string> &codes);
+// The same for one address: a further player's own copy at a joining PC, whose door the copy that started it said (lobby_talk.cpp; DC1 DCO-4231).
+// `who`: whose it is, for the log.
+void DoorFor(const transport::Address &at, const char *who);
 
 // The joiner's: its ask opened, once a frame while it asks (`in`: the host's Hello came and is this copy's own), and over.
 void DoorJoinOpened(HelloAsk &ask, bool by_code, bool loopback_only);

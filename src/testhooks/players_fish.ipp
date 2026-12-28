@@ -92,6 +92,19 @@ void FishShot(const char *what, coop::PlayerNo player, long long tick) {
     SayFish("shot", player, tick, name + " ok=" + (ok ? "1" : "0"));
 }
 
+// Every fish in the player's own bag.
+std::string FishInBag(coop::PlayerNo player) {
+    std::string fish = "fish:";
+    coop::WithBagInGame(player, [](void *arg) {
+        for (const CGameDataUsed &one : GetUserDataMan()->used_data) {
+            if (one.item_no > 0 && one.used_type == USED_ITEM_TYPE_FISH) {
+                *static_cast<std::string *>(arg) += " " + std::to_string(one.item_no) + ":" + std::to_string(one.data.fish.size);
+            }
+        }
+    }, &fish);
+    return fish;
+}
+
 // The rod in the hero's own record, its own weapon in the bag as the menu's equip leaves it, and the fishing asked as a menu's close asks it.
 void AskWithRod(coop::PlayerNo player, long long tick) {
     if (coop::BeginOwnPass(player)) {
@@ -111,6 +124,7 @@ void AskWithRod(coop::PlayerNo player, long long tick) {
     asks.fishing.rod = ITEM_ID_FISHING_ROD;
     asks.fishing.bait = 0x11F; // (fishing.cpp EsaInfo's first)
     coop::KeepAsks(player, asks);
+    SayFish("had", player, tick, FishInBag(player));
     SayFish("asked", player, tick);
 }
 
@@ -228,15 +242,7 @@ void FishRow(const LocalRow::Setup &setup, long long at, long long tick) {
             if (frame == 60 || frame == 180) {
                 FishShot(frame == 60 ? "lift" : "catch", *player, tick);
             } else if (frame == 200) { // (the game's own way out, as DC2_ROW_FISH_END's)
-                std::string caught;
-                coop::WithBagInGame(*player, [](void *arg) { // (what is in its own bag now)
-                    for (const CGameDataUsed &one : GetUserDataMan()->used_data) {
-                        if (one.item_no > 0 && one.used_type == USED_ITEM_TYPE_FISH) {
-                            *static_cast<std::string *>(arg) += " " + std::to_string(one.item_no) + ":" + std::to_string(one.data.fish.size);
-                        }
-                    }
-                }, &caught);
-                SayFish("bag", *player, tick, "fish:" + caught);
+                SayFish("bag", *player, tick, FishInBag(*player));
                 SayFish("holds", *player, tick, "fish=" + std::to_string(seen.fish) + " struck=" + std::to_string(fisher.fish) + " rod=" + std::to_string(seen.rod) + " bait=" + std::to_string(seen.bait));
                 coop::rod::StopFishing(*player);
                 ToPhase(fisher, FishPhase::kOver);

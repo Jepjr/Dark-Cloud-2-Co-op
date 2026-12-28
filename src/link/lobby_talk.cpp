@@ -38,6 +38,7 @@
 #include "coop/link/hello_ask.hpp"
 #include "coop/link/join_ask.hpp"
 #include "coop/link/link.hpp"
+#include "coop/link/outside_door.hpp"
 #include "coop/lobby/host.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
@@ -86,6 +87,7 @@ struct Joined {
     std::uint64_t                        fit = 0; // this copy's Hello as its says carry it (session HelloFit)
     std::optional<session::Greeting>     again;   // the host says it does not fit: its Hello asked once more
     long                                 again_frames = 0;
+    std::uint64_t                        who = 0; // this copy's player (session LobbySay::who)
 };
 using Seated = session::HostSeat;
 using session::kStartSays;
@@ -99,7 +101,7 @@ struct Talk {
     bool                                begun = false;
     std::vector<PlaySay>                play_heard; // (the host's in a game under way: taken each frame)
     long long                           unfit = 0;  // says from no seat whose copy's Hello is not the host's
-    std::array<session::PlayedSeat, kMaxPlayers> played{};
+    session::PlayedSeats                played{};
 };
 // LOCAL, lifetime: process. The lobby's talk on this copy: the joiner's side (anew at its Hello's same verdict) and the host's
 // (its seats forgotten as its lobby closes), all of it anew at the session's end (LobbySessionEnded).
@@ -122,11 +124,11 @@ PeerIx SeatLink(int seat) {
     return *PeerIx::FromIndex(seat - 1);
 }
 
-void SendSay(Joined &j, const session::LobbySay &say) {
+void SendSay(transport::Endpoint &endpoint, const transport::Address &host, const session::LobbySay &say) {
     unsigned char buffer[wire::kMaxPayload];
     wire::Writer  w(buffer);
     session::WriteLobbySay(w, say);
-    Send(*j.endpoint, j.host, wire::Kind::kLobbySay, w);
+    Send(endpoint, host, wire::Kind::kLobbySay, w);
 }
 
 // The host's lobby ended for this joiner (its closed word, its copy gone): the title's window says why, the room ends (the
@@ -150,8 +152,15 @@ void SayRoom(transport::Endpoint &endpoint, const session::LobbyRoom &room, cons
     session::WriteLobbyRoom(w, room);
     Send(endpoint, to, wire::Kind::kLobbyRoom, w);
 }
+// Every seat the player in this one asked for, for others at their PC, is ready: in a game under way they come in together.
+bool AskedReady(int seat) {
+    return seat < 1 || session::AskedReady(g_talk.seats, lobby::Room().room, g_talk.seats[static_cast<std::size_t>(seat - 1)].who);
+}
 void SayRoom(transport::Endpoint &endpoint, int seat, const transport::Address &to) {
-    SayRoom(endpoint, lobby::RoomFor(seat), to);
+    session::LobbyRoom room = lobby::RoomFor(seat);
+    room.asked = session::Asked(g_talk.seats);
+    room.start = room.start && AskedReady(seat);
+    SayRoom(endpoint, room, to);
 }
 // A say from no seat whose copy's Hello is not the host's: told so, nothing of it kept (the log says one in a hundred: anyone may send them).
 void SayUnfit(transport::Endpoint &endpoint, const transport::Address &to) {
@@ -162,6 +171,52 @@ void SayUnfit(transport::Endpoint &endpoint, const transport::Address &to) {
 }
 void SayRoom(transport::Endpoint &endpoint, int seat) {
     SayRoom(endpoint, seat, *g_talk.seats[static_cast<std::size_t>(seat - 1)].at);
+}
+
+// A say for a player beside the copy it comes from, a second controller at a joining PC (session AskHeard): its seat, taken, kept or given back, or
+// the way to its own copy, for this router. `freed`: how a seat with a copy of its own is let go here.
+template <typename Freed>
+void AskFor(transport::Endpoint &endpoint, const transport::Address &from, const session::LobbySay &say, Freed freed) {
+    int                  seat = 0;
+    const session::AskIs is = session::AskHeard(g_talk.seats, g_talk.played, from, say, seat);
+    const std::string    who = " for a player beside " + from.LogText();
+    if (is == session::AskIs::kNobody) {
+        return;
+    }
+    if (is == session::AskIs::kDoor) { // (at the asker's own address, whatever it says: nobody points this PC at another)
+        DoorFor(transport::Address{.ip = from.ip, .port = say.door}, "another player's game at a joining PC asks its way in");
+        return;
+    }
+    if (is == session::AskIs::kGives) {
+        lobby::SessionLine("room: seat " + std::to_string(seat) + " given back" + who);
+        freed(seat);
+        return;
+    }
+    if (is == session::AskIs::kTakes) {
+        const std::optional<int> open = session::FitsHost(HelloFitSaid(), say.fit) ? lobby::RoomSeat() : std::nullopt;
+        if (!open) {
+            return; // (the room it hears has no open seat: it says so there)
+        }
+        seat = *open;
+        g_talk.seats[static_cast<std::size_t>(seat - 1)] = Seated{.fit = say.fit, .who = say.who, .asker = say.asker};
+        lobby::SessionLine("room: seat " + std::to_string(seat) + " kept" + who);
+        SayRoom(endpoint, session::SeatThere(g_talk.seats, g_talk.played, say.asker), from);
+    }
+    std::string why;
+    if (!lobby::RoomTake(seat, say, &why)) {
+        coop::LogLine("link: lobby refused seat %d: %s\n", seat, why.c_str());
+    }
+}
+
+// Seats kept for players whose asker's copy is gone.
+void AskedSeats() {
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        if (session::AskedSeatOver(g_talk.seats, g_talk.played, s)) {
+            lobby::SessionLine("room: seat " + std::to_string(s) + " is free again: nobody asks for it any more");
+            lobby::RoomLeave(s, true);
+            g_talk.seats[static_cast<std::size_t>(s - 1)] = Seated{};
+        }
+    }
 }
 
 // The session's players: every seat the room gives (RoomSeats) and any seated past them: a seat open at Start is a player not in
@@ -180,6 +235,7 @@ wire::PlayerSet SessionPlayers(const session::LobbyRoom &room) {
 // The session's link on the lobby's own Endpoint (handed over, never closed between: another copy on the PC could take its
 // port then, s7-pt1-crash), this copy playing `seat`; the host's copy (`centre`) links to every seated joiner, a joiner to
 // the host's copy alone, for every other player (the star, G2).
+// A seat asked for a player beside another's copy is taken and its own copy comes later, as a friend's does: open to the session (`room.asked`).
 void Begin(std::unique_ptr<transport::Endpoint> endpoint, int seat, const session::LobbyRoom &room, bool loopback, bool centre) {
     const int port = endpoint->port();
     for (int i = 0; i < kMaxPlayers; ++i) { // (the lobby's watch rows: the link sets its own)
@@ -190,7 +246,7 @@ void Begin(std::unique_ptr<transport::Endpoint> endpoint, int seat, const sessio
     start.session = SessionPlayers(room);
     start.open = wire::PlayerSet();
     for (int s = 1; s <= kMaxPlayers; ++s) {
-        const bool taken = room.seats[static_cast<std::size_t>(s - 1)].state != session::SeatState::kOpen;
+        const bool taken = room.seats[static_cast<std::size_t>(s - 1)].state != session::SeatState::kOpen && room.asked[static_cast<std::size_t>(s - 1)] == 0;
         start.open = taken ? *start.open : start.open->With(wire::PlayerSet::Of(*PlayerNo::FromNumber(s)));
     }
     std::vector<Peer> seated;
@@ -235,7 +291,8 @@ void PlayedSeats(transport::Endpoint &endpoint) {
         const PlayerNo            player = *PlayerNo::FromNumber(s);
         session::PlayedSeat      &played = g_talk.played[static_cast<std::size_t>(s - 1)];
         const session::LobbySeat &seat = lobby::Room().room.seats[static_cast<std::size_t>(s - 1)];
-        if (s == lobby::Room().room.yours || g_talk.seats[static_cast<std::size_t>(s - 1)].at || lobby::LocalSeatWaits(s)) {
+        if (s == lobby::Room().room.yours || g_talk.seats[static_cast<std::size_t>(s - 1)].at ||
+            session::SeatHeldFor(g_talk.seats, g_talk.seats[static_cast<std::size_t>(s - 1)].who) == s || lobby::LocalSeatWaits(s)) {
             continue; // (the host's own, a friend's in the lobby now, or a new player's here whose game has not come yet)
         }
         const bool in = roster::In(player), here = InGroup(player);
@@ -281,10 +338,32 @@ void JoinerTalkTake(std::unique_ptr<transport::Endpoint> endpoint, const transpo
     if (const std::optional<session::Hello> own = lobby::OwnHello()) { // (whole: its verdict was given by it)
         g_talk.joiner.fit = session::HelloFit(*own);
     }
+    g_talk.joiner.who = lobby::OwnWho();
     lobby::RoomOpenJoiner();
+    lobby::AskerPortIs(g_talk.joiner.endpoint->port());
 }
 
 namespace {
+
+// What this copy says to its host for the players beside it (lobby LocalAsks), in the lobby and in play.
+void SayAsks(transport::Endpoint &endpoint, const Joined &j, bool again) {
+    for (session::LobbySay &each : lobby::LocalAsks(again)) {
+        each.fit = j.fit;
+        each.asker = j.who;
+        for (int i = each.bye ? kEndSays : 1; i > 0; --i) {
+            SendSay(endpoint, j.host, each);
+        }
+    }
+}
+
+// The door of a game this copy started for a player here, from that game, on this PC: on to the host as this copy's word (DC1 DCO-4231).
+void DoorHeard(transport::Endpoint &endpoint, const Joined &j, const transport::Received &received) {
+    wire::Reader                           reader = received.datagram.payload("lobby say");
+    const std::optional<session::LobbySay> say = (received.from.ip >> 24) == 127 ? session::ReadLobbySay(reader) : std::nullopt;
+    if (say && say->door != 0 && say->asker == 0) {
+        SendSay(endpoint, j.host, {.fit = j.fit, .who = say->who, .asker = j.who, .door = say->door});
+    }
+}
 
 // The host's Hello, asked again as it says this copy's does not fit, judged anew: true when it differs, and the lobby is over for this copy.
 bool JudgedAgain(Joined &j, const transport::Received &received) {
@@ -314,9 +393,10 @@ void JoinerTalkFrame() {
     if (lobby::Room().role != lobby::RoomRole::kJoiner) { // this copy left the lobby (its Circle): its Bye, then its Endpoint closes
         session::LobbySay bye = j.said;
         bye.ready = false;
+        bye.who = j.who;
         bye.bye = true;
         for (int i = 0; i < kEndSays; ++i) {
-            SendSay(j, bye);
+            SendSay(*j.endpoint, j.host, bye);
         }
         lobby::SessionLine("room: this copy left the lobby: its Bye said");
         j = Joined{};
@@ -332,15 +412,22 @@ void JoinerTalkFrame() {
     }
     session::LobbySay mine = lobby::Room().mine;
     mine.fit = j.fit;
-    if (j.frames++ % kSayEvery == 0 || !(mine == j.said)) {
-        SendSay(j, mine);
+    mine.who = j.who;
+    const bool again = j.frames++ % kSayEvery == 0;
+    if (again || !(mine == j.said)) {
+        SendSay(*j.endpoint, j.host, mine);
         j.said = mine;
     }
+    SayAsks(*j.endpoint, j, again); // (the players beside this copy's whose own are not there yet)
     while (std::optional<transport::Received> received = j.endpoint->Receive()) {
         if (received->datagram.header().kind == wire::Kind::kHelloAnswer) {
             if (JudgedAgain(j, *received)) {
                 return;
             }
+            continue;
+        }
+        if (received->datagram.header().kind == wire::Kind::kLobbySay) {
+            DoorHeard(*j.endpoint, j, *received);
             continue;
         }
         if (received->datagram.header().kind != wire::Kind::kLobbyRoom || !(received->from == j.host)) {
@@ -365,11 +452,12 @@ void JoinerTalkFrame() {
         }
         lobby::RoomHeard(*room);
         if (room->start && room->yours != 0) {
-            const transport::Address host = j.host;
             std::unique_ptr<transport::Endpoint> endpoint = std::move(j.endpoint);
-            j = Joined{};
-            j.host = host;
-            Begin(std::move(endpoint), room->yours, *room, (host.ip >> 24) == 127, false);
+            j = Joined{.host = j.host, .fit = j.fit, .who = j.who};
+            Begin(std::move(endpoint), room->yours, *room, (j.host.ip >> 24) == 127, false);
+            if (lobby::RoomBegun()) { // (the host started: the games of the others here start now, and come into it: DC1 HandOffGuestLocals)
+                lobby::LocalStart();
+            }
             return;
         }
     }
@@ -407,6 +495,10 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
         if (!say) {
             continue;
         }
+        if (say->asker != 0) {
+            AskFor(*endpoint, received->from, *say, [&](int seat) { SeatFreed(*endpoint, seat, false); });
+            continue;
+        }
         int seat = 0;
         for (int s = 1; s <= kMaxPlayers; ++s) { // (the host's own seat has no address: skipped by `at`)
             seat = g_talk.seats[static_cast<std::size_t>(s - 1)].at == received->from ? s : seat;
@@ -428,9 +520,10 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
             continue; // (its seat is freed below)
         }
         if (is == session::SayIs::kAsks) {
-            // (a player on this PC who sat down here: the seat waits for its game)
-            const std::optional<int> held = (received->from.ip >> 24) == 127 ? lobby::LocalSeatFor(say->profile) : std::nullopt;
-            const std::optional<int> open = held ? held : lobby::RoomSeat();
+            // (a player who sat down here, or at a joining PC: the seat waits for its game)
+            const std::optional<int> held = lobby::LocalSeatFor(say->who);
+            const int                asked = session::SeatHeldFor(g_talk.seats, say->who);
+            const std::optional<int> open = held ? held : asked != 0 ? std::optional<int>(asked) : lobby::RoomSeat();
             if (!open) {
                 SayRoom(*endpoint, 0, received->from);
                 continue;
@@ -439,6 +532,7 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
             Seated &seated = g_talk.seats[static_cast<std::size_t>(seat - 1)];
             seated.at = received->from;
             seated.fit = say->fit;
+            seated.who = say->who;
             endpoint->SetLink(SeatLink(seat), received->from); // (the watch's row: its reader thread answers the joiner's probes)
             lobby::SessionLine("room: player " + std::to_string(seat) + " in from " + received->from.LogText());
             if (held) {
@@ -450,6 +544,7 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
             coop::LogLine("link: lobby refused seat %d: %s\n", seat, why.c_str());
         }
     }
+    AskedSeats();
     for (int s = 1; s <= kMaxPlayers; ++s) { // each seat's link: quiet, probed; gone by the system's word or kLobbyUnheardMs (DC1 kSilence)
         Seated &seated = g_talk.seats[static_cast<std::size_t>(s - 1)];
         if (!seated.at) { // (the host's own seat has no address)
@@ -475,7 +570,9 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
     }
     g_talk.said = room;
     if (room.start && ++g_talk.start_says >= kStartSays) {
-        Begin(std::move(endpoint), room.yours, room, lobby::HostLoopback(), true);
+        session::LobbyRoom begun = room;
+        begun.asked = session::Asked(g_talk.seats);
+        Begin(std::move(endpoint), room.yours, begun, lobby::HostLoopback(), true);
         return nullptr;
     }
     return endpoint;
@@ -513,6 +610,33 @@ void HostPlayHeard(const transport::Received &received) {
     }
 }
 
+void JoinerPlayHeard(transport::Endpoint &endpoint, const transport::Received &received) {
+    const Joined &j = g_talk.joiner;
+    if (lobby::Room().role != lobby::RoomRole::kJoiner || !lobby::RoomBegun()) {
+        return;
+    }
+    if (received.datagram.header().kind == wire::Kind::kLobbySay) {
+        DoorHeard(endpoint, j, received);
+        return;
+    }
+    wire::Reader                     reader = received.datagram.payload("lobby room");
+    std::optional<session::LobbyRoom> room = received.from == j.host ? session::ReadLobbyRoom(reader) : std::nullopt;
+    if (room && room->yours == lobby::Room().room.yours) { // (its own seat's: never a word that is about no seat)
+        room->start = true; // (it began: a seat's own start is the lobby's word)
+        room->waits = JoinWait::kNone;
+        lobby::RoomHeard(*room);
+    }
+}
+
+void JoinerPlayFrame(transport::Endpoint &endpoint) {
+    Joined &j = g_talk.joiner;
+    if (lobby::Room().role != lobby::RoomRole::kJoiner || !lobby::RoomBegun()) {
+        return;
+    }
+    j.fit = HelloFitSaid() != 0 ? HelloFitSaid() : j.fit; // (its mods and settings as they are now)
+    SayAsks(endpoint, j, j.frames++ % kSayEvery == 0);
+}
+
 void HostPlayFrame(transport::Endpoint &endpoint) {
     // (another player's copy takes nobody in: a friend who asked it by mistake hears nothing from it, and is told so in kLobbyUnheardMs)
     endpoint.TakesFriends(lobby::Room().role == lobby::RoomRole::kHost && lobby::RoomBegun());
@@ -537,6 +661,21 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
     std::vector<PlaySay> heard;
     heard.swap(g_talk.play_heard);
     for (const PlaySay &each : heard) {
+        if (each.say.asker != 0) {
+            AskFor(endpoint, each.from, each.say, [&](int asked) {
+                if (g_talk.seats[static_cast<std::size_t>(asked - 1)].row) {
+                    freed(asked, false);
+                    return;
+                }
+                lobby::RoomLeave(asked, false);
+                g_talk.seats[static_cast<std::size_t>(asked - 1)] = Seated{};
+            });
+            const int asker = session::SeatThere(g_talk.seats, g_talk.played, each.say.asker);
+            if (each.say.door == 0 && session::SpeaksFrom(g_talk.seats, g_talk.played, asker, each.from)) {
+                SayRoom(endpoint, asker, each.from); // (a player's in the session hears the room by its asks alone)
+            }
+            continue;
+        }
         int seat = session::SeatAt(g_talk.seats, each.from);
         const session::SayIs asks = session::SayHeard(g_talk.seats, seat, each.say, HelloFitSaid());
         if (asks == session::SayIs::kNobody) {
@@ -577,17 +716,19 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
                 const auto   has = endpoint.LinkAddress(link);
                 row = (i < kMaxPlayers ? has == say_from : !has.has_value()) ? std::optional<PeerIx>(link) : std::nullopt;
             }
-            const std::optional<int> held = row && (each.from.ip >> 24) == 127 ? lobby::LocalSeatFor(each.say.profile) : std::nullopt; // (as before Start)
-            const std::optional<int> open = held ? held : row ? lobby::RoomSeat() : std::nullopt;
+            const std::optional<int> held = row ? lobby::LocalSeatFor(each.say.who) : std::nullopt; // (as before Start)
+            const int                asked = row ? session::SeatHeldFor(g_talk.seats, each.say.who) : 0;
+            const std::optional<int> open = held ? held : asked != 0 ? std::optional<int>(asked) : row ? lobby::RoomSeat() : std::nullopt;
             if (!open) {
                 SayRoom(endpoint, 0, each.from);
                 continue;
             }
             seat = *open;
             Seated &seated = g_talk.seats[static_cast<std::size_t>(seat - 1)];
-            seated = Seated{};
+            seated = Seated{.asker = seated.asker};
             seated.at = each.from;
             seated.fit = each.say.fit;
+            seated.who = each.say.who;
             seated.row = row;
             if (!endpoint.LinkAddress(*row)) {
                 endpoint.SetLink(*row, each.from); // (the watch's row: this reader thread answers the friend's probes)
@@ -602,6 +743,7 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
             coop::LogLine("link: lobby refused seat %d: %s\n", seat, why.c_str());
         }
     }
+    AskedSeats();
     for (int s = 1; s <= kMaxPlayers; ++s) {
         Seated &seated = g_talk.seats[static_cast<std::size_t>(s - 1)];
         if (!seated.row || !seated.at) {
@@ -617,7 +759,7 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
         }
         const session::LobbySeat taken = lobby::Room().room.seats[static_cast<std::size_t>(s - 1)];
         const bool               started = seated.start_says >= 0;
-        session::SeatFacts       facts{.in = ArriverIn(player), .plays = PlaysOrOffered(player), .ready = taken.state == session::SeatState::kReady};
+        session::SeatFacts       facts{.in = ArriverIn(player), .plays = PlaysOrOffered(player), .ready = taken.state == session::SeatState::kReady && AskedReady(s)};
         const std::string        gone = started && (facts.in || seated.start_says < kStartSays) ? "" : seated.watch.Frame(endpoint, *seated.row, kLobbyUnheardMs);
         // Where it starts: a town the game names, never a guess. None now: its start waits, and why is said to it.
         const bool       looks = !started && facts.ready && (seated.waits == JoinWait::kNone || now % kTownAgain == 0);
@@ -643,7 +785,7 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
             lobby::RoomWaits(s, JoinWait::kNone);
             lobby::RoomBack(s, *seated.handed_back);
             g_talk.played[static_cast<std::size_t>(s - 1)].was.reset(); // (on its way in, as from its start: PlayedSeats)
-            seated = Seated{};
+            session::SeatPlays(seated, g_talk.played[static_cast<std::size_t>(s - 1)]);
             break;
         case session::SeatFrame::kWaits:
             lobby::RoomWaits(s, town.waits);

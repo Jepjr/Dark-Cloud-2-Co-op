@@ -467,7 +467,10 @@ void PartyLines(long long tick, bool floor) {
             " tick=" + std::to_string(tick) + " frames=" + std::to_string(shown.frames) + " face=" + std::to_string(row.face_chr) +
             box(row.face) + " name=\"" + row.name_text + "\"" + box(row.name) + " life=" + std::to_string(row.hp) + "/" +
             std::to_string(row.hp_max) + box(row.life) + " place=\"" + row.place_text + "\"" + box(row.place) + " ring" + box(row.ring) +
-            " ailments=" + std::to_string(row.ailments) + box(row.ailments_at));
+            " ailments=" + std::to_string(row.ailments) + box(row.ailments_at) +
+            (row.hits.w > 0.0f ? " hits=" + std::to_string(row.hits_used) + "/" + std::to_string(row.hits_par) + box(row.hits) +
+                                     " ball=" + std::to_string(row.ball_color) + box(row.ball) + (row.ball_sheet ? " sheet=1" : " sheet=0")
+                               : ""));
     }
     if (!any && shown.asked > 0) { // the game's HUD asked, and there was no other player to show
         Say("row: party-none tick=" + std::to_string(tick) + " asked=" + std::to_string(shown.asked));

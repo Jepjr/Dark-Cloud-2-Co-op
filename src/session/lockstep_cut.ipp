@@ -380,6 +380,34 @@ bool Lockstep::Silent(PlayerNo player) const {
     return NowMs() - link->last_game_ms > (link->loads ? settings_.load_gone_ms : settings_.unheard_gone_ms);
 }
 
+// A copy that stood (a load, a PC asleep) has read nothing meanwhile, so the host's silence counts only once it was asked again for a third of the
+// rule's time with no stand between. What the system or Steam says of its copy needs no such wait. One that said it quits is HeardEnded's (link).
+bool Lockstep::HostGone(PlayerNo host) {
+    constexpr long long            kStoodMs = 1000;
+    const int                      row = host.row();
+    const long long                now = NowMs();
+    const Departure               &gone = departed_[row];
+    const std::optional<long long> quiet = Quiet(host, now);
+    const bool                     first = host_looked_ms_ < 0;
+    if (first || now - host_looked_ms_ >= kStoodMs) {
+        host_asked_ms_ = now;
+    }
+    host_looked_ms_ = now;
+    if (settings_.own.Has(host) || !quiet) { // (never heard: an arriver's own first wait)
+        return false;
+    }
+    if (host_anew_) {
+        return true;
+    }
+    if (gone.leave >= 0 && SaidQuit(OutOfLeave(gone.leave_why))) {
+        return false;
+    }
+    if (first || *quiet < kQuietMs) {
+        check_resets_[row] = ctl_.StatusTo(host).value_or(transport::LinkStatus{}).resets; // (its port's reset past this is the system's word)
+    }
+    return (*quiet >= kQuietMs && !Closed(host, 0).empty()) || (Silent(host) && now - host_asked_ms_ >= settings_.unheard_gone_ms / 3);
+}
+
 // A cut copy hears a player who quit play again: a frame, or a word of its world, under its copy's new session. It is back with the group this copy is
 // out of, or alone from there on, and may serve this one: no longer one that quit.
 // Cut or not, once it says where its group stands: it is told where this one does then, and may ask it (s14-who-serves).

@@ -417,26 +417,6 @@ void CoopSeamMenuMemoryOver(const mgCMemory &memory) {
     WindowsOver(memory);
 }
 
-// A fishing that ended (s10-fished-before). Its rod, float, hook and the hero's fishing moves lay on, live, till the next fishing or the next
-// load of the hero's body, and fishing.cpp's own words still name them, so the state counted them as in use: a copy that had not loaded that
-// fishing took no state in from one where somebody had ever fished. The memory a town's fishing loads into is an arena of its own
-// (editloop.cpp TownMenuFishingStart); a floor's is the scene's stack 5, which only begins anew, and only while the fishing's own lie in it.
-void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &sounds, mgCMemory &fish, mgCMemory &moves, mgCMemory &read) {
-    // (its banks lie there too, and a sound whose bank is gone can no longer be stopped by its number (snd_mngr.cpp sndSeStop): a reel that turns as another
-    // player's door ends the fishing is stopped first, as sgRestartFishing stops both ports, which are the fishing's own while it runs)
-    sndSeAllStop(SND_PORT_ENEMY);
-    sndSeAllStop(SND_PORT_MENU);
-    const bool lies = dc2::memory::ArenaLifetime::Capture(bait).IsLive();
-    for (mgCMemory *const own : {&bait, &sounds, &fish, &moves, &read}) {
-        own->stSetBuffer(nullptr, 0);
-    }
-    if (info->load_buff != nullptr) {
-        info->load_buff->stSetBuffer(nullptr, 0);
-    } else if (mgCMemory *const stack = lies ? info->scene->GetStack(5) : nullptr; stack != nullptr) {
-        info->scene->AssignStack(5); // (as the fishing's own start did: whoever still has a thing there lets go of it first)
-    }
-}
-
 // A place that ended: every mode of the game starts the main stack over (dng_main.cpp, editloop.cpp, title.cpp), and in it lay all that
 // the one before had made. A floor's event window (dng_main.cpp EventMess) held the dungeon's messages on in the town, so a host who had
 // been on a floor gave no world a friend's copy could take (s10-held-table). The main stack alone: another arena may be begun as it is
@@ -448,6 +428,11 @@ void coop::state::MainStackBegun(const void *arena) {
     if (const int held = WindowsOver(*GetMainStack()); held > 0) {
         LogLine("state: %d message tables let go with the windows of the place before\n", held);
     }
+}
+
+void CoopSeamClothLoaded(CDynamicAnime **cloth, mgCFrame **top) {
+    *cloth = nullptr;
+    *top = nullptr;
 }
 
 void CoopSeamMesTable(const dc2::text::MessageTable *holder) {

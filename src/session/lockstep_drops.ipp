@@ -138,6 +138,7 @@ void Lockstep::JudgeRestarts() {
             continue;
         }
         restarted_[row] = false;
+        host_anew_ = host_anew_ || SessionFirst(player);
         const std::optional<Group> group = members_.At(next_);
         Departure                 &gone = departed_[row];
         if (!settings_.own.Has(player) && !InNow().Has(player)) {

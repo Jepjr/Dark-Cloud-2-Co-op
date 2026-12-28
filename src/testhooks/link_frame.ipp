@@ -37,7 +37,7 @@ void coop::testhooks::WorldMapFrame(const coop::link::Now &now, void (*say)(cons
             continue;
         }
         if (const auto player = coop::PlayerNo::FromNumber(number); player && coop::BodyOf(*player) != nullptr) {
-            if (floor > 0) {
+            if (floor > 0 || named) { // (a town by its name: everyone here has joined, as in play, so whoever goes there later stands there too)
                 coop::link::TakenForTest(); // (the dungeon's first event runs on the tick its mode starts: they stand there by then, as in play)
             }
             coop::LeaveByMenu(*player, floor > 0 ? LOOP_DUNGEON : LOOP_EDIT, map, floor);
@@ -216,6 +216,7 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
     }
     if (g_link_row.quit_copy == copy && (g_link_row.quit_at_offer ? now.offers > 0 : g_link_row.quit_tick >= 0 && (g_link_row.quit_at_frame ? now.next - 1 : row_tick) >= g_link_row.quit_tick)) {
         Say("row: link quit copy=" + std::to_string(copy) + " tick=" + std::to_string(row_tick));
-        std::exit(0); // as a closed window ends the game (PumpHost): its exit handlers, the link's Leave first
+        link::Close("a row's player leaves", true); // (said as left, whoever plays here: the host's own way out would end the row's session)
+        std::exit(0); // as a closed window ends the game (PumpHost)
     }
 }

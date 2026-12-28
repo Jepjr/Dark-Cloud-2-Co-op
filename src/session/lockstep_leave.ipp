@@ -17,7 +17,10 @@ std::optional<Tick> Lockstep::Leave(LeaveWhy why) {
         }
         // Its next frame: after every frame given (a load's word's too, taken back first: Load::Stop), never before the delay's.
         const Tick       frame = std::max(own_last_[player.row()] + 1, next_ + delay());
-        const FrameInput rest = AtRest(OwnLastInput(player));
+        FrameInput rest = AtRest(OwnLastInput(player));
+        if (why == LeaveWhy::kWentOn) { // (it plays on: these frames are its own group's too, and a button held over them is no new press after: DC1 DCO-758)
+            rest.buttons = OwnLastInput(player).buttons;
+        }
         RestThrough(player, frame - 1, rest);
         std::vector<Command> commands = {Make(OutCommand{player, OutOfLeave(why)})};
         if (player == OwnFirst()) {

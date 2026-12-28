@@ -51,18 +51,43 @@ std::uint32_t NextNumber(PlayerNo starter);
 // A player of the session in another place than this one; any such.
 bool Apart(PlayerNo player);
 bool AnyApart();
+// What a starter asked for, kept while its call asks, so it begins by itself once who said yes is there (DC1 coop_worlds.cpp:13535
+// CoopWorldsStoryGatherDue, :19363 DoorYes: "it starts by itself"; nobody asks it again). kNone: the call alone, its starter asks again.
+struct Start {
+    enum class Kind : std::uint8_t {
+        kNone,
+        kDoor,  // a town's or a house's door: DoorName, 1 where it leads out
+        kWay,   // a menu's way out: its result, its WayPrice
+        kEvent, // an event of the place: its number, the row of the question answered in it (-1: none)
+        kCount
+    };
+    Kind          kind = Kind::kNone;
+    std::int32_t  number[4] = {};
+    std::uint32_t at = 0; // the place it was asked in (players leave.hpp PlaceHere)
+};
 // A story scene to come by the starter's door, way, jump or talk while players of the session are in other places is refused, as DC1
 // (coop_worlds.cpp:11730 Refuse, :14312 PickRefuseApart, :14333 GatherRefuseApart, :11974 its Georama event): it does not go, and
 // nobody's scene starts. Each player apart is called (the starter's call asks; one still asking is not asked again) and is shown in its
 // row on the starter's screen as needed ("Needed for a Story Scene", once a scene and again after 4 s: key). In the step, every copy
-// alike. true: refused.
-bool RefusedApart(PlayerNo starter, int key);
-// Once a step on every copy of the group: a call of a starter here is over once each player apart said no to it, or gave its way up; who said yes
-// is on its way (WayTo) and is waited for by the call alone: nobody here stops. Back: who gave its way up, of the calls that ended now.
+// alike. true: refused, and start (the last one asked for) is what begins once they came. false as well for a start that begins now
+// (Begins) with nobody apart but who said no to its call: they stay out of it.
+bool RefusedApart(PlayerNo starter, int key, const Start &start);
+// Once a step on every copy of the group, at: the place it stands in (0: between two): a call of a starter here is over once each player apart
+// said no to it, or gave its way up; who said yes is on its way (WayTo) and is waited for by the call alone: nobody here stops. With a yes that came,
+// what was asked for is due. A starter who stands in another place than it asked in drops it, call and all (DC1 :23018, :13558). Back: who
+// gave its way up, of the calls that ended now.
 struct NotCome {
     PlayerNo starter, player;
 };
-std::vector<NotCome> CallsOver();
+std::vector<NotCome> CallsOver(std::uint32_t at);
+// The start that is due; and one that begins now (Begins), until RefusedApart let it through or BeginsOver.
+std::optional<Start> DueOf(PlayerNo starter);
+std::optional<Start> BeginningOf(PlayerNo starter);
+void                 Begins(PlayerNo starter);
+void                 BeginsOver(PlayerNo starter);
+// The calls that ended elsewhere before who they asked here had come: dropped by their starter ("cancelled the invite", DC1 :18914). Once.
+std::vector<NotCome> TakeCancelled();
+void                 ResetCancelled(PlayerNo player); // (its line in players' record registry: start.cpp)
 // The starter that player is on its way to: a yes to a story call that still asks is the way there, kept by nothing else, so whichever group the player
 // is in goes on with it. Two or more who said yes to each other: the lowest stays and the others come. Nothing: none, or it is with the starter.
 std::optional<PlayerNo> WayTo(PlayerNo player);
@@ -100,7 +125,7 @@ void              ResetNeeds(); // (its line in players' whole-record registry: 
 
 void                       Reset();
 void                       ResetPlayer(PlayerNo player); // (its line in players' record registry: start.cpp)
-constexpr std::size_t      kBytes = 2 * kMaxPlayers * kWords * 4;
+constexpr std::size_t      kBytes = 2 * kMaxPlayers * kWords * 4 + kMaxPlayers * 8 * 4;
 std::vector<unsigned char> Bytes();
 bool                       Take(std::span<const unsigned char> bytes, bool put = true); // false: malformed, nothing taken (put false: only whether they are)
 

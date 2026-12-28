@@ -53,6 +53,13 @@ struct BallSeen {
     float gauge = 0.0f;
 };
 std::optional<BallSeen> BallSeenOf(PlayerNo player);
+// What a friend sees of a player's play (the party's rows; decision 228): the hits it has used of the par it was given, from its first shot on. Its last
+// count stays when its ball or the course is gone, until the floor ends or has another course. Nothing before its first shot.
+struct HitsSeen {
+    int                hits = 0, par = 0;
+    std::optional<int> color; // its ball's now, as the game numbers them (0 red, 1 blue); none: its play is over
+};
+std::optional<HitsSeen> HitsSeenOf(PlayerNo player);
 bool Holed(PlayerNo player); // its ball is in this course's hole
 int  FewestHits();           // ... with the fewest hits yet on this floor (0: none is in)
 // A row's alone (DC2_ROW_SPHEDA_ANY): a hero with no swing of its own yet may play, with that club. No play sets it.

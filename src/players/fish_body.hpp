@@ -24,7 +24,7 @@ public:
     FisherBodyIn &operator=(const FisherBodyIn &) = delete;
 
 private:
-    bool in_ = false;
+    std::optional<PlayerNo> in_; // whose
 };
 
 bool FishesByLead(); // someone does now

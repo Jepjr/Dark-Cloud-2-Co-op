@@ -481,6 +481,9 @@ struct PartyRowShown {
     char     place_text[64]{};
     unsigned ailments = 0;      // the ailments whose icons it showed (the game's CHARA_STATUS bits), and the box round them all
     PartyBox ailments_at;
+    PartyBox hits, ball;               // its Spheda count and the ball before it
+    int      hits_used = 0, hits_par = 0, ball_color = -1; // (-1: no ball drawn)
+    bool     ball_sheet = false;       // the ball is Spheda's own
 };
 struct PartyShown {
     long          asked = 0;                // frames the game's HUD asked for the rows (drawn or none to draw)

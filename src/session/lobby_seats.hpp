@@ -29,6 +29,9 @@ struct HostSeat {
     std::optional<transport::Address> at;
     LinkWatch                         watch;
     std::uint64_t                     fit = 0; // its last say's (HelloFit): judged again each frame, as the host's own may change
+    std::uint64_t                     who = 0;    // its player (LobbySay::who)
+    std::uint64_t                     asker = 0;  // the player whose copy asked for the seat (0: its own did)
+    long                              unsaid = 0; // frames since that copy asked for it last, its own copy not there yet
     // In a game under way: the link row its watch probes by (the table's free rows from its top: the session's own rows are taken
     // from its foot, link TakeArriver), and the times Start was said to it once it is the session's (-1: it is not;
     // kStartSays: all said, its player not in yet).
@@ -46,7 +49,11 @@ using HostSeats = std::array<HostSeat, kMaxPlayers>;
 struct PlayedSeat {
     std::optional<LobbySeat> was;
     LinkWatch                watch;
+    // Its player and their copy's address as they went from the lobby into the session: that copy may ask for a player beside it in play too.
+    std::uint64_t                     who = 0;
+    std::optional<transport::Address> at;
 };
+using PlayedSeats = std::array<PlayedSeat, kMaxPlayers>;
 
 // The seat an address holds in the game under way (its link row set), 0 for none.
 inline int SeatAt(const HostSeats &seats, const transport::Address &from) {
@@ -56,6 +63,89 @@ inline int SeatAt(const HostSeats &seats, const transport::Address &from) {
         seat = one.row && one.at == from ? s : seat;
     }
     return seat;
+}
+
+// The seat asked for a player whose own copy is not there yet, 0 for none: that copy takes it whatever its address, which the seat has from then on
+// (DC1 DCO-4225: never the asker's address).
+inline int SeatHeldFor(const HostSeats &seats, std::uint64_t who) {
+    int seat = 0;
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        const HostSeat &one = seats[static_cast<std::size_t>(s - 1)];
+        seat = who != 0 && one.who == who && !one.at ? s : seat;
+    }
+    return seat;
+}
+
+// The seat of a player whose own copy is there, in the lobby or in the session, 0 for none; and whether that copy is at `from`.
+inline int SeatThere(const HostSeats &seats, const PlayedSeats &played, std::uint64_t who) {
+    int seat = 0;
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        const HostSeat   &one = seats[static_cast<std::size_t>(s - 1)];
+        const PlayedSeat &plays = played[static_cast<std::size_t>(s - 1)];
+        seat = who != 0 && ((one.who == who && one.at) || (plays.who == who && plays.at)) ? s : seat;
+    }
+    return seat;
+}
+inline bool SpeaksFrom(const HostSeats &seats, const PlayedSeats &played, int seat, const transport::Address &from) {
+    const auto s = static_cast<std::size_t>(seat - 1);
+    return seat != 0 && (seats[s].at == from || played[s].at == from);
+}
+
+// A say of one copy for another player beside it (LobbySay::asker).
+enum class AskIs {
+    kNobody, // not from a seated copy, or for one who has a seat of its own by now: nothing of it is taken
+    kTakes,  // it wants a seat
+    kSeats,  // the seat it asked for: kept for it, its choice taken
+    kGives,  // it gives that seat back
+    kDoor,   // the way to that player's own copy: punched towards (punch_list.hpp), no seat asked for
+};
+inline AskIs AskHeard(HostSeats &seats, const PlayedSeats &played, const transport::Address &from, const LobbySay &say, int &seat) {
+    const int asker = SeatThere(seats, played, say.asker), there = SeatThere(seats, played, say.who);
+    seat = there != 0 ? there : SeatHeldFor(seats, say.who);
+    if (!SpeaksFrom(seats, played, asker, from)) {
+        return AskIs::kNobody;
+    }
+    if (say.door != 0) {
+        return AskIs::kDoor;
+    }
+    if (say.who == 0 || (seat != 0 && seats[static_cast<std::size_t>(seat - 1)].asker != say.asker)) {
+        return AskIs::kNobody;
+    }
+    if (say.bye) {
+        return seat != 0 ? AskIs::kGives : AskIs::kNobody;
+    }
+    if (seat != 0 && there == 0) {
+        seats[static_cast<std::size_t>(seat - 1)].unsaid = 0;
+    }
+    return there != 0 ? AskIs::kNobody : seat != 0 ? AskIs::kSeats : AskIs::kTakes;
+}
+
+// A frame of a seat asked for whose player's own copy is not there: true as it is free again, the asker's copy gone or silent about it for thirty
+// seconds (DC1's 3 kSilence for a seat that awaits its copy: the asker says nothing while it loads). Said again and again it is nobody else's
+// meanwhile (DC1 DCO-4227).
+inline constexpr long kAskUnsaid = 900;
+inline bool AskedSeatOver(HostSeats &seats, const PlayedSeats &played, int seat) {
+    HostSeat &one = seats[static_cast<std::size_t>(seat - 1)];
+    return one.who != 0 && one.asker != 0 && !one.at && (SeatThere(seats, played, one.asker) == 0 || ++one.unsaid > kAskUnsaid);
+}
+
+// The seats asked for whose players' own copies are not there yet, as each seated reader's room says them: who asked knows its own by their numbers,
+// and at Start every copy knows by them who comes later (link Begin).
+inline std::array<std::uint64_t, kMaxPlayers> Asked(const HostSeats &seats) {
+    std::array<std::uint64_t, kMaxPlayers> asked{};
+    for (std::size_t s = 0; s < seats.size(); ++s) {
+        asked[s] = seats[s].asker != 0 && !seats[s].at ? seats[s].who : 0;
+    }
+    return asked;
+}
+
+// Whether every player `who` asked a seat for is ready, their own copies not there yet.
+inline bool AskedReady(const HostSeats &seats, const LobbyRoom &room, std::uint64_t who) {
+    bool ready = true;
+    for (std::size_t s = 0; s < seats.size(); ++s) {
+        ready = ready && (who == 0 || seats[s].asker != who || seats[s].at || room.seats[s].state == SeatState::kReady);
+    }
+    return ready;
 }
 
 // Whether a copy's Hello fits the host's own, each as its HelloFit.
@@ -91,8 +181,8 @@ struct PlaySay {
 inline constexpr std::size_t kSaysMost = 8u * kMaxPlayers;
 inline void KeepSay(std::vector<PlaySay> &heard, const transport::Address &from, const LobbySay &say, std::uint64_t host) {
     const auto fits = [host](const LobbySay &one) { return FitsHost(host, one.fit); };
-    const auto last = std::find_if(heard.rbegin(), heard.rend(), [&](const PlaySay &one) { return one.from == from; });
-    if (last != heard.rend() && last->say.bye == say.bye && last->say.ready == say.ready && fits(last->say) == fits(say)) {
+    const auto last = std::find_if(heard.rbegin(), heard.rend(), [&](const PlaySay &one) { return one.from == from && one.say.who == say.who; });
+    if (last != heard.rend() && last->say.bye == say.bye && last->say.ready == say.ready && last->say.door == say.door && fits(last->say) == fits(say)) {
         last->say = say;
         return;
     }
@@ -169,15 +259,22 @@ struct SeatFacts {
     bool town = false;  // there is a town to start it in now
 };
 
+// Its player is the session's from here: the seat is let go, who has it and where kept.
+inline void SeatPlays(HostSeat &seat, PlayedSeat &played) {
+    played.who = seat.who;
+    played.at = seat.at;
+    seat = HostSeat{};
+}
+
 // A frame of a seat that has an address: kept, let go to the session, or freed. The link does what the answer says and decides nothing.
-inline SeatFrame SeatPlayFrame(HostSeat &seat, const PlayedSeat &played, const SeatFacts &is) {
+inline SeatFrame SeatPlayFrame(HostSeat &seat, PlayedSeat &played, const SeatFacts &is) {
     if (seat.start_says >= 0) {
         if (seat.start_says < kStartSays) {
             ++seat.start_says;
             return SeatFrame::kSayRoom;
         }
         if (is.in) {
-            seat = HostSeat{};
+            SeatPlays(seat, played);
             return SeatFrame::kNothing;
         }
         return is.gone ? SeatFrame::kLost : SeatFrame::kNothing;

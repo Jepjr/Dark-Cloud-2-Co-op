@@ -2,6 +2,7 @@
 #include "coop/present/local_games.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <cwchar>
 #include <iterator>
@@ -72,6 +73,16 @@ HANDLE Started(const std::wstring &arguments, bool hidden, const std::string &wh
     }
     CloseHandle(made.hThread);
     return made.hProcess;
+}
+
+std::string WhoText(std::uint64_t who) {
+    char text[24];
+    std::snprintf(text, sizeof text, "%llx", static_cast<unsigned long long>(who));
+    return text;
+}
+
+std::string AskerText(const split::SplitAsk &ask) {
+    return ask.asker_port != 0 ? std::to_string(ask.asker_port) : "";
 }
 
 // Whether this copy has a window somebody looks at: a test's is started with neither.
@@ -155,6 +166,9 @@ HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, c
                                 {"DC2_SPLIT_VIEW", std::to_string(player.seat - 1)},
                                 {"DC2_SPLIT_COPY", std::to_string(split::CopyNumber())},
                                 {"DC2_LOCAL_JOIN", ask.join},
+                                {"DC2_LOCAL_CODE", ask.by_code ? "1" : ""},
+                                {"DC2_LOCAL_WHO", WhoText(player.who)},
+                                {"DC2_LOCAL_ASKER", AskerText(ask)},
                                 {"DC2_LOCAL_PROFILE", player.profile},
                                 {"DC2_LOCAL_SEEN", Seen() ? "1" : ""},
                                 {"DC2_LOCAL_HERO", std::to_string(player.hero)},
@@ -187,12 +201,15 @@ HANDLE StartSplitWindow(const std::string &session, unsigned views) {
     return Started(arguments, true, "the split window");
 }
 
-HANDLE StartOwnWindow(const std::string &join, const split::LocalPlayer &player) {
+HANDLE StartOwnWindow(const split::SplitAsk &ask, const split::LocalPlayer &player) {
     const EnvironmentFor words({{"DC2_SPLIT_WINDOW", ""},
                                 {"DC2_SPLIT", ""},
                                 {"DC2_SPLIT_VIEW", ""},
                                 {"DC2_SPLIT_COPY", ""},
-                                {"DC2_LOCAL_WINDOW", join},
+                                {"DC2_LOCAL_WINDOW", ask.join},
+                                {"DC2_LOCAL_CODE", ask.by_code ? "1" : ""},
+                                {"DC2_LOCAL_WHO", WhoText(player.who)},
+                                {"DC2_LOCAL_ASKER", AskerText(ask)},
                                 {"DC2_LOCAL_PAD", player.pad},
                                 {"DC2_ROW_LOG", RowLogOf(player.seat)}});
     return Started(OwnArguments() + L" --save " + Quoted(SeatFolder(player.seat - 1).wstring()), false,

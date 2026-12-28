@@ -1485,6 +1485,11 @@ std::shared_ptr<T> CoopStateShared(From &&...from) {
     const std::shared_ptr<void> held = CoopSeamStateHold(sizeof(T), CoopStateDestroy<T>, &block);
     return std::shared_ptr<T>(held, ::new (block) T(std::forward<From>(from)...));
 }
+// CDynamicAnime::Load (dynamicanime.cpp), last: the cloth it built and the model it is of, noted for its own script alone. Nobody asks for them after
+// it: they go, or the memory of a scene that is over (its hero's model had cloth) counts as in use, and no state of the place goes in where it never ran.
+class CDynamicAnime;
+class mgCFrame;
+void CoopSeamClothLoaded(CDynamicAnime **cloth, mgCFrame **top);
 // What an object of a type is for, where the type alone says it: any other's maker names it, or the build stops.
 template <typename T>
 struct CoopStateKind;
@@ -1555,7 +1560,7 @@ void CoopSeamMesTable(const dc2::text::MessageTable *holder);
 void CoopSeamMenuMemoryOver(const mgCMemory &memory);
 // sgExitFishing (fishing.cpp), told at its end, however a fishing ends: nothing of it is asked for again, as the next one loads all of it
 // anew. Its own arenas (the bait's, the sounds', the fish's, the hero's moves', the files read) and the one it loaded into are given back,
-// so no state names a thing in them (state own_words.cpp).
+// so no state names a thing in them (players fisher_slot.cpp); while another fishes on, what its sounds lie in stays.
 struct SubGameInfo;
 void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &sounds, mgCMemory &fish, mgCMemory &moves, mgCMemory &read);
 // StepLoadThread (fishing.cpp), round its one turn of the loader's thread (1 before, 0 after); and StepDataLoading, that thread, at its start and after each turn it
@@ -1566,6 +1571,10 @@ void CoopSeamFishingLoader(int (*turn)());
 // of the player whose pass runs, in place of the file's own of that name (EsaStack, SndStack, MotionBuff, ReadStack, FishStack). The port knows an
 // arena by its address, so each player has its own objects; the plain game, and the first row, the file's (players fisher_slot.cpp).
 mgCMemory &CoopSeamFishingBaitArena();
+// TownMenuFishingStart (editloop.cpp), at its head: the memory its start binds, which is the first row's; another's in a later row's pass.
+mgCMemory &CoopSeamTownFishingRoom();
+// ReplayPrevBGM (fishing.cpp), first: non-zero while another player fishes on, so the fishing's song stays. read: the game's note that it was loaded.
+int CoopSeamFishingSongStays(int *read);
 mgCMemory &CoopSeamFishingSoundsArena();
 mgCMemory &CoopSeamFishingMovesArena();
 mgCMemory &CoopSeamFishingReadArena();

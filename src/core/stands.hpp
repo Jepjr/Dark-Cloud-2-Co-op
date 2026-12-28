@@ -4,6 +4,8 @@
 // own thread at any time. Nothing comes back from here that a step could read. With no watch (a module's selftest): nothing is done.
 #pragma once
 
+#include "coop/core/long_frame.hpp"
+
 namespace coop::stands {
 
 struct Marks {
@@ -13,6 +15,8 @@ struct Marks {
     void (*start)() = nullptr;                       // the main loop's frame starts, on the game's thread
     void (*load)(bool starts) = nullptr;             // a load ends no frame, and is no stop
     void (*held)(bool on) = nullptr;                 // a test holds this copy on purpose
+    void (*was)(During during) = nullptr;            // what goes on in this frame, and where: for the line of a long one (long_frame.hpp)
+    void (*at)(const FramePlace &place) = nullptr;
 };
 // CONST: set as the game's units are initialised (lobby\stand_watch.cpp), before main and any thread of ours; never after.
 inline Marks g_marks;
@@ -43,6 +47,16 @@ inline void Load(bool starts) {
 inline void Held(bool on) {
     if (g_marks.held != nullptr) {
         g_marks.held(on);
+    }
+}
+inline void Was(During during) {
+    if (g_marks.was != nullptr) {
+        g_marks.was(during);
+    }
+}
+inline void At(const FramePlace &place) {
+    if (g_marks.at != nullptr) {
+        g_marks.at(place);
     }
 }
 

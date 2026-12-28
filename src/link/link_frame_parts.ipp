@@ -37,7 +37,11 @@ void Part(Link &l, FramePart part) {
 void PartsStart(Link &l) {
     FrameParts &f = l.frame_parts;
     const auto  now = std::chrono::steady_clock::now();
-    f.join_frames = JoinUnderWay(l) ? kJoinFrames : std::max(0, f.join_frames - 1);
+    const bool  joins = JoinUnderWay(l);
+    f.join_frames = joins ? kJoinFrames : std::max(0, f.join_frames - 1);
+    if (l.rejoin || joins || l.arrival) { // (for the line of a frame over 100 ms: core long_frame.hpp)
+        stands::Was(l.rejoin ? During::kReturn : During::kJoin);
+    }
     const bool builds = f.join_frames == 0 && AnyoneBuilds();
     if (f.timed && (f.join_frames > 0 || builds)) {
         const double whole = std::chrono::duration<double, std::milli>(now - f.began).count();

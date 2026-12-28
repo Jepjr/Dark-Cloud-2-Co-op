@@ -17,6 +17,7 @@
 #include "coop/core/join_wait.hpp"
 #include "coop/core/player_types.hpp"
 #include "coop/players/player_table.hpp"
+#include "coop/players/story_call.hpp"
 #include "coop/players/story_place.hpp"
 #include "coop/players/way_price.hpp"
 
@@ -45,6 +46,17 @@ void Follow(PlayerNo player, PlayerNo caller);
 bool LeaveCalled();
 // The way out asked, as a name of where it leads: the same for the same way asked again (sync-story: a yes given to it from afar).
 std::uint32_t LeaveScene();
+// ... and as what a call of its goer keeps (story_call.hpp Start); an event of the place so (row: its question's, -1 none).
+story_call::Start LeaveStart(PlayerNo goer);
+story_call::Start EventStart(PlayerNo setter, int event_no, int row = -1);
+// The place that player stands in here, as a number (0: between two): what a held start was asked in.
+std::uint32_t PlaceHere(PlayerNo player);
+// What a player asked for while others were apart begins by itself (DC1 coop_worlds.cpp:13535 CoopWorldsStoryGatherDue), in the step on every copy: the
+// door's event as its press starts it (the player stands where it is), the menu's way out, or the place's event, whose question is
+// answered as before (QuestionPad). false: it is not in this place any more.
+bool BeginStart(PlayerNo starter, const story_call::Start &start);
+// _GET_PADDOWN's answer (support_talk.cpp CoopSeamTalkPad): the cursor of that question goes to the row answered.
+void QuestionPad(int *down);
 // A dungeon's floor by its record's place in the save plus one, as a player's word says where it stands (PlayerAway::floor); 0 and nothing: none.
 std::uint32_t             FloorRecord(int stage, int floor);
 std::optional<PlaceAhead> FloorOfRecord(std::uint32_t record);

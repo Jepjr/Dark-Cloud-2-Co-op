@@ -34,6 +34,9 @@ void WriteLobbySay(wire::Writer &w, const LobbySay &say) {
     w.put(static_cast<std::uint8_t>(say.ready ? 1 : 0));
     w.put(static_cast<std::uint8_t>(say.bye ? 1 : 0));
     w.put(say.fit);
+    w.put(say.who);
+    w.put(say.asker);
+    w.put(say.door);
 }
 
 std::optional<LobbySay> ReadLobbySay(wire::Reader &r) {
@@ -44,6 +47,12 @@ std::optional<LobbySay> ReadLobbySay(wire::Reader &r) {
     say.ready = TakeFlag(r, "lobby say: ready");
     say.bye = TakeFlag(r, "lobby say: bye");
     say.fit = r.take<std::uint64_t>("lobby say: fit"); // (any number: SayHeard judges it)
+    say.who = r.take<std::uint64_t>("lobby say: who");
+    say.asker = r.take<std::uint64_t>("lobby say: asker");
+    say.door = r.take<std::uint16_t>("lobby say: door");
+    r.fits(say.asker == 0 || say.who != say.asker, "lobby say: asks for itself", 0);
+    r.fits(say.asker == 0 || say.who != 0 || (!say.ready && !say.bye && say.door == 0), "lobby say: a choice of nobody's", 0);
+    r.fits(say.door == 0 || (say.who != 0 && !say.ready && !say.bye), "lobby say: a door with a choice", say.door);
     r.fits(!say.ready || say.hero >= 0, "lobby say: ready with no hero", say.hero);
     r.fits(!say.bye || !say.ready, "lobby say: bye while ready", 0);
     r.fits(!say.ready || !say.profile.empty(), "lobby say: ready with no profile", 0);
@@ -69,6 +78,9 @@ void WriteLobbyRoom(wire::Writer &w, const LobbyRoom &room) {
     w.put(static_cast<std::uint8_t>(room.closed ? 1 : 0));
     w.put(static_cast<std::uint8_t>(room.waits));
     w.put(static_cast<std::uint8_t>(room.unfit ? 1 : 0));
+    for (const std::uint64_t who : room.asked) {
+        w.put(who);
+    }
 }
 
 std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
@@ -102,8 +114,10 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
     r.fits(room.waits == JoinWait::kNone || (room.yours != 0 && !room.start), "lobby room: waits with no seat or with a start", room.yours);
     // a closed room, and one that says unfit, is the word alone: no seat of the reader's, no start, nothing listed (lobby_wire.hpp)
     bool any_seat = false;
-    for (const LobbySeat &seat : room.seats) {
-        any_seat = any_seat || seat.state != SeatState::kOpen;
+    for (std::size_t s = 0; s < room.seats.size(); ++s) {
+        any_seat = any_seat || room.seats[s].state != SeatState::kOpen;
+        room.asked[s] = r.take<std::uint64_t>("lobby room: asked");
+        r.fits(room.asked[s] == 0 || (room.seats[s].state != SeatState::kOpen && static_cast<int>(s) + 1 != room.yours), "lobby room: an open seat asked for", 0);
     }
     const bool alone = room.yours == 0 && !room.start && room.profiles.empty() && !any_seat;
     r.fits(!room.closed || alone, "lobby room: closed with a seat or a start", room.yours);

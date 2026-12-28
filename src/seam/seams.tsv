@@ -398,13 +398,16 @@ CoopSeamHeldImages	EnterTextureSet, LoadCharacter, ReplaceCharacterTextureDocume
 CoopSeamStateTake	Load (luau_runtime.cpp); LoadDungeonMain (dng_main.cpp), through the header templates	first	state	test_snapshot_floor
 CoopSeamStateGive	the same objects, as they end	first	state	test_snapshot_floor
 CoopSeamStateHold	Load (luau_runtime.cpp), LoadDungeonMain (dng_main.cpp), MapLink::BindPart, MapLink::BindPiece (map_link.cpp), through CoopStateShared	first	state	test_snapshot_floor
+CoopSeamClothLoaded	CDynamicAnime::Load (dynamicanime.cpp), last	told	state	test_back_by_time_gate_town
 CoopSeamStateText	Load (luau_runtime.cpp), through CoopStateText	first	state	test_link_return_state_wood_floor
 CoopSeamStateHolds	CSceneMap::Initialize, CSceneMap::OwnEditMap (scene.cpp), CScene::LoadMapFromMemory (sceneload.cpp), through CoopStateLetGo	first	state	test_snapshot_floor
 CoopSeamMesTable	ClsMes::SetBuff, ClsMes::SetBuff_system (nd_meswin.cpp)	told	state	test_snapshot_carry
 CoopSeamMenuMemoryOver	MenuExitCore (menumain.cpp)	told	state	test_limited_floor_go
-CoopSeamFishingOver	sgExitFishing (fishing.cpp)	told	state	test_link_return_after_fishing_town
+CoopSeamFishingOver	sgExitFishing (fishing.cpp)	told	players	test_link_return_after_fishing_town
 CoopSeamFishingLoads	StepLoadThread (fishing.cpp)	told	players	test_fishing_floor_friend_page
 CoopSeamFishingLoader	StepDataLoading (fishing.cpp)	first	players	test_fishing_floor_friend_page
+CoopSeamTownFishingRoom	TownMenuFishingStart (editloop.cpp), at the head	first	players	test_fishing_side_by_side
+CoopSeamFishingSongStays	ReplayPrevBGM (fishing.cpp)	first	players	test_fishing_side_by_side
 CoopSeamFishingBaitArena	sgExitFishing, sgRestartFishing, StepDataLoading (fishing.cpp), at the head	first	players	test_fishing_own_walks_on
 CoopSeamFishingSoundsArena	sgExitFishing, sgRestartFishing, StepDataLoading (fishing.cpp), at the head	first	players	test_fishing_own_walks_on
 CoopSeamFishingMovesArena	sgInitFishing, sgExitFishing, sgRestartFishing, sgLoopFishing, InitCasting, InitSuccess (fishing.cpp), at the head	first	players	test_fishing_own_walks_on

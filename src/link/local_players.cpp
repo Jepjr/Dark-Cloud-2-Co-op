@@ -38,8 +38,8 @@ bool HandedSeatStart(int *loop_no, INIT_LOOP_ARG *arg) {
     if (const char *language = std::getenv("DC2_LOCAL_LANGUAGE"); language != nullptr) {
         PlayInLanguage(std::atoi(language)); // (the title would have asked it)
     }
-    lobby::SessionLine("local: this copy is " + std::string(profile) + "'s, on the host's PC: it goes straight to that lobby");
-    lobby::AskJoin(session::JoinBy::kAddress, join, false);
+    lobby::SessionLine("local: this copy is " + std::string(profile) + "'s, a player of a split screen: it goes straight to that lobby");
+    lobby::AskJoin(std::getenv("DC2_LOCAL_CODE") != nullptr ? session::JoinBy::kCode : session::JoinBy::kAddress, join, false);
     const session::LobbySay mine{.profile = profile, .new_profile = false, .hero = std::atoi(hero), .ready = true};
     int seat = 0;
     while (!Arriving()) {

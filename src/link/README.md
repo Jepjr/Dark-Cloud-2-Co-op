@@ -14,8 +14,11 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   run's last frame) reaches it by the exit handler its first Open sets, which runs before the game's teardown handlers (main
   sets those earlier). Its Leave says DC1's why (session LeaveWhy): a player who quits, by a closed window (view
   WindowClosed), by Quit (the step of the menu's Quit Game row, which waits for its mockup) or by the game's own way to its title,
-  says ended when it is the host, the session's first player (QuitWhy; Jep, 12-28: the game is the host's save), else left. A row's
-  end and an exit by an error of the game's say left.
+  says ended when it is the host, the session's first player (QuitWhy; Jep, 12-28: the game is the host's save), else left. The host's game
+  that ends by an error says ended too; a row's end says left.
+- The host's copy gone with no word (session Lockstep::HostGone; Jep, 12-28): each other copy, wherever it stands, shows "The host's connection was
+  lost." and ends as at the host's quit (HeardHostLost): once the system or Steam says that copy is closed, else after 30 s of silence (120 s in
+  a load). Another player lost ends nothing.
 - The leave step (s7-leave-release, leave_release.cpp; DC1 ReleaseGoneMember): as the member table takes an out of a player
   another copy plays, ReleaseOut runs the Roster's leave for it (the game's own leave: body, seat, pad, menu, HUD, camera),
   its hero free when it quit (left, ended) and kept for its return when it dropped or gave up; a catch-up's or a going-on

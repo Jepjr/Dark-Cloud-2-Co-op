@@ -456,6 +456,10 @@ public:
     using CutFrames = session::CutFrames; // (cut_frames.hpp)
     const CutFrames &CutAt() const { return cut_; }
     bool Lost(PlayerNo player) const, NobodyServes() const, Silent(PlayerNo player) const; void HeardLeaves(wire::PlayerSet leaving); // one of the group this copy was cut off from, gone from here (CutLost); no copy is left that could take it in; nothing heard of its copy past the gone rule; they said they leave
+    // Whether the host's copy is given up for gone, asked by link once a frame: the session is over then (the game is the host's save; Jep, 12-28).
+    // DC1 parted its friends and let them play on (netplay_link.cpp SilentHostGoneNotice, DCO-877). By the gone rule wherever the two stand: its game
+    // began anew, the system or Steam says its copy is closed, or it is silent past the rule's time (Silent: 30 s, 120 s in a load).
+    bool HostGone(PlayerNo host);
     // The one question of a player who is away, on any copy: is it still to come back? Not once its copy said it quits, nor once the
     // gone rule named it (the waiting word asks it: link leave_release.cpp WaitingWord; an out by its two halves: LeftElsewhere).
     bool ComesBack(PlayerNo player) const {
@@ -620,6 +624,8 @@ private:
     long long            probe_gap_[kMaxPlayers] = {};
     long long            quiet_asked_ms_[kMaxPlayers] = {}; // the last probe of a player in no group with this copy (AskQuiet)
     long long            check_resets_[kMaxPlayers] = {}; // its link's resets as a member's probes began (Closed)
+    long long            host_looked_ms_ = -1, host_asked_ms_ = -1; // HostGone: its last look; from when on this copy asked the host with no stand of its own
+    bool                 host_anew_ = false;                        // ... the host's copy was heard under a new session (JudgeRestarts)
     bool                 asked_back_[kMaxPlayers] = {};   // a member's copy asks to come back (AskedBack)
     bool                 silence_said_[kMaxPlayers] = {};
     std::uint32_t        session_of_[kMaxPlayers] = {}; // each player's copy's session as this copy read its datagrams (0: none yet)

@@ -23,8 +23,8 @@
 // In the game (frame 09, answer (b)): the game menu's seventh row, Multiplayer, under its six (in the port's own lettering of
 // the six: ui_native MenuRowWords), opens this screen as a page of the menu, as the menu opens its own pages (the page's init,
 // then the menu's next mode); the game goes on for the others (menu.cpp: a menu is its player's own). There this player's own
-// picks stand (they are the game's own trade, s8); Circle ends the page and the menu as a page's end does. On the host's a new player
-// here sits down as before the game (Start on a controller nobody plays with: lobby local_seats.cpp), and once ready the page stays till
+// picks stand (they are the game's own trade, s8); Circle ends the page and the menu as a page's end does. A new player here
+// sits down as before the game (Start on a controller nobody plays with: lobby local_seats.cpp), and once ready the page stays till
 // their game plays. In a split screen it is the first pane's, across the window, whichever pane's player opens it, and every player
 // there is held under it and works it (split window_lobby.hpp; DC1 DCO-308, DCO-625). The row is dim, its Cross refused as the game refuses a shut row, while
 // this copy is in no begun room (hosting from a game already running is the join of a game in progress: Left).
@@ -481,9 +481,9 @@ void SaySeats() {
     }
 }
 
-// How somebody comes in, while a seat is open: a controller nobody plays with (DC1's "press Start to join"; a friend has the code above).
+// How somebody comes in, while a seat is open: a controller nobody plays with, on every copy but a pane another started (DC1's "press Start to join"; a friend has the code above).
 std::string WithJoin(const std::string &words) {
-    if (RoomOf().role != lobby::RoomRole::kHost || lobby::LocalStarting() || lobby::LocalJoining() || (g_screen.note_frames > 0 && !RoomOf().note.empty())) {
+    if (split::HandedSeat() || lobby::LocalStarting() || lobby::LocalJoining() || (g_screen.note_frames > 0 && !RoomOf().note.empty())) {
         return words;
     }
     for (int s = 1; s <= lobby::RoomSeats(); ++s) {
@@ -646,7 +646,7 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
         return 1;
     }
     PlayLocalSound();
-    if (lobby::LocalStarting()) { // (the host's Start, waiting for the games of this PC's players)
+    if (lobby::LocalStarting() && (g_screen.in_game || RoomOf().role == lobby::RoomRole::kHost)) { // (the host's Start, waiting for the games of this PC's players)
         g_screen.seating = g_screen.in_game;
         return 1;
     }

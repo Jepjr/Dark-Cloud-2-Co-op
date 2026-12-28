@@ -30,6 +30,8 @@ void AddFishingWords(const WordSink &fields);
 void AddFishingLineWords(const WordSink &fields);
 void AddSubGameWords(const WordSink &fields);
 int  SubGameWord(); // the word as it is, whoever's is in (GetSubGameNo answers for the fisher)
+bool FishingFileAwaited(); // of the fishing whose words are in
+void FishingStartsAnew();
 // The five arenas fishing.cpp names directly: no words, for the port's register knows them by address (fishers-own.md).
 struct FishingArenas {
     mgCMemory *bait = nullptr, *sounds = nullptr, *moves = nullptr, *read = nullptr, *fish = nullptr;

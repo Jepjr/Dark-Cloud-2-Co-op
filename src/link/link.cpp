@@ -71,6 +71,7 @@
 #include "coop/session/pace.hpp"
 #include "coop/session/stands_on.hpp"
 #include "coop/session/who_serves.hpp"
+#include "coop/split/local_play.hpp"
 #include "coop/split/panes.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/state/checksum.hpp"
@@ -277,6 +278,8 @@ struct Link {
     std::uint32_t                        bodies_of = 0; // the offer whose changed bodies were asked for here (link_state.ipp BodiesLoading)
     int                                  bodies_frames = 0;
     std::string                          bodies_never; // why no load here makes that offer's state fit (none: empty)
+    bool                                 bodies_given = false; // the last frame gave up its wait for the clock, for a load in this one's step
+    bool                                 bodies_go = false;    // ... so the next step loads one of them
     bool                                 bodies_wait = false; // ... and none can load here yet (BodiesWait)
     bool                                 unsummed = false;    // the giver's bodies loaded here in a group with others: its frames are not summed
     session::CutFrames                   cut; // whom this copy was cut from as its last lockstep ended, for the one it starts next (OldGroupOver, StartAtHead)
@@ -407,12 +410,12 @@ session::LeaveWhy QuitWhy() {
 
 // The process ends (std::exit: a closed window, the run's last frame, a row's end): the link's Leave before the game's own
 // teardown handlers, which main set before any link opened, so they run after this one. A closed window is a quit as Quit Game is
-// (DC1's DCO-149 let the others play on: Jep's rule of 12-28 is in its place); an exit by an error of the game's is none.
+// (DC1's DCO-149 let the others play on: Jep's rule of 12-28 is in its place). The host's game that ends by an error of its own is over for all too.
 void CloseAtExit() {
     if (g_link.lockstep) {
         const bool              quits = WindowClosed();
         const session::LeaveWhy ending = LeaveAtExit(); // (first: a seat's game that closes for an ending is told to close too)
-        Close(quits ? "its window was closed" : "the process ends", true, ending == session::LeaveWhy::kLeft && quits ? QuitWhy() : ending);
+        Close(quits ? "its window was closed" : "the process ends", true, ending == session::LeaveWhy::kLeft ? QuitWhy() : ending);
     }
 }
 

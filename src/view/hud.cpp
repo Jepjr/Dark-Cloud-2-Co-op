@@ -135,7 +135,7 @@ void CoopSeamViewTownHud(int start) {
 // HUD's view pass reads no sub game for it: players taker.cpp CoopSeamSubGameOf). The plain game:
 // on every copy.
 int CoopSeamSubGameSystemApart() {
-    const std::optional<PlayerNo> fisher = SubGameTakerNow();
+    const std::optional<PlayerNo> fisher = FisherIn() ? FisherIn() : SubGameTakerNow(); // (else a race's)
     const std::optional<PlayerNo> view = ViewPlayer();
     return OwnFishing() && fisher && view && *view != *fisher ? 1 : 0;
 }

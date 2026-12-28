@@ -648,7 +648,7 @@ void OwnEventFrame(long long at, long long tick) {
     }
     SayDoor(tick);
     const coop::EventSeen place = PortLoopNo == LOOP_DUNGEON ? coop::PlaceStackNow() : coop::EventSeen{};
-    const std::string     lies = "memory=" + std::to_string(place.memory) + "+" + std::to_string(place.size) + " fishing=" + std::to_string(coop::SubGameTakerNow() ? 1 : 0);
+    const std::string     lies = "memory=" + std::to_string(place.memory) + "+" + std::to_string(place.size) + " fishing=" + std::to_string(coop::FirstFisher() ? 1 : 0);
     if (coop::AnyEvent() && lies != row.place) {
         Say("row: own place tick=" + std::to_string(tick) + " " + lies);
         row.place = lies;
@@ -687,7 +687,7 @@ void OwnEventFrame(long long at, long long tick) {
 // its player the taker.
 void SayEvent(long long tick) {
     const coop::EventRunStats runs = coop::GetEventRunStats();
-    const auto                sub = coop::SubGameTakerNow();
+    const auto                sub = coop::FirstFisher() ? coop::FirstFisher() : coop::SubGameTakerNow();
     const auto                say = [&](std::optional<coop::PlayerNo> taker) {
         char line[160];
         std::snprintf(line, sizeof line, "row: event tick=%lld taker=%d sub=%d loops=%ld as=%d slot=%d once=%d", tick, taker ? taker->number() : 0,

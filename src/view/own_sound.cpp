@@ -516,7 +516,7 @@ int CoopSeamSoundLeftOut(unsigned int snd_id, int se_no) {
     if (!player && !scene && !coop::SubGameTakerNow() && !coop::EventRuns()) {
         return 0; // (no player's step made it: this copy's own menus and windows)
     }
-    if (!player || scene || coop::SubGameTakerNow()) {
+    if (!player || scene || coop::SubGameTakerNow() || coop::Fishes(*player)) {
         return shared(); // (an event's or a sub game's sounds, a script's _SYS_SE_PLAY among them, go with a scene every copy runs)
     }
     const bool left = !coop::OwnRow(*player).seat.has_value();

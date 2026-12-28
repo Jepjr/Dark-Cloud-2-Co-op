@@ -604,7 +604,10 @@ session::LockstepSettings Settings(const Start &start) {
         }
     };
     settings.words = [](const transport::Received &received) { HeardWords(g_link, received); }; // (theirs, or that ours are in)
-    settings.lobby = [](const transport::Received &received) { HostPlayHeard(received); }; // (a friend in the room of the game under way)
+    settings.lobby = [](const transport::Received &received) { // (a friend in the room of the game under way; that room, to one who plays)
+        HostPlayHeard(received);
+        JoinerPlayHeard(*g_link.endpoint, received);
+    };
     settings.waiting = [] {
         if (g_link.arrival) {
             g_link.arrival->Ask();

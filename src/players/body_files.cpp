@@ -12,6 +12,7 @@
 #include <deque>
 #include <exception>
 #include <filesystem>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -517,6 +518,40 @@ void ReadPlayedFilesAhead(unsigned long step) {
 void ReadModelsAhead(const std::vector<std::string> &models, const char *whose) {
     const int fresh = Ask(std::vector<std::filesystem::path>(models.begin(), models.end()));
     LogLine("players: %s %d models asked for ahead, %d of them not read yet\n", whose, static_cast<int>(models.size()), fresh);
+}
+
+std::vector<std::string> ModelsOfBody(HeroId hero, bool town) {
+    std::vector<std::filesystem::path> files;
+    CUserDataManager *const            user = GetUserDataMan();
+    if (user != nullptr && hero.chr_no() == USER_CHARA_ROBO) {
+        if (const ROBO_INFO_DATA *robo = GetRoboPartsInfo(user); robo != nullptr) {
+            for (int i = 0; i < ROBO_MODEL_NUM; ++i) {
+                if (robo->model_name[i] != nullptr) {
+                    files.emplace_back(dc2::character::ModelAssetPath("dungeon/robo", robo->model_name[i], i != ROBO_MODEL_MINTS));
+                }
+            }
+            if (robo->hat_file != nullptr) {
+                files.emplace_back(robo->hat_file);
+            }
+        }
+    } else if (user != nullptr && hero.chr_no() == USER_CHARA_MONSTER) {
+        if (const auto model = GetMonsterModelFile(user->monster_id, MONSTER_FILE_MODEL)) {
+            files.emplace_back("dungeon/monster/" + *model);
+        }
+    } else if (user != nullptr) {
+        AddFiles(files, hero, town, *user);
+    }
+    std::vector<std::string> models;
+    std::ranges::transform(files, std::back_inserter(models), [](const std::filesystem::path &file) { return file.generic_string(); });
+    return models;
+}
+
+bool ModelsRead(const std::vector<std::string> &models) {
+    const std::lock_guard<std::mutex> held(g_files.lock);
+    return std::ranges::all_of(models, [](const std::string &model) {
+        const auto found = g_files.sidecars.find(Key(model));
+        return found == g_files.sidecars.end() || found->second.done;
+    });
 }
 
 void ReadMenuPicturesAhead() {

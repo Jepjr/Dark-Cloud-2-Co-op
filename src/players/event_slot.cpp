@@ -2,6 +2,7 @@
 // The exchange is of bytes, at one address (word_slots.hpp), as a body's scene entries are (bodies.cpp SwapHolds): a sequence into its table, a
 // handle to a character's place in the scene.
 #include "coop/players/event_slot.hpp"
+#include "coop/players/fisher_slot.hpp"
 
 #include <algorithm>
 #include <array>
@@ -189,16 +190,6 @@ int WalkMode() {
 
 int EventMode() {
     return OnFloor() ? static_cast<int>(DNG_STATUS_EVENT) : static_cast<int>(EDIT_CONTROL_EVENT);
-}
-
-// A window but for its two message tables (buff, buff_system), which stay the place's: each is an address of this process's heap, and a state mends
-// those at the windows alone (state own_words.cpp), so one who came in the middle of an event read the giver's at that event's next message.
-// No own event of a floor binds a table: the floor's load does, on every copy for itself.
-void AddWindow(Fields &fields, ClsMes &window) {
-    auto *const at = reinterpret_cast<unsigned char *>(&window), *const tables = reinterpret_cast<unsigned char *>(&window.buff);
-    auto *const after = reinterpret_cast<unsigned char *>(&window.buff_system + 1); // (the two lie side by side: nd_meswin.hpp)
-    AddBytes(fields, at, static_cast<std::size_t>(tables - at));
-    AddBytes(fields, after, static_cast<std::size_t>(at + sizeof window - after));
 }
 
 int Windows() {
@@ -1730,6 +1721,9 @@ int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int as
     }
     if (asked < 0 && manager == &mgTexManager && coop::AnotherBodysBlock(block)) {
         return 1; // (a body's pictures are its own: of two who are one hero for a moment, as they trade, too)
+    }
+    if (asked < 0 && manager == &mgTexManager && coop::fisher::AnothersBlock(block)) {
+        return 1; // (every fishing names its pictures alike)
     }
     if (asked >= 0 || manager != &mgTexManager || !coop::SessionOpen()) {
         return 0;

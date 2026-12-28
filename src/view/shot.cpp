@@ -110,6 +110,7 @@ void CoopSeamShotDraw(int begins) {
     const std::optional<PlayerNo> view = ViewPlayer();
     if (begins == 0) {
         g_shot_draw.last = !ShooterNow() ? ShotShown::kNone : view && EventIn() == view && Shoots(*view) ? ShotShown::kShown : ShotShown::kLeftOut;
+        CatchWindowOut();
         EventViewOut();
         if (view && OwnEvents()) {
             DrawLeftFade(*view); // (an event's own cross-fade, over its player's screen)
@@ -120,7 +121,9 @@ void CoopSeamShotDraw(int begins) {
         return;
     }
     StepUnseenEvents(*view);
-    EventViewIn(*view); // (the whole screen is its player's event's: the camera, the windows, the characters)
+    if (!EventViewIn(*view)) { // (the whole screen is its player's event's: the camera, the windows, the characters)
+        CatchWindowIn(*view);
+    }
 }
 
 // (An event's sprites and windows lie in its slot: those that are in are this view's.)

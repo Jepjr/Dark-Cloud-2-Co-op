@@ -51,7 +51,10 @@ Ending g_ending;
 // CONST. DC1's word for the session's end by its first player's quit (netplay g_quit_note).
 constexpr const char *kHostQuitWord = "The host quit: the session has ended.";
 
-// The session ends here by its first player's quit: its link closed at the next frame's start, then its title.
+// ... and main's for a line that is gone (lobby_talk.cpp, the same in the lobby).
+constexpr const char *kHostLostWord = "The host's connection was lost.";
+
+// The session ends here by its first player's quit, or its copy gone: its link closed at the next frame's start, then its title.
 void EndedHere(const char *why) {
     g_ending.close = true;
     EndSession(why);
@@ -119,6 +122,14 @@ void HeardEnded(const session::Lockstep &lockstep, std::optional<PlayerNo> apart
     }
     ShowNotice(kHostQuitWord);
     EndedHere("its first player quit the game while this copy was apart: the session has ended");
+}
+
+void HeardHostLost(session::Lockstep &lockstep, PlayerNo host) {
+    if (!lockstep.HostGone(host) || g_ending.close || g_ending.title) {
+        return;
+    }
+    ShowNotice(kHostLostWord);
+    EndedHere("its first player's copy is gone: the session has ended");
 }
 
 void EndingPlays(const session::Lockstep &lockstep, std::optional<PlayerNo> first, EndingScene scene) {

@@ -16,11 +16,15 @@ struct LocalPlayer {
     std::string profile;
     int         hero = -1;
     std::string pad;
+    std::uint64_t who = 0; // the player's own number, by which the host knows its seat (session LobbySay::who)
 };
 
 // The host's Start with players on Split Screen: a game for each and the one window, all joining `join`.
 struct SplitAsk {
-    std::string              join; // this copy's game as a copy on this PC reaches it ("127.0.0.1:<port>")
+    std::string              join; // the game as a copy on this PC reaches it: this copy's own ("127.0.0.1:<port>"), or the host this copy joined, as it joined it
+    bool                     by_code = false; // ... a code
+    bool                     elsewhere = false; // another PC's game, which this copy joined
+    int                      asker_port = 0; // ... by this port of its own, where theirs say their way through the routers (link outside_door.cpp)
     std::vector<LocalPlayer> players;
     int                      language = 0; // this copy's: the language theirs start in
 };
@@ -52,6 +56,7 @@ struct LocalGame {
     std::string   pad;
     std::uint32_t pid = 0; // 0: asked, not started
     bool          ends = false;
+    bool          stays = false; // it goes on whatever becomes of this copy (KeepGamesPlaying)
 };
 const std::vector<LocalGame> &LocalGames();
 void                          GameStarted(int seat, bool window, std::uint32_t pid); // (0: it did not start)
@@ -62,6 +67,10 @@ void                          EndGames(bool windows_too);
 void                          EndPaneGame(int seat); // (one that did not get in)
 // The one end of what this copy started for players here: the lobby's or the session's, however it came (lobby local_seats.cpp LocalSeatsEnd).
 void EndLocalPlay();
+
+// A joining PC's first player quits: the others here play on, each game with its own way to the host, and this copy closes if they share its window
+// (DC1 DCO-586: it does not matter which one quits). At the host's PC everybody's session ends with the host's.
+void KeepGamesPlaying();
 
 // This copy was started for a seat and that seat is given up: it closes, its pane leaving the window (DC1 SplitViewQuits, DCO-314).
 void EndThisCopy();

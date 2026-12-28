@@ -18,5 +18,6 @@ core: the types every module shares; includes nothing of ours (plan.md 8.1).
   in the game the game's own logger writes it (lobby\log_sink.cpp), never the thread that says it (s7-logq). A verdict a
   row reads is said with LogTold: in the row's log while a row listens, else in the game's, never in both (netlint row_line).
 - stands.hpp: the marks the game's thread leaves as it goes (one store each), read by lobby\stand_watch.cpp for a copy that stands still.
+- long_frame.hpp: LongFrame, the one line of a frame over 100 ms (how long, where, during what), a few a minute; stand_watch.cpp holds the one.
 - log_folder.hpp: LogFolder, the folder of the file this copy's stderr goes to (its log), empty when none (DC1's
   PartnerLogOwnFolder): a desync's files (session desync_files.hpp) go beside it.

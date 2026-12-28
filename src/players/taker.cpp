@@ -222,7 +222,7 @@ bool StoryHeld(int event_no, bool can_wait) {
         return false;
     }
     const std::optional<PlayerNo> setter = Slot(Taken::kEvent);
-    if (can_wait && story && setter && story_call::RefusedApart(*setter, event_no)) { // (players apart: it waits, they are called; DC1 W:11974)
+    if (can_wait && story && setter && story_call::RefusedApart(*setter, event_no, EventStart(*setter, event_no))) { // (players apart: it waits, they are called; DC1 W:11974)
         if (g_event_takers.held_story != event_no) {
             LogLine("players: story event %d, set off by player %d, is held: players of the session are apart", event_no, setter->number());
             g_event_takers.held_story = event_no;
@@ -342,9 +342,6 @@ std::optional<TakerNo> TakerOf(Taken what) {
     }
     std::optional<PlayerNo> &taker = Slot(what);
     if (taker && !InPlace(*taker)) { // its taker left the place: nobody's (the holder's values run it)
-        if (what == Taken::kSubGame) {
-            fisher::Reset(*taker); // (its own fishing is nobody else's)
-        }
         taker.reset();
         g_event_takers.let_go = g_event_takers.let_go && what == Taken::kSubGame;
         g_event_takers.left = g_event_takers.left || what == Taken::kEvent;
@@ -359,7 +356,7 @@ Asked AskedNow() {
     if (CurrentPlace() == Place::kDungeon && BattleAreaScene != nullptr && BattleAreaScene->script.event_no != -1) {
         asked.event = true;
     }
-    asked.sub_game = SubGameRunning() != 0;
+    asked.sub_game = words::SubGameWord() != 0; // (between two passes the place's: a race or a ride. A fishing is its player's own: Fishes)
     return asked;
 }
 
@@ -597,8 +594,17 @@ bool AnothersSubGame(PlayerNo player) {
 }
 
 void DropSubGameOver() {
-    if (!Plain() && !InPass() && !FishingHeld() && SubGameRunning() == 0) {
+    if (Plain() || InPass()) {
+        return;
+    }
+    if (words::SubGameWord() == 0) {
         UseUp(Taken::kSubGame);
+    }
+    for (const PlayerNo player : AllPlayers()) {
+        if (fisher::Fishes(player) && !fisher::Held(player) && !InPlace(player)) { // (it left the place: its fishing is nobody else's)
+            fisher::Reset(player);
+            ResetFishBody(player);
+        }
     }
 }
 
@@ -607,28 +613,73 @@ bool OwnFishing() {
 }
 
 bool Fishes(PlayerNo player) {
-    return OwnFishing() && SubGameTakerNow() == player;
+    return OwnFishing() && fisher::Fishes(player) && !fisher::Held(player);
 }
 
-// A rod, a line and a fish stand in the world, whoever this copy draws: once for each fisher, its words in. False: nobody fishes.
-bool ForEachFisher(const std::function<void()> &block) {
-    if (FishingHeld() || !fisher::AnyFishes()) {
+std::vector<PlayerNo> Fishers() {
+    std::vector<PlayerNo> fishers;
+    if (!FishingHeld()) {
+        for (const PlayerNo player : AllPlayers()) {
+            if (Fishes(player) && InPlace(player)) {
+                fishers.push_back(player);
+            }
+        }
+    }
+    return fishers;
+}
+
+std::optional<PlayerNo> FirstFisher() {
+    const std::vector<PlayerNo> fishers = Fishers();
+    return fishers.empty() ? std::nullopt : std::optional<PlayerNo>(fishers.front());
+}
+
+std::optional<PlayerNo> FisherIn() {
+    const std::optional<PlayerNo> in = fisher::In();
+    return in && Fishes(*in) ? in : std::nullopt;
+}
+
+bool AsFisher(PlayerNo player, const std::function<void()> &block) {
+    const bool pass = !InPass();
+    if (!Fishes(player) || (pass ? !BeginOwnPass(player) : PassingPlayer() != player)) {
         return false;
     }
-    for (const PlayerNo player : AllPlayers()) {
-        if (fisher::Fishes(player)) {
-            fisher::With(player, block);
-        }
+    if (FirstFisher() == player) { // (once a tick for each: the rows count the lowest's)
+        NoteOnceRun(Once::kSubGame);
+    }
+    {
+        const FisherBodyIn in; // (a fisher with no fishing clips: the unseen lead in its slot)
+        block();
+    }
+    if (pass) {
+        EndOwnPass();
     }
     return true;
 }
 
+void CatchWindowIn(PlayerNo view) {
+    if (!InPass() && Fishes(view) && !AskedNow().event && FishingSeenOf(view).mode == FISHING_CHARA_MODE_SUCCESS) { // (in a scene of everyone's the window is that one's)
+        fisher::WindowIn(view);
+    }
+}
+void CatchWindowOut() {
+    fisher::WindowOut();
+}
+std::optional<PlayerNo> CatchWindowOwner() {
+    return fisher::WindowOwner();
+}
+
+// A rod, a line and a fish stand in the world, whoever this copy draws: once for each fisher, its words in. False: nobody fishes.
+bool ForEachFisher(const std::function<void()> &block) {
+    const std::vector<PlayerNo> fishers = Fishers();
+    for (const PlayerNo player : fishers) {
+        fisher::With(player, block);
+    }
+    return !fishers.empty();
+}
+
 int AsSubGameTaker(const std::function<int()> &block) {
-    const int finished = AsTaker(Taken::kSubGame, Once::kSubGame, [&block] {
-        const FisherBodyIn in; // (a fisher with no fishing clips: the unseen lead in its slot)
-        return block();
-    });
-    if (!Plain() && SubGameRunning() == 0) {
+    const int finished = AsTaker(Taken::kSubGame, Once::kSubGame, block);
+    if (!Plain() && words::SubGameWord() == 0) {
         UseUp(Taken::kSubGame);
     }
     return finished;
@@ -958,12 +1009,20 @@ int CoopSeamSubGameLoop(int (*loop)(), int *finished) {
 
 // SHARED, lifetime: tick. The fishing's own step gives its loader a turn now.
 static bool g_fishing_loads = false;
+// (a read is issued in one turn and done in the next: dataread.cpp ReadBG)
+static constexpr int kMostFileTurns = 16;
 
 void CoopSeamFishingLoads(int own_step) {
-    g_fishing_loads = own_step != 0;
-    if (g_fishing_loads && !Plain()) {
+    if (own_step != 0 && !Plain()) {
+        g_fishing_loads = true;
         SwitchGamePadThread(); // (the turn the read of a pad gave it each frame, given here: it is loaded as soon as ever)
     }
+    // The loader takes its file from the game's one queue of reads a turn or two after it asked, and another fisher's cast or bite empties that queue: beside
+    // one, it has the turns it needs before anybody else's step.
+    for (int turn = 0; own_step == 0 && turn < kMostFileTurns && !Plain() && fisher::AnotherFishes() && words::FishingFileAwaited(); ++turn) {
+        SwitchGamePadThread();
+    }
+    g_fishing_loads = own_step != 0;
 }
 
 // The loader is a thread of the pads' priority, so every read of a pad gave it a turn too (gamepad.cpp SwitchGamePadThread), outside every player's pass. What it loads

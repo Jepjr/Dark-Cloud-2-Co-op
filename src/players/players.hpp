@@ -63,7 +63,7 @@ void EntriesSeen();
 // (no body comes into one): it comes at the scene's end. No room here, or a load that fails: said once, and it comes with the
 // next place. wanted: the room to take if nobody has it, the one the giver of a world named (-1: none named: the game's own storage for the
 // player whose it was, else its number's). True: it loaded one.
-bool LoadJoinersBody(PlayerNo player, int wanted = -1);
+bool LoadJoinersBody(PlayerNo player, std::optional<int> wanted = std::nullopt);
 // The step's, after the players' asks: one player's body whose record says other clothes or weapons than it was loaded from is loaded anew, on
 // every copy at that step, once its hero stands (worn.ipp). MenuBodyByStep: so no menu loads the world's body; false: the plain game.
 void WearRecords();
@@ -320,7 +320,10 @@ std::optional<MenuStorage> BodyStorage(PlayerNo player);
 // BodiesAsGiver: there, before the put, the bodies that are not as the giver's has them. LoadBodiesAsGiver: those loaded as the
 // giver's copy did, with the loop's own hero change (where RunDueTrade runs; not outside the field: they stay due). Each lies then in the
 // room the giver has it in, its player in the place there or not, and wears what the giver says, whether the state goes in after it or not.
-// A body the giver has and this copy has not (its place began before that player came: s14-host-alone-body) is loaded first, one a call.
+// One load a call, each in a frame of its own (two whole bodies are two frames' work), but for those that change rooms: such a one stands as the other's
+// hero, or as nothing, until it is loaded. This copy plays on in its own world between them, each body whole.
+// A body the giver has and this copy has not (its place began before that player came: s14-host-alone-body) is loaded next, one a call.
+// `comers`: this copy's own players, who come into the giver's group by that state.
 // BodiesMidPlace: which were loaded while the place went on; where such a body stands as it comes in again is read from it on every copy.
 std::size_t BodiesWornBytes();
 std::vector<unsigned char> BodiesWorn();
@@ -335,14 +338,23 @@ struct BodiesToLoad {
     bool                                      fishing = false; // the giver's fishing is due here, or the end of this copy's own (fishing_as_giver.ipp)
     std::shared_ptr<void>                     held;            // ... loaded, held till the put: let go with this
     std::array<bool, kMaxPlayers>             mid_place{};     // the giver's BodiesMidPlace
+    std::vector<PlayerNo>                     comers;          // this copy's own players
+    bool                                      rooms = false;   // a body here lies in another room than it will there, or the game's own is another's
     bool                                      brought = false; // a body that was not here came for it
+    std::vector<std::string>                  models;          // the files the due ones load from, asked of the reader (ReadBodiesAhead)
+    std::shared_ptr<void>                     tries;           // how far their loads have come (body_as_giver.ipp Tries); none: not begun, or all done
     bool Any() const {
-        return fishing || !events.empty() || std::any_of(std::begin(due), std::end(due), [](bool one) { return one; });
+        return tries || rooms || fishing || !events.empty() || std::any_of(std::begin(due), std::end(due), [](bool one) { return one; });
     }
 };
 BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place, std::vector<EventLoad> events,
-                           std::shared_ptr<const state::GiverArenas> arenas);
-void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game);
+                           std::shared_ptr<const state::GiverArenas> arenas, std::vector<PlayerNo> comers);
+bool LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game); // true: this call loaded something
+// The files of those bodies read on the reader's thread, and whether it is done with them.
+void ReadBodiesAhead(BodiesToLoad &bodies);
+bool BodiesRead(const BodiesToLoad &bodies);
+// The state they were loaded for is in or let go: what each player wears is its body's again (worn.ipp WearRecords).
+void BodiesForStateOver();
 // The giver's song, where it is another than this copy's or was loaded anew since (music_as_giver.ipp): last of them, once none is due.
 // True: something was loaded or stopped (what is summed of it is the giver's from here).
 bool MusicAsGiver(const BodiesToLoad &bodies);
@@ -727,10 +739,20 @@ bool AnothersSubGame(PlayerNo player);
 // edge, editloop.cpp GetSquareEvent). Once a step, before the players' asks: whoever starts next is its taker, not who fished last.
 void DropSubGameOver();
 // Each player's own fishing (s9-fishing-own): in a town with members the sub game is its taker's alone, and the others walk
-// beside it. Fishes: the player is that taker now. AsSubGameTaker: the block in the taker's pass (the sub game's loop, once a
+// beside it. Fishes: the player does now. AsSubGameTaker: a race's block in the taker's pass (the sub game's loop, once a
 // tick), the taker used up when the sub game has ended (the plain game, or with no taker: the block as it is).
 bool OwnFishing();
 bool Fishes(PlayerNo player);
+// Any number fish at once (DC1 DCO-02, DCO-22). Fishers: who does here now, lowest first; FirstFisher the lowest; FisherIn the one whose pass or draw runs.
+// AsFisher: the block in that one's pass, or in the pass that runs where it is its own; false: it does not fish, nothing ran.
+std::vector<PlayerNo>   Fishers();
+std::optional<PlayerNo> FirstFisher();
+std::optional<PlayerNo> FisherIn();
+bool                    AsFisher(PlayerNo player, const std::function<void()> &block);
+// Around a copy's draw of the place: the window its player's catch is shown in, its own; and whose the scene's window 1 is now (nothing: the place's).
+void                    CatchWindowIn(PlayerNo view);
+void                    CatchWindowOut();
+std::optional<PlayerNo> CatchWindowOwner();
 int  AsSubGameTaker(const std::function<int()> &block);
 bool ForEachFisher(const std::function<void()> &block); // the block with each fisher's fishing in (a draw's); false: nobody fishes
 // The player whose door (chest, book) the town's own event is, from its start until it is over (s9-part-house); nothing with

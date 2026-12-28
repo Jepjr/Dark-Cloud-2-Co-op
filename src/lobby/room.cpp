@@ -316,6 +316,7 @@ void RoomHeard(const session::LobbyRoom &room) {
     }
     g_room.room = room;
     ++g_room.heard;
+    LocalSeatsHeard();
     const int yours = room.yours;
     if (yours >= 1 && yours <= kMaxPlayers && SeatOf(yours).state == SeatState::kChoosing && g_room.mine.ready) {
         if (const std::optional<int> holder = HeroHolder(g_room.mine.hero, yours)) { // (the host took another seat's Ready first)

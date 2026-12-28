@@ -6,7 +6,8 @@
 //   stands: a frame again after <ms> ms
 // Worked near 0: it waited for something. The watch late by as much: the whole copy stood, or the PC. The call chain is a test copy's alone
 // (DC2_ROW_LOG): it stops the game's thread for a moment, and one stopped inside the system's own unwind lock would hold the watch for good.
-// No line in a load (it ends no frame) nor while a test holds the copy (stands::Held). Its own unit: windows.h and the game's
+// Beside it, at the end of a frame over 100 ms, by the game's own thread: one line (core\long_frame.hpp), which the game's logger writes.
+// No line of the watch in a load (it ends no frame) nor while a test holds the copy (stands::Held). Its own unit: windows.h and the game's
 // headers name the same things.
 #include <algorithm>
 #include <atomic>
@@ -14,12 +15,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <optional>
 #include <string>
 #include <thread>
 
 #include <windows.h>
 
 #include "coop/core/log_line.hpp"
+#include "coop/core/long_frame.hpp"
 #include "coop/core/stands.hpp"
 
 namespace {
@@ -46,6 +50,7 @@ struct Passed {
 };
 Passed            g_passed;      // LOCAL, lifetime: process. This copy's marks; nothing of the step reads one.
 std::atomic<bool> g_over{false}; // LOCAL, lifetime: process. The process ends: no line of a frame that never comes.
+coop::LongFrame   g_long_frame;  // LOCAL, lifetime: process. This copy's frames as its game's thread times them, that thread's alone; nothing of the step reads it.
 
 struct Worked {
     long long all_ms = 0, kernel_ms = 0;
@@ -173,7 +178,13 @@ bool OnGameThread() {
 }
 
 const char *Mark(const char *past) {
-    return OnGameThread() ? g_passed.past.exchange(past, std::memory_order_relaxed) : nullptr;
+    if (!OnGameThread()) {
+        return nullptr;
+    }
+    if (past != nullptr && std::strncmp(past, "save:", 5) == 0) { // (the marks of the game's save menu and its autosave: testhooks frame_parts.cpp)
+        g_long_frame.Was(coop::During::kSave);
+    }
+    return g_passed.past.exchange(past, std::memory_order_relaxed);
 }
 
 void CardMark(const char *past) {
@@ -183,10 +194,37 @@ void CardMark(const char *past) {
     (OnGameThread() ? g_passed.past : g_passed.card_past).store(past, std::memory_order_relaxed);
 }
 
-void Frame(const char *past) {
+// A sign of life for the watch.
+void Alive(const char *past) {
     if (OnGameThread()) {
         g_passed.past.store(past, std::memory_order_relaxed);
         g_passed.frames.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+
+void Was(coop::During during) {
+    if (OnGameThread()) {
+        g_long_frame.Was(during);
+    }
+}
+
+void At(const coop::FramePlace &place) {
+    if (OnGameThread()) {
+        g_long_frame.At(place);
+    }
+}
+
+void Frame(const char *past) {
+    if (!OnGameThread()) {
+        return;
+    }
+    Alive(past);
+    if (g_passed.loads.load(std::memory_order_relaxed) > 0) { // (a load's own pictures)
+        g_long_frame.Was(coop::During::kLoad);
+    }
+    const std::chrono::nanoseconds now = std::chrono::steady_clock::now().time_since_epoch();
+    if (const std::optional<std::string> line = g_long_frame.End(now.count())) {
+        coop::LogText(*line);
     }
 }
 
@@ -196,7 +234,7 @@ void FrameStart() {
         Begin();
     }
     g_passed.loads.store(0, std::memory_order_relaxed); // (no load is under way here, whatever its ends said)
-    Frame("frame start");
+    Alive("frame start");
 }
 
 void Load(bool starts) {
@@ -205,16 +243,20 @@ void Load(bool starts) {
     } else if (g_passed.loads.load(std::memory_order_relaxed) > 0) {
         g_passed.loads.fetch_sub(1, std::memory_order_relaxed);
     }
-    Frame(starts ? "a load's start" : "a load's end");
+    Alive(starts ? "a load's start" : "a load's end");
+    Was(coop::During::kLoad);
 }
 
 void Held(bool on) {
     g_passed.held.store(on);
+    if (OnGameThread()) {
+        g_long_frame.Drop();
+    }
 }
 
 // CONST: set as the game's units are initialised, before main, as log_sink.cpp's.
 [[maybe_unused]] const bool g_marks_set = [] {
-    coop::stands::g_marks = {&Mark, &CardMark, &Frame, &FrameStart, &Load, &Held};
+    coop::stands::g_marks = {&Mark, &CardMark, &Frame, &FrameStart, &Load, &Held, &Was, &At};
     return true;
 }();
 

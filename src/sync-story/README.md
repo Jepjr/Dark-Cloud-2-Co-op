@@ -9,4 +9,5 @@ DC1's answer: coop_worlds.cpp CoopWorldsStoryStartHeld, CoopWorldsReadyBox and P
 - The words are commands (session kReady) and name the question by its number. The boxes and keys are view's (view\ready_box.cpp).
 - Who goes in: the link's door (link\link_seams.ipp CoopSeamTownDoorTaken) by StoryGoes.
 - With players in other places nothing starts: they are called (players\story_call.hpp). A yes takes its player there (YesWaysFrame, players\leave.cpp Follow),
-  and the same door asked again goes with them unasked.
+  and what the starter asked for then begins by itself (BeginsFrame, players\leave.cpp BeginStart), whoever said yes going unasked. A starter who
+  leaves the place it asked in drops it: the call ends, and who was asked is told.

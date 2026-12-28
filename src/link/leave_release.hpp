@@ -42,6 +42,9 @@ void SayArea(PlayerNo player, bool entered);
 // Each frame of a copy apart from its session's first player (`apart`): that player's Leave heard saying ended ends the
 // session here, with its word.
 void HeardEnded(const session::Lockstep &lockstep, std::optional<PlayerNo> apart);
+// Each frame of a linked copy that is not the host's: the host's copy given up for gone (session Lockstep::HostGone) ends the session here as its
+// quit does, with the lost line's word: nobody waits for its return, nobody plays on in its game (Jep, 12-28).
+void HeardHostLost(session::Lockstep &lockstep, PlayerNo host);
 // Each frame of a linked copy: the waiting word from the lockstep (its holds, and its leader when this copy is apart: `apart`).
 void WaitingWord(const session::Lockstep &lockstep, std::optional<PlayerNo> apart);
 // The session ends on this copy (its own Quit Game, or its first player's ended taken): its title next, once no word stands.

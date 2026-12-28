@@ -9,6 +9,7 @@
 // What ails a player stands at the end of its name's line as the status board's own icons, all of them (mockup party-ailments); a long name
 // is cut short before them. The board has the drawn player's own icons where the first row begins: the rows start lower while it shows any.
 // A notice about a player (notices.hpp; mockup 8) stands in the place of its name, in white, for its time.
+// Who plays Spheda where the view's player is has its count under its life bar: hits used of its par, and its ball while it plays (mockup spheda-hits).
 // For any count: one row a player but the view's, sized by kMaxPlayers.
 #include <chrono>
 #include <cstdio>
@@ -20,6 +21,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/shot.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/notices.hpp"
 #include "coop/view/ui_native.hpp"
@@ -128,6 +130,15 @@ void DrawRows(PlayerNo view) {
             row.hp = vitals->hp;
             row.hp_max = vitals->hp_max;
             row.life = Kept(ui::LifeRow(kLeft + kLifeX, top + kLifeY, kLifeScale, vitals->hp, vitals->hp_max));
+            if (const std::optional<HitsSeen> hits = floor ? HitsSeenOf(player) : std::nullopt; hits) {
+                const ui::HitCountShown count = ui::HitCount(kLeft + kLifeX, top + kLifeY, kLifeScale, hits->hits, hits->par, hits->color);
+                row.hits = Kept(count.count);
+                row.ball = Kept(count.ball);
+                row.hits_used = hits->hits;
+                row.hits_par = hits->par;
+                row.ball_sheet = count.sheet;
+                row.ball_color = count.ball.drawn() ? *hits->color : -1;
+            }
         } else if (place) {
             std::snprintf(row.place_text, sizeof row.place_text, "%s", ui::PlaceTitle(place->Named()));
             row.place = !letters ? PartyBox{} : Kept(ui::Text(kLeft + kPlaceX, top + kPlaceY, row.place_text, ui::kWhite, ui::TextSize::Words));

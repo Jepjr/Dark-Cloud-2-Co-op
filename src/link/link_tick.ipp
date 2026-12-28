@@ -301,6 +301,10 @@ void StoryTaken(const session::Due &due) {
             ShowNotice(ShownName(told.about) + " didn't make it.");
             continue;
         }
+        if (told.word == sync::StoryWord::kCancelled) { // (DC1 coop_worlds.cpp:18914, its words)
+            ShowNotice(ShownName(told.about) + " cancelled the invite.");
+            continue;
+        }
         const bool without = told.word == sync::StoryWord::kStartedWithout;
         ShowPlayerNotice(told.about, ShownName(told.about) + (without ? " started the story scene without you" : " is waiting for you"),
                          without ? kRowStartedWithout : kRowWaitingForYou);

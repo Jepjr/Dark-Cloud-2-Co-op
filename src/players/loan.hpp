@@ -52,9 +52,10 @@ void SaveLoaded();
 void ResetLoans();
 // The story takes Monica out of its party: her active items go to the bag of the player who holds her (one who dropped keeps her), on every
 // copy, by the game's own routine; one that bag has no place for stays on her and a pile past its most is cut, as in the game. False: nobody holds her, the bag in the game's.
-// Run at the story's own command (CoopSeamMonicaLeaves). The first ending's command runs once the session is over and its other players are let
+// With her player in another place, or dropped, nothing moves here: they stay on her till her next loan begins with that player there.
+// Run at the story's own command (CoopSeamMonicaLeaves). ends: the session closes, and no copy does it after. The first ending's command runs once the session is over and its other players are let
 // go, so there it is run as the session closes (link_api.ipp CloseEnded), and the command finds her places empty.
-bool MonicaLeaves();
+bool MonicaLeaves(bool ends);
 // The monster form Monica was last in or is to be in (the game's monster_id), whoever holds the globals and whoever plays her: hers as her player
 // has it while that player is in this place, else as it was last. Every save image has it: with a badge player leading, the globals hold that badge's.
 std::int16_t MonicaForm();

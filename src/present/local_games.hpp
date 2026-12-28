@@ -25,7 +25,7 @@ std::wstring CopyArguments(int view, int width, int height, bool script);
 // which joins this lobby from its title. The process, nullptr when it did not start.
 HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, const split::LocalPlayer &player, int panes); // (as large as one of so many)
 HANDLE StartSplitWindow(const std::string &session, unsigned views);
-HANDLE StartOwnWindow(const std::string &join, const split::LocalPlayer &player);
+HANDLE StartOwnWindow(const split::SplitAsk &ask, const split::LocalPlayer &player);
 
 // This copy's turn into the first view of a split window it starts itself (hand_over.cpp), a step each pump of the clock.
 void HandOverStep();
