@@ -595,6 +595,10 @@ void MenuLeftHome(PlayerNo player);
 // A class change's act (kClass) says what it owes the player, the page's two tables' entries for the badge: the reward's (0 to 9) and the last class's item's
 // number (1 to 255), in the act's quantity beside the pick's place in the page's list (0 to 15) and in its c. Nothing: a number out of its range.
 std::optional<PlayerAct> ClassAct(const ActPlace &of, const ActPlace &seen, int pick, int entry, int item_no);
+// The place ends for everyone in it, and with it their menus: what they had on its way to a place lands now, before the next place loads each body from what its
+// hero wears (a hero whose hat, clothes or shoes are still on their way is loaded with no body: charasetup.cpp SetupMainUnit). At the load's start, on every copy
+// (bodies.cpp). What a hand holds goes home in the next place's first step (MenuLeftHome).
+void FlightsLandHere();
 // Nothing in its hand, on its way or set aside: its world is gone (a load).
 void MenuForget(PlayerNo player);
 // What is off its bag still, taken out of the record: for a seat whose bag had no place for it (bags.cpp Give).

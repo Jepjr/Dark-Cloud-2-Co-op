@@ -55,6 +55,7 @@
 
 #include "coop/players/acts.hpp"
 #include "coop/players/bags.hpp"
+#include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
@@ -875,6 +876,37 @@ bool FlightLandsAt(PlayerNo player, int place) {
     });
 }
 
+// Every item on its way in the player's menu lands as the game lands it, or goes to the bag where its place is none now (the player's bag is the game's board here).
+// own: a landing's places: the hand is one, what lay where the hand's item goes comes to the cursor.
+static void FlightsLand(PlayerNo player, OwnPlaces &own, bool said) {
+    PlayerUserData &record = SessionRow(player).user;
+    std::memcpy(static_cast<void *>(&own.hand), record.hand.data(), sizeof own.hand);
+    for (PlayerUserData::Flight &flight : record.flights) {
+        if (const int item_no = ItemNoOf(flight.item); flight.active != 0) {
+            WithItem(flight.item, [&](CGameDataUsed &item) {
+                Land(player, flight, item, own);
+                flight.active = flight.active != 0 && ToBag(item) == nullptr ? 1 : 0;
+            });
+            if (flight.active == 0 && said) {
+                coop::LogLine("players: player %d's item %d on its way in its menu landed\n", player.number(), item_no);
+            }
+        }
+    }
+    std::memcpy(record.hand.data(), static_cast<const void *>(&own.hand), sizeof own.hand);
+}
+
+void FlightsLandHere() {
+    for (PlayerNo player : AllPlayers()) {
+        const auto &flights = SessionRow(player).user.flights;
+        if (InPlace(player) && std::ranges::any_of(flights, [](const PlayerUserData::Flight &flight) { return flight.active != 0; })) {
+            WithBagInGame(player, [](void *arg) {
+                OwnPlaces own;
+                FlightsLand(*static_cast<const PlayerNo *>(arg), own, true);
+            }, &player);
+        }
+    }
+}
+
 // What the player's menu has off the bag goes home: an item on its way lands as the game lands it, then the hand's and the one Spectrumise broke and made no
 // spectrum of go to the bag, and a class change's reward and item not given yet come (its board is the game's here: WithBagInGame). Where the hand's went, or nullptr. One with no place to go to stays.
 static CGameDataUsed *ItemsHome(PlayerNo player, bool said = true) {
@@ -887,20 +919,8 @@ static CGameDataUsed *ItemsHome(PlayerNo player, bool said = true) {
         Home           &to = *static_cast<Home *>(arg);
         const int       number = to.player.number();
         PlayerUserData &record = SessionRow(to.player).user;
-        OwnPlaces       own; // (a landing's places: Land; the hand is one: what lay where the hand's item goes comes to the cursor)
-        std::memcpy(static_cast<void *>(&own.hand), record.hand.data(), sizeof own.hand);
-        for (PlayerUserData::Flight &flight : record.flights) {
-            if (const int item_no = ItemNoOf(flight.item); flight.active != 0) {
-                WithItem(flight.item, [&](CGameDataUsed &item) {
-                    Land(to.player, flight, item, own);
-                    flight.active = flight.active != 0 && ToBag(item) == nullptr ? 1 : 0; // (its place is none now: to the bag)
-                });
-                if (flight.active == 0 && to.said) {
-                    coop::LogLine("players: player %d's item %d on its way in its menu landed\n", number, item_no);
-                }
-            }
-        }
-        std::memcpy(record.hand.data(), static_cast<const void *>(&own.hand), sizeof own.hand);
+        OwnPlaces       own;
+        FlightsLand(to.player, own, to.said);
         if (const int item_no = ItemNoOf(record.hand); item_no > 0) {
             WithItem(record.hand, [&](CGameDataUsed &item) { to.hand = ToBag(item); });
             if (to.hand != nullptr && to.said) {

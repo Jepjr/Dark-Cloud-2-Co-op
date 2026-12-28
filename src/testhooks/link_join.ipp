@@ -137,4 +137,5 @@ void CoopSeamLoadWork() {
         PortAutosave = true;
     }
     PlaytestBadges();
+    coop::testhooks::RowHatsFly();
 }

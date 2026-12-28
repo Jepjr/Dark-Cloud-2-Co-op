@@ -102,6 +102,36 @@ void FindItem(LocalRow::Setup &setup, long long tick) {
     }
 }
 
+} // namespace
+
+// DC2_ROW_HAT_FLIES=1: as the first load out of a floor starts, whatever way out was taken, every player's hero has its hat on its way to its head, the
+// place empty, as the item page's Equip has it for some 7 steps (test_downs.py). Once; linked, so before the same frame of the world on every copy.
+void coop::testhooks::RowHatsFly() {
+    CUserDataManager *const user = GetUserDataMan();
+    if (std::getenv("DC2_ROW_HAT_FLIES") == nullptr || g_row.hats_flown || user == nullptr || !coop::link::Status().linked || coop::CurrentPlace() != coop::Place::kDungeon) {
+        return;
+    }
+    g_row.hats_flown = true;
+    for (coop::PlayerNo player : coop::AllPlayers()) {
+        const std::optional<coop::HeroId> hero = coop::roster::In(player) ? coop::roster::PersonOf(player) : std::nullopt;
+        if (!hero) {
+            continue;
+        }
+        CGameDataUsed                &hat = user->chara_data[hero->chr_no()].equip[CHARA_EQUIP_HEAD];
+        coop::PlayerUserData::Flight &flight = coop::SessionRow(player).user.flights.front();
+        Say("row: hat flies player " + std::to_string(player.number()) + " item=" + std::to_string(hat.item_no));
+        std::memcpy(flight.item.data(), static_cast<const void *>(&hat), flight.item.size());
+        hat.Init();
+        flight.active = 1;
+        flight.mode = 0;
+        flight.dest_kind = static_cast<std::uint8_t>(coop::ActPlaceKind::kEquip);
+        flight.dest_no = CHARA_EQUIP_HEAD;
+        flight.dest_hero = static_cast<std::uint8_t>(hero->chr_no());
+    }
+}
+
+namespace {
+
 // ... and, with either, where each player's board holds DC2_ROW_ITEM, said as it changes: how many, and how many past its own places.
 void SayKeys(long long tick) {
     if (coop::InPass()) { // (a frame drawn inside a player's pass, as the event menu's picture: the game's record is that player's then)

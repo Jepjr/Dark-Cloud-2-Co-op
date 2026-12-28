@@ -2192,6 +2192,7 @@ void coop::KeepGameMenuStorage(const std::optional<MenuStorage> &kept) {
 
 void CoopSeamDngBody() {
     if (SessionOpen()) {
+        FlightsLandHere();
         PlaceBody();
     }
 }
@@ -2230,6 +2231,9 @@ void CoopSeamCharaPortOpened(CActionChara *chara, int open_port) {
 
 void CoopSeamTownReady(CScene *scene, mgCMemory *arena, int step) {
     if (step == 0) {
+        if (SessionOpen()) {
+            FlightsLandHere(); // (before the new place: who stood in the last one is known till then)
+        }
         NewPlace(Place::kTown, scene, arena);
         RoomsReserved(arena); // (a session open or not: before the bodies', so alike)
         if (SessionOpen()) {

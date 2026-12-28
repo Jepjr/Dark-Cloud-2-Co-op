@@ -348,6 +348,7 @@ struct LocalRow {
     std::filesystem::path taken_name;        // kind 6: the name the row takes during the second
     int                monster = -1; // the row's monster (the first placement picks it)
     bool               fields = false; // DC2_ROW_FIELDS=1
+    bool               hats_flown = false; // DC2_ROW_HAT_FLIES=1, done
     std::vector<Setup> leaves;  // DC2_ROW_LEAVE
     std::vector<Setup> returns; // DC2_ROW_RETURN
     bool               back[coop::kMaxPlayers]{}; // DC2_ROW_RETURN: the player came back (its bag line said with no body)

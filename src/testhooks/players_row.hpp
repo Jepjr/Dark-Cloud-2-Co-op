@@ -46,6 +46,7 @@ std::optional<std::string> RowNoteOf(int copy, const char *name);
 // ... and that their moments are made (harness-start-together; link_row.cpp's meet): RowMetSay writes met.txt in this copy's
 // folder; RowMetBy: copy c has written it (true with no row log).
 void RowMetSay();
+void RowHatsFly(); // (players_keys.ipp)
 bool RowMetBy(int copy);
 
 // The link rows (link_row.cpp). LinkRow: DC2_LINK_ROW is set (each copy seats its own players alone: row_seats.hpp). LinkRowFrame: each frame's
