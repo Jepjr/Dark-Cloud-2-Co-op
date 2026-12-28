@@ -191,7 +191,7 @@ struct ProfileStore {
     std::vector<saved::OfProfile> left;
     saved::Values                 left_world; // and the world's values of mods not registered here
     std::int8_t           hero = kNoHero; // the hero `record` played last, as its save had it
-    std::vector<SavedParcel> parcels; // of the save's items on their way, those neither of their two bags had room for, and what a full bag's menu held (KeepLeft): kept for the next load
+    std::vector<SavedParcel> parcels; // of the save's items on their way, those neither of their two bags had room for, and what a full bag's menu held (KeepLeft), while their profile has no seat, or four wait there already (SeatsTakeWaiting)
 } g_store;
 
 saved::Values LeftOf(const ProfileName &profile) {
@@ -570,11 +570,34 @@ void ItemsFollow(CUserDataManager &user, const std::array<ProfileName, kMaxPlaye
     }
 }
 
-// What the player's menu held and its bag had no place for: it waits with the save's items on their way, for its profile.
+// What waits for the profile of a seat with a bag is that player's own now, and lands as soon as a place is free (items_words.hpp WaitsInBag: who lands it).
+void SeatsTakeWaiting() {
+    const std::vector<SavedParcel> all = g_store.parcels;
+    std::vector<SavedParcel>       rest;
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        std::optional<PlayerNo> of;
+        for (PlayerNo player : AllPlayers()) {
+            const PlayerUserData &row = SessionRow(player).user;
+            of = !of && row.has && Named(row.profile) && row.profile == all[i].to ? std::optional<PlayerNo>(player) : of;
+        }
+        const auto alike = std::count_if(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(i),
+                                         [&](const SavedParcel &one) { return one.to == all[i].to && one.item == all[i].item; });
+        if (!of || !between::Waits(*of, all[i].item, static_cast<int>(alike))) {
+            rest.push_back(all[i]);
+            continue;
+        }
+        Say("players: bags: an item waits for room in player %d's bag (%s)", of->number(), TextOf(all[i].to).c_str());
+    }
+    g_store.parcels = std::move(rest);
+}
+
+// What the player's menu held and its bag had no place for: it waits for room there; past the four that may, with the save's items on their way.
 void KeepLeft(PlayerNo player) {
     const ProfileName &profile = SessionRow(player).user.profile;
     for (const auto &item : MenuTakeLeft(player)) {
-        g_store.parcels.push_back(SavedParcel{profile, profile, item});
+        if (!between::Waits(player, item)) {
+            g_store.parcels.push_back(SavedParcel{profile, profile, item});
+        }
         Say("players: bags: %s's bag has no place for what the menu held: kept for them", TextOf(profile).c_str());
     }
 }
@@ -673,6 +696,7 @@ void Give(const ProfileName &record_owner, bool loaded, const char *why, std::op
     g_store.record = in_game ? SessionRow(*in_game).user.profile : record_owner;
     LaidFor(in_game);
     ItemsFollow(*user, was);
+    SeatsTakeWaiting();
     Say("players: bags given (%s): %s; %zu kept, the game's %s", why, said.empty() ? "no seat" : said.c_str(), g_store.kept.size(),
         Named(g_store.record) ? TextOf(g_store.record).c_str() : "nobody's known");
 }

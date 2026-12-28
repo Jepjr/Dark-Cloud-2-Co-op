@@ -212,31 +212,15 @@ std::optional<Parcel> ParcelAt(PlayerNo giver, int slot) {
     return ParcelAt(g_between, giver, slot);
 }
 std::optional<Parcel> ParcelOf(std::uint32_t id, std::optional<PlayerNo> giver = std::nullopt) {
-    for (PlayerNo player : AllPlayers()) {
-        for (int slot = 0; id != 0 && (!giver || *giver == player) && slot < kParcels; ++slot) {
-            if (const std::optional<Parcel> parcel = ParcelAt(player, slot); parcel && parcel->id == id) {
-                return parcel;
-            }
-        }
-    }
-    return std::nullopt;
+    return ParcelOfId(g_between, id, giver);
 }
 CGameDataUsed ItemOf(const Parcel &parcel) {
     CGameDataUsed item;
     std::memcpy(static_cast<void *>(&item), &At(parcel.giver, parcel.slot * kParcelWords), sizeof item);
     return item;
 }
-// A place for one more parcel of the giver's: one never used, else one that landed; nothing: all are on their way.
 std::optional<int> FreeSlot(PlayerNo giver) {
-    std::optional<int> landed;
-    for (int slot = 0; slot < kParcels; ++slot) {
-        const std::optional<Parcel> parcel = ParcelAt(giver, slot);
-        if (!parcel) {
-            return slot;
-        }
-        landed = !landed && parcel->receipt == End::kGiven ? slot : landed;
-    }
-    return landed;
+    return FreeSlotOf(g_between, giver);
 }
 void Open(PlayerNo giver, int slot, PlayerNo to, int place, std::uint32_t id, const CGameDataUsed &item, std::uint32_t from = 0) {
     std::memcpy(&At(giver, slot * kParcelWords), static_cast<const void *>(&item), sizeof item);
@@ -245,16 +229,7 @@ void Open(PlayerNo giver, int slot, PlayerNo to, int place, std::uint32_t id, co
     At(giver, slot * kParcelWords + kId) = id;
 }
 void Receipt(PlayerNo receiver, std::uint32_t id, End end) {
-    for (int tries = 0; tries < kReceipts; ++tries) { // (the oldest whose parcel is there no more)
-        std::uint32_t &next = At(receiver, kNext);
-        std::uint32_t &one = At(receiver, kReceiptsAt + static_cast<int>(next % kReceipts));
-        next = (next + 1) % kReceipts;
-        const std::optional<Parcel> parcel = ParcelOf(Read(one).id);
-        if (!parcel || parcel->to != receiver) {
-            one = Mark(id, end);
-            return;
-        }
-    }
+    ReceiptIn(g_between, receiver, id, end);
 }
 
 void Give(PlayerNo giver, const PlayerAct &act, CGameDataUsed &hand) {
@@ -880,6 +855,24 @@ std::vector<OnItsWay> OnTheirWay() {
 
 bool PutInGame(CGameDataUsed &item, bool overflow) {
     return PutInBag(item, -1, overflow);
+}
+
+bool Waits(PlayerNo player, std::span<const unsigned char> item, std::optional<int> alike) {
+    std::array<std::uint32_t, kCells> cells{};
+    std::memcpy(cells.data(), item.data(), std::min(item.size(), sizeof cells));
+    const auto &profile = SessionRow(player).user.profile;
+    const auto  id = [&](int number) {
+        state::Sum sum;
+        sum.Bytes(profile.data(), profile.size());
+        sum.Bytes(cells.data(), sizeof cells);
+        sum.Bytes(&number, sizeof number);
+        return static_cast<std::uint32_t>(sum.value() % kIdMost) + 1;
+    };
+    int number = alike.value_or(0);
+    while (!alike && ParcelOf(id(number), player)) {
+        ++number;
+    }
+    return WaitsInBag(g_between, player, cells, id(number));
 }
 
 Returned GiveBack(PlayerNo player, CGameDataUsed &item, std::uint32_t id) {

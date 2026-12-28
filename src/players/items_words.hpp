@@ -81,6 +81,41 @@ inline std::optional<Parcel> ParcelAt(Rows &rows, PlayerNo giver, int slot) {
     return id != 0 && to ? std::optional<Parcel>(Parcel{giver, slot, *to, id, ReceiptOf(rows, *to, id)}) : std::nullopt;
 }
 
+inline std::optional<Parcel> ParcelOfId(Rows &rows, std::uint32_t id, std::optional<PlayerNo> giver = std::nullopt) {
+    for (PlayerNo player : AllPlayers()) {
+        for (int slot = 0; id != 0 && (!giver || *giver == player) && slot < kParcels; ++slot) {
+            if (const std::optional<Parcel> parcel = ParcelAt(rows, player, slot); parcel && parcel->id == id) {
+                return parcel;
+            }
+        }
+    }
+    return std::nullopt;
+}
+// A place for one more parcel of the giver's: one never used, else one that landed; nothing: all are on their way.
+inline std::optional<int> FreeSlotOf(Rows &rows, PlayerNo giver) {
+    std::optional<int> landed;
+    for (int slot = 0; slot < kParcels; ++slot) {
+        const std::optional<Parcel> parcel = ParcelAt(rows, giver, slot);
+        if (!parcel) {
+            return slot;
+        }
+        landed = !landed && parcel->receipt == End::kGiven ? slot : landed;
+    }
+    return landed;
+}
+inline void ReceiptIn(Rows &rows, PlayerNo receiver, std::uint32_t id, End end) {
+    for (int tries = 0; tries < kReceipts; ++tries) { // (the oldest whose parcel is there no more)
+        std::uint32_t &next = WordAt(rows, receiver, kNext);
+        std::uint32_t &one = WordAt(rows, receiver, kReceiptsAt + static_cast<int>(next % kReceipts));
+        next = (next + 1) % kReceipts;
+        const std::optional<Parcel> parcel = ParcelOfId(rows, Read(one).id);
+        if (!parcel || parcel->to != receiver) {
+            one = Mark(id, end);
+            return;
+        }
+    }
+}
+
 // A word of the player's heard. A parcel's id changed: the one it had (the caller sees to an away bag's copy here).
 inline std::optional<std::uint32_t> PutIn(Rows &rows, PlayerNo player, int index, std::uint32_t word) {
     const std::uint32_t was = std::exchange(WordAt(rows, player, index), word);
@@ -127,6 +162,27 @@ inline std::vector<std::array<std::uint32_t, kCells>> ReseatIn(Rows &rows, Playe
         }
     }
     return left;
+}
+
+// A thing that waits for a profile whose bag had no place for it, as the profile gets a seat: the player's own from then on, a parcel to itself that found no
+// room, so its own copy asks for its landing till a place is free (items_between.cpp Back). THE RULE: every group makes it so in the same step that gives that
+// seat its profile's bag; the group the player stands in lands it, and the others hear so in the player's words, as they hear its bag. True: it is the
+// player's (or was already); false: four are on their way, it goes on waiting.
+inline bool WaitsInBag(Rows &rows, PlayerNo player, const std::array<std::uint32_t, kCells> &item, std::uint32_t id) {
+    if (ParcelOfId(rows, id, player)) {
+        return true;
+    }
+    const std::optional<int> slot = FreeSlotOf(rows, player);
+    if (!slot) {
+        return false;
+    }
+    const int at = *slot * kParcelWords;
+    std::copy(item.begin(), item.end(), &WordAt(rows, player, at));
+    WordAt(rows, player, at + kTo) = static_cast<std::uint32_t>(player.number()); // (no place of its own on the board)
+    WordAt(rows, player, at + kFrom) = 0;
+    WordAt(rows, player, at + kId) = id;
+    ReceiptIn(rows, player, id, End::kFull);
+    return true;
 }
 
 // Whether the take of this id is that player's to decide no more: its taker's group had it gone, and named another (TakeMoves). What it decided all the same,
