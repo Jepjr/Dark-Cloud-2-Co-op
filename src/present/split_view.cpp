@@ -28,6 +28,7 @@
 #include "coop/split/ring.hpp"
 #include "coop/present/game_api.hpp"
 #include "coop/present/local_games.hpp"
+#include "coop/present/pane_sound.hpp"
 #include "coop/present/present.hpp"
 #include "coop/split/local_play.hpp"
 
@@ -531,6 +532,8 @@ static void PlayAloud() {
     if (!AudioInit(false)) {
         AudioInit(true); // (no device here: the ticks render on, for the waits that read a stream's end)
     }
+    const char *driver = SDL_GetCurrentAudioDriver();
+    LogLine("sound: view %d plays on %s", g_split.view, driver != nullptr ? driver : "no device");
 }
 
 } // namespace coop
@@ -549,6 +552,7 @@ void CoopSeamClockSet() {
             g_split.own_input = std::strstr(GetCommandLineA(), "--input") == nullptr;
             PortAutosave = g_split.own_input;
             if (coop::OpenRing(g_split) && g_split.own_input) {
+                coop::HearThisPane(); // (first: a controller's speaker opens with the controllers)
                 SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "0");
                 InputInitForRun(false);
                 coop::PlayAloud();
