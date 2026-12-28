@@ -1,0 +1,9 @@
+# tools/kazarov/src/cpp/platform/audio.cpp from Chronicle's tools/kazarov/src/cpp/platform/audio.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target tools/kazarov/src/cpp/platform/audio.cpp
+base tools/kazarov/src/cpp/platform/audio.cpp
+from d4a1d34f0013cab676b641f8022f21bc17171619
+to f00ba77999190a9cf6790ac7fe796361aa07248d
+@@ -11,0 +12,1
++#include "coop/seam/coop_seam.hpp"
+@@ -150,0 +152,1
++    CoopSeamSoundOpened(&g_stream, Feed);

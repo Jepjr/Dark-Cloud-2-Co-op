@@ -866,6 +866,10 @@ void CoopSeamLoopVolume(unsigned int snd_id, int se_no, int *vol, int voice, int
 // plays: a story's movie sounds on one copy.
 void CoopSeamStreamVolume(int channel, int *left, int *right);
 void CoopSeamMovieSound();
+// AudioOutputStart (Kazarov's audio.cpp), its stream just opened on this PC's default device and not yet sounding (*stream null: none was):
+// co-op may put another in its place, on a device of its own choice with the same feed, then and later (view\sound_device.cpp).
+struct SDL_AudioStream;
+void CoopSeamSoundOpened(SDL_AudioStream **stream, void (*feed)(void *, SDL_AudioStream *, int, int));
 // PortStepQuickChangeEffect (menuchr.cpp; the frame loop calls it once a frame): the hero change's white flash and stars (the
 // routine's body, moved unchanged), run once for each member of the place in its pass, so a change plays on the changing
 // player's body with that player's effect state (its lines of the swap set, handed in by CoopSeamActorStatic calls at the
@@ -1930,6 +1934,10 @@ bool CoopSeamPadOpens(unsigned int joystick);
 // The same routine, for each controller already open, before it looks whether it is still there: one that is another player's on this PC from now
 // on (the lobby's local seats) is closed, *pad null. Nothing else.
 void CoopSeamPadKept(SDL_Gamepad **pad);
+// EnsureOpen (controller_speaker.cpp), first: true in a split screen's pane when the PlayStation controller's sound device there may be
+// another player's: the sounds stay on the main output and the rumble goes by the motors, as with no such device. *speaker, if open, is
+// then silent; it is closed when the pane may use one again, for the game to find it anew. False, always outside a split screen.
+bool CoopSeamControllerSpeakerOff(SDL_AudioStream **speaker);
 // SaveSlotsRoot (save_slots.cpp), the one function that names the saves folder: in a split screen's pane past the first whose seat a lobby
 // named, its profile's saves folder (lobby\seat_saves.hpp, DC1's DCO-292); null, always outside one: the game's own. The text stays as
 // it is to the next lobby's Start.

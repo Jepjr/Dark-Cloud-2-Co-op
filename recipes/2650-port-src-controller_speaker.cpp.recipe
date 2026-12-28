@@ -1,0 +1,9 @@
+# port/src/controller_speaker.cpp from Chronicle's port/src/controller_speaker.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/controller_speaker.cpp
+base port/src/controller_speaker.cpp
+from 5f65eb0f54ef765229543900a6fa3ba30a116a34
+to 7e68f5dc1d9bf410b3bf38b27ffb532d7e59ef40
+@@ -11,0 +12,1
++#include "coop/seam/coop_seam.hpp"
+@@ -109,0 +111,1
++    if (CoopSeamControllerSpeakerOff(&g_stream)) return false;

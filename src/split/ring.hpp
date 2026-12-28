@@ -105,6 +105,9 @@ public:
     };
     void SetKeys(int view, const Keys &keys);
     bool TakeKeys(int view, std::uint32_t &seen, Keys &keys) const;
+    // The sound device a view's copy plays on, by its name ("": none said), for the panes that open later.
+    void        SaySound(int view, const std::string &device);
+    std::string Sound(int view) const;
     // A view's words: its player's number (0: in no session), and that its copy has ended (the window's, once it saw it gone).
     void SayPlayer(int view, int number);
     int  Player(int view) const;

@@ -545,3 +545,5 @@ CoopSeamChaseOver	sgExitBuggy (pbuggy.cpp)	told	players	test_buggy_chase_both_pl
 CoopSeamTransitionFade	CEditEvent::Step (editevent.cpp), EditInit (editloop.cpp), _SET_FADE_IN, _SET_FADE_OUT (event_func.cpp), after the fade begins	told	players	test_fast_house_door_town
 CoopSeamViewLockOn	DngHudDraw (dng_main.cpp)	told	view	test_lock_on_corners_floor
 CoopSeamLockOnCorners	CLockOnModel::Draw (dng_hud.cpp)	told	view	test_lock_on_corners_floor
+CoopSeamSoundOpened	AudioOutputStart (Kazarov's audio.cpp), its stream just opened	first	view	fast: sound-device
+CoopSeamControllerSpeakerOff	EnsureOpen (controller_speaker.cpp)	first	present	fast: sound-device

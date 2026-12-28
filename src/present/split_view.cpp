@@ -26,6 +26,7 @@
 #include "coop/seam/coop_seam.hpp"
 #include "coop/split/panes.hpp"
 #include "coop/split/ring.hpp"
+#include "coop/split/sound_device.hpp"
 #include "coop/present/game_api.hpp"
 #include "coop/present/local_games.hpp"
 #include "coop/present/pane_sound.hpp"
@@ -670,6 +671,41 @@ void CoopSeamPadKept(SDL_Gamepad **pad) {
         SDL_CloseGamepad(*pad);
         *pad = nullptr;
     }
+}
+
+bool CoopSeamControllerSpeakerOff(SDL_AudioStream **speaker) {
+    // LOCAL, lifetime: process. The answer, looked up twice a second (the game asks at every step and sound).
+    static struct { bool off = false; std::int64_t looked = 0; } last;
+    const coop::SplitView &s = g_split;
+    if (!s.on || s.own_view < 0 || s.ring == nullptr) {
+        return false;
+    }
+    const std::int64_t now = coop::split::NowNs();
+    if (last.looked != 0 && now - last.looked < 500'000'000) {
+        return last.off;
+    }
+    std::vector<coop::split::PadThere> there;
+    int                                count = 0;
+    SDL_JoystickID                    *ids = SDL_GetGamepads(&count);
+    for (int i = 0; ids != nullptr && i < count; i++) {
+        const SDL_GamepadType type = SDL_GetRealGamepadTypeForID(ids[i]);
+        there.push_back({type == SDL_GAMEPAD_TYPE_PS4 || type == SDL_GAMEPAD_TYPE_PS5, CoopSeamPadOpens(ids[i])});
+    }
+    SDL_free(ids);
+    const bool off = !coop::split::OwnControllersSpeaker(there);
+    if (last.looked == 0 || off != last.off) {
+        coop::LogLine("sound: view %d %s", s.view, off ? "leaves the controllers' own speakers alone" : "may use its player's controller's own speaker");
+    }
+    if (*speaker != nullptr && off) {
+        SDL_SetAudioStreamGain(*speaker, 0.0f); // (open still: a line that plays there runs to its end, which the game waits for)
+    } else if (*speaker != nullptr && last.off) {
+        SDL_DestroyAudioStream(*speaker); // (it may be another controller's: found again now)
+        *speaker = nullptr;
+        SDL_QuitSubSystem(SDL_INIT_AUDIO); // (the start it was opened under: controller_speaker.cpp EnsureOpen)
+    }
+    last.off = off;
+    last.looked = now;
+    return off;
 }
 
 void CoopSeamRendererEnding() {

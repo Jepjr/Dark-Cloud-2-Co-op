@@ -11,8 +11,9 @@ namespace coop::split {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x32435053; // 'SPC2'
-constexpr std::uint32_t kVersion = 8; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats)
+constexpr std::uint32_t kVersion = 9; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats); 9: the device a view's sound plays on (speaker-follows)
 constexpr int           kPadBytes = 256;
+constexpr int           kSoundBytes = 256;
 constexpr int           kGameBytes = 32; // (an address with its port is 21 letters at most, a code 11)
 constexpr int           kDisplayBytes = 1024; // (the set is some 230 letters)
 
@@ -51,6 +52,8 @@ struct Ring::Header {
         std::atomic<std::int64_t>  moment_ns; // when it said so last
         std::atomic<std::uint32_t> pad_lock;  // odd while pad is being written
         char                       pad[kPadBytes];
+        std::atomic<std::uint32_t> sound_lock; // odd while sound is being written
+        char                       sound[kSoundBytes];
         std::atomic<std::uint32_t> key_lock;  // odd while keys are being written; a new value is new keys
         Ring::Keys                 keys;
         Slot                       slots[kSlots];
@@ -221,6 +224,7 @@ int Ring::Claim(std::uint32_t pid) {
                 view.loaded_ns.store(0);
                 view.moment.store(0);
                 view.moment_ns.store(0);
+                SaySound(v, "");
                 return v;
             }
         }
@@ -232,6 +236,7 @@ bool Ring::ClaimView(int view, std::uint32_t pid) {
     if (view < 0 || view >= kViews) {
         return false;
     }
+    SaySound(view, ""); // (not the word of a copy that had it before)
     header_->view[view].pid.store(pid); // (the window's own copy for it: one a view, started once)
     return true;
 }
@@ -274,6 +279,23 @@ std::string Ring::Pad(int view) const {
     std::memcpy(path, v.pad, sizeof path);
     path[sizeof path - 1] = 0;
     return (lock & 1u) == 0 && v.pad_lock.load() == lock ? std::string(path) : std::string();
+}
+
+void Ring::SaySound(int view, const std::string &device) { // (the view's copy alone writes it)
+    Header::View &v = header_->view[view];
+    v.sound_lock.fetch_add(1);
+    std::memset(v.sound, 0, sizeof v.sound);
+    std::memcpy(v.sound, device.data(), std::min(device.size(), sizeof v.sound - 1));
+    v.sound_lock.fetch_add(1);
+}
+
+std::string Ring::Sound(int view) const {
+    const Header::View &v = header_->view[view];
+    char                device[kSoundBytes];
+    const std::uint32_t lock = v.sound_lock.load();
+    std::memcpy(device, v.sound, sizeof device);
+    device[sizeof device - 1] = 0;
+    return (lock & 1u) == 0 && v.sound_lock.load() == lock ? std::string(device) : std::string();
 }
 
 void Ring::SetKeys(int view, const Keys &keys) {

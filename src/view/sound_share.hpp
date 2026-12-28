@@ -24,6 +24,10 @@ void PutPortVolume(int driver_port);
 // The scale this copy plays its surroundings at now, its player's own menu's (HeardMusicScale's other: view.hpp).
 float HeardEnvScale();
 
+// This copy's sound on the device it should come out of (sound_device.cpp): looked at again; the device's name, "" no sound open.
+void        SoundDeviceStep();
+std::string SoundDeviceName();
+
 // The row's words (testhooks sound_row.cpp): kept only once it asked. Each sound past the seam into the mixer, or left to another copy.
 void                     WatchSounds();
 std::vector<std::string> TakeSoundWords();

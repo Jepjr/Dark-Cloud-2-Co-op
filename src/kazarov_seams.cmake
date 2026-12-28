@@ -4,5 +4,5 @@
 # added after the unit's own paths, so no Kazarov header is ever shadowed. The seams' definitions are in the port's objects,
 # which every target that takes ct_host's objects takes too (port/CMakeLists.txt).
 set_property(SOURCE ${KZ_ROOT}/src/cpp/platform/input.cpp ${KZ_ROOT}/src/cpp/platform/arena.cpp ${KZ_ROOT}/src/cpp/platform/texture_catalog.cpp
-    ${KZ_ROOT}/src/cpp/gfx/renderer.cpp TARGET_DIRECTORY ct_host
+    ${KZ_ROOT}/src/cpp/platform/audio.cpp ${KZ_ROOT}/src/cpp/gfx/renderer.cpp TARGET_DIRECTORY ct_host
     APPEND PROPERTY INCLUDE_DIRECTORIES ${PORT_DIR})

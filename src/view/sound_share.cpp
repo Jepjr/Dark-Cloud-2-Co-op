@@ -40,6 +40,7 @@ constexpr int kSoundCore = 1; // the core a pause fades (nowload.cpp PauseFrame'
 constexpr int kLoopKept = 20; // frames a loop's record stands after the game last set it (DC1 kLoopKeepSteps)
 constexpr int kLoopRecords = split::kBoardLoops;
 constexpr int kSongPorts[] = {SND_PORT_BGM, SND_PORT_EVENT, SND_PORT_BGM2}; // the game's ports of those
+constexpr int kDeviceFrames = 15; // the device is chosen again (sound_device.cpp): a new default is heard on the wrong one no longer than this
 constexpr int kLookFrames = 60; // the output's name is looked up again (the default device may change)
 
 struct Loop {
@@ -60,7 +61,7 @@ struct Stream {
 // LOCAL, lifetime: process. This copy's sound: whom it shares its output with, and what it plays. Nothing of the step reads it.
 struct Share {
     std::string                        output;
-    int                                look = 0;
+    int                                look = 0, device_look = 0;
     std::unique_ptr<split::SoundBoard> board;
     std::vector<split::BoardWord>      members; // the output's copies in a session, this one among them, in player order; under two: alone
     int                                self = 0;
@@ -176,8 +177,8 @@ std::string OutputName() {
     if (driver == nullptr || std::string_view(driver) == "dummy" || std::string_view(driver) == "disk") {
         return "";
     }
-    const char *device = SDL_GetAudioDeviceName(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
-    return std::string("device:") + (device != nullptr ? device : "default") + "|" + std::to_string(CopyFolderWord());
+    const std::string device = SoundDeviceName();
+    return std::string("device:") + (!device.empty() ? device : "default") + "|" + std::to_string(CopyFolderWord());
 }
 
 split::BoardMusic MusicNow() {
@@ -268,6 +269,10 @@ void Note(const char *what, unsigned int snd_id, int se_no, int vol, int voice) 
 // This copy's word to the board and the others' from it.
 void ReadBoard() {
     Share &s = g_share;
+    if (s.device_look-- <= 0) {
+        s.device_look = kDeviceFrames;
+        SoundDeviceStep();
+    }
     if (s.look-- <= 0 || split::ThisPane().ring != s.ring) {
         s.look = kLookFrames;
         s.ring = split::ThisPane().ring;
