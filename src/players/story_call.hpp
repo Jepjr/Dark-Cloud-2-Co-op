@@ -57,8 +57,15 @@ bool AnyApart();
 // row on the starter's screen as needed ("Needed for a Story Scene", once a scene and again after 4 s: key). In the step, every copy
 // alike. true: refused.
 bool RefusedApart(PlayerNo starter, int key);
-// Once a step on every copy of the group: a call of a starter here whose players apart have all answered it, or are all here, is over.
-void CallsOver();
+// Once a step on every copy of the group: a call of a starter here is over once each player apart said no to it, or gave its way up; who said yes
+// is on its way (WayTo) and is waited for by the call alone: nobody here stops. Back: who gave its way up, of the calls that ended now.
+struct NotCome {
+    PlayerNo starter, player;
+};
+std::vector<NotCome> CallsOver();
+// The starter that player is on its way to: a yes to a story call that still asks is the way there, kept by nothing else, so whichever group the player
+// is in goes on with it. Two or more who said yes to each other: the lowest stays and the others come. Nothing: none, or it is with the starter.
+std::optional<PlayerNo> WayTo(PlayerNo player);
 
 // A player's call, its own group's or heard; and a player's answer to a starter's call of that number: nothing, none said.
 Call                CallOf(PlayerNo starter);

@@ -151,6 +151,11 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         SayPoses(tick);
     }
     if (place == coop::Place::kDungeon || place == coop::Place::kTown) {
+        for (LocalRow::Setup &setup : g_row.doors) {
+            if (!setup.done && at >= setup.tick) {
+                PlaceAtDoor(setup, at);
+            }
+        }
         for (LocalRow::Setup &setup : g_row.events) {
             const auto player = coop::PlayerNo::FromNumber(setup.player);
             const bool nobodys = setup.player == 0; // (a place's own: where the first player is)

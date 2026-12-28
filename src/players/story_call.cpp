@@ -7,6 +7,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
 
@@ -59,7 +60,39 @@ void Needed(PlayerNo player, int scene, std::optional<PlayerNo> setter) {
     LogLine("story: player %d is needed for a story scene (scene %d, set off by player %d)\n", player.number(), scene, setter ? setter->number() : 0);
 }
 
+// Both stand in one place, as this group knows it: both here, or both elsewhere where their words name one place.
+bool Together(PlayerNo a, PlayerNo b) {
+    if (InPlace(a) || InPlace(b)) {
+        return InPlace(a) && InPlace(b);
+    }
+    const std::uint32_t stands = SessionRow(a).away.stands;
+    return stands != 0 && stands == SessionRow(b).away.stands;
+}
+
+// The starter whose story call the player said yes to and is not with yet.
+std::optional<PlayerNo> YesTo(PlayerNo player) {
+    for (PlayerNo starter : AllPlayers()) {
+        const Call call = CallOf(starter);
+        if (starter != player && roster::In(player) && roster::In(starter) && call.state == CallState::kAsks && !call.floor_hero && !Together(player, starter) &&
+            AnswerCodeOf(player, starter, call.number) == Answer::kYes) {
+            return starter;
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace
+
+std::optional<PlayerNo> WayTo(PlayerNo player) {
+    const std::optional<PlayerNo> to = YesTo(player);
+    bool                          lowest = true;
+    std::optional<PlayerNo>       at = to;
+    for (int i = 0; at && *at != player && i < kMaxPlayers; ++i) {
+        lowest = lowest && player.row() < at->row();
+        at = YesTo(*at);
+    }
+    return at == player && lowest ? std::nullopt : to;
+}
 
 void NoteWaits(PlayerNo goer, PlayerNo refused) {
     g_needs.push_back(Need{goer, refused, true});
@@ -116,7 +149,8 @@ bool RefusedApart(PlayerNo starter, int key) {
     return true;
 }
 
-void CallsOver() {
+std::vector<NotCome> CallsOver() {
+    std::vector<NotCome> not_come;
     for (PlayerNo starter : AllPlayers()) {
         const Call call = CallOf(starter);
         if (!roster::In(starter) || !InPlace(starter) || call.state != CallState::kAsks || call.floor_hero) { // (a floor's: seal.cpp ends it)
@@ -124,13 +158,20 @@ void CallsOver() {
         }
         bool open = false;
         for (PlayerNo player : AllPlayers()) {
-            open = open || (Apart(player) && !AnswerOf(player, starter, call.number));
+            open = open || (Apart(player) && AnswerOf(player, starter, call.number).value_or(true)); // (no answer yet, or a yes: it comes)
         }
-        if (!open) {
-            SayCall(starter, Call{call.number, CallState::kOver});
-            LogLine("story: call %u of player %d is over: everyone apart answered it, or is here\n", static_cast<unsigned>(call.number), starter.number());
+        if (open) {
+            continue;
+        }
+        SayCall(starter, Call{call.number, CallState::kOver});
+        LogLine("story: call %u of player %d is over: everyone apart said no to it, or is here\n", static_cast<unsigned>(call.number), starter.number());
+        for (PlayerNo player : AllPlayers()) {
+            if (Apart(player) && AnswerCodeOf(player, starter, call.number) == Answer::kLapsed) {
+                not_come.push_back(NotCome{starter, player});
+            }
         }
     }
+    return not_come;
 }
 
 std::vector<Need> TakeNeeds() {

@@ -46,8 +46,16 @@ struct Story {
     std::uint32_t       persons = 0;
     wire::PlayerSet     goes;
     bool                way = false;
+    // The last way to a story refused as players were apart (Refused): whose, its call's number, and which scene. Who said yes to it and came is in with
+    // the same way asked again: no second question. And how long each player here has been on its way by such a yes, in clock ticks (YesWaysFrame).
+    struct Refusal {
+        std::uint32_t starter = 0, number = 0, scene = 0;
+    };
+    Refusal       refused;
+    std::uint32_t go_ticks[kMaxPlayers] = {};
 };
 Story g_story;
+constexpr std::uint32_t kGoTicks = 60 * 60; // (DC1 coop_worlds.cpp ItemStoryTick kTripTicks, a minute)
 
 // SHARED, lifetime: tick. The words the last StoryFrame told, the same on every copy of the group (TakeStoryTold; each copy shows its own).
 std::vector<StoryTold> g_story_told;
@@ -55,7 +63,7 @@ std::vector<StoryTold> g_story_told;
 // SHARED, lifetime: tick. The start the last StoryFrame came to, the same on every copy of the group (TakeStoryGo).
 std::optional<StoryGo> g_story_go;
 
-constexpr std::size_t kStoryBytes = 4 + 1 + 4 + sizeof(wire::PlayerSet::Bits) + 1 + session::ReadyTable::kBytes + story_call::kBytes + seal::kBytes;
+constexpr std::size_t kStoryBytes = 4 * (3 + kMaxPlayers) + 4 + 1 + 4 + sizeof(wire::PlayerSet::Bits) + 1 + session::ReadyTable::kBytes + story_call::kBytes + seal::kBytes;
 
 wire::PlayerSet Here() {
     wire::PlayerSet here;
@@ -113,8 +121,8 @@ const char *BusyWith(PlayerNo player, Question asks = Question::kStory);
 // The starter in another place whose call the player answers now: the lowest one still asking that the player has not answered. Never
 // while its own group's question asks it (that one first).
 std::optional<PlayerNo> CallerOf(PlayerNo player) {
-    if (!roster::In(player) || !InPlace(player) || g_story.table.starter() == player || g_story.table.Asked().Has(player)) {
-        return std::nullopt;
+    if (!roster::In(player) || !InPlace(player) || g_story.table.starter() == player || g_story.table.Asked().Has(player) || story_call::WayTo(player) || seal::Going(player)) {
+        return std::nullopt; // (on its way to one already: the next call is asked once it is there)
     }
     for (PlayerNo starter : AllPlayers()) {
         const std::optional<story_call::Call> call = story_call::AsksFromAway(starter);
@@ -134,9 +142,17 @@ const char *BusyWith(PlayerNo player, Question asks) {
 
 // The question opens, the starter's door or way held: everyone here (nobody is apart: RefusedApart first). Its number is the starter's
 // next, said as its word, so a call of the starter still asking is over and no number comes round again.
-bool AskEveryone(PlayerNo starter, unsigned persons, bool way) {
+bool AskEveryone(PlayerNo starter, unsigned persons, bool way, std::uint32_t scene) {
     if (!g_story.table.Open(session::ReadyKind::kStoryStart, starter, Here())) {
         return false;
+    }
+    const Story::Refusal &was = g_story.refused;
+    for (PlayerNo player : AllPlayers()) {
+        if (was.starter == static_cast<std::uint32_t>(starter.number()) && was.number == story_call::CallOf(starter).number && was.scene == scene &&
+            g_story.table.Asking(player) && BusyWith(player) == nullptr && story_call::AnswerOf(player, starter, was.number).value_or(false)) {
+            g_story.table.Answer(player, true);
+            LogLine("story: player %d said yes to this scene from another place: it is not asked again\n", player.number());
+        }
     }
     g_story.number = story_call::NextNumber(starter);
     story_call::SayCall(starter, story_call::Call{g_story.number, story_call::CallState::kOver});
@@ -144,6 +160,15 @@ bool AskEveryone(PlayerNo starter, unsigned persons, bool way) {
     g_story.goes = {};
     g_story.door = Door::kStands;
     g_story.way = way;
+    return true;
+}
+
+// A way to a story scene with players apart (story_call RefusedApart), the scene noted for who says yes to it.
+bool Refused(PlayerNo starter, int key, std::uint32_t scene) {
+    if (!story_call::RefusedApart(starter, key)) {
+        return false;
+    }
+    g_story.refused = Story::Refusal{static_cast<std::uint32_t>(starter.number()), story_call::CallOf(starter).number, scene};
     return true;
 }
 
@@ -167,11 +192,12 @@ void StoryDoorJudged(int event_result) {
     const bool                    out = std::strcmp(EditEvent.data.event.target, "exit") == 0;
     const int                     map = out ? scene->GetMainMapNo() : SearchMapNo(EditEvent.map_name);
     const std::optional<unsigned> persons = StoryBehind(*opener, map, out);
-    if (persons && story_call::RefusedApart(*opener, -1000 - map)) {
+    const std::uint32_t behind = static_cast<std::uint32_t>(map) * 2 + (out ? 1 : 0);
+    if (persons && Refused(*opener, -1000 - map, behind)) {
         g_story.door = Door::kEnds; // (it does not open: StoryDoorHeld ends its event, nobody moved)
         return;
     }
-    if (persons && !Here().Without(wire::PlayerSet::Of(*opener)).empty() && AskEveryone(*opener, *persons, false)) {
+    if (persons && !Here().Without(wire::PlayerSet::Of(*opener)).empty() && AskEveryone(*opener, *persons, false, behind)) {
         LogLine("story: question %u: player %d's door stands until everyone here answered\n", static_cast<unsigned>(g_story.number), opener->number());
     }
 }
@@ -194,6 +220,28 @@ void CallAnswered(const StorySay &one) {
             static_cast<unsigned>(one.word.number), yes ? "yes" : "no");
     if (yes) {
         Tell(one.player, *starter, StoryWord::kWaitingForYou);
+    }
+}
+
+// Who said yes to a story call goes to its starter (DC1 coop_worlds.cpp StoryTripGo, StoryTripDoor), on every copy of its group and, once it has left, on its own:
+// after a starter who moves on too, and to one who is on its own way once that one is there. A minute without coming to it gives the way up: said
+// as its answer, so the starter's call ends.
+void YesWaysFrame(int frame_ticks) {
+    for (PlayerNo player : AllPlayers()) {
+        std::uint32_t                &ticks = g_story.go_ticks[player.row()];
+        const std::optional<PlayerNo> starter = story_call::WayTo(player);
+        if (!starter || !InPlace(player)) {
+            ticks = starter ? ticks : 0;
+            continue;
+        }
+        ticks += static_cast<std::uint32_t>(frame_ticks);
+        if (ticks > kGoTicks) {
+            ticks = 0;
+            story_call::SayAnswer(player, *starter, story_call::CallOf(*starter).number, story_call::Answer::kLapsed);
+            LogLine("story: player %d did not come to player %d in a minute: it stays where it is\n", player.number(), starter->number());
+        } else if (!story_call::WayTo(*starter)) {
+            Follow(player, *starter);
+        }
     }
 }
 
@@ -228,7 +276,7 @@ void FloorCalls(std::span<const StorySay> said, int frame_ticks) {
         const std::uint32_t number = story_call::CallOf(*goer).number;
         std::optional<story_call::Answer> answer;
         const char *busy = g_story.table.Asked().Has(player) || g_story.table.starter() == player ? "a story question"
-                           : seal::Going(player)                                                          ? "its way to another floor"
+                           : seal::Going(player) || story_call::WayTo(player)                             ? "its way to another place"
                                                                                                           : BusyForFloor(player);
         if (busy != nullptr) {
             answer = story_call::Answer::kBusy;
@@ -302,10 +350,13 @@ void StoryFrame(std::span<const StorySay> said, int frame_ticks) {
     if (g_story.way && !g_story.table.IsOpen() && !LeaveAsked()) {
         StoryWayTaken(); // (its goer's way out ended before the link read the answer: an event skipped, its player gone)
     }
-    story_call::CallsOver();
+    for (const story_call::NotCome &late : story_call::CallsOver()) {
+        Tell(late.starter, late.player, StoryWord::kDidNotCome);
+    }
     for (const StorySay &one : said) {
         CallAnswered(one);
     }
+    YesWaysFrame(frame_ticks);
     FloorCalls(said, frame_ticks);
     if (g_story.door == Door::kGoes && !g_story.way && !TownEventTakerNow()) {
         g_story.door = Door::kEnds; // (its opener left between the decision and the open door: nobody's door opens for nobody)
@@ -372,12 +423,12 @@ void StoryFrame(std::span<const StorySay> said, int frame_ticks) {
 
 WayAsk StoryWay(PlayerNo goer, wire::PlayerSet &goes) {
     if (!g_story.way) {
-        if (story_call::RefusedApart(goer, -2000 - goer.number())) {
+        if (Refused(goer, -2000 - goer.number(), LeaveScene())) {
             goes = {};
             return WayAsk::kEnds; // (it does not go: nobody moves)
         }
         const bool alone = Here().Without(wire::PlayerSet::Of(goer)).empty();
-        if (alone || !AskEveryone(goer, 0, true)) { // (nobody here to ask; another's question first: it asks again)
+        if (alone || !AskEveryone(goer, 0, true, LeaveScene())) { // (nobody here to ask; another's question first: it asks again)
             goes = Here();
             return alone ? WayAsk::kGoes : WayAsk::kAsks;
         }
@@ -442,6 +493,12 @@ std::vector<unsigned char> StoryBytes() {
     w.put(g_story.persons);
     w.put(g_story.goes.bits());
     w.put(static_cast<std::uint8_t>(g_story.way ? 1 : 0));
+    w.put(g_story.refused.starter);
+    w.put(g_story.refused.number);
+    w.put(g_story.refused.scene);
+    for (std::uint32_t ticks : g_story.go_ticks) {
+        w.put(ticks);
+    }
     g_story.table.Write(w);
     const std::vector<unsigned char> calls = story_call::Bytes();
     w.bytes(calls.data(), calls.size());
@@ -458,6 +515,12 @@ bool TakeStory(std::span<const unsigned char> bytes, bool put) {
     story.persons = r.take<std::uint32_t>("story persons"); // (any: bits of persons)
     const auto goes = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("story goes"));
     story.way = r.index(r.take<std::uint8_t>("story way"), 2, "story way") != 0;
+    story.refused.starter = static_cast<std::uint32_t>(r.index(r.take<std::uint32_t>("refused starter"), kMaxPlayers + 1, "refused starter"));
+    story.refused.number = r.take<std::uint32_t>("refused number"); // (any)
+    story.refused.scene = r.take<std::uint32_t>("refused scene");   // (any: a name)
+    for (std::uint32_t &ticks : story.go_ticks) {
+        ticks = r.take<std::uint32_t>("way's ticks"); // (any: past the minute it is given up)
+    }
     const auto                 table = session::ReadyTable::Read(r);
     const unsigned char *const calls = r.bytes(story_call::kBytes, "story calls");
     const unsigned char *const picks = r.bytes(seal::kBytes, "floor picks");

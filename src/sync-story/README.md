@@ -8,3 +8,5 @@ DC1's answer: coop_worlds.cpp CoopWorldsStoryStartHeld, CoopWorldsReadyBox and P
   the question is answered all the same. Every copy has the same frame's words, so every copy decides on the same frame.
 - The words are commands (session kReady) and name the question by its number. The boxes and keys are view's (view\ready_box.cpp).
 - Who goes in: the link's door (link\link_seams.ipp CoopSeamTownDoorTaken) by StoryGoes.
+- With players in other places nothing starts: they are called (players\story_call.hpp). A yes takes its player there (YesWaysFrame, players\leave.cpp Follow),
+  and the same door asked again goes with them unasked.

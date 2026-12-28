@@ -24,6 +24,7 @@
 class CActionChara;
 class CFishAquarium;
 class mgCCamera;
+struct CSceneEventData;
 struct MENU_INIT_ARG;
 struct USER_PICTURE_INFO;
 
@@ -250,6 +251,7 @@ bool HouseOfTown(const PlaceKey &house, const PlaceKey &town);
 std::optional<PlayerNo> DoorGoer(int event_result);
 int                     DoorStays();
 std::uint32_t           DoorTo(int event_result);
+std::uint32_t           DoorName(const CSceneEventData &event); // (... of the door that event is at)
 std::uint32_t           DoorBehind();
 void                    Arrives(PlayerNo player, std::uint32_t number, std::uint32_t door);
 // OnFloor: a member stands on a floor just built (PlayerAway::floor, build): its build is the way behind it, so all who stand on one build

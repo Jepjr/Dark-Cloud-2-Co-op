@@ -60,14 +60,6 @@ constexpr std::uint32_t kGoTicks = 60 * 60, kComeTicks = 75 * 60, kToldTicks = 6
 // LOCAL, lifetime: process. A row's act before the list's pick asks the floor's seal (OnPickForTest); nothing in a session's play.
 void (*g_on_pick_for_test)(int floor) = nullptr;
 
-// The floor's record's place in the save plus one, as a player's word says where it stands (PlayerAway::floor); 0: none.
-std::uint32_t FloorPlace(int stage, int floor) {
-    CSaveDataDungeon     &save = GetSaveData()->save_dungeon;
-    const DNG_FLOOR_SAVE *info = save.GetFloorInfoPtr(stage, floor);
-    const std::ptrdiff_t  at = info != nullptr ? info - save.floor_info : -1;
-    return at >= 0 && at < SAVE_DUNGEON_FLOOR_NUM ? static_cast<std::uint32_t>(at + 1) : 0;
-}
-
 // Whose floor list is open: a floor's event's (a gate's, an arrival's), or a town's event's, whose door opens the list before any dungeon
 // is there (event_func.cpp _GOTO_DNG_MAP; Palm Brinks' channel, event 530). The world map's list is no one's here: it runs in its player's
 // own menu, on that player's copy alone, and what is held is every copy's.
@@ -109,21 +101,6 @@ void SwapStep(const Held &held, int *action, int cancel) {
         Decided(story_call::Answer::kNo, "the swap was refused: it does not go");
         *action = cancel;
     }
-}
-
-// The dungeon and floor of a record's place (FloorPlace's other way).
-struct StageFloor {
-    int stage, floor;
-};
-std::optional<StageFloor> FloorAt(std::uint32_t place) {
-    for (int stage = 0; place != 0 && FloorPlace(stage, 0) != 0; ++stage) {
-        for (int floor = 0; FloorPlace(stage, floor) != 0; ++floor) {
-            if (FloorPlace(stage, floor) == place) {
-                return StageFloor{stage, floor};
-            }
-        }
-    }
-    return std::nullopt;
 }
 
 // Who plays the hero from here: with another group's yes in, the one it gave the hero to, though the trade runs here only in the field
@@ -229,9 +206,9 @@ std::optional<Held> GoesFrame(int frame_ticks) {
         }
         // Once its caller stands there: the floor is built once, by who picked it, and who comes loads it as that copy's load record says
         // (link LoadRecordStart). Both at once each began it alone, and the meeting refused the state.
-        const std::optional<StageFloor> to = FloorAt(go->floor);
+        const std::optional<PlaceAhead> to = FloorOfRecord(go->floor);
         if (!go->taken && to && SessionRow(go->goer).away.floor == go->floor) {
-            go->taken = LeaveForFloor(player, to->stage, to->floor);
+            go->taken = LeaveFor(player, *to);
         }
         if (!to || (go->ticks += static_cast<std::uint32_t>(frame_ticks)) > kGoTicks) {
             story_call::SayAnswer(player, go->goer, go->number, story_call::Answer::kLapsed);
@@ -416,7 +393,7 @@ void CoopSeamSealPick(int *action, int stage, int floor, int jump, int cancel, i
             *action = jump;
             return;
         }
-        if (goer != held.goer || seal::FloorPlace(stage, floor) != held.floor) {
+        if (goer != held.goer || FloorRecord(stage, floor) != held.floor) {
             seal::Decided(std::nullopt, "its list or its pointer moved on: the call is over");
             return;
         }
@@ -475,7 +452,7 @@ void CoopSeamSealPick(int *action, int stage, int floor, int jump, int cancel, i
     if (!hero || seal::Plays(*hero) || !keeper || InPlace(*keeper) || *keeper == *goer) {
         return; // (no seal; someone going plays its hero; nobody does: the floor's rule decides there)
     }
-    const std::uint32_t place = seal::FloorPlace(stage, floor);
+    const std::uint32_t place = FloorRecord(stage, floor);
     if (place != 0 && SessionRow(*keeper).away.floor == place) {
         LogLine("players: seal: player %d picks floor %d, sealed for hero %d's player %d, who stands there: it goes\n", goer->number(), floor,
                 hero->chr_no(), keeper->number());

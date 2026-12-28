@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <numbers>
 #include <utility>
@@ -68,6 +69,7 @@ constexpr struct { int floor, flag; } kGateScenes[] = {{1, 101}, {5, 9}};
 
 enum class LeaveKind : unsigned char { kNone, kQuestion, kMenu };
 enum class Said : unsigned char { kNot, kGoes, kStays };
+enum class Called : unsigned char { kNo, kThere, kAgain }; // to a place its player was called to (LeaveFor); its own place again (LeaveToLoadAgain)
 
 // SHARED, lifetime: floor. The way out asked: by whom, how, the question's window and the line its cursor was on, the menu's result;
 // and the link's answer to it on this copy (said: each copy's own, read by the one step after it on that copy alone, when the
@@ -81,7 +83,7 @@ struct Leave {
     Said                    said = Said::kNot;
     bool                    story = false; // kQuestion: a story scene lies behind its "yes" (asked before anyone goes: LeaveToStory)
     WayPrice                price = WayPrice::kNone; // kMenu: what it costs, not paid yet (LeavePays)
-    bool                    called = false; // kMenu: onto a floor its player was called to (LeaveForFloor), or its place again (LeaveToLoadAgain)
+    Called                  called = Called::kNo; // kMenu
 };
 Leave g_leave;
 
@@ -313,7 +315,7 @@ void LeavePays(PlayerNo goer) {
 }
 
 void LeaveEndsInDefeat() {
-    if (g_leave.kind == LeaveKind::kMenu && !g_leave.called && g_leave.said == Said::kNot) {
+    if (g_leave.kind == LeaveKind::kMenu && g_leave.called == Called::kNo && g_leave.said == Said::kNot) {
         LogLine("players: player %d's way out ends: everyone is down\n", g_leave.who ? g_leave.who->number() : 0);
         g_leave = Leave{};
     }
@@ -329,14 +331,134 @@ void LeaveAnswered(bool goes) {
     }
 }
 
-bool LeaveForFloor(PlayerNo player, int stage, int floor) {
+std::uint32_t FloorRecord(int stage, int floor) {
+    CSaveDataDungeon     &save = GetSaveData()->save_dungeon;
+    const DNG_FLOOR_SAVE *info = save.GetFloorInfoPtr(stage, floor);
+    const std::ptrdiff_t  at = info != nullptr ? info - save.floor_info : -1;
+    return at >= 0 && at < SAVE_DUNGEON_FLOOR_NUM ? static_cast<std::uint32_t>(at + 1) : 0;
+}
+
+std::optional<PlaceAhead> FloorOfRecord(std::uint32_t record) {
+    for (int stage = 0; record != 0 && FloorRecord(stage, 0) != 0; ++stage) {
+        for (int floor = 0; FloorRecord(stage, floor) != 0; ++floor) {
+            if (FloorRecord(stage, floor) == record) {
+                return PlaceAhead{.kind = PlaceAhead::Kind::kFloor, .stage = stage, .floor = floor};
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+bool LeaveFor(PlayerNo player, const PlaceAhead &place) {
     if (g_leave.kind != LeaveKind::kNone || EventRuns()) {
         return false;
     }
-    g_leave = Leave{player, LeaveKind::kMenu, 0, 0, {LOOP_DUNGEON, stage, floor}, Said::kNot};
-    g_leave.called = true;
-    LogLine("players: player %d's way out asked: onto dungeon %d's floor %d, where it was called\n", player.number(), stage, floor);
+    const bool floor = place.kind == PlaceAhead::Kind::kFloor;
+    g_leave = Leave{player, LeaveKind::kMenu, 0, 0, {floor ? LOOP_DUNGEON : LOOP_EDIT, floor ? place.stage : place.map, floor ? place.floor : -1}, Said::kNot};
+    g_leave.called = Called::kThere;
+    if (floor) {
+        LogLine("players: player %d's way out asked: onto dungeon %d's floor %d, where it was called\n", player.number(), place.stage, place.floor);
+    } else {
+        LogLine("players: player %d's way out asked: to town %d, where it was called\n", player.number(), place.map);
+    }
     return true;
+}
+
+bool LeaveCalled() {
+    return g_leave.kind == LeaveKind::kMenu && g_leave.called != Called::kNo;
+}
+
+std::uint32_t LeaveScene() {
+    std::uint32_t name = 0x811C9DC5u;
+    const auto    with = [&name](int value) { name = (name ^ static_cast<std::uint32_t>(value)) * 0x01000193u; };
+    with(static_cast<int>(g_leave.kind));
+    with(PlaceScene() != nullptr ? PlaceScene()->GetMainMapNo() : -1);
+    if (g_leave.kind == LeaveKind::kQuestion) {
+        with(g_leave_event);
+        with(g_leave.row);
+    } else {
+        std::ranges::for_each(g_leave.result, with);
+    }
+    return name;
+}
+
+// The town a place in it belongs to, by its map (players HouseOfTown): a house of Palm Brinks is a map of its own, any other town's has the town's number.
+static int TownOf(int map_no) {
+    return GetMapType(map_no) == MAP_TYPE_INTERIOR ? kInParts : TownMap(map_no, -1, false);
+}
+
+// In by the house's door of that name (DoorTo): the player is stood at it and opens it, as by its own press.
+static void OpenDoor(PlayerNo player, std::uint32_t house) {
+    CScene *const       scene = PlaceScene();
+    CCharacter2 *const  body = BodyOf(player);
+    CMap               *maps[8]{};
+    const int           count = scene != nullptr && body != nullptr ? scene->GetActiveMap(maps, 8) : 0;
+    const auto          opens = [&](CFuncPointMngr &points, CMapParts *part) {
+        std::vector<std::array<float, 4>> doors; // (the game's look below walks the same points: they are read first)
+        points.GetStart(FUNC_POINT_EVENT);
+        while (const CFuncPoint *point = points.Get()) {
+            if ((point->event.flag & FUNC_EVENT_DOOR) != 0 && (point->event.flag & FUNC_EVENT_CLOSE_DOOR) == 0) {
+                doors.push_back({point->position[0], point->position[1], point->position[2], 1.0f});
+            }
+        }
+        for (std::array<float, 4> &at : doors) {
+            if (part != nullptr) {
+                sceVu0FMATRIX to_world;
+                part->GetLWMatrix(to_world);
+                sceVu0ApplyMatrix(at.data(), to_world, at.data());
+            }
+            CSceneEventData event{};
+            if (scene->GetMapEvent(at.data(), MAP_EVENT_CHECK_ACTION, &event) == 0 || (event.event.flag & FUNC_EVENT_DOOR) == 0 || DoorName(event) != house) {
+                continue;
+            }
+            body->SetPosition(at.data());
+            const bool pass = BeginOwnPass(player);
+            scene->RunEvent(EDIT_LOOP_EVENT_EDIT_EVENT, &event);
+            if (pass) {
+                EndOwnPass();
+            }
+            LogLine("players: player %d goes in by the door of house %u, where it was called\n", player.number(), static_cast<unsigned>(house));
+            return true;
+        }
+        return false;
+    };
+    for (int no = 0; no < count; ++no) {
+        if (opens(maps[no]->func_point, nullptr)) {
+            return;
+        }
+        for (int i = 0; i < maps[no]->place_parts_max; ++i) {
+            CMapParts &part = maps[no]->place_parts[i];
+            if (part.name[0] != 0 && opens(part.func_point_mngr, &part)) {
+                return;
+            }
+        }
+    }
+}
+
+void Follow(PlayerNo player, PlayerNo caller) {
+    const PlayerAway                &there = SessionRow(caller).away;
+    const std::optional<PlayerPlace> to = WhereIs(caller), from = WhereIs(player);
+    if (!there.away || !to || !from || !InPlace(player) || LeaveUnderWay() || !FieldAlone() || Fishes(player) || Shoots(player) || Builds(player) || LiesDown(player)) {
+        return;
+    }
+    if (to->kind == Place::kDungeon) {
+        const PlayerAway                &own = SessionRow(player).away;
+        const std::optional<PlaceAhead>  floor = own.floor == there.floor && own.build == there.build ? std::nullopt : FloorOfRecord(there.floor);
+        if (floor) {
+            (void)LeaveFor(player, *floor);
+        }
+        return;
+    }
+    if (from->kind == Place::kTown && PlaceWord(from) == there.map && DoorBehind() == there.house) {
+        return; // (there: the two meet)
+    }
+    const int town = TownOf(to->map_no);
+    if (from->kind == Place::kTown && InInterior() == 0 && TownOf(from->map_no) == town) {
+        OpenDoor(player, there.house);
+        return;
+    }
+    const int part = PartsWord::From(there.part).own; // (in a house the one its door stands in)
+    (void)LeaveFor(player, PlaceAhead{.map = town == kInParts && IsTownPart(part) ? part : town});
 }
 
 const char *AgainWaits(PlayerNo player) {
@@ -374,12 +496,12 @@ void LeaveToLoadAgain(PlayerNo player, int map) {
         return;
     }
     g_leave = Leave{player, LeaveKind::kMenu, 0, 0, {LOOP_EDIT, map, -1}, Said::kNot};
-    g_leave.called = true; // (it stands in that place: no story is asked of anybody, and nobody is asked along)
+    g_leave.called = Called::kAgain; // (it stands in that place: no story is asked of anybody, and nobody is asked along)
     LogLine("players: player %d's way out asked: its own town again (map %d)\n", player.number(), map);
 }
 
 bool AgainAsked() {
-    return g_leave.kind == LeaveKind::kMenu && g_leave.called && g_leave.result[0] == LOOP_EDIT;
+    return g_leave.kind == LeaveKind::kMenu && g_leave.called == Called::kAgain;
 }
 
 void AgainDropped() {
@@ -389,7 +511,7 @@ void AgainDropped() {
 }
 
 bool LeaveToStory() {
-    if (g_leave.called) {
+    if (g_leave.called != Called::kNo) {
         return false; // (its question was the call; a scene there waits for its hero: CoopSeamEventFlag)
     }
     if (g_leave.kind != LeaveKind::kMenu) {
@@ -613,7 +735,7 @@ bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price) 
 }
 
 std::optional<PlayerAct> AlongAct() {
-    if (CurrentPlace() != Place::kDungeon || !g_leave.who || g_leave.called || LeaveToStory()) {
+    if (CurrentPlace() != Place::kDungeon || !g_leave.who || g_leave.called != Called::kNo || LeaveToStory()) {
         return std::nullopt;
     }
     const auto act = [](int loop, int map, int floor) { // (as the floor map's close makes it: view menu.cpp CoopSeamMenuMove)
@@ -761,16 +883,20 @@ void CoopSeamDngLeave(void (*move)()) {
     if (g_leave.kind != LeaveKind::kMenu || g_leave.said != Said::kGoes || CurrentPlace() != Place::kDungeon) {
         return;
     }
-    if (g_leave.called) {
+    if (g_leave.called != Called::kNo) {
         // From a floor onto another: the world map's lines of it, repeated (editloop.cpp:1385-1391, TownMenuMove: the jump with
-        // its event). That routine is the town's menu close and sets the town's scene and control too; the floor's (DngMenuMove) leads to towns.
+        // its event). That routine is the town's menu close and sets the town's scene and control too; the floor's (DngMenuMove) leads to its
+        // dungeon's town alone: to any town, its lines (dng_main.cpp:1080-1085) with that one.
         INIT_LOOP_ARG arg;
+        const int     loop = g_leave.result[0];
         arg.map_no = g_leave.result[1];
-        arg.floor_no = g_leave.result[2];
-        arg.event_no = 1010;
+        if (loop == LOOP_DUNGEON) {
+            arg.floor_no = g_leave.result[2];
+        }
+        arg.event_no = loop == LOOP_DUNGEON ? 1010 : 100;
         g_leave = Leave{};
         StopRidepodVoices();
-        NextLoop(LOOP_DUNGEON, arg);
+        NextLoop(loop, arg);
         DngStatus.mode = DNG_STATUS_EXIT;
         FloorLeft();
         return;
@@ -820,15 +946,15 @@ void CoopSeamTownLeave(void (*move)(int &), int &finish) {
     if (g_leave.kind != LeaveKind::kMenu || g_leave.said != Said::kGoes || CurrentPlace() != Place::kTown) {
         return;
     }
-    if (g_leave.called && g_leave.result[0] == LOOP_EDIT) {
-        // Its own town again: the floor map's lines of the way to a town, repeated (dng_main.cpp:1080-1084), and this loop's end as the world
+    if (g_leave.called != Called::kNo && g_leave.result[0] == LOOP_EDIT) {
+        // Another town, or its own again: the floor map's lines of the way to a town, repeated (dng_main.cpp:1080-1084), and this loop's end as the world
         // map's pick of a floor ends it (editloop.cpp:1384, TownMenuMove). A change of mode, not that routine's EditMapJump: the arenas of the
         // mode's own start (editloop.cpp:597-624) are begun nowhere else, and they have to count from the record too.
         INIT_LOOP_ARG arg;
         arg.map_no = g_leave.result[1];
         arg.event_no = 100;
         // (whose own part of the town goes for another stands on nothing where it stood in it: the town's start, as a load puts one)
-        if (const int own = TownAgain(); g_leave.who && (own == arg.map_no || !IsTownPart(own))) {
+        if (const int own = TownAgain(); g_leave.who && (own == arg.map_no || (g_leave.called == Called::kAgain && !IsTownPart(own)))) {
             KeepPlace(*g_leave.who);
         }
         g_leave = Leave{};

@@ -37,6 +37,7 @@ void Configure() {
     g_row.exits = ReadSetups("DC2_ROW_PLACE_EXIT");
     g_row.events = ReadSetups("DC2_ROW_EVENT"); // (DC2_ROW_SCRIPT: the script it is in, read as it is set off)
     g_row.story = ReadSetups("DC2_ROW_STORY");
+    g_row.doors = ReadSetups("DC2_ROW_DOOR");
     g_row.finds = ReadSetups("DC2_ROW_FIND");
     g_row.rods = ReadSetups("DC2_ROW_ROD");
     g_row.fishers = ReadSetups("DC2_ROW_FISH");

@@ -649,12 +649,13 @@ int DoorStays() {
 }
 
 std::uint32_t DoorTo(int event_result) {
-    if (event_result != EDIT_EVENT_RESULT_ENTER && event_result != EDIT_EVENT_RESULT_ENTER_HOUSE) {
-        return 0;
-    }
+    return event_result == EDIT_EVENT_RESULT_ENTER || event_result == EDIT_EVENT_RESULT_ENTER_HOUSE ? DoorName(EditEvent.data) : 0;
+}
+
+std::uint32_t DoorName(const CSceneEventData &event) {
     std::uint32_t name = 0x811C9DC5u;
     for (int axis = 0; axis < 3; ++axis) { // (the door's own place, the same numbers on every copy that loaded the town)
-        name = (name ^ static_cast<std::uint32_t>(std::lround(EditEvent.data.map_event.matrix[3][axis]))) * 0x01000193u;
+        name = (name ^ static_cast<std::uint32_t>(std::lround(event.map_event.matrix[3][axis]))) * 0x01000193u;
     }
     return (name | 1) & ~kWayBehind; // (a house, never a way out of another kind)
 }

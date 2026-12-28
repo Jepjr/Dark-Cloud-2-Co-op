@@ -34,9 +34,20 @@ void FloorLeft();
 // Whether the way out that is asked leads to a place whose story scene is still to come (a menu's pick, an edge's or a gate's question,
 // leave.cpp RowsOutNow): everyone in the session is asked before anyone goes (sync-story StoryWay; DC1 PickRefuseApart, GatherRefuseApart).
 bool LeaveToStory();
-// A player's yes to a floor's call (seal.hpp): its way out is straight onto that floor, as the world map's pick of one goes (editloop.cpp
-// TownMenuMove: event 1010, the floor named). In the step, every copy alike. false: another way out or an event of the place first: ask again.
-bool LeaveForFloor(PlayerNo player, int stage, int floor);
+// A player goes to a place they were called to (a yes to a story's call or a floor's): the one call for it, for any player and any place (DC1
+// netplay_loads.ipp:26 NetplayGoToFloor, :38 NetplayGoToTown). In the step, every copy of its group alike; the link parts them as by any way out, and
+// their copy loads the place by the game's own change of place. false: another way out or an event of the place first: ask again.
+bool LeaveFor(PlayerNo player, const PlaceAhead &place);
+// ... to where another player stands, as they say it themselves, a frame at a time: to their town or floor, then in by their house's door. Nothing
+// while they are between two places, while this one is not free to go, or once both are in one place (the meeting is the link's: link_meet.ipp).
+void Follow(PlayerNo player, PlayerNo caller);
+// Whether the way out asked is LeaveFor's or its place's again: a menu its player opened since ends with the place.
+bool LeaveCalled();
+// The way out asked, as a name of where it leads: the same for the same way asked again (sync-story: a yes given to it from afar).
+std::uint32_t LeaveScene();
+// A dungeon's floor by its record's place in the save plus one, as a player's word says where it stands (PlayerAway::floor); 0 and nothing: none.
+std::uint32_t             FloorRecord(int stage, int floor);
+std::optional<PlaceAhead> FloorOfRecord(std::uint32_t record);
 // The town this copy's players stand in, loaded again by the game's own change of mode into it (link link_again.ipp), from a house of its too:
 // the act its player asks it by, and the place as one ahead. Its player stands after it where it stood, or before that house's door. A floor is
 // not loaded again: its load heals the party and takes the floor's keys (its own spec).

@@ -250,7 +250,7 @@ void LeaveFrame(Link &l) {
         if (way == Way::kStays) {
             AskAlong(*goer, AlongAct()); // (who stays on a floor is asked to come along: view along_box.cpp)
         }
-        if (way != Way::kStays && l.again.UnderWay()) {
+        if (way != Way::kStays && (l.again.UnderWay() || LeaveCalled())) {
             EndOwnMenuWithMode(); // (one its player opened since the way out was asked: a town's end of mode ends none)
         }
         LeaveAnswered(way != Way::kStays);

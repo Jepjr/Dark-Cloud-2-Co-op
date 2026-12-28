@@ -93,3 +93,56 @@ void SayDoor(long long tick) {
         g_door_row.said = said;
     }
 }
+
+// A town's door (test_yes_takes_you.py). DC2_ROW_DOOR: the player stands at the place's own door to that map.
+void PlaceAtDoor(LocalRow::Setup &setup, long long tick) {
+    setup.done = true;
+    const auto    player = coop::PlayerNo::FromNumber(setup.player);
+    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
+    CScene       *scene = GetMainScene();
+    CMap         *maps[8]{};
+    const int     count = scene != nullptr ? scene->GetActiveMap(maps, 8) : 0; // (a town's sub maps too, as its own door check looks)
+    const char   *target = GetMapName(static_cast<int>(setup.value), nullptr);
+    if (body == nullptr || count <= 0 || target == nullptr) {
+        Say("row: door nowhere (no body, no place or no such map)");
+        return;
+    }
+    const auto at_door = [&](CFuncPoint &point, CMapParts *part) {
+        float stand[4]{point.position[0], point.position[1], point.position[2], 1.0f};
+        if (part != nullptr) {
+            sceVu0FMATRIX to_world;
+            part->GetLWMatrix(to_world);
+            sceVu0ApplyMatrix(stand, to_world, stand);
+        }
+        const bool it = std::strcmp(point.event.target, target) == 0;
+        char       line[200];
+        std::snprintf(line, sizeof line, "row: door %s=%s map=%d at %.1f %.1f %.1f event=%d flags=%x player %d tick=%lld", it ? "target" : "seen", point.event.target,
+                      SearchMapNo(point.event.target), stand[0], stand[1], stand[2], point.event.point_no, static_cast<unsigned>(point.event.flag), setup.player, tick);
+        Say(line);
+        if (it) {
+            body->SetPosition(stand[0], stand[1], stand[2]);
+        }
+        return it;
+    };
+    const auto among = [&](CFuncPointMngr &points, CMapParts *part) {
+        points.GetStart(FUNC_POINT_EVENT);
+        while (CFuncPoint *point = points.Get()) {
+            if ((point->event.flag & FUNC_EVENT_DOOR) != 0 && at_door(*point, part)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (int no = 0; no < count; ++no) {
+        CMap *const map = maps[no];
+        if (among(map->func_point, nullptr)) {
+            return;
+        }
+        for (int i = 0; i < map->place_parts_max; ++i) {
+            if (map->place_parts[i].name[0] != 0 && among(map->place_parts[i].func_point_mngr, &map->place_parts[i])) {
+                return;
+            }
+        }
+    }
+    Say(std::string("row: door nowhere (none here leads to ") + target + ")");
+}
