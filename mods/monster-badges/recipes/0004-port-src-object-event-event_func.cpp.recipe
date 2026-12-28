@@ -1,0 +1,9 @@
+# port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/event_func.cpp
+base port/src/object/event/event_func.cpp
+from 622ec7bd20df10d68f28fd798361969b1d32e18b
+to eb037a75e8cc18ea9af6fa9ad043fcc86f308aec
+@@ -87,0 +88,1
++#include "mods/monster-badges/hooks.hpp"
+@@ -9506,0 +9508,1
++            if (HookBadgesFell(mes, no)) break;

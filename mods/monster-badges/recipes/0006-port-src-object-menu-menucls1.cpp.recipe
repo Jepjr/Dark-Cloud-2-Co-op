@@ -1,0 +1,13 @@
+# port/src/object/menu/menucls1.cpp from Chronicle's port/src/object/menu/menucls1.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menucls1.cpp
+base port/src/object/menu/menucls1.cpp
+from aa9cd0989ab32b7c48a860d40b8ee1bde04bc4a8
+to fa65ee3c78bdfb8016fe0d5461b738414d5e2957
+@@ -31,0 +32,1
++#include "mods/monster-badges/hooks.hpp"
+@@ -1082,0 +1084,1
++                        HookBadgesGrow(user);
+@@ -1334,0 +1337,1
++                HookBadgesLifeAs(user, &monica);
+@@ -1340,0 +1344,1
++                        HookBadgesLifeBack(user, monica);

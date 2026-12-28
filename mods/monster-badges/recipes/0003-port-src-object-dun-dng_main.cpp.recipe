@@ -1,0 +1,11 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from ba325e0f75db66b621485515656dcb60bbee0814
+to 1b9296dfa9a93e48a0f66cffde0e9a9ed9afa3f5
+@@ -79,0 +80,1
++#include "mods/monster-badges/hooks.hpp"
+@@ -708,0 +710,1
++    HookBadgesFloorEffects(FxScriptMan);
+@@ -1160,0 +1163,1
++        HookBadgesLeaveDungeon(DngUserData);

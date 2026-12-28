@@ -1,0 +1,9 @@
+# port/src/platform/memcard.cpp from Chronicle's port/src/platform/memcard.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/memcard.cpp
+base port/src/platform/memcard.cpp
+from f29d256cc758346fb9340ff75cf80c654b4b222d
+to 84d38c26d49672ef822c446f4c3d3138b6ad1c69
+@@ -37,0 +38,1
++#include "mods/monster-badges/hooks.hpp"
+@@ -2460,0 +2462,1
++    HookBadgesOwned(&save->user_data);
