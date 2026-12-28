@@ -25,6 +25,7 @@
 #include <nlohmann/json.hpp>
 
 #include "coop/core/log_line.hpp"
+#include "coop/lobby/small_files.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -92,18 +93,18 @@ std::filesystem::path KeptPath() {
     return (PathsSaveRoot() / ".." / "coop_options.json").lexically_normal();
 }
 
-// The file as it stands: none or damaged, an empty one of this version (said when damaged); nothing at all: not ours to write
-// (a later version's, or there and unread).
+// The file as it stands (a write of it still on its way as if it were there): none or damaged, an empty one of this version (said
+// when damaged); nothing at all: not ours to write (a later version's, or there and unread).
 std::optional<nlohmann::json> KeptFile() {
     const nlohmann::json none = {{"version", kVersion}, {"options", nlohmann::json::object()}};
     std::error_code      error;
     const auto           path = KeptPath();
-    if (!std::filesystem::exists(path, error)) {
-        return none;
-    }
-    const std::uintmax_t size = std::filesystem::file_size(path, error);
     nlohmann::json       root;
-    if (!error && size > 0 && size <= kFileMost) {
+    if (const std::optional<std::string> coming = lobby::small_files::Coming(path)) {
+        root = nlohmann::json::parse(*coming, nullptr, false);
+    } else if (!std::filesystem::exists(path, error)) {
+        return none;
+    } else if (const std::uintmax_t size = std::filesystem::file_size(path, error); !error && size > 0 && size <= kFileMost) {
         std::string text(static_cast<std::size_t>(size), ' ');
         if (FilesRead(path, text.data(), text.size()) != text.size()) {
             LogLine("options: coop_options.json could not be read: the game's own options hold\n");
@@ -151,9 +152,9 @@ template <class Changed> void Keep(const SV_CONFIG_OPTION &options, Changed &&ch
             (*root)["options"][line.name] = line.get(options);
         }
     }
-    const std::string text = root->dump(2) + "\n";
-    const bool        kept = FilesWrite(KeptPath(), text.data(), text.size(), true) == FilesResult::kWritten;
-    LogLine("options: this copy's own change %s: %s\n", kept ? "kept" : "could not be written", words.c_str());
+    lobby::small_files::Write(KeptPath(), root->dump(2) + "\n", [words](bool kept, long long) {
+        LogLine("options: this copy's own change %s: %s\n", kept ? "kept" : "could not be written", words.c_str());
+    });
 }
 
 // Whether Time Speed is this copy's player's to change (the session's leader, or nobody in): a joiner's page may not set it

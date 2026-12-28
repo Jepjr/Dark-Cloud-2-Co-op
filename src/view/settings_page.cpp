@@ -28,6 +28,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "coop/lobby/small_files.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/session_settings.hpp"
 #include "coop/players/roster.hpp"
@@ -327,7 +328,7 @@ const CoopSettings &OwnCoopSettings() {
     return g_own.settings;
 }
 
-bool SetOwnCoopSettings(const CoopSettings &settings) {
+void SetOwnCoopSettings(const CoopSettings &settings) {
     OwnCoopSettings();
     g_own.settings = settings;
     nlohmann::json json = g_own.kept; // (the keys that are not this page's stay as the player wrote them: lobby internet.hpp's)
@@ -335,8 +336,11 @@ bool SetOwnCoopSettings(const CoopSettings &settings) {
     json["revive_from_anywhere"] = settings.revive_anywhere;
     json["transitions"] = settings.fast_transitions ? "fast" : "normal";
     json["aquarium_shared"] = settings.aquarium_shared;
-    const std::string text = json.dump(2) + "\n";
-    return FilesWrite(OwnFilePath(), text.data(), text.size(), true) == FilesResult::kWritten;
+    lobby::small_files::Write(OwnFilePath(), json.dump(2) + "\n", [](bool written, long long) {
+        if (!written) {
+            LogLine("coop: coop_settings.json could not be written: the settings last this run\n");
+        }
+    });
 }
 
 void CoopSettingsStart() {

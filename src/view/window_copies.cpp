@@ -26,6 +26,7 @@
 #include <nlohmann/json.hpp>
 
 #include "coop/core/log_line.hpp"
+#include "coop/lobby/small_files.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/scene_word.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -83,8 +84,11 @@ std::filesystem::path WindowsPath() {
     return (PathsSaveRoot() / ".." / "coop_windows.json").lexically_normal();
 }
 
-// The file's document, an empty one when there is none or it is not ours.
+// The file's document (a write of it still on its way as if it were there), an empty one when there is none or it is not ours.
 nlohmann::json ReadWindows() {
+    if (const std::optional<std::string> coming = lobby::small_files::Coming(WindowsPath())) {
+        return nlohmann::json::parse(*coming); // (this copy's own dump)
+    }
     std::error_code      error;
     const std::uintmax_t size = std::filesystem::file_size(WindowsPath(), error);
     if (error || size == 0 || size > kFileMost) {
@@ -121,10 +125,11 @@ void KeepDisplay(int number, const DisplayChoice &display) {
         root["copies"] = nlohmann::json::object();
     }
     root["copies"][std::to_string(number)] = {{"fullscreen", display.fullscreen}, {"width", display.width}, {"height", display.height}};
-    const std::string text = root.dump(2) + "\n";
-    if (FilesWrite(WindowsPath(), text.data(), text.size(), true) != FilesResult::kWritten) {
-        LogLine("coop: window: coop_windows.json could not be written: copy %d's display choices last this run\n", number);
-    }
+    lobby::small_files::Write(WindowsPath(), root.dump(2) + "\n", [number](bool written, long long) {
+        if (!written) {
+            LogLine("coop: window: coop_windows.json could not be written: copy %d's display choices last this run\n", number);
+        }
+    });
 }
 
 // Whether the window is fullscreen now; with no window to ask (headless), what the port's rule makes of the settings.

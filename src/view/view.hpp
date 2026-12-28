@@ -516,9 +516,9 @@ struct SettingsShown {
 };
 const SettingsShown &SettingsPageShown();
 // This copy's own co-op settings (co-op's own file, coop_settings.json beside the port's config.json; LOCAL: the step never
-// reads it). Read at the first ask; Set writes it (false: not written; the value holds for this run).
+// reads it). Read at the first ask; Set has it written beside the game (small_files.hpp; a write that fails is said, the value holds for this run).
 const CoopSettings &OwnCoopSettings();
-bool                SetOwnCoopSettings(const CoopSettings &settings);
+void                SetOwnCoopSettings(const CoopSettings &settings);
 // The copy's start (ViewStart): its own file's values are the ones in force until a leader's change (TakeCoopSettings).
 void CoopSettingsStart();
 // This copy's own options outside a save (own_options.cpp; DCO2-NEW-coop-s7-own-options-kept): its player's map size key pressed on
