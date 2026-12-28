@@ -117,7 +117,8 @@ public:
     void         SetLoading(int view, bool loading);
     bool         Loading(int view) const;
     std::int64_t LoadedNs(int view) const; // when its last load ended (NowNs), 0 none yet
-    bool         Plays(int view) const;    // its copy is here and plays: its player in the session, its load over
+    void         SayPlays(int view, bool plays); // its copy's word: it came to its group in a town or on a floor, with nothing to catch up on; till its session ends
+    bool         Plays(int view) const;          // its copy is here and plays: its player in the session, its load over, its word said
     // The moment its copy is in (moment.hpp's word) and when it said so, each frame.
     void          SayMoment(int view, std::uint32_t word, std::int64_t ns);
     std::uint32_t Moment(int view) const;

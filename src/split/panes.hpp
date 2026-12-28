@@ -84,6 +84,7 @@ const Pane &ThisPane();
 // The word a pane says for its player, each frame (nothing: its player is in no session), and the one question about it: is that
 // player's pane in this copy's own window (DC1 SplitSameScreen, DCO-305). False with no split screen.
 void SayMyPlayer(std::optional<PlayerNo> player);
+void SayIPlay(bool plays); // (ring.hpp SayPlays: its game can be played, not its player's name alone)
 bool InMyWindow(PlayerNo player);
 
 // The layout of this copy's window, chosen by any player in it (DC1 SplitPanePlayers, SplitLayoutNow, SplitSetLayout): the panes there

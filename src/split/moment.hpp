@@ -72,6 +72,10 @@ constexpr std::int64_t kBlackNs = kWordNs;
 // The pane is one of them and has none that long after it was told, or after its load's end: a load is black by itself, one that hangs has no word.
 bool StoodStill(const ChangingPane &pane, std::int64_t told_ns, std::int64_t now);
 
+// The first load is over: the game of every view in `views` (a bit each) plays (Ring::Plays), or is gone. Till then the first view has the window whole, so
+// nobody sees a half that cannot be played (DC1 FirstLoadPump, DCO-404 and 658). One out of its load that has shown no life for kWordNs is not waited for.
+bool EveryPanePlays(const Ring &ring, std::uint32_t views, std::int64_t now);
+
 // This copy's word, each frame, into its ring. True: it is another than the last.
 bool SayMoment(const Moment &moment);
 

@@ -183,11 +183,7 @@ std::vector<split::Rect> PlacesIn(const SplitWindow &w, split::Layout layout, in
 // The view the panes' words put across the window now, -1 none.
 int AcrossNow(const SplitWindow &w) {
     if (w.first != 0) { // (DC1: the first load is the first view's, across the window, till every pane plays)
-        bool every = true;
-        for (int v = 0; v < split::kViews; v++) {
-            every = every && ((w.first >> v & 1u) == 0 || w.ring->Left(v) || w.ring->Player(v) != 0);
-        }
-        return every ? -1 : 0;
+        return split::EveryPanePlays(*w.ring, w.first, split::NowNs()) ? -1 : 0;
     }
     std::vector<split::MomentPane> panes;
     for (int v = 0; v < split::kViews; v++) {
@@ -354,7 +350,7 @@ void Turn(SplitWindow &w) {
 // window stands. A layout chosen meanwhile, or on its way, comes with it.
 void TakeMoment(SplitWindow &w) {
     if (w.first != 0 && !w.changed && AcrossNow(w) < 0) {
-        LogLine("split-window: every player's game is in the session: the panes from here");
+        LogLine("split-window: every player's game plays: the panes from here");
         w.first = 0;
     }
     bool said = false;

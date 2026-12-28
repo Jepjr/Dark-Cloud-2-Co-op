@@ -23,6 +23,11 @@ namespace coop::link {
 void LocalPlayersFrame() {
     lobby::LocalSeatsFrame();
     SetSecondPortKept(split::PadHeld("port 2"));
+    if (InPlay()) { // (a split screen's window is one picture till every half can say it: split EveryPanePlays)
+        split::SayIPlay(true);
+    } else if (!Linked() && !Arriving()) {
+        split::SayIPlay(false);
+    }
 }
 
 bool HandedSeatStart(int *loop_no, INIT_LOOP_ARG *arg) {

@@ -10,8 +10,10 @@ std::string AllHold(int item_no) {
     return each.empty() ? "-" : each;
 }
 
+} // namespace
+
 // A player's world map closed on a map of the town's (DC2_ROW_WORLD_MAP): once each time the group's frame comes, which a replay does again.
-void WorldMapFrame(const coop::link::Now &now) {
+void coop::testhooks::WorldMapFrame(const coop::link::Now &now, void (*say)(const std::string &)) {
     const bool came = std::exchange(g_link_row.world_map_next, static_cast<long long>(now.next)) != static_cast<long long>(now.next);
     const char        *maps = std::getenv("DC2_ROW_WORLD_MAP");
     std::istringstream setups(maps != nullptr ? maps : "");
@@ -31,7 +33,7 @@ void WorldMapFrame(const coop::link::Now &now) {
         const bool named = *end != '\0';
         const int  map = named ? SearchMapNo(name) : static_cast<int>(given);
         if (map < 0) {
-            Say("row: link world map nowhere: no map is named " + std::string(name));
+            say("row: link world map nowhere: no map is named " + std::string(name));
             continue;
         }
         if (const auto player = coop::PlayerNo::FromNumber(number); player && coop::BodyOf(*player) != nullptr) {
@@ -39,10 +41,12 @@ void WorldMapFrame(const coop::link::Now &now) {
                 coop::link::TakenForTest(); // (the dungeon's first event runs on the tick its mode starts: they stand there by then, as in play)
             }
             coop::LeaveByMenu(*player, floor > 0 ? LOOP_DUNGEON : LOOP_EDIT, map, floor);
-            Say("row: link world map player=" + std::to_string(number) + " map=" + std::to_string(map) + " frame=" + std::to_string(frame) + (named ? " name=" + std::string(name) : std::string()));
+            say("row: link world map player=" + std::to_string(number) + " map=" + std::to_string(map) + " frame=" + std::to_string(frame) + (named ? " name=" + std::string(name) : std::string()));
         }
     }
 }
+
+namespace {
 
 // The album with everyone together (DC2_ROW_ALBUM=<player>:<frame>:<place>; s9-photos-together): emptied at frame 60, given pictures 0 to 2 at
 // 100; from that frame the player's own menu, open on its copy, throws the picture in the place away. A frame is taken once.
@@ -119,7 +123,7 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
     FadeLines(row_tick);
     CutRowFrame(now, row_tick);
     ShipFrame(now);
-    WorldMapFrame(now);
+    coop::testhooks::WorldMapFrame(now, Say);
     AlbumFrame(now);
     InventFrame(now);
     if (row_tick % 100 == 0) {

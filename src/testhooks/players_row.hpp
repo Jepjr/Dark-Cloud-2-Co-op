@@ -11,6 +11,10 @@
 struct INIT_LOOP_ARG;
 struct InputScript;
 
+namespace coop::link {
+struct Now;
+}
+
 namespace coop::testhooks {
 
 // MainLoop's start (CoopSeamStart): seats DC2_LOCAL_PLAYERS players on this PC's pads, then the language row's start (below).
@@ -57,6 +61,8 @@ bool LinkRowEnds(long long frames);
 // The link's lines a row reads (link_row.cpp): each frame summed, the first desync, the leader's offers and anchors, an
 // arriver's arrival and its end; said by `say` (the link rows' and the lobby rows' logs), `tick` the row's own.
 void LinkLines(long long tick, void (*say)(const std::string &));
+// DC2_ROW_WORLD_MAP's ways, each frame of a linked copy (the link rows' and the lobby rows').
+void WorldMapFrame(const link::Now &now, void (*say)(const std::string &));
 // The join row (DC2_LINK_JOIN, s8-join): whether this copy arrives from its boot; and its arrival (CoopSeamStart, in place of its
 // moment's load): go.txt waited for, its link opened, its leader's offer taken (link::TakeOffer). True: this copy arrives.
 bool LinkJoinsHere();

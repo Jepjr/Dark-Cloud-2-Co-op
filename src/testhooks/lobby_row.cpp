@@ -29,6 +29,8 @@
 //   DC2_LOBBY_ROOM=<n1,n2>   the room as the lobby's Start leaves it, on each copy from its start: seat c named nc with hero
 //                            c - 1, ready, begun, each a new profile named to players as Start names it; copy 1 its host, the others its joiners, a copy past the names in no room (a row whose copies are linked at a
 //                            moment, DC2_LINK_ROW, not through the lobby: the game menu's Multiplayer row opens on it)
+//   DC2_ROW_WORLD_MAP        as the link rows have it (link_row.cpp): a player goes to another place at a frame of the group's
+//   DC2_LOBBY_STORY=<f>:<flag>  the save's story flag set as the group's frame f is next, on every copy there: the story stands past a scene
 //   DC2_LOBBY_GUESTS=<n1,n1!,n2>  players nobody plays, in the host's lobby for its pictures: a step each time DC2_LOBBY_GUEST_FILE is there (which
 //                            is then gone): a new name takes the next seat, on a hero in turn; a name with ! is ready; with - its seat is open again
 //   DC2_LOBBY_SHOT_FILE=<path>  this copy's picture once the file is there, which is then gone: a row writes it again for the next (at a moment of the group's, never at a frame it guesses)
@@ -53,7 +55,7 @@
 // frame=<f> role=<none|host|joiner> seat=<n> mine=<profile>,<new 0|1>,<hero>,<ready 0|1> seats=<state:name:hero|...> start=<0|1>
 // begun=<0|1> profiles=<the room's list, a,b> loaded=<0|1 Host Continue's save held> refused=<this copy's
 // Readies refused> names=<each player's shown name, players ShownName: the start's profile or Player <n>, a|b|...>", "row: lobby place frame=<f> loop=<the
-// mode> map=<its map>" (the game's mode and map as they change), "row: lobby screen frame=<f> row=<r> words=<profile>|<hero> dim=<0|1> seats=<words|...> plate=<line>
+// mode> map=<its map>" (the game's mode and its map as the mode began), "row: lobby here frame=<f> map=<the map its player stands in, -1 none>", "row: lobby screen frame=<f> row=<r> words=<profile>|<hero> dim=<0|1> seats=<words|...> plate=<line>
 // window=<words> tabs=<boxes> bars=<boxes> seatboxes=<boxes> windowbox=<box> mode=<m> phase=<p> wait=<w> choices=<n> panel=<0|1> states=<boxes>
 // title=<Select Character|Select Costume> titlebox=<box> tabletters=<texels of a word in the tabs' plate> headerbox=<box> header=<the host's second line; - none>" (what the lobby's last frame drew; the Select Costume screen's mode, load phase and
 // wait; the Profile row's choices; whether the Connection panel is open, its rows then the words and boxes above; the seats' state words).
@@ -133,7 +135,7 @@ struct PressPart {
 struct LobbyRow {
     bool        configured = false;
     bool        on = false;
-    std::string title, window, join, host, internet, code, room, screen, menu, costume, pads, place, settings, options, link_now;
+    std::string title, window, join, host, internet, code, room, screen, menu, costume, pads, place, here, settings, options, link_now;
     std::string clipboard_file, clipboard; // DC2_LOBBY_CLIPBOARD, and its line last read
     std::string friend_file; // DC2_LOBBY_FRIEND_FILE, until read
     std::string kept, reach;
@@ -228,7 +230,7 @@ bool Shows(const std::regex &anchor) {
                                       std::pair{"menu", &r.menu}, std::pair{"costume", &r.costume}, std::pair{"place", &r.place},
                                       std::pair{"typed", &r.typed}, std::pair{"internet", &r.internet}, std::pair{"code", &r.code},
                                       std::pair{"options", &r.options}, std::pair{"link", &r.link_now}, std::pair{"kept", &r.kept},
-                                      std::pair{"reach", &r.reach}}) {
+                                      std::pair{"reach", &r.reach}, std::pair{"here", &r.here}}) {
         if (!words->empty() && std::regex_search(std::string(kind) + " " + *words, anchor)) {
             return true;
         }
@@ -485,7 +487,8 @@ void Shot(long long frame) {
 
 namespace {
 // Every 30th frame of the link's: who of the session stands in the place this copy is in, with a model, and where: "row: lobby bodies
-// frame=<f> 1=<hero>@<x>,<y>,<z> 2=none" (s14-own-body-returns: a body that did not load is in no sum, so equal sums do not show it).
+// frame=<f> 1=<hero>@<x>,<y>,<z> 2=none map=<its map>" (s14-own-body-returns: a body that did not load is in no sum, so equal sums do not show it; the
+// place line has a town's map as its mode began: a way from town to town changes this one alone).
 void BodiesLine(long long at) {
     if (at < 0 || at % 30 != 0 || at == g_lobby_row.bodies_said) {
         return;
@@ -507,7 +510,9 @@ void BodiesLine(long long at) {
         }
         line += one;
     }
-    std::fprintf(g_lobby_row.log, "row: lobby bodies frame=%lld%s\n", at, line.c_str());
+    const std::optional<coop::PlayerNo>    view = coop::ViewPlayer();
+    const std::optional<coop::PlayerPlace> here = view ? coop::WhereIs(*view) : std::nullopt;
+    std::fprintf(g_lobby_row.log, "row: lobby bodies frame=%lld%s map=%d\n", at, line.c_str(), here ? here->map_no : -1);
     std::fflush(g_lobby_row.log);
 }
 } // namespace
@@ -573,6 +578,9 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
         g_lobby_row.reach.clear();
     }
     SayChanged(g_lobby_row.place, "place", frame, "loop=" + std::to_string(PortLoopNo) + " map=" + std::to_string(InitArg.map_no));
+    const std::optional<coop::PlayerNo>    view = coop::ViewPlayer();
+    const std::optional<coop::PlayerPlace> here = view ? coop::WhereIs(*view) : std::nullopt;
+    SayChanged(g_lobby_row.here, "here", frame, "map=" + std::to_string(here ? here->map_no : -1));
     std::string pads; // each player this copy seats: its number, its pad and the buttons its step's input holds this tick
     for (coop::PlayerNo player : coop::AllPlayers()) {
         if (const std::optional<coop::Seat> &seat = coop::OwnRow(player).seat) {
@@ -725,8 +733,18 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
     } else {
         g_lobby_row.gap_from_ms = -1;
     }
-    coop::testhooks::LinkLines(frame, [](const std::string &line) { // the lobby's link: its frames summed, a desync, the offer
+    const auto say = [](const std::string &line) {
         std::fprintf(g_lobby_row.log, "%s\n", line.c_str());
         std::fflush(g_lobby_row.log);
-    });
+    };
+    coop::testhooks::LinkLines(frame, say); // the lobby's link: its frames summed, a desync, the offer
+    if (const link::Now now = link::Status(); now.linked && !now.arriving) {
+        long long   at = 0;
+        int         flag = 0;
+        const char *story = std::getenv("DC2_LOBBY_STORY");
+        if (story != nullptr && std::sscanf(story, "%lld:%d", &at, &flag) == 2 && static_cast<long long>(now.next) == at && GetSaveData() != nullptr) {
+            GetSaveData()->SetBitFlag(flag, 1);
+        }
+        coop::testhooks::WorldMapFrame(now, say);
+    }
 }

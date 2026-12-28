@@ -118,6 +118,9 @@ void ArriverGone(PlayerNo player);
 // Whether a player is in this copy's group now; whether a link row is a session's copy's (Start::peers).
 bool InGroup(PlayerNo player);
 bool SessionLink(PeerIx row);
+// This copy's game can be played: with its group in a town or on a floor, no load, arrival or frames of the group's to catch up on (DC1 FirstLoadPump's
+// `playing`).
+bool InPlay();
 // This copy arrives in its session (its link open, its anchor not taken yet).
 bool Arriving();
 // An arriver's copy: waits for its leader's offer whole (behind the game's own loading card: a mode change's, or the boot's),

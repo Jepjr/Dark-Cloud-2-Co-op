@@ -242,6 +242,12 @@ void SayMyPlayer(std::optional<PlayerNo> player) {
     }
 }
 
+void SayIPlay(bool plays) {
+    if (g_pane.ring != nullptr) {
+        g_pane.ring->SayPlays(g_pane.view, plays);
+    }
+}
+
 bool InMyWindow(PlayerNo player) {
     if (g_pane.ring == nullptr) {
         return false;

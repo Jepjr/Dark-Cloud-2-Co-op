@@ -128,6 +128,11 @@ std::optional<GiveUp> LastGiveUp() {
     return g_gave_up;
 }
 
+bool InPlay() {
+    const Link &l = g_link;
+    return l.lockstep && !l.arrival && !l.load && l.loading == 0 && !PacedBehind() && ViewPlayer() && CurrentPlace() != Place::kNone;
+}
+
 bool Linked() {
     return g_link.lockstep != nullptr;
 }
