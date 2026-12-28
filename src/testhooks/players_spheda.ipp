@@ -8,12 +8,7 @@
 // A copy that stands on no floor at the first tick clears nothing and readies nobody: it comes to the course later, by the world it takes. Between two
 // places this does not run at all, so a copy that comes to it later than kSphedaLate is such a one too (it cleared its own floor as it came, and was in
 // that floor's clear event as the state arrived: job 00639338478452474434-34920).
-// DC2_ROW_SPHEDA_PAR=<n>: that many shots of par in place of three or more (1: the shot ends the course). On every copy on a floor, whenever it
-// changes: "row: spheda course tick=<t> on=<0|1> par=<n> models=<n> hole=<0|1> picture=<n> pin=<x>,<y>,<z>" (models: how many of the scene's characters
-// 8 to 11 are loaded; hole: its collision model is; picture: the panel's block), "row: spheda course tick=<t> none" once it is gone altogether. As the
-// player is readied: "row: spheda memory arena=0x<address>", the scene's memory 4, as a refused state's lines name an arena.
 // DC2_ROW_SPHEDA_ANY=1: that club serves a hero who has no swing of its own yet, by Max's; no play sets it (shot.cpp).
-// DC2_ROW_SPHEDA_PIN=1: the hole is 28 from the balls and wants the other colour, so a swing that hits the ball puts it in.
 // No monster can be beside a course: the clear event gives their memory to it (d01_1.luau clear_floor, _DEL_MONSTER).
 
 // The floor's monsters are gone, as killed ones are once they have faded; how many. A mimic counts as a monster of the floor: its box is a plain one.
@@ -99,16 +94,9 @@ void SphedaFrame(long long at, long long tick) {
         CActionChara *const body = player ? coop::BodyOf(*player) : nullptr;
         if (g_row.spheda_cleared && !shot.done && at >= shot.tick && body != nullptr && sphida != nullptr && sphida->play_flag != 0 && DngStatus.mode == DNG_STATUS_FIELD && !taker) {
             shot.done = true;
-            if (i == 1 && std::getenv("DC2_ROW_SPHEDA_PIN") != nullptr) {
-                std::copy_n(sphida->ball_pos, 4, sphida->pin_pos);
-                sphida->pin_pos[1] += 26.0f; // (a pin's height over its ground, about: the prize stands 30 below it)
-                sphida->pin_pos[2] += 10.0f;
-                sphida->pin_col = sphida->ball_col == 0 ? 1 : 0;
-            }
-            const char *const par = std::getenv("DC2_ROW_SPHEDA_PAR");
             const auto stand = [&] {
                 body->SetPosition(sphida->ball_pos[0] + (player->row() % 2 == 0 ? 12.0f : -12.0f), sphida->ball_pos[1], sphida->ball_pos[2]);
-                sphida->par_count = par != nullptr ? std::atoi(par) : std::max(sphida->par_count, 3); // (a course's last shot ends on a message of its own)
+                sphida->par_count = std::max(sphida->par_count, 3); // (a course's last shot ends on a message of its own)
                 char line[160];
                 std::snprintf(line, sizeof line, "row: spheda memory arena=0x%llx", static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(DngMainScene->stack[4])));
                 Say(line);

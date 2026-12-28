@@ -4,7 +4,6 @@
 //                         frame clock's wait at its start, its picture drawn in it>",
 //                         and before it each part of the fishing's load that ended in the frame: "row: fish part <name> tick=<t>
 //                         at_us=<clock> us=<since the last part's end, or the clock's wait's> faults=<page faults> kernel_ms=<ms>"
-//   DC2_ROW_FISH_PACED=1  from the row's tick 0 a copy with no session runs on the real-time clock, as DC2_ROW_PACED does a linked one
 // With DC2_ROW_FISH_SAY also "loads: <part>: in the pass of player <n>" as each part ends, 0 outside every pass (test_fishing_floor.py).
 // The lines are written at the frame's end, after its time is taken: none of their writing is in the frame they tell of.
 #include "coop/seam/coop_seam.hpp"
@@ -36,7 +35,6 @@ struct Part {
 struct FishLoad {
     bool                      configured = false;
     bool                      on = false;
-    bool                      paced = false;
     bool                      started = false; // the row's tick 0 has been
     std::FILE                *log = nullptr;
     long long                 frame_us = 0; // the last frame's end
@@ -76,7 +74,6 @@ void Configure() {
     }
     g_fish_load.log = std::fopen(log, "a");
     g_fish_load.on = g_fish_load.log != nullptr;
-    g_fish_load.paced = std::getenv("DC2_ROW_FISH_PACED") != nullptr;
 }
 
 } // namespace
@@ -114,9 +111,6 @@ void coop::testhooks::FishLoadFrame(long long row_tick) {
     const long long now = NowUs();
     if (!g_fish_load.started) {
         g_fish_load.started = true;
-        if (g_fish_load.paced) {
-            ClockSetUnbounded(false);
-        }
         g_fish_load.base = static_cast<long long>(ClockTickCount());
         ClockAddPumpHook(Pumped);
     } else {

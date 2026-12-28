@@ -69,12 +69,8 @@ struct OwnRowSet {
 struct OwnRowSay {
     bool                   read = false;
     std::vector<OwnRowSet> sets;
-    std::string            said[coop::kMaxPlayers], asks[coop::kMaxPlayers], things[coop::kMaxPlayers], place, shop, word, kept, boxes, town, words[coop::kMaxPlayers];
-    int                    windows[coop::kMaxPlayers]{}, serial[coop::kMaxPlayers]{};
-    int                    fish_mark = -1;
-    bool                   save_waits = false;
+    std::string            said[coop::kMaxPlayers], asks[coop::kMaxPlayers], things[coop::kMaxPlayers], place, word;
     float                  home[coop::kMaxPlayers][4]{};
-    std::string            guards;
     int                    villager[coop::kMaxPlayers]{}, last_villager = 0; // (scene slots; 0: put by none)
     long long              stood[coop::kMaxPlayers]{};
 };
@@ -387,46 +383,6 @@ std::string StandAtBook(coop::PlayerNo player, CActionChara &body) {
     return "book there:" + there;
 }
 
-// The town's control mode as it changes: "row: own town tick=<t> mode=<1 the walk>".
-void SayTown(long long tick) {
-    const std::string said = std::getenv("DC2_ROW_SHOP_SAY") != nullptr && PortLoopNo == LOOP_EDIT ? "mode=" + std::to_string(PortTownControlMode) : "";
-    if (!said.empty() && said != std::exchange(g_own_row.town, said)) {
-        Say("row: own town tick=" + std::to_string(tick) + " " + said);
-    }
-}
-
-// The town's closed chests, as one is opened or shut or gone: "row: own boxes tick=<t> closed=<how many> taken=<how many of all the save has as taken> lids=<a chest's number:its lid's turn in hundredths>,...".
-void SayBoxes(long long tick) {
-    CScene *const scene = std::getenv("DC2_ROW_SHOP_SAY") != nullptr && PortLoopNo == LOOP_EDIT ? GetMainScene() : nullptr;
-    CMap *const   map = scene != nullptr ? scene->GetMap(scene->active_map) : nullptr;
-    if (map == nullptr) {
-        return;
-    }
-    int                 closed = 0, taken = 0;
-    std::string         lids;
-    CMapFlagData *const flags = GetSaveData()->GetMapFlag(scene->GetMainMapNo());
-    for (int i = 0; i < map->tr_box_num; ++i) {
-        CMapTreasureBox *const box = map->GetTrBox(i);
-        taken += box != nullptr && box->flag_no > 0 && flags != nullptr && flags->GetFlag(box->flag_no) != 0 ? 1 : 0;
-        if (box == nullptr || box->active == 0) {
-            continue;
-        }
-        ++closed;
-        float     turn[4]{};
-        mgCFrame *lid = box->CObjectFrame::frame != nullptr ? box->CObjectFrame::frame->SearchFrame("top") : nullptr;
-        if (lid != nullptr) {
-            lid->GetRotation(turn);
-        }
-        if (turn[0] != 0.0f) {
-            lids += (lids.empty() ? "" : ",") + std::to_string(i) + ":" + std::to_string(std::lround(turn[0] * 100.0f));
-        }
-    }
-    const std::string said = "closed=" + std::to_string(closed) + " taken=" + std::to_string(taken) + " lids=" + (lids.empty() ? "none" : lids);
-    if (said != std::exchange(g_own_row.boxes, said)) {
-        Say("row: own boxes tick=" + std::to_string(tick) + " " + said);
-    }
-}
-
 constexpr int kGuard = 50, kGuardsSpot = 550; // (m01.luau talk_to_gate_guards: the one of that number and the next in the scene)
 
 std::string StandAtGuards(coop::PlayerNo player, CActionChara &body) {
@@ -453,23 +409,6 @@ std::string StandAtGuards(coop::PlayerNo player, CActionChara &body) {
     body.GetPosition(g_own_row.home[player.row()]);
     body.SetPosition(spot->position[0] + (player.row() % 2 == 0 ? 8.0f : -8.0f), spot->position[1], spot->position[2]);
     return "guard=" + std::to_string(scene->SearchCharaID(kGuard));
-}
-
-// The guards, as their holds change: "row: own guards tick=<t> holds=<how often the first is held still>/<the second>".
-void SayGuards(long long tick) {
-    CScene *const scene = std::getenv("DC2_ROW_SHOP_SAY") != nullptr && PortLoopNo == LOOP_EDIT ? GetMainScene() : nullptr;
-    const int     guard = scene != nullptr ? scene->SearchCharaID(kGuard) : -1;
-    if (guard < 0) {
-        return;
-    }
-    std::string said;
-    for (int slot : {guard, guard + 1}) {
-        const int at = scene->villager_mngr.SearchDataIDatCharaID(slot);
-        said += (said.empty() ? "" : "/") + (at >= 0 ? std::to_string(scene->villager_mngr.GetData(at)->stay) : std::string("none"));
-    }
-    if (said != std::exchange(g_own_row.guards, said)) {
-        Say("row: own guards tick=" + std::to_string(tick) + " holds=" + said);
-    }
 }
 
 std::string StandAtCrystal(coop::PlayerNo player, CActionChara &body) {
@@ -517,23 +456,6 @@ bool FillPurses() {
     return true;
 }
 
-// What each player's bag has, by the item's number.
-std::string ItemsInBag(coop::PlayerNo player) {
-    std::map<int, int> items;
-    coop::WithBagInGame(player, [](void *sum) {
-        for (CGameDataUsed &place : std::span(GetUserDataMan()->used_data)) {
-            if (place.item_no > 0) {
-                (*static_cast<std::map<int, int> *>(sum))[place.item_no] += place.GetNum();
-            }
-        }
-    }, &items);
-    std::string said;
-    for (const auto &[item, many] : items) {
-        said += (said.empty() ? "" : ",") + std::to_string(item) + "x" + std::to_string(many);
-    }
-    return said;
-}
-
 std::string OwnShot(coop::PlayerNo player, long long at) {
     // (in an event that is everyone's: its player's copy)
     if (!(coop::OwnRow(player).PlaysNow() || coop::testhooks::PlaysHere(player)) || std::getenv("DC2_ROW_LOG") == nullptr) {
@@ -545,38 +467,6 @@ std::string OwnShot(coop::PlayerNo player, long long at) {
     const bool ok = (gfx::ReadbackTexture(gfx::kPreviousFrame, pixels, width, height) || gfx::ReadbackFrame(pixels, width, height)) &&
                     gfx::WritePng(path, pixels.data(), width, height);
     return ok ? "made" : "none";
-}
-
-void SayShop(long long tick) {
-    if (std::getenv("DC2_ROW_SHOP_SAY") == nullptr || GetUserDataMan() == nullptr) {
-        return;
-    }
-    std::string money, bags;
-    for (coop::PlayerNo player : coop::AllPlayers()) {
-        const auto bag = coop::roster::In(player) ? coop::LiveBagOf(player) : std::nullopt;
-        money += (player.row() > 0 ? "/" : "") + std::to_string(bag ? *bag->gilda : 0);
-        bags += (player.row() > 0 ? "/" : "") + (bag ? ItemsInBag(player) : std::string());
-    }
-    std::string said = "money=" + money + " kits=" + std::to_string(GetUserDataMan()->special_item_bought) + " bags=" + bags;
-    if (said != std::exchange(g_own_row.shop, said)) {
-        Say("row: own shop tick=" + std::to_string(tick) + " " + said);
-    }
-    CSaveData *const save = GetSaveData();
-    int              open = 0;
-    for (int window = 0; GetMainScene() != nullptr && window < 4; ++window) {
-        const ClsMes *const mes = GetMainScene()->GetMessage(window);
-        open += mes != nullptr && mes->open != 0 && mes->mes_no != -1 ? 1 : 0;
-    }
-    said = "coins=" + std::to_string(GetQuestRequestStatus(kCollectorAsks)) + "/" + std::to_string(GetUserDataMan()->GetPartyCharaStatus(kCollector)) +
-           " garment=" + std::to_string(GetQuestRequestStatus(kTailorAsks)) + "/" + std::to_string(GetUserDataMan()->GetPartyCharaStatus(kTailor)) +
-           " stone=" + std::to_string(save != nullptr ? save->GetBitFlag(kStoneTold) : -1) + " windows=" + std::to_string(open) + " paint=" +
-           std::to_string(GetQuestRequestStatus(kParnAsks)) + "/" + std::to_string(GetUserDataMan()->GetPartyCharaStatus(kParnInParty));
-    if (said != std::exchange(g_own_row.kept, said)) {
-        Say("row: own kept tick=" + std::to_string(tick) + " " + said);
-    }
-    if (const bool waits = coop::OwnSaveWaits(); waits != std::exchange(g_own_row.save_waits, waits)) { // (after what the talk left: a row reads their order)
-        Say("row: own save tick=" + std::to_string(tick) + " waits=" + (waits ? "1" : "0"));
-    }
 }
 
 std::string StandByStone(CActionChara &body) {
@@ -731,41 +621,10 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
     return "unknown";
 }
 
-// The last message or choice of the player's own talk and what the step reads of it: a row presses on these lines, not on a time.
-void SayTalk(OwnRowSay &row, coop::PlayerNo player, long long tick) {
-    if (std::getenv("DC2_ROW_SHOP_SAY") == nullptr) {
-        return;
-    }
-    if (!coop::HasEvent(player)) {
-        row.windows[player.row()] = 0;
-        row.words[player.row()].clear();
-        return;
-    }
-    int last = 0, said = 0;
-    for (const coop::TextWindowNow &window : coop::TextWindowsOf(player)) {
-        if (static_cast<int>(window.serial) > last) {
-            last = static_cast<int>(window.serial);
-            said = window.said;
-        }
-    }
-    if (last == 0) {
-        return;
-    }
-    row.windows[player.row()] += last != std::exchange(row.serial[player.row()], last) ? 1 : 0;
-    std::string words = "window=" + std::to_string(row.windows[player.row()]) + " said=" + std::to_string(said);
-    if (words != row.words[player.row()]) {
-        Say("row: own words tick=" + std::to_string(tick) + " player=" + std::to_string(player.number()) + " " + words);
-        row.words[player.row()] = std::move(words);
-    }
-}
-
 void OwnEventFrame(long long at, long long tick) {
     OwnRowSay &row = g_own_row;
     if (!row.read) {
         ReadOwnRow(row);
-    }
-    if (const char *const from = std::getenv("DC2_ROW_AUTOSAVE"); from != nullptr && tick >= std::atoll(from)) {
-        PortAutosave = true;
     }
     for (OwnRowSet &set : row.sets) {
         if (set.wait >= 0 && set.tick == LocalRow::kWaiting && tick > 0 && coop::testhooks::RowWaitDue(set.wait, at)) {
@@ -779,10 +638,6 @@ void OwnEventFrame(long long at, long long tick) {
             Say("row: own set " + set.what + " player=" + std::to_string(set.player) + " tick=" + std::to_string(at) + " " + said);
         }
     }
-    SayShop(tick);
-    SayBoxes(tick);
-    SayTown(tick);
-    SayGuards(tick);
     if (const std::string word = NameRegiMenuPtr != nullptr ? Nameregi_Target.keyword : "none"; word != row.word && !(row.word.empty() && word == "none")) {
         Say("row: own word tick=" + std::to_string(tick) + " " + word);
         row.word = word;
@@ -802,7 +657,6 @@ void OwnEventFrame(long long at, long long tick) {
             Say("row: own things tick=" + std::to_string(tick) + " player=" + std::to_string(player.number()) + " " + things);
         }
         row.things[player.row()] = things;
-        SayTalk(row, player, tick);
         SayStand(player, at);
         const std::string said = !coop::HasEvent(player) ? std::string("none")
                                                          : "event=" + std::to_string(coop::EventNumber(player)) + " thing=" + std::to_string(coop::EventThing(player)) +
@@ -824,20 +678,9 @@ void OwnEventFrame(long long at, long long tick) {
     }
 }
 
-// A fishing's mark as its own draw looks for it, by its name in any block (fishingobj.cpp), as the answer changes (DC2_ROW_FISH_MARK).
-void SayFishMark(long long tick) {
-    if (std::getenv("DC2_ROW_FISH_MARK") == nullptr || !coop::SubGameTakerNow()) {
-        return;
-    }
-    if (const int found = mgTexManager.GetTexture("fish_juji", -1) != nullptr ? 1 : 0; found != std::exchange(g_own_row.fish_mark, found)) {
-        Say("row: fish mark=" + std::to_string(found) + " tick=" + std::to_string(tick) + " loop=" + std::to_string(PortLoopNo));
-    }
-}
-
 // The place's event taker and what an event's loop last read as "the player"; a player's own event (event_slot.hpp) is a line of its own,
 // its player the taker.
 void SayEvent(long long tick) {
-    SayFishMark(tick);
     const coop::EventRunStats runs = coop::GetEventRunStats();
     const auto                sub = coop::SubGameTakerNow();
     const auto                say = [&](std::optional<coop::PlayerNo> taker) {

@@ -1690,8 +1690,6 @@ int ChangeBlocks() {
     return g_change_blocks > 0 && g_change_blocks + kMenuBlocks <= mgTexManager.block_max ? g_change_blocks : 0; // (a table made since has none)
 }
 
-void FloorBeforeSessionForTest() {} // (a floor's memory is made alike with a session open or not: goes with its call in testhooks)
-
 void ResetEventSlot(PlayerNo player) {
     DropEventProgram(g_aside_programs[player.row()]);
     EventSlot &slot = SlotOf(player);

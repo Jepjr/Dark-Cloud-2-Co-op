@@ -109,7 +109,4 @@ void StartSession();
 // The rows' own line of the record registry (players\start.cpp lists it; kept at the leave: the leave writes the row).
 void ResetRow(PlayerNo player);
 
-// The twin hero-by-number: the heroes dealt again by number, the lowest player in taking first's.
-void DealByNumber(Character first);
-
 } // namespace coop::roster

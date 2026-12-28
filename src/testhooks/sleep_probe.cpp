@@ -21,18 +21,6 @@ struct Spent {
     double max_ms = 0;
 };
 
-Spent Time1ms(int n) {
-    Spent spent;
-    for (int i = 0; i < n; ++i) {
-        const auto began = std::chrono::steady_clock::now();
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
-        spent.mean_ms += ms / n;
-        spent.max_ms = std::max(spent.max_ms, ms);
-    }
-    return spent;
-}
-
 // Windows' KWAIT_REASON, the ones a game's thread meets; the rest by number.
 std::string Why(DWORD64 reasons) {
     constexpr struct { int bit; const char *name; } kNames[] = {
@@ -100,18 +88,3 @@ std::string coop::testhooks::OffCore() {
     return "switches=" + std::to_string(switches) + " why=" + Why(data.WaitReasonBitMap);
 }
 
-std::string coop::testhooks::SleepProbe(int n) {
-    const Spent game = Time1ms(n);
-    Spent beside;
-    std::thread([&] { beside = Time1ms(n); }).join();
-    ULONG worst = 0;
-    ULONG best = 0;
-    ULONG now = 0;
-    if (const auto query = reinterpret_cast<QueryTimer>(reinterpret_cast<void *>(GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryTimerResolution")))) {
-        query(&worst, &best, &now);
-    }
-    char line[256];
-    std::snprintf(line, sizeof line, "n=%d game_mean_ms=%.2f game_max_ms=%.2f thread_mean_ms=%.2f thread_max_ms=%.2f timer_ms=%.2f timer_best_ms=%.2f timer_worst_ms=%.2f", n,
-                  game.mean_ms, game.max_ms, beside.mean_ms, beside.max_ms, now / 1e4, best / 1e4, worst / 1e4);
-    return line;
-}

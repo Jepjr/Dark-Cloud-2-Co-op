@@ -4,7 +4,6 @@
 // LOCAL, lifetime: process. The trade's lines last said (each is said again when it changes): the test's own.
 struct TradeSaid {
     std::string player[coop::kMaxPlayers];
-    std::string made[coop::kMaxPlayers]; // what each body is made of (BodyMade)
     std::string box;
     long        flash[coop::kMaxPlayers]{}; // ticks the player's body showed the hero change's white pulse
 };
@@ -38,10 +37,6 @@ void TradeLines(long long tick) {
         if (said[player.row()] != line) {
             said[player.row()] = line;
             Say("row: trade " + std::to_string(player.number()) + " tick=" + std::to_string(tick) + line);
-        }
-        if (const std::string made = std::getenv("DC2_ROW_MADE") != nullptr ? coop::BodyMade(player) : ""; made != g_trade_said.made[player.row()]) {
-            g_trade_said.made[player.row()] = made; // (DC2_ROW_MADE=1: test_scene_hero.py)
-            Say("row: made " + std::to_string(player.number()) + " tick=" + std::to_string(tick) + " " + made);
         }
     }
     const coop::TradeShown &shown = coop::TradeBoxesShown();

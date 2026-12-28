@@ -130,26 +130,3 @@ void Ask(EventRoom &room, long long tick) {
     }
 }
 
-void EventRoomFrame(long long tick) {
-    EventRoom &room = g_event_room;
-    if (!room.read) {
-        room.read = true;
-        if (const char *set = std::getenv("DC2_EVENT_ROOM"); set != nullptr) {
-            const std::string text = set;
-            const std::size_t colon = text.find(':');
-            room.what = text.substr(0, colon);
-            room.at = colon == std::string::npos ? 0 : std::atoll(text.c_str() + colon + 1);
-        }
-    }
-    CScene *const scene = GetMainScene();
-    if (room.what.empty() || scene == nullptr || mgTexManager.blocks == nullptr) {
-        return;
-    }
-    if (!room.asked && tick >= room.at && room.what != "none") {
-        Ask(room, tick);
-    }
-    if (std::string now = RoomNow(*scene); now != room.said) {
-        Say("row: event room tick=" + std::to_string(tick) + " " + now);
-        room.said = std::move(now);
-    }
-}

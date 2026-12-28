@@ -102,11 +102,10 @@ bool ResidentHolds();
 // HoldFrame: linked, once a frame the link takes (after its inputs are in the tick rows, before its step), on every copy: the
 // world's hold at the frame, from every member's held state as the frame carries it (state\world_hold.hpp: held while every
 // member of the place is held, the pause's world acts while one of them is paused), so it begins and ends at one frame on
-// every copy; a held frame's own asks (a menu's refresh) run then, in each asker's pass. judged: the members it reads, every
-// one.
+// every copy; a held frame's own asks (a menu's refresh) run then, in each asker's pass.
 // WorldHeld: whether the frame the step runs next is held (view leaves the world's frame out).
 bool EveryMemberHeld(PlayerNo asker);
-void HoldFrame(const std::array<bool, kMaxPlayers> &judged);
+void HoldFrame();
 bool WorldHeld();
 // SummedFields: every field the step sums (the checksum's parts, state\checksum.hpp AllFieldSums), each with its own sum: for
 // view's own-write guard (a player's own part must change none of them). Reads only.

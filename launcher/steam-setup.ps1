@@ -7,9 +7,9 @@
 # release's; anything else is refused and nothing is put beside the game. Spacewar (AppID 480) need not be installed
 # (debug\notes\build.md, "Steam's DLL"), so it asks nothing about it; it says whether Steam is running.
 # The game says the same in its Steam check (src\transport\steam_check.cpp).
-# Test switches (a player never sets them; debug\test\selftest\test_steam_setup.py): DC2_STEAM_SETUP_ANSWERS (the answers in
+# Test settings (a player never sets them): DC2_STEAM_SETUP_ANSWERS (the answers in
 # order, one letter each, '-' for Enter), DC2_STEAM_SETUP_RUNNING=0|1 (in place of the registry), DC2_STEAM_DLL_URL (a
-# file:// URL too), DC2_STEAM_DLL_SHA256, and DC2_CONSENT_MUTATE=default_yes (the twin: Enter means yes).
+# file:// URL too) and DC2_STEAM_DLL_SHA256.
 $ErrorActionPreference = 'Stop'
 $game = Split-Path -Parent $PSScriptRoot
 $dll = Join-Path $game 'steam_api64.dll'
@@ -28,7 +28,7 @@ function Ask([string]$Question) {
     } else {
         Read-Host "$Question [y/N]"
     }
-    $yes = if ($env:DC2_CONSENT_MUTATE -eq 'default_yes') { $reply -notmatch '^\s*[nN]' } else { $reply -match '^\s*[yY]' }
+    $yes = $reply -match '^\s*[yY]'
     Write-Host "  steam-setup: answered $(if ($yes) { 'yes' } else { 'no' })"
     $yes
 }

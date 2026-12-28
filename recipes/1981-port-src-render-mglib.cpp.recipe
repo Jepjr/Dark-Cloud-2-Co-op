@@ -1,13 +1,13 @@
 # port/src/render/mglib.cpp from Chronicle's port/src/render/mglib.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/render/mglib.cpp
 base port/src/render/mglib.cpp
-from 3e1e095fa87620734457eb844c696cb128f536aa
-to 472d13a2ccb9a8ca7460ee1a3bc1b00a593bb3e4
+from 6c30c00f2c7b0d78d8cd1402f4ec07dd0cf697b1
+to 11c83572a3002ca78f7ed048acf0f37d4eb8a45f
 @@ -2251,0 +2252,1
 +        CoopSeamFramePart("-frame: up to the frame's end");
 @@ -2252,0 +2254,1
 +        CoopSeamFramePart("-frame: the uploads");
 @@ -2279,0 +2282,1
 +            CoopSeamFramePart("-frame: the list ended");
-@@ -2351,0 +2355,1
+@@ -2350,0 +2354,1
 +    CoopSeamFramePart("-frame: drawn and shown");

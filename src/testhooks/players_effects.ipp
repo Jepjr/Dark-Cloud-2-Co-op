@@ -23,11 +23,6 @@ constexpr char kGlow[] = "\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x97\xAD\x82\xDF";
 constexpr const char *kMagic[] = {"\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x89\xCE", "\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x95X",
                                   "\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x97\x8B", "\x83\x82\x83j\x83J\x96\x82\x96@\x81|\x95\x97"}; // CONST. Monica's four bolts
 
-int HitOf(const CColPrim &prim) {
-    const auto player = coop::PlayerAtSlot(prim.owner);
-    return player ? player->number() : 0;
-}
-
 bool OfBase(const _EFF_SCRIPT &effect, const char *name) {
     const int  number = FxScriptMan->SearchBaseNo(const_cast<char *>(name));
     const auto base = std::ranges::find_if(FxScriptMan->base, [&](const EFF_SPT_BASE *one) { return one != nullptr && one->base_no == number; });
@@ -51,87 +46,3 @@ const char *KindOf(const _EFF_SCRIPT &effect) {
     return magic ? "magic" : nullptr; // (a bolt's hit effect may lie in its block: it holds no hit)
 }
 
-int MakerNow(const _EFF_SCRIPT &effect) {
-    for (coop::PlayerNo player : coop::AllPlayers()) {
-        if (coop::MadeBy(effect, player)) {
-            return player.number();
-        }
-    }
-    return 0;
-}
-
-void EffectsFrame(long long at, long long tick) {
-    EffectsRowSay &row = g_effects_row;
-    if (!row.read) {
-        row.read = true;
-        row.say = std::getenv("DC2_ROW_EFFECTS") != nullptr;
-        row.turns = ReadSetups("DC2_ROW_TURN");
-    }
-    for (LocalRow::Setup &setup : row.turns) {
-        const auto          player = coop::PlayerNo::FromNumber(setup.player);
-        CActionChara *const body = player ? coop::BodyOf(*player) : nullptr;
-        CActionChara *const first = coop::BodyOf(*coop::PlayerNo::FromNumber(1));
-        if (setup.done || at < setup.tick || body == nullptr || first == nullptr) {
-            continue;
-        }
-        setup.done = true;
-        if (!row.facing) {
-            float turn[4]{};
-            first->GetRotation(turn);
-            row.facing = turn[1];
-        }
-        body->SetRotation(0.0f, std::remainder(*row.facing + setup.value * 3.14159265f / 180.0f, 2.0f * 3.14159265f), 0.0f);
-        Say("row: turned player " + std::to_string(setup.player) + " tick=" + std::to_string(tick));
-    }
-    if (!row.say || FxScriptMan == nullptr) {
-        return;
-    }
-    char line[200];
-    if (!row.left && at >= 30) {
-        row.left = true;
-        for (coop::PlayerNo player : coop::AllPlayers()) {
-            if (coop::BodyOf(player) != nullptr && coop::BeginOwnPass(player)) {
-                int left[2]{};
-                GetBattleCharaInfo()->GetNowWhp(1, left);
-                coop::EndOwnPass();
-                Say("row: magic left " + std::to_string(player.number()) + " tick=" + std::to_string(tick) + " now=" + std::to_string(left[0]) + " of=" + std::to_string(left[1]));
-            }
-        }
-    }
-    for (coop::PlayerNo player : coop::AllPlayers()) {
-        CActionChara *const body = coop::BodyOf(player);
-        char                name[] = "item";
-        mgCFrame *const     hand = body != nullptr && body->GetFrame() != nullptr ? body->GetFrame()->SearchFrame(name) : nullptr;
-        if (hand == nullptr) {
-            continue;
-        }
-        float at_hand[4]{}, turn[4]{};
-        hand->GetWorldPosition0(at_hand);
-        body->GetRotation(turn);
-        std::snprintf(line, sizeof line, "row: hand %d tick=%lld at=%.1f,%.1f yaw=%.1f", player.number(), tick, at_hand[0], at_hand[2], turn[1] * 180.0f / 3.14159265f);
-        Say(line);
-    }
-    for (_EFF_SCRIPT *effect = FxScriptMan->head; effect != nullptr; effect = effect->next) {
-        const char *const kind = KindOf(*effect);
-        if (kind == nullptr) {
-            continue;
-        }
-        float where[4]{};
-        if (std::strcmp(kind, "magic") != 0 && effect->chara != nullptr) {
-            effect->chara->GetPosition(where);
-        } else if (effect->colprim != nullptr) {
-            std::copy_n(effect->colprim->pos[0], 4, where);
-        }
-        const int hit = effect->colprim != nullptr && effect->colprim->active ? HitOf(*effect->colprim) : -1;
-        std::snprintf(line, sizeof line, "row: effect %s tick=%lld maker=%d hit=%d at=%.1f,%.1f target=%d no=%d", kind, tick, MakerNow(*effect), hit, where[0], where[2],
-                      static_cast<int>(effect->target_id), static_cast<int>(effect->slot));
-        Say(line);
-    }
-    std::string of;
-    for (const CColPrim &prim : ColPrimMan.prim) {
-        if (prim.active && prim.param != nullptr && std::strcmp(prim.param->name, kBlastHit) == 0) {
-            of += (of.empty() ? "" : ",") + std::to_string(HitOf(prim));
-        }
-    }
-    Say("row: bomb hits tick=" + std::to_string(tick) + " of=" + (of.empty() ? "-" : of));
-}

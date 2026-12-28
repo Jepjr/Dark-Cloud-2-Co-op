@@ -13,10 +13,6 @@
 //                          moment's tick, "moment: loaded"; then "row: tick <n>" a tick, n from the moment; exit 0 at
 //                          DC2_ROW_TICKS.
 //   DC2_ROW_LOG=<file>     where those lines go (dcq reads the copy's *.log); stderr when unset
-//   DC2_ROW_SUMS=1         after each "row: tick <n>", "row: sums tick=<n> r=.. s=.. c=.. m=.. p=.. o=.. k=.. open=<n> faults=<n>":
-//                          hash.txt's parts, then the random scopes open (0 between frames) and their faults (rand_streams.hpp);
-//                          then "row: steps tick=<n> w=<n> pl=<h>": the world's steps (players.hpp WorldSteps: two copies
-//                          compare their worlds step by step) and every player's parts folded (checksum.hpp PlayerPartSums)
 //   DC2_MOMENT_SAY_DIFFERS=1  a loading copy whose tick differs from the recording says "row: differs tick=<t> parts=<p>" and
 //                          plays on, for a row whose question is that equality (players_one_player_plain), not its setup
 // hash.txt: "<tick> r s c m p o k", the parts: the world's random state, save image (its address-shaped photo pointers left out),
@@ -78,7 +74,6 @@ struct Moment {
     int               areas = 0;    // area starts seen
     long long         tick = 0;     // the moment's tick, from the anchor
     long long         row_ticks = 0;
-    bool              row_sums = false; // DC2_ROW_SUMS=1: each row tick's sums too (rows comparing two copies' worlds)
     std::optional<std::uint64_t> pads_save; // the save's sum before the link's work of this frame (SaveAtPads)
     int               pads_same = 0, pads_moved = 0; // ... on how many ticks before the moment's it was the frame's end's, and was not
     bool              reached = false; // the moment's tick is over
@@ -128,7 +123,6 @@ void Configure() {
     moment.area = Env("DC2_MOMENT_AREA").empty() ? 1 : std::atoi(Env("DC2_MOMENT_AREA").c_str());
     moment.tick = std::atoll(Env("DC2_MOMENT_TICK").c_str());
     moment.row_ticks = std::atoll(Env("DC2_ROW_TICKS").c_str());
-    moment.row_sums = Env("DC2_ROW_SUMS") == "1";
     moment.say_differs = Env("DC2_MOMENT_SAY_DIFFERS") == "1";
     moment.pads_path = Env("DC2_MOMENT_PADS");
 }
@@ -441,18 +435,12 @@ void RowsFrame(int frame) {
     coop::testhooks::LobbyRowFrame(frame);
     // (a made moment's: the row's own ticks, none before the moment)
     coop::testhooks::SoundRowFrame(!moment.loading ? frame : moment.anchor_frame >= 0 ? frame - moment.anchor_frame - moment.tick : -1);
-    coop::testhooks::CameraRowFrame(!moment.loading ? frame : moment.anchor_frame >= 0 ? frame - moment.anchor_frame - moment.tick : -1);
     coop::testhooks::SplitRowFrame(!moment.loading ? frame : moment.anchor_frame >= 0 ? frame - moment.anchor_frame - moment.tick : -1);
     if (moment.loading && moment.anchor_frame >= 0) {
-        coop::testhooks::MathRowFrame(frame - moment.anchor_frame - moment.tick);
-        coop::testhooks::AvRowFrame(frame - moment.anchor_frame - moment.tick);
-        coop::testhooks::FramePartsFrame(frame - moment.anchor_frame - moment.tick);
         coop::testhooks::FishLoadFrame(frame - moment.anchor_frame - moment.tick);
         coop::testhooks::LinkRowFrame(frame - moment.anchor_frame - moment.tick);
         coop::testhooks::ScriptReadsFrame(frame);
         coop::testhooks::HelloRowFrame(frame - moment.anchor_frame - moment.tick);
-        coop::testhooks::SnapshotTripFrame(frame - moment.anchor_frame - moment.tick, Say);
-        coop::testhooks::SnapshotRaceFrame(frame - moment.anchor_frame - moment.tick, Say);
     }
     if ((!moment.making && !moment.loading)) {
         return;
@@ -506,26 +494,6 @@ void RowsFrame(int frame) {
     if (moment.loading && tick > moment.tick) {
         const long long row = tick - moment.tick;
         Say(("row: tick " + std::to_string(row)).c_str());
-        if (moment.row_sums) { // the parts as hash.txt's, then the random scopes
-            const Sums sums = TickSums();
-            std::string line = "row: sums tick=" + std::to_string(row);
-            for (int p = 0; p < kParts; ++p) {
-                char part[32];
-                std::snprintf(part, sizeof(part), " %s=%016llx", kPartNames[p], static_cast<unsigned long long>(sums[p]));
-                line += part;
-            }
-            const coop::RandScopeCount scopes = coop::RandScopes();
-            std::uint64_t players = 14695981039346656037ull; // every player's parts, folded (the "row: sum" lines' parts)
-            for (const coop::state::PartSum &part : coop::state::PlayerPartSums()) {
-                players = (players ^ part.sum) * 1099511628211ull;
-            }
-            char folded[24];
-            std::snprintf(folded, sizeof(folded), "%016llx", static_cast<unsigned long long>(players));
-            line += " open=" + std::to_string(scopes.open) + " faults=" + std::to_string(scopes.faults);
-            Say(line.c_str());
-            line = "row: steps tick=" + std::to_string(row) + " w=" + std::to_string(coop::WorldSteps()) + " pl=" + folded;
-            Say(line.c_str());
-        }
         // (a join row's copies count ticks from different areas' starts: each ends at the group's frame the row names)
         if (moment.row_ticks > 0 && (row >= moment.row_ticks || coop::testhooks::LinkJoinRow()) && coop::testhooks::LinkRowEnds(moment.row_ticks) && coop::testhooks::HelloRowEnds()) {
             coop::testhooks::HelloRowEnd(row);

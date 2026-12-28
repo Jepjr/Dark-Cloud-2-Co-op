@@ -7,26 +7,6 @@
 // "row: ending hand item=<n>": the item this copy's own player's menu holds in its hand, as the step has it, each time it changes. A save loaded
 // from the title after it: "row: ending loaded loop=<n> map=<name> dungeon=<n> item=<DC2_ROW_ITEM> count=<how many the bag has>", its place up.
 // As an event movie shows its first frame: "row: ending captions on=<0|1>", whether the game draws captions over it.
-// DC2_ROW_CAPTIONS=<code>[,<code>...]: as a player taken to the last ending sees its closing picture, that copy asks for the captions once more in each of
-// those languages (their own log lines: players ending_captions.cpp), and "row: ending captions asked language=<code> on=<0|1>" after each.
-void AskCaptions(const char *list) {
-    const int own = LanguageCode;
-    for (const char *at = list; *at != '\0';) {
-        char *end = nullptr;
-        LanguageCode = static_cast<int>(std::strtol(at, &end, 10));
-        if (end == at) {
-            break;
-        }
-        EdEventInfo.caption_enable = 0;
-        coop::LastEndingCaptions();
-        coop::LogSettle(); // (its lines are queued, the row's are not: written before the row's own says they are there)
-        Say("row: ending captions asked language=" + std::to_string(LanguageCode) + " on=" + std::to_string(EdEventInfo.caption_enable));
-        at = *end == ',' ? end + 1 : end;
-    }
-    EdEventInfo.caption_enable = 0;
-    LanguageCode = own;
-}
-
 void EndingSaved() {
     const SaveSlot                 *last = nullptr;
     const SaveSlotList              list = SaveSlotScan(false);
@@ -58,9 +38,6 @@ void EndingLines(long long tick) {
     if (still != g_row.ending_still) {
         g_row.ending_still = still;
         Say(std::string("row: ending still=") + (still[0] != 0 ? still : "-"));
-        if (const char *codes = std::getenv("DC2_ROW_CAPTIONS"); codes != nullptr && still[0] != 0 && coop::link::EndingSentTo() == coop::link::EndingScene::kLast) {
-            AskCaptions(codes);
-        }
     }
     if (coop::link::EndingStage() == 4) { // where the ending's scene stands on its own copy
         const std::string scene = "over=" + std::to_string(EventScript.end ? 1 : 0) + " command=" + std::to_string(static_cast<int>(EdEventInfo.command_mode)) +

@@ -447,7 +447,7 @@ void StartAtHead(Link &l, const session::OfferHead &head) {
     if (head.state || head.town) { // (an area start's anchor is made after its frame's: it is in its record, clocks and all, once)
         StoryTaken(*l.due);
     }
-    HoldFrame(HoldJudged(lockstep.members().At(l.due->frame)));
+    HoldFrame();
     coop::LogLine("link: arriving: lockstep from frame %lld, replaying the leader's frames to live\n", static_cast<long long>(head.from));
 }
 

@@ -159,7 +159,7 @@ void CoopSeamFramePads() {
     link::SayApplied(*l.due);
     link::PutDue(*l.due);
     link::StoryTaken(*l.due);
-    HoldFrame(link::HoldJudged(lockstep.members().At(l.due->frame))); // the world's hold at the frame, from its members' inputs, on every copy here (players.hpp)
+    HoldFrame(); // the world's hold at the frame, from its members' inputs, on every copy here (players.hpp)
     // Behind the group (out of a load): its frames are here, taken at once, at no clock's pace, until this copy is with it.
     if (const bool behind = l.load && l.loading == 0 ? l.load->Behind() : lockstep.Behind(); behind != l.behind) {
         l.behind = behind;

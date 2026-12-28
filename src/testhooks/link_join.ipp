@@ -1,15 +1,11 @@
 // link_join.ipp: the join row's hooks, the row's end and the load's work (part of link_row.cpp, included in place: no unit of its own). Jep, 2026-12-15.
 void coop::testhooks::LinkJoinLeadAtArea() {
     Configure();
-    if (g_link_row.copies == 0 || g_link_row.join_copy <= 1 || g_link_row.join_copy == coop::testhooks::ThisCopy() || g_link_row.opened ||
-        g_link_row.join_late) {
+    if (g_link_row.copies == 0 || g_link_row.join_copy <= 1 || g_link_row.join_copy == coop::testhooks::ThisCopy() || g_link_row.opened) {
         return;
     }
     g_link_row.opened = true; // (a join row's other copies: linked from their moment's area start, its anchor's)
     Open();
-    if (std::getenv("DC2_ROW_FLOOR_FIRST") != nullptr) {
-        coop::FloorBeforeSessionForTest();
-    }
 }
 
 bool coop::testhooks::LinkJoinRow() {
@@ -38,20 +34,6 @@ bool coop::testhooks::LinkJoinAtBoot(int *loop_no, INIT_LOOP_ARG *arg) {
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
-    if (CSaveData *save = GetSaveData(); save != nullptr && g_link_row.own_options == copy) { // its player's own, before it asks
-        SV_CONFIG_OPTION &o = save->config;
-        o.vibration = o.vibration != 0 ? 0 : 1;
-        o.message_speed = 2;
-        o.damage_off = o.damage_off != 0 ? 0 : 1;
-        o.caption_off = static_cast<s8>(o.caption_off != 0 ? 0 : 1);
-        o.rot_normal = static_cast<s8>(o.rot_normal != 0 ? 0 : 1);
-        o.eye_reverse = static_cast<s8>(o.eye_reverse != 0 ? 0 : 1);
-        o.fast_time = o.fast_time != 0 ? 0 : 1;
-        Config config = ConfigGet();
-        config.more_monsters = !config.more_monsters;
-        ConfigChange(config);
-        Say("row: link own options set copy=" + std::to_string(copy) + " " + OptionsWords());
-    }
     g_link_row.opened = true;
     Open();
     if (!coop::link::TakeOffer(loop_no, arg)) {
@@ -69,7 +51,7 @@ bool coop::testhooks::LinkJoinAtBoot(int *loop_no, INIT_LOOP_ARG *arg) {
 
 bool coop::testhooks::LinkRowEnds(long long frames) {
     const coop::link::Now now = coop::link::Status();
-    // (a copy arriving mid-row, its lockstep from its anchor's area on, plays on meanwhile: DC2_ROW_LEAVE_BACK)
+    // (a copy arriving mid-row, its lockstep from its anchor's area on, plays on meanwhile)
     return (!now.linked && !now.arriving) || now.next > frames;
 }
 
@@ -147,7 +129,7 @@ static void PlaytestBadges() {
     }
 }
 
-// A load's work begins (s7-loads): a row's slow disk on its copy, once, from the row's tick 0.
+// A load's work begins (s7-loads): the playtest makers' settings.
 void CoopSeamLoadWork() {
     // A playtest save maker (debug\test\dcq\saves.py): a headless, scripted copy has the autosave off (main.cpp), so with this
     // set the game's own autosave writes the save as a player's game would. A mode's first load is before its first area.
@@ -155,10 +137,4 @@ void CoopSeamLoadWork() {
         PortAutosave = true;
     }
     PlaytestBadges();
-    if (!g_link_row.started || g_link_row.slowed || g_link_row.slow_ms <= 0 || g_link_row.slow_copy != coop::testhooks::ThisCopy()) {
-        return;
-    }
-    g_link_row.slowed = true;
-    Say("row: load slowed copy=" + std::to_string(g_link_row.slow_copy) + " ms=" + std::to_string(g_link_row.slow_ms));
-    std::this_thread::sleep_for(std::chrono::milliseconds(g_link_row.slow_ms));
 }

@@ -193,18 +193,6 @@ PlayerAsks TakeOwnAsks(PlayerNo player) {
     return asks;
 }
 
-// The members whose held state the world's hold reads: every member of the group at the frame (its table, the same on every
-// copy: a player out by its Leave or the silence rule is no member from the frame after its out, and the Roster's leave takes
-// its body on the frame of its out, s7-leave-release).
-std::array<bool, kMaxPlayers> HoldJudged(const std::optional<session::Group> &group) {
-    std::array<bool, kMaxPlayers> judged{};
-    for (PlayerNo player : AllPlayers()) {
-        const bool member = group && group->in.Has(player);
-        judged[player.row()] = member;
-    }
-    return judged;
-}
-
 // An own player's asks of the world as commands with its input (a refresh of its menu, its quick loadout's slot, its menu's
 // close's hero, its pause's event skip, its close's fishing and eye view's end): every copy's
 // step runs them in the player's pass at the frame (players' tick row, from the frame's applied commands: PutDue).

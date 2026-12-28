@@ -112,20 +112,3 @@ void DownLines(long long tick) {
     }
 }
 
-// DC2_ROW_CALLER_GONE (players_row.cpp): the player who calls from another place is named gone here, as one whose game crashed there.
-void CallerGone(long long tick) {
-    for (coop::PlayerNo goer : coop::AllPlayers()) {
-        const coop::story_call::Call call = coop::story_call::CallOf(goer);
-        if (g_row.caller_gone < 0 || !call.floor_hero || coop::InPlace(goer) || !coop::roster::In(goer)) {
-            continue;
-        }
-        bool said = false;
-        for (coop::PlayerNo player : coop::AllPlayers()) {
-            said = said || (coop::LocalPlayerOf(player) && coop::story_call::AnswerCodeOf(player, goer, call.number));
-        }
-        if ((g_row.caller_said ? said : call.state == coop::story_call::CallState::kAsks) && g_row.caller_gone-- == 0) {
-            const auto refusal = coop::roster::Apply(coop::roster::Leave{goer, false, true});
-            Say("row: caller gone player=" + std::to_string(goer.number()) + " tick=" + std::to_string(tick) + " refusal=" + std::to_string(static_cast<int>(refusal)));
-        }
-    }
-}

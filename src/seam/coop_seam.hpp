@@ -487,13 +487,10 @@ void CoopSeamFishFed(CGameDataUsed *fish, int food);
 void CoopSeamFishTrained(CGameDataUsed *fish);
 void CoopSeamFishHp(CGameDataUsed *fish, int change);
 // The menu's frame, the item page's loads and the return from the pages under it (menumain.cpp, menusys.cpp, menuchr.cpp), as each part
-// ends: its name, and its file if it has one, for a measurement's lines (testhooks frame_parts.cpp; nothing otherwise).
+// ends: its name, and its file if it has one, for the stand marks (testhooks frame_parts.cpp).
 void CoopSeamFramePart(const char *name, const char *file = nullptr);
 // ... and a model's document and textures (model_assets.cpp), by number: a text in that file renumbers its constants (sizelint).
 void CoopSeamModelPart(int part);
-// mgEndFrame (mglib.cpp), a frame's picture drawn and handed over: it is due `frames` ticks of the clock after tick `start` (testhooks
-// frame_parts.cpp, a measurement's line; nothing otherwise). Not said by a copy whose render thread draws it.
-void CoopSeamPictureReady(int start, int frames);
 void CoopSeamFishDead(CGameDataUsed *fish);
 void CoopSeamFishBred(CGameDataUsed *first, CGameDataUsed *second);
 void CoopSeamFishNamed(CGameDataUsed *item, const char *name);

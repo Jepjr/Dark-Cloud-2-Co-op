@@ -175,8 +175,6 @@ void EventBarsStep(const std::function<void()> &once);
 // Once with the scene as it is, and once with each other running slot's characters in it: the floor's step and draw of an event's characters.
 void WithEventCharacters(const std::function<void()> &once);
 
-// A row's copy whose session opens as its floor's load begins stands for one that loaded the floor before its session: the texture table's size is asked so, once.
-void FloorBeforeSessionForTest();
 
 void ResetEventSlot(PlayerNo player); // the registry's lines (start.cpp)
 void ResetEventRoom(PlayerNo player);

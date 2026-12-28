@@ -56,8 +56,6 @@ void DropCoin(LocalRow::Setup &setup, long long tick, int type = PULL_ITEM_MONEY
 void SetLife(LocalRow::Setup &setup, long long tick, bool form = false) {
     const auto player = coop::PlayerNo::FromNumber(setup.player);
     if (!player || !coop::BeginOwnPass(*player)) {
-        static const char *const once = std::getenv("DC2_ROW_HP_ONCE");
-        setup.done = once != nullptr && std::string(once) == "1"; // (its player is not here at its tick: not later either, when that player is back)
         return;
     }
     setup.done = true;
@@ -77,116 +75,6 @@ void SetLife(LocalRow::Setup &setup, long long tick, bool form = false) {
         std::snprintf(line, sizeof line, "row: life player %d tick=%lld hp=%d", setup.player, tick, hp);
     }
     Say(line);
-}
-
-// DC2_ROW_GROWN: the weapon in the hero's hand made ready for its first build-up (CGameDataUsed::IsBuildUp asks 0.9 of each value).
-void GrowWeapon(LocalRow::Setup &setup, long long tick) {
-    const auto        player = coop::PlayerNo::FromNumber(setup.player);
-    CUserDataManager *user = GetUserDataMan();
-    const int         chr = player ? coop::BodyChrOf(*player) : -1;
-    if (user == nullptr || (chr != USER_CHARA_MAX && chr != USER_CHARA_MONICA) || !coop::BeginOwnPass(*player)) {
-        return;
-    }
-    setup.done = true;
-    CGameDataUsed     &held = user->GetCharaDataPtr(chr)->equip[CHARA_EQUIP_MELEE];
-    const CDataWeapon *now = GameItemDataManage.GetWeaponData(held.item_no);
-    const int          into = now != nullptr ? now->buildup_weapon[0] : 0;
-    if (const CDataWeapon *next = GameItemDataManage.GetWeaponData(into); next != nullptr) {
-        WEAPON_USED &weapon = held.data.weapon;
-        weapon.status[WEAPON_STAT_ATTACK] = std::max<float>(weapon.status[WEAPON_STAT_ATTACK], next->status[WEAPON_STAT_ATTACK]);
-        for (int i = 0; i < 8; ++i) {
-            weapon.attribute[i] = std::max<float>(weapon.attribute[i], next->attribute[i]);
-        }
-    }
-    const int item = held.item_no;
-    coop::EndOwnPass();
-    Say("row: grown player " + std::to_string(setup.player) + " tick=" + std::to_string(tick) + " item=" + std::to_string(item) + " into=" + std::to_string(into));
-}
-
-// DC2_ROW_HIT: an attack of the game's own table at the player's body, in the name of nobody's slot (so it is a monster's).
-void HitPlayer(LocalRow::Setup &setup, long long tick) {
-    constexpr const char *kKinds[] = {"\x92\x86\x8D\x55\x8C\x82", "\x92\x86\x82\x66\x82\x62", "\x92\x86\x82\x61\x82\x66\x82\x62"};
-    const auto            player = coop::PlayerNo::FromNumber(setup.player);
-    CActionChara         *body = player ? coop::BodyOf(*player) : nullptr;
-    const int             kind = static_cast<int>(setup.value);
-    if (body == nullptr || kind < 1 || kind > static_cast<int>(std::size(kKinds))) {
-        return;
-    }
-    setup.done = true;
-    CColPrim *prim = ColPrimMan.GetPrim();
-    float     at[4]{};
-    body->GetEntryObjectPos(CHARA_ENTRY_GROUP_HIT, 0, at);
-    const bool made = prim != nullptr && prim->SetDamage(kKinds[kind - 1], 1000) != 0;
-    if (made) {
-        prim->SetCoord(at, 1.0f);
-        prim->damage = 20;
-        prim->life = 3;
-    }
-    Say("row: hit player " + std::to_string(setup.player) + " tick=" + std::to_string(tick) + " kind=" + std::to_string(kind) +
-        " made=" + std::to_string(made ? 1 : 0));
-}
-
-// DC2_ROW_FORM_EFFECT: a Himarra's goo (loaded with the dungeon, there while its form is in) made in slot 0's name high over the player, as
-// another form's shot in flight.
-void FormEffect(LocalRow::Setup &setup, long long tick) {
-    setup.done = true;
-    const auto          player = coop::PlayerNo::FromNumber(setup.player);
-    CActionChara *const body = player ? coop::BodyOf(*player) : nullptr;
-    const int           monster = static_cast<int>(setup.value);
-    if (body == nullptr || FxScriptMan == nullptr) {
-        return;
-    }
-    char goo[] = "\x82\xCB\x82\xCE\x82\xCB\x82\xCE\x82\x6B";
-    if (monster > 0) {
-        float at[4]{}, turn[4]{};
-        body->GetPosition(at);
-        body->GetRotation(turn);
-        at[1] += 120.0f;
-        FxScriptMan->CreateEffSpt(goo, 0, 0);
-        FxScriptMan->SetScriptVect1(at, -1, -1);
-        FxScriptMan->SetScriptVect2(turn, -1, -1);
-    }
-    Say("row: form effect tick=" + std::to_string(tick) + " monster=" + std::to_string(monster) + " made=" + std::to_string(FxScriptMan->now != nullptr ? 1 : 0));
-}
-
-// How many of the effects a form makes run now, whoever's (their own block, slot 0's name).
-int FormEffectsUp() {
-    int count = 0;
-    for (const _EFF_SCRIPT *effect = FxScriptMan != nullptr ? FxScriptMan->head : nullptr; effect != nullptr; effect = effect->next) {
-        count += effect->texb == coop::kFormEffectBlock && effect->user_id == 0 ? 1 : 0;
-    }
-    return count;
-}
-
-// How many shields of light (the game's giltoni_shield, which a form's block once raised) stand in the floor, whoever's.
-int ShieldsUp() {
-    char      name[] = "\x83\x4D\x83\x8B\x83\x67\x81\x5B\x83\x6A\x83\x56\x81\x5B\x83\x8B\x83\x68";
-    const int number = FxScriptMan != nullptr ? FxScriptMan->SearchBaseNo(name) : -1;
-    int       count = 0;
-    for (const _EFF_SCRIPT *effect = number >= 0 ? FxScriptMan->head : nullptr; effect != nullptr; effect = effect->next) {
-        count += std::ranges::any_of(FxScriptMan->base, [&](const EFF_SPT_BASE *base) { return base != nullptr && base->base_no == number && base->texb == effect->texb; }) ? 1 : 0;
-    }
-    return count;
-}
-
-// Each hit player's block, every tick from 5 before its hit to 40 after.
-void GuardLines(long long tick) {
-    for (const LocalRow::Setup &setup : g_row.hits) {
-        const auto    player = coop::PlayerNo::FromNumber(setup.player);
-        CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
-        if (tick < setup.tick - 5 || tick > setup.tick + 40 || body == nullptr || !coop::BeginOwnPass(*player)) {
-            continue;
-        }
-        const int life = GetBattleCharaInfo()->GetNowHp_i();
-        coop::EndOwnPass();
-        const std::string_view motion = body->GetNowMotionName() != nullptr ? body->GetNowMotionName() : "";
-        const int              reels = motion == "\x83\x5F\x83\x81\x81\x5B\x83\x57\x8C\xE3" ? 1 : motion == "\x90\x81\x82\xC1\x94\xF2\x82\xD1" ? 2 : 0; // (reaction.luau)
-        const int              pose = motion.starts_with("\x83\x4B\x81\x5B\x83\x68") ? 1 : 0; // (every block motion's name begins so)
-        char                   line[220];
-        std::snprintf(line, sizeof line, "row: guard %d tick=%lld prog=%d flag=%d life=%d shield=%d reels=%d pose=%d strikes=%d fx=%d form=%d", setup.player, tick,
-                      static_cast<int>(body->prog), static_cast<int>(body->guard_flag), life, ShieldsUp(), reels, pose, coop::FormStrikesUp(*player), FormEffectsUp(), coop::EffectsOf(*player, coop::kMonsterEffects));
-        Say(line);
-    }
 }
 
 // DC2_ROW_ACTIVE_ITEM: the item in the active place of the player's hero, made by the game's own CopyGameData with the
@@ -210,25 +98,6 @@ void ActiveItem(LocalRow::Setup &setup, long long tick) {
     char line[120];
     std::snprintf(line, sizeof line, "row: active item=%d for player %d tick=%lld ok=%d", static_cast<int>(setup.value), setup.player, tick, ok ? 1 : 0);
     Say(line);
-}
-
-// Each player's Ridepod's voice, when it changed (DC2_ROW_RIDEPOD_VOICE).
-void RoboVoiceLines(long long tick) {
-    for (coop::PlayerNo player : coop::AllPlayers()) {
-        if (!g_row.robo_voice || coop::BodyOf(player) == nullptr) {
-            continue;
-        }
-        CRoboVoiceSystem voice = VoiceUnit; // (the twin's one record is everyone's)
-        if (const unsigned char *held = coop::swap::ValueAt(player, &VoiceUnit)) {
-            std::memcpy(&voice, held, sizeof voice);
-        }
-        char said[60];
-        std::snprintf(said, sizeof said, " status=%d no=%d", static_cast<int>(voice.status), voice.voice_no);
-        if (std::exchange(g_row.robo_voice_said[player.row()], said) != said) {
-            Say("row: robovoice " + std::to_string(player.number()) + " tick=" + std::to_string(tick) + " frame=" +
-                std::to_string(static_cast<long long>(coop::link::Status().next)) + said);
-        }
-    }
 }
 
 // The camera item of each player whose one is up, and the album's places in use.
@@ -340,22 +209,6 @@ void SayImage(const std::filesystem::path &save) {
 }
 
 void LoadGame(long long tick);
-
-// The aquariums as the row's fish fill them (s10-aquarium-setting; sync-items RowFishNumbers): " own=<the record holds a player's own>
-// shared=<numbers as bits> p<n>=<player n's own>".
-std::string AquariumsText() {
-    char text[200];
-    int  at = std::snprintf(text, sizeof text, " own=%d shared=%llx", coop::AquariumOwnInGame() ? 1 : 0,
-                            static_cast<unsigned long long>(coop::SharedAquarium() != nullptr ? coop::sync::RowFishNumbers(*coop::SharedAquarium()) : 0));
-    for (coop::PlayerNo player : coop::AllPlayers()) {
-        CFishAquarium own;
-        if (coop::roster::In(player) && coop::CopyOwnAquarium(player, own) && at > 0 && at < static_cast<int>(sizeof text)) {
-            at += std::snprintf(text + at, sizeof text - static_cast<std::size_t>(at), " p%d=%llx", player.number(),
-                                static_cast<unsigned long long>(coop::sync::RowFishNumbers(own)));
-        }
-    }
-    return text;
-}
 
 // DC2_ROW_SAVES kinds 14 to 21, the bags file's and the aquarium's (s10-aquarium-setting, s10-items-away): 14 Shared aquarium Off, 15 On (player 1's change, as its page's);
 // 16 fish <value> into the shared aquarium; 17 fish <value % 100> into player <value / 100>'s record in its own pass (its own while Off);
@@ -734,78 +587,3 @@ void SayRequests(long long tick) {
     }
 }
 
-// DC2_ROW_TOWN_PARTS=1: the parts of the town played now, as they change and every 50 ticks; before the first, where the town mode's own memory is (the
-// arena a refused state names by its address: arena_leases.cpp).
-void SayTownParts(long long tick) {
-    static const bool asked = std::getenv("DC2_ROW_TOWN_PARTS") != nullptr;
-    if (!asked) {
-        return;
-    }
-    const std::string said = coop::sync::RowParts();
-    if (!said.empty() && (said != g_row.parts_said || tick / 50 != g_row.parts_tick / 50)) {
-        if (g_row.parts_said.empty()) {
-            char line[60];
-            std::snprintf(line, sizeof line, "row: town memory arena=0x%llx", static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(&TotalDataBuff)));
-            Say(line);
-        }
-        Say("row: town parts " + said + " tick=" + std::to_string(tick));
-        g_row.parts_tick = tick;
-    }
-    g_row.parts_said = said;
-}
-
-// DC2_ROW_TOWNSFOLK: the game's own schedule asked of each Georama town (maps 0 to 4) at every progress, by day and by night: the most who stand
-// there at once, and the most of them with a walk in their route.
-void SayTownsfolk(long long tick) {
-    CScene *scene = GetMainScene();
-    for (int town = 0; scene != nullptr && town < 5; ++town) { // (the game's literal: TownEditSwitch, main_map_no >= 5 cannot be built)
-        int most = 0, walk = 0;
-        for (int at = 0; at < 2 * GetGameProgressNum(); ++at) {
-            int                 people[64]{}, walkers = 0;
-            CVillagerPlaceInfo *places[64]{};
-            const int           count = scene->villager_mngr.GetAppearVlgr(at / 2, at % 2, town, people, places);
-            for (int i = 0; i < count; ++i) {
-                const CVillagerPlaceInfo::Node *const first = places[i]->route;
-                const CVillagerPlaceInfo::Node       *node = first;
-                for (int steps = 0; node != nullptr && node->type != VLGR_ROUTE_MOVE && steps < 64; ++steps) {
-                    node = node->next != first ? node->next : nullptr;
-                }
-                walkers += node != nullptr && node->type == VLGR_ROUTE_MOVE ? 1 : 0;
-            }
-            most = std::max(most, count);
-            walk = std::max(walk, walkers);
-        }
-        Say("row: townsfolk town=" + std::to_string(town) + " most=" + std::to_string(most) + " walkers=" + std::to_string(walk) + " tick=" + std::to_string(tick));
-    }
-}
-
-// With DC2_ROW_EYES=1, for each player's body here, each texture animation that plays in its block and has more than one record (the
-// blink), as its record changes: "row: eyes p<n> tick=<t> block=<b> group=<g> record=<i> shut=<0|1> wait=<w> from=<block> to=<block>"
-// (the record the next draw copies onto the face: from the face itself, open, or from the sheet of eyes, shut; the blocks of the two).
-void EyeLines(long long tick) {
-    static const char *const asked = std::getenv("DC2_ROW_EYES");
-    if (asked == nullptr || std::string(asked) != "1") {
-        return;
-    }
-    for (coop::PlayerNo player : coop::AllPlayers()) {
-        const std::optional<coop::MenuStorage> storage = g_row.joined[player.row()] ? coop::BodyStorage(player) : std::nullopt;
-        mgCTextureAnime *const                 anime = storage ? mgTexManager.GetTexAnime(storage->texb) : nullptr;
-        for (int group = 0; anime != nullptr && group < anime->group_num; ++group) {
-            const CList<mgCTexAnimeData> *now = anime->now[group];
-            if (anime->enable[group] == 0 || now == nullptr || anime->list[group]->next == nullptr || now == g_row.eyes_said[player.row()][group] ||
-                now->data.src_tex == nullptr || now->data.dest_tex == nullptr) {
-                continue;
-            }
-            g_row.eyes_said[player.row()][group] = now;
-            int record = 0;
-            for (const CList<mgCTexAnimeData> *node = anime->list[group]; node != nullptr && node != now; node = node->next) {
-                ++record;
-            }
-            char line[200];
-            std::snprintf(line, sizeof line, "row: eyes p%d tick=%lld block=%d group=%d record=%d shut=%d wait=%d from=%d to=%d", player.number(), tick,
-                          storage->texb, group, record, now->data.src_tex != now->data.dest_tex ? 1 : 0, static_cast<int>(now->data.wait),
-                          static_cast<int>(now->data.src_tex->block), static_cast<int>(now->data.dest_tex->block));
-            Say(line);
-        }
-    }
-}

@@ -149,184 +149,6 @@ void PlaceAtChest(LocalRow::Setup &setup, long long tick) {
     Say(line);
 }
 
-// DC2_ROW_PLACE_CIRCLE: the player stands on the floor's first random circle (the game's own touch of one is 20 from it); a
-// floor with none gets one where the player stands, by the game's own CRandomCircle::SetCircle (as the floor's setup puts them).
-void PlaceAtCircle(LocalRow::Setup &setup, long long tick) {
-    setup.done = true;
-    const auto    player = coop::PlayerNo::FromNumber(setup.player);
-    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
-    if (body == nullptr) {
-        Say("row: placed nobody (no circle)");
-        return;
-    }
-    int circle = 0;
-    while (circle < 3 && RandomCircle.active[circle] == 0) {
-        ++circle;
-    }
-    const int made = circle == 3 ? 1 : 0;
-    if (made != 0) {
-        float pos[4]{};
-        body->GetPosition(pos);
-        circle = RandomCircle.SetCircle(pos);
-    }
-    if (circle < 0 || circle >= 3) {
-        Say("row: placed nobody (no circle)");
-        return;
-    }
-    body->SetPosition(RandomCircle.pos[circle][0], RandomCircle.pos[circle][1], RandomCircle.pos[circle][2]);
-    char line[128];
-    std::snprintf(line, sizeof line, "row: placed player %d at circle %d tick=%lld made=%d", setup.player, circle, tick, made);
-    Say(line);
-}
-
-// Whether the floor has the effect script's base loaded (CreateEffSpt makes nothing without it).
-int EffectBase(const char *name) {
-    char text[32]{};
-    std::snprintf(text, sizeof text, "%s", name);
-    const int number = FxScriptMan != nullptr ? FxScriptMan->SearchBaseNo(text) : -1;
-    for (int i = 0; number >= 0 && i < EFF_SPT_BASE_MAX; ++i) {
-        if (FxScriptMan->base[i] != nullptr && FxScriptMan->base[i]->base_no == number) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// DC2_ROW_SHOT: a camera-placed effect at the player's body, by the game's own routines (above, at the row's lines).
-void Shoot(LocalRow::Setup &setup, long long tick) {
-    setup.done = true;
-    const auto    player = coop::PlayerNo::FromNumber(setup.player);
-    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
-    CScene       *scene = GetMainScene();
-    if (body == nullptr || scene == nullptr) {
-        Say("row: shot nobody");
-        return;
-    }
-    float at[4]{};
-    body->GetPosition(at);
-    at[1] += 40.0f;
-    float      down[4] = {0.0f, -1.0f, 0.0f, 0.0f};
-    float      target[4] = {at[0], at[1] - 500.0f, at[2], 1.0f};
-    const int  kind = static_cast<int>(setup.value);
-    const char *name = "";
-    if (CActiveMonster *weak = kind == 5 ? LiveMonster(g_row.monster) : nullptr) {
-        weak->life = 1;
-    }
-    if (kind == 1) {
-        name = "\x82\x78\x83\x4F\x83\x8C\x82\x67"; // the grenade's burst (y_grenade_hit)
-        if (CRocketLauncher *rocket = RocketLauncher.Get()) {
-            rocket->SetPos(at, target, down);
-            rocket->target_chara = -1;
-            rocket->speed = 20.0f;
-            rocket->homing_delay = 4;
-            rocket->homing_time = 0;
-            rocket->col_prim_id = -1;
-        }
-    } else if (kind == 2) {
-        name = "\x82\x78\x83\x72\x81\x5B\x83\x80\x82\x67"; // the laser's flash (y_beam_hit)
-        if (CLaserGun *laser = LaserGun.Get()) {
-            laser->SetPos(at, target, down);
-            laser->target_chara = -1;
-            laser->homing_delay = 99999;
-            laser->homing_time = 0;
-            laser->SetVisualCode(0);
-            laser->col_prim_id = -1;
-        }
-    } else if (kind == 3) {
-        name = "\x83\x4B\x81\x5B\x83\x68\x83\x47\x83\x74\x83\x46\x83\x4E\x83\x67\x82\x60"; // the guard's flash (guard_flash)
-        at[1] -= 30.0f;
-        GuardEffectSet(scene, at, 1);
-    } else if (kind == 4) {
-        at[1] -= 30.0f;
-        HitEffectSet(scene, at, 0);
-    }
-    g_row.shot_from = tick + 1;
-    g_row.shot_lines = tick + 40;
-    float      eye[4]{};
-    mgCCamera *camera = scene->GetCamera(scene->active_camera);
-    if (camera != nullptr) {
-        camera->GetPos(eye);
-    }
-    char where[96];
-    std::snprintf(where, sizeof where, " camera=%.1f,%.1f,%.1f", eye[0], eye[1], eye[2]);
-    Say("row: shot kind=" + std::to_string(kind) + " player=" + std::to_string(setup.player) + " tick=" + std::to_string(tick) +
-        " base=" + std::to_string(*name ? EffectBase(name) : 1) + where);
-}
-
-void ShotLines(long long tick) {
-    if (tick < g_row.shot_from || tick > g_row.shot_lines || FxScriptMan == nullptr) {
-        return;
-    }
-    int count = 0;
-    for (const _EFF_SCRIPT *effect = FxScriptMan->head; effect != nullptr && count < 4096; effect = effect->next) {
-        ++count;
-    }
-    Say("row: shot effects tick=" + std::to_string(tick) + " n=" + std::to_string(count));
-}
-
-// The first villager of the town whose talk area is its own spot (the villager manager's talk rect of kind 0), its slot: -1 none.
-int TalkVillager(CScene *scene, float (&rect)[4], int from = SCENE_VILLAGER_SLOT_TOP) {
-    for (int slot = from; scene != nullptr && slot < SCENE_TALK_SLOT_END; ++slot) {
-        CCharacter2 *villager = scene->IsActive(1, slot) != 0 ? scene->GetCharacter(slot) : nullptr;
-        if (villager != nullptr && scene->villager_mngr.GetTalkRect(slot, rect) == 0) {
-            return slot;
-        }
-    }
-    return -1;
-}
-
-// DC2_ROW_FADE_TALK: the game's own set_character_visible(slot, 0, 1, speed) on that villager, as a script calls it.
-void FadeVillager(LocalRow::Setup &setup, long long tick) {
-    setup.done = true;
-    float     rect[4]{};
-    const int slot = TalkVillager(GetMainScene(), rect);
-    int       ok = 0;
-    if (slot >= 0 && EventScript.ext_func_table != nullptr && EventScript.ext_func_num > EVENT_EXT_SET_CHARA_SHOW) {
-        RS_STACKDATA args[4]{};
-        args[0].type = RS_INT;
-        args[0].val.i = slot;
-        args[1].type = RS_INT;
-        args[1].val.i = 0;
-        args[2].type = RS_INT;
-        args[2].val.i = 1;
-        args[3].type = RS_FLOAT;
-        args[3].val.f = setup.value;
-        ok = dc2::script::InvokeRunFunction(EventScript.ext_func_table[EVENT_EXT_SET_CHARA_SHOW],
-                                            dc2::script::RunArguments(std::span<RS_STACKDATA>(args)), 4) != 0 ? 1 : 0;
-    }
-    Say("row: faded villager slot=" + std::to_string(slot) + " tick=" + std::to_string(tick) + " ok=" + std::to_string(ok));
-}
-
-// The first villager of the town who poses for a photo (the game's own question, editloop.cpp EditDrawCore: it has the camera's
-// motion), its slot: -1 none.
-int PhotoVillager(CScene *scene) {
-    char motion[] = "\x83\x4A\x83\x81\x83\x89";
-    for (int slot = SCENE_VILLAGER_SLOT_TOP; scene != nullptr && slot < SCENE_TALK_SLOT_END; ++slot) {
-        CCharacter2 *villager = scene->IsActive(1, slot) != 0 ? scene->GetCharacter(slot) : nullptr;
-        if (villager != nullptr && scene->villager_mngr.SearchDataIDatCharaID(slot) >= 0 && villager->GetKeyListPtr(motion, nullptr) != nullptr) {
-            return slot;
-        }
-    }
-    return -1;
-}
-
-// DC2_ROW_PLACE_TALK with a distance (its value over 0): the player stands that far from the first villager who poses for a photo
-// and faces it, so its camera item's view has the villager in the middle.
-void PlaceForPhoto(LocalRow::Setup &setup, long long tick, CActionChara &body, CScene *scene) {
-    const int slot = PhotoVillager(scene);
-    if (slot < 0) {
-        Say("row: placed nobody (no villager who poses)");
-        return;
-    }
-    float pos[4]{};
-    scene->GetCharacter(slot)->GetPosition(pos);
-    body.SetPosition(pos[0] + setup.value, pos[1], pos[2]);
-    body.SetRotation(0.0f, std::atan2(-setup.value, 0.0f), 0.0f);
-    char line[128];
-    std::snprintf(line, sizeof line, "row: placed player %d at villager slot=%d tick=%lld facing=%.0f", setup.player, slot, tick, setup.value);
-    Say(line);
-}
-
 // Each villager who poses for a photo, as the step has it: the pose's step and where it faces.
 void SayPoses(long long tick) {
     CScene *scene = GetMainScene();
@@ -340,61 +162,6 @@ void SayPoses(long long tick) {
                       static_cast<int>(villager->ex_step), static_cast<double>(villager->rot[1]));
         Say(line);
     }
-}
-
-// DC2_ROW_PLACE_TALK: the player stands 12 from the first villager of the town whose talk area is its own spot (the villager
-// manager's talk rect of kind 0; the game's reach is the rect's range, 30 when it names none), where its press asks the talk.
-void PlaceAtVillager(LocalRow::Setup &setup, long long tick) {
-    setup.done = true;
-    const auto    player = coop::PlayerNo::FromNumber(setup.player);
-    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
-    CScene       *scene = GetMainScene();
-    float         rect[4]{};
-    if (body != nullptr && setup.value > 0.0f) {
-        PlaceForPhoto(setup, tick, *body, scene);
-        return;
-    }
-    if (const int slot = body != nullptr ? TalkVillager(scene, rect, setup.value < 0.0f ? SCENE_SUB_VILLAGER_SLOT_TOP : SCENE_VILLAGER_SLOT_TOP) : -1; slot >= 0) {
-        CCharacter2 *villager = scene->GetCharacter(slot);
-        float        pos[4]{};
-        villager->GetPosition(pos);
-        body->SetPosition(pos[0] + 12.0f, pos[1], pos[2]);
-        char line[128];
-        std::snprintf(line, sizeof line, "row: placed player %d at villager slot=%d tick=%lld range=%.0f", setup.player, slot, tick,
-                      rect[3] > 0.0f ? rect[3] : 30.0f);
-        Say(line);
-        return;
-    }
-    Say("row: placed nobody (no villager to talk to)");
-}
-
-// DC2_ROW_PLACE_LOAD: the player stands on Palm Brinks' load point of a sub map the town has not loaded (editloop.cpp EditLoop's
-// walk: within 150 of it the town streams that sub map's files and preloads its villagers through the background-read queue,
-// by the scene player's place): m04's (sub map 13) unless it is loaded, else m05's (14).
-void PlaceAtLoad(LocalRow::Setup &setup, long long tick) {
-    setup.done = true;
-    const auto player = coop::PlayerNo::FromNumber(setup.player);
-    if (setup.value == 1.0f && player && !coop::testhooks::PlaysHere(*player)) { // (that player's own copy alone: the other is not with it)
-        return;
-    }
-    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
-    CScene       *scene = GetMainScene();
-    if (body == nullptr || scene == nullptr) {
-        Say("row: placed nobody (no body)");
-        return;
-    }
-    char      m04[] = "m04";
-    const int sub = setup.value == 2.0f ? 0 : scene->GetMapID(m04) != 1 ? 13 : 14;
-    if (sub == 0) {
-        body->SetPosition(-3340.0f, 350.0f, 2167.0f); // (the woods by the station: ground of m05 alone)
-    } else if (sub == 13) {
-        body->SetPosition(-2259.0f, 185.0f, 851.0f);
-    } else {
-        body->SetPosition(-2700.0f, 256.0f, 1207.0f);
-    }
-    char line[128];
-    std::snprintf(line, sizeof line, "row: placed player %d at load sub=%d tick=%lld now=%d", setup.player, sub, tick, scene->now_sub_map_no);
-    Say(line);
 }
 
 // A part's point for a villagers' house's door.
@@ -601,123 +368,6 @@ void SayEventMenu(long long tick) {
     }
 }
 
-// Every event of those maps' scripts ("m01 m02 ..."), asked ahead as a town event is when it is set off (story_place.hpp).
-void AskAhead(const char *maps) {
-    std::istringstream names(maps);
-    for (std::string name; names >> name;) {
-        const std::size_t at = name.find('/'); // ("i01h01/i01h01b": a map's further script)
-        const std::string path = dc2::world::MapPath(name.substr(0, at));
-        LoadScript((at == std::string::npos ? path : path.substr(0, path.find_last_of('/')) + name.substr(at)) + ".stb");
-        int       events = 0;
-        long long most = 0;
-        for (int event = 1; event < 20000; ++event) {
-            if (EventScript.check_program(event) == 0) {
-                continue;
-            }
-            const auto      from = std::chrono::steady_clock::now();
-            const unsigned  persons = coop::StorySceneFor(event).persons;
-            const long long us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - from).count();
-            ++events;
-            most = std::max(most, us);
-            if (persons != 0 || us >= 5000) {
-                Say("row: ahead script=" + name + " event=" + std::to_string(event) + " persons=" + std::to_string(persons) + " us=" + std::to_string(us));
-            }
-        }
-        Say("row: ahead over script=" + name + " events=" + std::to_string(events) + " most_us=" + std::to_string(most));
-    }
-}
-
-// DC2_ROW_FLOORS_ASKED: what a "yes" at a way out costs in each dungeon with every floor open (story_place.hpp).
-void AskEveryFloor() {
-    constexpr int kDungeons = 7, kFloors = 40;
-    constexpr int kKeptUs = 500; // (a kept answer is a lookup; the shortest ask runs a script)
-    CSaveData    &save = *GetSaveData();
-    const auto    was = std::to_array(save.bit_flag);
-    for (int set = 0; set < 2; ++set) {
-        if (set == 1) {
-            std::ranges::fill(save.bit_flag, static_cast<std::ranges::range_value_t<decltype(save.bit_flag)>>(-1));
-        }
-        for (int stage = 0; stage < kDungeons; ++stage) {
-            coop::ForgetFloorsTold();
-            long long all[2] = {}, most = 0;
-            int       floors = 0, kept = 0;
-            for (int again = 0; again < 2; ++again) {
-                for (int floor = 0; floor < kFloors; ++floor) {
-                    if (save.save_dungeon.GetFloorInfoPtr(stage, floor) == nullptr) {
-                        continue;
-                    }
-                    const auto from = std::chrono::steady_clock::now();
-                    (void)coop::StorySceneToCome({.kind = coop::PlaceAhead::Kind::kFloor, .stage = stage, .floor = floor});
-                    const long long us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - from).count();
-                    all[again] += us;
-                    most = std::max(most, us);
-                    floors += again == 0 ? 1 : 0;
-                    kept += again == 1 && us < kKeptUs ? 1 : 0;
-                }
-            }
-            char line[200];
-            std::snprintf(line, sizeof line, "row: floors asked dungeon=%d set=%d floors=%d first_us=%lld most_us=%lld again_us=%lld kept=%d", stage, set,
-                          floors, all[0], most, all[1], kept);
-            Say(line);
-        }
-    }
-    std::ranges::copy(was, save.bit_flag);
-    coop::ForgetFloorsTold();
-}
-
-// DC2_ROW_DOOR: the player stands at the place's own door to that map.
-void PlaceAtDoor(LocalRow::Setup &setup, long long tick) {
-    setup.done = true;
-    const auto    player = coop::PlayerNo::FromNumber(setup.player);
-    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
-    CScene       *scene = GetMainScene();
-    CMap         *maps[8]{};
-    const int     count = scene != nullptr ? scene->GetActiveMap(maps, 8) : 0; // (a town's sub maps too, as its own door check looks)
-    const char   *target = GetMapName(static_cast<int>(setup.value), nullptr);
-    if (body == nullptr || count <= 0 || target == nullptr) {
-        Say("row: door nowhere (no body, no place or no such map)");
-        return;
-    }
-    const auto at_door = [&](CFuncPoint &point, CMapParts *part) {
-        float stand[4]{point.position[0], point.position[1], point.position[2], 1.0f};
-        if (part != nullptr) {
-            sceVu0FMATRIX to_world;
-            part->GetLWMatrix(to_world);
-            sceVu0ApplyMatrix(stand, to_world, stand);
-        }
-        const bool it = std::strcmp(point.event.target, target) == 0;
-        char       line[200];
-        std::snprintf(line, sizeof line, "row: door %s=%s map=%d at %.1f %.1f %.1f event=%d flags=%x player %d tick=%lld", it ? "target" : "seen", point.event.target,
-                      SearchMapNo(point.event.target), stand[0], stand[1], stand[2], point.event.point_no, static_cast<unsigned>(point.event.flag), setup.player, tick);
-        Say(line);
-        if (it) {
-            body->SetPosition(stand[0], stand[1], stand[2]);
-        }
-        return it;
-    };
-    const auto among = [&](CFuncPointMngr &points, CMapParts *part) {
-        points.GetStart(FUNC_POINT_EVENT);
-        while (CFuncPoint *point = points.Get()) {
-            if ((point->event.flag & FUNC_EVENT_DOOR) != 0 && at_door(*point, part)) {
-                return true;
-            }
-        }
-        return false;
-    };
-    for (int no = 0; no < count; ++no) {
-        CMap *const map = maps[no];
-        if (among(map->func_point, nullptr)) {
-            return;
-        }
-        for (int i = 0; i < map->place_parts_max; ++i) {
-            if (map->place_parts[i].name[0] != 0 && among(map->place_parts[i].func_point_mngr, &map->place_parts[i])) {
-                return;
-            }
-        }
-    }
-    Say(std::string("row: door nowhere (none here leads to ") + target + ")");
-}
-
 // Where the copy is in the story: its place, whether an event runs, the row's flags.
 void SayStory(long long tick) {
     CScene     *scene = GetMainScene();
@@ -780,11 +430,6 @@ void GiveRidepod(LocalRow::Setup &setup, long long tick) {
     if (user->robo_data.hp.now < 1.0f) {
         user->robo_data.hp.max = user->robo_data.hp.max < 1.0f ? 100.0f : user->robo_data.hp.max;
         user->robo_data.hp.now = user->robo_data.hp.max;
-    }
-    if (const char *voice = std::getenv("DC2_ROW_RIDEPOD_VOICE")) { // (the shop's part, and how much energy is left)
-        user->SetVoiceUnit(1);
-        user->robo_data.hp.now = user->robo_data.hp.max * static_cast<float>(std::atoi(voice)) / 100.0f;
-        g_row.robo_voice = true;
     }
     DebugFlag = 0;
     char line[200];
@@ -850,9 +495,6 @@ void GiveBadge(LocalRow::Setup &setup, long long tick) {
             }
         }
     }
-    if (record != nullptr && std::getenv("DC2_ROW_BADGE_CHOSEN") != nullptr) {
-        user->monster_id = record->monster_id;
-    }
     char line[200];
     std::snprintf(line, sizeof line, "row: badge given tick=%lld badge=%d monster=%d party=%x class=%d level=%d", tick, badge,
                   record != nullptr ? static_cast<int>(record->monster_id) : -1, static_cast<unsigned>(user->GetNowPartyMember()),
@@ -863,7 +505,7 @@ void GiveBadge(LocalRow::Setup &setup, long long tick) {
     Say(line);
 }
 
-// DC2_ROW_LOADOUT: the item in the player's own bag by the game's pickup, then its seat's ask of the panel's top slot holding
+// A Spheda shot's club (players_spheda.ipp): the item in the player's own bag by the game's pickup, then its seat's ask of the panel's top slot holding
 // it (the port's slot entry: the item's number, no name: its Equip takes the first of that number in the bag).
 void AskLoadout(LocalRow::Setup &setup, long long tick) {
     const auto        player = coop::PlayerNo::FromNumber(setup.player);

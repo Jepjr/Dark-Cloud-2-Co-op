@@ -432,7 +432,6 @@ CoopSeamAutosaveWaits	AutosaveTown (mainloop.cpp)	first	players	test_own_event_a
 CoopSeamFloorEntryHalf	SaveSlotWriteAutosave (memcard.cpp)	first	players	test_own_event_floor_save
 CoopSeamFramePart	MenuMainKey, MenuItemInitCore, MenuItemKey, MenuItemCharaDataLoad, ReadMainCharaBG, KeyMainCharaBG, InitMainCharaBGCore, LoopDungeonMain, the main loop, mgEndFrame, MenuSaveInit, CSaveMenuClass::KeyStep, SaveToMc, SaveSlotWriteAutosave, SaveSlotScan, SaveSlotWrite (menumain.cpp, menusys.cpp, menuchr.cpp, dng_main.cpp, mainloop.cpp, mglib.cpp, menuop.cpp, menu_save.cpp, memcard.cpp, save_slots.cpp); Find (texture_catalog.cpp); MgTextureEnterDocument (mg_texture.cpp); MenuShopInit, CShopMenu::InitEnd (menushop.cpp)	told	testhooks	test_aquarium_acts_together
 CoopSeamModelPart	model_assets Read, EnterTextureSet, ImageExtent (model_assets.cpp); Prefetch (datapacks.cpp)	told	testhooks	test_aquarium_acts_together
-CoopSeamPictureReady	mgEndFrame (mglib.cpp)	told	testhooks	test_menu_hitches_floor
 CoopSeamFishDead	CAquarium::Step	told	view	test_aquarium_acts_together
 CoopSeamFishBred	CAquarium::CombineFish	told	view	test_aquarium_acts_together
 CoopSeamFishNamed	NameRegistKey (nameregi.cpp)	told	view	test_aquarium_acts_together

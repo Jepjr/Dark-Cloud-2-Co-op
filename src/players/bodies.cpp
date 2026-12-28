@@ -1481,12 +1481,12 @@ bool EveryMemberHeld(PlayerNo asker) {
     return true;
 }
 
-void HoldFrame(const std::array<bool, kMaxPlayers> &judged) {
+void HoldFrame() {
     bool any = false;
     bool all = true;
     bool paused = false;
     for (PlayerNo player : AllPlayers()) {
-        if (!judged[player.row()] || !InPlace(player)) {
+        if (!InPlace(player)) {
             continue;
         }
         const PlayerHeld held = TickRow(player).held; // the frame's: what the member's input carries

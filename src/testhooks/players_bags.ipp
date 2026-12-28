@@ -121,8 +121,7 @@ void BagsBefore(const std::filesystem::path &path, bool four) {
     Say("row: bags of " + name + BagsFileText(path));
 }
 
-// The autosave's bags file as one from before the key items' list (players bags.cpp TakeBags: its header, its bags, the list), with more
-// items in its first bag: DC2_ROW_OLD_BAG.
+// The autosave's bags file as one from before the key items' list (players bags.cpp TakeBags: its header, its bags, the list).
 void OlderBags(const std::filesystem::path &path) {
     constexpr std::size_t kHead = kBagsHead;
     constexpr std::size_t kBoard = kBagBoard;
@@ -142,22 +141,6 @@ void OlderBags(const std::filesystem::path &path) {
     }
     bytes.resize(end);
     std::memcpy(bytes.data(), "DC2BAGS2", 8);
-    std::vector<CGameDataUsed> board(coop::PlayerUserData::kPlaces);
-    char *const                at = bytes.data() + kHead + 12 + kBagHead;
-    std::memcpy(static_cast<void *>(board.data()), at, kBoard);
-    for (const char *text = std::getenv("DC2_ROW_OLD_BAG"); text != nullptr && *text;) {
-        int item_no = 0, count = 0;
-        std::sscanf(text, "%d:%d", &item_no, &count);
-        for (CGameDataUsed &place : board) {
-            while (count > 0 && (place.item_no <= 0 || (place.item_no == item_no && place.CheckStackRemain() > 0)) &&
-                   GetUserDataMan()->CopyGameData(&place, item_no) != 0) {
-                --count;
-            }
-        }
-        text = std::strchr(text, ';');
-        text = text != nullptr ? text + 1 : nullptr;
-    }
-    std::memcpy(at, static_cast<const void *>(board.data()), kBoard);
     FilesWrite(path, bytes.data(), bytes.size(), true);
     Say("row: bags older" + BagsFileText(path));
 }
@@ -167,39 +150,6 @@ int ItemIn(const std::array<unsigned char, coop::PlayerUserData::kPlaceBytes> &p
     CGameDataUsed item;
     std::memcpy(static_cast<void *>(&item), place.data(), sizeof item);
     return item.item_no;
-}
-
-bool AnyAside() {
-    for (coop::PlayerNo player : coop::AllPlayers()) {
-        if (ItemIn(coop::SessionRow(player).user.aside) > 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// DC2_ROW_BAG_ORDER=<n>: how player n's bag stands on this copy, by its item numbers place by place, when it changes (over a link by its frame: a copy with its own menu open has more ticks than frames).
-void BagOrderLine(long long tick) {
-    const auto player = coop::PlayerNo::FromNumber(g_row.bag_order);
-    if (!player || coop::BodyOf(*player) == nullptr) {
-        return;
-    }
-    std::string now;
-    coop::WithBagInGame(*player, [](void *arg) {
-        CUserDataManager *user = GetUserDataMan();
-        std::string      &text = *static_cast<std::string *>(arg);
-        unsigned          all = 2166136261u;
-        for (int i = 0; i < user->GetItemBoardMaxNum(ITEM_BOARD_MAIN); ++i) {
-            const int item = user->used_data[i].item_no;
-            all = (all ^ static_cast<unsigned>(item)) * 16777619u;
-            text += i < 8 ? (i > 0 ? "," : "") + std::to_string(item) : "";
-        }
-        text += " all=" + std::to_string(all);
-    }, &now);
-    if (std::exchange(g_row.bag_order_said, now) != now) {
-        const coop::link::Now link_now = coop::link::Status();
-        Say("row: bag order " + std::to_string(player->number()) + " frame=" + std::to_string(link_now.linked && link_now.ran ? static_cast<long long>(link_now.next) : tick) + " first=" + now);
-    }
 }
 
 void MenuHoldsLines(long long tick) {

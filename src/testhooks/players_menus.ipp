@@ -3,20 +3,11 @@
 // changes: "row: settings tick=<t> frames=<f> coop=<0|1> lit=<tab> tabs=<n> size=<s> tab<i>=<words>@x,y,w,h ... row=<r>
 // rows=<n> dims=<n> dim<i>=x,y,w,h ... number=<a / b> values=<v,v,v> refused=<n> game_row=<r> game_first=<f> help=<text>"
 // (the page's own units, 512 by 480), and "row: coop settings tick=<t> force=<v,v,v> own=<v,v,v>" (in force, this copy's file).
-// DC2_ROW_COOP_OWN=<copy>:<tick>:<trade><revive><transitions>[,<copy>:<tick>:...] (each 0 or 1; two at most): at that tick,
-// that copy's own co-op file says so, written by no page (as a joiner's own file says what it says).
 // DC2_ROW_SETTING=<tick>:<setting>:<value> (test_revive_afar.py): from that tick the copy that plays the session's leader changes that session setting (its
 // SessionSettingName), as its page does (ChangeSessionSetting: its command); "row: setting tick=<t> <setting>=<value>" there.
-struct OwnWrite {
-    bool      done = true;
-    long long tick = 0;
-    char      flags[4]{};
-};
 // LOCAL, lifetime: process. The settings lines last said: the test's own.
 struct SettingsSaid {
     std::string page, values;
-    bool        own_read = false;
-    OwnWrite    own[2];
     bool        changed = false; // (DC2_ROW_SETTING's change is asked)
 };
 SettingsSaid g_settings_said;
@@ -91,67 +82,6 @@ void PanelLines(long long tick) {
     }
 }
 
-// The window mode row (test_window.py): DC2_ROW_WINDOW=<copy>[,<copy>] (the copies that run as the second one of their folder, 0 none)
-// puts a window in numbers in a headless copy's window's place (Kazarov's display.hpp DisplayUseWindow, made for tests): it takes
-// each mode asked of it by the port's rule (window.hpp WindowConfig: both sizes 0 is fullscreen whatever fullscreen says). Said
-// when it changes: "row: window tick=<t> shown=<fullscreen|WxH> set=<Windowed|Fullscreen> <WxH> file=<fullscreen> <width>x<height>"
-// (the window; the settings in force; config.json's own three).
-// LOCAL, lifetime: process. The row's window and what was last said: the test's own.
-struct WindowRow {
-    bool        read = false, on = false;
-    WindowMode  shown;
-    std::string said;
-};
-WindowRow g_window_row;
-
-WindowMode ModeOf(const WindowConfig &config) {
-    return {config.fullscreen || (config.width <= 0 && config.height <= 0), config.width, config.height};
-}
-
-void WindowLines(long long tick) {
-    WindowRow &row = g_window_row;
-    if (!row.read) {
-        row.read = true;
-        const char *later = std::getenv("DC2_ROW_WINDOW");
-        if (row.on = later != nullptr; row.on) {
-            row.shown = ModeOf(DisplayWindowConfig(SettingsGet()));
-            DisplayUseWindow({.set_mode = [](const WindowConfig &config) {
-                                  WindowModeResult result{.before = g_window_row.shown, .requested = ModeOf(config), .observed = ModeOf(config), .fullscreen_request = {}};
-                                  g_window_row.shown = result.observed;
-                                  return result;
-                              },
-                              .current_mode = [](WindowMode &mode) { mode = g_window_row.shown; return true; },
-                              .take_event = [] { return false; }});
-            if (std::strchr(later, '0' + ThisCopy()) != nullptr) {
-                coop::WindowOpensAs(2);
-            }
-        }
-    }
-    if (!row.on) {
-        return;
-    }
-    const auto size = [](int w, int h) { return std::to_string(w) + "x" + std::to_string(h); };
-    const Config &now = ConfigGet();
-    std::string line = std::string(" shown=") + (row.shown.fullscreen ? "fullscreen" : size(row.shown.width, row.shown.height)) + " set=" +
-                       (now.fullscreen ? "Fullscreen " : "Windowed ") + size(now.window_width, now.window_height);
-    if (line == row.said) {
-        return;
-    }
-    row.said = line;
-    char        bytes[1 << 14];
-    std::size_t got = 0;
-    if (std::FILE *file = std::fopen((PathsSaveRoot() / ".." / "config.json").lexically_normal().string().c_str(), "rb"); file != nullptr) {
-        got = std::fread(bytes, 1, sizeof bytes, file);
-        std::fclose(file);
-    }
-    const std::string_view text(bytes, got);
-    const auto value = [&](const char *key) {
-        const std::size_t at = text.find(key), colon = at == std::string_view::npos ? at : text.find(": ", at);
-        return colon == std::string_view::npos ? std::string("none") : std::string(text.substr(colon + 2, text.find_first_of(",\r\n", colon) - colon - 2));
-    };
-    Say("row: window tick=" + std::to_string(tick) + line + " file=" + value("\"fullscreen\"") + " " + value("\"width\"") + "x" + value("\"height\""));
-}
-
 void SettingChange(long long tick) {
     const char *ask = std::getenv("DC2_ROW_SETTING");
     long long   at = 0;
@@ -174,30 +104,7 @@ void SettingChange(long long tick) {
 }
 
 void SettingsLines(long long tick) {
-    WindowLines(tick);
     SettingChange(tick);
-    if (!g_settings_said.own_read) {
-        g_settings_said.own_read = true;
-        int which = 0;
-        const char *own = std::getenv("DC2_ROW_COOP_OWN");
-        for (OwnWrite &write : g_settings_said.own) {
-            if (own != nullptr) {
-                if (std::sscanf(own, "%d:%lld:%3[01]", &which, &write.tick, write.flags) == 3 && which == ThisCopy() && std::strlen(write.flags) == 3) {
-                    write.done = false;
-                }
-                const char *comma = std::strchr(own, ',');
-                own = comma != nullptr ? comma + 1 : nullptr;
-            }
-        }
-    }
-    for (OwnWrite &write : g_settings_said.own) {
-        if (!write.done && tick >= write.tick) {
-            write.done = true;
-            const char *own = write.flags;
-            coop::SetOwnCoopSettings(coop::CoopSettings{own[0] == '1', own[1] == '1', own[2] == '1'});
-            Say("row: coop own file tick=" + std::to_string(tick) + " flags=" + own);
-        }
-    }
     const coop::SettingsShown &shown = coop::SettingsPageShown();
     char                       text[200];
     std::string                line;

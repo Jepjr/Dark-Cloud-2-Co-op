@@ -225,22 +225,6 @@ void StartSession() {
     StartLifetime(Lifetime::kSession);
 }
 
-void DealByNumber(Character first) {
-    bool taken[Character::kCount]{};
-    for (PlayerNo player : AllPlayers()) {
-        if (!In(player)) {
-            continue;
-        }
-        for (Character character : {first, Character::Max(), Character::Monica()}) {
-            if (!taken[character.number()]) {
-                taken[character.number()] = true;
-                RowOf(player).character = character;
-                break;
-            }
-        }
-    }
-}
-
 // records.hpp's line for the rows themselves (players\start.cpp lists it).
 void ResetRow(PlayerNo player) {
     RowOf(player) = Row{};

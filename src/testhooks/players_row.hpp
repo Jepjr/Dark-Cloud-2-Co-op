@@ -35,8 +35,6 @@ inline std::optional<PlayerNo> FirstHere() {
 // folder (beside its row log); RowPortOf reads copy c's (nothing until that copy said it). No row log: nothing.
 void RowPortSay(int port);
 std::optional<int> RowPortOf(int copy);
-// The chest DC2_ROW_OWN means from here (players_own_event.ipp), stood by in another row file (link_kept.ipp ChestCase).
-void RowStoodAtChest(int chest);
 // A one-line note a copy leaves in its own folder for the others to read (written whole, as the port is): RowNote writes `name`,
 // RowNoteOf reads copy c's (nothing until that copy wrote it). The hello rows' joiner says its pid and its answer so.
 void RowNote(const char *name, const std::string &text);
@@ -75,13 +73,6 @@ bool LinkJoinAtBoot(int *loop_no, INIT_LOOP_ARG *arg);
 void HelloRowFrame(long long row_tick);
 // The lobby rows (lobby_row.cpp): each frame, DC2_LOBBY_ROW set, what the title and the lobby showed, said when it changes.
 void LobbyRowFrame(long long frame);
-// The opening cards' row (boot_row.cpp): each frame (from LobbyRowFrame), DC2_BOOT_ROW set, the boot's mode and the cards' press,
-// until the title shows.
-void BootRowFrame(long long frame);
-// The Steam row (steam_row.cpp): each frame (from LobbyRowFrame), DC2_LOBBY_STEAM set, what this copy's Steam says.
-void SteamRowFrame(long long frame);
-// The lost card row (card_row.cpp): at the end of frame DC2_ROW_CARD_LOST, the renderer is handed a lost device once.
-void CardRowFrame(long long frame);
 // ... and before LocalPlayersStart seats players: DC2_LOBBY_ROOM's room seated and its profiles named, as the lobby's Start
 // names them before anyone joins.
 void LobbyRowStart();
@@ -96,14 +87,6 @@ std::string HelloRowOwnScripts();
 std::string HelloRowPack(const std::string &mode);
 bool        RowTellPack(const std::filesystem::path &pack);
 
-// The voice row (av_row.cpp): DC2_ROW_PLAYER_CLOCK makes one copy a windowed player's before the link opens, DC2_ROW_VOICE plays
-// a voice line on every copy from a row tick and says the frame its state first reads END. Each frame's end on a copy loading a
-// moment, before LinkRowFrame.
-void AvRowFrame(long long row_tick);
-
-// A frame's time by part, work and wait apart (frame_parts.cpp; DC2_ROW_PARTS_SAY), at a frame's end, before LinkRowFrame.
-void FramePartsFrame(long long row_tick);
-
 // The fishing start's parts and frames timed (fish_load.cpp; DC2_ROW_FISH_SAY), at a frame's end.
 void FishLoadFrame(long long row_tick);
 
@@ -112,22 +95,6 @@ void SplitRowFrame(long long frame);
 
 // The sound row (sound_row.cpp; DC2_ROW_SOUND): each frame, what this copy's mixer was asked to play. Before SplitRowFrame: a copy's last frame is said before its kill.
 void SoundRowFrame(long long frame);
-
-// The camera's line (camera_row.cpp; DC2_ROW_CAMTICK): each frame, the camera this copy's picture was drawn from. Before SplitRowFrame, as SoundRowFrame.
-void CameraRowFrame(long long tick);
-
-// The math row (math_row.cpp): DC2_ROW_MATH=<c> probes every math function the exe links at the row's first tick, then copy c
-// plays on the system runtime's plain path (its FMA3 switch off). Each frame's end on a copy loading a moment.
-void MathRowFrame(long long row_tick);
-
-// The rand-caller probe (rand_row.cpp): DC2_ROW_RAND=<from>:<to>, each read or write of the world's random stream in those row
-// ticks said with its callers at the frame's end. Each frame's end on a link row's copy, first in LinkRowFrame.
-void RandRowFrame(long long row_tick);
-
-// The log rows (log_row.cpp): DC2_LOG_ROW=held:<ms> holds stderr's writes <ms> every 2 s while the game thread says 4 lines of
-// ours a frame; DC2_LOG_ROW=race:<rounds>, two threads say lines of ours as fast as they can; DC2_LOG_ROW=make:<c>:<ms>, copy c's
-// partner-log.txt takes <ms> more to make; DC2_LOG_ROW=stand:<c>:<ms>, copy c's game thread stands <ms> twice. Each frame's end on a link row's copy, in LinkRowFrame after RandRowFrame.
-void LogRowFrame(long long row_tick);
 
 // A row's pad script read at the link's first delay (script_reads.cpp, DC1 coop-loadcause): ScriptReadsKeep, the moment's pad
 // script as LoadAnchor installs it; ScriptReadsFrame, each frame's end on a copy loading a moment (after the link's frame).
@@ -142,43 +109,7 @@ int  RowWaitRead(const char *&text, const char *list, int own_copy);
 bool RowWaitDue(int id, long long now);
 void RowWaitsNever();
 
-// The language rows (text_row.cpp; DCO2-NEW-coop-s7-pal-lang): DC2_ROW_LANGUAGE sets a copy's language at its start (in
-// LocalPlayersStart, before a moment's anchor or a join); a link row's copy says its language and the message windows the step reads each frame.
-void RowLanguageAtStart();
-void TextLines(long long row_tick, void (*say)(const std::string &));
-// The language data row (lang_data_row.cpp, DC2_ROW_LANGDATA): PAL's per-language step data compared, once, at the copy's first
-// row tick (in LocalPlayersFrame).
-void RowLanguageDataFrame(long long row_tick);
 // The number of the player's own monster form as it holds it now, or -1 (players_lines.ipp MonsterOf): for the link row's body lines.
 int MonsterHeld(PlayerNo player);
-// The seated players stand by another live monster than the row's: a copy's world parts from the others' (snapshot_trip.cpp).
-void PlacePlayersApart(long long row_tick);
-// The state's round trip (snapshot_trip.cpp, DC2_SNAPSHOT_TRIP=T,K): each frame's end on a copy loading a moment, last.
-void SnapshotTripFrame(long long row_tick, void (*say)(const char *));
-// A take's preparation beside blocks mapped anew (snapshot_race.cpp, DC2_SNAPSHOT_PREP_RACE=N): at the same place.
-void SnapshotRaceFrame(long long row_tick, void (*say)(const char *));
-
-// The scripts' state count (script_state.cpp; stage 8, debug\test\measure\script_state.py): DC2_SCRIPT_STATE=<file>, each frame's
-// suspended script coroutines and their stacks. Read only. Each frame's end (in LocalPlayersFrame); unset, nothing runs.
-void ScriptStateFrame(long long frame, long long row_tick);
-
-// The event script's variables (script_vars.cpp; s10-own-event), DC2_ROW_SCRIPT_VARS=<tick>;...: which changed between two looks. Read only.
-void ScriptVarsFrame(long long at, void (*say)(const char *));
-// One sum of all of them as they stand, and how many (link_notes.ipp FightLine). Read only.
-std::uint64_t ScriptVarsSum(int &values);
-
-// The heap count (heap_count.cpp; stage 8's first measurement, debug\test\measure\heap_count.py): DC2_HEAP_COUNT=<file>, at a
-// quiet frame and 600 later, which words of the game's globals and arenas point into the heap. Read only. Each frame's end (in
-// LocalPlayersFrame, so a copy from the lobby counts too); unset, nothing runs.
-void HeapCountFrame(long long frame);
-
-// The mod door's row (mod_row.cpp, DC2_ROW_MOD): its mod registered in LocalPlayersStart; its acts and lines, each frame of a linked copy.
-void ModRowStart();
-void ModRowAlone(long long row_tick);
-void FormRowAlone(long long row_tick); // (DC2_ROW_FORM_ALONE, mod_row.cpp)
-void ModRowFrame(void (*say)(const std::string &));
-// The row of what a mod keeps with the save (mod_save_row.cpp, DC2_ROW_MOD_SAVE): the same, each tick of a row that seats players.
-void ModSaveRowStart();
-void ModSaveRowFrame(long long row_tick, void (*say)(const std::string &));
 
 } // namespace coop::testhooks
