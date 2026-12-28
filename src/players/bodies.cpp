@@ -356,7 +356,7 @@ s16 OwnMonster(PlayerNo player, const CUserDataManager &user) {
 
 // Before the game loads its own body at a place's start: the globals name the body of the player it is (StartsPlace), so a badge player's
 // is loaded as its monster form. A hero's stays as the game has it, its form too.
-// A hold, named: when nobody in the session plays the game's active person (one hero, who picked the other), the hero who leads takes it
+// A hold, named: when nobody in the session, or on the way into it, picked the game's active person (one hero, who picked the other, whom the story has not met), the hero who leads takes it
 // by a Roster command, until the pick itself changes the game's hero: the story's scenes need its person. A badge player never does. The
 // groups elsewhere start no place now: they are told (trade::Becomes). One in a trade stays who it is: its other group reckons with that.
 // Every hero's monster number is Monica's own form (loan::MonicaForm): no badge's stays in the globals for a hero, or a save.
@@ -373,7 +373,7 @@ void PlaceBody() {
         user->monster_id = form;
     }
     if (!plays.badge() && !of_badge) {
-        if (const std::optional<Character> takes = lead::Takes(GlobalsNow(), *starts)) {
+        if (const std::optional<Character> takes = lead::Takes(GlobalsNow(), *starts, user->party_member)) {
             const roster::Refusal refusal = trade::Becomes(*starts, *takes);
             Say("players: no player plays the game's hero %d: player %d takes it (refusal %d)", GameHero().chr_no(), starts->number(),
                 static_cast<int>(refusal));

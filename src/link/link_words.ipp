@@ -776,6 +776,17 @@ void MovedWords(Link &l) {
     coop::LogTold(g_told, "row: world words go along kept=" + std::to_string(l.words.kept.size()));
 }
 
+// The leader's copy: a friend who sat in the lobby at Start and left it, dropped, or quit before it was in comes no more. Said once with this
+// copy's input, so every copy lets the hero it picked go on one frame (FollowApplied): the hold of a place's start (players PlaceBody) ends there.
+void ComesOver(Link &l, std::vector<session::Command> &commands) {
+    for (PlayerNo player : AllPlayers()) {
+        if (l.over.Has(player) && roster::PickOf(player) && !l.lockstep->members().Now().in.Has(player)) {
+            commands.push_back(session::Make(session::OutCommand{player, session::OutWhy::kGaveUp}));
+        }
+    }
+    l.over = {};
+}
+
 // The leader's copy: a player in another place, or named dropped, whose copy said it quits there, or died there and was started again, is named left; one of the
 // group this copy was cut off from, heard of by nothing past the gone rule, is named gone (Lockstep::Lost),
 // once, so every copy of the group lets it go on one tick (its row, its hero, the house it was in; a group takes no out of a player by

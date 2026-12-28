@@ -370,6 +370,7 @@ struct Link {
     QuietLink                            event_quiet[kMaxPlayers]; // by the silent player: an own event of theirs waits (EventsOfSilent)
     QuietLink                            talk_quiet[kMaxPlayers];  // ... a half-done talk elsewhere, by its player (TalkOfSilent), and whose was let go
     wire::PlayerSet                      talk_let_go;
+    wire::PlayerSet                      over;                          // on their way in at Start, and come no more: to be said (ArriverGone, ComesOver)
     bool                                 left_said[kMaxPlayers] = {}; // ... and quit there: named left by this copy, the leader's (LeftElsewhere)
     bool                                 doors_for_all = false; // a test's (DoorsForAllForTest)
     bool                                 return_waits = false; // a test's: no return yet (ReturnWaitsForTest)

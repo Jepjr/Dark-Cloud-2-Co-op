@@ -137,8 +137,8 @@ unsigned char *EntryOf(PlayerNo player, int i) {
 }
 
 // Two players' bodies change places: the six entries (which hold a storage's own objects), and with them the room, what was loaded in it
-// and the body's address in the player's fields. Each stands on where it stood; its own hero is loaded there next (LoadBodiesAsGiver),
-// in the same call, so no frame shows the one as the other.
+// and the body's address in the player's fields. Each stands on where it stood; its own hero is loaded there next (LoadBodiesAsGiver:
+// as the giver has it, or as it was here where the giver has no body for that player), in the same call, so no frame shows the one as the other.
 bool ExchangeRooms(PlayerNo a, PlayerNo b) {
     Body &x = BodyRow(a), &y = BodyRow(b);
     for (int i = 0; i < kParts; ++i) {
@@ -360,6 +360,18 @@ bool MissingBodyComes(BodiesToLoad &bodies) {
     return false;
 }
 
+// A player whose body changed rooms and whom the giver has no body for: one who comes to that group, and is in its world from its In alone. Its own hero
+// into the room it has now, as it was: before, it stood there as the other's hero till the state was put, and for good where none was.
+void OwnHeroAgain(PlayerNo player, const Worn &was, const HeroChange &game) {
+    const bool out = !InPlace(player), row = out && InWhile(player);
+    Stood      stood;
+    const bool loaded = LoadAs(player, was, true, Way::kAreaStart, nullptr, stood, game);
+    if (out) {
+        OutAgain(player, row);
+    }
+    Say("players: player %d's own hero %d loaded in the room it has now%s", player.number(), was.hero, loaded ? "" : ": no load");
+}
+
 } // namespace
 
 void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
@@ -373,6 +385,10 @@ void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
         return; // (the rest in the next frame)
     }
     const auto                          start = std::chrono::steady_clock::now();
+    std::array<Worn, kMaxPlayers>       wore;
+    for (PlayerNo player : AllPlayers()) {
+        wore[static_cast<std::size_t>(player.row())] = BodyNow(player).worn;
+    }
     const std::array<bool, kMaxPlayers> moved = RoomsAsGiver(bodies.worn);
     const bool                          any = std::any_of(moved.begin(), moved.end(), [](bool one) { return one; });
     for (PlayerNo player : AllPlayers()) { // (one's textures may have to go where another's stood)
@@ -449,6 +465,12 @@ void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
         BanksAsGiver(bodies.worn);
     }
     LoadEventsAsGiver(std::exchange(bodies.events, {}), *bodies.arenas); // (after the bodies: their textures come first in the pool)
+    for (PlayerNo player : AllPlayers()) { // (last: what it takes of the pool and the port is after all that is the giver's)
+        const std::size_t row = static_cast<std::size_t>(player.row());
+        if (moved[row] && GiverOf(bodies.worn, player).room == kNoRoom) {
+            OwnHeroAgain(player, wore[row], game);
+        }
+    }
     for (PlayerNo player : AllPlayers()) {
         if (BodyRow(player).loaded && GiverOf(bodies.worn, player).room != kNoRoom) {
             BodyRow(player).mid_place = bodies.mid_place[static_cast<std::size_t>(player.row())];

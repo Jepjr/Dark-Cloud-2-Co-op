@@ -37,6 +37,7 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
 bool FarLink(const Link &l, PlayerNo arriver);                                                                  // (link_pages.ipp)
 session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused); // (link_state.ipp)
 void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame);                  // (link_newcomer.ipp)
+std::optional<Character> HeroToOffer(const Link &l, PlayerNo arriver);                                             // (link_newcomer.ipp)
 bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &commands);             // (link_newcomer.ipp)
 bool AsksAnchors(const Link &l, PlayerNo player);                                                  // (link_newcomer.ipp)
 void AnchorLeft(Link &l);                                                                          // (link_newcomer.ipp)

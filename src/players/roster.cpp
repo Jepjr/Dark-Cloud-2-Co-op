@@ -17,6 +17,7 @@ struct Row {
     bool      said_quit = false;
     Character character = Character::Max(); // (gone: the one it played last, for its bag, bags.cpp PlayedBy; it holds it as Holds says)
     bool      elsewhere = false;            // gone, its records kept (Leave::elsewhere): carried by GoneByte: who is apart by then may say another thing
+    std::optional<Character> comes = std::nullopt; // out, and on its way in: its pick (ComesAs)
 };
 Row g_roster[kMaxPlayers];
 
@@ -32,12 +33,14 @@ bool Holds(const Row &row) {
 // The checksum's per-player part "roster": the row's values as every copy holds them.
 void RosterPart(PlayerNo player, state::Fields &fields) {
     const Row          &row = RowOf(player);
-    const unsigned char values[4] = {static_cast<unsigned char>(row.state), static_cast<unsigned char>(row.said_quit ? 1 : 0),
-                                     static_cast<unsigned char>(row.state != Member::kOut ? row.character.number() : 0), static_cast<unsigned char>(row.elsewhere ? 1 : 0)};
+    const unsigned char values[5] = {static_cast<unsigned char>(row.state), static_cast<unsigned char>(row.said_quit ? 1 : 0),
+                                     static_cast<unsigned char>(row.state != Member::kOut ? row.character.number() : 0), static_cast<unsigned char>(row.elsewhere ? 1 : 0),
+                                     static_cast<unsigned char>(row.comes ? row.comes->number() + 1 : 0)};
     fields.Field("member", &values[0], 1);
     fields.Field("said quit", &values[1], 1);
     fields.Field("hero", &values[2], 1);
     fields.Field("elsewhere", &values[3], 1);
+    fields.Field("comes as", &values[4], 1);
 }
 
 } // namespace
@@ -111,8 +114,32 @@ std::optional<Character> FreeCharacter(PlayerNo for_player, Character first) {
         return row.character;
     }
     for (Character character : {first, Character::Max(), Character::Monica()}) {
-        if (CharacterFree(character, for_player)) {
+        const std::optional<PlayerNo> picker = PickerOf(character);
+        if (CharacterFree(character, for_player) && (!picker || picker == for_player)) {
             return character;
+        }
+    }
+    return std::nullopt;
+}
+
+void ComesAs(PlayerNo player, std::optional<Character> pick) {
+    if (Row &row = RowOf(player); row.state == Member::kOut) {
+        row.comes = pick;
+    }
+}
+
+void ComesNoMore(PlayerNo player) {
+    RowOf(player).comes.reset();
+}
+
+std::optional<Character> PickOf(PlayerNo player) {
+    return RowOf(player).comes;
+}
+
+std::optional<PlayerNo> PickerOf(Character character) {
+    for (PlayerNo player : AllPlayers()) {
+        if (RowOf(player).comes == character) {
+            return player;
         }
     }
     return std::nullopt;

@@ -29,7 +29,7 @@ unsigned Lends(unsigned story_party, unsigned lent) {
     unsigned played = 0;
     unsigned kept = 0; // (by one who dropped, for its return: its own copy, where it is in, has the loan still, and what it changes there is told by the place)
     for (PlayerNo player : AllPlayers()) {
-        in += roster::In(player) ? 1 : 0;
+        in += roster::In(player) || roster::PickOf(player) ? 1 : 0; // (one on its way in counts: the hero who waits for it is lent from the start)
         if (const std::optional<HeroId> hero = roster::PersonOf(player)) { // (a badge has no record of the story's to lend)
             played |= 1u << hero->chr_no();
         }
@@ -51,13 +51,18 @@ bool OfBadge(const Globals &globals) {
 std::optional<PlayerNo> Starts(const Globals &globals, unsigned lent) {
     const std::optional<PlayerNo> leader = LeadOf(Comes, lent);
     const std::optional<PlayerNo> active = OfBadge(globals) ? std::nullopt : roster::PlayerOf(Character::Hero(globals.active));
-    return leader && roster::PersonOf(*leader) && active && Comes(*active) ? active : leader;
+    const std::optional<HeroId>   leads = leader ? roster::PersonOf(*leader) : std::nullopt;
+    const auto                    is_lent = [&](HeroId hero) { return (lent & (1u << hero.chr_no())) != 0; };
+    // (a lent hero who began a place alone gives way to the story's, once its player is here)
+    return leads && active && Comes(*active) && (is_lent(*leads) || !is_lent(globals.active)) ? active : leader;
 }
 
-std::optional<Character> Takes(const Globals &globals, PlayerNo starts) {
+std::optional<Character> Takes(const Globals &globals, PlayerNo starts, unsigned story_party) {
     const std::optional<Character> plays = roster::CharacterOf(starts);
     const Character                story = Character::Hero(globals.active);
-    const bool                     takes = plays && !plays->badge() && !OfBadge(globals) && !roster::HolderOf(story) && !trade::InTrade(starts);
+    const std::optional<HeroId>    own = plays ? plays->Person() : std::nullopt;
+    const bool                     joined = own && (story_party & (1u << own->chr_no())) != 0; // (it is the story's too: no scene needs the other in its place)
+    const bool                     takes = plays && !plays->badge() && !joined && !OfBadge(globals) && !roster::HolderOf(story) && !roster::PickerOf(story) && !trade::InTrade(starts);
     return takes ? std::optional<Character>(story) : std::nullopt;
 }
 

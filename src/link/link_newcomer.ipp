@@ -53,13 +53,27 @@ bool ComesByTown(Link &l, PlayerNo arriver) {
     return true;
 }
 
+// The leader's copy: the hero an arriver is to come in as, its pick first; nothing while each is another player's, one whose coming is said and
+// not taken yet among them (two said in the same frames would else be given the same one).
+std::optional<Character> HeroToOffer(const Link &l, PlayerNo arriver) {
+    const std::optional<Character> character = roster::FreeCharacter(arriver, l.start.heroes[arriver.row()].value_or(Character::Hero(GameHeroNow())));
+    for (PlayerNo player : AllPlayers()) {
+        const bool said = l.newcomer[player.row()] == Newcomer::kSaid || l.offers->Offered(player);
+        if (player != arriver && said && !roster::In(player) && character && l.start.heroes[player.row()] == character) {
+            return std::nullopt;
+        }
+    }
+    return character;
+}
+
 // The leader's copy: whether an arriver that asked is a friend new in the session, its coming said with this input (never an In).
 bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &commands) {
     Newcomer &step = l.newcomer[arriver.row()];
     if (step == Newcomer::kAsks) {
-        const std::optional<Character> character = roster::FreeCharacter(arriver, l.start.heroes[arriver.row()].value_or(Character::Hero(GameHeroNow())));
+        const std::optional<Character> character = HeroToOffer(l, arriver);
         if (character) { // (none free: every hero another player's; it waits)
             step = Newcomer::kSaid;
+            l.start.heroes[arriver.row()] = character;
             commands.push_back(session::Make(session::OutCommand{arriver, session::OutWhy::kParted, -1, character, l.start.names[arriver.row()]}));
         }
     }

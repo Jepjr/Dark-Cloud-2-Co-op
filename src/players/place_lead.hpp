@@ -27,7 +27,7 @@ constexpr std::size_t kBytes = 2;
 std::array<unsigned char, kBytes> Bytes(const Globals &globals);
 std::optional<Globals>            Read(std::span<const unsigned char> bytes);
 
-// The persons to lend, as party bits: each one played whom the story's party (its bits) does not have, from when more than one player is in. A loan
+// The persons to lend, as party bits: each one played whom the story's party (its bits) does not have, from when more than one player is in, or on its way. A loan
 // under way (`lent`, the same bits) lasts as long as its hero is its player's: though everyone else dropped or left, and while that player is the one
 // who dropped, until it says it quit (roster HolderOf). So it lasts on every copy alike, and a return finds every item in the same place on both sides.
 unsigned Lends(unsigned story_party, unsigned lent);
@@ -67,9 +67,10 @@ template <class Here> std::optional<PlayerNo> Outside(std::optional<PlayerNo> ho
 // dng_main.cpp:1161).
 bool OfBadge(const Globals &globals);
 // The player whose body the game loads as a place starts, among those in and not away: where a hero leads, the active person's player, else
-// that leader; players on badges alone, their leader.
+// that leader (and where that person is lent and the leader's is not); players on badges alone, their leader.
 std::optional<PlayerNo> Starts(const Globals &globals, unsigned lent);
-// The character that player takes as the place starts, or nothing: bodies.cpp PlaceBody's hold.
-std::optional<Character> Takes(const Globals &globals, PlayerNo starts);
+// The character that player takes as the place starts, or nothing: bodies.cpp PlaceBody's hold. Never one that a player on its way in picked,
+// and nothing for a hero of the story's own party (`story_party`, its bits): the game itself may be played as either of them then, and it goes on as that one.
+std::optional<Character> Takes(const Globals &globals, PlayerNo starts, unsigned story_party);
 
 } // namespace coop::lead

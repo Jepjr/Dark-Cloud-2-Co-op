@@ -19,13 +19,19 @@ void TakeIntoRoster(Link &l, PlayerNo player, std::optional<Character> pick); //
 constexpr std::size_t kRowBytes = 4;
 constexpr std::size_t kFlightBytes = 5 + PlayerUserData::kPlaceBytes;
 constexpr std::size_t kHandBytes = PlayerUserData::kPlaceBytes + 4 + PlayerUserData::kFlights * kFlightBytes + PlayerUserData::kPlaceBytes + 4;
+// The row's hero: of a player out, its pick if it is on its way in, else none (kNoHero).
+constexpr unsigned char kNoHero = 0xFF;
+unsigned char HeroByte(const roster::Entry &entry) {
+    const std::optional<Character> hero = entry.state != roster::Member::kOut ? std::optional<Character>(entry.character) : roster::PickOf(entry.player);
+    return hero ? static_cast<unsigned char>(hero->number()) : kNoHero;
+}
 std::vector<unsigned char> RowsBytes(const Link &l, const std::vector<unsigned char> &away, const std::vector<unsigned char> *town_record) { // (nullptr: no town's save)
     std::vector<unsigned char> bytes;
     for (PlayerNo player : AllPlayers()) {
         const roster::Entry entry = roster::Of(player);
         bytes.push_back(static_cast<unsigned char>(entry.state));
         bytes.push_back(roster::GoneByte(player));
-        bytes.push_back(static_cast<unsigned char>(entry.state != roster::Member::kOut ? entry.character.number() : 0xFF));
+        bytes.push_back(HeroByte(entry));
         bytes.push_back(l.took[player.row()] ? 1 : 0);
     }
     for (PlayerNo player : AllPlayers()) {
@@ -107,7 +113,7 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
     for (PlayerNo player : AllPlayers()) {
         const unsigned char *row = &bytes[static_cast<std::size_t>(player.row()) * 4];
         if (row[0] > static_cast<unsigned char>(roster::Member::kGone) || !roster::LeaveOf(player, row[1]) || row[3] > 1 ||
-            (row[0] != static_cast<unsigned char>(roster::Member::kOut) && !Character::FromNumber(row[2]))) {
+            (!Character::FromNumber(row[2]) && (row[0] != static_cast<unsigned char>(roster::Member::kOut) || row[2] != kNoHero))) {
             return std::nullopt;
         }
     }
@@ -142,6 +148,7 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
         const unsigned char *row = &bytes[static_cast<std::size_t>(player.row()) * 4];
         const auto           state = static_cast<roster::Member>(row[0]);
         if (state == roster::Member::kOut) {
+            roster::ComesAs(player, Character::FromNumber(row[2]));
             continue;
         }
         TakeIntoRoster(l, player, Character::FromNumber(row[2]));

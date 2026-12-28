@@ -3,9 +3,14 @@
 // seated on this PC's next free pad when this copy plays it: the link joins it to the place (JoinTaken).
 void TakeIntoRoster(Link &l, PlayerNo player, std::optional<Character> pick) {
     const std::optional<Character> character = pick ? pick : roster::FreeCharacter(player, Character::Hero(GameHeroNow()));
-    const roster::Refusal          refusal = character ? roster::Apply(roster::TakeIn{player, *character}) : roster::Refusal::kCharacterTaken;
-    if (refusal != roster::Refusal::kNone && refusal != roster::Refusal::kAlreadyIn) {
-        coop::LogLine("link: player %d not taken into the Roster as hero %d (refusal %d)\n", player.number(), pick ? pick->number() : -1, static_cast<int>(refusal));
+    roster::Refusal                refusal = character ? roster::Apply(roster::TakeIn{player, *character}) : roster::Refusal::kCharacterTaken;
+    if (const std::optional<Character> free = refusal == roster::Refusal::kCharacterTaken ? roster::FreeCharacter(player, Character::Max()) : std::nullopt) {
+        // (another took it since its coming was said: the other hero, on every copy the same)
+        coop::LogLine("link: player %d's hero %d is another player's by now: it comes in as hero %d\n", player.number(), character ? character->number() : -1, free->number());
+        refusal = roster::Apply(roster::TakeIn{player, *free});
+    }
+    if (refusal != roster::Refusal::kNone && refusal != roster::Refusal::kAlreadyIn) { // (HeroToOffer lets nobody come to this: a hero is free as each is said)
+        coop::LogLine("FAULT: link: player %d comes in and no hero is free (refusal %d)\n", player.number(), static_cast<int>(refusal));
         return;
     }
     // (one that went by a door and comes back is the session's all along: its body joins the place again)
@@ -37,6 +42,12 @@ void FollowApplied(Link &l, const session::Due &due) {
     // ... and who the group is: whose pad the game reads outside a pass (OutsidePlayer; DCO2-NEW-coop-s14-old-list-floor)
     SetLinkGroup(l.lockstep->members().Now().in.bits());
     for (const session::Outcome &outcome : due.applied ? due.applied->outcomes : std::vector<session::Outcome>{}) {
+        // (one that never came gave up: the table has no such player and refuses it, on this one frame on every copy. ComesOver, link_words.ipp)
+        if (const std::optional<session::OutCommand> over = session::AsOut(outcome.command);
+            over && over->why == session::OutWhy::kGaveUp && outcome.refusal == session::Refusal::kNotIn && roster::PickOf(over->player)) {
+            roster::ComesNoMore(over->player);
+            coop::LogLine("link: frame %lld: player %d comes no more: its hero is free\n", static_cast<long long>(due.frame), over->player.number());
+        }
         if (const std::optional<session::InCommand> in = session::AsIn(outcome.command); in && outcome.refusal == session::Refusal::kNone && in->hero) {
             NameProfile(in->player, in->name); // (before it is in: its bag is its profile's, on this frame on every copy)
             TakeIntoRoster(l, in->player, in->hero);
@@ -50,6 +61,11 @@ void FollowApplied(Link &l, const session::Due &due) {
         } else if (out && outcome.refusal == session::Refusal::kNone) {
             lobby::SessionLine("player " + std::to_string(out->player.number()) + " gone at frame " + std::to_string(due.frame));
             const bool live = due.frame >= l.lockstep->settings().own_from;
+            for (PlayerNo player : AllPlayers()) {
+                if (l.first == out->player && out->why != session::OutWhy::kParted && out->why != session::OutWhy::kCatchUp) {
+                    roster::ComesNoMore(player); // (the lobby they come by was that player's: nobody is left who hears that one of them gave up)
+                }
+            }
             if (!l.start.own.Has(out->player) || !live) {
                 const bool ended = live && out->why == session::OutWhy::kEnded && l.first == out->player;
                 if (ReleaseOut(*out, due.frame, ended) && live) {
@@ -222,6 +238,11 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         if (NewcomerSaid(l, arriver, commands)) {
             continue; // (it comes by a town: link_newcomer.ipp)
         }
+        // Its pick, or the hero its gone row kept for it (a drop keeps it, s7-leave-release's leave step; DC1 DCO-516), else a free one.
+        const std::optional<Character> character = HeroToOffer(l, arriver);
+        if (!character) {
+            continue; // (both heroes are other players': it waits, as a newcomer does, and never comes in with no body)
+        }
         const std::uint32_t arrival = SessionRow(arriver).away.number;
         if (lockstep.IsNotComing(arriver) || lockstep.Silent(arriver) || (((sync::Had().apart.Away() >> arriver.row() & 1u) != 0) && l.comings.WentOn(arriver, arrival))) {
             continue; // (its copy quit; or its game died since it asked; or it went on, and is out again, or its word of it in, before it is offered anew: s9-meet-leave)
@@ -292,13 +313,12 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         }
         head = head ? head : l.offers->Make(arriver, pads_from, lockstep.members().Now().in, FarLink(l, arriver));
         l.passed_over[arriver.row()] = nullptr; // (its next ask says its reasons anew)
+        l.start.heroes[arriver.row()] = character;
         l.comings.Offered(arriver, arrival, l.offers->ArrivalOf(arriver));
-        // Its pick, or the hero its gone row kept for it (a drop keeps it, s7-leave-release's leave step; DC1 DCO-516), else a free one.
-        const std::optional<Character> character = roster::FreeCharacter(arriver, l.start.heroes[arriver.row()].value_or(Character::Hero(GameHeroNow())));
         commands.push_back(session::Make(session::InCommand{arriver, pads_from, character, l.start.names[arriver.row()]}));
         l.offer_from = head->state ? lockstep.Next() : head->anchor_bytes > 0 ? head->from : -1;
         coop::LogLine("link: offer %u to player %d at frame %lld: its own input from frame %lld, hero %d, %s\n", head->number,
-                      arriver.number(), static_cast<long long>(lockstep.Next()), static_cast<long long>(pads_from), character ? character->number() : -1,
+                      arriver.number(), static_cast<long long>(lockstep.Next()), static_cast<long long>(pads_from), character->number(),
                       head->state              ? "the state as it is now"
                       : head->anchor_bytes > 0 ? ("the anchor of frame " + std::to_string(head->from)).c_str()
                                                : "its anchor to come");
@@ -692,6 +712,8 @@ bool Open(const Start &start, std::unique_ptr<transport::Endpoint> endpoint, std
         for (PlayerNo player : AllPlayers()) {
             if (start.own.Has(player)) {
                 TakeIntoRoster(l, player, start.heroes[player.row()]);
+            } else if (start.session.Has(player)) {
+                roster::ComesAs(player, start.heroes[player.row()]);
             }
         }
     } else if (start.returns) { // (whichever leads next serves: StartAtHead's rule)

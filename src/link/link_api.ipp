@@ -155,6 +155,7 @@ void ArriverGone(PlayerNo player) {
     l.ctl->Settle(player);
     RecordGone(l, player);
     l.refused_there[player.row()] = {};
+    l.over = roster::PickOf(player) ? l.over.With(wire::PlayerSet::Of(player)) : l.over;
     coop::LogLine("link: player %d comes no more: nothing of its coming is kept\n", player.number());
 }
 

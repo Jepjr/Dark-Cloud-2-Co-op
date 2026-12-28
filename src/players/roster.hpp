@@ -50,8 +50,15 @@ Character WhoseBody(PlayerNo player, HeroId body);
 // Whether the player may take the character: nobody else in plays it and nobody else gone keeps it.
 bool CharacterFree(Character character, PlayerNo for_player);
 // The character a player coming in takes when it picks none: the one it kept, else first if free, else the first free hero (a
-// badge is only ever picked).
+// badge is only ever picked). Never one that another player on its way in picked. Nothing: both heroes are taken.
 std::optional<Character> FreeCharacter(PlayerNo for_player, Character first);
+
+// The players on their way in, by what each picked in the lobby: said at the session's open by the copy that leads it, carried to an arriver with
+// the rows, over as the player is taken in or its coming is over (ComesNoMore). Every copy of a group holds the same, so a place's start may ask it.
+void                     ComesAs(PlayerNo player, std::optional<Character> pick); // (of a player never in; of another nothing)
+void                     ComesNoMore(PlayerNo player);
+std::optional<Character> PickOf(PlayerNo player); // of one on its way in: nothing for one in, gone, or that picked none
+std::optional<PlayerNo>  PickerOf(Character character);
 
 enum class Refusal : unsigned char { kNone, kAlreadyIn, kCharacterTaken, kNotIn };
 

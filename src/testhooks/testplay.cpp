@@ -1,6 +1,6 @@
 // testplay.cpp: see testplay.hpp. Two copies meet through the lobby's own functions, then play a script of buttons on the session's
 // frames. Each copy's play.log: "frame <n> <sum of the shared state> group=<players> <player>:<body>:<x,y,z>...", "doing <n> ..." and
-// "told <n> ..." when they change. Jep.
+// "told <n> ..." when they change, and "looks <n> <player>:<its hero>:<polygons>:<the frames of its model>...". Jep.
 #include "coop/testhooks/testplay.hpp"
 
 #include <algorithm>
@@ -53,6 +53,7 @@ struct Play {
     std::string              at; // the host's address
     std::string              doing;
     std::string              told;
+    std::string              looks;
     bool                     opened = false;
     bool                     hosting = false;
     bool                     read = false;
@@ -211,6 +212,32 @@ void WriteFrame(Play &play, long long frame, std::uint64_t total) {
     std::fprintf(play.log, "frame %lld %016llx group=%s%s\n", frame, static_cast<unsigned long long>(total), group.c_str(), line.c_str());
 }
 
+// Who each player is in the session, and the model that is loaded for it: the frames' names and the polygons are the model file's own, so they
+// say who is to be seen whatever our tables say.
+void Names(const mgCFrame *frame, std::string &names) {
+    for (; frame != nullptr && names.size() < 400; frame = frame->brother) {
+        names += frame->name != nullptr ? std::string(names.empty() ? "" : ",") + frame->name : "";
+        Names(frame->child, names);
+    }
+}
+void WriteLooks(Play &play, long long frame) {
+    std::string looks;
+    for (PlayerNo player : AllPlayers()) {
+        const std::optional<Character> hero = roster::CharacterOf(player);
+        const CActionChara *const      body = hero ? BodyOf(player) : nullptr;
+        if (body != nullptr) {
+            std::string names;
+            Names(body->CObjectFrame::frame, names);
+            std::ranges::replace(names, ' ', '_');
+            looks += " " + std::to_string(player.number()) + ":" + std::to_string(hero->number()) + ":" + std::to_string(body->poly_num) + ":" + names;
+        }
+    }
+    if (play.looks != looks) {
+        play.looks = looks;
+        std::fprintf(play.log, "looks %lld%s\n", frame, looks.c_str());
+    }
+}
+
 // What only this copy's own player does and is told: its menu, the place it is in, and the notice on its screen.
 void WriteDoing(Play &play, PlayerNo me, long long frame) {
     const std::optional<PlayerPlace> at = WhereIs(me);
@@ -291,6 +318,7 @@ void FrameEnd(int frame) {
     }
     play->written = *now.ran;
     WriteFrame(*play, *now.ran, now.total);
+    WriteLooks(*play, *now.ran);
     if (const std::optional<PlayerNo> me = PlayerNo::FromNumber(play->seat)) {
         WriteDoing(*play, *me, *now.ran);
     }
