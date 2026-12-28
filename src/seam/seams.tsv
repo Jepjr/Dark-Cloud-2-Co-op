@@ -450,6 +450,7 @@ CoopSeamClockSet	main (main.cpp), after ClockSetUnbounded	told	present	test_spli
 CoopSeamRendererEnding	ShutdownRenderer (main.cpp), before RendererShutdown	told	present	test_split_ring_killed_copy
 CoopSeamSplitWindow	Run (main.cpp), once the renderer is made	first	present	test_split_window_one_floor
 CoopSeamPadOpens	SyncGamepads (Kazarov input.cpp)	first	present	test_split_window_starts_session
+CoopSeamPadKept	SyncGamepads (Kazarov input.cpp), each controller open	told	present	test_local_player_split_screen
 CoopSeamSeatSaves	SaveSlotsRoot (save_slots.cpp)	first	lobby	test_split_saves
 CoopSeamSavesListed	SaveSlotScan (save_slots.cpp)	told	lobby	test_split_unnamed
 CoopSeamSaveHeaderRead	CachedInfo (save_slots.cpp)	told	lobby	test_split_unnamed

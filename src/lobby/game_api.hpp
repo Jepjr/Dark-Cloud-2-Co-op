@@ -14,6 +14,9 @@
 #include "platform/config.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/files.hpp"
+#include "platform/input.hpp" // local_seats.cpp: InputGetPad, the kInput buttons (each controller by itself)
+#include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_init.h>
 #include "platform/paths.hpp"
 #include "platform/vfs.hpp"
 #include "save_slots.hpp"

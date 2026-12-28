@@ -229,5 +229,7 @@ inline constexpr PlayerRgb kWhite{255, 255, 255};
 inline constexpr PlayerRgb kGrey{150, 150, 150};
 // CONST. The grey the title draws a shut row's words in (Extras dimmed: 122, measured for mockup 6 frame 06b).
 inline constexpr PlayerRgb kDimWords{122, 122, 122};
+// CONST. A pick's words in the lobby's lines (DC1 coop_lobby_draw.ipp: its card and its rows, the pick in yellow).
+inline constexpr PlayerRgb kPicked{255, 230, 80};
 
 } // namespace coop::ui

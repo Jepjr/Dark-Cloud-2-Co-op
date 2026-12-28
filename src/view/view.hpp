@@ -665,5 +665,9 @@ inline constexpr const char *kGameFramePartNames[] = {"control", "step", "menus"
 void          GameFramePartsBegin();
 void          GameFramePartMark(GameFramePart part);
 const double *GameFramePartsMs(); // kCount of them, in ms
+// A copy that skips the title (link local_players.cpp): the game's own language change, which the title's choice makes; and a turn of the
+// clock while it waits before its first loop (its window's events, its end).
+void PlayInLanguage(int language);
+void PumpAtBoot();
 
 } // namespace coop

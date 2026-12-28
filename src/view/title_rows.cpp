@@ -22,6 +22,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -318,6 +319,14 @@ void ProfileEntered(const std::optional<std::string> &typed) {
 // window as its player's own ask has them (a game with no seat left says so there: lobby NoSeatWords).
 void JoinFirstPane(TitleRows &t) {
     const split::Pane &pane = split::ThisPane();
+    // (a player's own window, opened from the lobby of this PC's host: it joins that lobby, once; DC1 NetplayLocalSpawnWindowPc)
+    if (const char *own = std::getenv("DC2_LOCAL_WINDOW"); own != nullptr && pane.ring == nullptr && t.pane_asked != own) {
+        t.pane_asked = own;
+        lobby::AskJoin(session::JoinBy::kAddress, own, false);
+        t.window = true;
+        ui::Sound(ui::Se::Window);
+        return;
+    }
     if (pane.ring == nullptr || pane.view <= 0) {
         return;
     }

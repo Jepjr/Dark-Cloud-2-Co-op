@@ -27,6 +27,8 @@ void PadAfterHolderPass();
 // Whether this copy has handed a pad past its first to a player (then each pad is its own player's); else pad 0 reads every
 // open pad, and every pad is this copy's one player's (pads.cpp; its rumble and light, pad_out.cpp, follow the same answer).
 bool PadsHandedOut();
+// The second port is a player's past the first on this PC, whose game is another copy (link, from the lobby's local seats): pad 0 leaves it.
+void SetSecondPortKept(bool kept);
 
 // The session's Time Speed (the save's fast_time) into the save's options, the read's first act (pads.cpp): this copy's own change
 // of it is the leader's ask only when the session's leader made it in its own menu here (leader_menu_here: that leader, whose menu

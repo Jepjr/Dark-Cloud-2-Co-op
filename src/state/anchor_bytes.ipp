@@ -5,6 +5,7 @@ namespace {
 constexpr std::size_t   kMostDocument = kSaveJsonMaxBytes; // the game's own bound on a save file
 constexpr std::size_t   kMostText = 4096;                  // the pad block's text, at most
 constexpr int           kMostMap = 0x7FFF; // a map number, into the game's map name table (mapselect.cpp MapNameNum: some hundreds)
+constexpr int kMostVolume = 0x7FFF; // the game clamps what is heard to 0x7F (scenesnd.cpp SetVolfBGM), not what a script sets
 constexpr int kMostCredit = 5; // play_time.cpp keeps the credit below six
 
 void PutText(wire::Writer &w, const std::string &text) {
@@ -73,7 +74,7 @@ void CheckArea(wire::Reader &r, const Anchor &anchor) {
 } // namespace
 
 std::vector<unsigned char> AnchorBytes(const Anchor &anchor) {
-    std::vector<unsigned char> bytes(anchor.document.size() + anchor.pad.size() + anchor.arg.size() + anchor.coop.size() + 80 + kSpotBytes);
+    std::vector<unsigned char> bytes(anchor.document.size() + anchor.pad.size() + anchor.arg.size() + anchor.coop.size() + 84 + kSpotBytes);
     wire::Writer               w(bytes.data(), bytes.size());
     PutText(w, anchor.document);
     w.put(anchor.rand);
@@ -89,6 +90,7 @@ std::vector<unsigned char> AnchorBytes(const Anchor &anchor) {
     w.put(static_cast<std::uint8_t>(scene.skip_play_bgm != 0));
     w.put(static_cast<std::int32_t>(scene.now_map_no));
     w.put(static_cast<std::int32_t>(scene.old_map_no));
+    w.put(static_cast<std::int32_t>(scene.bgm_vol));
     for (const int number : {anchor.maps.main, anchor.maps.sub, anchor.maps.interior, anchor.maps.old_interior}) {
         w.put(static_cast<std::int32_t>(number));
     }
@@ -136,6 +138,7 @@ std::optional<Anchor> AnchorFromBytes(const std::vector<unsigned char> &bytes) {
     scene.skip_play_bgm = r.within(r.take<std::uint8_t>("anchor keep play"), 0, 1, "anchor keep play");
     scene.now_map_no = r.within(r.take<std::int32_t>("anchor now map"), -1, kMostMap, "anchor now map");
     scene.old_map_no = r.within(r.take<std::int32_t>("anchor old map"), -1, kMostMap, "anchor old map");
+    scene.bgm_vol = r.within(r.take<std::int32_t>("anchor music volume"), -kMostVolume, kMostVolume, "anchor music volume");
     anchor.scene = scene;
     for (int *number : {&anchor.maps.main, &anchor.maps.sub, &anchor.maps.interior, &anchor.maps.old_interior}) {
         *number = r.within(r.take<std::int32_t>("anchor map number"), -1, kMostMap, "anchor map number");

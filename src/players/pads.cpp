@@ -174,6 +174,13 @@ void PadAfterHolderPass() {
 // Whether this copy has handed a pad past its first to a player (a player seated on a later port, DC1's PadsHandedOut): then
 // each pad is its own player's. Else (nobody in: the title, the lobby; or this copy's players all on the first) pad 0 reads every
 // open pad, as the plain game's one player holds whichever pad it likes (DCO2-NEW-coop-s7-pad-playtest). Twin pads-one-each.
+// LOCAL, lifetime: process. The second port is a player's past the first on this PC (the lobby's local seats), whose game is another copy.
+bool g_second_port_kept = false;
+
+void SetSecondPortKept(bool kept) {
+    g_second_port_kept = kept;
+}
+
 bool PadsHandedOut() {
     if (SwitchOn(TestSwitch::kPadsOneEach)) {
         return true;
@@ -233,7 +240,7 @@ void CoopSeamPadView(int pad, InputPadState *view) {
     if (!merged) {
         return;
     }
-    for (int more = 1; more < kInputPadCount; ++more) {
+    for (int more = g_second_port_kept ? 2 : 1; more < kInputPadCount; ++more) {
         const InputPadState &held = InputGetPad(more);
         view->buttons |= held.buttons;
         if (Push(held.left_x, held.left_y) > Push(view->left_x, view->left_y)) {

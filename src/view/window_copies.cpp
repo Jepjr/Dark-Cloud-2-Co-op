@@ -12,6 +12,7 @@
 // (DC2_SPLIT_COPY, the window's word to the games it starts).
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
@@ -35,6 +36,7 @@
 #include "coop/view/view.hpp"
 #include "coop/view/window_rule.hpp"
 #include "coop/split/display_set.hpp"
+#include "coop/split/local_play.hpp"
 #include "coop/split/moment.hpp"
 #include "coop/split/panes.hpp"
 
@@ -198,6 +200,9 @@ void SayMoment() {
 // The number this copy's display choices are kept by: its own among the folder's copies, a split screen's pane its window's.
 int WindowNumber(int own) {
     const char *window = std::getenv("DC2_SPLIT_COPY");
+    if (window != nullptr && std::getenv("DC2_SPLIT_HANDED") != nullptr) { // (the split window that stands for the host copy's own)
+        return std::max(1, std::atoi(window));
+    }
     if (std::getenv("DC2_SPLIT_WINDOW") != nullptr) {
         SDL_setenv_unsafe("DC2_SPLIT_COPY", std::to_string(own).c_str(), 1);
     } else if (window != nullptr && std::getenv("DC2_SPLIT_VIEW") != nullptr && !SwitchOn(TestSwitch::kSplitSettingsEach)) {
@@ -210,6 +215,7 @@ int WindowNumber(int own) {
 
 void WindowOpensAs(int number) {
     g_window.number = number;
+    split::SetCopyNumber(number); // (a split window this copy starts opens with the same display settings)
     g_window.count = number;
     if (number <= 1) {
         return; // config.json's are its own
@@ -277,6 +283,19 @@ void CoopSeamWindowOpening() {
 }
 
 void CoopSeamWindowOpened() {
+    if (std::getenv("DC2_SPLIT_HANDED") != nullptr) { // (unseen till it has a picture: present split_window.cpp ComeUp; then where the host copy's window is)
+        SDL_HideWindow(WindowHandle());
+        int         x = 0, y = 0;
+        const char *at = std::getenv("DC2_SPLIT_AT");
+        if (at != nullptr && std::sscanf(at, "%d,%d", &x, &y) == 2) {
+            SDL_SetWindowPosition(WindowHandle(), x, y);
+            if (std::string_view(at).ends_with(",max")) {
+                SDL_MaximizeWindow(WindowHandle());
+                SDL_HideWindow(WindowHandle());
+            }
+        }
+        return;
+    }
     if (g_window.number > 1) {
         PlaceWindow(CopiesThere());
     }

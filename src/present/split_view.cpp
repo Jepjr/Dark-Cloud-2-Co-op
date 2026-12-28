@@ -28,7 +28,9 @@
 #include "coop/split/panes.hpp"
 #include "coop/split/ring.hpp"
 #include "coop/present/game_api.hpp"
+#include "coop/present/local_games.hpp"
 #include "coop/present/present.hpp"
+#include "coop/split/local_play.hpp"
 
 #include <windows.h>
 
@@ -77,6 +79,7 @@ struct TickSecond {
 struct SplitView {
     bool                         configured = false;
     bool                         on = false;
+    bool                         handed = false; // the first view, of a split window this copy started itself (hand_over.cpp)
     bool                         verify = false;
     bool                         said = false;
     bool                         size_said = false; // (render thread's)
@@ -398,8 +401,14 @@ void TakeKeys(SplitView &s) {
 
 // Each pump: the pane's size, the window's keys and focus, and its end.
 void TakePane(SplitView &s) {
-    std::uint32_t width = 0, height = 0;
-    if (s.ring->PaneSize(s.view, width, height) && (width != s.pane_w || height != s.pane_h)) {
+    std::uint32_t      width = 0, height = 0;
+    const std::int64_t now = split::NowNs();
+    int                real_w = 0, real_h = 0;
+    if (s.handed && now - s.window_looked >= 250'000'000 && SDL_GetWindowSizeInPixels(WindowHandle(), &real_w, &real_h)) {
+        s.pane_w = static_cast<std::uint32_t>(real_w); // (a window that was fullscreen may take its pane's size late: asked again)
+        s.pane_h = static_cast<std::uint32_t>(real_h);
+    }
+    if (!OwnWindowStands() && s.ring->PaneSize(s.view, width, height) && (width != s.pane_w || height != s.pane_h)) {
         s.pane_w = width;
         s.pane_h = height;
         int was_w = 0, was_h = 0;
@@ -415,7 +424,6 @@ void TakePane(SplitView &s) {
         s.focused = focused;
     }
     TakeKeys(s);
-    const std::int64_t now = split::NowNs();
     if (s.ending || now - s.window_looked < 250'000'000) {
         return;
     }
@@ -437,10 +445,11 @@ void TickPumped() {
     SplitView         &s = g_split;
     TickSecond        &second = s.second;
     const std::int64_t count = ClockTickCount();
-    if (s.ring != nullptr) {
+    HandOverStep();
+    if (s.ring != nullptr && s.on) {
         TakePane(s);
     }
-    if (s.ring == nullptr || count == s.tick_count) {
+    if (s.ring == nullptr || !s.on || count == s.tick_count) {
         return;
     }
     const std::int64_t passed = s.tick_count < 0 ? 1 : count - s.tick_count;
@@ -474,6 +483,46 @@ split::Ring *SplitViewRing() {
 
 int SplitViewIndex() { return g_split.view; }
 
+bool BecomeView(const std::string &session) {
+    SplitView &s = g_split;
+    Configure();
+    s.session = session;
+    s.own_view = 0;
+    s.said = false;
+    return OpenRing(s);
+}
+
+void LeaveView() {
+    SplitView &s = g_split;
+    split::SetThisPane({});
+    s.ring.reset();
+    s.view = s.own_view = -1;
+    s.said = false;
+}
+
+void GoOffscreen() {
+    SplitView &s = g_split;
+    gfx::detail::StopRenderThread(); // (a view draws on its game's thread, when it is asked: CoopSeamPresentAsked)
+    gfx::detail::RunOnRenderThread([] {
+        vkDeviceWaitIdle(gfx::detail::g.device);
+        gfx::detail::g.offscreen = true; // (its window keeps the last picture it showed)
+    });
+    gfx::RendererResize();
+    // What a player changes on the Display page is the split window's to take (view window_copies.cpp ShareDisplay), never this hidden one's.
+    DisplayUseWindow({.set_mode = [](const WindowConfig &asked) {
+                          WindowModeResult result;
+                          result.requested = result.observed = {asked.fullscreen, asked.width, asked.height};
+                          return result;
+                      },
+                      .current_mode = [](WindowMode &) { return false; },
+                      .take_event = [] { return false; }});
+    _putenv_s("DC2_SPLIT", s.session.c_str()); // (view sound_share.cpp: one of a window's panes)
+    s.handed = true;
+    s.own_input = SDL_WasInit(SDL_INIT_GAMEPAD) != 0;
+    s.on = true;
+    LogLine("split: view %d: this copy's picture is the split window's from here", s.view);
+}
+
 // A player's game sounds from its first frame, linked or not, though main.cpp gave it a test copy's mixer (rendered from the ticks,
 // no device: a pane's title, and its game after a session, were silent). DC2_AUDIO=off keeps that mixer, as any test copy's.
 static void PlayAloud() {
@@ -493,9 +542,12 @@ using coop::g_split;
 
 void CoopSeamClockSet() {
     coop::Configure();
+    ClockAddPumpHook(coop::TickPumped); // (every copy may hand its picture over: hand_over.cpp)
+    if (std::getenv("DC2_LOCAL_PAD") != nullptr) {
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    }
     if (g_split.on) {
         ClockSetUnbounded(false); // (a view is a player's picture: the real-time clock, offscreen as it is)
-        ClockAddPumpHook(coop::TickPumped);
         if (g_split.own_view >= 0) { // (a player's game, though it has no window: main.cpp took it for a test's)
             g_split.own_input = std::strstr(GetCommandLineA(), "--input") == nullptr;
             PortAutosave = g_split.own_input;
@@ -590,11 +642,33 @@ void CoopSeamPresented() {
 bool CoopSeamPadOpens(unsigned int joystick) {
     coop::Configure();
     const coop::SplitView &s = g_split;
+    const char            *known = SDL_GetGamepadPathForID(joystick);
+    const std::string      path = known != nullptr ? known : "";
+    if (coop::split::PadHeld(path)) { // (a player's past the first on this PC)
+        return false;
+    }
+    if (const char *own = std::getenv("DC2_LOCAL_PAD"); own != nullptr && *own != '\0') {
+        return path == own;
+    }
     if (s.own_view < 0) {
         return true;
     }
-    const char *path = SDL_GetGamepadPathForID(joystick);
-    return s.ring != nullptr && path != nullptr && *path != 0 && s.ring->Pad(s.view) == path;
+    if (s.own_view == 0 && s.session.starts_with('h')) { // (the host's own: any that is no pane's)
+        for (int v = 1; v < coop::split::kViews; v++) {
+            if (s.ring != nullptr && !path.empty() && s.ring->Pad(v) == path) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return s.ring != nullptr && !path.empty() && s.ring->Pad(s.view) == path;
+}
+
+void CoopSeamPadKept(SDL_Gamepad **pad) {
+    if (*pad != nullptr && !CoopSeamPadOpens(SDL_GetGamepadID(*pad))) {
+        SDL_CloseGamepad(*pad);
+        *pad = nullptr;
+    }
 }
 
 void CoopSeamRendererEnding() {

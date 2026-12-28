@@ -10,6 +10,8 @@
 //   DC2_SPLIT_PLAYERS=<n>       the copies it starts, 1 to kMaxPlayers (2): each its own exe and arguments, --offscreen and its
 //                               pane's size, DC2_SPLIT=<session>, DC2_SPLIT_VIEW=<pane>; 0: none, its panes are the views that
 //                               come (a row's)
+//   DC2_SPLIT_HANDED=<views>    the host's copy started it to stand for its own window (hand_over.cpp), those views its players', a bit each:
+//                               unseen till the first view's first picture, then in that window's place (DC2_SPLIT_AT=<x>,<y>[,max])
 //   DC2_SPLIT_LAYOUT=<key>      the layout it opens in (split\panes.hpp LayoutKey); side by side without it. Any pane's player may choose
 //                               another (split::ChooseLayout): the window takes it in the next load all its panes are in (Turn)
 // Tests alone:
@@ -26,6 +28,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/present/game_api.hpp"
+#include "coop/present/local_games.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/split/display_set.hpp"
 #include "coop/split/moment.hpp"
@@ -88,6 +91,9 @@ struct SplitWindow {
     ViewPane                       panes[split::kViews];
     split::Layout                  layout = split::Layout::kSide;
     int                            copies = 2;     // DC2_SPLIT_PLAYERS
+    bool                           handed = false; // DC2_SPLIT_HANDED: the host's copy started it, to stand for its own window
+    unsigned                       first = 0;      // ... the views it waits for, a bit each: till all play, the first is across the window
+    bool                           up = true;      // on the screen (one handed: from its first picture)
     int                            width = 0, height = 0;
     bool                           changed = true; // the panes are laid out at the next frame
     bool                           verify = false;
@@ -118,51 +124,6 @@ const char *Env(const char *name) {
 
 // ---- the copies it starts ----
 
-// An argument as CommandLineToArgvW reads it back.
-std::wstring Quoted(const std::wstring &text) {
-    if (!text.empty() && text.find_first_of(L" \t\"") == std::wstring::npos) {
-        return text;
-    }
-    std::wstring out = L"\"";
-    std::size_t  slashes = 0;
-    for (const wchar_t c : text) {
-        if (c == L'"') {
-            out.append(slashes + 1, L'\\');
-        }
-        slashes = c == L'\\' ? slashes + 1 : 0;
-        out += c;
-    }
-    out.append(slashes, L'\\');
-    return out + L'"';
-}
-
-// The save folder of a pane's seat (DC1's DCO-292): the first pane's is the window's, where its player's saves are already; every other
-// seat's is "local-p<seat>" beside it, so nothing one pane writes there (its log, caches, album and quick loadouts, its saves until a lobby
-// names its profile: lobby\seat_saves.hpp) takes the place of another's. The settings stay one for all: their files are in the folder above, the same one for every seat.
-std::filesystem::path SeatFolder(int view) {
-    return (PathsSaveRoot() / ".." / ("local-p" + std::to_string(view + 1))).lexically_normal();
-}
-
-// This process' own arguments, less its window's: a copy's data folder is the window's, its save folder its seat's (the last --save holds).
-std::wstring CopyArguments(int view, int width, int height) {
-    int          count = 0;
-    wchar_t    **words = CommandLineToArgvW(GetCommandLineW(), &count);
-    std::wstring out;
-    for (int i = 1; words != nullptr && i < count; i++) {
-        const std::wstring word = words[i];
-        if (word == L"--window") {
-            i++;
-        } else if (word != L"--headless" && word != L"--offscreen") {
-            out += L" " + Quoted(word);
-        }
-    }
-    LocalFree(words);
-    if (view > 0 && !SwitchOn(TestSwitch::kSplitSavesShared)) {
-        out += L" --save " + Quoted(SeatFolder(view).wstring());
-    }
-    return out + L" --offscreen --window " + std::to_wstring(width) + L"x" + std::to_wstring(height);
-}
-
 // The environment is this process' own, set before each start (the window has no other thread that reads it).
 bool StartCopy(SplitWindow &w, int view) {
     wchar_t exe[MAX_PATH * 4] = L"";
@@ -179,7 +140,7 @@ bool StartCopy(SplitWindow &w, int view) {
         CreateDirectoryA(folder.c_str(), nullptr);
         SetEnvironmentVariableA("DC2_ROW_LOG", (folder + "\\row.log").c_str());
     }
-    std::wstring        line = Quoted(exe) + CopyArguments(view, pane.at.w, pane.at.h);
+    std::wstring        line = Quoted(exe) + CopyArguments(view, pane.at.w, pane.at.h, true);
     STARTUPINFOW        start{};
     PROCESS_INFORMATION made{};
     start.cb = sizeof start;
@@ -220,6 +181,13 @@ std::vector<split::Rect> PlacesIn(const SplitWindow &w, split::Layout layout, in
 
 // The view the panes' words put across the window now, -1 none.
 int AcrossNow(const SplitWindow &w) {
+    if (w.first != 0) { // (DC1: the first load is the first view's, across the window, till every pane plays)
+        bool every = true;
+        for (int v = 0; v < split::kViews; v++) {
+            every = every && ((w.first >> v & 1u) == 0 || w.ring->Left(v) || w.ring->Player(v) != 0);
+        }
+        return every ? -1 : 0;
+    }
     if (SwitchOn(TestSwitch::kSplitSceneEach)) {
         return -1;
     }
@@ -387,6 +355,10 @@ void Turn(SplitWindow &w) {
 // The panes' words ask for another shape than the one there is or is on its way: the change begins, or, one under way, begins anew from where the
 // window stands. A layout chosen meanwhile, or on its way, comes with it.
 void TakeMoment(SplitWindow &w) {
+    if (w.first != 0 && !w.changed && AcrossNow(w) < 0) {
+        LogLine("split-window: every player's game is in the session: the panes from here");
+        w.first = 0;
+    }
     bool said = false;
     for (int v = 0; v < split::kViews; v++) {
         said = said || (w.panes[v].there && split::MomentOf(w.ring->Moment(v)).kind != split::MomentKind::kNone);
@@ -659,7 +631,11 @@ void SayPads(SplitWindow &w, std::int64_t now) {
     }
     SDL_free(ids);
     for (int v = 0; v < split::kViews; v++) {
-        w.pads[static_cast<std::size_t>(v)].there = w.panes[v].there;
+        split::PanePad &pad = w.pads[static_cast<std::size_t>(v)];
+        if (w.handed && w.panes[v].there && !pad.there) { // (the lobby knew whose each one is)
+            pad.has = pad.last = w.ring->Pad(v);
+        }
+        pad.there = w.panes[v].there;
     }
     std::vector<split::PanePad> given = split::AssignPads(w.pads, there);
     for (int v = 0; v < split::kViews; v++) {
@@ -735,6 +711,11 @@ bool Opened(SplitWindow &w, const char *session) {
     if (const char *count = Env("DC2_SPLIT_PLAYERS")) {
         w.copies = std::clamp(std::atoi(count), 0, split::kViews);
     }
+    if (const char *views = Env("DC2_SPLIT_HANDED")) {
+        w.handed = true;
+        w.up = false;
+        w.first = static_cast<unsigned>(std::atoi(views));
+    }
     if (const char *key = Env("DC2_SPLIT_LAYOUT")) {
         w.layout = split::LayoutOf(key).value_or(split::Layout::kSide);
     }
@@ -805,6 +786,20 @@ void WaitUntil(std::int64_t due) {
             std::this_thread::yield();
         }
     }
+}
+
+// The window that stands for the host copy's own comes up with that copy's first picture in it, and says so: that one hides under it.
+void ComeUp(SplitWindow &w, bool headless) {
+    if (w.up || !w.panes[0].there || w.panes[0].shown.seq == 0) {
+        return;
+    }
+    w.up = true;
+    if (!headless) {
+        SDL_ShowWindow(WindowHandle());
+        SDL_RaiseWindow(WindowHandle());
+    }
+    w.ring->SetUp();
+    LogLine("split-window: up, the first view's picture in it");
 }
 
 void RunWindow(SplitWindow &w, bool headless) {
@@ -911,6 +906,9 @@ void RunWindow(SplitWindow &w, bool headless) {
         const gfx::DisplayListRef list = gfx::EndRecording();
         const bool                drawn = list && gfx::RenderList(*list, 1.0f, {.present = true, .host = true});
         presented += drawn ? 1 : 0;
+        if (drawn) {
+            ComeUp(w, headless);
+        }
         if (now - second >= 1'000'000'000) {
             std::string said;
             const bool  bare = w.dip == 0; // (under a dip the frame is no picture of a game's: not read back, no second for the shot)
@@ -938,7 +936,7 @@ void RunWindow(SplitWindow &w, bool headless) {
             worst_ns = 0;
             second = now;
         }
-        if (OwnClock(w, headless) || !drawn) { // (a real window's present waits for its display; without that, by the clock)
+        if (OwnClock(w, headless) || !drawn || !w.up) { // (a real window's present waits for its display; without that, by the clock)
             const std::int64_t period = PeriodNs(w);
             due = std::max(due + period, split::NowNs() - period);
             WaitUntil(due);

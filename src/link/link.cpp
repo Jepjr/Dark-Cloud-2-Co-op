@@ -86,6 +86,7 @@
 #include "coop/sync-items/things.hpp"
 #include "coop/sync-story/story_ready.hpp"
 #include "coop/sync-world/words.hpp"
+#include "coop/link/local_players.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/room.hpp"

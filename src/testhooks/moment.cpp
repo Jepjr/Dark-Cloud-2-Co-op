@@ -41,6 +41,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/link/leave_release.hpp"
 #include "coop/link/link.hpp"
+#include "coop/link/local_players.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -397,7 +398,7 @@ void CoopSeamStart(int *loop_no, INIT_LOOP_ARG *arg) {
     coop::link::SetPadsWatch(moment.loading ? SaveAtPads : nullptr);
     coop::roster::StartSession();
     coop::testhooks::LocalPlayersStart();
-    if (coop::testplay::Start(loop_no, arg) || !moment.loading) {
+    if (coop::link::HandedSeatStart(loop_no, arg) || coop::testplay::Start(loop_no, arg) || !moment.loading) {
         return;
     }
     if (coop::testhooks::LinkJoinsHere()) { // the join row's arriver: its leader's anchor (the one way in), its ticks from its area

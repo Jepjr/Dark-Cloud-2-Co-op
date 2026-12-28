@@ -13,6 +13,7 @@ void CoopSeamFramePads() {
     link::JoinAskFrame(); // (the joiner's ask, its lobby, and the host's Endpoint before any link: s7-lobby)
     link::JoinerTalkFrame();
     link::HostListenFrame();
+    link::LocalPlayersFrame(); // (the players on this PC past the first: local_players.cpp)
     link::LogLinkFrame(l.endpoint.get(), l.start.own); // (each copy's log to the others' PCs, arriving, linked or apart)
     if (l.lockstep) { // (the host's door to a friend on another network goes on in play: DC1 netplay_tick.ipp, until the link is up)
         link::DoorPlayFrame(*l.endpoint, !l.lockstep->members().Now().in.Without(l.start.own).empty());

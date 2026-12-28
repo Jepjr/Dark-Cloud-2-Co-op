@@ -11,7 +11,7 @@ namespace coop::split {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x32435053; // 'SPC2'
-constexpr std::uint32_t kVersion = 7; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across)
+constexpr std::uint32_t kVersion = 8; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats)
 constexpr int           kPadBytes = 256;
 constexpr int           kGameBytes = 32; // (an address with its port is 21 letters at most, a code 11)
 constexpr int           kDisplayBytes = 1024; // (the set is some 230 letters)
@@ -56,6 +56,7 @@ struct Ring::Header {
         Slot                       slots[kSlots];
     } view[kViews];
     std::atomic<std::uint32_t> window_pid;
+    std::atomic<std::uint32_t> up; // 1: the window shows its first picture
     std::atomic<std::uint32_t> focused;
     std::atomic<std::uint32_t> closing;
     std::atomic<std::uint32_t> game_lock; // odd while the game is being written
@@ -319,6 +320,8 @@ void          Ring::SetLayout(int layout) { header_->layout.store(static_cast<st
 int           Ring::Layout() const { return static_cast<int>(header_->layout.load()) - 1; }
 void          Ring::SetWindow(std::uint32_t pid) { header_->window_pid.store(pid); }
 std::uint32_t Ring::WindowPid() const { return header_->window_pid.load(); }
+void          Ring::SetUp() { header_->up.store(1); }
+bool          Ring::Up() const { return header_->up.load() != 0; }
 void          Ring::SetFocused(bool focused) { header_->focused.store(focused ? 1 : 0); }
 bool          Ring::Focused() const { return header_->focused.load() != 0; }
 void          Ring::Close() { header_->closing.store(1); }

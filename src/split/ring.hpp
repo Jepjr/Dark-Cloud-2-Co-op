@@ -121,6 +121,8 @@ public:
     // The window's: its process (0: none yet), whether the keyboard is in it, and that it closes: every copy of it ends.
     void          SetWindow(std::uint32_t pid);
     std::uint32_t WindowPid() const;
+    void          SetUp(); // it shows its first picture: the copy whose own window it stands for may hide that one
+    bool          Up() const;
     void          SetFocused(bool focused);
     bool          Focused() const;
     void          Close();

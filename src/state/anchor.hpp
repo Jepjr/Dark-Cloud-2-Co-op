@@ -50,6 +50,7 @@ struct AnchorScene {
     int skip_play_bgm = 0;  // the next PlayBGM plays none (scenesnd.cpp PlayBGM)
     int now_map_no = -1;    // the main map's number (the scripts' event_func.cpp now map; a town's start sets it, a dungeon's not)
     int old_map_no = -1;    // the one before (the scripts' event_func.cpp old map; SetNowMapNo sets it from now_map_no)
+    int bgm_vol = 0;        // the music's volume, which the scripts read (world_parts.cpp MusicPart): the last song's till the area plays one
     friend bool operator==(const AnchorScene &, const AnchorScene &) = default;
 };
 

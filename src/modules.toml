@@ -54,7 +54,7 @@ game = true
 # joiner's refusal by its reason codes. Each copy's own, never step code (replaylint reads core, state, players, sync-*),
 # and no drawing (view's): link asks and answers through it, view's lobby window (later) shows what it holds
 [lobby]
-uses = ["core", "seam", "session"]
+uses = ["core", "seam", "session", "split"]
 game = true
 
 # the session on the game's frame: the one place the game-free session meets the step (the seam CoopSeamFramePads), through

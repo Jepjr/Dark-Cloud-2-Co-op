@@ -37,6 +37,7 @@
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
+#include "coop/lobby/local_seats.hpp"
 #include "coop/lobby/profiles.hpp"
 #include "coop/lobby/room.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -195,6 +196,9 @@ std::string Words() {
     if (g_screen.row == 0 && OnNewProfile()) {
         return "New profiles start empty.";
     }
+    if (lobby::LocalStarting()) {
+        return "Starting split screen.";
+    }
     if (now.role == lobby::RoomRole::kHost && lobby::AllReady()) {
         return "All ready: Start begins.";
     }
@@ -240,6 +244,35 @@ void Leave() {
         lobby::EndJoin();
     }
     lobby::RoomEnd();
+}
+
+// The presses of the players on this PC past the first (lobby local_seats.cpp).
+void PlayLocalSound() {
+    switch (lobby::TakeLocalSound()) {
+    case lobby::LocalSound::kCursor: ui::Sound(ui::Se::Cursor); break;
+    case lobby::LocalSound::kDecide: ui::Sound(ui::Se::Decide); break;
+    case lobby::LocalSound::kCancel: ui::Sound(ui::Se::Cancel); break;
+    case lobby::LocalSound::kRefused: ui::Sound(ui::Se::Refused); break;
+    case lobby::LocalSound::kNone: break;
+    }
+}
+
+// The card of a player on this PC who pressed Start (DC1 coop_lobby_draw.ipp): Split Screen over Multiwindow, its pick in yellow, in its
+// seat's line and the one below. Its height.
+float DrawCard(int seat, const lobby::LocalSeatNow &local, float y) {
+    const char *const words[] = {"Split Screen", "Multiwindow"};
+    char              number[4];
+    std::snprintf(number, sizeof number, "%d", seat);
+    for (int i = 0; i < 2; ++i) {
+        const bool    picked = local.split == (i == 0);
+        const float   line = y + static_cast<float>(i) * kSeatStep;
+        const ui::Box bar = ui::CostumeBar(kBarX, line, kBarW, kSeatH, picked ? ui::Lit::kSelected : ui::Lit::kOwn);
+        g_screen.shown.seat[seat - 1] = i == 0 ? B(bar) : g_screen.shown.seat[seat - 1];
+        ui::Text(kTextX + 14.0f, line + 3.0f, words[i], picked ? ui::kPicked : ui::kWhite, ui::TextSize::Name);
+    }
+    ui::Text(kTextX, y + 3.0f, number, PlayerColour(*PlayerNo::FromNumber(seat)), ui::TextSize::Name);
+    std::snprintf(g_screen.shown.seat_words[seat - 1], sizeof g_screen.shown.seat_words[seat - 1], "card %s", words[local.split ? 0 : 1]);
+    return 2.0f * kSeatStep;
 }
 
 // The chosen row's arrows swing, the others' rest.
@@ -374,6 +407,10 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
         ui::Sound(ui::Se::Decide);
         return 1;
     }
+    PlayLocalSound();
+    if (lobby::LocalStarting()) { // (the host's Start, waiting for the games of this PC's players)
+        return 1;
+    }
     screen->loading = 0;
     screen->cursor_show = 1;
     g_screen.row = std::min(g_screen.row, Rows() - 1); // (the Layout row gone with the last pane beside this one)
@@ -438,9 +475,13 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
         StepLayout(move_x);
     }
     WaveRows();
-    if (push & MENU_PUSH_BUTTON_START) {
+    if (push & MENU_PUSH_BUTTON_START && lobby::LocalStartHeld()) {
+        // (a controller that is not the host's: it took a seat, lobby local_seats.cpp)
+    } else if (push & MENU_PUSH_BUTTON_START) {
         if (RoomOf().role == lobby::RoomRole::kHost && lobby::AllReady() && (lobby::Host().new_game || ContinueLoaded())) {
-            lobby::RoomStart();
+            if (!lobby::LocalStart()) {
+                lobby::RoomStart();
+            }
             ui::Sound(ui::Se::Decide);
         } else {
             ui::Sound(ui::Se::Refused);
@@ -537,6 +578,12 @@ void LobbyScreenDraw() {
         if (s > lobby::RoomSeats() && seat.state == SeatState::kOpen && !SwitchOn(TestSwitch::kLobbySeatsPastDrawn)) {
             continue;
         }
+        const lobby::LocalSeatNow &local = lobby::LocalSeat(s);
+        if (local.stage == lobby::LocalStage::kAsks && !g_screen.in_game) {
+            seat_y += DrawCard(s, local, seat_y);
+            continue;
+        }
+        const bool                here = local.stage == lobby::LocalStage::kChooses && !g_screen.in_game && seat.state == SeatState::kChoosing;
         const PlayerNo            player = *PlayerNo::FromNumber(s);
         shown.seat[s - 1] = B(ui::CostumeBar(kBarX, seat_y, kBarW, kSeatH, ui::Lit::kOwn));
         char number[4];
@@ -552,8 +599,10 @@ void LobbyScreenDraw() {
             return box;
         };
         if (seat.state != SeatState::kOpen) {
-            word(seat.name.c_str(), PlayerColour(player));
-            word(seat.hero >= 0 ? HeroName(seat.hero) : "", ui::kWhite);
+            // (a player on this PC picks here: what its controller changes is yellow)
+            word(seat.name.c_str(), here && local.row == 0 ? ui::kPicked : PlayerColour(player));
+            word(here ? HeroName(local.say.hero) : seat.hero >= 0 ? HeroName(seat.hero) : "",
+                 !here ? ui::kWhite : local.row == 1 ? ui::kPicked : lobby::HeroHolder(local.say.hero, s) ? ui::kDimWords : ui::kWhite);
         }
         shown.state[s - 1] = B(word(state, seat.state == SeatState::kOpen ? ui::kWhite : ui::kDimWords));
         seat_y += kSeatStep;

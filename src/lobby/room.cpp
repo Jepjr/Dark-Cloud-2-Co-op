@@ -8,6 +8,7 @@
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/profiles.hpp"
+#include "coop/split/local_play.hpp"
 
 namespace coop::lobby {
 namespace {
@@ -34,6 +35,10 @@ void Note(const std::string &text) {
 }
 
 } // namespace
+
+void RoomNote(const std::string &text) {
+    Note(text);
+}
 
 void RoomOpenHost(const std::string &profile, const std::vector<std::string> &profiles) {
     g_room = RoomNow{};
@@ -297,6 +302,9 @@ void RoomHeard(const session::LobbyRoom &room) {
 
 void RoomBegun(bool begun) {
     g_room.begun = begun;
+    if (begun && split::HandOverNow() == split::HandOver::kStarting) { // (the split window takes this copy's picture: present)
+        split::SetHandOver(split::HandOver::kBegun);
+    }
 }
 
 bool RoomBegun() {

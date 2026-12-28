@@ -42,6 +42,7 @@
 #include "coop/lobby/host.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
+#include "coop/lobby/local_seats.hpp"
 #include "coop/lobby/profiles.hpp"
 #include "coop/lobby/room.hpp"
 #include "coop/lobby/seat_saves.hpp"
@@ -432,7 +433,9 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
             continue; // (its seat is freed below)
         }
         if (is == session::SayIs::kAsks) {
-            const std::optional<int> open = lobby::RoomSeat();
+            // (a player on this PC who sat down here: the seat waits for its game)
+            const std::optional<int> held = (received->from.ip >> 24) == 127 ? lobby::LocalSeatFor(say->profile) : std::nullopt;
+            const std::optional<int> open = held ? held : lobby::RoomSeat();
             if (!open) {
                 SayRoom(*endpoint, 0, received->from);
                 continue;
@@ -443,6 +446,9 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
             seated.fit = say->fit;
             endpoint->SetLink(SeatLink(seat), received->from); // (the watch's row: its reader thread answers the joiner's probes)
             lobby::SessionLine("room: player " + std::to_string(seat) + " in from " + received->from.LogText());
+            if (held) {
+                lobby::LocalSeatCame(seat);
+            }
         }
         std::string why;
         if (!lobby::RoomTake(seat, *say, &why)) {

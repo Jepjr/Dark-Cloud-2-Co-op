@@ -93,6 +93,8 @@ void RoomWaits(int seat, bool waits);
 void RoomBack(int seat, const session::LobbySeat &was);
 // A seat's name as the room says it: its profile, or "Player <n>" before it is named (DC1 SeatName).
 std::string SeatName(int seat);
+// A note of the lobby's own players (local_seats.cpp).
+void RoomNote(const std::string &text);
 // Link's joiner side: the room as the host said it.
 void RoomHeard(const session::LobbyRoom &room);
 // Link's, both sides: Start opened the session's link (the screen ends into the game's New Game: view).

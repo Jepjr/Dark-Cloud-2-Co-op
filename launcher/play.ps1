@@ -1,10 +1,8 @@
-# Run by "Play Dark Cloud 2 Co-op.bat" (the mod folder's top; this file is in launcher\) and by "Split screen.bat" here (-Split, with
-# -Layout: one window, a game in it for each player): one place finds the disc's data for both. DC1's launcher\launcher.cpp, for DC2:
+# Run by "Play Dark Cloud 2 Co-op.bat" (the mod folder's top; this file is in launcher\). DC1's launcher\launcher.cpp, for DC2:
 # the disc is read once into this folder (disc\), saves and settings stay in this folder, never in the plain port's own places.
 # A disc is told by the boot file its SYSTEM.CNF names; only Dark Cloud 2 (USA) and Dark Chronicle (Europe) are taken.
 # Test switches (the selftest alone): DC2_PLAY_TEST (no window or pause), DC2_PLAY_ISO (the image, no file picker),
 # DC2_PLAY_EXTRACTOR (stands for dc2data.exe), DC2_PLAY_NOSTART (the game is not started).
-param([switch]$Split, [string]$Layout = '')
 $ErrorActionPreference = 'Stop'
 $mod = Split-Path -Parent $PSScriptRoot
 # The disc's data: this folder's own (made below when there is none), else an install's that this folder is in the mods\ of: USA, then PAL.
@@ -107,10 +105,7 @@ if (-not (Test-Path -LiteralPath $config)) {
     [IO.File]::WriteAllText($config, "{`n    `"video`": {`n        `"fullscreen`": false,`n        `"width`": 960,`n        `"height`": 720`n    }`n}`n")
 }
 $gameArgs = "--data `"$data`" --save `"$(Join-Path $mod 'saves')`""
-if ($Split) { # (the game's exe as the window: src\present\split_window.cpp)
-    $env:DC2_SPLIT_WINDOW = 'new'; $env:DC2_SPLIT_LAYOUT = $Layout; $env:DC2_RENDER_THREAD = 'off'
-}
-if ($env:DC2_PLAY_TEST) { Write-Host "start: $gameArgs"; Write-Host "split: $env:DC2_SPLIT_WINDOW $env:DC2_SPLIT_LAYOUT" }
+if ($env:DC2_PLAY_TEST) { Write-Host "start: $gameArgs" }
 # The game's own lines go to log.txt, the last three starts kept (DC1's launcher); a desync's files go beside it.
 if (-not $env:DC2_PLAY_NOSTART) {
     foreach ($n in 2, 1) {

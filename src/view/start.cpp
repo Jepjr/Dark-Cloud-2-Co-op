@@ -4,6 +4,7 @@
 
 #include "coop/players/leave.hpp"
 #include "coop/players/records.hpp"
+#include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
 
 namespace coop {
@@ -44,6 +45,16 @@ constexpr WholeRecord kViewWhole[] = {
 };
 
 } // namespace
+
+void PlayInLanguage(int language) {
+    if (language != LanguageCode) {
+        LanguageChange(language, read_buffer);
+    }
+}
+
+void PumpAtBoot() {
+    ClockPump(); // (main.cpp PumpHost: the events, the end; split_view.cpp TickPumped: the split window's word)
+}
 
 void ViewStart() {
     AddPlayerRecords(kViewRecords, static_cast<int>(std::size(kViewRecords)));

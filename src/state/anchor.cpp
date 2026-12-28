@@ -160,8 +160,9 @@ std::optional<Anchor> MakeAnchor(std::string *why) {
     anchor.credit = g_credit != nullptr ? *g_credit : 0;
     anchor.pad = PadText();
     anchor.spot = SpotWaiting();
-    if (const CScene *scene = GetMainScene(); scene != nullptr) {
-        anchor.scene = AnchorScene{scene->skip_load_bgm, scene->skip_play_bgm, scene->now_map_no, scene->old_map_no};
+    if (CScene *scene = GetMainScene(); scene != nullptr) {
+        anchor.scene = AnchorScene{scene->skip_load_bgm, scene->skip_play_bgm, scene->now_map_no, scene->old_map_no,
+                                   scene->GetActiveBgmInfo()->vol};
         anchor.maps = ReadMapNumbers();
     }
     return anchor;
@@ -182,7 +183,7 @@ std::optional<Anchor> MakeTownAnchor(int town, std::string *why) {
     anchor->arg.assign(reinterpret_cast<const unsigned char *>(&arg), reinterpret_cast<const unsigned char *>(&arg) + sizeof arg);
     anchor->count = 1;
     anchor->spot.reset(); // (the leader's own load's: this town's start is the friend's alone)
-    anchor->scene = AnchorScene{.now_map_no = save->prev_map_no};
+    anchor->scene = AnchorScene{.now_map_no = save->prev_map_no, .bgm_vol = anchor->scene ? anchor->scene->bgm_vol : 0};
     anchor->maps = MapNumbers{};
     return anchor;
 }
@@ -331,6 +332,7 @@ void TakeAnchorArea(const Anchor &anchor) {
     if (anchor.scene && scene != nullptr && !SwitchOn(TestSwitch::kAnchorSceneOwn)) {
         scene->skip_load_bgm = anchor.scene->skip_load_bgm;
         scene->skip_play_bgm = anchor.scene->skip_play_bgm;
+        scene->GetActiveBgmInfo()->vol = anchor.scene->bgm_vol; // (what this copy's title left there is not the leader's: a scene with no song keeps it)
         scene->now_map_no = anchor.scene->now_map_no;
         scene->old_map_no = anchor.scene->old_map_no;
         WriteMapNumbers(anchor.maps); // (before the area's jump, which writes the save's map before from them)

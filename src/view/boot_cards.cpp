@@ -9,6 +9,7 @@
 // change nothing the game simulates. The twin boot-skip-off: no press counts.
 #include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/split/local_play.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
 
@@ -27,6 +28,9 @@ BootCardsState g_boot_cards;
 } // namespace
 
 int CoopSeamBootCardPress() {
+    if (coop::split::HandedSeat()) {
+        return 1; // (nobody sees this boot, and the players wait for it)
+    }
     g_boot_cards.last_frame = mgPortFrameCount();
     g_boot_cards.first_frame = g_boot_cards.first_frame < 0 ? g_boot_cards.last_frame : g_boot_cards.first_frame;
     if (g_boot_cards.pressed_frame < 0 && !coop::SwitchOn(coop::TestSwitch::kBootSkipOff)) {

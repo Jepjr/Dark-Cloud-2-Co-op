@@ -47,6 +47,7 @@ void     CoopSeamTextWhole(char *field, std::size_t size, const char *text);
 void     CoopSeamNameWhole(std::string *kept, std::size_t most, const char *name);
 
 struct INIT_LOOP_ARG;
+struct SDL_Gamepad;
 class CFadeInOut;
 namespace vfs {
 class Ref;
@@ -1926,6 +1927,9 @@ bool CoopSeamSplitWindow(bool headless);
 // Kazarov's SyncGamepads (input.cpp), before a controller is opened: false in a split screen's copy for every controller but its own
 // pane's, so its rumble, its light and its button pictures are its player's alone (DC1 DCO-499, 612). True, always outside one: opened.
 bool CoopSeamPadOpens(unsigned int joystick);
+// The same routine, for each controller already open, before it looks whether it is still there: one that is another player's on this PC from now
+// on (the lobby's local seats) is closed, *pad null. Nothing else.
+void CoopSeamPadKept(SDL_Gamepad **pad);
 // SaveSlotsRoot (save_slots.cpp), the one function that names the saves folder: in a split screen's pane past the first whose seat a lobby
 // named, its profile's saves folder (lobby\seat_saves.hpp, DC1's DCO-292); null, always outside one: the game's own. The text stays as
 // it is to the next lobby's Start.
