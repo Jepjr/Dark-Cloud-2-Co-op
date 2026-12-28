@@ -160,7 +160,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
             l.load->Stop();
             l.load.reset();
         }
-        l.lockstep->Part(kReturnFlushMs);
+        l.lockstep->Part(); // (nobody is waited for: its reader thread says its last frames again, in the door's load too)
         if (l.offers) { // (an offer of the place it leaves is over, and so is every ask of it)
             AnchorLeft(l);
             l.offers.reset();

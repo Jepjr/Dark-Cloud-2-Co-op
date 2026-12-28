@@ -157,9 +157,10 @@ void Lockstep::HeardCutOff(const wire::Datagram &datagram) {
 
 // A cut copy tells its old group's leader's copy, on the channel that says it until it is answered: its leader's player is gone from here after
 // frame `from` - 1, so `from` is the first of that group's frames it lacks (DC1 coop_worlds.cpp DropApart: both sides of a drop count each other
-// apart). That copy parts this one's players in place on it (OnGone) and tells them its world from `from`. Said only by a cut this copy took
-// while that group held its players, undecided there (its leader silent, or a hold it is past): a cut that group decided (an out taken, a
-// gone word, a catch-up) is no news there, and its word, said until answered, could come after this copy is in again and part it anew.
+// apart). That copy parts this one's players in place on it (OnGone) and tells them its world from `from`. Said by a cut this copy took
+// while that group held its players, undecided there (its leader silent, or a hold it is past), and by one named gone as dropped while it lives (it
+// slept: that it lives is news there). A cut that group decided otherwise (an out taken, a parting, a catch-up) is no news. The word is said until
+// answered and can come after this copy is in again: by its `counts` that group knows it for old, and parts nobody (OnGone).
 void Lockstep::SayCut(Tick from) {
     const std::optional<PlayerNo> leader = cut_.leader;
     if (!leader || settings_.own.Has(*leader)) {

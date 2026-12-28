@@ -9,6 +9,7 @@ static std::optional<Tick> ApartBy(const GoneWord &word) {
 
 bool WriteFrameMessage(wire::Writer &w, const FrameMessage &message) {
     w.put(message.own.bits());
+    w.put(static_cast<std::uint8_t>(message.gone_on ? 1 : 0));
     w.put(message.stay);
     w.put(message.next);
     for (Tick held : message.held) {
@@ -48,6 +49,7 @@ std::optional<FrameMessage> ReadFrameMessage(wire::Reader &r) {
     const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<std::uint8_t>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     message.own = own.value_or(wire::PlayerSet());
+    message.gone_on = r.within(r.take<std::uint8_t>("gone_on"), 0, 1, "gone_on") != 0;
     message.stay = r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
     message.next = r.within(r.take<Tick>("next"), 0, INT64_MAX / 2, "next");
     for (Tick &held : message.held) {

@@ -416,9 +416,8 @@ void OldGroupOver(Link &l) {
     // its own players): nobody waits for a copy that comes back (the review's root D). Its why: went on (DC1's, DCO-961): a
     // parted out, nothing released, never a quit (s7-leave-release).
     MovedWords(l); // (what it keeps goes along, said last before this: LastWords)
-    (void)l.lockstep->Leave(session::LeaveWhy::kWentOn);
-    (void)l.lockstep->Flush(kReturnFlushMs);
-    l.ctl->Clear(); // (its old group's words end with it: none is said again into the group it comes back to)
+    (void)l.lockstep->GoOn();
+    l.ctl->ClearButLeave(); // (its old group's words end with it: none is said again into the group it comes back to)
     PaceBehind(false);
     l.cut = l.lockstep->CutAt(); // (whom it was cut from goes along: StartAtHead)
     l.offers.reset(); // (its old group's anchor and log: its arrival's start anew, AreaStart)

@@ -130,6 +130,7 @@ long long Lockstep::NowMs() const {
 
 #include "coop/session/lockstep_tick.ipp"
 
+#include "coop/session/lockstep_goodbye.ipp"
 #include "coop/session/lockstep_leave.ipp"
 
 #include "coop/session/lockstep_drops.ipp"

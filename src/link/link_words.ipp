@@ -723,8 +723,8 @@ bool WordsAnswered(Link &l) {
     return l.ctl->AnsweredByHeard(l.words.to);
 }
 
-// A return's end of its own group, before the group's record is taken: the last frames' changes said, and their answers waited for,
-// kReturnFlushMs at most (a bound on a load's start, named as one). One not answered by then is kept, and put in there by this copy.
+// A return's end of its own group, before the group's record is taken: the last frames' changes said. No answer is waited for: answered or
+// not they are kept, go along (MovedWords) and are put in there by this copy, each number once (core words_had.hpp).
 // In a group with others this copy's own players' alone, looked at aside and under an epoch of their own: the rest of that group goes on
 // finding its words, and its numbers, without it.
 void LastWords(Link &l) {
@@ -748,14 +748,6 @@ void LastWords(Link &l) {
     }
     l.words.last = false;
     TellKept(l, true);
-    const long long until = transport::Endpoint::NowMs() + kReturnFlushMs;
-    while (!l.ctl->AnsweredByHeard(l.words.to) && transport::Endpoint::NowMs() < until) {
-        l.lockstep->Pump();
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-    if (!l.ctl->Answered(l.words.to)) {
-        coop::LogLine("link: coming back: the last frames' world words not answered in %lld ms: they go along\n", kReturnFlushMs);
-    }
 }
 
 // This copy's old group is over: its look ends, and what it keeps goes along, to be told and given anew where it comes in.

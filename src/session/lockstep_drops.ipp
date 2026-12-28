@@ -698,6 +698,11 @@ void Lockstep::OnGone(const wire::Datagram &datagram) {
                 " gone from frame " + std::to_string(word->out),
             next_, word->lacks >= 0 ? std::optional(word->lacks) : std::nullopt, ApartBy(*word));
         cut_.past_gone = !word->parted;
+        // A PC that slept hears as it wakes that it was named gone long ago. It says that it lives, as one cut off by its own rule does, so it parts in
+        // place there and is told what it missed (PartsAfter). Before, that group had it as dropped until the two met (s14-asleep).
+        if (!word->parted) {
+            SayCut(next_);
+        }
         return;
     }
     // The decider's word holds for the gone player's frames: every copy takes them as it does (one copy decides).

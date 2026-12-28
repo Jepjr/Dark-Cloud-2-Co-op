@@ -40,7 +40,8 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   started with, cut off too (s7-landing17-reds); any other why to its group alone. Departure keeps the why and the out's (OutOfLeave). The silence rule (C6) in the wait: a member whose frame
   is missing and whose link hears nothing is probed from kQuietMs, backing off, and named gone at kSilentMs by one copy (the
   lowest player in whose copy is heard): its out on that copy's next frame, its frames to there that copy's kGone (GoneWord).
-  A copy whose own players went to another place does too, by its own word (Part, Parted: s9-part-house); one that quits there is
+  A copy whose own players went to another place does too, by its own word (Part, Parted: s9-part-house), and waits for nobody (GoOn,
+  lockstep_goodbye.ipp: its reader thread says its last frames again to who lacks them; s9-goodbye-no-wait); one that quits there is
   named left by the group's leader, its out taken with the table as it is. It is a group like any other, its first player's copy leading
   (s9-meet): the players in the other place are out as parted, sent and asked nothing (Elsewhere), until one asks to come (AskedBack) or is
   in. Who was first at a place and whom a copy asks there: arrivals.hpp, with the one taken in that went on before it heard of it (Comings; Lockstep::NotComing: out again at once). Selftest case meet.

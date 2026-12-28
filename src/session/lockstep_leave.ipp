@@ -65,12 +65,11 @@ void Lockstep::PartedFrom(wire::PlayerSet there) {
     }
 }
 
-void Lockstep::Part(long long ms) {
-    if (cut_.off || !Leave(LeaveWhy::kWentOn)) {
+void Lockstep::Part() {
+    if (cut_.off || !GoOn()) {
         return;
     }
-    const bool held = Flush(ms);
-    coop::LogLine("session: lockstep: this copy's players go to another place%s\n", held ? "" : ": not held by the group in time");
+    coop::LogLine("session: lockstep: this copy's players go to another place\n");
     PartedFrom(InNow());
     OwnGroup(next_);
     for (PlayerNo player : AllPlayers()) { // (its own outs, and whom it took in, are its old group's: its players go on in their own)

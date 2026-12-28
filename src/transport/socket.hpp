@@ -306,10 +306,11 @@ public:
     // session owes its group while the game thread is busy and cannot. kRest: a copy in a load, or arriving, says its players'
     // rest, so no copy waits for its load or its replay (s7-loads, s8-join); kOffer: the leader's copy serves an arriver's
     // offer, its anchor and the frames since, so no arrival costs the group a frame (s8-join, design-principles B5); kLog: the
-    // copies' logs, whose datagrams (wire::LogKind) come here alone, never to Receive (session\partner_log.hpp). Each reads
+    // copies' logs, whose datagrams (wire::LogKind) come here alone, never to Receive (session\partner_log.hpp); kGoodbye: a copy gone on
+    // says its last frames again to its old group (session\lockstep_goodbye.ipp). Each reads
     // only the datagram and what the session gave it, never the game's state, and sends through this Endpoint's one sender.
     // Cleared (nullptr): once SetAnswer returns, no call of that duty runs or will run.
-    enum class Duty : int { kRest, kOffer, kLog, kCount };
+    enum class Duty : int { kRest, kOffer, kLog, kGoodbye, kCount };
     void SetAnswer(Duty duty, std::function<void(const Received &)> answer);
 
     // The next datagram for this copy; nothing when none waits.

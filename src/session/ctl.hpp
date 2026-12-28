@@ -78,7 +78,9 @@ public:
         trip_[player.row()] = ms;
     }
     void Settle(PlayerNo player); // the player left: what was said to it and not answered is let go
-    void Clear();                 // this copy's own group ends (a return): what it said to anyone is let go (who plays on one copy stays known)
+    // This copy's own group ends (a return): what it said to anyone is let go but its Leave, said again until its old group answers it (who plays on
+    // one copy stays known).
+    void ClearButLeave();
     // Which players one copy plays (s14-three-led): the one answer, for every rule about a whole copy. By that copy's own words (Plays: the `own` its
     // start, rest, frame and leave words carry), never by the link they come by: a joiner reaches every other copy by the host's. Kept here, as this
     // outlives a lockstep: known before the next one's first frame message. A copy started anew plays the same seats (link TakeArriver), so

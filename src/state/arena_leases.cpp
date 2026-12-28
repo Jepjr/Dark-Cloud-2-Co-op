@@ -1203,6 +1203,9 @@ std::string coop::state::GiverArenas::Unlike(const void *arena) const {
     std::set<std::pair<std::uint64_t, std::uint64_t>>       asked;
     for (std::size_t i = 0; i < giver->records.size(); ++i) {
         const Kept &wanted = giver->records[i];
+        if (!wanted.value.empty()) {
+            continue; // (made in play, with its fields: no load makes it, the state does, and says by name what it cannot. s10-return-rod-floor)
+        }
         if (giver->loaded[i] && StandsFor(here.records, wanted) == nullptr) {
             asked.emplace(At(arena), wanted.record.id);
             missing.emplace(std::pair(At(arena), wanted.record.id), wanted);

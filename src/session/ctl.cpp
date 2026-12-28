@@ -246,9 +246,14 @@ wire::PlayerSet Ctl::CopyOf(PlayerNo player) const {
     return copy;
 }
 
-void Ctl::Clear() {
+void Ctl::ClearButLeave() {
     for (Outbox &out : out_) {
-        out = Outbox{};
+        while (!out.words.empty() && out.words.front().kind != wire::Kind::kLeave) {
+            out.words.pop_front(); // (its reader goes on from the oldest left: CtlMessage::base)
+        }
+        if (out.words.empty()) {
+            out = Outbox{};
+        }
     }
 }
 

@@ -112,7 +112,6 @@ static_assert(session::kFishingDng == PlayerFishing::kDng && session::kFishingTo
 static_assert(session::kActSlots >= PlayerUserData::kPlaces, "an act's slot names any board place");
 
 constexpr long long kFlushMs = 2000; // the longest a copy's end waits for the group to hold its last frames and totals, it theirs
-constexpr long long kReturnFlushMs = 200; // ... a return's: its Leave held by its old group (it arrives anew; nobody waits for it)
 // The leader keeps its area's anchor and log this many frames past the anchor's frame with every player in (s7-drop-hold): a copy
 // that comes back meanwhile takes it at once, and its replay of them has room under its word's cap (kKept frames from its own
 // first: at half again the group's pace). Past it, a full group keeps no frames (s8-join's review), and a copy that comes back

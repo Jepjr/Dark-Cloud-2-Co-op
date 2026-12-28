@@ -419,10 +419,12 @@ public:
     std::optional<Tick> Leave(LeaveWhy why = LeaveWhy::kLeft);
     // This copy's players go to another place, inside the step of a frame (s9-part-house; DC1 coop_worlds.cpp SplitTo): their own
     // parted outs ride this copy's next input (Leave, went on), so every other copy takes them at one frame and no silence is
-    // judged; held by the group within `ms` (Flush), then this copy is a group of its own players from the next frame, one like any
-    // other (s9-meet: not cut off, so it leads, and serves a player that comes to it): the players it left are out here as
-    // parted. Its way back is the one way in. A group that did not hold it within `ms` finds this copy by its silence, as any copy.
-    void Part(long long ms);
+    // judged; at once this copy is a group of its own players from the next frame, one like any other (s9-meet: not cut off, so it
+    // leads, and serves a player that comes to it): the players it left are out here as parted. Its way back is the one way in.
+    void Part();
+    // The same Leave, and nobody waited for (Part; a return's old group): its last frames are the reader thread's to say again to each
+    // copy that lacks them, in a load and after this lockstep's end too (lockstep_goodbye.ipp). False: no Leave said (Leave).
+    bool GoOn();
     bool Parted() const { // (a group of its own by its own going, until it takes another's player in; never cut off by it)
         return parted_;
     }
@@ -726,6 +728,7 @@ private:
 // The messages' payloads, for the selftest's fuzz cases (each kind's reader refuses what does not fit, whole).
 struct FrameMessage {
     wire::PlayerSet own;
+    bool            gone_on = false; // its last frames, of a copy that went on: it lacks nothing itself (lockstep_goodbye.ipp)
     Tick            stay = -1; // which stay in a group it is said in (Lockstep::Stay)
     Tick            next = 0;
     Tick            held[kMaxPlayers] = {};
