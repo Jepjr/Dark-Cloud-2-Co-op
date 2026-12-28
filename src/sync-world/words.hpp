@@ -51,6 +51,7 @@ void                         TakeAway(const unsigned char *bytes); // kAwayBytes
 // each player's own, for the copy that plays it: every copy finds them all (the step is the same), each says its own part.
 struct Changed {
     std::vector<WorldWord> world;
+    std::vector<WorldWord> after; // the world's too, said after each player's own: who is in the story's party (a loan keeps or puts back a hero's numbers there)
     std::vector<WorldWord> own[kMaxPlayers]; // by the owner's row
     bool                   empty() const;
 };

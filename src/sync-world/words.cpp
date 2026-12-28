@@ -18,6 +18,7 @@
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
+#include "coop/players/loan.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/records.hpp"
@@ -62,6 +63,7 @@ static_assert(kTownsKept == SAVE_EDIT_DATA_MAX && WorldWhatPlaces(WorldWhat::kTo
 static_assert(WorldWhatPlaces(WorldWhat::kItems) == between::kWords, "a player's words of its items between are players' own");
 static_assert(kModCells == mods::kMostValues * static_cast<int>(mods::kMostBytes / 4));
 static_assert(WorldWhatPlaces(WorldWhat::kPaidFor) == keys::kPaidCells);
+static_assert(WorldWhatPlaces(WorldWhat::kStoryParty) == USER_CHARA_NUM);
 static_assert(sizeof(CGameDataUsed) % 4 == 0 && kHeroBytes % 4 == 0 && kRidepodBytes % 4 == 0 && kBadgeBytes % 4 == 0);
 static_assert(offsetof(CGameDataUsed, used_type) == 0 && offsetof(CGameDataUsed, item_no) == 2, "a place's first cell holds its item's number");
 
@@ -105,6 +107,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kTownMet: return v <= 1;
         case WorldWhat::kTownTold:
         case WorldWhat::kCostume: return v == 1;
+        case WorldWhat::kStoryParty: return v <= (word.index < kHeroesKept ? 3u : 1u);
         case WorldWhat::kTownBegun:
         case WorldWhat::kTownCulture:
         case WorldWhat::kPhotosTaken:
@@ -398,6 +401,7 @@ void PutWorld(const Record &record, const WorldWord &word) {
             break;
         case WorldWhat::kSpecialBought: Greatest(user.special_item_bought, word.value); break;
         case WorldWhat::kBaitCell: PutCell(reinterpret_cast<unsigned char *>(user.esa), i, word.value); break;
+        case WorldWhat::kStoryParty: loan::PartyHeard(i, word.value); break; // (before the words behind it: they are of the record the story's hero has from here)
         case WorldWhat::kKeyFound: keys::PutFound(i, word.value); break;
         case WorldWhat::kKeyGone: keys::PutSpent(i, word.value); break;
         case WorldWhat::kModWorldCell: swap::PutModCell(std::nullopt, i, word.value, Apart::kHere); break;

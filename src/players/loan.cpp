@@ -104,6 +104,27 @@ unsigned Lent() {
     return g_bracket.story_reads > 0 ? 0u : LentBits();
 }
 
+// Whether the player is in another place: its bag and its hero's record are written by its own copy alone, which tells what a loan's end changed of them.
+bool Elsewhere(std::optional<PlayerNo> player) {
+    return player && roster::In(*player) && SessionRow(*player).away.away;
+}
+
+// Whether the place holds the person's own item: the kept one in every byte, or by its number.
+bool IsOwn(const CGameDataUsed &place, const CGameDataUsed &own, bool exact) {
+    return exact ? SameItem(place, own) : place.used_type == own.used_type && place.item_no == own.item_no;
+}
+bool InBagOf(PlayerNo player, const CGameDataUsed &own, bool exact) {
+    const std::optional<LiveBag> bag = LiveBagOf(player);
+    for (std::size_t i = 0; bag && i < std::extent_v<decltype(CUserDataManager::used_data)>; ++i) {
+        CGameDataUsed place;
+        std::memcpy(static_cast<void *>(&place), bag->board + i * sizeof place, sizeof place);
+        if (IsOwn(place, own, exact)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // One equip slot of a lent person whose item came from a bag, on its way back (with a bag in the game's record): exact, the
 // pass that looks for the kept item byte for byte (every bag first), else for its number.
 struct Back {
@@ -119,7 +140,7 @@ void SwapBack(void *arg) {
     CUserDataManager    *user = GetUserDataMan();
     const CGameDataUsed &own = g_loans.own[back.person].equip[back.slot];
     for (CGameDataUsed &place : user->used_data) {
-        if (back.exact ? SameItem(place, own) : place.used_type == own.used_type && place.item_no == own.item_no) {
+        if (IsOwn(place, own, back.exact)) {
             GameDataSwap(&place, &user->chara_data[back.person].equip[back.slot], 0);
             back.done = true;
             return;
@@ -144,28 +165,49 @@ void ActiveBack(void *) {
     LeaveMonicaItemCheck();
 }
 
+// Monica out of the story's party with quick items on her as her loan begins: the story took her out in another place, whose scene gave back only what
+// it knew of (its own record of her), so here they go to her player's bag as in that scene, before her record is kept (else they come back with it).
+void QuickItemsBack(const CUserDataManager *user, PlayerNo player) {
+    const auto &items = user->chara_data[HeroId(HeroId::Kind::Monica).chr_no()].active_item;
+    if (std::ranges::any_of(items, [](const CGameDataUsed &item) { return item.item_no > 0; })) {
+        keys::Moved(); // (moved: nothing is spent or found)
+        WithBagInGame(player, ActiveBack, nullptr);
+    }
+}
+
 // Items are game progress and save as usual (DC1's rule): before a lent person's own record goes back (its loan's end, a
 // save's image), each item that came to it from a bag goes back to a bag: an equip slot holding another item number than the
 // kept record's swaps back with the person's own item where that is (any player's bag), else goes to a free place of the bag
 // of the player who plays it; its active items go to that player's bag. What is left on the record is the loan's alone.
-void ReturnItems(int person) {
+// ends: the loan is over (else a save's image, whose bags are all put back after). Then a bag of a player in another place is not written: where the
+// person's own item lies in one, it is that player's from here, and the person keeps what they have on, so neither is lost or there twice.
+void ReturnItems(int person, bool ends) {
     CUserDataManager *user = GetUserDataMan();
     const std::optional<PlayerNo> keeper = PlayerNo::FromNumber(g_loans.player[person]);
     for (int slot = 0; slot < kEquips; ++slot) {
-        const CGameDataUsed &item = user->chara_data[person].equip[slot];
-        const CGameDataUsed &own = g_loans.own[person].equip[slot];
+        CGameDataUsed &item = user->chara_data[person].equip[slot];
+        CGameDataUsed &own = g_loans.own[person].equip[slot];
         if (item.item_no <= 0 || item.item_no == own.item_no) {
             continue;
         }
         Back      back{person, slot};
         const int item_no = item.item_no;
+        bool      stays = false; // (its own item is in a bag elsewhere)
         for (const bool exact : {true, false}) {
             back.exact = exact;
             for (PlayerNo player : AllPlayers()) {
-                if (!back.done && own.item_no > 0) {
+                if (!back.done && !stays && own.item_no > 0 && !(ends && Elsewhere(player))) {
                     WithBagInGame(player, SwapBack, &back);
                 }
             }
+            for (PlayerNo player : AllPlayers()) {
+                stays = stays || (!back.done && own.item_no > 0 && ends && Elsewhere(player) && InBagOf(player, own, exact));
+            }
+        }
+        if (stays) {
+            own.CopyGameData(&item); // (the record that goes back has it on)
+            Say("players: hero %d keeps item %d (slot %d): its own is in a bag in another place", person, item_no, slot);
+            continue;
         }
         if (!back.done && keeper) {
             WithBagInGame(*keeper, PutInBag, &back);
@@ -258,6 +300,77 @@ unsigned LentBits() {
     return UnderWay();
 }
 
+namespace {
+// Each loan that begins or ends now; elsewhere: those alone of heroes whose players are in another place.
+void Settle(CUserDataManager *user, bool elsewhere) {
+    const unsigned lends = lead::Lends(user->party_member, UnderWay());
+    int            in = 0;
+    unsigned char  whose[kPersons]{};
+    for (PlayerNo player : AllPlayers()) {
+        in += roster::In(player) ? 1 : 0;
+        const std::optional<HeroId> hero = roster::Of(player).character.Person(); // (a badge has no record of the story's to lend)
+        if (hero && roster::HolderOf(Character::Hero(*hero)) == player) {
+            whose[hero->chr_no()] = static_cast<unsigned char>(player.number());
+        }
+    }
+    for (int person = 0; person < kPersons; ++person) {
+        const bool joined = (user->party_member & (1u << person)) != 0;
+        const bool lend = (lends & (1u << person)) != 0;
+        // (whose the loan is, or is to be)
+        const bool away = Elsewhere(PlayerNo::FromNumber(g_loans.lent[person] ? g_loans.player[person] : whose[person]));
+        if (elsewhere && !away) {
+            continue;
+        }
+        if (lend && !g_loans.lent[person]) {
+            if (const std::optional<PlayerNo> hers = PlayerNo::FromNumber(whose[person]); hers && !away && person == HeroId(HeroId::Kind::Monica).chr_no()) {
+                QuickItemsBack(user, *hers);
+            }
+            g_loans.had[person] = StoryHad(person);
+            if (!g_loans.had[person]) {
+                CopyRecord(g_loans.own[person], user->chara_data[person]);
+            }
+            g_loans.lent[person] = true;
+            Say("players: hero %d lent (players in %d, story party %d)", person, in, static_cast<int>(user->party_member));
+        } else if (!lend && g_loans.lent[person]) {
+            const bool had = g_loans.had[person];
+            if (!had) {
+                keys::Moved(); // (a record put back spends and finds nothing)
+            }
+            if (!had && !away) { // (away: as its player's copy last told it, till that copy ends the loan and tells what changed: its bag and its record agree throughout)
+                ReturnItems(person, true);
+                CopyRecord(user->chara_data[person], g_loans.own[person]); // the story's record stands from now on
+            }
+            g_loans.lent[person] = false;
+            g_loans.own[person] = CHARA_DATA{};
+            g_loans.player[person] = 0;
+            g_loans.had[person] = false;
+            Say("players: hero %d's loan ends (%s): its own record %s", person, joined ? "the story joined it" : "nobody's any more",
+                had ? "stays as it was played" : away ? "is as its player's copy tells it" : "is back");
+        }
+        if (g_loans.lent[person] && whose[person] != 0) {
+            g_loans.player[person] = whose[person];
+        }
+    }
+}
+} // namespace
+
+std::uint32_t PartyWord(int chr_no) {
+    const CUserDataManager &user = *GetUserDataMan();
+    const std::uint32_t     change = chr_no < kPersons ? user.chara_change >> chr_no & 1u : 0u;
+    return (user.party_member >> chr_no & 1u) | change << 1;
+}
+
+void PartyHeard(int chr_no, std::uint32_t word) {
+    CUserDataManager *user = GetUserDataMan();
+    (word & 1u) != 0 ? user->JoinPartyMember(chr_no) : user->LeavePartyMember(chr_no);
+    if (chr_no < kPersons) {
+        (word & 2u) != 0 ? user->EnableCharaChange(chr_no) : user->DisableCharaChange(chr_no);
+    }
+    if (InWorld() && g_loans.stepped) {
+        Settle(user, true);
+    }
+}
+
 void Step() {
     CUserDataManager *user = GetUserDataMan();
     if (user == nullptr) {
@@ -279,43 +392,7 @@ void Step() {
     }
     (void)MonicaForm(); // (as it is now, before a trade or a badge player's lead)
     g_loans.stepped = true;
-    const unsigned lends = lead::Lends(user->party_member, UnderWay());
-    int            in = 0;
-    unsigned char  whose[kPersons]{};
-    for (PlayerNo player : AllPlayers()) {
-        in += roster::In(player) ? 1 : 0;
-        const std::optional<HeroId> hero = roster::Of(player).character.Person(); // (a badge has no record of the story's to lend)
-        if (hero && roster::HolderOf(Character::Hero(*hero)) == player) {
-            whose[hero->chr_no()] = static_cast<unsigned char>(player.number());
-        }
-    }
-    for (int person = 0; person < kPersons; ++person) {
-        const bool joined = (user->party_member & (1u << person)) != 0;
-        const bool lend = (lends & (1u << person)) != 0;
-        if (lend && !g_loans.lent[person]) {
-            g_loans.had[person] = StoryHad(person);
-            if (!g_loans.had[person]) {
-                CopyRecord(g_loans.own[person], user->chara_data[person]);
-            }
-            g_loans.lent[person] = true;
-            Say("players: hero %d lent (players in %d, story party %d)", person, in, static_cast<int>(user->party_member));
-        } else if (!lend && g_loans.lent[person]) {
-            const bool had = g_loans.had[person];
-            if (!had) {
-                keys::Moved(); // (a record put back spends and finds nothing)
-                ReturnItems(person);
-                CopyRecord(user->chara_data[person], g_loans.own[person]); // the story's record stands from now on
-            }
-            g_loans.lent[person] = false;
-            g_loans.own[person] = CHARA_DATA{};
-            g_loans.player[person] = 0;
-            g_loans.had[person] = false;
-            Say("players: hero %d's loan ends (%s): its own record %s", person, joined ? "the story joined it" : "nobody's any more", had ? "stays as it was played" : "is back");
-        }
-        if (g_loans.lent[person] && whose[person] != 0) {
-            g_loans.player[person] = whose[person];
-        }
-    }
+    Settle(user, false);
 }
 
 void SaveLoaded() {
@@ -530,7 +607,7 @@ void CoopSeamSaveImageLoans(int start) {
             bracket.live_kept[person] = loan::g_loans.lent[person] && !loan::g_loans.had[person]; // (one the story had is saved as it is played)
             if (bracket.live_kept[person]) {
                 loan::CopyRecord(bracket.live[person], user->chara_data[person]);
-                loan::ReturnItems(person);
+                loan::ReturnItems(person, false);
                 loan::CopyRecord(user->chara_data[person], loan::g_loans.own[person]);
             }
         }

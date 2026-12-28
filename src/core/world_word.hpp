@@ -47,6 +47,8 @@ enum class WorldWhat : std::uint8_t {
     kTownsfolkSpent, // ability points of a townsperson spent: so many fewer (they come back by each group's own clock)
     kSpecialBought, // special shop items bought: the greatest
     kBaitCell,     // four bytes of the bait on a rod: the newest (the rod times 27, and which; any player's menu fits it)
+    kStoryParty,   // whether the story has that person or form in its party, and with a hero whether it can be changed to, in one word: the newest, as the
+                   // story flag its scene sets, so the two agree on every copy (s9-joined-hero-kept)
     kKeyFound,     // a key item found: its number, and its id, or of one that is counted how many (s9-key-items)
     kKeyGone,      // a key item spent: the same
     kModWorldCell, // four bytes of a world value of another mod's (state mod_door.hpp) that lasts the session: the newest
@@ -127,6 +129,7 @@ inline constexpr WorldWhatLine kWorldWhatLines[kWorldWhats] = {
     {"townsperson's points", 32},
     {"special items bought", 1},
     {"bait cell", 2 * 27},
+    {"story party", 4},
     {"key item found", 0x200},
     {"key item spent", 0x200},
     {"mods' world cell", kModCells},

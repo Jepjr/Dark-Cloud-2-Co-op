@@ -12,6 +12,9 @@ A chest opened while players are apart is open for everyone, and the finder keep
     special items bought. The least: a floor's best time.
   - so many more: a floor's kills and the monster book's (both groups' count), photos taken, fish caught; more or fewer: medals; fewer: a
     townsperson's points spent (s9-items-plain: the plain fields, record.hpp Plain).
+  - who is in the story's party, and which hero the scenes let be changed to (s9-joined-hero-kept): the newest, both ways, as the story flags, so a scene's flag
+    and its party agree. Said after the heroes' numbers of the same look (Changed::after); put in by the script commands' own routines, and the loan of a hero whose
+    player is elsewhere ends or begins with the word (players loan.hpp PartyHeard). A hero taken out stays its player's, lent. The forms' change bits are the place's.
   - an id had: ideas, inventions and photo subjects (packed lists: a place in them means nothing to another group).
   - a floor's own, put only on the same build of the same floor (floor.cpp, s9-drop-kept; DC1 kWhatFloorKeep, kWhatGate): its chests opened, its
     gates, the cells its small map shows, what its Map and Magic Crystal show (DC1 has no word for its two). Not its monsters (each group's own, as DC1's), nor a floor's own key and the chest that held one.
@@ -28,7 +31,6 @@ A chest opened while players are apart is open for everyone, and the finder keep
   there loads the same ones (src\link CoopSeamVillagerTime, recipe 1840), whatever the hour is by then.
 - The floor a player stands on and its build (kind "floor stood on", s9-same-floor): said after the place, put into the player's away row.
 - Not carried, each said in the log once a parting (tell.cpp UncarriedParts). Photos and the aquarium's fish are sync-items' things
-  with an id now (photos.cpp, fish.cpp). Never: the story's party and who can be changed to (it would put out a hero another group
-  plays), the fishing contest.
+  with an id now (photos.cpp, fish.cpp). Never: the fishing contest.
 - Key items are players' one list (key_items.hpp): found and spent are said by the item and its id, like a thing's; the Treasure Chest Keys and the Crunchy Bread by how many. Georama parts and towns are sync-items'.
 - Rows: debug\test\tests\test_world_words.py.

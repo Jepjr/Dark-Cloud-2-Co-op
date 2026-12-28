@@ -17,6 +17,7 @@
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
+#include "coop/players/loan.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/rod.hpp"
@@ -33,23 +34,20 @@ namespace {
 constexpr std::size_t kBoardBytes = sizeof(CUserDataManager::used_data);
 
 // What changes while apart and is not carried: each looked at with the slow parts, and said in the log once a parting. (The aquarium's
-// fish are things with an id now: sync-items fish.cpp; its clock is the world clock's, the group's already there.) The
-// story's party and who can be changed to stay each group's: a script that takes a hero out for one group would put it out under a
-// player of another who plays it (players loan.cpp: no loan with one player in). A fishing contest is one place's and one day's.
+// fish are things with an id now: sync-items fish.cpp; its clock is the world clock's, the group's already there.) A fishing contest is
+// one place's and one day's.
 struct Uncarried {
     const char *name = nullptr;
     const void *live = nullptr;
     std::size_t size = 0;
 };
-constexpr int kUncarried = 3;
+constexpr int kUncarried = 1;
 bool UncarriedParts(Uncarried (&parts)[kUncarried]) {
     CUserDataManager *user = GetUserDataMan();
     if (GetSaveData() == nullptr || user == nullptr) {
         return false;
     }
     const Uncarried now[] = {
-        {"the story's party", &user->party_member, sizeof user->party_member},
-        {"who can be changed to", &user->chara_change, sizeof user->chara_change},
         {"the fishing contest", &user->fish_tournament, sizeof user->fish_tournament},
     };
     static_assert(std::size(now) == kUncarried);
@@ -81,6 +79,7 @@ struct Shadow {
         std::uint32_t ids[ITEM_NO_MAX];
         std::int16_t  many[ITEM_NO_MAX];
     } keys;
+    std::uint32_t              party[USER_CHARA_NUM]; // the story's party (loan.hpp PartyWord)
     FloorSeen                  floor;
     unsigned char              heroes[kHeroBytes * kHeroesKept];
     unsigned char              ridepod[kRidepodBytes];
@@ -402,6 +401,31 @@ void FindChanges(Changed &changed) {
     }
 }
 
+// The story's party (players loan.hpp PartyWord).
+void PartyAgain(Shadow &s) {
+    for (int chr_no = 0; chr_no < USER_CHARA_NUM; ++chr_no) {
+        s.party[chr_no] = loan::PartyWord(chr_no);
+    }
+}
+bool PartyChanged(const Shadow &s) {
+    for (int chr_no = 0; chr_no < USER_CHARA_NUM; ++chr_no) {
+        if (s.party[chr_no] != loan::PartyWord(chr_no)) {
+            return true;
+        }
+    }
+    return false;
+}
+// Said after the heroes' numbers of the same look: as the story takes a hero out, the hearer's loan keeps the record as the scene left it, her
+// quick items in the bag already (else they are in the bag and, at that loan's end, on her too).
+void PartyChanges(Shadow &s, std::vector<WorldWord> &into) {
+    for (int chr_no = 0; chr_no < USER_CHARA_NUM; ++chr_no) {
+        const std::uint32_t now = loan::PartyWord(chr_no);
+        if (std::exchange(s.party[chr_no], now) != now) {
+            into.push_back(WorldWord{WorldWhat::kStoryParty, static_cast<std::uint16_t>(chr_no), now});
+        }
+    }
+}
+
 // The world's clock (s10-time-of-day): said as it passes a quarter of an hour, some nine seconds, and so at every change of the time of day
 // and every midnight (the game's bands begin at whole hours: mapload.cpp:71-88). Two groups' clocks run alike; what parts them is a group
 // whose world stands (a menu, a scene, a load), and the other's word brings it on. One set back by a scene is that group's: nothing is said.
@@ -421,7 +445,7 @@ void ClockChanges(Shadow &s, const Record &live, std::vector<WorldWord> &into) {
 } // namespace
 
 bool Changed::empty() const {
-    return world.empty() && std::all_of(std::begin(own), std::end(own), [](const auto &words) { return words.empty(); });
+    return world.empty() && after.empty() && std::all_of(std::begin(own), std::end(own), [](const auto &words) { return words.empty(); });
 }
 
 bool AddsUp(const WorldWord &word) {
@@ -473,6 +497,7 @@ void ShadowAgain(Shadow &s) {
     Copy(s.ideas, ideas.neta_id);
     Copy(s.made, ideas.created_item);
     KeysNow(s.keys);
+    PartyAgain(s);
     s.floor = FloorNow();
     Copy(s.heroes, live.heroes);
     Copy(s.ridepod, live.ridepod);
@@ -507,6 +532,7 @@ template <typename Part> void EachPart(Shadow &s, Part &&part) {
     whole(s.ideas);
     whole(s.made);
     whole(s.keys);
+    whole(s.party);
     whole(s.floor);
     whole(s.heroes);
     whole(s.ridepod);
@@ -717,10 +743,11 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
             own.push_back(WorldWord{WorldWhat::kFloorStood, static_cast<std::uint16_t>(stood[0]), stood[1]});
         }
     }
-    if (slow || TradeSaid(s)) {
+    if (slow || TradeSaid(s) || PartyChanged(s)) {
         SlowChanges(s, live, changed);
     }
     TradeChanges(s, live, changed);
+    PartyChanges(s, changed.after);
     for (PlayerNo player : AllPlayers()) { // (a story scene's question across places: each word as it changes, as a trade's)
         for (int i = 0; i < story_call::kWords; ++i) {
             const std::uint32_t word = story_call::WordOf(player, i);

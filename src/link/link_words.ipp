@@ -148,7 +148,8 @@ void FindThings(Link &l, bool open = false) {
     }
 }
 
-// Words found, under their players' numbers: the world's under the group's leader, each member's own under that member (`group`'s alone).
+// Words found, under their players' numbers: the world's under the group's leader, each member's own under that member (`group`'s alone), then what
+// of the world's comes after those (Changed::after).
 void NumberWords(Link &l, const sync::Changed &changed, wire::PlayerSet group) {
     WordsHad  &had = sync::Had();
     const auto find = [&](PlayerNo player, const std::vector<WorldWord> &words) {
@@ -165,6 +166,9 @@ void NumberWords(Link &l, const sync::Changed &changed, wire::PlayerSet group) {
         if (group.Has(player) && !changed.own[player.row()].empty()) {
             find(player, changed.own[player.row()]);
         }
+    }
+    if (const std::optional<PlayerNo> leader = l.lockstep->members().Now().leader; leader && !changed.after.empty()) {
+        find(*leader, changed.after);
     }
 }
 

@@ -20,6 +20,8 @@
 // the kept record goes back into the game's record and the story's stands from then on. A loaded save is the story's: its records are the ones kept from then.
 // A hero the story has had and took out for a while (Monica: Mount Gundor's floors 17 to 21, chapter 8 to the mine's floor 5) is played on as
 // its own: no record is kept, and what its weapons and life win, and what it wears, stays on it in every save and when the story takes it back.
+// A player in another place: their bag, and their hero's record, are written by their own copy alone. A loan that ends here leaves both as last
+// told; and a lent person here whose own item lies in such a bag keeps what they have on instead (it is that player's from there on).
 // A loan is of the game's world, a town or a floor: none begins outside it (the title, whose record a New Game's InitSaveData
 // replaces and whose party the New Game's story then sets), and one of a world the game left is dropped, nothing written.
 // A lent person's player never holds the story's globals while a member's person is the story's (bodies.cpp Resident): the
@@ -38,6 +40,12 @@ namespace coop::loan {
 
 // Once a tick, at its start (the pad read), on every copy: loans begin and end by the rule above.
 void Step();
+// The story's party, a word a person or form (sync-world's kStoryParty): in it or not, and of a hero whether the scenes let it be changed to
+// (the forms' change bits are the place's: SetEnvUserDataMan sets them as each town or floor starts).
+std::uint32_t PartyWord(int chr_no);
+// Another group's word of it, put in by the script commands' own routines. The loan of a hero whose player is in another place ends or begins at
+// once, so the words behind it land on the right record. One of a player here waits for the next Step, whose changes of its bag are told as any are.
+void PartyHeard(int chr_no, std::uint32_t word);
 // A save was loaded into the game's record: what it holds is the story's, kept again at the next Step.
 void SaveLoaded();
 // The record registry's line (a session's start): nobody is lent, nothing written back.
