@@ -13,6 +13,9 @@ debug/build/lint/recipelint-exceptions.tsv merge=union
 debug/build/lint/playerlint-exceptions.tsv merge=union
 debug/build/lint/copies.tsv merge=union
 src/seam/seams.tsv merge=union
+# The two lists of game rows (12-28: three branches that each added one row could not land together).
+debug/test/landing.txt merge=union
+debug/test/overnight.txt merge=union
 # Code and rows: where both sides only added lines at one place both are kept, a changed line still conflicts (12-13/14: 9
 # landing drops, each a re-merge, a rebuild and a window). debug\build\hooks\merge-both.py, named by install-hooks.ps1.
 *.cpp merge=coopboth
