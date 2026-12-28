@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cwchar>
 #include <iterator>
 #include <optional>
 #include <utility>
@@ -70,6 +71,18 @@ HANDLE Started(const std::wstring &arguments, bool hidden, const std::string &wh
     }
     CloseHandle(made.hThread);
     return made.hProcess;
+}
+
+// Whether this copy has a window somebody looks at: a test's is started with neither.
+bool Seen() {
+    int       count = 0;
+    wchar_t **words = CommandLineToArgvW(GetCommandLineW(), &count);
+    bool      seen = true;
+    for (int i = 1; words != nullptr && i < count; i++) {
+        seen = seen && std::wcscmp(words[i], L"--headless") != 0 && std::wcscmp(words[i], L"--offscreen") != 0;
+    }
+    LocalFree(words);
+    return seen;
 }
 
 // This process' arguments, less its window's size and its input script.
@@ -140,6 +153,7 @@ HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, c
                                 {"DC2_SPLIT_COPY", std::to_string(split::CopyNumber())},
                                 {"DC2_LOCAL_JOIN", ask.join},
                                 {"DC2_LOCAL_PROFILE", player.profile},
+                                {"DC2_LOCAL_SEEN", Seen() ? "1" : ""},
                                 {"DC2_LOCAL_HERO", std::to_string(player.hero)},
                                 {"DC2_LOCAL_LANGUAGE", std::to_string(ask.language)},
                                 {"DC2_ROW_LOG", RowLogOf(player.seat)}});

@@ -597,6 +597,12 @@ void CoopSeamClockSet() {
     }
 }
 
+void CoopSeamPaneSeen(bool *seen, bool wanted) {
+    if (coop::split::PaneSeen()) {
+        *seen = wanted;
+    }
+}
+
 bool CoopSeamPresentAsked(long long next_tick_ns) {
     coop::stands::CardMark("a picture between ticks");
     coop::Configure();

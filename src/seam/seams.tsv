@@ -576,3 +576,4 @@ CoopSeamMonicaLeaves	_LEAVE_MONICA_ITEM_CHECK (event_func.cpp), before the game'
 CoopSeamSoundOpened	AudioOutputStart (Kazarov's audio.cpp), its stream just opened	first	view	fast: sound-device
 CoopSeamControllerSpeakerOff	EnsureOpen (controller_speaker.cpp)	first	present	fast: sound-device
 CoopSeamControllerSpeakerNot	FindDevice (controller_speaker.cpp)	first	present	fast: sound-device
+CoopSeamPaneSeen	PresentSettingsFor (main.cpp), CrashInit (crash.cpp)	told	present	fast: local-seats

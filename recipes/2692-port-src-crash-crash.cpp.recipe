@@ -1,0 +1,7 @@
+# port/src/crash/crash.cpp from Chronicle's port/src/crash/crash.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/crash/crash.cpp
+base port/src/crash/crash.cpp
+from b77cd7ac41c94804108fc586e6a33d1c78c452bd
+to 141fda8b05c18e4144296ed35b501d0cf2edfd14
+@@ -738,0 +739,1
++    CoopSeamPaneSeen(&g_dialog, true);

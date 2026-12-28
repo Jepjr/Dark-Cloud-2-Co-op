@@ -1980,6 +1980,10 @@ void CoopSeamRendererEnding();
 // main's Run (main.cpp), once the window and its renderer are made, before the game starts. True: this process is a split screen's
 // window (DC2_SPLIT_WINDOW, present\split_window.cpp) and has run to its end, no game loaded. False, always outside one: the game goes on.
 bool CoopSeamSplitWindow(bool headless);
+// Told where the game leaves out what nobody would see, as a copy without a window (`*seen` its answer, `wanted` what a copy with one has): a player's
+// half of a split screen has none and is seen all the same, so there *seen = wanted. PresentSettingsFor (main.cpp): the FPS counter (DC1
+// DCO-495); CrashInit (crash.cpp): the box that says it crashed. Nothing in any other copy, a test's own halves too.
+void CoopSeamPaneSeen(bool *seen, bool wanted);
 // Kazarov's SyncGamepads (input.cpp), before a controller is opened: false in a split screen's copy for every controller but its own
 // pane's, so its rumble, its light and its button pictures are its player's alone (DC1 DCO-499, 612). True, always outside one: opened.
 bool CoopSeamPadOpens(unsigned int joystick);

@@ -78,6 +78,8 @@ int  CopyNumber();
 
 // This copy is a game the host's copy started for a player of a split screen (present local_games.cpp StartPlayerGame): nobody sees its boot.
 bool HandedSeat();
+// Somebody looks at this copy's half of the window: it was started for a seat by a copy with a window of its own (DC2_LOCAL_SEEN), not by a test's.
+bool PaneSeen();
 // This copy is a player's own window, opened from the lobby of this PC's host (StartOwnWindow).
 bool OwnWindowSeat();
 

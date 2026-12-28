@@ -124,6 +124,11 @@ bool HandedSeat() {
     return std::getenv("DC2_LOCAL_JOIN") != nullptr;
 }
 
+bool PaneSeen() {
+    const char *seen = std::getenv("DC2_LOCAL_SEEN");
+    return HandedSeat() && seen != nullptr && *seen == '1';
+}
+
 bool OwnWindowSeat() {
     return std::getenv("DC2_LOCAL_WINDOW") != nullptr;
 }

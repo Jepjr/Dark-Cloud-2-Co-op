@@ -1,0 +1,7 @@
+# port/src/main.cpp from Chronicle's port/src/main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/main.cpp
+base port/src/main.cpp
+from 1d10beaefc606414263e6f1e2db134cc8fad03c6
+to ecc5da2c547c35f8d3f0e81b299295a1c9ce92cf
+@@ -257,0 +258,1
++    CoopSeamPaneSeen(&settings.show_fps, config.show_fps);
