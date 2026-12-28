@@ -48,12 +48,10 @@
 // checksum's named parts and its first differing frame. Not taken: NetplayTick's 1,001 lines of modes, its swapped peer.
 #pragma once
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -64,6 +62,7 @@
 #include "coop/session/ctl.hpp"
 #include "coop/session/cut_frames.hpp"
 #include "coop/session/delay.hpp"
+#include "coop/session/frame_sweep.hpp"
 #include "coop/session/members.hpp"
 #include "coop/wire/datagram.hpp"
 #include "coop/wire/reader.hpp"
@@ -109,9 +108,9 @@ inline constexpr float        kMaxLook = 64.0f; // a frame's mouse look past ten
 inline constexpr std::uint8_t kHeldMenu = 1;   // the player's own menu is open on its copy
 inline constexpr std::uint8_t kHeldPause = 2;  // the player's own pause is up on its copy
 inline constexpr std::uint8_t kHeldAsked = 4;  // a question of the player's own is up on its copy, asked or asking
-inline constexpr std::uint8_t kHeldAll = kHeldMenu | kHeldPause | kHeldAsked;
+inline constexpr std::uint8_t kHeldAll = kHeldMenu | kHeldPause | kHeldAsked, kHeldAway = 8; // (away: at rest by a word, a hold or an out as the others play on: its hero is safe)
 // The same input with no button, the sticks at rest, nothing said and nothing holding it: what a player whose input does not
-// count is given (a member not counting yet never holds the world: a join never stops it).
+// count is given (a member not counting yet never holds the world: a join never stops it). Its kHeldAway is set, by every rest.
 FrameInput AtRest(const FrameInput &last);
 
 // The session's setting: the delay at a lockstep's start and its least until another copy tells a trip of this copy's messages
@@ -153,7 +152,7 @@ struct LockstepSettings {
     long long load_gone_ms = kLoadGoneMs; // ... and a game's that stands in a load (Silent)
     std::function<double()> frame_ms; // the world's frame now in ms, asked each frame (delay.hpp); nothing: 30 a second
     CutFrames cut; // an arriver's: whom it was cut from as it came here (CutGoesOn)
-    wire::PlayerSet with, giver_cut; // ... and the group it comes to, as its offer was made (OfferHead::in_now); whom its giver was cut from itself (cut_from)
+    wire::PlayerSet with; // ... and the group it comes to, as its offer was made (OfferHead::in_now)
     wire::PlayerSet parted; // a friend's start in a place of its own (s8-drop-in): the players it is apart from, out as parted
     // Where a desync's files go (desync_files.hpp; the link's, which outlives a lockstep): handed what this copy knows as it
     // names the first part and frame that differ. Nothing: none written.
@@ -181,6 +180,7 @@ std::size_t             FrameInputBytes();
 // cannot tell: DC1's kCheckUnknownSilentMs). A copy never heard from is never named gone by it (it has not arrived: the
 // link's start).
 inline constexpr long long kQuietMs = 500;
+inline constexpr long long kUnansweredMs = 100; // ... and one outside the group that talks and has not answered this copy, for that long (AskQuiet): till it has, neither asks the other
 
 // The silence hold (s7-drop-hold; DC1's, its git e8a3b2c77 netplay_hold.cpp, reuse.md): a member whose frame is missing is held,
 // not waited for, once its link has heard nothing for its silence time within this copy's wait, or the wait ran kHoldAfterMs
@@ -189,8 +189,9 @@ inline constexpr long long kQuietMs = 500;
 // leader's copy is silent past its silence time within its wait goes apart in place and plays on (DC1 DCO-877, the same rule
 // and time for every copy): its players a group of their own, nobody named gone, its way back the one way in (link); its quiet
 // counts within its wait, so a stall of its own (its reader's backlog unread) is never its leader's silence. A copy whose game thread alone
-// stands (a save, a slow frame) is not silent: its reader thread says it lives (Endpoint::BeatTo, s14-busy-beat). It is waited for, kHoldAfterMs
-// at most: then its member's copy is held, and its leader's left by the time its game last said a word (twin beat-as-game), one in a load at load_gone_ms. From `from`, the
+// stands (a save, a menu's pictures, a slow frame) is not silent: its reader thread says it lives (Endpoint::BeatTo, s14-busy-beat). It is waited for,
+// kStandMostMs at most (s12-long-stops): then its member's copy is held, and its leader's left by the time its game last said a
+// word (twin beat-as-game), one in a load at load_gone_ms. From `from`, the
 // first frame of the member's the leader lacks, its input is at rest (AtRest of its last) in every copy's step: the leader's
 // silence word (kSilenceHold) says so with every frame message, through the frame the leader's own input reaches, and the gone
 // rule goes on beside play. Its copy, back (a frozen process: its own clock stood too), hears the word: if it took no frame from
@@ -215,6 +216,10 @@ inline constexpr long long kQuietMs = 500;
 // ticks (60 a second), so 120 ms of our 30; at 60 the waking copy's guard below sets itself off by its own short stand.
 inline constexpr long long kSilenceFloorMs = 150;
 inline constexpr long long kHoldAfterMs = 750;
+// How long a copy is waited for whose game stands while its program says it lives (DC1 kBusyHoldMs, netplay_internal.hpp:197: more than twice its
+// longest real load), a leader's and a member's alike; and from when on a game that says nothing counts as one that stands, not as one whose frames come late (DC1 kBusyAfterMs).
+inline constexpr long long kStandMostMs = 15000;
+inline constexpr long long kStandsMs = 200;
 inline constexpr long long kSilenceLearnMs = 3000;
 inline constexpr long long kSilenceTimes = 3;
 inline constexpr long long kStaleFloorMs = 120;
@@ -262,6 +267,7 @@ struct Departure {
     OutWhy    why = OutWhy::kCount; // ... the why it was taken with (kCount: none taken)
     bool      decided = false; // this copy decided it (the silence rule here)
     Tick      lacks = -1;      // ... the first frame of the player's it had not (GoneWord::lacks)
+    Tick      counted = 0;     // ... and from which its input counted by its last In (past the frame it lacks: put out before it stood here, PartsAfter)
     bool      left = false;    // named left (said it quits: its own Leave, left or ended), not dropped
     bool      restarted = false; // out of this copy's group, and its copy heard under a new session since: the one that went is gone
     long long silent_ms = 0;  // how long its copy had been silent when the rule judged it (0: never judged)
@@ -360,6 +366,10 @@ public:
     // stands for it. No further than that copy's frames go (its next and its delay, by its newest message): there it is as near as
     // the link lets it come, or that copy stands in a load of its own. The twin load-level-by-word: over once level.
     bool LateStill() const;
+    bool AwayNow(PlayerNo copy, double frame_ms) const; // it said its players at rest since its last frame message, and that is some frames old
+    // The longest round trip to a copy of the group, in frames begun (nothing: none measured): how far a load's word must reach (rest_word.hpp).
+    std::optional<int> TripFrames() const;
+    void TripMeasured(PlayerNo copy, int frames); // ... by this copy's word, while no message of its own has made it (delay.hpp FirstTrip)
     bool HeldHere() const;  // an own player its leader's silence word holds (not released yet)
     bool RestsHere() const; // ... or released, the frame that gives its first own input not taken yet
     // This copy's frame message to the group: its players' frames the group may lack, what it holds, its last totals.
@@ -436,17 +446,16 @@ public:
         return not_coming_[player.row()].has_value();
     }
     // Two questions (cut_frames.hpp): whether it is cut off and a group of its own players alone; and whether the group it was cut from is still another
-    // than its own, whoever it met since: that one's word of it still counts, and how it comes back there (RejoinsOnly).
+    // than its own, whoever it met since: that one's word of it still counts.
     bool CutOff() const { return cut_.off; }
     bool CutFrom() const { return cut_.off || cut_.company; }
     // Whom this copy steps with now: who hears no rest word of it as it asks to come back, for they would take its players for resting (offer.hpp RestToldTo).
     // Cut off: its own players alone, from the cut itself on (OwnGroup), so another cut on the same frame is told. Company: whom a cut copy met since, and does
     // not ask to take it back. The link's rules and the cases' (link StartArrivalWord, SetWord, AskedOf).
     wire::PlayerSet StepsWith() const, Company() const;
-    wire::PlayerSet CutOutside() const; // whom of the group it was cut from is outside its own still, and has not quit (nobody: it was cut from none)
     using CutFrames = session::CutFrames; // (cut_frames.hpp)
     const CutFrames &CutAt() const { return cut_; }
-    bool Lost(PlayerNo player) const, NobodyServes() const, Silent(PlayerNo player) const, RejoinsOnly(bool leader_comes, wire::PlayerSet there) const; void HeardLeaves(wire::PlayerSet leaving); // one of the group this copy was cut off from, gone from here (CutLost); no copy is left that could take it in; nothing heard of its copy past the gone rule; its way back a rejoin alone; they said they leave
+    bool Lost(PlayerNo player) const, NobodyServes() const, Silent(PlayerNo player) const; void HeardLeaves(wire::PlayerSet leaving); // one of the group this copy was cut off from, gone from here (CutLost); no copy is left that could take it in; nothing heard of its copy past the gone rule; they said they leave
     // The one question of a player who is away, on any copy: is it still to come back? Not once its copy said it quits, nor once the
     // gone rule named it (the waiting word asks it: link leave_release.cpp WaitingWord; an out by its two halves: LeftElsewhere).
     bool ComesBack(PlayerNo player) const {
@@ -456,7 +465,6 @@ public:
     void ToldThrough(Tick frame) {
         told_through_ = std::max(told_through_, frame);
     }
-    void AskedBy(PlayerNo from); // (an ask to be taken in, of one of the group this copy was cut from: that one can serve nobody)
     // An ask of a player's to come back is here (AskedBack): whether it may be offered now, nothing decided of it left to take (link MakeOffers).
     bool Serves(PlayerNo player);
     // This copy, the leader, is in the minority of its group's sums: its own out is on its way (it offers nothing more).
@@ -468,6 +476,9 @@ public:
     // How long a player's copy has been heard of by nothing on its link, now (the words a copy shows of a silent player:
     // s7-leave-release); nothing when no link routes it or nothing ever came on it.
     std::optional<long long> QuietMs(PlayerNo player) const;
+    // Whether this copy and a player's, in no group together, hear each other as far as this one knows: that one is not silent, and answered a probe within
+    // the gone rule's time (AskQuiet asks each such copy, a talking one too). A cable may be out one way alone: then the two are no use to each other (who_serves.hpp).
+    bool Sees(PlayerNo player) const;
     // A member's copy asks to come back by the one way in (the link's offers heard it: it is apart, its frames will not come):
     // its missing frames are held at once, no silence time stood (DC1: the host's hold of a copy heard from apart ends as apart).
     void AskedBack(PlayerNo player);
@@ -529,6 +540,7 @@ private:
     void        GoApart(PlayerNo leader, long long quiet_ms, long long silence_ms); // its leader silent: apart in place
     void        JudgeRestarts(); // a player's copy heard under a new session: its earlier copy gone (s7-join-edges)
     void        JudgeNotComing(); // a player taken in that went on, or quit, before it heard of it: out again (s9-meet-leave)
+    void        ComersOut(); // this copy leads and goes: whom it took in and whose copy is not with the group yet goes out with it (s14-who-serves)
     void        EndOwnHolds(const char *why); // a held copy's own hold over: its own input counts again
     void        PartedFrom(wire::PlayerSet there); // a group of its own by its own going, those who were there out as parted (Part; a newcomer's start)
     void        OwnGroup(Tick from); // this copy's players a group of their own from a frame (Cut, Part)
@@ -544,7 +556,8 @@ private:
     double      StartTrip(PlayerNo copy) const; // a copy's round trip in the start, by its first player; under 0 none
     bool        StartGone(PlayerNo player, long long now) const;
     wire::PlayerSet StartAwaits(bool trips, long long now) const;
-    bool        FillFrames(FrameMessage &message, wire::PlayerSet to, std::size_t share, bool last = false) const, OverOneMessage(PlayerNo copy, const FrameMessage &message) const;
+    bool        FillFrames(FrameMessage &message, wire::PlayerSet to, std::size_t share, Tick on = -1, bool last = false) const, OverOneMessage(PlayerNo copy, const FrameMessage &message) const;
+    void        FillOn(FrameMessage &message, wire::PlayerSet alike, PlayerNo copy, std::size_t share);
     void        SendFrames(const FrameMessage &message, wire::PlayerSet to, bool apart);
     Tick        LastIn(PlayerNo player) const; // the frame its input counts from by its newest In, this copy's own not yet taken too
     void        SendSilence(PlayerNo player, bool answer), SendSilenceWord(PlayerNo player, bool answer, Tick from, Tick first, wire::PlayerSet to);
@@ -556,6 +569,7 @@ private:
     void        Drop(PlayerNo player, long long silent_ms, std::optional<OutWhy> why = std::nullopt, Tick lacks = -1);
     void        SetApart(PlayerNo player, Tick from); // its copy's totals from this frame on are not the group's: none is compared, no mark of one kept
     void        SendGone(PlayerNo player), SendGoneWord(PlayerNo player, wire::PlayerSet to, Tick first);
+    void OutsRide(Tick frame), RestGone(PlayerNo player); Tick LentThrough(PlayerNo player) const; // this copy's decisions, on its own frame `frame` at the earliest
     void        SendLeave();
     bool        Answered() const; // this copy's words answered by every copy that still can (Flush)
     void        LeaderGap(long long now); // the leader's word of this copy's inputs stands still too long: an input given since is due
@@ -587,6 +601,8 @@ private:
     Tick                 next_ = 0;
     Tick                 own_last_[kMaxPlayers];       // an own player's last frame given (Input), -1 none
     Tick                 acked_[kMaxPlayers][kMaxPlayers]; // [copy's player][own player]: what that copy said it holds
+    bool                 rests_[kMaxPlayers] = {};         // the newest word of the player's copy is a rest word's: its game thread is away (or was, a moment ago)
+    FrameSweep           sweep_[kMaxPlayers];              // which of its missing frames each player's copy is sent next
     bool                 heard_from_[kMaxPlayers] = {};    // a frame message came from the player's copy
     Tick                 totals_heard_[kMaxPlayers];       // the newest frame whose total the player's copy told, -1 none
     Tick                 heard_next_[kMaxPlayers] = {};    // the newest next the player's copy said: where its group stands
@@ -598,6 +614,7 @@ private:
     Departure            departed_[kMaxPlayers];
     Departure            twin_quit_[kMaxPlayers]; // the twin quit-mark-kept: the Leave of a copy that quit, forgotten, for its In
     wire::PlayerSet      away_;                       // the players in another place (out as parted, or left by this copy's own going)
+    long long            stood_at_[kMaxPlayers] = {}; // when a member's game was last seen to stand as this copy waited for it (0: never)
     long long            probe_at_[kMaxPlayers] = {}; // the next probe of a quiet member's link, and the gap after it
     long long            probe_gap_[kMaxPlayers] = {};
     long long            quiet_asked_ms_[kMaxPlayers] = {}; // the last probe of a player in no group with this copy (AskQuiet)
@@ -607,6 +624,7 @@ private:
     std::uint32_t        session_of_[kMaxPlayers] = {}; // each player's copy's session as this copy read its datagrams (0: none yet)
     bool                 restarted_[kMaxPlayers] = {};  // ... a new one read, not judged yet (JudgeRestarts)
     std::optional<OutWhy> not_coming_[kMaxPlayers];         // (NotComing)
+    wire::PlayerSet      took_in_;                    // whom this copy's own In took in, here (ComersOut)
     Tick                 leaving_ = -1;               // this copy's own Leave: the frame its outs ride (-1: not leaving)
     LeaveWhy             leaving_why_ = LeaveWhy::kLeft; // ... and its why
     wire::PlayerSet      linked_;                     // the session's players at the start: a Leave is heard from them, and a quit's said to them, cut off too
@@ -798,7 +816,7 @@ struct SilenceWord {
     Tick       through = 0;
     bool       released = false;
     bool       answer = false;
-    FrameInput rest;
+    FrameInput rest = AtRest(FrameInput{});
     Tick       first = 0; // the held player's last frames before `from`, from this one on, for a copy that lacks them (none: none does)
     std::vector<FrameInput>           inputs;
     std::vector<std::vector<Command>> commands;
@@ -807,92 +825,5 @@ void                       WriteSilenceWord(wire::Writer &w, const SilenceWord &
 std::optional<SilenceWord> ReadSilenceWord(wire::Reader &r);
 // The answer's parts must be `count` (this build's parts): another build's are refused.
 std::optional<PartsSay> ReadPartsSay(wire::Reader &r, std::size_t count);
-
-// The answer a copy's Endpoint reader thread gives for it while its game thread is in a load (s7-loads; transport SetAnswer):
-// to every frame message of its group, a RestWord for its players through that message's next + delay (the bound a live copy's
-// inputs keep), at most `cap` (kKept: what this copy can hold of the group's frames to replay). It reads only the datagram and
-// what it was given here, never the game nor the Lockstep (the game thread's), and sends through the Endpoint's one sender.
-// Its numbers are the reader thread's, read by the game thread at any time (Load).
-class LoadWord {
-public:
-    struct Own {
-        PlayerNo   player;
-        Tick       from = 0; // its first frame not given before the load
-        FrameInput input;    // at rest
-    };
-    LoadWord(transport::Endpoint &endpoint, wire::PlayerSet own, wire::PlayerSet group, wire::PlayerSet hearers, std::vector<Own> players, int delay, Tick cap);
-    void Heard(const transport::Received &received); // the reader thread's
-    Tick Through() const { // the last frame its words said (below every player's `from`: none said)
-        return through_.load();
-    }
-    long long words() const {
-        return words_.load();
-    }
-    bool capped() const { // a word stopped at the cap: the group waited for this copy's load past kKept
-        return capped_.load();
-    }
-    const std::vector<Own> &players() const {
-        return players_;
-    }
-    // One frame has one giver (the game thread's, before it gives its own input for `frame`): where no word has reached the frame,
-    // which is where this copy has caught up with every message its reader thread has answered, the frame is its own input's and no
-    // word says it after; a copy still behind claims nothing. The words go on past it, so the group never waits for a copy that
-    // falls behind again. Returns Through, read with the claim.
-    Tick Claim(Tick frame);
-
-private:
-    transport::Endpoint &endpoint_;
-    wire::PlayerSet      own_;
-    wire::PlayerSet      group_, hearers_; // whose frames move the word (a load's: every player another copy plays); whom it is said to
-    std::vector<Own>     players_;
-    int                  delay_;
-    Tick                 cap_;
-    std::atomic<Tick>      through_{-1}; // (written by the reader thread alone, under lock_)
-    std::mutex             lock_;        // a word's frames and a claim's: never both one frame's
-    Tick                   claimed_ = -1; // the last frame its own input gives (under lock_)
-    std::atomic<long long> words_{0};
-    std::atomic<bool>      capped_{false};
-};
-
-// A copy's load from its start to its being with the group again (s7-loads), on the game thread: made as the load starts, it
-// sets the copy's LoadWord as its Endpoint's answer for its own players from their last frame given; Keep, before each frame's
-// own input once the load is over, puts its players at rest through what the word has said (so the copy's own messages say the
-// same, and its own input for those frames is dropped); Behind: the group past this copy at all (its replay goes on, at once);
-// End, once it is not, takes the word back and puts them at rest through its last frame: from the frame after, their own input
-// counts (its replay's own inputs gave every frame to Next() + delay - 1, past a word stopped at its cap too). The replay
-// is part of the load, to the group's own frame (not to within the delay, which would leave the group's next frames waiting on
-// this copy's first inputs): the group never waits for it. A copy closed in a load: the word taken back.
-// `held`: the group's frames this copy can hold to replay (kKept; past them the word stops and the group waits, said). The
-// selftest's load past it gives a smaller one, so that path runs in a second, not after half a minute of load.
-class Load {
-public:
-    Load(transport::Endpoint &endpoint, Lockstep &lockstep, Tick held = kKept);
-    // An arriver's (offer.hpp): the word its link set as its Endpoint's answer when it opened, before any lockstep (its players at
-    // rest from frame 0, with no cap: its replay reads the leader's log, not only what its ring holds), taken on by the lockstep
-    // the offer made, as a load's: kept, ended once the arriver is with its group.
-    Load(transport::Endpoint &endpoint, Lockstep &lockstep, std::shared_ptr<LoadWord> word);
-    Load(const Load &) = delete;
-    Load &operator=(const Load &) = delete;
-    ~Load();
-    void Keep();
-    bool Behind() const;
-    bool End(); // whether it ended (this copy with its group again)
-    // The word taken back now, behind the group or not (a copy that leaves in a load or its replay, s7-leave): its players at
-    // rest through what the word said, so the frame its Leave gives comes after every frame the word gave.
-    void Stop();
-    Tick From() const {
-        return from_;
-    }
-    const LoadWord &word() const {
-        return *word_;
-    }
-
-private:
-    transport::Endpoint      &endpoint_;
-    Lockstep                 &lockstep_;
-    std::shared_ptr<LoadWord> word_;
-    Tick                      from_ = -1;
-    bool                      answering_ = false;
-};
 
 } // namespace coop::session

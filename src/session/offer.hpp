@@ -30,6 +30,7 @@
 #include <mutex>
 #include <optional>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include "coop/core/max_players.hpp"
@@ -38,7 +39,9 @@
 #include "coop/session/command.hpp"
 #include "coop/session/ctl.hpp"
 #include "coop/session/lockstep.hpp"
+#include "coop/session/rest_word.hpp"
 #include "coop/session/members.hpp"
+#include "coop/session/who_serves.hpp"
 #include "coop/transport/socket.hpp"
 #include "coop/wire/datagram.hpp"
 #include "coop/wire/reader.hpp"
@@ -77,7 +80,7 @@ enum class OfferWhat : std::uint8_t {
     kFrames, // consecutive frames of the leader's log, from a frame
     kNeed,   // an ask alone: which pages of its list the arriver needs (s8-page-diff), said again till the head says their bytes
     kPages,  // a piece of those pages' bytes, from a byte offset
-    kGone,   // the answer to an ask of an offer this copy no longer serves
+    kGone,   // the answer to an ask of an offer this copy no longer serves; and as an ask, on the channel: the offer of that number is refused, none is asked for
     kGivenUp, // the answer of a copy that serves no offer any more: its players leave the session (its link's Close), so an
               // arriver asks nobody there again (DC1 coop-joingiveup's word; a kind of its own, never read as a Leave: DCO-961)
     kCount
@@ -105,10 +108,17 @@ struct OfferAsk {
     // kNeed alone: the need's bytes from `at` (a multiple of kNeedPieceBytes), and how many it has in all.
     std::uint32_t              need_bytes = 0;
     std::vector<unsigned char> need;
+    StandingWord               standing; // number 0 alone: its group's standing as this ask is sent, not as it began (who_serves.hpp)
     friend bool operator==(const OfferAsk &, const OfferAsk &) = default;
 };
 void                    WriteOfferAsk(wire::Writer &w, const OfferAsk &ask);
 std::optional<OfferAsk> ReadOfferAsk(wire::Reader &r);
+// An offer refused with none asked for in its place: its ask is over, or it came where none is open (kOfferOver). On the channel, so that no group waits
+// for a player who does not come.
+void SayRefusal(Ctl &ctl, PlayerNo giver, std::uint32_t number);
+std::optional<std::uint32_t> ReadRefusal(wire::Reader &r);
+class Arrival;
+void SayAskOver(Ctl &ctl, const Arrival &arrival); // an ask given up: the offer it had refused, or, none heard yet, that it asks no more (number 0)
 
 struct OfferHead {
     std::uint32_t number = 0;
@@ -129,8 +139,8 @@ struct OfferHead {
     Group         group;                    // the member table in force at F (before F's own commands): the arriver in it when
                                             // its In was taken before F (pads_from then its own there), else not (pads_from > F)
     FrameInput    before[kMaxPlayers] = {}; // each player's input on the frame before F
-    wire::PlayerSet cut_from;               // whom its giver was itself cut from, outside its group still (Lockstep::CutOutside): with nobody, its group is the one it always was
     wire::PlayerSet in_now;                 // the group it comes to, as the offer is made: an old anchor's (group) may be from before its giver was in
+    StandingWord standing;                  // its giver's group's standing, as this head is sent (who_serves.hpp)
     friend bool operator==(const OfferHead &, const OfferHead &) = default;
 };
 
@@ -183,14 +193,22 @@ public:
     void Log(const LoggedFrame &frame);
     // The players who asked for an offer and have none (the reader thread notes each ask).
     std::vector<PlayerNo> Waiting() const;
-    // Whether its newest ask is of the arrival it stands by now (`number`: its word's), not one from before it went on: that is over, and nobody awaits its
-    // offer (nothing else says so: twin ask-for-good). For who plays with others: that copy's ask ends as it goes on; one alone asks on by its first number.
-    bool StillAsks(PlayerNo asker, std::uint32_t number) const;
-    // Whom this copy was cut from (Lockstep::CutOutside), said with each offer made from here.
-    void CutFrom(wire::PlayerSet outside);
     // The offer to an arriver, made when it asked (its In rides the caller's next input at once, so an arriver that asks before
     // an area begins is in by its start): its head, sent at once; from here the reader thread serves it. With no anchor yet, its
     // head says its anchor is to come and the next Anchor binds it (an arriver's ask of its head then says it).
+    // Its own group's standing, given anew each frame: said with every head. And the newest that came with an ask of a player's (who_serves.hpp).
+    void Stands(const StandingWord &standing) {
+        std::lock_guard<std::mutex> hold(lock_);
+        standing_ = standing;
+    }
+    struct AskSays {
+        std::uint32_t session = 0;
+        StandingWord  standing;
+    };
+    AskSays SaidBy(PlayerNo arriver) const {
+        std::lock_guard<std::mutex> hold(lock_);
+        return said_[arriver.row()];
+    }
     OfferHead Make(PlayerNo arriver, Tick pads_from, wire::PlayerSet in_now, bool far = false);
     // The offer by the state (s8-state-offer): the state before frame `from`, the lockstep's next, taken now and packed on a thread
     // of its own: its head, "to come", is sent at once, the log kept from `from`, and StateBytes binds its bytes (nothing when
@@ -207,8 +225,15 @@ public:
     std::uint64_t PlaceOf(PlayerNo arriver) const;
     LetGo         TakeLetGo(PlayerNo arriver);
     std::uint32_t ArrivalOf(PlayerNo arriver) const; // the arrival its newest ask said
+    // Its arriver takes the offer of that number no more, and asks for none (SayRefusal's word; 0: whichever, it heard of none). False: no offer was open.
+    bool Refused(PlayerNo arriver, std::uint32_t number);
+    // Its copy (of that session) says it stands in a group: what it asked before it had one is over. It asked every copy then, and one of them served it; the
+    // others had it waiting for good, and took it in anew as they came to lead (s14-who-serves).
+    void StandsInGroup(PlayerNo player, std::uint32_t session);
     // The arriver's offer let go (it is with the group, or gone), and the log's frames only it read.
     void Done(PlayerNo arriver);
+    // Its arriver out again after that offer's In: over too, and the leader learns it as from the arriver's own word (TakeLetGo), which comes later.
+    void OutAgain(PlayerNo arriver);
     // No anchor is wanted (every player of the session in, no offer open: link.cpp AnchorWanted): the anchor and the log let go,
     // so a full group keeps no frames (it logged every frame to the session's end: s8-join's review). With an offer open it
     // keeps both. An ask after it gets a head the next Anchor binds (Make).
@@ -273,7 +298,8 @@ private:
     std::deque<LoggedFrame>         log_;
     std::optional<Made>             made_[kMaxPlayers];
     bool                            waiting_[kMaxPlayers] = {};
-    wire::PlayerSet                 cut_from_; // (CutFrom)
+    StandingWord                    standing_; // (Stands)
+    AskSays                         said_[kMaxPlayers]; // (SaidBy)
     std::uint64_t                   place_[kMaxPlayers] = {}; // (PlaceOf)
     std::uint32_t                   arrival_[kMaxPlayers] = {}; // (ArrivalOf)
     LetGo                           let_go_[kMaxPlayers] = {}; // (TakeLetGo)
@@ -324,8 +350,8 @@ public:
     void StandsBy(std::uint32_t arrival) {
         stands_by_ = arrival;
     }
-    std::uint32_t StoodBy() const {
-        return stands_by_;
+    void Stands(const StandingWord &standing) { // (its own group's, given anew each frame: said with each ask as it is then)
+        standing_ = standing;
     }
     // Its offer's state did not go in here: that offer let go, another asked for, its place said with the ask.
     void Refuse();
@@ -360,13 +386,21 @@ public:
         return given_up_;
     }
 
+    // ... and that copy's session (wire Header::session).
+    std::uint32_t ServerSession() const {
+        return server_session_;
+    }
     // The player whose copy made the offer (its head heard).
     std::optional<PlayerNo> Server() const {
         return server_;
     }
-    // The players whose copies said they give up, of those it asked: they leave the session (Lockstep::HeardLeaves).
-    wire::PlayerSet Leaving() const {
-        return leaving_;
+    // The players whose copies said they give up, of those it asked: they leave the session (Lockstep::HeardLeaves). Once each: one who starts again and is
+    // heard while another copy is still asked had left anew each frame (s14-who-serves; case three-back-again).
+    wire::PlayerSet TakeLeaving() {
+        return std::exchange(leaving_, wire::PlayerSet{});
+    }
+    const wire::PlayerSet &asked() const { // whom it asks still
+        return asked_;
     }
 
     struct Counts {
@@ -401,11 +435,13 @@ private:
     PlayerNo                    own_;
     wire::PlayerSet             asked_;  // the players of the copies it may ask (less any that gave up)
     wire::PlayerSet             leaving_; // ... and those that did
+    std::uint32_t               server_session_ = 0;
     std::optional<PlayerNo>     server_; // the player whose copy sent its head: its pieces are asked of that copy alone
     End                         given_up_ = End::kNone;
     std::optional<OfferHead>    head_;
     std::uint64_t               place_ = 0;
     std::uint32_t               stands_by_ = 0;
+    StandingWord                standing_;
     std::uint32_t               refused_ = 0; // the offer whose state did not go in: its head is not taken again
     bool                        over_ = false; // ... or one not refused and done with (Over)
     long long                   head_asked_ms_ = -1;

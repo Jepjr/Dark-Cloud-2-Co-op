@@ -127,6 +127,15 @@ void Configure() {
             stall = stall != nullptr ? stall + 1 : nullptr;
         }
     }
+    if (const char *crash = std::getenv("DC2_ROW_CRASH"); crash != nullptr) {
+        std::sscanf(crash, "%d:%lld:%lld", &g_link_row.crash.copy, &g_link_row.crash.tick, &g_link_row.crash.ms);
+    }
+    if (const char *word = std::getenv("DC2_ROW_WORD_FRAMES"); word != nullptr) {
+        std::sscanf(word, "%d:%lld", &g_link_row.word_copy, &g_link_row.word_frames);
+    }
+    if (const char *close = std::getenv("DC2_ROW_WINDOW_CLOSE"); close != nullptr) {
+        std::sscanf(close, "%d:%lld", &g_link_row.window_copy, &g_link_row.window_ms);
+    }
     if (const char *catchup = std::getenv("DC2_ROW_CATCHUP"); catchup != nullptr) {
         std::sscanf(catchup, "%d:%d", &g_link_row.catchup_copy, &g_link_row.catchup_ms);
     }

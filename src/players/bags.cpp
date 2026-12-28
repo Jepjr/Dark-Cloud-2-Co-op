@@ -25,6 +25,7 @@
 #include "coop/players/file_reader.hpp"
 #include "coop/players/loan.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/kept_file.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
@@ -1096,7 +1097,7 @@ void LandSaved(const std::vector<SavedParcel> &parcels, bool foreign) {
     for (const SavedParcel &parcel : parcels) {
         CGameDataUsed item;
         std::memcpy(static_cast<void *>(&item), parcel.item.data(), parcel.item.size());
-        if (item.item_no <= 0 || item.item_no >= ITEM_NO_MAX || GetItemDataType(item.item_no) == ITEM_DATA_NONE) {
+        if (!IsGameItem(item.item_no)) {
             continue; // (no item of this game's: a file from elsewhere)
         }
         const int item_no = item.item_no;
@@ -1476,12 +1477,6 @@ bool ParseCarried(const unsigned char *data, std::size_t size, ProfileName &reco
 }
 
 } // namespace
-
-bool ItemInReach(const unsigned char *bytes) {
-    CGameDataUsed item;
-    std::memcpy(static_cast<void *>(&item), bytes, sizeof item);
-    return item.item_no < ITEM_NO_MAX;
-}
 
 bool CarriedBagsFit(const unsigned char *data, std::size_t size) {
     ProfileName           record{};

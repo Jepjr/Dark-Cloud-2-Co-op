@@ -70,7 +70,7 @@ void SwapsAgreed();
 // The picks and goes as the story question's bytes carry them to an arriver, and sum them.
 constexpr std::size_t      kBytes = 4 * (3 * 8 + 1 + 5 * kMaxPlayers);
 std::vector<unsigned char> Bytes();
-bool                       Take(std::span<const unsigned char> bytes); // false: malformed, nothing taken
+bool                       Take(std::span<const unsigned char> bytes, bool put = true); // false: malformed, nothing taken (put false: only whether they are)
 
 // The line a player who arrives on a floor its group stands on already is told (it missed the floor's opening and its seal picture), or
 // "": the floor limits no hero, or nobody here plays that one.

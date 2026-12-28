@@ -296,7 +296,7 @@ void LookFrom(Link &l, wire::PlayerSet group, session::Tick frame) {
     if (had.apart.Any() && !l.words.shadow) {
         l.words.shadow = sync::ShadowStart();
         if (l.words.shadow && !sync::ShadowPutBehind(*l.words.shadow, l.words.behind.data(), l.words.behind.size())) {
-            coop::LogLine("link: the group's last look at the world is malformed: this copy's begins here\n");
+            coop::LogLine("FAULT: link: the group's last look at the world, checked as it came, does not go in: this copy's begins here\n");
         }
         coop::LogTold(g_told, "row: world words apart frame=" + std::to_string(frame) + " from=" + std::to_string(had.apart.Parted()));
     }
@@ -337,11 +337,6 @@ void ChangeApart(Link &l, const std::vector<ApartStep> &steps, session::Tick fra
     ApartChange::Change(l, steps, frame, before);
 }
 
-// An out taken, as the record has it.
-Apart OutState(session::OutWhy why) {
-    return why == session::OutWhy::kParted ? Apart::kParted : session::SaidQuit(why) ? Apart::kQuit : Apart::kDropped;
-}
-
 // Who went to another place and who came back, as the frame's commands say it (every copy of the group reads the same, so the look
 // begins and ends on one frame and the numbers stay alike); a copy cut off is a group of its own.
 // anchored: FollowWords'.
@@ -350,24 +345,12 @@ void FollowApart(Link &l, const session::Due &due, bool anchored) {
     const bool                   cut = FirstCut(l);
     const wire::PlayerSet        were = PlayersOf(had.apart.Parted()); // (who stood elsewhere already: their words are of now)
     std::optional<session::Tick> told_from; // (a cut's parting in place: the first of this group's frames its copy lacks)
-    std::vector<ApartStep>       steps;
-    if (l.lockstep->CutOff()) {
-        ApartStep &step = steps.emplace_back(ApartStep{ApartStep::Kind::kCut, CutParted(l).bits()});
-        for (PlayerNo player : AllPlayers()) {
-            step.quit |= l.lockstep->Quit(player) && !l.start.own.Has(player) ? wire::PlayerSet::Of(player).bits() : 0u;
-        }
-    } else {
+    std::vector<ApartStep>       steps = session::ApartSteps(*l.lockstep, due, l.start.own, CutParted(l));
+    if (!l.lockstep->CutOff()) {
         for (const session::Outcome &outcome : due.applied ? due.applied->outcomes : std::vector<session::Outcome>{}) {
-            if (outcome.refusal != session::Refusal::kNone) {
-                continue;
-            }
-            if (const std::optional<session::OutCommand> out = session::AsOut(outcome.command)) {
-                steps.push_back(ApartStep{ApartStep::Kind::kOut, wire::PlayerSet::Of(out->player).bits(), OutState(out->why)});
-                if (const std::optional<session::Tick> from = session::ToldFrom(had.apart, *out)) {
-                    told_from = std::min(told_from.value_or(*from), *from);
-                }
-            } else if (const std::optional<session::InCommand> in = session::AsIn(outcome.command)) {
-                steps.push_back(ApartStep{ApartStep::Kind::kIn, wire::PlayerSet::Of(in->player).bits()});
+            const std::optional<session::OutCommand> out = outcome.refusal == session::Refusal::kNone ? session::AsOut(outcome.command) : std::nullopt;
+            if (const std::optional<session::Tick> from = out ? session::ToldFrom(had.apart, *out) : std::nullopt) {
+                told_from = std::min(told_from.value_or(*from), *from);
             }
         }
         if (l.held_parts) { // (a test's: by the group's frame, on every copy that steps it)
@@ -393,10 +376,18 @@ void FollowApart(Link &l, const session::Due &due, bool anchored) {
     });
     if (cut) {
         sync::ThingsCut(); // (a town being built: what stands in it by now is in both worlds)
-        DoorNumbers(l.start.own, SessionRow(*LowestOf(l.start.own)).away.door); // (an arrival where it stands: the group it left was there first)
+        for (PlayerNo player : AllPlayers()) { // (its offers were its old group's: who was coming comes to that one, or asks anew)
+            if (l.offers && l.offers->Offered(player)) {
+                l.offers->Done(player);
+            }
+        }
         for (PlayerNo player : AllPlayers()) {
             const PlayerAway &away = SessionRow(player).away;
             l.said_before[player.row()] = were.Has(player) ? session::SaidPlace{} : session::SaidPlace{away.stands, away.number};
+        }
+        // (a cut numbers nobody, DC1 DropApart: whoever was there first is so still, on either side. Its world judged wrong, it left the group: DC1 SplitTo)
+        if (l.lockstep->CutAt().stale) {
+            DoorNumbers(l.start.own, SessionRow(*LowestOf(l.start.own)).away.door);
         }
     }
     LookFrom(l, GroupAt(l, due.frame), due.frame);
@@ -419,7 +410,7 @@ void DoorWords(Link &l, wire::PlayerSet go, bool here) {
     WordsHad             &had = sync::Had();
     const session::Tick   next = l.lockstep->Next();
     const wire::PlayerSet group = GroupAt(l, next); // (the goers among them still, so none of them is parted)
-    ChangeApart(l, {ApartStep{ApartStep::Kind::kParts, (here ? group.Without(go) : go).bits()}}, next, [](const ApartRecord &) {});
+    ChangeApart(l, {ApartStep{.kind = ApartStep::Kind::kParts, .players = (here ? group.Without(go) : go).bits()}}, next, [](const ApartRecord &) {});
     LookFrom(l, here ? go : group.Without(go), next);
     sync::FollowThings(had.group);
 }
@@ -561,6 +552,10 @@ void HeardWords(Link &l, const transport::Received &received) {
         for (const session::WordsMark &mark : session::ReadWordsMarks(reader).value_or(std::vector<session::WordsMark>{})) {
             l.words.kept.HasThem(from, mark);
         }
+        return;
+    }
+    if (received.datagram.header().kind == wire::Kind::kStanding) {
+        StandingHeard(l, received);
         return;
     }
     wire::Reader                                            reader = received.datagram.payload("world words");

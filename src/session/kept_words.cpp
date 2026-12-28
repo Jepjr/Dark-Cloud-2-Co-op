@@ -47,7 +47,7 @@ wire::PlayerSet ApartOf(const WordsHad &had, wire::PlayerSet own, wire::PlayerSe
 }
 
 bool ComesByMeeting(const WordsHad &had, PlayerNo player, bool in, Tick from, std::optional<Tick> at) {
-    return had.apart.Of(player) == Apart::kParted || (in && had.apart.Of(player) == Apart::kComing && (!at || *at <= from));
+    return (had.apart.Away() >> player.row() & 1u) != 0 || (in && (had.apart.Coming() >> player.row() & 1u) != 0 && (!at || *at <= from));
 }
 
 namespace {

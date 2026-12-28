@@ -11,6 +11,8 @@ namespace coop::state {
 
 struct BuiltAlike;
 struct SnapshotPrep;
+struct SetRead;
+class PartsMs;
 
 // A name of the place this copy stands in, its files loaded: the same on two copies only on the same floor of the same dungeon,
 // or in the same town, with the same house or sub map and the same scene under way. 0: nowhere a state is put (a mode being
@@ -45,7 +47,8 @@ bool TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> pr
 
 // Another copy's bytes (unpacked) and its pad block put here, between two frames. This copy's own options stay its own, but Time
 // Speed, the session's. alike: snapshot.hpp SnapshotApplyBytes. False (why): nothing of the set written.
-bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why);
+// read, parts: the same.
+bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why, const SetRead *read, PartsMs *parts);
 
 // The fish prizes' table a script loads and reads (menuaqua.cpp LoadFishPrize, GetFishPrize): each copy's own file, its kind (0, 1) or
 // -1 for none loaded; and this copy's made the giver's, before a put.

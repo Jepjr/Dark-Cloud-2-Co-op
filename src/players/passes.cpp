@@ -18,6 +18,7 @@
 #include "coop/players/bodies.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/body_files.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/hero_effects.hpp"
@@ -508,7 +509,15 @@ int &CoopSeamNpcHealCnt() {
 }
 
 void CoopSeamPlayerPass(void (*pass)(), int draw) {
-    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(); }, draw != 0);
+    EachPlayer(
+        [&](std::optional<coop::PlayerNo> player) {
+            if (player && draw == 0) {
+                coop::SafePass(*player, pass);
+            } else {
+                pass();
+            }
+        },
+        draw != 0);
 }
 
 // MainKeyCore's map reveal (the game's block, moved unchanged): the floor's map is revealed where each member stands. The twin

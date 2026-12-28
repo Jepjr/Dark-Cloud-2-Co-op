@@ -625,6 +625,13 @@ public:
     double RoundTrip(PlayerNo player) const {
         return rtt_[player.row()];
     }
+    // The way there and back as an arriver's word measured it, for a copy no echo has come from yet: its first delay follows it (DC1's
+    // StarJoinDelay, netplay_join.cpp:1185: by the acknowledged round trip); the first echo takes its place in the average.
+    void FirstTrip(PlayerNo player, double ms) {
+        if (rtt_[player.row()] < 0.0) {
+            rtt_[player.row()] = ms;
+        }
+    }
     int Told(long long now) const {
         return ToldBy(wire::PlayerSet::All(), now);
     }

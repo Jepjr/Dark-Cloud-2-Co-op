@@ -204,7 +204,8 @@ Due Lockstep::Take() {
         silence_said_[row] = false;
         asked_back_[row] = false;
         probe_gap_[row] = 0;
-        heard_from_[row] = false;
+        heard_from_[row] = rests_[row] = false;
+        sweep_[row] = FrameSweep{};
         heard_next_[row] = 0;
         pace_of_[row] = CatchUpPace{};
         totals_heard_[row] = -1;
@@ -229,6 +230,7 @@ Due Lockstep::Take() {
                     " out at frame " + std::to_string(due.frame),
                 due.frame + 1, out->why == OutWhy::kCatchUp ? std::optional<Tick>(due.frame + 1) : std::nullopt); // (a catch-up's: its play counted through it)
             cut_.past_gone = cut_.past_gone || out->why == OutWhy::kDropped;
+            cut_.stale = cut_.stale || out->why == OutWhy::kCatchUp;
         } else if (out && !settings_.own.Has(out->player)) {
             if (out->hero) { // (a friend new in the session: s8-drop-in)
                 forget(out->player);
@@ -238,12 +240,10 @@ Due Lockstep::Take() {
                 }
             }
             Departure &gone = departed_[out->player.row()];
-            // (one elsewhere, named gone by a cut copy's own gone rule, Lost: how it went out of its group stands, for NobodyServes asks that)
-            if (out->why != OutWhy::kDropped || !group || group->in.Has(out->player) || SwitchOn(TestSwitch::kLostOnlyAsks)) {
-                gone.taken = due.frame;
-                gone.out = std::max(gone.out, due.frame);
-                gone.why = out->why;
-            }
+            gone.taken = due.frame;
+            gone.counted = std::max(gone.counted, group ? group->pads_from[out->player.row()] : Tick{0});
+            gone.out = std::max(gone.out, due.frame);
+            gone.why = out->why;
             if (out->why == OutWhy::kParted) {
                 away_ = away_.With(wire::PlayerSet::Of(out->player));
             }
@@ -265,6 +265,7 @@ Due Lockstep::Take() {
         }
         const std::optional<InCommand> in = outcome.refusal == Refusal::kNone ? AsIn(outcome.command) : std::nullopt;
         if (in && !settings_.own.Has(in->player)) {
+            took_in_ = settings_.own.Has(outcome.sender) ? took_in_.With(wire::PlayerSet::Of(in->player)) : took_in_.Without(wire::PlayerSet::Of(in->player));
             departed_[in->player.row()].restarted = false; // (the copy that asked is the one taken in, though this one heard it under two
             parted_ = false;                               // sessions before its first In; and this copy's going is over: it has company)
         }
@@ -329,13 +330,19 @@ Due Lockstep::Take() {
 
 // ---- the input delay (delay.hpp) ----
 
+// A copy whose game thread is away takes no frame meanwhile, whatever the time: none of this copy's inputs is late for it. Run after as if it
+// played, by the clock, a copy out of the same load first took at once every frame that one had said, and stood for its next word.
+bool Lockstep::AwayNow(PlayerNo copy, double frame_ms) const {
+    return rests_[copy.row()] && static_cast<double>(NowMs() - pace_of_[copy.row()].NewestAt()) > 3.0 * frame_ms;
+}
+
 bool Lockstep::LateStill() const {
     if (SwitchOn(TestSwitch::kLoadLevelByWord)) {
         return false;
     }
     const double frame_ms = settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
     for (PlayerNo copy : AllPlayers()) {
-        if (!Elsewhere().Only(InNow()).Has(copy) || !heard_from_[copy.row()] || next_ > heard_next_[copy.row()] + delay_.HeardDelay(copy)) {
+        if (!Elsewhere().Only(InNow()).Has(copy) || !heard_from_[copy.row()] || AwayNow(copy, frame_ms) || next_ > heard_next_[copy.row()] + delay_.HeardDelay(copy)) {
             continue;
         }
         const double ahead = (static_cast<double>(next_ - 1 + delay()) - pace_of_[copy.row()].FrameBy(NowMs(), frame_ms)) * frame_ms;
@@ -346,6 +353,19 @@ bool Lockstep::LateStill() const {
         }
     }
     return false;
+}
+
+void Lockstep::TripMeasured(PlayerNo copy, int frames) {
+    delay_.FirstTrip(copy, frames * (settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0));
+}
+
+std::optional<int> Lockstep::TripFrames() const {
+    const double frame_ms = settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
+    double       longest = -1.0;
+    for (PlayerNo copy : AllPlayers()) {
+        longest = Elsewhere().Only(InNow()).Has(copy) ? std::max(longest, delay_.RoundTrip(copy)) : longest;
+    }
+    return longest < 0.0 ? std::nullopt : std::optional(static_cast<int>(std::ceil(std::min(longest / frame_ms, static_cast<double>(kMaxDelay)))));
 }
 
 bool Lockstep::Live() const {

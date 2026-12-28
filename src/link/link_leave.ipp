@@ -4,6 +4,8 @@
 // the group (Lockstep::Part); on every other copy the taker steps out. A house's door parts within its step (CoopSeamTownDoorTaken), any
 // other way out between two steps (LeaveFrame; players leave.hpp: the question's press, or the menu's act).
 
+void StandOver(Link &l); // (link_loads.ipp: a word for a stop of this copy's game, taken back or taken on)
+
 enum class Way { kTogether, kGoes, kStays, kWaits }; // nobody parts; this copy's players go, or stay; not now (DoorWaits)
 
 // The way out that is no door: its arrival's number names what lies behind it (players.hpp kWayBehind), so two that came to a floor by
@@ -153,6 +155,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
                               (here ? " goes" : " stays"));
     DoorWords(l, go, here);
     if (here) {
+        StandOver(l);
         if (l.load) {
             l.load->Stop();
             l.load.reset();

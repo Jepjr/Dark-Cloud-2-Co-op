@@ -6,6 +6,7 @@ void CoopSeamFramePads() {
     if (link::g_pads_watch != nullptr) {
         link::g_pads_watch();
     }
+    PaceFree(false); // (the frame that gave its clock's wait up is over: link_state.ipp StateReturn)
     link::Link &l = link::g_link;
     link::PartsStart(l); // (a join's frames over 30 ms said by their parts: link_frame_parts.ipp)
     link::SteamLinkFrame(); // (this copy's Steam friends: a friend's code picked is asked below, theirs punched)
@@ -33,8 +34,10 @@ void CoopSeamFramePads() {
         return;
     }
     session::Lockstep &lockstep = *l.lockstep;
+    link::StandOver(l);
     if (TakeMenuOnlyFrame() && l.due) { // the world did not step in this loop: the frame not stepped yet goes in again
         link::PutDue(*l.due, true);
+        link::StandArmed(l);
         return;
     }
     if (l.due) { // the step just ran it
@@ -80,6 +83,7 @@ void CoopSeamFramePads() {
     if (l.load && l.loading == 0) {
         l.load->Keep(); // (its replay: its players at rest through its word, their pads' input for those frames not given)
     }
+    link::StandingFrame(l); // (first: who offers and who asks goes by it)
     for (PlayerNo player : AllPlayers()) {
         if (!l.start.own.Has(player)) {
             continue;
@@ -185,16 +189,8 @@ void CoopSeamFramePads() {
         link::RejoinAsk(l);
     }
     if (l.arrival && l.rejoin) {
-        lockstep.HeardLeaves(l.arrival->Leaving());
+        lockstep.HeardLeaves(l.arrival->TakeLeaving());
     }
-    link::CompanyStays(l);
-    if (l.arrival && l.rejoin && !l.meeting && !l.arrival->Whole() && (l.cut_asks || lockstep.CutFrom()) && transport::Endpoint::NowMs() - l.back_ms > link::kReturnFlushMs &&
-        session::AskEnds(link::RejoinsOnly(l), lockstep.NobodyServes(), session::OfferStands(*l.arrival, lockstep), (!link::Apart(l) || link::MeetingWith(l)) && !link::AskStands(l))) {
-        coop::LogLine("link: frame %lld: the rejoin's ask is over: %s\n", static_cast<long long>(lockstep.Next()),
-                      lockstep.NobodyServes() ? "no copy is left to serve it, this one plays on as a host" : "its old group has this copy as parted, so they meet");
-        link::AskOver(l);
-    }
-    link::AskMeets(l);
     link::TownFrame(l);
     link::MeetDeclined(l);
     link::MeetingFrame(l);
@@ -208,15 +204,12 @@ void CoopSeamFramePads() {
     // that; the review: asked no more, a 70 s cable cut left the copy apart for good).
     if (l.arrival && l.rejoin && l.arrival->GivenUp() != session::Arrival::End::kNone) {
         const bool left = l.arrival->GivenUp() == session::Arrival::End::kLeft;
-        const bool stands = !left && !l.meeting && link::AskStands(l);
         coop::LogLine("link: frame %lld: the return's ask given up (%s)\n", static_cast<long long>(lockstep.Next()),
                       left ? "every copy it asked left: it plays on alone" : "nobody answered a minute: it asks anew");
         link::AskOver(l);
-        if (stands && !l.load && l.loading == 0) {
-            link::RejoinAsk(l); // (parted by now, the place of the one it asks not known yet, so not Apart: it would ask no more, its old ask still noted there)
-        }
     }
     link::Part(l, link::FramePart::kAfter);
+    link::StandArmed(l);
     coop::GameFramePartsBegin(); // (the town frame's own parts from here: link_frame_parts.ipp)
 }
 
@@ -434,6 +427,7 @@ void CoopSeamLoadStart() {
     if (!l.lockstep || l.loading++ > 0) {
         return; // (a load inside a load, as EditInit's map jump in a mode change's LoopInit: one load, the outer one's)
     }
+    link::StandOver(l); // (a stop just before the load: its word goes on as the load's)
     l.endpoint->InLoad(true); // (it stands for that, and does not hang: session Lockstep::Silent)
     link::LoadNumbers(l);
     coop::SoundShareLoads(true); // (its mixer renders in the frames' ticks: silent till the next)
@@ -451,7 +445,7 @@ void CoopSeamLoadStart() {
         return;
     }
     if (!l.load) { // (a load in a load's replay: the word that lives goes on)
-        l.load = std::make_unique<session::Load>(*l.endpoint, *l.lockstep);
+        l.load = std::make_unique<session::Load>(*l.endpoint, *l.lockstep, l.word_frames);
     }
     coop::LogLine("link: a load starts before frame %lld: this copy's players at rest by its own word from frame %lld while it loads\n",
                   static_cast<long long>(l.lockstep->Next()), static_cast<long long>(l.load->From()));
@@ -504,6 +498,11 @@ void CoopSeamLoadEnd() {
     if (l.load->End()) {
         link::LoadOver(l);
     }
+}
+
+// The port's crash report begins (crash.cpp Report): this copy's reader thread says nothing more, so its friends let it go at the silence time.
+void CoopSeamCrash() {
+    g_crashed.store(true);
 }
 
 // The event movie's frame loop (event_func.cpp), before each frame's end: the movie plays inside a frame the step runs, on every

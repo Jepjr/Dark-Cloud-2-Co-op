@@ -566,7 +566,7 @@ std::vector<unsigned char> Bytes() {
     return bytes;
 }
 
-bool Take(const unsigned char *bytes, std::size_t size) {
+bool Take(const unsigned char *bytes, std::size_t size, bool put) {
     if (size != kMaxPlayers * kRowWords * 4) {
         return false;
     }
@@ -615,7 +615,7 @@ bool Take(const unsigned char *bytes, std::size_t size) {
             fits = fits && (row.said[i] == 0 || WordFits(i, row.said[i]));
         }
     }
-    if (fits) {
+    if (fits && put) {
         std::copy(std::begin(rows), std::end(rows), std::begin(g_trade));
     }
     return fits;

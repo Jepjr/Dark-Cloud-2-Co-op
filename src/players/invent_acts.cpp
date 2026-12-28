@@ -11,6 +11,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/players.hpp"
 
@@ -33,10 +34,6 @@ template <class Note> PlayerAct ActWith(ActKind kind, const Note &note, int quan
     return act;
 }
 
-bool IsItem(int item_no) {
-    return item_no > 0 && GetItemDataType(item_no) != ITEM_DATA_NONE;
-}
-
 // How many of it the maker has, as the page counts it (GetNumSameItem: its bag and its own hero), or of an item everyone shares the world's:
 // a board does not have it laid while its menu is open, nor yet one another's act made earlier in this step (keys::Count takes that in).
 int HasOf(CUserDataManager &user, int item_no) {
@@ -50,7 +47,7 @@ int HasOf(CUserDataManager &user, int item_no) {
 // Why the maker cannot make it now, or nullptr: the page's own three questions (the most there may be, all of each material, a free place;
 // inventmn.cpp INVENT_KEY_COMMAND_MAKE and IsMakeObject), asked again of the world.
 const char *CannotMake(CUserDataManager &user, const MakeNote &make) {
-    if (!IsItem(make.item)) {
+    if (!IsGameItem(make.item)) {
         return "no such item";
     }
     const CDataCommon *common = GetCommonItemData(make.item);
@@ -58,7 +55,7 @@ const char *CannotMake(CUserDataManager &user, const MakeNote &make) {
         return "the most there may be";
     }
     for (const MakeNote::Material &one : make.material) {
-        if (one.item != 0 && (!IsItem(one.item) || user.GetNumSameItem(one.item) < one.amount)) {
+        if (one.item != 0 && (!IsGameItem(one.item) || user.GetNumSameItem(one.item) < one.amount)) {
             return "a material short";
         }
     }
@@ -94,7 +91,7 @@ void RunInventAct(PlayerNo player, const PlayerAct &act) {
             }
             break;
         case ActKind::kInvent:
-            if (const int item = NoteOf<std::int16_t>(act); IsItem(item) && invent.IsAlreadyCreatedItem(item) < 0) { // (two at once: there once)
+            if (const int item = NoteOf<std::int16_t>(act); IsGameItem(item) && invent.IsAlreadyCreatedItem(item) < 0) { // (two at once: there once)
                 invent.SetCreateItemFlag(act.quantity, item);
             }
             break;

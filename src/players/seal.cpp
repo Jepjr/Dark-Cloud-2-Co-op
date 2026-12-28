@@ -290,7 +290,7 @@ std::vector<unsigned char> Bytes() {
     return bytes;
 }
 
-bool Take(std::span<const unsigned char> bytes) {
+bool Take(std::span<const unsigned char> bytes, bool put) {
     std::uint32_t words[kBytes / 4];
     if (bytes.size() != kBytes) {
         return false;
@@ -319,7 +319,9 @@ bool Take(std::span<const unsigned char> bytes) {
         }
         pick.goes[row] = Go{*goer, go[1], go[2], go[3], go[4] != 0};
     }
-    g_pick = pick;
+    if (put) {
+        g_pick = pick;
+    }
     return true;
 }
 

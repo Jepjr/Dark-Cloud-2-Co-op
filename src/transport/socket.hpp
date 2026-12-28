@@ -155,6 +155,7 @@ struct LinkStatus {
     long long     gap_most_before = 0; // ... in the block before it (0: none heard there)
     static constexpr long long kGapBlockMs = 5000;
     long long     answers = 0;        // probe answers among them
+    long long     last_answer_ms = -1; // ... and when the last one came: that copy heard this one (session Lockstep::Sees)
     long long     resets = 0;         // the system's word that a datagram sent to its address found no one at its port (the copy there is gone)
     std::uint32_t last_answer = 0;    // the last answer's nonce
     int           steam_session = -1; // a Steam link: Steam's state of the session (wire::pipe::Session::state), -1 unknown
@@ -234,6 +235,8 @@ public:
     void InLoad(bool loads);
     // ... and it goes on, where it looks for no datagram for long (an event's movie, run inside one frame). Receive says it by itself.
     void GoesOn();
+    // How long the game thread has given no such sign (any thread's to ask; 0 before its first).
+    long long StoodMs() const;
     // The beat (s14-busy-beat; DC1 netplay.cpp Keepalive, kBeatAfterMs, DCO-883): from now on, while `while_here` lives, the reader thread says
     // a kBeat to each of these players this copy has said nothing to for kBeatAfterMs, every kBeatEveryMs, by the one sender: so a copy
     // whose game thread only stands (a save, a slow frame) is never as quiet as one whose program or network stopped. All of them are named, those

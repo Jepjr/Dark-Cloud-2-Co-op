@@ -463,7 +463,7 @@ std::vector<unsigned char> StoryBytes() {
     return bytes;
 }
 
-bool TakeStory(std::span<const unsigned char> bytes) {
+bool TakeStory(std::span<const unsigned char> bytes, bool put) {
     wire::Reader r("story question", bytes.data(), bytes.size());
     Story        story;
     story.number = r.take<std::uint32_t>("story number"); // (any)
@@ -474,10 +474,15 @@ bool TakeStory(std::span<const unsigned char> bytes) {
     const auto                 table = session::ReadyTable::Read(r);
     const unsigned char *const calls = r.bytes(story_call::kBytes, "story calls");
     const unsigned char *const picks = r.bytes(seal::kBytes, "floor picks");
-    if (!table || !goes || calls == nullptr || picks == nullptr || !r.done("story question: its end") || !story_call::Take({calls, story_call::kBytes}) ||
-        !seal::Take({picks, seal::kBytes})) {
+    if (!table || !goes || calls == nullptr || picks == nullptr || !r.done("story question: its end") || !story_call::Take({calls, story_call::kBytes}, false) ||
+        !seal::Take({picks, seal::kBytes}, false)) {
         return false;
     }
+    if (!put) {
+        return true;
+    }
+    (void)story_call::Take({calls, story_call::kBytes}); // (both read whole above)
+    (void)seal::Take({picks, seal::kBytes});
     story.table = *table;
     story.goes = *goes;
     g_story = story;

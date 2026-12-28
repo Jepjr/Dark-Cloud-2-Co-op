@@ -26,6 +26,8 @@ bool LiesDown(PlayerNo player);
 // Whether the player's Ridepod or monster form stands broken down, its hero about to take over; and whether its breakdown message is up,
 // waiting for its player's press (the view's).
 bool BreaksDown(PlayerNo player);
+bool HeroSafe(PlayerNo player); // at rest while the others play on: no monster's target, and no hit counts
+void SafePass(PlayerNo player, void (*pass)()); // a pass of the step for a player; no poison and no drain of a form takes life of a safe hero in it
 bool BreakdownWaits(PlayerNo player);
 // Whether the form the player is in now is the monster form (else the Ridepod or its hero): the Roster's HeroOf names the person only.
 bool InMonsterForm(PlayerNo player);

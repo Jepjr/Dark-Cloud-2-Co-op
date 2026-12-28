@@ -3,6 +3,7 @@
 // owner's offset in the exe, so two copies of one build hold every arena at one address whatever order they carved them in. An
 // owner inside a pinned block (an arena's head held by another arena) is as fixed as one in the exe. A taken place: the next of
 // eight; a copy whose block then lies elsewhere than the taken set's is refused at the put.
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
@@ -31,28 +32,50 @@ std::size_t Up(std::size_t value, std::size_t to) {
     return (value + to - 1) / to * to;
 }
 
+// The usable bytes begin at the place's start, the slack before the guard page: the base is one address however large the block.
+struct Extent {
+    std::size_t capacity, before, usable;
+    Extent(std::size_t bytes, std::size_t lead, std::size_t page) : capacity(Up(bytes == 0 ? 64 : bytes, 64)), before(Up(lead, 64)), usable(Up(before + capacity, page)) {}
+};
+
+// The first of the owner's places that takes the block; 0: none, or its owner is in no arena and not in the exe.
+template <typename Takes>
+std::uintptr_t FirstPlace(std::uintptr_t owner, const Extent &extent, Takes takes) {
+    const std::uintptr_t offset = owner - coop::state::ImageBase();
+    if (offset < coop::state::ImageBytes() || coop::state::InPinPlaces(reinterpret_cast<const void *>(owner))) {
+        for (int tried = 0; tried < kPinTries && extent.usable < kPinPlace; ++tried) {
+            if (const std::uintptr_t at = PlaceOf(offset, tried); takes(at)) {
+                return at;
+            }
+        }
+    }
+    return 0;
+}
+
 } // namespace
 
 bool coop::state::InPinPlaces(const void *at) {
     return reinterpret_cast<std::uintptr_t>(at) - kPinBase < kPinPlaces * kPinPlace;
 }
 
+bool coop::state::PinPlaceFor(std::uintptr_t owner, std::size_t bytes, std::size_t lead, std::uintptr_t held, const std::vector<std::uintptr_t> &taken, PinBlock &out) {
+    const std::size_t    page = ArenaMemoryPageSize();
+    const Extent         extent(bytes, lead, page);
+    const std::uintptr_t at = FirstPlace(owner, extent, [&](std::uintptr_t place) {
+        return std::find(taken.begin(), taken.end(), place) == taken.end() && FreeAt(place, extent.usable, page, held);
+    });
+    out = {at, extent.before + extent.capacity, extent.before};
+    return at != 0;
+}
+
 int CoopSeamArenaMap(const void *owner, std::size_t bytes, std::size_t lead, ArenaMemory *memory) {
-    const std::uintptr_t offset = reinterpret_cast<std::uintptr_t>(owner) - coop::state::ImageBase();
-    if (offset < coop::state::ImageBytes() || coop::state::InPinPlaces(owner)) {
-        // The usable bytes begin at the place's start, the slack before the guard page: the base is one address however large the block.
-        const std::size_t page = ArenaMemoryPageSize();
-        const std::size_t capacity = Up(bytes == 0 ? 64 : bytes, 64);
-        const std::size_t before = Up(lead, 64);
-        const std::size_t usable = Up(before + capacity, page);
-        for (int tried = 0; tried < kPinTries && usable < kPinPlace; ++tried) {
-            const std::uintptr_t at = PlaceOf(offset, tried);
-            if (coop::state::MapAt(at, usable, page)) {
-                auto *map = reinterpret_cast<unsigned char *>(at);
-                *memory = {map, usable + page, map + before, capacity, before};
-                return 1;
-            }
-        }
+    const std::size_t    page = ArenaMemoryPageSize();
+    const Extent         extent(bytes, lead, page);
+    const std::uintptr_t at = FirstPlace(reinterpret_cast<std::uintptr_t>(owner), extent, [&](std::uintptr_t place) { return coop::state::MapAt(place, extent.usable, page); });
+    if (at != 0) {
+        auto *map = reinterpret_cast<unsigned char *>(at);
+        *memory = {map, extent.usable + page, map + extent.before, extent.capacity, extent.before};
+        return 1;
     }
     coop::LogLine("snapshot: an arena block of %zu bytes has no pinned place: its owner %p is in no arena and not in the exe", bytes, owner);
     return 0;

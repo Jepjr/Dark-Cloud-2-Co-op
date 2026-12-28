@@ -9,6 +9,7 @@
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -17,6 +18,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/state/arena_pin.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/image.hpp"
 #include "coop/state/own_textures.hpp"
@@ -153,16 +155,32 @@ bool ReadAt(const std::vector<unsigned char> &data, const std::vector<Part> &par
     return true;
 }
 
-// Of the handles wanted (an arena, a number: two words side by side), those the set's pages hold, inside the arenas told only where
-// something in use leads (reached.hpp).
-std::set<ThingNumber> NamedIn(const std::vector<unsigned char> &data, const std::vector<Part> &parts, const std::set<ThingNumber> &wanted, ArenasTold &told) {
-    if (wanted.empty()) {
-        return {};
-    }
-    const auto           began = std::chrono::steady_clock::now();
-    coop::state::Reached reached(wanted, told, told.arenas.empty() ? std::vector<coop::state::Stretch>{} : coop::state::StateHeapFree([&](std::uint64_t address, void *to, std::size_t size) {
-        return ReadAt(data, parts, address, static_cast<unsigned char *>(to), size);
-    }));
+} // namespace
+
+// CONST once read.
+struct coop::state::SetRead {
+    const std::vector<unsigned char>             *data = nullptr;
+    std::string                                   why; // malformed: how
+    std::vector<Part>                             parts;
+    SideReader                                    sides[3]{}; // own words, leases, town layouts
+    std::shared_ptr<const coop::state::GiverRows> rows;
+    std::optional<coop::state::StateWords>        words;
+    std::vector<coop::state::Stretch>             gone; // memory given back (state_heap.hpp)
+};
+
+namespace {
+
+using coop::state::SetRead;
+
+const std::vector<coop::state::Stretch> kNoneGone; // CONST: none given back
+
+// The words of the set that can lead to a loaded thing, and the memory given back. None: more of them than a state has.
+bool WordsOf(const std::vector<unsigned char> &data, const std::vector<Part> &parts, const coop::state::GiverRows &rows, std::optional<coop::state::StateWords> &words,
+             std::vector<coop::state::Stretch> &gone) {
+    std::vector<std::uint64_t>        heads;
+    std::vector<coop::state::Stretch> memory;
+    coop::state::GiverArenaPlaces(rows, heads, memory);
+    words.emplace(std::move(heads), std::move(memory));
     for (const Part &part : parts) {
         const unsigned char *const list = data.data() + part.at;
         const unsigned char       *from = list + std::size_t{part.pages} * 4;
@@ -173,13 +191,27 @@ std::set<ThingNumber> NamedIn(const std::vector<unsigned char> &data, const std:
             for (std::uint32_t k = i; k < part.pages && (std::memcpy(&next, list + std::size_t{k} * 4, 4), next - first == k - i); i = ++k) {
                 size += std::min<std::size_t>(kPage, part.size - std::size_t{next} * kPage);
             }
-            reached.Bytes(part.start + std::uint64_t{first} * kPage, from, size);
+            if (!words->Bytes(part.start + std::uint64_t{first} * kPage, from, size)) {
+                return false;
+            }
             from += size;
         }
     }
+    gone = coop::state::StateHeapFree([&](std::uint64_t address, void *to, std::size_t size) { return ReadAt(data, parts, address, static_cast<unsigned char *>(to), size); });
+    return true;
+}
+
+// Of the handles wanted (an arena, a number: two words side by side), those the set's pages hold, inside the arenas told only where
+// something in use leads (reached.hpp).
+std::set<ThingNumber> NamedIn(const SetRead &read, const std::set<ThingNumber> &wanted, ArenasTold &told) {
+    if (wanted.empty()) {
+        return {};
+    }
+    const auto           began = std::chrono::steady_clock::now();
+    coop::state::Reached reached(wanted, told, told.arenas.empty() ? kNoneGone : read.gone, *read.words);
     std::set<ThingNumber> named = reached.End();
     told.idle = reached.Idle();
-    coop::LogLine("state: the walk for %zu loaded things of the giver's took %.1f ms on this thread", wanted.size(),
+    coop::LogLine("state: the search for %zu loaded things of the giver's took %.1f ms on this thread", wanted.size(),
                   std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
     if (!told.arenas.empty()) {
         std::string leads;
@@ -203,6 +235,73 @@ const Region *Find(const std::vector<Region> &regions, const Part &part) {
         }
     }
     return nullptr;
+}
+
+// The giver's blocks this copy has not, or holds smaller.
+struct ToMake {
+    const Part *part;
+    Region      block;  // as it will lie here
+    std::size_t before; // its bytes here now
+};
+
+// Which those are, worked out and none made yet: `regions` becomes the set as it is once they are. False (why): one of them has no pinned
+// place, or its owner is nothing of the state's.
+bool PlanBlocks(const std::vector<Part> &parts, std::vector<Region> &regions, std::vector<ToMake> &to_make, std::string &why) {
+    std::vector<Region>         all, fresh; // (every block here, read at the first asked for: one may be here with its owner past its arena's end)
+    std::vector<std::uintptr_t> taken;
+    const auto                  fits = [](const Region *region, const Part &part) { return region != nullptr && region->size >= part.size && region->lead >= part.lead; };
+    for (const Part &part : parts) {
+        const Region *const in_set = Find(regions, part);
+        if (part.kind != kArena || fits(in_set, part)) {
+            continue;
+        }
+        if (all.empty()) {
+            all = coop::state::SnapshotBlocks();
+        }
+        const Region *const held = Find(all, part);
+        char                name[40];
+        std::snprintf(name, sizeof name, "arena+0x%llx", static_cast<unsigned long long>(part.id));
+        Region block = held != nullptr ? *held : Region{kArena, part.id, nullptr, 0, name};
+        if (!fits(held, part)) {
+            coop::state::PinBlock place;
+            if (!coop::state::PinPlaceFor(coop::state::ImageBase() + part.id, part.size - part.lead, part.lead, reinterpret_cast<std::uintptr_t>(block.start), taken, place)) {
+                why = std::string(name) + " of the giver's has no place here";
+                return false;
+            }
+            taken.push_back(place.start);
+            const std::size_t before = block.size;
+            block.start = reinterpret_cast<unsigned char *>(place.start);
+            block.size = place.size;
+            block.lead = place.lead;
+            to_make.push_back({&part, block, before});
+        }
+        if (in_set != nullptr) {
+            regions[static_cast<std::size_t>(in_set - regions.data())] = block;
+        } else {
+            fresh.push_back(block);
+        }
+    }
+    if (!coop::state::SnapshotTakesIn(regions, fresh)) {
+        why = fresh.front().name + " of the giver's has no owner in the state";
+        return false;
+    }
+    return true;
+}
+
+// ... and they are made, carved as the game's own carve of each would be (an outgrown block keeps its place, its bytes go).
+bool MakeBlocks(const std::vector<ToMake> &to_make, std::string &why) {
+    for (const ToMake &one : to_make) {
+        const Part                &part = *one.part;
+        const unsigned char *const base = ArenaBlock(reinterpret_cast<const void *>(coop::state::ImageBase() + part.id), part.size - part.lead, part.lead);
+        coop::LogLine("snapshot: carved %s: %llu bytes (here %zu before)", one.block.name.c_str(), static_cast<unsigned long long>(part.size), one.before);
+        if (base - one.block.lead != one.block.start) {
+            why = one.block.name + " was made at another place than reckoned";
+            coop::LogLine("FAULT: snapshot: %s: it lies at %p, not at %p; a part of this copy's state is gone", why.c_str(), static_cast<const void *>(base - one.block.lead),
+                          static_cast<const void *>(one.block.start));
+            return false;
+        }
+    }
+    return true;
 }
 
 // The giver's pages [first, end) of one region put here, zeros where it had none.
@@ -411,11 +510,48 @@ void coop::state::SnapshotTakeBytes(const std::vector<Region> &set, std::vector<
                   ms(began), known, known_ms, scan_ms, tested_all, most.c_str(), kept_all, side_ms, words_ms, words.keys, words.made, records_ms, records, faults, layout_ms, room, total, ms(copy_began));
 }
 
-bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike) {
+std::shared_ptr<const coop::state::SetRead> coop::state::SetReadOf(const std::vector<unsigned char> &data) {
+    auto          read = std::make_shared<SetRead>();
     std::size_t   at = sizeof kBytesMagic;
     std::uint32_t count = 0;
+    read->data = &data;
     if (data.size() < sizeof kBytesMagic + 4 || std::memcmp(data.data(), kBytesMagic, sizeof kBytesMagic) != 0 || !Get(data, at, count)) {
-        why = "not a state set";
+        read->why = "not a state set";
+        return read;
+    }
+    std::set<std::pair<std::uint32_t, std::uint64_t>> told; // (each region once)
+    std::uint64_t                                     sizes_sum = 0;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        Part part;
+        if (!ReadPart(data, at, part) || (sizes_sum += part.size) > kMostBlocks || !told.emplace(part.kind, part.id).second) {
+            read->why = "cut short or malformed in region " + std::to_string(i);
+            return read;
+        }
+        read->parts.push_back(part);
+    }
+    for (SideReader &side : read->sides) {
+        std::uint64_t size = 0;
+        if (!Get(data, at, size) || size > data.size() - at) {
+            read->why = "cut short or malformed beside the pages";
+            return read;
+        }
+        side = SideReader{data.data() + at, size};
+        at += size;
+    }
+    read->rows = GiverRowsOf(read->sides[1]);
+    if (!read->rows || !WordsOf(data, read->parts, *read->rows, read->words, read->gone)) {
+        read->why = "malformed beside the pages";
+    }
+    return read;
+}
+
+bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike, const SetRead *read, PartsMs *times) {
+    const std::shared_ptr<const SetRead> read_here = read == nullptr ? SetReadOf(data) : nullptr;
+    const SetRead                       &set = read == nullptr ? *read_here : *read;
+    PartsMs                                untold;
+    PartsMs                               &ms = times != nullptr ? *times : untold;
+    if (!set.why.empty()) {
+        why = set.why;
         return false;
     }
     std::vector<Region> regions;
@@ -423,44 +559,17 @@ bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std
         why = "no state set on this copy";
         return false;
     }
-    std::vector<Part> parts;
-    bool              carved = false;
-    std::uint64_t     sizes_sum = 0;
-    for (std::uint32_t i = 0; i < count; ++i) {
-        Part part;
-        if (!ReadPart(data, at, part) || (sizes_sum += part.size) > kMostBlocks) {
-            why = "cut short or malformed in region " + std::to_string(i);
-            return false;
-        }
+    std::vector<Part> parts = set.parts;
+    for (const Part &part : parts) {
         const Region *here = Find(regions, part);
         if (part.kind != kArena && (here == nullptr || here->size != part.size)) {
             why = "a global at +" + std::to_string(part.id) + " is not on this copy at that size";
             return false;
         }
-        parts.push_back(part);
     }
-    std::uint64_t        sizes[3] = {}; // own words, leases, town layouts
-    const unsigned char *sides[3] = {};
-    for (int i = 0; i < 3; ++i) {
-        if (!Get(data, at, sizes[i]) || sizes[i] > data.size() - at) {
-            why = "cut short or malformed beside the pages";
-            return false;
-        }
-        sides[i] = data.data() + at;
-        at += sizes[i];
-    }
-    // Every block at the giver's size first, carved as the game's own carve of it would be (an outgrown block keeps its place).
-    for (const Part &part : parts) {
-        const Region *here = part.kind == kArena ? Find(regions, part) : nullptr;
-        if (part.kind == kArena && (here == nullptr || here->size < part.size || here->lead < part.lead)) {
-            ArenaBlock(reinterpret_cast<const void *>(ImageBase() + part.id), part.size - part.lead, part.lead);
-            coop::LogLine("snapshot: carved arena+0x%llx: %llu bytes (here %zu before)", static_cast<unsigned long long>(part.id),
-                          static_cast<unsigned long long>(part.size), here != nullptr ? here->size : std::size_t{0});
-            carved = true;
-        }
-    }
-    if (carved && !SnapshotRegions(regions)) {
-        why = "no state set on this copy";
+    // Everything is checked against the set as it will be, and only then is a block made or a byte written: a set refused leaves this copy as it was.
+    std::vector<ToMake> to_make;
+    if (!PlanBlocks(parts, regions, to_make, why)) {
         return false;
     }
     for (Part &part : parts) {
@@ -475,23 +584,26 @@ bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std
         }
         part.here = *here;
     }
+    ms.Done("regions");
     const SetRanges          ranges(regions);
     std::vector<KeptWord>    kept;
     std::vector<std::string> refused;
-    SideReader               own{sides[0], sizes[0]}, leases{sides[1], sizes[1]}, towns{sides[2], sizes[2]};
+    SideReader               own = set.sides[0], towns = set.sides[2];
     std::set<ThingNumber>          asked, named; // (the check's walk, for the commit: the same bytes)
     const coop::state::HandleNames names = [&](const auto &wanted, ArenasTold &told) {
         if (wanted != asked) {
-            named = NamedIn(data, parts, wanted, told);
+            named = NamedIn(set, wanted, told);
             asked = wanted;
         }
         return named;
     };
     LeftOut left_out;
-    ArenaLeasesPut(ranges, leases, false, alike, names, refused, &left_out);
+    ArenaLeasesPut(ranges, *set.rows, false, alike, names, refused, &left_out);
+    ms.Done("leases checked");
     OwnWordsCheck(ranges, own, left_out, kept, refused);
     TownLayoutsPut(towns, false);
-    if (!own.ok || !leases.ok || !towns.ok || !refused.empty()) {
+    ms.Done("own words checked");
+    if (!own.ok || !towns.ok || !refused.empty()) {
         for (std::size_t i = 0; i < refused.size() && i < 400; ++i) {
             coop::LogLine("snapshot: refused: %s", refused[i].c_str());
         }
@@ -502,8 +614,12 @@ bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std
         return false;
     }
     if (alike.place) {
-        ArenaTurnsTake(ranges, SideReader{sides[1], sizes[1]}, alike); // (nothing of the giver's is written before it)
+        ArenaTurnsTake(ranges, *set.rows, alike); // (nothing of the giver's is written before it, and no block made: an arena in one outgrown is bound to it still)
     }
+    if (!MakeBlocks(to_make, why)) {
+        return false;
+    }
+    ms.Done("numbers and blocks");
     std::vector<std::pair<std::size_t, std::size_t>> runs; // (part, its first page)
     for (std::size_t p = 0; p < parts.size(); ++p) {
         for (std::size_t i = 0; i < Pages(parts[p].size); i += kRunPages) {
@@ -520,10 +636,13 @@ bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std
             PutRun(data, part, runs[n].second, std::min(Pages(part.size), runs[n].second + kRunPages));
         }
     });
-    SideReader own_again{sides[0], sizes[0]}, leases_again{sides[1], sizes[1]}, towns_again{sides[2], sizes[2]};
+    ms.Done("pages");
+    SideReader own_again = set.sides[0], towns_again = set.sides[2];
     const int  changed = OwnWordsBack(kept, own_again);
-    ArenaLeasesPut(ranges, leases_again, true, alike, names, refused);
+    ms.Done("own words back");
+    ArenaLeasesPut(ranges, *set.rows, true, alike, names, refused);
     TownLayoutsPut(towns_again, true);
+    ms.Done("leases put");
     coop::LogLine("snapshot: %zu own words kept, %d of them not the giver's value", kept.size(), changed);
     return true;
 }
@@ -628,29 +747,9 @@ bool coop::state::SnapshotUnpack(const std::vector<unsigned char> &in, std::vect
     }
 }
 
-std::unique_ptr<coop::state::GiverArenas> coop::state::GiverArenasOf(const std::vector<unsigned char> &data, const BuiltAlike &alike) {
-    std::size_t   at = sizeof kBytesMagic;
-    std::uint32_t count = 0;
-    if (data.size() < sizeof kBytesMagic + 4 || std::memcmp(data.data(), kBytesMagic, sizeof kBytesMagic) != 0 || !Get(data, at, count)) {
+std::unique_ptr<coop::state::GiverArenas> coop::state::GiverArenasOf(std::shared_ptr<const SetRead> read, const BuiltAlike &alike) {
+    if (!read || !read->why.empty()) {
         return nullptr;
     }
-    std::vector<Part> parts;
-    for (std::uint32_t i = 0; i < count; ++i) {
-        Part part;
-        if (!ReadPart(data, at, part)) {
-            return nullptr;
-        }
-        parts.push_back(part);
-    }
-    std::uint64_t own = 0, leases = 0;
-    if (!Get(data, at, own) || own > data.size() - at) {
-        return nullptr;
-    }
-    const SideReader words{data.data() + at, own};
-    at += own;
-    if (!Get(data, at, leases) || leases > data.size() - at) {
-        return nullptr;
-    }
-    return std::make_unique<GiverArenas>(words, SideReader{data.data() + at, leases},
-                                         [&data, parts = std::move(parts)](const auto &wanted, ArenasTold &told) { return NamedIn(data, parts, wanted, told); }, alike);
+    return std::make_unique<GiverArenas>(read->sides[0], read->rows, [read](const auto &wanted, ArenasTold &told) { return NamedIn(*read, wanted, told); }, alike);
 }

@@ -61,10 +61,6 @@ std::optional<PlayerNo> PlayerOfProfile(std::uint32_t key);
 // Runs act with that profile's bag in the game's record, as WithBagInGame does a player's. false: no such bag is away.
 bool WithAwayBagInGame(std::uint32_t key, void (*act)(void *), void *arg);
 void ResetBagVisit(PlayerNo player); // the player left: no board holds its bag for an act (records.hpp)
-// Whether a place's bytes (PlayerUserData::kPlaceBytes) are ones an anchor may bring: empty (0 or below, as the game takes it), or a number its item
-// tables reach. One in reach that no table has is kept, as a save keeps it: a mod's that is not there now, in any bag of the host's, is no reason to
-// refuse a friend, and the game finds nothing for it (GetCommonData). For the bags (CarriedBagsFit) and a hero's items and the board (loan AsPlayedFits).
-bool ItemInReach(const unsigned char *bytes);
 // Tells add the item number of each place of the player's bag, in order (0: an empty place). A player with no bag: nothing.
 void AddBagItems(PlayerNo player, const std::function<void(int)> &add);
 

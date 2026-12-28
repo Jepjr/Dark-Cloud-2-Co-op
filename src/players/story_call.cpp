@@ -223,7 +223,7 @@ std::vector<unsigned char> Bytes() {
     return bytes;
 }
 
-bool Take(std::span<const unsigned char> bytes) {
+bool Take(std::span<const unsigned char> bytes, bool put) {
     Words words;
     if (bytes.size() != kBytes) {
         return false;
@@ -238,7 +238,9 @@ bool Take(std::span<const unsigned char> bytes) {
             }
         }
     }
-    g_words = words;
+    if (put) {
+        g_words = words;
+    }
     return true;
 }
 

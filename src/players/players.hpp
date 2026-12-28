@@ -280,6 +280,19 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game);
 bool HeroBackDue();
 // A row's line of what the player's body is made of where it lies: its hero, room and texture block, the block's pictures, its weapon and memory.
 std::string BodyMade(PlayerNo player);
+// This copy's own menu while another player's hero change runs (menu_aside.ipp; s7-menu-beside-change), the view's part, handed in at its start
+// (players includes no view). out: before each change, its player named: what is open here is shut if it is that player's, else put by; the memory
+// of the menu put by, null: none was open. in: after the change, always.
+struct OpenMenuPart {
+    const mgCMemory *(*out)(PlayerNo changer) = nullptr;
+    void (*in)() = nullptr;
+};
+void SetOpenMenu(const OpenMenuPart &menu);
+void MenuOpens();         // this copy's own menu opens next (before its arguments are its own): how another menu is to find the globals
+bool MenuMayStandAside(); // whether the open menu can be put by: the exe's list of the menu's globals is there, and blocks for the change's pictures
+bool MenuAsideHides(int block); // a texture block of the menu put by: no look by a picture's name finds it
+inline constexpr int kMenuBlocks = 16; // the texture blocks of one menu (dng_main.cpp, editloop.cpp: tex_block_num)
+int ChangeBlocks();       // the first of the blocks past the place's table where a hero change beside a menu has its pictures; 0: none here
 // Before the game's MenuMainInit, with the menu's player's pass begun: the menu's arguments take the storage of that player's
 // body (its character buffer, part workspaces and texture block; the game's own for the game's own body), so a hero change
 // in the menu loads into the body it changes.
@@ -302,6 +315,8 @@ std::optional<MenuStorage> BodyStorage(PlayerNo player);
 // BodiesMidPlace: which were loaded while the place went on; where such a body stands as it comes in again is read from it on every copy.
 std::size_t BodiesWornBytes();
 std::vector<unsigned char> BodiesWorn();
+bool BodiesWornWellFormed(const unsigned char *worn); // that many bytes: false, with a line, where a room or the fishing is none there is: asked before BodiesWornFit reads them
+bool BodiesWornFit(const unsigned char *worn); // that many bytes: false, with a line, where a body wears an item the game does not have: no state of that giver goes in
 std::array<bool, kMaxPlayers> BodiesMidPlace();
 struct BodiesToLoad {
     std::vector<unsigned char>                worn;

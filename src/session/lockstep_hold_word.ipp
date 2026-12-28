@@ -41,7 +41,7 @@ void Lockstep::SendSilenceWord(PlayerNo player, bool answer, Tick from, Tick fir
     word.through = std::max(hold.through, from - 1);
     word.released = hold.released && !answer;
     word.answer = answer;
-    word.rest = hold.rest;
+    word.rest = AtRest(hold.rest); // (no hold: a rest all the same, for its reader)
     std::size_t used = 64 + kInputBytes;
     for (Tick frame = first; frame < from && static_cast<int>(word.inputs.size()) < kWindow; ++frame) { // (as many as the word takes: the next say has the rest)
         const Slot *slot = Held(frame, player);

@@ -292,7 +292,7 @@ Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, co
         l.bodies_of = job.number;
         l.bodies_frames = 0;
         BodiesEnd(l);
-        l.bodies = BodiesAsGiver(worn, mid_place, events, state::GiverArenasOf(job.out, OneBuild(l, record)));
+        l.bodies = BodiesAsGiver(worn, mid_place, events, state::GiverArenasOf(job.read, OneBuild(l, record)));
         if (l.bodies_never = PlaceUnlike(l.bodies); !l.bodies_never.empty()) { // (asked first: its players keep their forms, its menu stays)
             l.bodies = {};
             return Bodies::kNever;
@@ -435,7 +435,6 @@ void StartAtHead(Link &l, const session::OfferHead &head) {
     session::LockstepSettings settings = Settings(l.start);
     settings.start = head.from;
     settings.with = head.in_now;
-    settings.giver_cut = head.cut_from;
     settings.cut = std::exchange(l.cut, {});
     BodiesEnd(l);
     l.unsummed = false;
@@ -535,7 +534,14 @@ bool StateReturn(Link &l) {
     const unsigned char *const events_at = r.bytes(events_size, "state events");
     const std::optional<std::vector<EventLoad>> events = r.ok() ? EventLoadsOf(events_at, events_size) : std::nullopt;
     const std::optional<state::LoadRecord> record = r.ok() ? state::ReadLoadRecordPiece(record_at, record_size) : std::nullopt;
-    if (!job->ok || !r.done("state beside") || !scene_with || !record || !events || !CarriedBagsFit(bags, bags_size)) {
+    // (all that goes in beside the state, asked before it does: what fails after the put is a fault of ours. Once an offer: the bytes stay the
+    // same while the bodies load or a talk goes on, and the words and the look are long to read)
+    const bool whole = job->ok && r.done("state beside") && scene_with && record && events;
+    if (whole && !job->fits) {
+        job->fits = CarriedBagsFit(bags, bags_size) && BodiesWornWellFormed(worn) && TakeSessionSettings(settings, static_cast<std::size_t>(kSessionSettings), false) &&
+                    session::KeptWords{}.Take(kept, kept_size, l.start.session) && sync::ShadowBehindFits(behind, behind_size);
+    }
+    if (!whole || !*job->fits) {
         StateRefused(l, "its bytes are malformed");
         return false;
     }
@@ -548,6 +554,10 @@ bool StateReturn(Link &l) {
             return false; // another gives the offer back: MeetingFrame)
         }
         StateRefused(l, "it is of another place");
+        return false;
+    }
+    if (!BodiesWornFit(worn)) { // (after the mods: an item of a mod this copy has not is that refusal, with its hold and the mod named; and after the place: what a load opens is another in a town than on a floor)
+        StateRefused(l, "a body there wears what the game does not have");
         return false;
     }
     if (part != PartHere() && !SwitchOn(TestSwitch::kPartOwn)) { // (its map and pictures are not here: loaded, by the giver's record, before it goes in)
@@ -574,22 +584,35 @@ bool StateReturn(Link &l) {
         case Bodies::kNever: StateRefused(l, l.bodies_never, lasting, &*record); return false;
         case Bodies::kLoaded: break;
     }
+    // The put is the longest work a frame of this copy has, and it would come on top of the clock's wait before it (some 28 ms): so all is asked a
+    // frame ahead, that frame's wait is given up, and the put begins as its picture is out. The clock goes on from there.
+    if (!std::exchange(job->clock_given, true)) {
+        PaceFree(true); // (to the next frame's seam: link_seams.ipp)
+        return false;
+    }
+    state::PartsMs parts;
     const auto  began = std::chrono::steady_clock::now();
     std::string why = "the twin state-refused";
     const bool  never_in_house = SwitchOn(TestSwitch::kHouseStateRefused) && DoorBehind() != 0; // (a case: what no load mends)
     if (never_in_house) {
         why = "1 own things not here, the first the switch house-state-refused";
     }
+    const int prizes_here = state::PrizeTable();
     state::PrizeTableAs(prizes);
     LastWords(l); // (before the put: after it the record is the group's, and its changes are none of this copy's)
+    parts.Done("last words");
     EndOwnMenuHere(); // (as a return's mode change ends it: its storage is the place's)
     KeepOwnView();
     const std::optional<MenuStorage> storage = GameMenuStorage();
     BodyTreesSay("before the put", false);
-    const bool put = !never_in_house && !SwitchOn(TestSwitch::kStateRefused) && !(SwitchOn(TestSwitch::kStateRefusedOnce) && l.refusals == 0) && state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why);
+    parts.Done("own view kept");
+    const bool put = !never_in_house && !SwitchOn(TestSwitch::kStateRefused) && !(SwitchOn(TestSwitch::kStateRefusedOnce) && l.refusals == 0) && state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why, job->read.get(), &parts);
     KeepGameMenuStorage(storage);
     OwnViewBack();
+    parts.Done("own view back");
     if (!put) {
+        coop::LogLine("link: coming back: offer %u's state refused after %.1f ms of this frame, by its parts: %s\n", head.number, MsSince(began), parts.Said().c_str());
+        state::PrizeTableAs(prizes_here); // (this copy plays on in its own world)
         // (snapshot_bytes.cpp: what the giver has, this copy has not, of a load: held; all made in play, "things made in play not here":
         // a later set may have none of them, so asked on, at the leader's pace, StateMayFit). What a load made here (the town's pictures, its
         // records) is set out by this copy's own history, as its counts are: loaded again, once, by the giver's record, which names each
@@ -610,19 +633,21 @@ bool StateReturn(Link &l) {
     BodyTreesSay("after the put", false);
     OpenRidepodStreams(); // (no sound is in the state: each Ridepod's line goes on where the giver's was)
     if (!TakeSessionSettings(settings, static_cast<std::size_t>(kSessionSettings))) {
-        coop::LogLine("link: coming back: a session setting out of its range: this copy's stay\n");
+        coop::LogLine("FAULT: link: coming back: a session setting, checked before the put, is out of its range: this copy's stay\n");
     }
     TakeOwnStaticsWorld(statics);
     TakeCarriedBags(bags, bags_size);
     StatePutStep(); // (what this copy remembers of its own words and acts was the world's it left)
+    parts.Done("the rest");
     const double        put_ms = MsSince(began);
+    coop::LogLine("link: coming back: the put's %.1f ms of this frame by its parts: %s\n", put_ms, parts.Said().c_str());
     l.scene = !scene_with->empty();
     l.scene_with = *scene_with;
     const session::Tick apart = l.lockstep->Next();
     const std::size_t   packed = l.arrival->anchor().size() + l.arrival->pages().size();
     OldGroupOver(l); // (its last frame unsummed still, where the giver's bodies were loaded in it)
     if (!l.words.kept.Take(kept, kept_size, l.start.session)) {
-        coop::LogLine("link: coming back: the words its group keeps are malformed: this copy's alone stay\n");
+        coop::LogLine("FAULT: link: coming back: the words its group keeps, checked before the put, are malformed: this copy's alone stay\n");
     }
     l.words.behind.assign(behind, behind + behind_size);
     rows.Into(l.took, l.stands); // (its bodies came with the state)

@@ -201,7 +201,7 @@ std::vector<unsigned char> SessionSettingsBytes() {
     return bytes;
 }
 
-bool TakeSessionSettings(const unsigned char *bytes, std::size_t size) {
+bool TakeSessionSettings(const unsigned char *bytes, std::size_t size, bool put) {
     if (size != static_cast<std::size_t>(kSessionSettings)) {
         return false;
     }
@@ -210,7 +210,7 @@ bool TakeSessionSettings(const unsigned char *bytes, std::size_t size) {
             return false;
         }
     }
-    for (int i = 0; i < kSessionSettings; ++i) {
+    for (int i = 0; put && i < kSessionSettings; ++i) {
         PutInForce(static_cast<SessionSetting>(i), bytes[i], false, "the leader's, with its anchor");
     }
     return true;

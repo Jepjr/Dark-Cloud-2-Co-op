@@ -44,6 +44,9 @@ bool ReadGlobals(std::vector<Region> &out, std::vector<std::uint64_t> &owners) {
         if (line[0] == '#' || std::sscanf(line, "%7s %llx %llx %899s", kind, &offset, &size, name) < 3) {
             continue;
         }
+        if (std::string(kind).starts_with("menu")) {
+            continue; // (the menu's own: players menu_aside.ipp)
+        }
         if (size == 0 || !coop::state::ImageWritable(offset, size)) {
             bad++;
             continue;
@@ -80,9 +83,8 @@ void ReadArenas(std::vector<Region> &out) {
 }
 
 // The arenas of the set: the two named, and each whose owner lies in what is taken already (an arena's head may lie in another arena).
-std::vector<Region> Belong(std::vector<Region> &set, const std::vector<std::uint64_t> &owners) {
-    std::vector<Region> left;
-    ReadArenas(left);
+// `left`: of the arenas asked of, those not in it.
+void Belong(std::vector<Region> &set, std::vector<Region> &left, const std::vector<std::uint64_t> &owners) {
     for (bool more = true; more;) {
         more = false;
         const coop::state::SetRanges taken(set);
@@ -96,7 +98,6 @@ std::vector<Region> Belong(std::vector<Region> &set, const std::vector<std::uint
             }
         }
     }
-    return left;
 }
 
 // CONST, lifetime: process. The mod door asks here whether a variable a mod names is the game's (mod_values.hpp GameHoldsBy): once, as the door shuts.
@@ -116,13 +117,29 @@ std::vector<Region> Belong(std::vector<Region> &set, const std::vector<std::uint
 
 } // namespace
 
+std::vector<Region> coop::state::SnapshotBlocks() {
+    std::vector<Region> all;
+    ReadArenas(all);
+    return all;
+}
+
+bool coop::state::SnapshotTakesIn(std::vector<Region> &set, std::vector<Region> &more) {
+    std::vector<Region>        globals;
+    std::vector<std::uint64_t> owners;
+    if (!more.empty() && ReadGlobals(globals, owners)) {
+        Belong(set, more, owners);
+    }
+    return more.empty();
+}
+
 bool coop::state::SnapshotRegions(std::vector<Region> &out) {
     out.clear();
     std::vector<std::uint64_t> owners;
     if (!ReadGlobals(out, owners)) {
         return false;
     }
-    Belong(out, owners);
+    std::vector<Region> left = SnapshotBlocks();
+    Belong(out, left, owners);
     mods::AddRegions(out); // (other mods' own variables, where no rule of the list took them)
     return true;
 }
@@ -136,7 +153,9 @@ std::string coop::state::SnapshotLeftOut() {
     std::vector<std::uint64_t> owners;
     std::string                out;
     if (ReadGlobals(set, owners)) {
-        for (const Region &region : Belong(set, owners)) {
+        std::vector<Region> left = SnapshotBlocks();
+        Belong(set, left, owners);
+        for (const Region &region : left) {
             out += (out.empty() ? "" : " ") + region.name + ":" + std::to_string(region.size);
         }
     }

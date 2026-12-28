@@ -12,7 +12,10 @@ static_assert(kMaxPlayers <= 1 << kLeaderBits);
 wire::PlayerSet PartedFrom(const Link &l);                  // (link_words.ipp)
 wire::PlayerSet GroupAt(const Link &l, session::Tick frame); // (link_words.ipp)
 wire::PlayerSet CopyOf(PlayerNo of);
+bool ComesByMeeting(const Link &l, PlayerNo player);         // (link_words.ipp)
 wire::PlayerSet PlayersOf(std::uint32_t bits);               // (link_words.ipp)
+std::optional<PlayerNo> LowestOf(wire::PlayerSet set);       // (link_words.ipp)
+std::optional<PlayerNo> MeetingWith(const Link &l);          // (below)
 bool Between(Link &l);                                      // (link_leave.ipp)
 // (link_state.ipp; never: no frame here makes it fit; by: this copy's own counts are why, and that is the giver's record)
 void StateRefused(Link &l, const std::string &why, bool never = false, const state::LoadRecord *by = nullptr);
@@ -68,6 +71,79 @@ std::uint32_t StandsNow(const Link &l) {
     return folded << kLeaderBits | static_cast<std::uint32_t>(leader->row());
 }
 
+// This copy's group's standing as it is now (session who_serves.hpp): every value but the count the group's own.
+session::StandingWord StandingNow(const Link &l) {
+    session::StandingWord now = session::StandingOf(GroupAt(l, l.lockstep->Next()), l.lockstep->members().Now().leader, PlaceStoodHere(), sync::Had().apart, [](PlayerNo player) { return SessionRow(player).away.number; });
+    now.left_out = l.standings.LeftOut(now.in, [&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); });
+    return now;
+}
+
+// Another copy's word of its group's standing, read whole.
+void StandingHeard(Link &l, const transport::Received &received) {
+    const wire::Header         &h = received.datagram.header();
+    wire::Reader                reader = received.datagram.payload("standing");
+    const session::StandingWord word = session::ReadStanding(reader);
+    if (reader.done("standing") && word.count != 0 && h.from && l.start.session.Has(*h.from) && word.in.Has(*h.from)) {
+        l.standings.Heard(*h.from, h.session, word);
+        if (l.offers) {
+            l.offers->StandsInGroup(*h.from, h.session);
+        }
+    }
+}
+
+// Whom this copy's group asks to be taken in, or that it serves, or neither, by what was heard so far.
+session::WhoServes WhoServesNow(const Link &l) {
+    return l.standings.Judge([&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); });
+}
+
+// Each frame: its group's standing taken, said to every copy outside it (one it took in that does not stand here yet too) at once as it changes and twice a
+// second beside (a lost one comes again), and what the asks and the offer's head that came say of theirs; then what this copy does by them, in the log.
+constexpr long long kStandingEveryMs = 500;
+void StandingFrame(Link &l) {
+    const long long             now = transport::Endpoint::NowMs();
+    bool                        changed = l.standings.Own(StandingNow(l));
+    const session::StandingWord &own = l.standings.own();
+    wire::PlayerSet             to;
+    for (PlayerNo player : AllPlayers()) {
+        const bool outside = l.start.session.Has(player) && !l.start.own.Has(player) && (!own.in.Has(player) || ComesByMeeting(l, player)) && !l.lockstep->Quit(player);
+        to = outside ? to.With(wire::PlayerSet::Of(player)) : to;
+        if (outside && l.offers) {
+            const session::Offers::AskSays said = l.offers->SaidBy(player);
+            l.standings.Heard(player, said.session, said.standing);
+        }
+    }
+    changed = l.standings.Own(StandingNow(l)) || changed; // (by those words too: LeftOut. No offer is made by a standing they end)
+    if (l.offers) {
+        l.offers->Stands(own);
+    }
+    if (l.arrival) {
+        l.arrival->Stands(own);
+        if (l.arrival->head() && l.arrival->Server()) { // (its count is its giver's copy's: older than its last word, it changes nothing)
+            l.standings.Heard(*l.arrival->Server(), l.arrival->ServerSession(), l.arrival->head()->standing);
+        }
+    }
+    if (to.empty()) {
+        l.judged.clear();
+        return;
+    }
+    if (changed || now - l.standing_ms >= kStandingEveryMs) {
+        l.standing_ms = now;
+        unsigned char bytes[session::kStandingBytes];
+        wire::Writer  w(bytes);
+        session::WriteStanding(w, own);
+        l.endpoint->SendToPlayers(wire::Kind::kStanding, *LowestOf(l.start.own), to, w.data(), w.size());
+    }
+    const session::WhoServes      by = WhoServesNow(l);
+    const auto                    name = [](std::optional<PlayerNo> player) { return player ? std::to_string(player->number()) : std::string("-"); };
+    const std::string             judged = std::string(by.what == session::WhoServes::What::kAsk ? "asks " + name(by.asked) : by.what == session::WhoServes::What::kServe ? "serves" : "stands nowhere");
+    if (judged != l.judged) {
+        coop::LogLine("link: frame %lld: by the standings this group %s (count %u in %02x leader %s place %s first %u%s%s)\n", static_cast<long long>(l.lockstep->Next()), judged.c_str(),
+                      static_cast<unsigned>(own.count), static_cast<unsigned>(own.in.bits()), name(own.leader).c_str(), own.place != 0 ? "some" : "none", static_cast<unsigned>(own.first),
+                      own.stale ? " stale" : "", own.left_out ? " left out" : "");
+        l.judged = judged;
+    }
+}
+
 // What this copy's group knows of where everyone stands (its own members': their numbers).
 void KnownStandings(session::Standings &all) {
     for (PlayerNo player : AllPlayers()) {
@@ -87,8 +163,11 @@ bool StandsWithUs(const Link &l, PlayerNo player) {
 
 // An ask passed over, as its player is elsewhere or went on since it asked: said with the reason, each time that changes. True.
 bool PassedOver(Link &l, PlayerNo arriver, std::uint64_t place) {
-    const std::uint32_t stands = SessionRow(arriver).away.stands >> kLeaderBits, here = StandsNow(l) >> kLeaderBits;
-    const char *const   why = stands == 0 ? "its place is not known" : stands != here ? "its word says another place" : place != 0 && place != PlaceHere() ? "its ask says another place" : "it went on since it asked";
+    const session::StandingWord &there = l.standings.Of(arriver), &own = l.standings.own();
+    const std::uint32_t stands = static_cast<std::uint32_t>(there.place), here = static_cast<std::uint32_t>(own.place);
+    const char *const   why = there.count == 0 ? "its standing is not known" : own.place == 0 ? "this group stands nowhere" : there.place == 0 ? "it stands nowhere"
+                              : !session::MayMeet(own, there) ? "it stands in another place" : !l.standings.Takes(arriver) ? "it is the one that serves"
+                              : place != 0 && place != PlaceHere() ? "its ask says another place" : "it went on since it asked";
     if (std::exchange(l.passed_over[arriver.row()], why) != why) {
         coop::LogTold(g_told, "row: link ask passed over player=" + std::to_string(arriver.number()) + " why=" + why + " stands=" + std::to_string(stands) +
                                   " here=" + std::to_string(here) + " asks=" + (place == PlaceHere() ? "here" : "elsewhere") +
@@ -107,47 +186,9 @@ void NotServed(Link &l, PlayerNo arriver, const char *why, bool elsewhere, const
     }
 }
 
-// Whether this copy's way back is a rejoin alone (session Lockstep::RejoinsOnly).
-// there: who stands where this copy does. With company it goes back to the group that named it gone in one place alone: elsewhere that group's offer is a
-// load, away from whom it plays with, which its player asked for by nothing (twin company-anywhere). They stand in one place later: it asks then.
-bool RejoinsOnly(const Link &l) {
-    const std::optional<PlayerNo> leader = l.lockstep->CutAt().leader;
-    wire::PlayerSet               there;
-    for (PlayerNo player : AllPlayers()) {
-        there = StandsWithUs(l, player) ? there.With(wire::PlayerSet::Of(player)) : there;
-    }
-    return l.lockstep->RejoinsOnly(leader && l.newcomer[leader->row()] != Newcomer::kNone, there);
-}
-
-// Whether a player apart plays with others, by the words of where they stand and who leads there: it is led by another copy's player, or leads one. Not by
-// a word from before it was out of this group (its leader here), nor by one that names who quit.
-bool HasCompany(const Link &l, PlayerNo player) {
-    const wire::PlayerSet copy = CopyOf(player);
-    const auto            elsewhere = [&](PlayerNo of) { return !l.lockstep->members().Now().in.Has(of) && !l.lockstep->Quit(of); };
-    for (PlayerNo each : AllPlayers()) {
-        const std::uint32_t           stands = SessionRow(each).away.stands;
-        const std::optional<PlayerNo> leads = stands != 0 ? PlayerNo::FromRow(static_cast<int>(stands & ((1u << kLeaderBits) - 1))) : std::nullopt;
-        if (leads && elsewhere(each) && elsewhere(*leads) && copy.Has(each) != copy.Has(*leads)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The player whose copy this one's group is to ask: who leads the first one there; nothing where this group was there first, or
-// stands with nobody.
-// A copy cut off takes a new arrival as it is cut (FollowApart): where both stand still as the link is back, the group it was cut from was
-// there first (s9-drop-kept).
+// The player whose copy this one's group asks to be taken in (WhoServesNow; an ask that is on: whom it asks); nothing: it serves, or stands nowhere.
 std::optional<PlayerNo> MeetingWith(const Link &l) {
-    const wire::PlayerSet apart = session::MayAnswer(*l.lockstep, PartedFrom(l));
-    if (apart.empty()) {
-        return std::nullopt;
-    }
-    session::Standings all;
-    KnownStandings(all);
-    const std::optional<PlayerNo> asked =
-        session::WhomToAsk(all, GroupAt(l, l.lockstep->Next()), apart, StandsNow(l) >> kLeaderBits, SwitchOn(TestSwitch::kHostAlwaysSends));
-    return asked && apart.Has(*asked) ? asked : std::nullopt;
+    return l.meeting ? std::optional<PlayerNo>(l.meeting->asked) : l.lockstep ? WhoServesNow(l).asked : std::nullopt;
 }
 
 // The players of the copy that plays one (copies.hpp); no link: that player alone.
@@ -165,28 +206,21 @@ std::uint32_t MapHere() {
 }
 
 // Why this copy's group asks nobody to be taken in now, in its own words, said each time it changes (on every copy of a parting: the one
-// there first says so too). The log's alone: nothing reads it (s9-town-record: a comer that never met, job 82468).
+// that serves says so too). The log's alone: nothing reads it (s9-town-record: a comer that never met, job 82468).
 void MeetDeclined(Link &l) {
     std::string why;
     if (l.lockstep && !PartedFrom(l).empty()) {
-        session::Standings all;
-        KnownStandings(all);
-        const std::uint32_t here = StandsNow(l) >> kLeaderBits;
-        bool                any_here = false;
-        for (PlayerNo player : AllPlayers()) {
-            any_here = any_here || (PartedFrom(l).Has(player) && here != 0 && all[player.row()].place == here);
-        }
-        const std::optional<PlayerNo> met = MeetingWith(l);
+        const session::WhoServes by = WhoServesNow(l);
         if (l.arrival || l.load || l.loading != 0) {
             why = l.arrival ? "it asks already" : "it loads";
-        } else if (here == 0) {
+        } else if (by.what == session::WhoServes::What::kNobody) {
             why = "this copy's group stands in no place (between two, or none a state is put in at)";
-        } else if (!any_here) {
-            why = "nobody apart stands here by its word";
-        } else if (!met) {
-            why = "this group was here first: it is asked, it asks nobody";
-        } else if (!WorldAllTold(*met)) {
-            why = "player " + std::to_string(met->number()) + "'s copy has not answered every word this copy said to it (its record, its world)";
+        } else if (!by.asked) {
+            why = "this group serves: nobody it may meet and hears stands before it";
+        } else if (l.offers && l.offers->Open()) {
+            why = "an offer of its own is open";
+        } else if (!WorldAllTold(*by.asked)) {
+            why = "player " + std::to_string(by.asked->number()) + "'s copy has not answered every word this copy said to it (its record, its world)";
         } else {
             why = "none: it asks";
         }
@@ -204,10 +238,13 @@ void MeetingBegins(Link &l, PlayerNo asked) {
 }
 
 // A return's ask over before anything of it was put here: this copy plays on as it is, and asks anew if there is a reason again. The
-// offer it had is never taken after.
+// offer it had is never taken after, and its giver is told so: its group has this copy's players in, and waits for them.
 void AskOver(Link &l) {
     if (l.arrival->head()) {
         l.had_offer = l.arrival->head()->number;
+    }
+    if (l.lockstep) {
+        session::SayAskOver(*l.ctl, *l.arrival);
     }
     l.endpoint->SetAnswer(transport::Endpoint::Duty::kRest, nullptr);
     l.word.reset();
@@ -221,27 +258,6 @@ void AskOver(Link &l) {
     l.again.HoldOver(); // (the hold ends with the ask it came from)
 }
 
-// Whether this copy's ask to come back goes on now that its old group has it as parted (session AskStands): asked of everybody else, so whoever leads
-// there serves it, a new leader too. A place said before the cut, from an earlier parting, is not known to be where one stands now (SaysWhere, said_before).
-bool AskStands(const Link &l) {
-    wire::PlayerSet unknown = session::MayAnswer(*l.lockstep, PartedFrom(l)); // (who quit, or is heard no more, serves nothing)
-    for (PlayerNo player : AllPlayers()) {
-        const PlayerAway &away = SessionRow(player).away;
-        unknown = session::SaysWhere({away.stands, away.number}, l.said_before[player.row()]) ? unknown.Without(wire::PlayerSet::Of(player)) : unknown;
-    }
-    return session::AskStands(l.lockstep->CutOff(), SessionRow(*l.returning).away.number != l.arrival->StoodBy(), l.leader, MeetingWith(l), unknown);
-}
-
-// Such an ask, as the place of the one it meets is known: the meeting's from here, so its door waits and it ends as any meeting's (MeetingFrame).
-void AskMeets(Link &l) {
-    if (!l.arrival || !l.rejoin || l.meeting || RejoinsOnly(l) || !AskStands(l)) {
-        return;
-    }
-    if (const std::optional<PlayerNo> met = MeetingWith(l)) {
-        MeetingBegins(l, *met);
-    }
-}
-
 void MeetingEnds(Link &l, const char *why) {
     coop::LogLine("link: frame %lld: the meeting with player %d ends before it: %s\n", static_cast<long long>(l.lockstep->Next()),
                   l.meeting->asked.number(), why);
@@ -249,23 +265,41 @@ void MeetingEnds(Link &l, const char *why) {
     AskOver(l);
 }
 
-// Each frame of a meeting not done yet: whether there is still somebody to meet.
+// Each frame of an ask not done yet: whether it goes on (session who_serves.hpp AskEnds).
 void MeetingFrame(Link &l) {
     if (!l.meeting || !l.arrival || !l.rejoin) {
         return;
     }
-    const PlayerAway             &there = SessionRow(l.meeting->asked).away;
-    const std::optional<PlayerNo> leads = there.stands != 0 ? PlayerNo::FromRow(static_cast<int>(there.stands & ((1u << kLeaderBits) - 1))) : l.meeting->asked;
-    if (const char *why = session::MeetingOver(*l.lockstep, l.meeting->asked, PartedFrom(l).Has(l.meeting->asked), l.meeting->number, there.number, leads, l.arrival->head().has_value())) {
+    const std::optional<session::OfferHead> &head = l.arrival->head();
+    if (const char *why = session::AskEnds(l.standings, *l.lockstep, l.meeting->asked, head ? std::optional(head->standing) : std::nullopt)) {
         MeetingEnds(l, why);
-    } else if (MapHere() != l.meeting->map) { // (by no door: an offer it had is given back first, so the copy there takes it out again)
-        const long long now = transport::Endpoint::NowMs();
-        if (l.arrival->head()) {
-            StateRefused(l, "this copy is in another place");
-            l.meeting->back_ms = now;
-        } else if (now - l.meeting->back_ms > kReturnFlushMs) {
-            MeetingEnds(l, "this copy is in another place");
-        }
+    } else if (MapHere() != l.meeting->map) { // (by no door)
+        MeetingEnds(l, "this copy is in another place");
+    }
+}
+
+// An offer's head that comes to a copy with no ask open for it (its ask ended as the offer was made): refused at once, so that no group waits for it.
+void StrayOffer(Link &l, const transport::Received &received) {
+    wire::Reader                             reader = received.datagram.payload("offer piece");
+    const std::optional<session::OfferPiece> piece = session::ReadOfferPiece(reader);
+    const std::optional<PlayerNo>            from = received.datagram.header().from;
+    if (!piece || piece->what != session::OfferWhat::kHead || !from || !l.lockstep || !piece->head.arriver || !l.start.own.Has(*piece->head.arriver) || piece->number == l.had_offer ||
+        piece->head.town || GroupAt(l, l.lockstep->Next()).Has(*from) || (l.arrival && l.arrival->asked().Has(*from))) {
+        return;
+    }
+    l.had_offer = piece->number; // (once an offer: its head may come again)
+    session::SayRefusal(*l.ctl, *from, piece->number);
+    coop::LogTold(g_told, "row: link offer refused number=" + std::to_string(piece->number) + " player=" + std::to_string(from->number()) + " next=" + std::to_string(l.lockstep->Next()));
+}
+
+// The leader's copy: that word of one it took in. Out again, as it was: it stands where it stood.
+void OfferRefused(Link &l, const transport::Received &received) {
+    wire::Reader                       reader = received.datagram.payload("offer over");
+    const std::optional<std::uint32_t> number = session::ReadRefusal(reader);
+    const std::optional<PlayerNo>      from = received.datagram.header().from;
+    if (number && from && l.offers && l.lockstep && l.offers->Refused(*from, *number)) {
+        l.lockstep->NotComing(*from, session::OutWhy::kParted);
+        coop::LogTold(g_told, "row: link offer refused by=" + std::to_string(from->number()) + " number=" + std::to_string(*number) + " next=" + std::to_string(l.lockstep->Next()));
     }
 }
 
@@ -274,15 +308,6 @@ void MeetingFrame(Link &l) {
 void BuilderGivesBack(Link &l) {
     if (l.arrival && l.rejoin && !l.mode_left && l.arrival->head() && !l.lockstep->CutOff() && BuildingHere(l).here && !SwitchOn(TestSwitch::kBuilderKeepsOffer)) {
         StateRefused(l, "its player builds");
-    }
-}
-
-// A copy with company that asked its old group back, and stands in another place than it by now: an offer it has is given back, never put here (nor its
-// anchor loaded: Return), so the copy there takes it out again; then the ask is over (AskEnds).
-void CompanyStays(Link &l) {
-    if (l.arrival && l.rejoin && !l.meeting && !l.mode_left && l.cut_asks && l.arrival->head() && l.lockstep->CutFrom() && !l.lockstep->CutOff() && !RejoinsOnly(l)) {
-        StateRefused(l, "the group this copy was cut from stands in another place than its own");
-        l.back_ms = transport::Endpoint::NowMs();
     }
 }
 

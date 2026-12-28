@@ -46,16 +46,23 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   (s9-meet): the players in the other place are out as parted, sent and asked nothing (Elsewhere), until one asks to come (AskedBack) or is
   in. Who was first at a place and whom a copy asks there: arrivals.hpp, with the one taken in that went on before it heard of it (Comings; Lockstep::NotComing: out again at once). Selftest case meet.
   A copy named gone while it lives goes on as a group of its own players (CutOff; CutAt: where, and the first frame its old group lacks), until it is
-  taken in again by that group, wherever the two stand, or until nobody is left that could (NobodyServes: a host again; twin outvoted-asks-on; one who gives its ask up quits, HeardLeaves; when the ask ends, AskEnds: not while an offer stands, nor, out as parted after all, while it may still be served, AskStands; one offer at a time, Lockstep::Serves). A friend it takes in by the lobby ends the cut as an In does (twin newcomer-cut-on);
+  taken in again by that group, wherever the two stand, or until nobody is left that could (NobodyServes: a host again; twin outvoted-asks-on; one who gives its ask up quits, HeardLeaves; when the ask ends, AskEnds: not while an offer stands; one offer at a time, Lockstep::Serves). A friend it takes in by the lobby ends the cut as an In does (twin newcomer-cut-on);
   what ends is that it is alone (CutOff). Whom it was cut from (CutFrom, CutAt; cut_frames.hpp) stands on till that group's leader is in its own, or nobody of that group is left outside
-  (CutOver): that group's word that it was named gone is still heard, and it then asks to rejoin, where that group stands with it (link RejoinsOnly) and none of it asks this copy (AskedBy), asking only those outside its company, which goes on without it (CutMeets, RejoinsOnly; a copy
-  that came to another as the arriver takes it along: settings cut, CutGoesOn; s14-three-ends, cases three-cut, three-company, twin cut-ends-any-in);
+  (CutOver): that group's word that it was named gone is still heard, and it then asks to rejoin, as any group that is not the one to serve does (who_serves.hpp, below); a copy
+  that came to another as the arriver takes it along (settings cut, CutGoesOn; s14-three-ends, cases three-cut, three-company, twin cut-ends-any-in);
   a player heard playing again after it quit may serve it (HeardAgain; twin back-still-quit).
   Departure says what a copy knows of each.
+  Who takes whom in, of the groups of one session that are apart (s14-who-serves, `who_serves.hpp`): one rule for a door, a cut and a restart. Each group says its
+  standing (StandingWord: who is in it, its leader, its place, the first arrival there, whether its world was judged wrong, whom it has out and told nothing) straight to every
+  copy, kStanding, and with an ask and an offer's head. Of the groups that may be made one (MayMeet: in one place) and hear each other, the least
+  serves: a sound world first, then who was there first, then the lower leader; every other asks it. One named gone is told nothing till its cut is known (PartsAfter): while
+  that is so its group comes after every one that lacks nothing (and before one of a wrong world), or all the other group did since would be lost (LeftOut). A group with a member this copy does not hear is passed over
+ . An offer once here is taken, whatever the standings say meanwhile (AskEnds; twin offered-ask-ended); one refused is said so to its giver
+  (kOfferOver).
   The silence hold (s7-drop-hold): the group's leader's copy holds a member whose frame is late once its link is quiet past
   its silence time (SilenceTime: 3 x the longest gap the transport learned in the last 5-10 s, 150 to 750 ms, never under its round trip with room (twin silence-under-trip); 750 in a link's
   first 3 s, or a wait of 750 ms while it talks), at rest from its first missing frame, grown each frame (ExtendHold) and said
-  to every copy (kSilenceHold, SilenceWord), which keeps it to show who is waited for, never to act on it (HoldSaid; twin held-word-unkept); gone stays kSilentMs, judged beside play (KeepHolds). A copy whose game thread alone stands (a save, a slow frame) says so by its reader thread (transport Endpoint::BeatTo, named in Send; s14-busy-beat, DC1's beat): a game that stands while its program lives is waited for up to 750 ms each time, then held (the leader's: left; one in a load, the leader's, is waited for up to load_gone_ms, twin load-as-hang); a program or network that stops is held or left at the silence time (twins beat-unsaid, beat-as-game). A held copy that took no
+  to every copy (kSilenceHold, SilenceWord), which keeps it to show who is waited for, never to act on it (HoldSaid; twin held-word-unkept); gone stays kSilentMs, judged beside play (KeepHolds). A copy whose game thread alone stands (a save, a slow frame) says so by its reader thread (transport Endpoint::BeatTo, named in Send; s14-busy-beat, DC1's beat): a game that stands while its program lives is waited for up to 15 s each time (StandMost, DC1's kBusyHoldMs; s12-long-stops), then held (the leader's: left; one in a load, the leader's, is waited for up to load_gone_ms, twin load-as-hang); a program or network that stops is held or left at the silence time (twins beat-unsaid, beat-as-game). A held copy that took no
   frame past the hold adopts it (its own slots at rest, its commands carried, Behind until with), answers, and once near
   (kHoldCloseFrames, DC1's kHoldCloseTicks; s7-hold-release), and whose own first input would be there by R at the pace it catches
   up (InTime; pace.hpp CatchUpPace, from its words' arrival; s7-slow-catchup, twin release-unpaced), or that was near and came no
@@ -95,6 +102,11 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   frame takes as it catches up, from its last 16 words' arrival, never faster than it is.
   FrameBy (s7-offer-case-steady): where that copy is by now, by the word that puts it furthest. A load's or an arrival's replay goes on
   past level by it until its first own input would be in time (Lockstep::LateStill, Load::Behind; cases offer, loads, twin load-level-by-word).
+- rest_word.hpp (LoadWord, Load: a copy's players at rest by its reader thread's word while its game is in a load or arrives) and frame_sweep.hpp
+  (s7-group-stands-far-friend): the word reaches as far as the way to the group and back, measured by what each frame message says it holds; and
+  a copy that lacks more frames than one message takes is sent the next ones, not the oldest again. Case far (0 to 100 ms each way: a join, a load,
+  the leader's, both at once, a return: nobody there waits 17 ms); rows test_link_join_far_floor,
+  test_load_far_house_town_usa.
 - An out "parted" may name a hero (s8-drop-in): a friend new in the session, in another place from that frame, never waited for. Its offer is
   by a town (OfferHead town, Offers::MakeTown): bytes alone, no log; its lockstep starts parted from everyone else (settings parted).
 - offer.hpp (s8-join, the one way in): a player comes into a group only by one numbered offer from the group's leader's copy.

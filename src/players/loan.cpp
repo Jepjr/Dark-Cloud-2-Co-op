@@ -15,6 +15,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/place_lead.hpp"
 #include "coop/players/player_table.hpp"
@@ -320,9 +321,9 @@ template <class Each> void Pieces(CUserDataManager &user, const Follows &differs
         each(reinterpret_cast<unsigned char *>(user.used_data), sizeof user.used_data, false);
     }
 }
-// Every item of a piece's bytes is one an anchor may bring (bags ItemInReach).
+// Every item of a piece's bytes is one an anchor may bring (item_rule.hpp ItemInReach).
 bool PieceFits(const unsigned char *bytes, std::size_t size, bool hero) {
-    const auto fits = [](const CGameDataUsed &item) { return ItemInReach(reinterpret_cast<const unsigned char *>(&item)); };
+    const auto fits = [](const CGameDataUsed &item) { return ItemInReach(&item); };
     if (hero) {
         CHARA_DATA record;
         std::memcpy(static_cast<void *>(&record), bytes, sizeof record);

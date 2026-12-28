@@ -16,6 +16,8 @@ std::size_t    ImageBytes();
 bool ImageWritable(std::uint64_t offset, std::uint64_t size);
 // `bytes` of zeroed memory exactly at `at`, then one page nothing may touch (both page sized); false when the range is taken.
 bool MapAt(std::uintptr_t at, std::size_t bytes, std::size_t page);
+// Whether MapAt would have the range, once the mapping that begins at `but` (0: none) is gone: nothing else lies in it.
+bool FreeAt(std::uintptr_t at, std::size_t bytes, std::size_t page, std::uintptr_t but);
 // Windows' write watch over [at, at + bytes) of a block MapAt mapped: written[i] = 1 for each 4 KB page from `at` (page sized)
 // written since its last reset; `reset`: it starts again in the same call, so no write between is lost. False: the range is
 // not watched, nothing known of it.

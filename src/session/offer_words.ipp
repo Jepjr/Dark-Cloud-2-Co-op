@@ -10,6 +10,7 @@ void WriteOfferAsk(wire::Writer &w, const OfferAsk &ask) {
         w.put(ask.refused);
         w.put(ask.arrival);
         w.put(static_cast<std::uint8_t>(ask.over ? 1 : 0));
+        WriteStanding(w, ask.standing);
     }
     if (ask.what == OfferWhat::kNeed) {
         w.put(ask.need_bytes);
@@ -29,6 +30,7 @@ std::optional<OfferAsk> ReadOfferAsk(wire::Reader &r) {
         ask.refused = r.take<std::uint32_t>("ask refused");
         ask.arrival = r.take<std::uint32_t>("ask arrival");
         ask.over = r.within(r.take<std::uint8_t>("ask over"), 0, 1, "ask over") != 0;
+        ask.standing = ReadStanding(r);
         r.fits(!ask.over || ask.refused != 0, "ask over", 1); // (over with no offer)
     }
     if (ask.what == OfferWhat::kNeed) { // (every piece but the last is full)
@@ -44,6 +46,50 @@ std::optional<OfferAsk> ReadOfferAsk(wire::Reader &r) {
         return std::nullopt;
     }
     return ask;
+}
+
+void SayRefusal(Ctl &ctl, PlayerNo giver, std::uint32_t number) {
+    unsigned char bytes[sizeof number];
+    wire::Writer  w(bytes);
+    w.put(number);
+    ctl.Say(wire::PlayerSet::Of(giver), wire::Kind::kOfferOver, w);
+}
+
+std::optional<std::uint32_t> ReadRefusal(wire::Reader &r) {
+    const std::uint32_t number = r.take<std::uint32_t>("offer over: number");
+    return r.done("offer over") ? std::optional(number) : std::nullopt;
+}
+
+void SayAskOver(Ctl &ctl, const Arrival &arrival) {
+    const bool had = arrival.head() && arrival.Server();
+    for (PlayerNo player : AllPlayers()) {
+        if ((had ? player == *arrival.Server() : arrival.asked().Has(player))) {
+            SayRefusal(ctl, player, had ? arrival.head()->number : 0);
+        }
+    }
+}
+
+bool Offers::Refused(PlayerNo arriver, std::uint32_t number) {
+    std::lock_guard<std::mutex> hold(lock_);
+    std::optional<Made>        &made = made_[arriver.row()];
+    if (number == 0 ? !made && !waiting_[arriver.row()] : !made || made->head.number != number) {
+        return false;
+    }
+    const bool had = made.has_value();
+    made.reset();
+    waiting_[arriver.row()] = false;
+    TrimLocked();
+    return had;
+}
+
+void Offers::OutAgain(PlayerNo arriver) {
+    std::lock_guard<std::mutex> hold(lock_);
+    if (std::optional<Made> &made = made_[arriver.row()]) {
+        made.reset();
+        waiting_[arriver.row()] = false;
+        let_go_[arriver.row()] = LetGo::kOver;
+        TrimLocked();
+    }
 }
 
 bool WriteOfferPiece(wire::Writer &w, const OfferPiece &piece) {

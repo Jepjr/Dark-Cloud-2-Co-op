@@ -21,6 +21,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/sync-items/table.hpp"
 #include "coop/sync-items/things.hpp"
 
@@ -60,9 +61,11 @@ CGameDataUsed FishOf(const unsigned char *bytes) {
     std::memcpy(static_cast<void *>(&fish), bytes, kFishBytes);
     return fish;
 }
+// A fish the game has. One in a tank that is none (a save's, of a mod that is gone) stays in the record as the save has it: it gets no id, so it is
+// neither told nor taken from another copy, and no act names it (item_rule.hpp; s10-item-number-one-rule).
 bool IsFish(const unsigned char *bytes) {
     const CGameDataUsed fish = FishOf(bytes);
-    return fish.item_no > 0 && fish.used_type == USED_ITEM_TYPE_FISH;
+    return fish.item_no > 0 && ItemRecordFits(bytes, USED_ITEM_TYPE_FISH);
 }
 const unsigned char *BytesOf(const CGameDataUsed &fish) {
     return reinterpret_cast<const unsigned char *>(&fish);
@@ -392,8 +395,10 @@ void PutFish(const WorldThing &thing) {
     if (++coming->parts < kFishParts) {
         return;
     }
-    if (Sum(coming->bytes) != coming->sum || !IsFish(coming->bytes)) {
-        coop::LogLine("sync-items: fish %016llx is not what its head says: refused\n", static_cast<unsigned long long>(coming->id));
+    const bool whole = Sum(coming->bytes) == coming->sum;
+    if (!whole || !IsFish(coming->bytes)) {
+        coop::LogLine("sync-items: fish %016llx is %s (item %d): refused\n", static_cast<unsigned long long>(coming->id),
+                      whole ? "no fish the game has" : "not what its head says", FishOf(coming->bytes).item_no);
         DropComing(coming);
         return;
     }
@@ -498,6 +503,11 @@ bool TakeFish(std::span<const unsigned char> &from, Table &into) {
         }
         entry.id = ids[0];
         entry.kept = ids[1];
+        if (entry.id != 0 && FishOf(entry.bytes).item_no != 0 && !IsFish(entry.bytes)) { // (0: an act took it out, not told gone yet: FishLeft)
+            coop::LogLine("sync-items: a table with fish %016llx, item %d, which the game does not have: refused\n", static_cast<unsigned long long>(entry.id),
+                          FishOf(entry.bytes).item_no);
+            return false;
+        }
     }
     for (int i = 0; i < into.fish_coming_count; ++i) {
         FishComing   &one = into.fish_coming[i];
@@ -513,6 +523,11 @@ bool TakeFish(std::span<const unsigned char> &from, Table &into) {
         one.tank = static_cast<std::uint8_t>(marks[1]);
         one.place = static_cast<std::uint8_t>(marks[2]);
         one.parts = marks[3];
+        if (one.parts == kFishParts && !IsFish(one.bytes)) { // (one not whole yet is asked as its last part comes: PutFish)
+            coop::LogLine("sync-items: a table with fish %016llx on its way, item %d, which the game does not have: refused\n",
+                          static_cast<unsigned long long>(one.id), FishOf(one.bytes).item_no);
+            return false;
+        }
     }
     return true;
 }
@@ -553,6 +568,8 @@ std::size_t GiveFish(std::span<const unsigned char> bytes) {
     for (SavedFish one; g_saved_fish.size() < count && Take(rest, &one, 1);) {
         if (one.tank < kTanks && IsFish(one.bytes)) {
             g_saved_fish.push_back(one);
+        } else { // (it alone: the save and the rest load)
+            coop::LogLine("sync-items: a fish kept beside the save is none the game has (item %d): left out\n", FishOf(one.bytes).item_no);
         }
     }
     return kUnsettledBytes + count * sizeof(SavedFish);

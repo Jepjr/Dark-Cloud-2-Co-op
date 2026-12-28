@@ -59,6 +59,7 @@
 #include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/leave.hpp"
@@ -1076,29 +1077,21 @@ void ActsStart() {
     state::AddPlayerPart("hand", HandPart);
 }
 
-namespace {
-bool ItemFits(const unsigned char *bytes) {
-    CGameDataUsed item;
-    std::memcpy(static_cast<void *>(&item), bytes, sizeof item);
-    return item.item_no == 0 || GetItemDataType(item.item_no) != ITEM_DATA_NONE;
-}
-} // namespace
-
 bool HandFits(const unsigned char *bytes) {
-    if (!ItemFits(bytes)) {
+    if (!ItemRecordFits(bytes)) {
         return false;
     }
     const unsigned char *flight = bytes + PlayerUserData::kPlaceBytes + 4;
     for (int k = 0; k < PlayerUserData::kFlights; ++k, flight += 5 + PlayerUserData::kPlaceBytes) {
-        if (flight[0] > 1 || flight[1] > MENU_MOVE_ITEM_ONE || flight[2] >= static_cast<unsigned char>(ActPlaceKind::kCount) || !ItemFits(flight + 5)) {
+        if (flight[0] > 1 || flight[1] > MENU_MOVE_ITEM_ONE || flight[2] >= static_cast<unsigned char>(ActPlaceKind::kCount) || !ItemRecordFits(flight + 5)) {
             return false;
         }
     }
-    if (!ItemFits(flight)) { // (the set-aside, after the flights)
+    if (!ItemRecordFits(flight)) { // (the set-aside, after the flights)
         return false;
     }
     const unsigned char *const owed = flight + PlayerUserData::kPlaceBytes; // (what a class change owes: ClassOwed's four)
-    return owed[0] <= ClassOwed::kItem && owed[1] < MONSTER_PROGRESS_LEVEL_NUM && owed[2] < kRewardStats && (owed[0] == ClassOwed::kNothing || GetItemDataType(owed[3]) != ITEM_DATA_NONE);
+    return owed[0] <= ClassOwed::kItem && owed[1] < MONSTER_PROGRESS_LEVEL_NUM && owed[2] < kRewardStats && (owed[0] == ClassOwed::kNothing || IsGameItem(owed[3]));
 }
 
 } // namespace coop

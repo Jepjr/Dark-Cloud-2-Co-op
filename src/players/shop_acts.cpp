@@ -11,6 +11,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/players.hpp"
 
@@ -98,7 +99,7 @@ void Run(PlayerNo player, const PlayerAct &act, CGameDataUsed *sold) {
     CUserDataManager *const user = GetUserDataMan();
     ShopNote                note;
     std::memcpy(&note, act.note.data(), sizeof note);
-    if (user == nullptr || note.item <= 0 || GetItemDataType(note.item) == ITEM_DATA_NONE || note.count <= 0 || note.total < 0) {
+    if (user == nullptr || !IsGameItem(note.item) || note.count <= 0 || note.total < 0) {
         return;
     }
     const PageIn page(note.mode);

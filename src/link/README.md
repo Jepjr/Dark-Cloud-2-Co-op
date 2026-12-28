@@ -102,8 +102,8 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   has every other copy behind it. `SidesOf` says who goes through a door, alike on every copy. Selftest case three-door (twin link-for-copy); netlint copy_by_link.
 - Together again (s9-meet, `link_meet.ipp`): every arrival by a door has a number, given on the door's own step (DoorNumbers; session
   arrivals.hpp), and one world word (kWhere) says a player's number, its exact place with the door behind it, and who leads its group
-  there (StandsNow). A group that stands where another was first asks that one's leader's copy alone, for its state (MeetingWith,
-  RejoinAsk), and takes nobody in meanwhile (OfferingPlayer); who was first goes on playing. A copy cut off is parted in place and takes a
+  there (StandsNow). Who asks whom is the session's one rule (who_serves.hpp; MeetingWith): at one place, who was first goes on playing and serves; the other
+  group asks that one's leader's copy alone, for its state (RejoinAsk), and takes nobody in meanwhile (OfferingPlayer). A copy cut off is parted in place and takes a
   new arrival, so it meets as any group apart does (s9-drop-kept, row test_drop_kept_follow_town, twin cut-one-sided). A meeting ends where the one asked is gone,
   went on or no longer leads (MeetingFrame); the arriver's own door waits once it is taken in (DoorWaits), never for a silent copy. A copy
   that goes by a door while another comes to it parts all the same, its offers made anew. Row test_part_house_meet_town, twin

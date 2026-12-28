@@ -95,9 +95,13 @@ bool UnpackOffer(StateJob &work, std::vector<unsigned char> &out) {
     return state::SnapshotUnpack(work.in, out);
 }
 
-// A return's state unpacked: its own thread's work.
+// A return's state unpacked, and read for all that is asked of it later: its own thread's work.
 bool UnpackState(StateJob &work) {
-    return UnpackOffer(work, work.out);
+    if (!UnpackOffer(work, work.out)) {
+        return false;
+    }
+    work.read = state::SetReadOf(work.out);
+    return true;
 }
 
 // The taker's, its offer by pages and the list whole: true once the giver's set is built (or cannot be: the job says so, and
@@ -160,6 +164,8 @@ bool PagesTaken(Link &l, std::uint32_t number) {
         const bool                 ok = state::SnapshotUnpack(work.in, pages) && state::SnapshotPageRebuild(work.list, work.own, work.need, pages, work.out, why);
         if (!ok) {
             coop::LogLine("link: coming back: offer %u: %s\n", work.number, why.c_str());
+        } else {
+            work.read = state::SetReadOf(work.out);
         }
         return ok;
     });

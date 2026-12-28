@@ -15,6 +15,7 @@
 #include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/players/before_fight.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
@@ -88,9 +89,6 @@ bool HoldsItemNumber(const WorldWord &word) {
         default: return false;
     }
 }
-bool IsItem(int item_no) {
-    return GetItemDataType(item_no) != ITEM_DATA_NONE;
-}
 
 // Whether the word is one the record can take: its place in the record, its value in its range, an item the game has.
 bool WordFits(const WorldWord &word) {
@@ -132,7 +130,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kQuestCleared:
         case WorldWhat::kScoop: return v <= 0x7F;
         case WorldWhat::kIdea: return v > 0 && v < INVENT_NETA_ID_SCOOP_END;
-        case WorldWhat::kInvention: return v > 0 && v <= 0x7FFF && IsItem(static_cast<int>(v));
+        case WorldWhat::kInvention: return v > 0 && v <= 0x7FFF && IsGameItem(static_cast<int>(v));
         case WorldWhat::kKeyFound:
         case WorldWhat::kKeyGone: return keys::WordFits(word.index, v);
         case WorldWhat::kModWorldCell: return swap::ModCellFits(false, word.index, v);
@@ -147,7 +145,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kHeroCell:
         case WorldWhat::kRidepodCell: {
             const int item_no = static_cast<std::int16_t>(v >> 16); // (a place's first cell: its family, then its item's number)
-            return !HoldsItemNumber(word) || item_no == 0 || IsItem(item_no);
+            return !HoldsItemNumber(word) || item_no == 0 || IsGameItem(item_no);
         }
         case WorldWhat::kBadgeCell: return true; // (numbers only)
         case WorldWhat::kWhere: return word.index != 0 || v == 0 || PlaceOfWord(v).has_value();
@@ -158,7 +156,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kVillagers: return v % 4 <= 2 && v / 4 <= 2;
         case WorldWhat::kPart: return PartsWord::Fits(v);
         case WorldWhat::kPaidFor: return keys::PaidFits(word.index, v);
-        case WorldWhat::kFound: return IsItem(word.index) && v <= static_cast<std::uint32_t>(SAVE_DUNGEON_FLOOR_NUM);
+        case WorldWhat::kFound: return IsGameItem(word.index) && v <= static_cast<std::uint32_t>(SAVE_DUNGEON_FLOOR_NUM);
         case WorldWhat::kCount: break;
     }
     return false;

@@ -91,7 +91,7 @@ void ThingsTownLoaded(ThingsSaid &say);
 
 // The table as an arriver's anchor carries it (every copy's the same, so summed: link OwnStaticsPart).
 std::vector<unsigned char> ThingsBytes();
-bool                       TakeThings(std::span<const unsigned char> bytes); // false: not a table of this build's
+bool                       TakeThings(std::span<const unsigned char> bytes, bool put = true); // false: not a table of this build's (put false: only whether it is)
 void                       StartThings(); // the table in the registry (the copy's start): a session's end empties it
 
 // A row's: the player's part put on the first spot the town has for it (last: on the last one; same: the middle one, and on top of

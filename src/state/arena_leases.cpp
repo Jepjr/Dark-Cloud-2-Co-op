@@ -269,6 +269,33 @@ OwnRow GetRow(SideReader &in, std::vector<bool> &loaded) {
     return row;
 }
 
+} // namespace
+
+struct coop::state::GiverRows { // CONST once read
+    std::vector<OwnRow> rows;
+};
+
+std::shared_ptr<const coop::state::GiverRows> coop::state::GiverRowsOf(SideReader in) {
+    auto giver = std::make_shared<GiverRows>();
+    for (std::size_t left = in.Count(112); left > 0 && in.ok; --left) {
+        std::vector<bool> loaded;
+        giver->rows.push_back(GetRow(in, loaded));
+        giver->rows.back().loaded = std::move(loaded);
+    }
+    return in.ok ? giver : nullptr;
+}
+
+void coop::state::GiverArenaPlaces(const GiverRows &giver, std::vector<std::uint64_t> &heads, std::vector<Stretch> &memory) {
+    for (const OwnRow &row : giver.rows) {
+        heads.push_back(At(row.row.owner));
+        if (row.row.bytes != 0) {
+            memory.emplace_back(row.row.start, row.row.bytes);
+        }
+    }
+}
+
+namespace {
+
 // This copy's own record that stands for the one named, of those it has now; or the same of those it holds. None: null.
 const Kept *OwnLoaded(const std::vector<OwnRow> &here, const Kept &named) {
     const auto  row = std::lower_bound(here.begin(), here.end(), At(named.record.backing), [](const OwnRow &r, std::uint64_t owner) { return At(r.row.owner) < owner; });
@@ -722,16 +749,10 @@ void coop::state::TurnsLookedAfter(bool on) {
     g_look_after = on;
 }
 
-void coop::state::ArenaTurnsTake(const SetRanges &set, SideReader in, const BuiltAlike &alike) {
-    std::vector<OwnRow> giver;
-    for (std::size_t left = in.Count(112); left > 0 && in.ok; --left) {
-        std::vector<bool> loaded;
-        giver.push_back(GetRow(in, loaded));
-        giver.back().loaded = std::move(loaded);
-    }
+void coop::state::ArenaTurnsTake(const SetRanges &set, const GiverRows &giver, const BuiltAlike &alike) {
     std::map<const void *, std::string> unalike;
-    const Turns                         turns = TurnsToTake(Rows(set), giver, {}, alike, unalike);
-    if (!in.ok || turns.arenas.empty()) {
+    const Turns                         turns = TurnsToTake(Rows(set), giver.rows, {}, alike, unalike);
+    if (turns.arenas.empty()) {
         return;
     }
     struct Everything {
@@ -935,14 +956,9 @@ coop::state::ArenasTold AskedArenas(const std::vector<OwnRow> &giver, const std:
 
 } // namespace
 
-void coop::state::ArenaLeasesPut(const SetRanges &set, SideReader &in, bool commit, const BuiltAlike &alike, const HandleNames &names, std::vector<std::string> &refused, LeftOut *left_out) {
+void coop::state::ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, bool commit, const BuiltAlike &alike, const HandleNames &names, std::vector<std::string> &refused, LeftOut *left_out) {
     std::vector<OwnRow> here = Rows(set);
-    std::vector<OwnRow> rows;
-    for (std::size_t left = in.Count(112); left > 0 && in.ok; --left) {
-        std::vector<bool> loaded;
-        rows.push_back(GetRow(in, loaded));
-        rows.back().loaded = loaded;
-    }
+    std::vector<OwnRow> rows = giver.rows;
     std::map<const void *, std::string> unalike;
     const Turns                         turns = TurnsToTake(here, rows, {}, alike, unalike); // (none left as it is written: ArenaTurnsTake was before)
     for (OwnRow &row : here) {
@@ -1081,7 +1097,7 @@ void coop::state::ArenaLeasesPut(const SetRanges &set, SideReader &in, bool comm
         }
         left_out->played = coop::state::Joined(std::move(left_out->played));
     }
-    if (!commit || !in.ok) {
+    if (!commit) {
         return;
     }
     {
@@ -1126,7 +1142,8 @@ void coop::state::ArenaLeasesPut(const SetRanges &set, SideReader &in, bool comm
 // ---- a body loaded as the giver's was (own_words.hpp GiverArenas) ----
 
 struct coop::state::GiverArenas::Rows {
-    std::vector<OwnRow>             rows;
+    std::shared_ptr<const GiverRows> giver;
+    const std::vector<OwnRow>       &rows = giver->rows;
     HandleNames                     names;
     Turns                           turns; // the numbers this copy will take as the state goes in (TurnsUnlike)
     BuiltAlike                      alike; // whether it takes any (snapshot.hpp SnapshotApplyBytes)
@@ -1153,14 +1170,10 @@ struct coop::state::GiverArenas::Rows {
     }
 };
 
-coop::state::GiverArenas::GiverArenas(SideReader own, SideReader leases, HandleNames names, const BuiltAlike &alike) : rows_(std::make_unique<Rows>()), textures_(TexturesOf(own)) {
+coop::state::GiverArenas::GiverArenas(SideReader own, std::shared_ptr<const GiverRows> giver, HandleNames names, const BuiltAlike &alike)
+    : rows_(new Rows{.giver = std::move(giver)}), textures_(TexturesOf(own)) {
     rows_->alike = alike;
     rows_->names = std::move(names);
-    for (std::size_t left = leases.Count(112); left > 0 && leases.ok; --left) {
-        std::vector<bool> loaded;
-        rows_->rows.push_back(GetRow(leases, loaded));
-        rows_->rows.back().loaded = std::move(loaded);
-    }
 }
 
 coop::state::GiverArenas::~GiverArenas() = default;

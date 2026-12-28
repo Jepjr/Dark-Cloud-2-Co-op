@@ -15,6 +15,7 @@
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/finds.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/swap_set.hpp"
@@ -61,7 +62,7 @@ CBattleCharaInfo *BattleViewOf(PlayerNo player) {
 // a player lying down is nobody's target, DC1 coop-downmenu). A player in a presentation of its own (DC1's chest opener) joins
 // this function when the game has one per player.
 bool CanBeGoneAfter(PlayerNo player) {
-    if (BodyOf(player) == nullptr || FloorRow(player).broken != 0) { // (a broken-down form: its hero may have life left)
+    if (BodyOf(player) == nullptr || FloorRow(player).broken != 0 || HeroSafe(player)) { // (a broken-down form: its hero may have life left)
         return false;
     }
     CBattleCharaInfo *view = BattleViewOf(player);

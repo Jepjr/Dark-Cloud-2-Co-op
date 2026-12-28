@@ -107,9 +107,9 @@ bool InTrade(PlayerNo player);
 // Who is in this place changed (bodies.cpp StepOut, JoinPlace): an ask that was up between two who part ends there (DC1
 // coop_prompt.cpp:260 EndQuestionApart), and one made across places between two who are in one now (StepApartTrade).
 void Moved();
-// The trade's rows as an anchor carries them (link RowsBytes), and an arriver's take of them; false: malformed, none taken.
+// The trade's rows as an anchor carries them (link RowsBytes), and an arriver's take of them; false: malformed, none taken (`put` false: only whether they are).
 std::vector<unsigned char> Bytes();
-bool                       Take(const unsigned char *bytes, std::size_t size);
+bool                       Take(const unsigned char *bytes, std::size_t size, bool put = true);
 
 // The trade a yes made due and that has not run yet: its two players, the lower first.
 struct Due {

@@ -249,7 +249,10 @@ std::size_t coop::state::StateHeapUsed() {
 
 std::vector<std::pair<std::uint64_t, std::uint64_t>> coop::state::StateHeapFree(const StateRead &read) {
     std::vector<std::pair<std::uint64_t, std::uint64_t>> out;
-    const auto                                           block = reinterpret_cast<std::uint64_t>(&TheHeap());
+    const auto                                           block = [] { // (asked on the unpack's thread too: the block is made under the lock)
+        const std::lock_guard<std::mutex> lock(g_lock);
+        return reinterpret_cast<std::uint64_t>(&TheHeap());
+    }();
     Heap                                                 heap{};
     if (!read(block, &heap, sizeof heap)) {
         return out;

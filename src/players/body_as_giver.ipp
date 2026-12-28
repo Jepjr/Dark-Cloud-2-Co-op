@@ -493,6 +493,42 @@ std::size_t BodiesWornBytes() {
     return kWornBytes;
 }
 
+// Whether each body the giver names wears what the game has. What its load opens a file for must be an item the game has: with none the load
+// ends half way (charasetup.cpp SetupMainUnit), so no copy whose body stands wears one. What it does not open (the other hero's, the weapons in a
+// town) may be a number a save kept from a mod that is gone, as in a bag (item_rule.hpp ItemInReach).
+bool BodiesWornFit(const unsigned char *worn) {
+    const std::vector<unsigned char> bytes(worn, worn + kWornBytes);
+    for (PlayerNo player : AllPlayers()) {
+        const GiverBody body = GiverOf(bytes, player);
+        if (body.room == kNoRoom) {
+            continue;
+        }
+        const auto fits = [&](const CGameDataUsed &item, bool opened) {
+            const bool ok = opened ? ItemRecordFits(&item) : ItemInReach(&item);
+            if (!ok) {
+                Say("players: the giver's word of its bodies has an item the game does not have (player %d, hero %d, item %d)", player.number(), body.worn.hero, item.item_no);
+            }
+            return ok;
+        };
+        for (int person = 0; person < 2; ++person) {
+            for (int slot = 0; slot < static_cast<int>(std::size(body.worn.equip[person])); ++slot) {
+                const bool held = slot == CHARA_EQUIP_MELEE || (slot == CHARA_EQUIP_SUB && person == USER_CHARA_MAX); // (Monica's armband is on her in a town too)
+                if (!fits(body.worn.equip[person][slot], body.worn.hero == person && (!held || g_place.place == Place::kDungeon))) {
+                    return false;
+                }
+            }
+        }
+        if (!std::ranges::all_of(body.worn.parts, [&](const CGameDataUsed &part) { return fits(part, body.worn.hero == USER_CHARA_ROBO); })) {
+            return false;
+        }
+        if (body.worn.hero == USER_CHARA_MONSTER && GetMonsterTable(body.worn.monster) == nullptr) {
+            Say("players: the giver's word of its bodies has a monster the game does not have (player %d, monster %d)", player.number(), body.worn.monster);
+            return false;
+        }
+    }
+    return true;
+}
+
 std::vector<unsigned char> BodiesWorn() {
     std::vector<unsigned char> bytes(kWornBytes);
     for (PlayerNo player : AllPlayers()) {
@@ -514,12 +550,7 @@ std::array<bool, kMaxPlayers> BodiesMidPlace() {
     return out;
 }
 
-BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place, std::vector<EventLoad> events,
-                           std::shared_ptr<const state::GiverArenas> arenas) {
-    BodiesToLoad bodies;
-    if (!arenas || SwitchOn(TestSwitch::kBodiesUnloaded)) {
-        return bodies;
-    }
+bool BodiesWornWellFormed(const unsigned char *worn) {
     const std::vector<unsigned char> bytes(worn, worn + kWornBytes);
     std::array<bool, kRooms + 1>     held{}; // (each room's, the game's own body's first)
     for (PlayerNo player : AllPlayers()) {
@@ -529,14 +560,25 @@ BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMa
         }
         if (giver.room < kGameRoom || giver.room >= kRooms || std::exchange(held[static_cast<std::size_t>(giver.room + 1)], true)) {
             Say("players: the giver's word of its bodies is malformed (player %d, room %d)", player.number(), giver.room);
-            return bodies;
+            return false;
         }
     }
     const GiverFishing fishing = FishingOf(bytes);
     if (!WellFormed(fishing)) {
         Say("players: the giver's word of its fishing is malformed (player %d, rod %d)", fishing.player, fishing.rod);
+        return false;
+    }
+    return true;
+}
+
+BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place, std::vector<EventLoad> events,
+                           std::shared_ptr<const state::GiverArenas> arenas) {
+    BodiesToLoad bodies;
+    if (!arenas || SwitchOn(TestSwitch::kBodiesUnloaded)) {
         return bodies;
     }
+    const std::vector<unsigned char> bytes(worn, worn + kWornBytes); // (BodiesWornWellFormed, asked before)
+    const GiverFishing               fishing = FishingOf(bytes);
     bodies.worn = bytes;
     bodies.arenas = std::move(arenas);
     bodies.fishing = g_place.place == Place::kTown && (fishing.player != 0 || TownFishes());

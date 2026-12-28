@@ -264,7 +264,7 @@ void CoopSeamTownEditPreMenu(void (*pre)(int &, int &), int &open_menu, int &men
         },
         Builds);
     if (open != 0) {
-        EndOwnMenu([] { MenuMainExit(); });
+        ShutOwnMenu([] { MenuMainExit(); });
         open_menu = open;
         menu_mode = mode;
     } else if (open_menu == 0 && OpenPartsMenu()) {

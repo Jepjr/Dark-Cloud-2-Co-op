@@ -40,6 +40,10 @@ void ReturnWaitsForTest(bool on) {
     g_link.return_waits = on;
 }
 
+void WordFramesForTest(session::Tick frames) {
+    g_link.word_frames = frames;
+}
+
 void WayTakenForTest() {
     g_link.between = true;
 }
@@ -336,6 +340,7 @@ Closed Close(const char *why, bool ending, session::LeaveWhy leave, long long an
         }
         return closed;
     }
+    StandOver(g_link);
     if (g_link.load) { // (a copy closed in a load or its replay: its word taken back first, so its Leave's frame comes after its last)
         g_link.load->Stop();
         g_link.load.reset();

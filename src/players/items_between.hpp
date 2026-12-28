@@ -120,7 +120,7 @@ bool          WordFits(int index, std::uint32_t word);
 void          PutWord(PlayerNo player, int index, std::uint32_t word);
 
 std::vector<unsigned char> Bytes();
-bool                       Take(const unsigned char *bytes, std::size_t size); // false: not this build's, nothing taken
+bool                       Take(const unsigned char *bytes, std::size_t size, bool put = true); // false: not this build's, nothing taken (put false: only whether they are)
 void                       Start();
 // The parcels that have not landed now, for a save; the bag in the game takes the item whole (overflow: the places past the bag's own too), or
 // stays as it was: false; the world is another now (a save's load, a new game).

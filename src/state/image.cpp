@@ -81,6 +81,19 @@ bool coop::state::MapAt(std::uintptr_t at, std::size_t bytes, std::size_t page) 
     return false;
 }
 
+bool coop::state::FreeAt(std::uintptr_t at, std::size_t bytes, std::size_t page, std::uintptr_t but) {
+    const std::uintptr_t end = at + bytes + page;
+    while (at < end) {
+        MEMORY_BASIC_INFORMATION one{};
+        if (VirtualQuery(reinterpret_cast<const void *>(at), &one, sizeof one) == 0 ||
+            (one.State != MEM_FREE && (but == 0 || reinterpret_cast<std::uintptr_t>(one.AllocationBase) != but))) {
+            return false;
+        }
+        at = reinterpret_cast<std::uintptr_t>(one.BaseAddress) + one.RegionSize;
+    }
+    return true;
+}
+
 bool coop::state::WrittenPages(unsigned char *at, std::size_t bytes, bool reset, unsigned char *written) {
     constexpr std::size_t kPage = 4096;
     std::vector<void *>   names((bytes + kPage - 1) / kPage);

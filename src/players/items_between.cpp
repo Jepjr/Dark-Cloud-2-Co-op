@@ -12,6 +12,7 @@
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/items_words.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/player_table.hpp"
@@ -67,10 +68,6 @@ int PlaceIn(std::uint32_t where) {
 bool Quit(PlayerNo player) {
     const roster::Entry entry = roster::Of(player);
     return entry.state == roster::Member::kGone && entry.said_quit;
-}
-
-bool IsItemNumber(int item_no) {
-    return item_no > 0 && item_no < ITEM_NO_MAX && GetItemDataType(item_no) != ITEM_DATA_NONE;
 }
 
 std::uint64_t SumOf(const void *item) { // (an item by what it is: a copy of its place in another group holds the same bytes)
@@ -470,7 +467,7 @@ void OnlyOne(PlayerNo giver, int slot) {
 void TakeOf(PlayerNo taker, const PlayerAct &act) {
     const Note note = NoteOf(act);
     const std::optional<PlayerNo> by = DeciderFor(g_between, taker, roster::In); // (alike on every copy of the taker's group, the only one that runs this act)
-    if (!by || note.id == 0 || note.id > kIdMost || note.profile == 0 || !IsItemNumber(note.item_no) || Takes(taker)) {
+    if (!by || note.id == 0 || note.id > kIdMost || note.profile == 0 || !IsGameItem(note.item_no) || Takes(taker)) {
         return;
     }
     At(taker, kTakeFrom) = note.profile;
@@ -762,7 +759,7 @@ bool WordFits(int index, std::uint32_t word) {
     if (index < kReceiptsAt) {
         const int in = index % kParcelWords;
         const int item_no = static_cast<std::int16_t>(word >> 16); // (an item's first four bytes: its family, then its number)
-        return in == 0 ? item_no == 0 || IsItemNumber(item_no) : in == kTo ? to() : in == kId ? word <= kIdMost : true;
+        return in == 0 ? item_no == 0 || IsGameItem(item_no) : in == kTo ? to() : in == kId ? word <= kIdMost : true;
     }
     if (index >= kMovedAt) {
         return word <= kIdMost;
@@ -771,11 +768,11 @@ bool WordFits(int index, std::uint32_t word) {
         return mark();
     }
     if (index >= kTakeAt) {
-        return index == kTakeItem ? word == 0 || (IsItemNumber(static_cast<int>(word & 0xFFFF)) && (word >> 16) < PlayerUserData::kPlaces)
+        return index == kTakeItem ? word == 0 || (IsGameItem(static_cast<int>(word & 0xFFFF)) && (word >> 16) < PlayerUserData::kPlaces)
                                   : index == kTakeBy ? word == 0 || (word <= 0xFF && PlayerIn(word)) : index != kTakeId || word <= kIdMost;
     }
     const int item_no = static_cast<int>(word & 0xFFFF);
-    return index == kAskOf ? to() : index == kAskItem ? word == 0 || (IsItemNumber(item_no) && (word >> 16) <= 0xFF) : index == kAskId ? word <= kIdMost : true;
+    return index == kAskOf ? to() : index == kAskItem ? word == 0 || (IsGameItem(item_no) && (word >> 16) <= 0xFF) : index == kAskId ? word <= kIdMost : true;
 }
 
 void PutWord(PlayerNo player, int index, std::uint32_t word) {
@@ -823,7 +820,7 @@ std::vector<unsigned char> Bytes() {
     return bytes;
 }
 
-bool Take(const unsigned char *bytes, std::size_t size) {
+bool Take(const unsigned char *bytes, std::size_t size, bool put) {
     if (size != static_cast<std::size_t>(kMaxPlayers) * kRowWords * 4) {
         return false;
     }
@@ -843,7 +840,7 @@ bool Take(const unsigned char *bytes, std::size_t size) {
                                              : word <= static_cast<std::uint32_t>(kMaxPlayers));
         }
     }
-    if (fits) {
+    if (fits && put) {
         g_between = rows;
     }
     return fits;

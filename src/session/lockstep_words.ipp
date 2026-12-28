@@ -337,8 +337,9 @@ long long SilenceTime(const transport::LinkStatus &status, double round_trip_ms,
 
 // ---- a load's word, said by the reader thread ----
 
-LoadWord::LoadWord(transport::Endpoint &endpoint, wire::PlayerSet own, wire::PlayerSet group, wire::PlayerSet hearers, std::vector<Own> players, int delay, Tick cap)
-    : endpoint_(endpoint), own_(own), group_(group), hearers_(hearers), players_(std::move(players)), delay_(delay), cap_(cap) {
+LoadWord::LoadWord(transport::Endpoint &endpoint, wire::PlayerSet own, wire::PlayerSet group, wire::PlayerSet hearers, std::vector<Own> players, int delay, Tick cap, std::optional<int> trip)
+    : endpoint_(endpoint), own_(own), group_(group), hearers_(hearers), players_(std::move(players)), delay_(delay), cap_(cap), first_trip_(trip) {
+    std::ranges::fill(trip_, -1);
     Tick through = -1;
     for (const Own &one : players_) {
         through = through < 0 ? one.from - 1 : std::min(through, one.from - 1);
@@ -351,19 +352,64 @@ void LoadWord::Heard(const transport::Received &received) {
     if (h.kind != wire::Kind::kFrame || !h.from || !group_.Has(*h.from) || players_.empty()) {
         return;
     }
+    if (const long long after = after_ms_.load(); after > 0 && through_.load() < players_.front().from && endpoint_.StoodMs() < after) {
+        return; // (a game that goes on: its frames are read by its own thread alone)
+    }
     wire::Reader                      reader = received.datagram.payload("frame message (a load's word)");
     const std::optional<FrameMessage> message = ReadFrameMessage(reader);
     if (!message) {
         return; // (refused and said by the reader; the game thread's Pump refuses it again, counted)
     }
-    Tick through = message->next + delay_;
-    if (through > cap_) {
-        through = cap_;
-        capped_.store(true);
+    Measure(*h.from, *message);
+    Say(message->next + Reach(), message->next);
+}
+
+// Which word that copy had as it sent: the one that said through the very frame it holds these players' input to. The group has gone
+// on by `next` less that word's next since that one was asked for.
+void LoadWord::Measure(PlayerNo from, const FrameMessage &message) {
+    Tick held = message.held[players_.front().player.row()];
+    for (const Own &one : players_) {
+        held = std::min(held, message.held[one.player.row()]);
     }
+    const std::lock_guard<std::mutex> hold(lock_);
+    const auto word = std::ranges::find(said_, held, &std::pair<Tick, Tick>::first);
+    if (word != said_.end()) { // (else its players' own frames, from before or after the words)
+        trip_[from.row()] = static_cast<int>(std::clamp<Tick>(message.next - word->second, 0, kMaxDelay));
+    }
+}
+
+int LoadWord::Reach() const {
+    int said = first_trip_.value_or(-1);
+    for (const std::atomic<int> &trip : trip_) {
+        said = std::max(said, trip.load());
+    }
+    return std::max(delay_, (said >= 0 ? said : kTripUnsaid) + 1);
+}
+
+void LoadWord::Begin() {
+    if (const int late = Reach() - delay_; late > 0) {
+        Say(through_.load() + late, through_.load() - delay_);
+    }
+}
+
+void LoadWord::Say(Tick through, Tick next) {
     Tick claimed = -1;
     {
         const std::lock_guard<std::mutex> hold(lock_);
+        if (over_ || (!spoke_ && after_ms_.load() > 0 && (endpoint_.StoodMs() < after_ms_.load() || through <= through_.load()))) {
+            return; // (the game went on before this word was needed, or nobody needs it yet)
+        }
+        spoke_ = true;
+        if (through > cap_) {
+            through = cap_;
+            capped_.store(true);
+        }
+        if (through > through_.load()) {
+            said_.emplace_back(through, next);
+            if (said_.size() > static_cast<std::size_t>(kKept)) {
+                said_.pop_front();
+            }
+        }
         through = std::max(through_.load(), through);
         through_.store(through);
         claimed = claimed_;
@@ -402,23 +448,118 @@ Tick LoadWord::Claim(Tick frame) {
     return through;
 }
 
+void LoadWord::SpeaksAfter(long long ms) {
+    after_ms_.store(ms);
+}
+
+bool LoadWord::Woke() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    over_ = !spoke_;
+    return spoke_;
+}
+
+// This copy's decisions (a silent member's out) ride its own `frame` at the earliest, given later than planned: the gone player at rest to it, the
+// word again. One whose copy catches up is here and plays to its out: its frames to there are its own (lockstep_verdict.ipp).
+void Lockstep::OutsRide(Tick frame) {
+    for (const Command &command : decided_) {
+        const std::optional<OutCommand> out = AsOut(command);
+        Departure &gone = departed_[out->player.row()];
+        if (out->why == OutWhy::kCatchUp || frame <= gone.out) {
+            continue;
+        }
+        gone.out = frame;
+        RestGone(out->player);
+        SendGone(out->player);
+    }
+}
+
+// The last of the player's frames another copy here took that this one has not: where this copy's rest word went ahead of it (a load, a stop), a third
+// played on with them. They are what the group stepped: lent by that copy (Send), never made rest or held here. One silent itself, or whose
+// game stands (its beats say so, and Send is its game thread's), lends nothing: this copy goes on without them.
+Tick Lockstep::LentThrough(PlayerNo player) const {
+    Tick lent = -1;
+    for (PlayerNo copy : AllPlayers()) {
+        if (ctl_.CopyOf(player).Has(copy) || !Elsewhere().Only(InNow()).Has(copy) || !heard_from_[copy.row()] || departed_[copy.row()].out >= 0 ||
+            Quiet(copy, NowMs()).value_or(kHoldAfterMs) >= kHoldAfterMs) {
+            continue;
+        }
+        if (const long long game = ctl_.StatusTo(copy)->last_game_ms; game >= 0 && NowMs() - game >= kHoldAfterMs) {
+            continue;
+        }
+        lent = std::max(lent, std::min(acked_[copy.row()][player.row()], heard_next_[copy.row()] - 1));
+    }
+    return lent;
+}
+
+// A player this copy named gone, at rest through its out in every frame nobody gave: not one here already, nor one a copy lends.
+void Lockstep::RestGone(PlayerNo player) {
+    const Tick lent = LentThrough(player), out = departed_[player.row()].out;
+    FrameInput rest = AtRest(last_[player.row()]);
+    for (Tick frame = next_; frame <= out && frame < next_ + kKept; ++frame) {
+        if (const Slot *held = Held(frame, player)) {
+            rest = AtRest(held->input);
+        } else if (frame > lent) {
+            SlotOf(frame, player) = Slot{frame, true, rest, {}};
+        }
+    }
+}
+
+void Lockstep::RestThrough(PlayerNo player, Tick through, const FrameInput &input) {
+    if (!settings_.own.Has(player)) {
+        return;
+    }
+    led_ = LeaderWord{}; // (a load's word, or its hold's end: no gap of the leader's word)
+    for (Tick frame = own_last_[player.row()] + 1; frame <= through && frame < next_ + kKept; ++frame) {
+        Slot &slot = SlotOf(frame, player);
+        slot.has = true;
+        slot.input = input;
+        slot.commands.clear();
+        own_last_[player.row()] = frame;
+    }
+    SilenceHold &hold = silence_[player.row()];
+    if (hold.from >= 0 && own_last_[player.row()] + 1 >= hold.from) { // (a silence hold's frames after them: given, at rest by its word)
+        own_last_[player.row()] = std::max(own_last_[player.row()], std::min(hold.through, next_ + kKept - 1));
+        if (hold.released && own_last_[player.row()] >= hold.through) {
+            hold = SilenceHold{};
+        }
+    }
+    // (the frames its word gave carry no decision of this copy's: made as it woke, before it knew how far its word went, the gone player had no frame
+    // from there on, and the replay stood for it at every hold: minutes. s12-stops-play-on)
+    if (!decided_.empty() && player == OwnFirst()) {
+        OutsRide(own_last_[player.row()] + 1);
+    }
+}
+
 // ---- a load, on the game thread ----
 
-Load::Load(transport::Endpoint &endpoint, Lockstep &lockstep, Tick held) : endpoint_(endpoint), lockstep_(lockstep) {
+// A word for this copy's own players, at rest from each one's next frame not given, through what this copy can hold.
+static std::shared_ptr<LoadWord> WordOf(transport::Endpoint &endpoint, Lockstep &lockstep, Tick held) {
     const LockstepSettings     &settings = lockstep.settings();
     std::vector<LoadWord::Own> players;
     for (PlayerNo player : AllPlayers()) {
         if (settings.own.Has(player)) {
             players.push_back({player, lockstep.OwnLast(player) + 1, AtRest(lockstep.OwnLastInput(player))});
-            from_ = from_ < 0 ? players.back().from : std::min(from_, players.back().from);
         }
     }
     // (the group's frames this copy can hold to replay: past them the word stops, and the group waits, said by its lockstep)
     const Tick cap = lockstep.Next() + std::clamp<Tick>(held, lockstep.delay() + 3, kKept) - 2 - lockstep.delay();
-    word_ = std::make_shared<LoadWord>(endpoint, settings.own, settings.session.Without(settings.own), settings.session.Without(settings.own), std::move(players), lockstep.delay(), cap);
-    std::shared_ptr<LoadWord> word = word_;
+    return std::make_shared<LoadWord>(endpoint, settings.own, settings.session.Without(settings.own), settings.session.Without(settings.own), std::move(players), lockstep.delay(), cap, lockstep.TripFrames());
+}
+
+static void Answers(transport::Endpoint &endpoint, const std::shared_ptr<LoadWord> &word) {
     endpoint.SetAnswer(transport::Endpoint::Duty::kRest, [word](const transport::Received &received) { word->Heard(received); });
-    answering_ = true;
+}
+
+std::shared_ptr<LoadWord> StandWord(transport::Endpoint &endpoint, Lockstep &lockstep) {
+    std::shared_ptr<LoadWord> word = WordOf(endpoint, lockstep, kKept);
+    word->SpeaksAfter(kStandPlaysMs);
+    Answers(endpoint, word);
+    return word;
+}
+
+Load::Load(transport::Endpoint &endpoint, Lockstep &lockstep, Tick held) : Load(endpoint, lockstep, WordOf(endpoint, lockstep, held)) {
+    Answers(endpoint, word_);
+    word_->Begin();
 }
 
 Load::Load(transport::Endpoint &endpoint, Lockstep &lockstep, std::shared_ptr<LoadWord> word)
@@ -435,6 +576,11 @@ Load::~Load() {
 }
 
 void Load::Keep() {
+    for (PlayerNo copy : AllPlayers()) {
+        if (const int trip = word_->Trip(copy); trip >= 0) {
+            lockstep_.TripMeasured(copy, trip);
+        }
+    }
     const Tick through = word_->Claim(lockstep_.Next() + lockstep_.delay()); // (the frame Input gives next)
     for (const LoadWord::Own &one : word_->players()) {
         lockstep_.RestThrough(one.player, through, one.input);

@@ -446,10 +446,30 @@ void LateSeat(long long row_tick, const coop::link::Now &now) {
 
 #include "coop/testhooks/link_invent.ipp"
 
+// DC2_ROW_WINDOW_CLOSE: the player's close, from a thread of its own, as the game's stands in a wait. LOCAL, lifetime: process.
+static std::atomic<long long> g_row_frame_ms{-1};
+static void CloseWhenStood(int copy, long long ms) {
+    while (g_row_frame_ms.load() < 0 || coop::transport::Endpoint::NowMs() - g_row_frame_ms.load() < ms) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    Say("row: link window asked copy=" + std::to_string(copy) + " stood_ms=" + std::to_string(ms));
+    SDL_Event quit{};
+    quit.type = SDL_EVENT_QUIT;
+    SDL_PushEvent(&quit);
+}
+
 void coop::testhooks::LinkRowFrame(long long row_tick) {
     Configure();
     if (!coop::testhooks::LinkRow()) {
         return;
+    }
+    if (row_tick >= 0 && g_link_row.window_copy == coop::testhooks::ThisCopy()) {
+        if (g_row_frame_ms.exchange(coop::transport::Endpoint::NowMs()) < 0) {
+            std::thread(CloseWhenStood, g_link_row.window_copy, g_link_row.window_ms).detach();
+        }
+    }
+    if (row_tick >= 0 && g_link_row.word_copy == coop::testhooks::ThisCopy()) {
+        coop::link::WordFramesForTest(g_link_row.word_frames);
     }
     RandRowFrame(row_tick);
     LogRowFrame(row_tick);
@@ -614,6 +634,13 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(stall_ms));
         Say("row: link stall over copy=" + std::to_string(copy) + " tick=" + std::to_string(row_tick));
+    }
+    if (g_link_row.crash.copy == copy && row_tick >= g_link_row.crash.tick && with && !g_link_row.crashed) {
+        g_link_row.crashed = true;
+        Say("row: link crash copy=" + std::to_string(copy) + " tick=" + std::to_string(row_tick) + " ms=" + std::to_string(g_link_row.crash.ms));
+        CoopSeamCrash();
+        std::this_thread::sleep_for(std::chrono::milliseconds(g_link_row.crash.ms));
+        std::_Exit(0); // (as its crash window closed)
     }
     if (g_link_row.catchup_copy == copy) {
         SlowCatchup(row_tick, now.behind);

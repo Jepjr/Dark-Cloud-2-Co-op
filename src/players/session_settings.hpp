@@ -33,9 +33,9 @@ void ChangeSessionSetting(PlayerNo player, SessionSetting setting, int value);
 // The asks' way (asks.cpp RunWorldAsks, every copy on one step): each in force, said; from a player this copy plays, its own file too.
 void HearSettings(PlayerNo player, PlayerSettings &kept);
 // The anchor's carry (link RowsBytes, TakeRows): every value in force, a byte each, and the arriver's take of them (false: not this
-// build's, nothing taken).
+// build's, nothing taken; `put` false: only whether they are).
 std::vector<unsigned char> SessionSettingsBytes();
-bool                       TakeSessionSettings(const unsigned char *bytes, std::size_t size);
+bool                       TakeSessionSettings(const unsigned char *bytes, std::size_t size, bool put = true);
 // The session's end on this copy (link Close): its own step settings in force again, as config.json holds them. Gives the Time
 // Speed its player set itself in the session, or nothing: its save's keeper (state OwnOptionsEnded) puts that one back.
 std::optional<int> SessionSettingsEnded();

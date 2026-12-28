@@ -73,6 +73,7 @@ void Lockstep::Weigh(Tick frame, bool late) {
                   minority ? ": the leader in the minority" : most == agree ? ": a tie, the leader's side" : "", static_cast<unsigned>(waiting.bits()));
     if (minority) { // DC1's LeadOut: the leader leaves its group where it stands and catches up as an arriver; the lowest left leads
         lead_out_ = true;
+        ComersOut();
         for (PlayerNo player : AllPlayers()) {
             if (settings_.own.Has(player)) {
                 CatchUpOut(player, frame);
@@ -128,4 +129,5 @@ void Lockstep::CatchUpTaken(PlayerNo player, Tick frame, bool taken) {
     }
     lead_out_ = false;
     Cut("this copy, its group's leader, differs from most of it: out at frame " + std::to_string(frame) + " to catch up as an arriver", frame + 1, frame + 1);
+    cut_.stale = true;
 }

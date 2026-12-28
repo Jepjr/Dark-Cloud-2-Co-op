@@ -79,6 +79,6 @@ struct StoryGo {
 std::optional<StoryGo> TakeStoryGo();
 
 std::vector<unsigned char> StoryBytes();
-bool                       TakeStory(std::span<const unsigned char> bytes); // false: not this build's, nothing changed
+bool                       TakeStory(std::span<const unsigned char> bytes, bool put = true); // false: not this build's, nothing changed (put false: only whether it is)
 
 } // namespace coop::sync

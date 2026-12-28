@@ -201,6 +201,7 @@ CoopSeamEventPaid	_ADD_WHP, _ADD_HP_RATE2 (event_func.cpp), last	told	players	te
 CoopSeamEventCharaAsked	_LOAD_CHARA, _LOAD_ITEM (event_func.cpp), before the load	told	players	test_same_floor_own_loaded
 CoopSeamEventOwners	EdEventLoopInit (event_func.cpp), first	told	players	test_own_event_both
 CoopSeamDngTextureTable	memoryInit (dng_main.cpp), after SetTableBuffer	told	players	test_own_event_both
+CoopSeamTownTextureTable	EditInit (editloop.cpp), after SetTableBuffer	told	players	test_link_own_chr_page_town
 CoopSeamTextureElsewhere	mgCTextureManager::SearchHash (mg_texture.cpp)	first	players	test_own_event_both
 CoopSeamEventSoundLoad	_SND_LOAD_SOUND (event_func.cpp), before sndInitPort	first	view	test_own_event_both
 CoopSeamSceneStack	CScene::AssignStack (scene.cpp)	told	players	test_own_event_page
@@ -312,6 +313,7 @@ CoopSeamStepAudio	EzBgmStep (ezbgm.cpp)	first	state	test_link_voice_floor
 CoopSeamMovieStart	MovieStartClock (movie.cpp)	told	state	test_link_voice_floor
 CoopSeamMovieClock	MoviePump (movie.cpp)	first	state	test_link_voice_floor
 CoopSeamMovieFrame	PlayEventMovie (event_func.cpp)	told	link	test_link_voice_floor
+CoopSeamCrash	Report (crash.cpp)	told	link	test_link_stand_crashed_floor
 CoopSeamMovieAsked	PlayEventMovie (event_func.cpp)	told	link	test_ending_session_over
 CoopSeamEventPicture	_LOAD_IMG, _SPRITE_SET_TEXTURE (event_func.cpp)	told	link	test_ending_last_apart
 CoopSeamSceneExit	_SET_EXIT_FLAG (event_func.cpp)	told	link	test_ending_last_apart

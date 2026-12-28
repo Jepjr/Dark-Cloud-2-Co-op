@@ -7,6 +7,8 @@
 // and leaves it as bytes in the row's folder (state.bin); from T to T + K the second's players stand by another monster
 // and its world draws random numbers of its own, so it goes another way; at T + K copy 1 puts its set back and the second puts copy 1's bytes, and both play on from T, linked. Taken and
 // put back at one point of the frame, so the code after it runs alike.
+// DC2_SNAPSHOT_REFUSED=T: at T each copy is given its own set three times, each with something in it that must refuse it, and
+// what changed here by the refusal is said (RefusedFrame).
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -385,10 +387,140 @@ void CostFrame(long long row_tick) {
     }
 }
 
+// ---- a set that must be refused (DC2_SNAPSHOT_REFUSED) ----
+// A region as a set's bytes tell it (snapshot_bytes.cpp SnapshotTakeBytes): kind, id, size, start, lead, how many pages, their list, the pages.
+struct ToldRegion {
+    std::size_t   head = 0; // where in the bytes it begins
+    std::uint32_t kind = 0, pages = 0;
+    std::uint64_t id = 0, size = 0;
+    bool          grows = true; // told larger, its pages are still read as they lie: no page of it listed is a short one
+};
+constexpr std::size_t kIdAt = 4, kSizeAt = 12;
+
+template <typename T>
+T ReadOut(const std::vector<unsigned char> &set, std::size_t at) {
+    T value{};
+    std::memcpy(&value, set.data() + at, sizeof value);
+    return value;
+}
+
+// The regions of this copy's own set, just taken; `beside`: where what lies after them begins.
+std::vector<ToldRegion> RegionsTold(const std::vector<unsigned char> &set, std::size_t &beside) {
+    std::vector<ToldRegion> told(ReadOut<std::uint32_t>(set, 8));
+    std::size_t             at = 12;
+    for (ToldRegion &one : told) {
+        one = {at, ReadOut<std::uint32_t>(set, at), ReadOut<std::uint32_t>(set, at + 36), ReadOut<std::uint64_t>(set, at + kIdAt), ReadOut<std::uint64_t>(set, at + kSizeAt)};
+        at += 40;
+        std::size_t bytes = 0;
+        for (std::uint32_t i = 0; i < one.pages; ++i) {
+            const std::size_t page = std::min<std::size_t>(4096, one.size - std::size_t{ReadOut<std::uint32_t>(set, at + std::size_t{i} * 4)} * 4096);
+            one.grows = one.grows && page == 4096;
+            bytes += page;
+        }
+        at += std::size_t{one.pages} * 4 + bytes;
+    }
+    beside = at;
+    return told;
+}
+
+// The first texture the giver's own words hold (own_words.cpp OwnWordsTake: a count, then kind, place, which words, a text) gets a name no copy has.
+bool NameNoCopyHas(std::vector<unsigned char> &set, std::size_t beside) {
+    std::size_t at = beside + 16;
+    for (std::uint64_t left = ReadOut<std::uint64_t>(set, beside + 8); left > 0; --left) {
+        const auto kind = ReadOut<std::uint64_t>(set, at), own = ReadOut<std::uint64_t>(set, at + 16), size = ReadOut<std::uint64_t>(set, at + 24);
+        if (kind == 1 && own != 0 && size > 0) {
+            set[at + 32] = '~';
+            return true;
+        }
+        at += 32 + size;
+    }
+    return false;
+}
+
+struct Stands { // this copy's state, and every block of it, in the set or not
+    std::vector<coop::state::Region> regions;
+    std::vector<std::uint64_t>       hashes;
+    std::size_t                      blocks = 0;
+    Stands() : blocks(coop::state::SnapshotBlocks().size()) {
+        coop::state::SnapshotRegions(regions);
+        for (const coop::state::Region &region : regions) {
+            hashes.push_back(Hash(region.start, region.size));
+        }
+    }
+    std::string Unlike(const Stands &was) const {
+        std::string first;
+        std::size_t changed = 0;
+        for (std::size_t i = 0; i < was.regions.size(); ++i) {
+            const coop::state::Region &a = was.regions[i];
+            const auto b = std::find_if(regions.begin(), regions.end(), [&](const coop::state::Region &r) { return r.kind == a.kind && r.id == a.id; });
+            if (b == regions.end() || b->start != a.start || b->size != a.size || b->lead != a.lead || hashes[static_cast<std::size_t>(b - regions.begin())] != was.hashes[i]) {
+                first = changed++ == 0 ? a.name : first;
+            }
+        }
+        return "changed=" + std::to_string(changed) + " made=" + std::to_string(blocks - was.blocks) + (first.empty() ? "" : " first=" + first);
+    }
+};
+
+void RefusedFrame(long long row_tick) {
+    static const long long at_tick = [] { // CONST, lifetime: process.
+        const char *spec = std::getenv("DC2_SNAPSHOT_REFUSED");
+        return spec != nullptr ? std::atoll(spec) : -1;
+    }();
+    if (at_tick < 1 || row_tick != at_tick) {
+        return;
+    }
+    std::vector<coop::state::Region> regions;
+    std::vector<unsigned char>       set;
+    if (!coop::state::SnapshotRegions(regions)) {
+        return;
+    }
+    coop::state::SnapshotTakeBytes(regions, set);
+    std::size_t                   beside = 0;
+    const std::vector<ToldRegion> told = RegionsTold(set, beside);
+    const ToldRegion             *block = nullptr, *global = nullptr; // (the smallest block with something in it that can be told larger; the largest global)
+    for (const ToldRegion &one : told) {
+        if (one.kind == coop::state::kArena && one.pages > 0 && one.grows && (block == nullptr || one.size < block->size)) {
+            block = &one;
+        } else if (one.kind == coop::state::kGlobal && (global == nullptr || one.size > global->size)) {
+            global = &one;
+        }
+    }
+    bool       harmed = false;
+    const auto give = [&](const char *what, bool ready, const std::vector<unsigned char> &given) {
+        const Stands was;
+        std::string  why;
+        const bool   put = ready && coop::state::SnapshotApplyBytes(given, why);
+        const std::string unlike = Stands().Unlike(was);
+        harmed = harmed || put || !unlike.starts_with("changed=0 ");
+        TripSay("snapshot: refused %s: %s %s: %s", what, !ready ? "NOT READY" : put ? "PUT" : "refused", unlike.c_str(), why.c_str());
+    };
+    const auto with = [&](const ToldRegion *one, std::size_t field, std::uint64_t value) {
+        std::vector<unsigned char> given = set;
+        if (one != nullptr) {
+            std::memcpy(given.data() + one->head + field, &value, sizeof value);
+        }
+        return given;
+    };
+    // The giver holds one block larger than this copy, and one thing this copy has not.
+    std::vector<unsigned char> larger = with(block, kSizeAt, block != nullptr ? block->size + 65536 : 0);
+    const bool                 named = NameNoCopyHas(larger, beside);
+    give("larger-and-own-word", block != nullptr && named, larger);
+    // One block's owner is a place in the program's code, then one in the state's own data that owns nothing: its block lay where no block of that owner does.
+    give("owner-in-code", block != nullptr, with(block, kIdAt, 0x1000));
+    give("owner-of-nothing", block != nullptr && global != nullptr, with(block, kIdAt, global != nullptr ? global->id + 1 : 0));
+    TripSay("snapshot: refused all given at tick %lld", row_tick);
+    if (harmed) { // (the twin: what the row asks is said; the copy gets its own state back, so it lives to be judged by it)
+        std::string why;
+        const bool  back = coop::state::SnapshotApplyBytes(set, why);
+        TripSay("snapshot: refused: this copy's own state put back: %s", back ? "done" : why.c_str());
+    }
+}
+
 } // namespace
 
 void coop::testhooks::SnapshotTripFrame(long long row_tick, void (*say)(const char *)) {
     g_trip_say = say;
+    RefusedFrame(row_tick);
     CostFrame(row_tick);
     CarryFrame(row_tick);
     if (g_carry.since_put >= 0) {

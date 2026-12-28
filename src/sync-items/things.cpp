@@ -595,7 +595,7 @@ std::vector<unsigned char> ThingsBytes() {
     return bytes;
 }
 
-bool TakeThings(std::span<const unsigned char> bytes) {
+bool TakeThings(std::span<const unsigned char> bytes, bool put) {
     const auto    whole = std::make_unique<Table>(); // (whole before it is the table)
     Table        &taken = *whole;
     std::uint32_t head[5] = {};
@@ -661,7 +661,9 @@ bool TakeThings(std::span<const unsigned char> bytes) {
     if (!TakePictures(bytes, taken) || !TakeFish(bytes, taken) || !bytes.empty()) {
         return false;
     }
-    g_things.TakeFrom(taken);
+    if (put) {
+        g_things.TakeFrom(taken);
+    }
     return true;
 }
 

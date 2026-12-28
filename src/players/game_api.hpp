@@ -105,6 +105,8 @@
 // luau_runtime.cpp puts in that file (event_program.hpp); EventScriptSetup, RandomCircle and DNG_EVENT_RANDOM_CIRCLE (dng_main.hpp).
 // The parts of a town (town_parts.cpp; s10-part-each): ReadMapNumbers and WriteMapNumbers, mapjump.cpp's map numbers, which recipe 1600's
 // last line of mapjump.cpp puts in that file (coop/state/map_numbers.hpp).
+// The open menu put by for a hero change (menu_aside.ipp; s7-menu-beside-change): MenuArg, mgRenderInfo, mgActiveLighting, PauseEnable (nowload.hpp), and
+// MenuRowsOut and MenuRowsBack, which recipe 1599's last line of mg_memory.cpp puts in that file (arena_leases.hpp).
 #pragma once
 
 #include <nlohmann/json.hpp> // a model's document (story_place.cpp MotionsOf)
@@ -115,6 +117,7 @@
 
 #include "actionchara.hpp"
 #include "coop/players/event_program.hpp"
+#include "coop/state/arena_leases.hpp"
 #include "asset_directory.hpp"
 #include "audio/mixer.hpp"
 #include "audio/sound_runtime.hpp"
@@ -136,6 +139,7 @@
 #include "input/camera_control_state.hpp"
 #include "mainloop.hpp"
 #include "maintex.hpp" // SetDamageParam: the strength of a hit (form_shot.cpp)
+#include "nowload.hpp" // PauseEnable (menu_aside.ipp)
 #include "nd_meswin.hpp" // ClsMes, CLSMES_*: the message windows the step reads (text_windows.cpp)
 #include "menuchr.hpp"
 #include "menudraw.hpp" // MenuPosData: the menu the hero change's effect asks about (passes.cpp CoopSeamQuickChangeEffect)

@@ -95,7 +95,13 @@ arena block is mapped at a pinned place (`arena_pin`), so an address means the s
 - **By pages** (`snapshot_pages`, s8-page-diff; DC1's coop-pagediff): a set's page list (a hash a page, one of the whole), the pages a taker
   lacks against a set of its own, those pages' bytes, and the giver's set built again from them byte for byte, else refused. Game-free:
   debug\build\selftest\pages-selftest.cpp.
-- **Put** (`snapshot_bytes`): everything is checked before the first byte is written. Row test_snapshot.py, twin state-set-no-block.
+- **Put** (`snapshot_bytes`): everything is checked before a block is made or a byte written, against the set as it will be: a block's place
+  follows from its owner (`arena_pin` PinPlaceFor), and its owner must lie in the state. A set refused leaves this copy as it was. Rows
+  test_snapshot.py, twin state-set-no-block.
+- **Read on the thread that unpacks it** (`SetReadOf`, s9-comer-put-frame): all of a set's bytes that asks nothing of the taker's: its regions, the
+  register's rows, and the words that can lead to a loaded thing (`reached` StateWords). Whatever the taker's own register then asks, for the bodies' load
+  or the put, is searched for in those words, so nothing is read twice and no answer can grow old. The put's frame gives up the clock's wait before it
+  (view PaceFree) and says its parts: "the put's <ms> of this frame by its parts".
 - **For a copy that comes back** (`state_carry`, s8-state-offer): `PlaceNow` names the floor, or the town with its house
   or sub map and the scene under way, a copy stands in with its files loaded (0: the floor list, a mode being left, and in a town the
   game's one Georama editor, though not a player's own, a world's menu, fishing, a map being read: the log says which, and the return goes by the anchor); `TakeState` and `PutState` between two frames, the taker's own

@@ -134,13 +134,18 @@ std::vector<std::uint64_t> OwnWordAddresses(const SetRanges &set);
 // HandleNames: of the records asked for, those the set's bytes name; inside the arenas told, only where something outside leads (reached.hpp).
 using HandleNames = std::function<std::set<ThingNumber>(const std::set<ThingNumber> &, ArenasTold &)>;
 std::size_t ArenaLeasesTake(const SetRanges &set, SideWriter &out); // (how many records)
+// The register's rows of a giver's set, read once from its bytes alone, on any thread (snapshot_bytes.cpp SetReadOf). Null: malformed.
+struct GiverRows;
+std::shared_ptr<const GiverRows> GiverRowsOf(SideReader in);
+// Its arenas' heads, and where the memory of each lies (reached.hpp StateWords).
+void GiverArenaPlaces(const GiverRows &giver, std::vector<std::uint64_t> &heads, std::vector<Stretch> &memory);
 // Before a set the check found to fit goes in: this copy's numbers of the arenas that are the giver's but for them become the giver's,
 // wherever one is held (arena_turns.ipp; s10-floor-word-late). None such: nothing is done. Only for a place built alike.
-void ArenaTurnsTake(const SetRanges &set, SideReader in, const BuiltAlike &alike);
+void ArenaTurnsTake(const SetRanges &set, const GiverRows &giver, const BuiltAlike &alike);
 // A row listens: that step also looks through the exe's own words for one that still names an old turn, and says how many (too slow for play).
 void TurnsLookedAfter(bool on);
 // left_out: of the check, what of the giver's nothing in use leads to, and how many of the refused were made in play.
-void ArenaLeasesPut(const SetRanges &set, SideReader &in, bool commit, const BuiltAlike &alike, const HandleNames &names, std::vector<std::string> &refused,
+void ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, bool commit, const BuiltAlike &alike, const HandleNames &names, std::vector<std::string> &refused,
                     LeftOut *left_out = nullptr);
 
 // The giver's arenas, for a body it loaded since (players BodyAsGiver): what this copy's arena has not of the loaded records the giver's
@@ -148,7 +153,7 @@ void ArenaLeasesPut(const SetRanges &set, SideReader &in, bool commit, const Bui
 // counters alone, so counted on from there it gives the giver's numbers in every handle, record and table it makes.
 class GiverArenas {
 public:
-    GiverArenas(SideReader own, SideReader leases, HandleNames names, const BuiltAlike &alike);
+    GiverArenas(SideReader own, std::shared_ptr<const GiverRows> giver, HandleNames names, const BuiltAlike &alike);
     ~GiverArenas();
     std::string Unlike(const void *arena) const;
     // What no load of those arenas' own bodies mends: loaded records the giver's state names in any other arena that was begun anew another

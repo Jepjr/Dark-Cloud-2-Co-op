@@ -345,6 +345,11 @@ std::optional<HeroId> TownChangeAsked();
 void TakeChange(bool taking);
 std::optional<HeroId> ChangeTaken();
 void EndOwnMenu(void (*close)());
+// EndOwnMenu is asked before a hero change, and leaves the menu open where the change is another player's (menu.cpp, players menu_aside.ipp);
+// this one shuts it whatever comes.
+void ShutOwnMenu(void (*close)());
+// The start of a view: the players' module gets what puts the open menu by.
+void OwnMenuStart();
 // An area's mode ends from outside its loop (link CoopSeamModeLeave: the session over, a return): the player's own menu open on
 // this copy ends with it, by the game's own exit (menu.cpp).
 void EndOwnMenuWithMode();
@@ -365,6 +370,9 @@ int  WorldFrameRate();
 // its frames run without the clock's wait while it is behind, at the game's own pace again once it is not (the clock as it was).
 // The step never asks (replaylint): only this copy's pace.
 void PaceBehind(bool behind);
+// One frame's clock wait given up: true till the next frame begins, false there. The frame is drawn and shown as any other; the clock counts on from
+// where it is told false. Nothing for a copy whose clock is unbounded, or that is behind its group (it has no waits).
+void PaceFree(bool free);
 // DC1's NetplayCatchingUp, its one question for a join, a held copy and a load alike: such a copy's frames are not drawn either
 // (ui_native.cpp CoopSeamFrameList). PaceFrame: one more frame ended while it is behind, rendered all the same or not.
 // PaceDrawn: how many of them were rendered since it fell behind (the link's line; output only).
@@ -522,6 +530,9 @@ void CoopSettingsFrame();
 // This copy's window (window_copies.cpp; DCO2-NEW-coop-s7-window-mode). It opens as copy `number` of those started from one folder
 // (CoopSeamWindowOpening; a row's copy says it is a later one): from the second on, its display choices are its own.
 void WindowOpensAs(int number);
+// Whether its player has closed the window, asked where the port's own look (PumpHost, once a tick) does not run: the link's wait. The window is kept
+// alive by it, and what was pressed stays for the port's next look. The game thread's alone.
+bool WindowCloses();
 // Once a frame (CoopSeamFramePad): the window to its place after a press changed it, and aside as another copy starts.
 void WindowFrame();
 // Everyone of the group here goes into a story scene now, by that player's door or way out: those players, a bit each (s11-way-in-across). Told by link, on

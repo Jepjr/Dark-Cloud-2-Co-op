@@ -390,7 +390,7 @@ void PutDue(const session::Due &due, bool again = false) {
         pad.pose = one.input.pose;
         inputs.trade[player.row()] = PlayerTradeInput{static_cast<TradeSay>(one.input.trade), one.input.trade_chr};
         inputs.held[player.row()] = PlayerHeld{(one.input.held & session::kHeldMenu) != 0, (one.input.held & session::kHeldPause) != 0,
-                                                 (one.input.held & session::kHeldAsked) != 0};
+                                                 (one.input.held & session::kHeldAsked) != 0, (one.input.held & session::kHeldAway) != 0};
     }
     // Each player's own asks the frame's commands carried, as the member table took them (in the one order; a refused one,
     // from a sender not in or not counting yet, is no ask)

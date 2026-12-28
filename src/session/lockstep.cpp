@@ -13,6 +13,7 @@
 
 #include "coop/core/switches.hpp"
 #include "coop/session/desync_files.hpp"
+#include "coop/session/rest_word.hpp"
 #include "coop/session/frame_room.hpp"
 #include "coop/transport/socket.hpp"
 #include "coop/core/log_line.hpp"
@@ -88,7 +89,7 @@ FrameInput ReadInput(wire::Reader &r) {
     }
     input.trade = r.index(r.take<std::uint8_t>("trade"), kTradeSays, "trade");
     input.trade_chr = r.within(r.take<std::int16_t>("trade_chr"), -1, 255, "trade_chr");
-    input.held = r.within(r.take<std::uint8_t>("held"), 0, kHeldAll, "held");
+    input.held = r.within(r.take<std::uint8_t>("held"), 0, kHeldAll | kHeldAway, "held");
     input.pose = r.within(r.take<std::int8_t>("pose"), -1, kPoseSlots - 1, "pose");
     return input;
 }
@@ -109,6 +110,7 @@ FrameInput AtRest(const FrameInput &last) {
     FrameInput rest;
     rest.yaw = last.yaw;
     rest.eye_reverse = last.eye_reverse;
+    rest.held = kHeldAway;
     std::copy(std::begin(last.eye_pos), std::end(last.eye_pos), std::begin(rest.eye_pos));
     std::copy(std::begin(last.eye_ref), std::end(last.eye_ref), std::begin(rest.eye_ref));
     return rest;
@@ -121,6 +123,7 @@ long long Lockstep::NowMs() const {
 #include "coop/session/lockstep_words.ipp"
 
 #include "coop/session/lockstep_send.ipp"
+#include "coop/session/lockstep_frames.ipp"
 
 #include "coop/session/lockstep_hold_word.ipp"
 

@@ -258,6 +258,29 @@ bool LiesDown(PlayerNo player) {
     return g_downs.down[player.row()];
 }
 
+// The hero of a player at rest while the others play on (its game stopped, or in a long load) is safe, as a broken-down form is (downs.cpp): its player
+// cannot turn it away. By its input alike on every copy, from the first frame it did not give to its own first one after the replay: its picture is
+// at now again by then (s12-stops-play-on).
+bool HeroSafe(PlayerNo player) {
+    return TickRow(player).held.away;
+}
+
+// The game takes life with no hit in two passes: poison's count (CheckStatusError) and the Ridepod's and the monster form's drain of every tick
+// (CBattleCharaInfo::Step), which can break the form down. For a safe hero they stand still, and go on after from where they were.
+void SafePass(PlayerNo player, void (*pass)()) {
+    CBattleCharaInfo *info = HeroSafe(player) ? GetBattleCharaInfo() : nullptr;
+    if (info == nullptr) {
+        pass();
+        return;
+    }
+    const float robo = std::exchange(info->robo_hp_drain, 0.0f), monster = std::exchange(info->monster_hp_drain, 0.0f);
+    const s16   poison = std::exchange(info->poison_count, s16{0});
+    pass();
+    info->robo_hp_drain = info->robo_hp_drain == 0.0f ? robo : info->robo_hp_drain; // (else the pass worked it out anew)
+    info->monster_hp_drain = info->monster_hp_drain == 0.0f ? monster : info->monster_hp_drain;
+    info->poison_count = poison;
+}
+
 bool BreaksDown(PlayerNo player) {
     return FloorRow(player).broken != 0;
 }
@@ -466,6 +489,10 @@ int CoopSeamPlayerLies(CActionChara *body, int script) {
     const PlayerNo player = *PassingPlayer();
     if (script != 0) {
         TidySmoke();
+    }
+    if (CBattleCharaInfo *info = GetBattleCharaInfo(); script != 0 && body != nullptr && HeroSafe(player) && info != nullptr && !AtItsEnd(*info)) {
+        body->muteki_time = 2; // (as HeldBroken's; one who falls just then falls)
+        body->damage_req = ACTION_DAMAGE_REQ_NONE;
     }
     if (BreaksDown(player) && body != nullptr) {
         return HeldBroken(player, *body, script) ? 1 : 0;

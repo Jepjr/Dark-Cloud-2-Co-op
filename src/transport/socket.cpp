@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "coop/core/crashed.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/transport/steam.hpp"
 #include "coop/wire/writer.hpp"
@@ -381,6 +382,11 @@ void Endpoint::GoesOn() {
     if (!SwitchOn(TestSwitch::kGoesByReceive)) {
         stepped_ms_.store(Now());
     }
+}
+
+long long Endpoint::StoodMs() const {
+    const long long stepped = stepped_ms_.load();
+    return stepped < 0 ? 0 : std::max(0LL, Now() - stepped);
 }
 
 void Endpoint::InLoad(bool loads) {
@@ -989,6 +995,7 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
                 } else if (h.kind == wire::Kind::kProbeAnswer) {
                     LinkStatus &asked = through && h.relayed ? behind_[h.from->row()] : row.status;
                     ++asked.answers;
+                    asked.last_answer_ms = Now();
                     asked.last_answer = probe->nonce;
                     asked.last_game_ms = std::max(asked.last_game_ms, Now() - static_cast<long long>(probe->stood_ms));
                     asked.loads = probe->loads;
@@ -1050,7 +1057,8 @@ void Endpoint::Run() {
     std::vector<unsigned char> buffer(65536);
     bool                       deaf = false; // (frozen: no datagram is waited for)
     while (!stop_.load()) {
-        if (Now() < frozen_until_ms_.load()) { // (a test's frozen copy: Freeze)
+        // (a test's frozen copy: Freeze; or a program that reports its crash: as silent as one that is gone)
+        if (Now() < frozen_until_ms_.load() || g_crashed.load()) {
             if (!deaf) {
                 deaf = true;
                 clock_->Listening(here_, false);

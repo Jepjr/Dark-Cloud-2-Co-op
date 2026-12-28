@@ -6,8 +6,10 @@
 // own, and what of the world lies outside it, own_words.hpp says.
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -29,24 +31,55 @@ struct Region {
 
 // This copy's state set now: the globals of its file, then its arenas. False (said on stderr) when the file is not this exe's.
 bool SnapshotRegions(std::vector<Region> &out);
+// Every arena block of this copy, in the set or not.
+std::vector<Region> SnapshotBlocks();
+// Blocks added to a set where their owners lie in it, one in another's bytes too, as SnapshotRegions adds this copy's; those of no such
+// owner stay in `more` (false).
+bool SnapshotTakesIn(std::vector<Region> &set, std::vector<Region> &more);
 // Whether each of its arenas lies at its pinned place: only then can it be put on another copy.
 bool SnapshotPinned(const std::vector<Region> &regions);
 // The arenas left out of it, each with its size, for the logs.
 std::string SnapshotLeftOut();
 
+// What one frame's work went to, for its line in the log: each part's time since the one before.
+class PartsMs {
+public:
+    void Done(const char *part) {
+        const auto now = std::chrono::steady_clock::now();
+        char       one[64];
+        std::snprintf(one, sizeof one, "%s%s %.1f", said_.empty() ? "" : ", ", part, std::chrono::duration<double, std::milli>(now - last_).count());
+        said_ += one;
+        last_ = now;
+    }
+    const std::string &Said() const {
+        return said_;
+    }
+
+private:
+    std::chrono::steady_clock::time_point last_ = std::chrono::steady_clock::now();
+    std::string                           said_;
+};
+
 // The set as one run of bytes, for this copy or another of this build (DC1's SnapshotTakeBytes, SnapshotApplyBytes): the pages
 // not all zero, tested and copied on helper threads while the caller waits, so it is one moment's state. Put: parsed whole
-// first; an arena this copy never carved, or holds smaller, is carved at the giver's size; a block that then lies elsewhere than
-// the giver's, or an own word whose thing this copy lacks, refuses the put (false, why), nothing written. No pointer is rewritten.
+// first; a block that would lie elsewhere than the giver's, one of no owner in the set, or an own word whose thing this copy lacks, refuses the
+// put (false, why), nothing written, made or moved. Then an arena this copy never carved, or holds smaller, is carved at the giver's size (one
+// that does not come to lie where it was reckoned to: a FAULT line, and false). No pointer is rewritten.
 // `prep`: a preparation that is done, or none (snapshot_prep.hpp): the same bytes, sooner.
 struct SnapshotPrep;
 void SnapshotTakeBytes(const std::vector<Region> &regions, std::vector<unsigned char> &out, SnapshotPrep *prep = nullptr);
 // `alike`: whether this copy and the giver stand in one place built alike (link_state.ipp OneBuild): where only the counts of its arenas differ
 // the giver's are taken (arena_turns.ipp); else such a set is refused.
-bool SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike = {});
-// The giver's body arenas as its set's bytes have them (own_words.hpp): reads `data` while it lives. Null: not a state set.
+// `read`: the set read before (SetReadOf); none: read here. `parts`: what the time went to.
+struct SetRead;
+bool SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike = {}, const SetRead *read = nullptr, PartsMs *parts = nullptr);
+// All of a set's bytes that asks nothing of this copy's: its regions, the register's rows, and the words that can lead to a loaded thing. For the
+// thread that unpacks it: reading is long, and no frame waits for it. It reads `data`, which stays where it is while this lives. Never null: a
+// malformed set is refused by its put.
+std::shared_ptr<const SetRead> SetReadOf(const std::vector<unsigned char> &data);
+// The giver's body arenas as its set's bytes have them (own_words.hpp). Null: malformed.
 class GiverArenas;
-std::unique_ptr<GiverArenas> GiverArenasOf(const std::vector<unsigned char> &data, const BuiltAlike &alike);
+std::unique_ptr<GiverArenas> GiverArenasOf(std::shared_ptr<const SetRead> read, const BuiltAlike &alike);
 // DC1's packing: literals and matches, counts as 7-bit varints.
 void SnapshotPack(const std::vector<unsigned char> &in, std::vector<unsigned char> &out);
 bool SnapshotUnpack(const std::vector<unsigned char> &in, std::vector<unsigned char> &out);

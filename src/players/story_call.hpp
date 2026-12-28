@@ -95,6 +95,6 @@ void                       Reset();
 void                       ResetPlayer(PlayerNo player); // (its line in players' record registry: start.cpp)
 constexpr std::size_t      kBytes = 2 * kMaxPlayers * kWords * 4;
 std::vector<unsigned char> Bytes();
-bool                       Take(std::span<const unsigned char> bytes); // false: malformed, nothing taken
+bool                       Take(std::span<const unsigned char> bytes, bool put = true); // false: malformed, nothing taken (put false: only whether they are)
 
 } // namespace coop::story_call

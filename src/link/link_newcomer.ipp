@@ -213,7 +213,7 @@ void StartInTown(Link &l, const session::OfferHead &head) {
     // a later one than the group has, which the leader reads as gone on and serves no more (HeardWhere).
     l.numbered = true;
     l.offers = std::make_unique<session::Offers>(*l.endpoint, l.start.own, l.start.session);
-    ChangeApart(l, {ApartStep{ApartStep::Kind::kCut, elsewhere.bits()}}, head.from, [](const ApartRecord &) {});
+    ChangeApart(l, {ApartStep{.kind = ApartStep::Kind::kCut, .players = elsewhere.bits()}}, head.from, [](const ApartRecord &) {});
     LookFrom(l, own.in, head.from);
     coop::LogTold(g_told, "row: link join town from=" + std::to_string(head.from) + " replayed=" + std::to_string(l.replayed) + " asks=" + std::to_string(asked.asks) +
                               " ms=" + std::to_string(transport::Endpoint::NowMs() - l.arrival_began_ms));

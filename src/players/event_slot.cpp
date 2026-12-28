@@ -135,6 +135,10 @@ EventRoom g_event_rooms[kMaxPlayers];
 // own start, where the registry's floor lines are reset). The first of the texture blocks past the game's, which the rows after the first have for
 // their events; 0: none here, so one event runs at once, in the game's. sum: none: the table's size.
 int g_event_blocks = 0;
+// SHARED, lifetime: process (as g_event_blocks: each area's start ends it, the place's table then sets it). The first of the blocks where a hero
+// change beside a menu has its pictures (menu_aside.ipp), behind every other; 0: none here. Always made: what lies behind the table lies alike on
+// every copy. sum: none: the table's size.
+int g_change_blocks = 0;
 // CONST once handed in (EventReadQueue): the slots of the game's one queue of background reads.
 struct ReadSlots {
     std::shared_ptr<dc2::io::FileReadState> *at = nullptr;
@@ -1647,6 +1651,11 @@ void EventAreaStarts() {
     if (!SwitchOn(TestSwitch::kEventBlocksStay)) {
         g_event_blocks = 0;
     }
+    g_change_blocks = 0;
+}
+
+int ChangeBlocks() {
+    return g_change_blocks > 0 && g_change_blocks + kMenuBlocks <= mgTexManager.block_max ? g_change_blocks : 0; // (a table made since has none)
 }
 
 void FloorBeforeSessionForTest() {
@@ -1713,18 +1722,29 @@ void CoopSeamEventOwners(dc2::memory::ArenaBuffer *effects, mgCMemory **heap, dc
 // On every floor, a session open or not: a player may open one while they stand there, and what lies behind the table must lie alike on the copy of
 // who comes, which loads that floor with the session open.
 void CoopSeamDngTextureTable(mgCMemory *memory) {
-    coop::g_event_blocks = 0;
+    coop::g_event_blocks = coop::g_change_blocks = 0;
     const bool open = coop::SessionOpen() && !std::exchange(coop::g_floor_before_session, false);
     if (open || !coop::SwitchOn(coop::TestSwitch::kEventBlocksSession)) {
         coop::g_event_blocks = mgTexManager.block_max;
-        mgTexManager.SetTableBuffer(mgTexManager.texture_max, mgTexManager.block_max + coop::rooms::BlocksPast(), memory);
+        coop::g_change_blocks = mgTexManager.block_max + coop::rooms::BlocksPast();
+        mgTexManager.SetTableBuffer(mgTexManager.texture_max, coop::g_change_blocks + coop::kMenuBlocks, memory);
     }
+}
+
+// EditInit (editloop.cpp), after the town's table has its size: likewise, for a hero change beside a menu alone. The game's table has no
+// sixteen free blocks in a row (its last used one is 213 of 221).
+void CoopSeamTownTextureTable(mgCMemory *memory) {
+    coop::g_change_blocks = mgTexManager.block_max;
+    mgTexManager.SetTableBuffer(mgTexManager.texture_max, coop::g_change_blocks + coop::kMenuBlocks, memory);
 }
 
 // SearchHash (mg_texture.cpp), each texture of the name asked for: 1 passes one of another player's own event by. A model and an image find theirs by
 // name in any block, the oldest first, and every event names its own alike ("ev12"): the second player's chest showed the first one's pictures,
 // and lost them with that one's end. A look-up in a named block is that block's.
 int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int asked) {
+    if (asked < 0 && manager == &mgTexManager && coop::MenuAsideHides(block)) {
+        return 1; // (a hero change runs beside this copy's open menu, whose pages have pictures of the same names)
+    }
     if (asked >= 0 || manager != &mgTexManager || !coop::SessionOpen() || coop::SwitchOn(coop::TestSwitch::kEventPicturesAny)) {
         return 0;
     }

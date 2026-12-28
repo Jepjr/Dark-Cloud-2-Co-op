@@ -13,6 +13,7 @@ std::optional<Tick> Lockstep::Leave(LeaveWhy why) {
         coop::LogLine("session: lockstep: this copy's Leave not said (the twin leave-unsaid)\n");
         return std::nullopt;
     }
+    ComersOut();
     Tick last = -1;
     for (PlayerNo player : AllPlayers()) {
         if (!settings_.own.Has(player)) {

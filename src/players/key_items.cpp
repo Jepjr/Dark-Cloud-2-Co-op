@@ -13,6 +13,7 @@
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -748,7 +749,7 @@ bool PaidFits(int cell, std::uint32_t value) {
         return value <= (kOwed | 0xFFFF) && Shared(item_no) && !InNumbers(item_no);
     }
     const int item_no = static_cast<int>(value >> 16);
-    return item_no > 0 && item_no < kItems && GetItemDataType(item_no) != ITEM_DATA_NONE && (value & 0xFFFF) != 0 && (value & 0xFFFF) <= kAmountMost;
+    return item_no < kItems && IsGameItem(item_no) && (value & 0xFFFF) != 0 && (value & 0xFFFF) <= kAmountMost;
 }
 
 void PutPaid(PlayerNo player, int cell, std::uint32_t value) {

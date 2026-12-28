@@ -601,6 +601,15 @@ bool ShadowPutBehind(Shadow &shadow, const unsigned char *bytes, std::size_t siz
     return true;
 }
 
+bool ShadowBehindFits(const unsigned char *bytes, std::size_t size) {
+    const ShadowPtr as_long(new Shadow()); // (its length alone counts: other mods' values are its only parts of no fixed one)
+    as_long->mods[0] = swap::ModCells(std::nullopt);
+    for (PlayerNo player : AllPlayers()) {
+        as_long->mods[1 + player.row()] = swap::ModCells(player);
+    }
+    return ShadowPutBehind(*as_long, bytes, size);
+}
+
 PlayerAway StandsAs(PlayerNo player) {
     PlayerAway row = SessionRow(player).away;
     row.map = 0;

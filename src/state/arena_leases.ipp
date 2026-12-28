@@ -151,3 +151,122 @@ std::size_t coop::state::EndDeadBindingsLocked(const void *arena, std::uint64_t 
     }
     return ended;
 }
+
+namespace {
+
+// What MenuRowsOut moved: the rows by their arenas, and the records of arenas that stayed.
+struct MenuRowsAside {
+    decltype(dc2::memory::GenerationRegistry::values) rows, named;
+    const coop::state::MenuSpan                      *spans;
+    std::size_t                                       count;
+
+    bool Head(const void *arena) const {
+        const auto *at = static_cast<const unsigned char *>(arena);
+        const auto *end = spans + count;
+        const auto *after = std::upper_bound(spans, end, at, [](const unsigned char *a, const coop::state::MenuSpan &b) { return a < b.at; });
+        return after != spans && at < after[-1].at + after[-1].bytes;
+    }
+};
+
+// A row as it is, for its place later: a text has one owner, so its words are copied.
+dc2::memory::ArenaState CopyOfRow(const dc2::memory::ArenaState &from) {
+    dc2::memory::ArenaState to;
+    to.generation = from.generation;
+    to.next_lease = from.next_lease;
+    to.leases = from.leases;
+    to.next_text = from.next_text;
+    to.binding = from.binding;
+    for (const auto &text : from.texts) {
+        to.texts.push_back({text.owner, text.backing, text.generation, text.backing_generation, text.allocation, text.start, text.bytes, text.id,
+                            text.text != nullptr ? std::make_unique<const std::string>(*text.text) : nullptr, text.resource, text.type, text.dependencies});
+    }
+    return to;
+}
+
+} // namespace
+
+void *coop::state::MenuRowsOut(const MenuSpan *spans, std::size_t count, const mgCMemory *stack, std::uint64_t turn, MenuRowsTold &told) {
+    auto                 &registry = dc2::memory::Generations();
+    const std::lock_guard lock(registry.mutex);
+    dc2::memory::EndLivenessLocked();
+    auto *aside = new MenuRowsAside{{}, {}, spans, count};
+    const auto                     from = reinterpret_cast<std::uintptr_t>(stack->stack);
+    const auto                     bytes = static_cast<std::size_t>(std::max(0, stack->stack_size)) * sizeof(u_long128);
+    std::vector<const mgCMemory *> open, keeps;
+    for (const auto &[owner, state] : registry.values) {
+        if (owner != stack && state.binding && state.binding->start >= from && state.binding->start - from < bytes) {
+            open.push_back(owner);
+        } else if (aside->Head(owner)) {
+            keeps.push_back(owner);
+        }
+    }
+    std::ranges::sort(open);
+    const auto its = [&open](const mgCMemory *arena) { return std::ranges::binary_search(open, arena); };
+    for (auto &[owner, state] : registry.values) {
+        if (its(owner)) {
+            continue;
+        }
+        auto &texts = state.texts;
+        for (std::size_t i = 0; i < texts.size();) {
+            if (its(texts[i].owner) || its(texts[i].backing) || std::ranges::any_of(texts[i].dependencies, [&its](const auto &need) { return its(need.owner); })) {
+                aside->named[owner].texts.push_back(std::move(texts[i]));
+                texts.erase(texts.begin() + static_cast<std::ptrdiff_t>(i));
+            } else {
+                ++i;
+            }
+        }
+    }
+    for (const mgCMemory *owner : open) {
+        auto &row = aside->rows[owner];
+        row = std::move(registry.values[owner]);
+        registry.values.erase(owner);
+        ::ForgetRun(owner);
+        if (aside->Head(owner)) {
+            registry.values[owner].generation = row.generation + (turn << 40);
+            told.Blank(owner);
+        }
+    }
+    for (const mgCMemory *owner : keeps) {
+        aside->rows[owner] = CopyOfRow(registry.values[owner]);
+        told.Keeps(owner);
+    }
+    return aside;
+}
+
+void coop::state::MenuRowsBack(void *rows) {
+    auto                                *aside = static_cast<MenuRowsAside *>(rows);
+    auto                                &registry = dc2::memory::Generations();
+    const std::lock_guard                lock(registry.mutex);
+    std::vector<const mgCMemory *>       heads;
+    dc2::memory::EndLivenessLocked();
+    for (const auto &[owner, state] : registry.values) {
+        if (aside->Head(owner)) {
+            heads.push_back(owner);
+        }
+    }
+    for (const mgCMemory *owner : heads) { // (one the other menu was the first to use, too: its bytes go back to none)
+        registry.values.erase(owner);
+        ::ForgetRun(owner);
+    }
+    for (auto &[owner, state] : aside->rows) {
+        registry.values[owner] = std::move(state);
+        ::ForgetRun(owner);
+    }
+    std::ranges::sort(heads);
+    const auto its = [&heads](const mgCMemory *arena) { return std::ranges::binary_search(heads, arena); };
+    for (auto &[owner, state] : registry.values) { // (what the other menu left that names one of its turns: nothing lives by it any more)
+        std::erase_if(state.texts, [&](const auto &text) {
+            return (its(text.owner) || its(text.backing) || std::ranges::any_of(text.dependencies, [&its](const auto &need) { return its(need.owner); })) &&
+                   !dc2::memory::ResourceLiveLocked(registry, text);
+        });
+    }
+    for (auto &[owner, state] : aside->named) {
+        const auto row = registry.values.find(owner);
+        for (auto &text : state.texts) {
+            if (row != registry.values.end() && dc2::memory::ResourceLiveLocked(registry, text)) { // (its other half may have ended meanwhile)
+                row->second.texts.insert(dc2::memory::FindResource(row->second, text.id), std::move(text));
+            }
+        }
+    }
+    delete aside;
+}

@@ -21,9 +21,10 @@ namespace coop {
 enum class Apart : std::uint8_t {
     kHere,    // in the group, or never apart
     kParted,  // went to another place (a door, its copy's own going, a cut parted in place): out as parted, words told to it
-    kDropped, // out by the gone rule, not parted (it comes back by the one way in, as anyone; its copy cut off and heard again, it parts after all: session PartsAfter)
+    kDropped, // out by the gone rule or to catch up: apart as one parted is, and it comes back by a meeting; but told nothing till its cut is known, when it parts after all (session PartsAfter)
     kQuit,    // out as it said it quits (left, ended)
-    kComing,  // in again, and its last In found it parted: it comes by a meeting, until its copy stands with the group (ComesByMeeting)
+    kComing,  // in again, and its last In found it apart: it comes by a meeting, until its copy stands with the group (ComesByMeeting)
+    kComesUntold, // as kComing, and that In found it dropped: put out before it stood here, it is dropped again, told nothing still
 };
 
 // What one change says: a frame's out or In taken, a door that parts some players within a step, this copy cut off (everyone it was
@@ -34,6 +35,8 @@ struct ApartStep {
     std::uint32_t players = 0; // as bits
     Apart         out = Apart::kDropped; // kOut: kParted, kDropped or kQuit
     std::uint32_t quit = 0;              // kCut: who said it quits, as bits (its out is no step of a cut copy's: s14-cut-then-quit)
+    bool          stale = false;         // kCut: this copy's world was judged wrong: outvoted, or put out to catch up
+    bool          told = false;          // kOut, kParted: told what the group did from the first frame its copy lacks (OutCommand::lacks)
 };
 
 namespace link {
@@ -54,17 +57,25 @@ public:
     Apart Of(PlayerNo player) const {
         return of_[player.row()];
     }
-    std::uint32_t Parted() const { // as bits
+    std::uint32_t Parted() const { // who is told what this group does, as bits
         return Bits(Apart::kParted);
     }
+    std::uint32_t Away() const { // everyone apart, however that came about
+        return Parted() | Dropped();
+    }
     std::uint32_t Coming() const {
-        return Bits(Apart::kComing);
+        return Bits(Apart::kComing) | Bits(Apart::kComesUntold);
     }
     std::uint32_t Dropped() const { // (their copies may live, and part after all: what is found meanwhile is kept for them, session KeptLooks)
         return Bits(Apart::kDropped);
     }
     bool Any() const {
         return Parted() != 0;
+    }
+    // The group's own mark, said in its standing (session who_serves.hpp StandingWord; s14-who-serves). Stale: its world was judged wrong, till
+    // it takes a state, which brings its giver's marks, or nobody of the session is outside it.
+    bool Stale() const {
+        return stale_;
     }
     // The one change (by link_words.ipp's ChangeApart alone, which alone holds the key: by every copy of the group on one frame).
     void Take(const ApartStep &step, ApartKey) {
@@ -78,10 +89,10 @@ public:
             }
             switch (step.kind) {
             case ApartStep::Kind::kOut:
-                now = step.out;
+                now = now == Apart::kComesUntold && step.out == Apart::kParted && !step.told ? Apart::kDropped : step.out; // (its offer let go: nothing was told it)
                 break;
             case ApartStep::Kind::kIn: // (an In of one apart: it came by a meeting)
-                now = now == Apart::kParted ? Apart::kComing : Apart::kHere;
+                now = now == Apart::kDropped ? Apart::kComesUntold : now == Apart::kParted || now == Apart::kDropped ? Apart::kComing : Apart::kHere;
                 break;
             case ApartStep::Kind::kParts:
                 now = Apart::kParted;
@@ -97,7 +108,11 @@ public:
                 break;
             }
         }
+        if (step.kind == ApartStep::Kind::kIn && Away() == 0) {
+            stale_ = false;
+        }
         if (step.kind == ApartStep::Kind::kCut) { // (the cut's parted, from the cut copy's own: everyone else not parted is here, or quit)
+            stale_ = stale_ || step.stale;
             for (int row = 0; row < kMaxPlayers; ++row) {
                 holds_[row] = false;
                 const bool quit = (step.quit >> row & 1u) != 0 && !SwitchOn(TestSwitch::kCutQuitHere);
@@ -105,9 +120,10 @@ public:
             }
         }
     }
-    // The words table's carried form (words_had.hpp Bytes, Take: apartlint lets it alone build one): four bits a player.
+    // The words table's carried form (words_had.hpp Bytes, Take: apartlint lets it alone build one): four bits a player, three of them its state; the
+    // fourth of the first row is the group's mark.
     std::uint32_t Packed() const {
-        std::uint32_t packed = 0;
+        std::uint32_t packed = stale_ ? kStaleBit : 0u;
         for (int row = 0; row < kMaxPlayers; ++row) {
             packed |= static_cast<std::uint32_t>(of_[row]) << (row * kBits);
         }
@@ -115,9 +131,11 @@ public:
     }
     static bool Carried(std::uint32_t packed, ApartRecord &into) {
         ApartRecord read;
+        read.stale_ = (packed & kStaleBit) != 0;
+        packed &= ~kStaleBit;
         for (int row = 0; row < kRows; ++row) {
             const std::uint32_t state = packed >> (row * kBits) & 0xFu;
-            if (state > static_cast<std::uint32_t>(Apart::kComing) || (row >= kMaxPlayers && state != 0)) {
+            if (state > static_cast<std::uint32_t>(Apart::kComesUntold) || (row >= kMaxPlayers && state != 0)) {
                 return false;
             }
             if (row < kMaxPlayers) {
@@ -130,6 +148,8 @@ public:
 
 private:
     static constexpr int kBits = 4, kRows = 32 / kBits; // (the carried word's rows: every table up to kRows players fits)
+    static constexpr std::uint32_t kStaleBit = 1u << 3;
+    static_assert(static_cast<int>(Apart::kComesUntold) < 8, "a player's state in three bits");
     static_assert(kMaxPlayers <= kRows, "four bits a player in one word");
     std::uint32_t Bits(Apart state) const {
         std::uint32_t bits = 0;
@@ -141,6 +161,7 @@ private:
     Apart of_[kMaxPlayers] = {};
     Apart held_[kMaxPlayers] = {}; // a test hold's: the state under it (not carried: the row holds on every copy alike)
     bool  holds_[kMaxPlayers] = {};
+    bool  stale_ = false; // the group's mark
 };
 
 } // namespace coop

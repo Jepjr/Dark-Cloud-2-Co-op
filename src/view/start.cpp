@@ -50,6 +50,7 @@ void ViewStart() {
     AddWholeRecords(kViewWhole, static_cast<int>(std::size(kViewWhole)));
     SetPassStatics(PassStatics{ViewStaticsIn, ViewStaticsOut, ViewCameraBehind}); // (every step pass of a player with its own view statics in)
     SetFloorLeft(EndOwnMenuWithFloor);
+    OwnMenuStart();
     CoopSettingsStart();
 }
 

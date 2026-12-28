@@ -87,6 +87,10 @@ enum class Kind : std::uint8_t {
     kLoadRecord,  // a copy's record of its last load: the numbers each arena it began counted on from (state load_record.hpp,
                   // s9-return-in), to every other copy of the session once a load ends; a copy that loads a place where that one stands
                   // counts from it (DC1's place checkpoint)
+    kStanding,    // where a copy's group stands and who is in it, to every copy outside it: what decides who takes whom in as groups meet
+                  // (session\who_serves.hpp, s14-who-serves); said at each change and twice a second
+    kOfferOver,   // an arriver's word that it takes no offer: the one it heard, or any if it heard of none (session\offer.hpp SayRefusal,
+                  // s14-who-serves): its giver takes it out of its group again, where all wait for its frames
     kBeat,        // a copy whose game says nothing for a moment (a save, a slow frame) lives: said by its reader thread, taken by the
                   // hearer's, a Probe's bytes (how long its game stands, whether it loads). No word of its game (s14-busy-beat; DC1's kBusyBeat)
     kCount
@@ -101,7 +105,7 @@ constexpr bool LogKind(Kind kind) {
 // lint\ctl-kinds.txt classes every Kind and says why; ctllint holds the two to one list.
 constexpr bool EventKind(Kind kind) {
     return kind == Kind::kLeave || kind == Kind::kGone || kind == Kind::kPartsAsk || kind == Kind::kPartsSay ||
-           kind == Kind::kWorldWords || kind == Kind::kWorldHad || kind == Kind::kLoadRecord;
+           kind == Kind::kWorldWords || kind == Kind::kWorldHad || kind == Kind::kLoadRecord || kind == Kind::kOfferOver;
 }
 
 // A set of players, one bit a player: the header's `to`, and any wire field naming several players.

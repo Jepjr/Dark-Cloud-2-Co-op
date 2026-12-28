@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "coop/core/build_id.hpp"
+#include "coop/core/crashed.hpp"
 #include "coop/core/stands.hpp"
 #include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
@@ -55,6 +56,7 @@
 #include "coop/players/town_parts.hpp"
 #include "coop/players/trade.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/session/apart_steps.hpp"
 #include "coop/session/arrivals.hpp"
 #include "coop/session/frame_room.hpp"
 #include "coop/session/command.hpp"
@@ -66,6 +68,7 @@
 #include "coop/session/offer.hpp"
 #include "coop/session/pace.hpp"
 #include "coop/session/stands_on.hpp"
+#include "coop/session/who_serves.hpp"
 #include "coop/split/panes.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/state/checksum.hpp"
@@ -117,15 +120,18 @@ constexpr long long kReturnFlushMs = 200; // ... a return's: its Leave held by i
 constexpr session::Tick kAnchorKeptFrames = session::kKept / 2;
 
 // A state's pack or unpack on a thread of its own (DC1's SnapJob; s8-state-offer), which reads only what it holds. Let go, it is
-// waited for (some 30 ms).
+// waited for (some 40 ms).
 struct StateJob {
     std::optional<PlayerNo>    player;     // a pack's: the arriver it is for
     std::uint32_t              number = 0; // the offer's
     std::vector<unsigned char> in, beside, out;
+    std::shared_ptr<const state::SetRead> read; // a taker's: what the put and the bodies' load ask of `out`, read on this thread (snapshot.hpp SetReadOf)
+    bool                       clock_given = false; // a taker's: the clock's wait before its put was given up (StateReturn)
     std::vector<unsigned char> own, need, list; // by pages (link_pages.ipp): the taker's own set, the pages it needs, the giver's list
     std::size_t                pages = 0, needed = 0;
     enum class Step { kState, kList, kNeed, kPages } step = Step::kState; // a giver's: the whole set, its list, the pages; a taker's: the need, the set
     bool                       ok = false;
+    std::optional<bool>        fits; // a taker's: whether what lies beside the set may go in, asked once (StateReturn runs each frame)
     double                     ms = 0;
     std::atomic<bool>          done{false};
     std::thread                thread;
@@ -198,6 +204,8 @@ struct Link {
     std::optional<session::Tick>         ran;            // the last frame summed, and its total
     std::uint64_t                        total = 0;
     std::unique_ptr<session::Load>       load;           // this copy's load until it is with the group again (its word)
+    std::shared_ptr<session::LoadWord>   stand;          // the word for a stop of its game before its next frame (StandArmed)
+    session::Tick                        word_frames = session::kKept; // the frames a load's word may give (a row's fewer: WordFramesForTest)
     int                                  loading = 0;    // in the game's load call: how deep (a load inside a load is one load)
     long long                            load_began_ms = 0;
     long long                            loads = 0;
@@ -259,7 +267,7 @@ struct Link {
     std::unique_ptr<StateJob>            unpacking;
     std::unique_ptr<StateJob>            anchor_unpacking; // an arriver's anchor (link_anchor.ipp)
     std::optional<PlayerNo>              returning;
-    session::SaidPlace                   said_before[kMaxPlayers]; // a cut copy's: the place each of its old group last said, from an earlier parting (AskStands; 0: none)
+    session::SaidPlace                   said_before[kMaxPlayers]; // a cut copy's: the place each of its old group last said, from an earlier parting (link_town.ipp; 0: none)
     std::uint64_t                        refused_place = 0;
     int                                  refusals = 0;
     RefusedThere                         refused_there[kMaxPlayers]; // the leader's: by arriver (link_state.ipp StateMayFit)
@@ -273,8 +281,6 @@ struct Link {
     bool                                 bodies_wait = false; // ... and none can load here yet (BodiesWait)
     bool                                 unsummed = false;    // the giver's bodies loaded here in a group with others: its frames are not summed
     session::Tick                        shut_to = 0;         // a test's: the block shut to that frame (BlockShut)
-    bool                                 cut_asks = false; // the ask that is on is a cut copy's (its cut may end while it asks)
-    long long                            back_ms = 0; // when it last gave an offer back as its old group stood elsewhere (CompanyStays)
     session::CutFrames                   cut; // whom this copy was cut from as its last lockstep ended, for the one it starts next (OldGroupOver, StartAtHead)
     std::uint32_t                        had_offer = 0; // the offer this copy last started from (0: none)
     int                                  test_rate_kbit = 0; // a test's slow uplink (RateForTest)
@@ -331,15 +337,17 @@ struct Link {
     wire::PlayerSet                      words_held;         // ... and whose words it gives no more (one past where it stands came)
     std::vector<std::uint32_t>           floor_words_wait;   // a test's: the floors another's word of standing on is not given before this copy stands there (FloorWordsWaitForTest)
     bool                                 went[kMaxPlayers] = {}; // each player this copy's group and it parted from by a door, until it is back
+    session::GroupStandings              standings; // where every group stands and which takes in which (session who_serves.hpp); LOCAL, the session's
+    long long                            standing_ms = 0; // when this copy last said its own
+    std::string                          judged; // what it last judged by them, for the log
     session::Comings                     comings; // whom this copy, the leader's, takes in, and whether they went on meanwhile (link_meet.ipp)
-    // The meeting this copy's ask is for (link_meet.ipp, s9-meet; none: a copy apart by a drop): the player asked, its arrival there
+    // The meeting this copy's ask is for (link_meet.ipp, s9-meet; however the two came apart: s14-who-serves): the player asked, its arrival there
     // and this copy's map as it began.
     struct Meeting {
         PlayerNo      asked;
         std::uint32_t number = 0;
         std::uint32_t map = 0;
         long long     began_ms = 0;
-        long long     back_ms = 0; // when it gave an offer back, being elsewhere by then (0: none)
     };
     std::optional<Meeting>               meeting;
     // A way out (link_leave.ipp, s9-floors-apart): between two places, so this copy's group stands nowhere; its arrival is numbered already

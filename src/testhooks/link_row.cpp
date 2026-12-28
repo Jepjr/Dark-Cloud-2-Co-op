@@ -70,6 +70,11 @@
 //   DC2_ROW_STALL=<c>:<t>:<ms>[,<c>:<t>:<ms>...] copy c's game thread held <ms>, at its row tick t once it is with its group (not arriving,
 //                           not behind): a PC's hitch, its reader thread still reading and saying that it lives (s7-drop-hold, s14-busy-beat);
 //                           <ms> below 0: that much past the silence time its leader last said for it, its reader thread held too (s7-hold-lift)
+//   DC2_ROW_CRASH=<c>:<t>:<ms> copy c reports a crash at its row tick t, as the port's Report tells it (CoopSeamCrash), and its game thread stands <ms>, as
+//                           behind the crash window; then the process ends (its exit code 0): "row: link crash copy=<c> tick=<t> ms=<ms>"
+//   DC2_ROW_WORD_FRAMES=<c>:<n> copy c's loads' words give <n> frames, not 1024: a load of a few seconds is then one past its word (s12-stops-play-on)
+//   DC2_ROW_WINDOW_CLOSE=<c>:<ms> copy c's player closes its window (SDL's quit event) once its game has stood <ms> between two of the row's frames, from
+//                           tick 0: "row: link window asked copy=<c> stood_ms=<ms>"
 //   DC2_ROW_CATCHUP=<c>:<ms> copy c's every frame takes <ms> at least while it is behind its group: a slow PC's catch-up, 33.3 / <ms>
 //                           times its group's pace (s7-slow-catchup); at each one's end "row: link catchup slowed copy=<c> tick=<t>
 //                           frames=<n> ms=<ms>" (from its first slowed frame's end to its last's)
@@ -323,6 +328,7 @@
 // player= next=" (the leader's: its member out before its In), "row: link rejoin takes next= ms=" (its mode change, its old
 // frames stopped), then the arrival's lines again ("row: link arrived ...", "row: link arrival over ...").
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -357,6 +363,7 @@
 #include "coop/players/story_call.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/players/swap_set.hpp"
+#include "coop/seam/coop_seam.hpp"
 #include "coop/session/offer.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/state/checksum.hpp"
@@ -373,6 +380,8 @@
 #include "coop/transport/socket.hpp"
 #include "coop/view/notices.hpp"
 #include "coop/view/view.hpp"
+
+#include <SDL3/SDL_events.h>
 
 namespace {
 
@@ -495,6 +504,12 @@ struct LinkRow {
     Cable       cables[4];          // DC2_ROW_CABLE, in their order
     Cable       stalls[4];          // DC2_ROW_STALL, in their order
     int         stalls_done = 0;
+    Cable       crash;              // DC2_ROW_CRASH
+    bool        crashed = false;
+    int         word_copy = 0;      // DC2_ROW_WORD_FRAMES
+    long long   word_frames = 0;
+    int         window_copy = 0;    // DC2_ROW_WINDOW_CLOSE
+    long long   window_ms = 0;
     int         cables_done = 0;
     int         parted_copy = 0;    // DC2_ROW_PARTED
     int         words_wait_copy = 0; // DC2_ROW_WORDS_WAIT

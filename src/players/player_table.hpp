@@ -164,6 +164,7 @@ struct PlayerHeld {
     bool menu = false;
     bool pause = false;
     bool asked = false;
+    bool away = false; // at rest as the others play on (session kHeldAway): it holds nothing, and its hero is safe (downs.cpp HeroSafe)
     bool any() const {
         return menu || pause || asked;
     }

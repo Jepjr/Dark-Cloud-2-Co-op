@@ -112,13 +112,20 @@ std::optional<lead::Globals> TakeRows(Link &l, const std::vector<unsigned char> 
         }
     }
     const std::optional<lead::Globals> globals = lead::Read(std::span(bytes).subspan(globals_at, lead::kBytes));
-    if (!globals || !WordsHad{}.Take(had.data(), had.size()) || !session::KeptWords{}.Take(kept.data(), kept.size(), l.start.session)) {
+    if (!globals || !WordsHad{}.Take(had.data(), had.size()) || !session::KeptWords{}.Take(kept.data(), kept.size(), l.start.session) ||
+        !sync::ShadowBehindFits(behind.data(), behind.size())) {
         return std::nullopt;
     }
-    if (!TakeSessionSettings(bytes.data() + settings_at, static_cast<std::size_t>(kSessionSettings))) {
-        return std::nullopt; // (every value checked before any is taken: one out of its range is no anchor of this build's)
+    // Every part is read whole before the first is in force: one that is none of this build's leaves this copy's settings, trades and things its own.
+    const auto parts = [&](bool put) {
+        return TakeSessionSettings(bytes.data() + settings_at, static_cast<std::size_t>(kSessionSettings), put) && trade::Take(trades.data(), trades.size(), put) &&
+               sync::TakeThings(things, put) && sync::TakeStory(story, put) && between::Take(items.data(), items.size(), put);
+    };
+    if (!parts(false)) {
+        return std::nullopt;
     }
-    if (!trade::Take(trades.data(), trades.size()) || !sync::TakeThings(things) || !sync::TakeStory(story) || !between::Take(items.data(), items.size())) {
+    if (!parts(true)) {
+        coop::LogLine("FAULT: link: arriving: a part of the anchor that was checked does not go in\n");
         return std::nullopt;
     }
     WordsHad carried;

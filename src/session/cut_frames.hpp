@@ -22,7 +22,8 @@ struct CutFrames {
     Tick lacks_to = 0;
     std::optional<PlayerNo> leader; // who led that group
     wire::PlayerSet         session, in; // the players of the session before the cut; ... of the group it was cut from
-    bool heard = false, lost = false, dropped = false, restarted = false, catch_up = false; // a word of it came; its leader and all of it gone from here (CutLost); it named this copy's gone; its copy restarted; it put this copy's out to catch up
+    bool heard = false, lost = false, dropped = false, restarted = false; // a word of it came; its leader and all of it gone from here (CutLost); it named this copy's gone; its copy restarted. How it went, and none of it says who takes in whom (who_serves.hpp)
+    bool stale = false; // its world was judged wrong: put out to catch up, or outvoted as it led
     bool past_gone = false; // it was out past the gone rule, by its own count or that group's word: kept though it parts in place after all (link link_town.ipp)
     Tick counts = -1; // the frame this copy's own input counted from in that group (GoneWord::counts)
     wire::PlayerSet gone; // the players whose copies were heard by nothing for kHoldMost of this copy's frames (CutLost; `lost`: all of them, and no word of that group ever came)

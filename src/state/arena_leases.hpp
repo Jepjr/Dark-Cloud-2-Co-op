@@ -8,6 +8,8 @@
 #include <memory>
 #include <string_view>
 
+class mgCMemory;
+
 namespace coop::state {
 
 // An arena's row: what it counts, and what it is bound to (bound 0: nothing, 1: a mapping gone since, 2: a live one).
@@ -92,5 +94,26 @@ inline bool EndsAtRecordedBegin(std::uint64_t parent_generation, std::uint64_t m
 // At a begin set from a load record, under the register's lock (the seam): every binding inside `arena` not of the turn the port just
 // made (`made`) is ended (EndsAtRecordedBegin above); how many.
 std::size_t EndDeadBindingsLocked(const void *arena, std::uint64_t made);
+
+// The rows of the game's menu while another menu runs through the same globals (players menu_aside.ipp; s7-menu-beside-change). The register
+// knows an arena by its head's address, and the game's menu has its heads once: a second open of it begins them anew, which ends every
+// allocation of the open menu's pages. So the open menu's rows are moved out of the register and back, with their numbers: its handles hold them.
+struct MenuSpan {
+    unsigned char *at;
+    std::size_t    bytes;
+};
+class MenuRowsTold {
+public:
+    virtual void Blank(const void *head) = 0; // it lay in the open menu's own memory: the other menu finds it as no arena at all
+    virtual void Keeps(const void *head) = 0; // it lies elsewhere (the place's memory): the other menu finds it as it is
+
+protected:
+    ~MenuRowsTold() = default;
+};
+// Every row whose arena lies in the memory of `stack` (the open menu's), its records and those of others that name it, out; a copy of the row
+// of each other head in `spans` (the menu's globals, by address; read again at the end, so they stay). `turn`: a number no call before had, so
+// no handle the other menu leaves is ever live again. The caller gives what comes back to MenuRowsBack, once.
+void *MenuRowsOut(const MenuSpan *spans, std::size_t count, const mgCMemory *stack, std::uint64_t turn, MenuRowsTold &told);
+void  MenuRowsBack(void *rows);
 
 } // namespace coop::state

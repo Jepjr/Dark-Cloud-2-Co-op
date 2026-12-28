@@ -40,6 +40,7 @@
 #include "coop/players/fish_body.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/item_rule.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
@@ -60,6 +61,8 @@
 #include "coop/players/world.hpp"
 #include "coop/state/checksum.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/state/arena_leases.hpp"
+#include "coop/state/image.hpp"
 #include "coop/state/own_textures.hpp"
 #include "coop/state/own_words.hpp"
 #include "coop/state/world_hold.hpp"
@@ -1671,6 +1674,8 @@ void KeepBanks(const CActionChara *loaded) {
 
 } // namespace
 
+#include "coop/players/menu_aside.ipp"
+
 bool MayChangeHero(PlayerNo player, HeroId to) {
     if (HasEvent(player)) {
         return false; // (as the game refuses it in an event)
@@ -1698,13 +1703,18 @@ constexpr int kChangeKeyFrames = 600; // menu frames a change may take before it
 // change there, but a yes to another's ask comes at any time, and the fishing went on with the hero it was begun with gone.
 bool ChangeHero(PlayerNo player, HeroId to, const HeroChange &game) {
     rod::StopFishing(player);
+    MenuAside aside(player); // (the game has one menu: this copy's own open one makes room)
     if (!BeginOwnPass(player)) {
         return false;
     }
+    aside.PassBegan();
     const bool floor = g_place.place == Place::kDungeon;
     const int  rate = mgFrameRate;
+    const auto start = std::chrono::steady_clock::now();
+    const int  textures = mgTexManager.texture_num;
     game.request(to.chr_no());
     game.open();
+    const int opened = mgTexManager.texture_num;
     int done = 0, frames = 0;
     for (; done == 0 && frames < kChangeKeyFrames; ++frames) {
         done = game.key();
@@ -1720,9 +1730,10 @@ bool ChangeHero(PlayerNo player, HeroId to, const HeroChange &game) {
         body.from = WornNow(*user, body.chr); // (one behind a door is told by its record: BodyNow)
     }
     PutAlias(player, g_place.scene->chara[0]);
+    aside.PassEnds();
     EndOwnPass();
-    Say("players: trade: player %d changed to hero %d (asked %d, %d menu frames, done %d)", player.number(), body.chr, to.chr_no(),
-        frames, done);
+    Say("players: trade: player %d changed to hero %d (asked %d, %d menu frames, done %d, %.1f ms, textures %d, %d open, %d after)", player.number(), body.chr,
+        to.chr_no(), frames, done, MsSince(start), textures, opened, mgTexManager.texture_num);
     return done != 0 && body.chr == to.chr_no();
 }
 

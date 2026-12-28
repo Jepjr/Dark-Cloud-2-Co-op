@@ -83,6 +83,7 @@ ShadowPtr ShadowCopy(const Shadow &shadow);
 // copy of a group finds the same words under the same numbers, so an arriver's next look begins where its group's does.
 std::vector<unsigned char> ShadowBehind(const Shadow &shadow);
 bool                       ShadowPutBehind(Shadow &shadow, const unsigned char *bytes, std::size_t size); // false: malformed, as it was
+bool                       ShadowBehindFits(const unsigned char *bytes, std::size_t size); // whether a look begun here would take it: asked before anything beside it is in force
 
 // A row's questions of the record (testhooks), and a chest's flag set as its script sets it.
 bool MapBit(int map, int bit);

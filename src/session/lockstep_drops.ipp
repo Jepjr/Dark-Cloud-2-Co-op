@@ -36,6 +36,17 @@ bool Lockstep::SessionFirstHere() const {
     return false;
 }
 
+// How long a copy heard all the while is waited for: one whose game stands, as its beats say, kStandMostMs (DC1's Busy); one whose game goes on, its
+// frame late, kHoldAfterMs; one that stood kStandMostMs already as this copy played on (StandWord's frames ran out), kHoldAfterMs more. One rule for
+// every stop and every copy (s12-long-stops).
+static bool Stands(const transport::LinkStatus &link, long long now) {
+    return link.last_game_ms >= 0 && now - link.last_game_ms >= kStandsMs;
+}
+static long long StandMost(const transport::LinkStatus &link, long long now) {
+    const bool long_since = Stands(link, now) && now - link.last_game_ms >= kStandMostMs;
+    return Stands(link, now) && !long_since ? kStandMostMs : kHoldAfterMs;
+}
+
 // The silence rule, from a wait: each counted member whose frame is missing is held past its silence time by the leader's
 // copy (at once when its copy asks to come back: it is apart, its frames will not come); a copy whose leader's copy is silent
 // past its silence time goes apart in place (DC1 DCO-877); else asked, then decided (lockstep.hpp; C6).
@@ -58,7 +69,7 @@ void Lockstep::Silence(long long now, long long waited_ms) {
         if (const std::optional<transport::LinkStatus> link = ctl_.StatusTo(leader); ms && link) {
             const long long silence = SilenceTime(*link, delay_.RoundTrip(leader), now);
             const long long game_ms = link->last_game_ms < 0 ? 0 : std::min(now - link->last_game_ms, waited_ms); // (a hung game's reader thread talks on)
-            const long long most = link->loads && !SwitchOn(TestSwitch::kLoadAsHang) ? settings_.load_gone_ms : kHoldAfterMs; // (a load past its rest word's frames, as Silent)
+            const long long most = link->loads && !SwitchOn(TestSwitch::kLoadAsHang) ? settings_.load_gone_ms : StandMost(*link, now); // (a load past its rest word's frames, as Silent)
             if (*ms >= silence || game_ms >= most) {
                 GoApart(leader, std::max(*ms, game_ms), *ms >= silence ? silence : most);
                 return;
@@ -73,12 +84,20 @@ void Lockstep::Silence(long long now, long long waited_ms) {
         const std::optional<long long> ms = within(player);
         // (a member never heard is arriving: its word gives its frames, it is never held)
         if (ms && !first && LeadsHere() && !SwitchOn(TestSwitch::kSilenceHoldOff)) {
-            const long long silence = SilenceTime(*ctl_.StatusTo(player), delay_.RoundTrip(player), now);
+            const transport::LinkStatus link = *ctl_.StatusTo(player);
+            const long long             silence = SilenceTime(link, delay_.RoundTrip(player), now);
             // (a released copy still taking frames comes to its release, however slowly: its stand counts from its last one. Counted
             // from the wait's start, a slow PC's release was taken back on its way there, and named and taken back again)
             const bool      coming = silence_[row].from >= 0 && silence_[row].released && !SwitchOn(TestSwitch::kReleaseWaitCapped);
-            const long long stood_ms = coming ? std::min(waited_ms, now - pace_of_[row].NewestAt()) : waited_ms;
-            if (SwitchOn(TestSwitch::kSilenceHoldAtOnce) || asked_back_[row] || *ms >= silence || stood_ms >= kHoldAfterMs) {
+            // (one taken in that gave no frame here yet stands for its own coming, or went on since: nobody stands 15 s for that; DC1 coop-joingiveup)
+            const long long most = heard_from_[row] ? StandMost(link, now) : kHoldAfterMs;
+            // (one whose game went on after a stop sends its first words before its frame: its frames are late from there, not from the wait's start)
+            if (Stands(link, now)) {
+                stood_at_[row] = now;
+            }
+            const long long late_ms = Stands(link, now) || stood_at_[row] == 0 ? waited_ms : std::min(waited_ms, now - stood_at_[row]);
+            const long long stood_ms = coming ? std::min(late_ms, now - pace_of_[row].NewestAt()) : late_ms;
+            if (LentThrough(player) < next_ && (SwitchOn(TestSwitch::kSilenceHoldAtOnce) || asked_back_[row] || *ms >= silence || stood_ms >= most)) {
                 Hold(player, *ms, waited_ms, SwitchOn(TestSwitch::kSilenceHoldAtOnce) || asked_back_[row] ? 0 : silence);
                 continue;
             }
@@ -166,6 +185,26 @@ void Lockstep::JudgeNotComing() {
         }
         Tell("row: link comes not player=" + std::to_string(player.number()) + " next=" + std::to_string(next_) + " why=" + OutWhyName(*not_coming_[row]));
         Drop(player, 0, not_coming_[row]);
+    }
+}
+
+// The leader goes (a quit, a door, outvoted) while its offer is open: the one it took in stands with the group by its word alone. Its giver gone, that one lets
+// the offer go and asks anew, so nobody gives its frames, and as the lowest left it may be the very one the lead falls to: the rest stood for good. So it goes
+// out with its giver, as parted, by the giver's last word. One whose copy is with the group already stays.
+void Lockstep::ComersOut() {
+    const std::optional<Group> group = members_.At(next_);
+    if (!LeadsHere()) {
+        return;
+    }
+    for (PlayerNo player : AllPlayers()) {
+        const bool in = group->in.Has(player), on_its_way = !settings_.own.Has(player) && LastIn(player) > (in ? group->pads_from[player.row()] : -1);
+        if (on_its_way) {
+            departed_[player.row()].decided = false; // (its out before that In is another)
+        }
+        if (on_its_way || (in && took_in_.Has(player) && !heard_from_[player.row()] && departed_[player.row()].out < 0)) {
+            Tell("row: link comer out player=" + std::to_string(player.number()) + " next=" + std::to_string(next_));
+            Drop(player, 0, OutWhy::kParted);
+        }
     }
 }
 
@@ -284,6 +323,9 @@ void Lockstep::Hold(PlayerNo player, long long quiet_ms, long long waited_ms, lo
         SlotOf(frame, player) = Slot{frame, true, hold.rest, {}};
     }
     hold.through = std::max(hold.through, to);
+    if (heard_next_[row] > from) {
+        SetApart(player, from); // (it took these frames already, this copy's rest word ahead of it: its world is not the group's from there, as in Drop)
+    }
     ++counts_.silence_holds;
     const bool talking = quiet_ms < silence_ms;
     Tell("row: link silence hold player=" + std::to_string(player.number()) + " from=" + std::to_string(from) + " next=" + std::to_string(next_) +
@@ -483,11 +525,12 @@ void Lockstep::OnSilence(const wire::Datagram &datagram) {
         return;
     }
     const std::optional<PlayerNo> leader = members_.Now().leader;
-    if (!leader || !copy.Has(*leader) || cut_.off) {
+    const bool                    lent = word->through < word->from && !word->released && InNow().Has(*datagram.header().from); // (frames alone: any copy's here)
+    if (!leader || (!copy.Has(*leader) && !lent) || cut_.off) {
         return; // (the word of a copy that does not lead this copy's group)
     }
     if (!settings_.own.Has(word->player)) { // another copy's player held (3+ copies): its frames at rest as the leader says
-        if (!SwitchOn(TestSwitch::kHeldWordUnkept)) {
+        if (copy.Has(*leader) && !SwitchOn(TestSwitch::kHeldWordUnkept)) {
             hold_said_[row] = word->released || word->through < word->from ? HoldSaid{} : HoldSaid{word->from, word->through, leader};
         }
         for (std::size_t i = 0; i < word->inputs.size(); ++i) { // (and its last ones before that, which this copy may lack)
@@ -548,14 +591,17 @@ void Lockstep::OnSilence(const wire::Datagram &datagram) {
     }
     // At rest through the word: its own last frame given moves on only from the frame after it (a load's word, or an arrival's,
     // gives the frames before `from` the group took: Load::Keep, so its own frames stay one run).
-    for (Tick frame = std::max(hold.through + 1, word->from); frame <= word->through && frame < next_ + kKept; ++frame) {
+    // A word further ahead than this copy keeps frames (it stood 40 s, its group played on) is taken as far as they go, the rest and its release from
+    // the word said again: taken whole, the frames past the ring counted as given and never were, and this copy stood for its own for good.
+    const Tick taken = std::min(word->through, next_ + kKept - 1);
+    for (Tick frame = std::max(hold.through + 1, word->from); frame <= taken; ++frame) {
         SlotOf(frame, word->player) = Slot{frame, true, word->rest, {}};
     }
-    hold.through = std::max(hold.through, word->through);
+    hold.through = std::max(hold.through, taken);
     if (own_last_[row] + 1 >= word->from) {
         own_last_[row] = std::max(own_last_[row], std::min(hold.through, next_ + kKept - 1));
     }
-    if (word->released && !hold.released) {
+    if (word->released && taken == word->through && !hold.released) {
         hold.released = true;
         released_[row] = word->through;
         Tell("row: link silence released here player=" + std::to_string(word->player.number()) + " at=" + std::to_string(word->through + 1) +
@@ -594,12 +640,8 @@ void Lockstep::Drop(PlayerNo player, long long silent_ms, std::optional<OutWhy> 
     }
     const Tick        out = std::max(own_last_[first->row()] + 1, next_ + delay());
     const Tick        from = HeldThrough(player) + 1;
-    const Slot       *before = from - 1 >= next_ ? Held(from - 1, player) : nullptr;
-    const FrameInput  rest = AtRest(before != nullptr ? before->input : last_[player.row()]);
-    for (Tick frame = from; frame <= out && frame < next_ + kKept; ++frame) {
-        SlotOf(frame, player) = Slot{frame, true, rest, {}};
-    }
     gone.out = out;
+    RestGone(player);
     gone.decided = true;
     gone.lacks = std::min(silence_[player.row()].from >= 0 ? silence_[player.row()].from : from, out + 1);
     // Its copy's world is not the group's from the first frame it was not there for, whatever it says till its cut's word is heard: a total of its

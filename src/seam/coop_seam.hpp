@@ -357,6 +357,9 @@ void CoopSeamEventPaid();
 void CoopSeamEventOwners(dc2::memory::ArenaBuffer *effects, mgCMemory **heap, dc2::memory::ArenaBuffer *sword);
 // memoryInit (dng_main.cpp), after the texture table has its size, before it is emptied: blocks past the game's for the players' own events.
 void CoopSeamDngTextureTable(mgCMemory *memory);
+// EditInit (editloop.cpp), after the town's texture table has its size, before it is emptied: blocks past the game's for a hero change that runs
+// beside this copy's own menu (players menu_aside.ipp).
+void CoopSeamTownTextureTable(mgCMemory *memory);
 // mgCTextureManager::SearchHash (mg_texture.cpp), at each texture of the name: 1, it is another player's own event's, so the look goes on (asked:
 // the block asked for, below 0 any).
 int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int asked);
@@ -1333,6 +1336,8 @@ void CoopSeamMovieStart();
 void CoopSeamMovieClock(void (*once)(std::int64_t), std::int64_t elapsed);
 // The event movie's frame loop, before each frame's end: linked, the frame's ticks (the movie plays inside a frame the step runs).
 void CoopSeamMovieFrame();
+// Report (crash.cpp), first of all, told: this program reports a crash, its crashed thread held. Any thread's, from inside the crash: one store.
+void CoopSeamCrash();
 // PlayEventMovie, before anything of it, told: the movie's name; captions: whether captions are drawn (co-op may turn them off, or set others).
 void CoopSeamMovieAsked(const char *name, int size, int *captions);
 // _LOAD_IMG and _SPRITE_SET_TEXTURE, the picture's file or texture name as the script gave it (co-op may name another).

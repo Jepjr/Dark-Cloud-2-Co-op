@@ -20,6 +20,7 @@
 #include <system_error>
 
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_video.h>
 #include <nlohmann/json.hpp>
 
@@ -260,6 +261,11 @@ void WindowFrame() {
         }
     }
     g_window.count = count;
+}
+
+bool WindowCloses() {
+    SDL_PumpEvents();
+    return SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED);
 }
 
 } // namespace coop

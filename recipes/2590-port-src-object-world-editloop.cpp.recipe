@@ -1,0 +1,7 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 82f082e89b8932defab648a9a498d39df67ceeb4
+to 8007a1e1e5386f89afd5bb1aeb736b653a01e60a
+@@ -635,0 +636,1
++    CoopSeamTownTextureTable(&TotalDataBuff);

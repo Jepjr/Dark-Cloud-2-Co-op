@@ -29,6 +29,7 @@
 #include <cstring>
 #include <cstddef>
 #include <optional>
+#include <utility>
 #include <span>
 #include <thread>
 #include <vector>
@@ -82,6 +83,8 @@ struct OwnMenu {
     void (*manual_movie_end)() = nullptr; // the movie's own end (menuop.cpp ManualMovieTerm) while the manual's movie plays
 };
 OwnMenu g_menu;
+// LOCAL, lifetime: tick (one hero change). This copy's own menu, put by while another player's change runs in the game's one menu (MenuOut, MenuIn).
+std::optional<OwnMenu> g_menu_by;
 // LOCAL, lifetime: process. The cuts of each player's own events this copy has taken the fade off for (CoopSeamDngFadeStep).
 int g_cuts_seen[kMaxPlayers] = {};
 
@@ -302,9 +305,18 @@ template <class Fn> void AsOwner(PlayerNo owner, Fn &&part) {
 
 // An own menu's close block, as its player. Its line that shows the status bar again is the player's own screen's, whose board
 // shows as its menu ends (hud.cpp); the world's bar, which no own menu hid, stays as it is.
+void SayTextures(const char *when);
 void CloseAsOwner(void (*close)()) {
     const WorldStatusBar world;
+    SayTextures("before an own menu's close");
     AsOwner(*g_menu.owner, close);
+    SayTextures("after it");
+}
+
+// How full the game's texture pool is, said where an own menu ends and round a hero change (players bodies.cpp ChangeHero).
+void SayTextures(const char *when) {
+    coop::LogLine("players: textures %s: %d of %d, names %d of %d, blocks %d\n", when, mgTexManager.texture_num, mgTexManager.texture_max,
+                  mgTexManager.hash_num, mgTexManager.hash_max, mgTexManager.block_max);
 }
 
 void CloseMenu() {
@@ -1033,6 +1045,7 @@ void CoopSeamMenuProbe(int where) {
             if (g_menu.event_menu != 0 && (MenuArg.open_type == MENU_OPEN_SHOP || MenuArg.open_type == MENU_OPEN_SAVE)) {
                 OwnMenuSong(*g_menu.owner);
             }
+            MenuOpens(); // (before the part: a menu's static that a part keeps for its player is the world's here)
             BeginPart(*g_menu.owner);
             MenuBodyStorage(&MenuArg);
             OwnMenuStack(&MenuArg);
@@ -1062,6 +1075,7 @@ void CoopSeamMenuProbe(int where) {
             g_menu.world_light = mgActiveLighting(0, 0);
             mgActiveLighting(g_menu.world_light, 0);
             g_menu.ticks = 0;
+            MenuOpens();
             [[fallthrough]];
         case 3:
         case 5:
@@ -1197,7 +1211,7 @@ void CoopSeamManualMovie(void (*own)(), int playing) {
 // menu mid-movie: its sound played on the owner's copy and the movie stayed live past its page), and co-op's lobby page and
 // Multiplayer row (lobby_screen.cpp MenuPagesEnded). The game's own menu ends only at its own close, where neither is left.
 void CoopSeamMenuExit() {
-    if (SwitchOn(TestSwitch::kMenuPageOutlives)) {
+    if (SwitchOn(TestSwitch::kMenuPageOutlives) || g_menu_by) { // (a hero change's menu: the open one stands, with its pages)
         return;
     }
     if (void (*const end)() = g_menu.manual_movie_end; end != nullptr) {
@@ -1326,7 +1340,58 @@ int CoopSeamDngMenuGone() {
     return gone ? 1 : 0;
 }
 
+namespace {
+bool MayStandBy() {
+    return g_work.game_stack != nullptr && MenuMayStandAside();
+}
+} // namespace
+
+// Before a hero change (trade.cpp). The game has one menu, and the change runs in it: the one open here was shut for whoever's change came, so
+// each time a friend got into the Ridepod or took a form, your menu closed (DCO2-NEW-coop-s7-menu-beside-change). It is shut for its own player's
+// change or trade alone; for another's it stays, put by while the change runs (players menu_aside.ipp, ChangeHero). Where it cannot be put by (no
+// list beside the exe, a place whose texture table has no blocks for it) it is shut as before.
 void coop::EndOwnMenu(void (*close)()) {
+    if (!OwnMenuFrame()) {
+        return;
+    }
+    const std::optional<trade::Due>    due = trade::DueNow();
+    const std::optional<trade::Change> change = trade::ChangeNow();
+    const PlayerNo                     owner = *g_menu.owner;
+    const bool                         its = (due && (due->first == owner || due->second == owner)) || (change && change->player == owner);
+    if ((due || change) && !its && MayStandBy()) {
+        return;
+    }
+    ShutOwnMenu(close);
+}
+
+namespace {
+
+const mgCMemory *MenuOut(PlayerNo changer) {
+    if (OwnMenuFrame() && (g_menu.owner == changer || !MayStandBy())) {
+        ShutOwnMenu([] { MenuMainExit(); }); // (its own change after another's in one block: EndOwnMenu saw the first alone)
+    }
+    if (!g_menu.owner) {
+        return nullptr;
+    }
+    const bool stands = OwnMenuFrame(); // (not: asked, the game's menu not made yet)
+    g_menu_by = std::exchange(g_menu, OwnMenu{});
+    return stands ? &g_work.stack : nullptr;
+}
+
+void MenuIn() {
+    if (g_menu_by) {
+        g_menu = *g_menu_by;
+        g_menu_by.reset();
+    }
+}
+
+} // namespace
+
+void coop::OwnMenuStart() {
+    SetOpenMenu(OpenMenuPart{MenuOut, MenuIn});
+}
+
+void coop::ShutOwnMenu(void (*close)()) {
     if (!OwnMenuFrame()) {
         return;
     }
@@ -1347,7 +1412,7 @@ void coop::EndOwnMenuWithMode() {
         CloseMenu();
         return;
     }
-    EndOwnMenu([] { MenuMainExit(); });
+    ShutOwnMenu([] { MenuMainExit(); });
 }
 
 namespace {
@@ -1794,6 +1859,7 @@ namespace {
 struct Pace {
     bool behind = false;
     bool was_unbounded = false;
+    bool free = false; // PaceFree
     int  drawn = 0; // of its frames since it fell behind, those rendered all the same
     long long moved_us = 0; // PaceMovedUs
 };
@@ -1802,6 +1868,7 @@ Pace g_pace;
 } // namespace
 
 void coop::PaceBehind(bool behind) {
+    PaceFree(false); // (else the wait given up would be taken for the clock as it was)
     if (behind == g_pace.behind) {
         return;
     }
@@ -1813,6 +1880,14 @@ void coop::PaceBehind(bool behind) {
     } else {
         ClockSetUnbounded(g_pace.was_unbounded);
     }
+}
+
+void coop::PaceFree(bool free) {
+    if (free == g_pace.free || (free && ClockUnbounded())) {
+        return;
+    }
+    g_pace.free = free;
+    ClockSetUnbounded(free);
 }
 
 bool coop::PacedBehind() {
