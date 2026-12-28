@@ -132,6 +132,10 @@ struct Due {
     PlayerNo second;
 };
 std::optional<Due> DueNow();
+// The due trade, and the lowest pending change, that can run now: nothing while a player it changes waits (players free.hpp HoldsChange). One
+// player's wait holds no other's own change; a due trade that waits lets no other trade be asked or said yes to until it ran (AnyDue).
+using Waits = bool (*)(PlayerNo player);
+std::optional<Due> DueToRun(Waits waits);
 // The due trade ran (the Roster's command and the two changes).
 void Ran();
 
@@ -155,6 +159,8 @@ void Pick(PlayerNo player, HeroId wants, MayChange may);
 std::optional<Change> ChangeNow();
 // A trade or a change of its own is due for the player: its body is loaded by that.
 bool LoadDue(PlayerNo player);
+std::optional<Change> ChangeToRun(Waits waits);
+bool                  Changing(PlayerNo player); // a change of the player's is pending
 void ChangeRan(PlayerNo player);
 void ChangeRefused(PlayerNo player);
 

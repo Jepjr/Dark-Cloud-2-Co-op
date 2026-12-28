@@ -39,6 +39,7 @@
 #include "coop/players/downs.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/fish_body.hpp"
+#include "coop/players/free.hpp"
 #include "coop/players/fisher_slot.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
@@ -1877,16 +1878,24 @@ void GoneBodiesOut() {
 #include "coop/players/scene_hero.ipp"
 #include "coop/players/worn.ipp"
 
+static bool ChangeWaits(PlayerNo player) {
+    return HoldsChange(player) != nullptr;
+}
+
+bool ChangeRunsNow() {
+    return trade::DueToRun(&ChangeWaits) || trade::ChangeToRun(&ChangeWaits);
+}
+
 std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
     std::vector<PlayerNo> changed;
-    if (InPass() || g_place.scene == nullptr || (!trade::DueNow() && !trade::ChangeNow() && !HeroBackDue())) {
+    if (InPass() || g_place.scene == nullptr || (!ChangeRunsNow() && !HeroBackDue())) {
         return changed;
     }
     if (!WorldInField()) {
         return changed; // the world is not in its field (a scene): the change waits for it
     }
     HeroesBack(game); // (a scene's hero first: a trade then finds each as the Roster has them)
-    while (const std::optional<trade::Change> change = trade::ChangeNow()) { // each player's own change, the lowest first
+    while (const std::optional<trade::Change> change = trade::ChangeToRun(&ChangeWaits)) { // each player's own change, the lowest first
         const Character now = roster::WhoseBody(change->player, change->to);
         const bool      floors = seal::GivesKept(now); // (the floor's rule, before the body changes)
         if (!roster::CharacterFree(now, change->player) && !floors) { // (another's since the pick: no body changes that the Roster refuses)
@@ -1905,7 +1914,7 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
                 static_cast<int>(refusal));
         }
     }
-    const std::optional<trade::Due> due = trade::DueNow();
+    const std::optional<trade::Due> due = trade::DueToRun(&ChangeWaits);
     if (!due) {
         return changed;
     }

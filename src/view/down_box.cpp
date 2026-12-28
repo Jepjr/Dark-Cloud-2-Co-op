@@ -27,8 +27,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
-#include "coop/players/event_slot.hpp"
-#include "coop/players/leave.hpp"
+#include "coop/players/free.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -80,13 +79,6 @@ std::uint32_t g_calls_heard[kMaxPlayers] = {};
 // LOCAL, lifetime: process. What the last frame drew.
 DownShown g_down_shown;
 
-// Whether a box of ours may come up for the player here now (as the come-along question's: no menu, pause, event or other question).
-bool Free(PlayerNo player) {
-    const PlayerOwnRow &own = OwnRow(player);
-    return own.PlaysNow() && roster::In(player) && InPlace(player) && !own.menu.open && !own.menu.paused && !EventRuns() && !HasEvent(player) &&
-           !own.ready.up && !own.trade.question && !own.along.up;
-}
-
 void Ask(PlayerNo player, ActKind kind, int quantity) {
     PlayerAct act;
     act.kind = kind;
@@ -117,8 +109,7 @@ void HelpHeard() {
 // The fallen player's box: its keys.
 void BoxFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presses) {
     const bool was = own.up;
-    own.up = LiesDown(player) && !GetsUp(player) && !LiesForNobody(player) && !DefeatRuns() && Free(player);
-    if (!own.up) {
+    if (!BoxComesUp(player, Question::kDown, own.up, InPlace(player) && LiesDown(player) && !GetsUp(player) && !LiesForNobody(player) && !DefeatRuns())) {
         own.over = own.over && LiesDown(player); // (an answer given holds it till the player is up or gone)
         return;
     }
@@ -179,16 +170,16 @@ void BoxFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presses) {
 
 // The question beside a fallen player: its opening Cross and its keys.
 void QuestionFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presses) {
-    const bool                    free = !LiesDown(player) && Free(player) && !OwnRow(player).down.up;
+    const bool                    free = InPlace(player) && BoxFree(player, Question::kRevive);
     const std::optional<PlayerNo> beside = free ? FallenBeside(player) : std::nullopt;
     if (!box.fallen) {
-        own.up = false;
+        own.up.Down();
         own.over = false;
         if (beside && (presses & PAD_CROSS) != 0) { // (it comes up, its pointer on NO: a press held from before takes nothing)
             box.fallen = beside;
             box.question_age = 0;
             box.question_choice = kNo;
-            own.up = true;
+            BoxComesUp(player, Question::kRevive, own.up, true);
             LogLine("view: revive asked player=%d fallen=%d\n", player.number(), beside->number());
             if (IsView(player)) {
                 ui::Sound(ui::Se::Window);
@@ -199,7 +190,7 @@ void QuestionFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presse
     if (beside != box.fallen) { // (the fallen one is up, gone or out of reach; or this one is busy or down)
         LogLine("view: revive question player=%d closes: the fallen player is not beside it\n", player.number());
         box.fallen.reset();
-        own.up = false;
+        own.up.Down();
         return;
     }
     const bool awake = box.question_age >= kAnswerGrace && !own.over;
@@ -216,12 +207,12 @@ void QuestionFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presse
             Ask(player, ActKind::kRevive, box.fallen->number());
             LogLine("view: revive player=%d fallen=%d yes\n", player.number(), box.fallen->number());
             box.fallen.reset();
-            own.up = false;
+            own.up.Down();
         }
     } else if (takes || circle) {
         own.over = true;
         box.fallen.reset();
-        own.up = false;
+        own.up.Down();
     }
     if (IsView(player) && (takes || circle || box.question_choice != before)) {
         ui::Sound(refused ? ui::Se::Refused : circle ? ui::Se::Cancel : takes ? ui::Se::Decide : ui::Se::Cursor);
@@ -264,7 +255,7 @@ void DownBoxesDraw(bool shown) {
         return;
     }
     const OwnDown &own = g_down_boxes[view->row()];
-    if (BreakdownWaits(*view) && Free(*view)) { // (the floor's own numbers, d01_0.luau run_defeat_sequence: 62 the Ridepod, 64 a monster form whose hero takes over)
+    if (BreakdownWaits(*view) && InPlace(*view) && BoxFree(*view, Question::kDown)) { // (the floor's own numbers, d01_0.luau run_defeat_sequence: 62 the Ridepod, 64 a monster form whose hero takes over)
         const int     form = InMonsterForm(*view) ? kMonsterBreaks : kRidepodBreaks;
         const ui::Box broken = ui::DefeatMessage(form, kDefeatTop);
         g_down_shown.dx = broken.x, g_down_shown.dy = broken.y, g_down_shown.dw = broken.w, g_down_shown.dh = broken.h;

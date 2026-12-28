@@ -814,9 +814,6 @@ void FrameDrawn() {
 void AreaStart(int loop_no) {
     EntriesSeen(); // (what lies in the scene as the place starts, before anything of it is let go: players EndEntries)
     Link &l = g_link;
-    if (l.endpoint && state::AreaMode(loop_no)) {
-        PartyPicturesReady(); // (a friend may come while this place is played: s8-drop-in)
-    }
     if (l.taken) { // an arriver at its anchor's area: its random state and pads the anchor's, its lockstep from its frame
         const session::OfferHead head = *l.arrival->head();
         l.taken->pad = head.town ? state::PadText() : l.taken->pad; // (its own pad: nothing is replayed)

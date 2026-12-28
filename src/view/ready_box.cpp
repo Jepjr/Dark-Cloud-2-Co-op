@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "coop/players/free.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -142,12 +143,10 @@ void ReadyBoxesFrame() {
     for (PlayerNo player : AllPlayers()) {
         OwnReady         &box = g_ready_boxes[player.row()];
         PlayerReadyBox   &own = OwnRow(player).ready;
-        const PlayerMenu &menu = OwnRow(player).menu;
         const int         presses = std::exchange(own.presses, 0);
         const bool                    story = sync::StoryAsks(player);
         const std::optional<PlayerNo> goer = story ? std::nullopt : sync::FloorAskerOf(player);
-        own.up = OwnRow(player).PlaysNow() && roster::In(player) && (story || goer) && !menu.open && !menu.paused;
-        if (!own.up) {
+        if (!BoxComesUp(player, Question::kReadyBox, own.up, story || goer)) {
             box.number = story || goer ? box.number : 0;
             continue;
         }

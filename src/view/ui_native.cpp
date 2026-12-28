@@ -17,10 +17,10 @@
 #include <variant>
 #include <vector>
 
-#include <nlohmann/json.hpp>
-
 #include "coop/core/log_line.hpp"
+#include "coop/players/body_files.hpp"
 #include "coop/view/game_api.hpp"
+#include "coop/view/picture_files.hpp"
 #include "coop/view/view.hpp"
 #include "coop/seam/coop_seam.hpp"
 
@@ -33,6 +33,15 @@ constexpr int kFillLeftTop = 26, kFillLeftBottom = 21, kFillTop = 6, kFillBottom
 constexpr int kFillU0 = 0x46, kFillU1 = 0x4E, kFillV0 = 0xA2, kFillV1 = 0xA7;
 constexpr int kDigit = 12, kDigitsV = 0xE8, kDigitStep = 10, kDigitsY = 14;
 constexpr int kLifeX = 137, kLifeCells = 5, kSlashX = 188, kSlashU = 0x78, kMostX = 197;
+// CONST. The status board's ailment icons, in its order from left to right: each one's bit and its cell of 24 by 24 on the sheet
+// "status_icon" (dng_status.cpp DrawMainUnitStatusBord's status_mask and status_glyph).
+struct AilmentCell {
+    unsigned bit;
+    int      u, v;
+};
+constexpr int         kAilmentCell = 24;
+constexpr AilmentCell kAilmentCells[] = {{CHARA_STATUS_POISON, 0, 0},  {CHARA_STATUS_SLOW, 24, 24},  {CHARA_STATUS_STOP, 0, 24}, {CHARA_STATUS_CURSE, 48, 0},
+                                         {CHARA_STATUS_POWER, 24, 0}, {CHARA_STATUS_STONE, 48, 24}, {CHARA_STATUS_DRY, 72, 0}};
 // CONST. The floor map's arrow on TEX_SystenFrame (CMiniMapSymbol::DrawSymbol_Chara's texels).
 constexpr int kArrowU0 = 0xC4, kArrowU1 = 0xD0, kArrowV0 = 0xF2, kArrowV1 = 0x100;
 // CONST. A lock-on's four corners on TEX_SystenFrame (CLockOnModel::Draw's texels): red, its red the shade and its blue the shine
@@ -119,8 +128,8 @@ Box Ring(float x, float y, float across, float thick, mgCTexture *frame) {
 // The Character page's faces: the page's own texture and where its layout says each face is on it.
 struct Faces {
     static constexpr int kSlots = 128, kBlocks = 2, kBlock = 0;
-    bool               tried = false;
-    dc2::io::FileRead  pack;    // chrchg0.pac, kept while its textures live
+    int                language = -1;    // whose files are entered here (-1: none yet)
+    bool               sheet = false;    // the faces' sheet is entered, or there is none
     mgCMemory          memory;
     mgCTextureManager  manager; // view's own table, as the port's item icons have theirs
     struct Face {
@@ -128,75 +137,30 @@ struct Faces {
         int         u = 0, v = 0, w = 0, h = 0;
     };
     Face face[HeroId::kCount];
-    // The frame texture for where the game has none loaded (a town): the same picture from the same file, by the game's loader.
+    // The status board's textures for where the game has none loaded (a town): the same pictures from the same file, by the game's loader.
     static constexpr int kFrameBlock = 1;
-    bool        frame_tried = false;
-    mgCTexture *frame = nullptr;
+    bool                 board = false; // they are entered, or there are none
     struct Arrow { // (PlayerFrame: its texels kept while its texture lives)
         std::vector<u_long128> pixels;
         mgCTexture            *texture = nullptr;
     };
     Arrow arrow[kMaxPlayers];
 };
-// LOCAL, lifetime: process. Made in a linked place's load (PartyPicturesReady), else at the first portrait drawn; this copy's own pictures, nothing of the step reads them.
-std::unique_ptr<Faces> g_faces;
-
-// The layout document's texture rows (name, rect, the sheet they are on) and its parts named fc<chr> (their texture's name).
-struct LayoutScan {
-    struct Row {
-        std::string name, sheet;
-        int         rect[4]{};
-    };
-    std::vector<Row> rows;
-    std::string      part_texture[HeroId::kCount];
+// LOCAL, lifetime: process. The last one is in use: made piece by piece as its files are there (PicturesStep); this copy's own pictures, nothing of
+// the step reads them. Another language's before it stays: a frame still to be shown may have it.
+std::vector<std::unique_ptr<Faces>> g_faces;
+// LOCAL, lifetime: process. The message font is open: the party's letters may be drawn.
+bool g_letters = false;
+// LOCAL, lifetime: process. What the pictures cost the frames they were entered in, said once all are there.
+struct PicturesCost {
+    int    pieces = 0;
+    double ms = 0.0, longest_ms = 0.0;
+    bool   said = false;
 };
+PicturesCost g_cost;
 
-void Scan(const nlohmann::json &node, const std::string &sheet, LayoutScan &out) {
-    if (node.is_array()) {
-        for (const auto &item : node) {
-            Scan(item, sheet, out);
-        }
-        return;
-    }
-    if (!node.is_object()) {
-        return;
-    }
-    std::string here = sheet;
-    if (auto found = node.find("sheet"); found != node.end() && found->is_string()) {
-        here = found->get<std::string>();
-    }
-    const auto name = node.find("name");
-    const auto rect = node.find("rect");
-    if (name != node.end() && name->is_string() && rect != node.end() && rect->is_array() && rect->size() == 4) {
-        LayoutScan::Row row;
-        row.name = name->get<std::string>();
-        row.sheet = here;
-        for (int i = 0; i < 4; ++i) {
-            row.rect[i] = (*rect)[static_cast<std::size_t>(i)].is_number() ? (*rect)[static_cast<std::size_t>(i)].get<int>() : 0;
-        }
-        out.rows.push_back(row);
-    }
-    const auto texture = node.find("texture");
-    if (name != node.end() && name->is_string() && texture != node.end() && texture->is_string()) {
-        const std::string part = name->get<std::string>();
-        for (int chr = 0; chr < HeroId::kCount; ++chr) {
-            if (part == "fc" + std::to_string(chr) && out.part_texture[chr].empty()) {
-                out.part_texture[chr] = texture->get<std::string>();
-            }
-        }
-    }
-    for (const auto &item : node.items()) {
-        Scan(item.value(), here, out);
-    }
-}
-
-Faces &TheFaces() {
-    if (g_faces != nullptr && g_faces->tried) {
-        return *g_faces;
-    }
-    g_faces = std::make_unique<Faces>();
-    Faces &faces = *g_faces;
-    faces.tried = true;
+Faces &NewFaces() {
+    Faces                &faces = *g_faces.emplace_back(std::make_unique<Faces>());
     constexpr std::size_t bytes = Faces::kBlocks * sizeof(mgCTextureBlock) +
                                   Faces::kSlots * (sizeof(mgCTexture) + sizeof(mgTEXTURE_HASH) + sizeof(mgCTexture *) + sizeof(mgTEXTURE_HASH *)) + 1024;
     constexpr std::size_t quadwords = (bytes + sizeof(u_long128) - 1) / sizeof(u_long128);
@@ -204,58 +168,65 @@ Faces &TheFaces() {
                              static_cast<int>(quadwords));
     faces.manager.SetTableBuffer(Faces::kSlots, Faces::kBlocks, &faces.memory);
     faces.manager.Initialize(0, -1);
-    faces.pack = dc2::menu::ReadMenuFile("chrchg0.pac");
-    if (!faces.pack) {
-        return faces;
-    }
-    auto *pack = reinterpret_cast<u_int *>(faces.pack.Bytes().data());
-    auto *image = reinterpret_cast<u_char *>(AssetDirectoryRead(pack, "chr_bg.json", nullptr));
-    int   size = 0;
-    auto *layout = reinterpret_cast<const char *>(AssetDirectoryRead(pack, "chrchg.cfg.json", &size));
-    if (image == nullptr || layout == nullptr || size <= 0) {
-        return faces;
-    }
-    faces.manager.EnterIMGFile(image, Faces::kBlock, nullptr, nullptr);
-    const nlohmann::json document = nlohmann::json::parse(layout, layout + size, nullptr, false);
-    LayoutScan           scan;
-    if (!document.is_discarded()) {
-        Scan(document, "", scan);
-    }
-    for (int chr = 0; chr < HeroId::kCount; ++chr) {
-        for (const LayoutScan::Row &row : scan.rows) {
-            if (row.name != scan.part_texture[chr] || scan.part_texture[chr].empty()) {
-                continue;
-            }
-            std::string sheet = row.sheet;
-            faces.face[chr].texture = faces.manager.GetTexture(sheet.data(), -1);
-            faces.face[chr].u = row.rect[0];
-            faces.face[chr].v = row.rect[1];
-            faces.face[chr].w = row.rect[2];
-            faces.face[chr].h = row.rect[3];
-            break;
-        }
-    }
     return faces;
 }
 
-// The texture the life row is on: the game's own while it has it loaded (a floor), else view's copy of it, entered once from
-// the file and by the loader the game enters its own with (MainTextureInterface).
-mgCTexture *LifeTexture() {
-    char name[] = "frame";
+// The Character page's sheet into view's table, and where each face is on it.
+void EnterFaces(Faces &faces, const FacesRead &read) {
+    faces.sheet = true;
+    faces.language = LanguageCode;
+    if (read.document.empty()) {
+        return;
+    }
+    MgTextureEnterDocument(&faces.manager, read.document, Faces::kBlock, nullptr, nullptr);
+    for (int chr = 0; chr < HeroId::kCount; ++chr) {
+        const FacesRead::Face &from = read.face[chr];
+        std::string            texture = from.texture;
+        faces.face[chr] = {texture.empty() ? nullptr : faces.manager.GetTexture(texture.data(), -1), from.u, from.v, from.w, from.h};
+    }
+}
+
+std::string BoardFile() {
+    return "dungeon/articles/tex01_" + std::to_string(LanguageCode) + ".gltf";
+}
+
+// The status board's textures into view's table, by the loader the game enters its own with (MainTextureInterface). The file's textures come
+// in sets: one that came with another's set is not entered again.
+void EnterBoard(Faces &faces) {
+    faces.board = true;
+    faces.language = LanguageCode;
+    for (const char *each : {"frame", "status_icon"}) {
+        std::string name = each;
+        std::string error;
+        if (faces.manager.GetTexture(name.data(), -1) == nullptr) {
+            texture_bundle::Enter(BoardFile(), name, faces.manager, Faces::kFrameBlock, nullptr, error, true);
+        }
+    }
+}
+
+Faces &TheFaces() {
+    if (g_faces.empty()) {
+        NewFaces();
+    }
+    return *g_faces.back();
+}
+
+// A texture of the status board's: the game's own while it has it loaded (a floor), else view's copy of it; none till that is entered.
+mgCTexture *BoardTexture(char *name) {
     if (mgCTexture *game = mgTexManager.GetTexture(name, -1)) {
         return game;
     }
-    Faces &faces = TheFaces();
-    if (!faces.frame_tried) {
-        faces.frame_tried = true;
-        char path[64];
-        std::snprintf(path, sizeof path, "dungeon/articles/tex01_%d.gltf", LanguageCode);
-        std::string error;
-        if (texture_bundle::Enter(path, name, faces.manager, Faces::kFrameBlock, nullptr, error, true)) {
-            faces.frame = faces.manager.GetTexture(name, -1);
-        }
-    }
-    return faces.frame;
+    return TheFaces().manager.GetTexture(name, -1);
+}
+
+mgCTexture *LifeTexture() { // (the life row's)
+    char name[] = "frame";
+    return BoardTexture(name);
+}
+
+mgCTexture *AilmentTexture() {
+    char name[] = "status_icon";
+    return BoardTexture(name);
 }
 
 // The frame texture's picture with its arrow and its lock-on corners in the player's colour at each texel's own shade: in view's own table, never in the
@@ -381,17 +352,92 @@ Box LifeRow(float x, float y, float scale, int life, int most) {
     return {x, y, (kMostX + kDigitStep * (most_digits - 1) + kDigit) * s, (kDigitsY + kDigit + 1) * s};
 }
 
-void PicturesReady() {
-    const auto began = std::chrono::steady_clock::now();
-    const bool first = g_faces == nullptr;
-    (void)LifeTexture(); // (the faces' sheet with it: one table of textures)
-    for (PlayerNo player : AllPlayers()) {
-        (void)PlayerFrame(player);
+float AilmentsWidth(unsigned ailments) {
+    const auto many = std::count_if(std::begin(kAilmentCells), std::end(kAilmentCells), [&](const AilmentCell &cell) { return (ailments & cell.bit) != 0; });
+    return many > 0 ? kAilmentSize + static_cast<float>(many - 1) * kAilmentStep : 0.0f;
+}
+
+Box Ailments(float right, float y, unsigned ailments) {
+    const float width = AilmentsWidth(ailments);
+    mgCTexture *sheet = width > 0.0f ? AilmentTexture() : nullptr;
+    if (sheet == nullptr) {
+        return {};
     }
-    if (first) {
-        coop::LogLine("view: the party rows' pictures made in the place's load, %.1f ms\n",
-                      std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+    CPreSprite sprite;
+    Sprites(sprite, sheet);
+    float x = right - width;
+    for (const AilmentCell &cell : kAilmentCells) {
+        if ((ailments & cell.bit) != 0) {
+            Rect(sprite, x, y, kAilmentSize, kAilmentSize, cell.u, cell.v, kAilmentCell, kAilmentCell);
+            x += kAilmentStep;
+        }
     }
+    sprite.End();
+    return {right - width, y, width, kAilmentSize};
+}
+
+namespace {
+
+// The next piece whose files are there, entered now, and what it is; nothing when there is none. One a frame, so none is late for all of them.
+const char *EnterNextPiece(bool linked) {
+    Faces *faces = &TheFaces();
+    if (faces->language != -1 && faces->language != LanguageCode) { // (the title's language select)
+        faces = &NewFaces();
+    }
+    if (!faces->board) {
+        ReadModelAhead(BoardFile()); // (asked again it does nothing; the language may have changed, or the port emptied its tables)
+    }
+    const PictureFiles files = LookAtPictureFiles(LanguageCode);
+    if (!g_letters && FontFileRead()) {
+        g_letters = true;
+        static_cast<void>(dc2::font::FaceOf(dc2::font::Typeface::Message));
+        return "the letters' font";
+    }
+    if (!faces->sheet && files == PictureFiles::Read) {
+        DecodeAhead(texture_catalog::Find(FacesAhead().document));
+        return "the faces' document";
+    }
+    if (!faces->sheet && files == PictureFiles::Decoded) {
+        EnterFaces(*faces, FacesAhead());
+        return "the faces";
+    }
+    if (!faces->board && ModelReadAhead(BoardFile())) {
+        EnterBoard(*faces);
+        return "the status board's pictures";
+    }
+    if (linked && TEX_SystenFrame != nullptr) { // (a floor's: each player's arrow and corners, copied from the game's picture)
+        for (PlayerNo player : AllPlayers()) {
+            if (faces->arrow[player.row()].texture == nullptr && PlayerFrame(player) != nullptr) {
+                return "a player's colour";
+            }
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+void PicturesStep(bool linked) {
+    const auto  began = std::chrono::steady_clock::now();
+    const char *piece = EnterNextPiece(linked);
+    if (piece != nullptr) {
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+        ++g_cost.pieces;
+        g_cost.ms += ms;
+        g_cost.longest_ms = std::max(g_cost.longest_ms, ms);
+        if (ms > 5.0) {
+            coop::LogLine("view: a picture of the party's rows took %.1f ms of a frame: %s\n", ms, piece);
+        }
+    }
+    if (const Faces &faces = TheFaces(); !g_cost.said && g_letters && faces.sheet && faces.board) {
+        g_cost.said = true;
+        coop::LogLine("view: the party rows' pictures ready: %d pieces, %.1f ms of the frames they were entered in, the longest %.1f ms\n", g_cost.pieces, g_cost.ms,
+                      g_cost.longest_ms);
+    }
+}
+
+bool LettersReady() {
+    return g_letters;
 }
 
 PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no) {
@@ -406,7 +452,7 @@ PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no) {
     Sprites(sprite, face.texture);
     Rect(sprite, shown.face.x, shown.face.y, shown.face.w, shown.face.h, face.u, face.v, face.w, face.h);
     sprite.End();
-    mgCTexture *frame = LifeTexture(); // (there from PicturesReady, as the faces)
+    mgCTexture *frame = LifeTexture(); // (there from PicturesStep, as the faces)
     if (frame != nullptr) {
         shown.ring = Ring(x, y, pixels.ring, pixels.thick, frame);
     }

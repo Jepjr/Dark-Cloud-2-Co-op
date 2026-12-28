@@ -8,7 +8,6 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
-#include "coop/players/trade.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/ui_native.hpp"
@@ -43,7 +42,7 @@ int StepOf(PlayerNo player, PlayerNo view) {
 bool Covered(PlayerNo view) {
     const PlayerOwnRow &own = OwnRow(view);
     return own.menu.open || own.menu.paused || own.asked || own.trade.question || own.ready.up || own.along.up || own.give.up || own.down.up ||
-           own.revive.up || trade::AskOf(view).has_value(); // (the last: "Waiting for <name> to answer the swap.")
+           own.revive.up || own.trade.waits; // (the last: "Waiting for <name> to answer the swap.")
 }
 
 void DrawBeside(PlayerNo player) {

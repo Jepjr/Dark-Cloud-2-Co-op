@@ -6,10 +6,13 @@
 // nothing of it is covered: the rows start under the status board and keep left of the weapons and the map. A town has no
 // board, so the rows sit where it would be. Everything is drawn through ui_native (the game's own parts), and each box is
 // kept for the rows' numbers (PartyRowsShown).
+// What ails a player stands at the end of its name's line as the status board's own icons, all of them (mockup party-ailments); a long name
+// is cut short before them. The board has the drawn player's own icons where the first row begins: the rows start lower while it shows any.
 // A notice about a player (notices.hpp; mockup 8) stands in the place of its name, in white, for its time.
 // For any count: one row a player but the view's, sized by kMaxPlayers.
 #include <chrono>
 #include <cstdio>
+#include <string>
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
@@ -35,10 +38,15 @@ constexpr float kFaceX = 10.8f, kFaceY = 14.0f; // the middle of the face and it
 constexpr float kNameX = 29.0f, kNameY = 2.0f;
 constexpr float kLifeX = 26.8f, kLifeY = 17.8f, kLifeScale = 0.6f; // the game's life row at 0.6 (DC1's was 0.75)
 constexpr float kPlaceX = 29.0f, kPlaceY = 17.0f;
+constexpr float kAilmentsRight = 171.0f, kAilmentsY = 4.0f; // the ailment icons end over the life bar's end (a place of the screen, whole)
+constexpr float kNameGap = 2.0f;                            // between a cut name and the first of them
+constexpr float kOwnAilments = 33.0f;                       // how much lower the rows start while the board shows the drawn player's own
+constexpr float kLargeMapLeft = 176.0f;                     // what the large map may fill starts here (dng_main.cpp, automap.cpp Draw)
 // The ring touches nothing of its row, the screen's edges or the row under it, however many rows there are.
 constexpr ui::Box kRing = ui::RingBox(kLeft + kFaceX, kFaceY, ui::PortraitSize::Row); // (from a row's top)
 static_assert(kRing.x >= 0.0f && kTopTown + kRing.y >= 0.0f && kRing.h < kPitch);
 static_assert(kRing.x + kRing.w < kLeft + kLifeX && kRing.x + kRing.w < kLeft + kNameX && kRing.x + kRing.w < kLeft + kPlaceX);
+static_assert(kAilmentsRight < kLargeMapLeft && kTopFloor + kOwnAilments + kRing.y >= ui::kOwnAilmentsBottom);
 constexpr float kBoardSlide = 80.0f; // how far the status board slides in (DrawMainUnitStatusBord: 80 * rate - 72)
 
 // LOCAL, lifetime: process. What the last frame drew (the rows' numbers) and a test's word for where a player is. This
@@ -59,12 +67,28 @@ std::optional<PlayerPlace> PlaceOf(PlayerNo player) {
     return choice && roster::In(player) ? choice : WhereIs(player);
 }
 
+// A name cut to the room it has before the ailment icons.
+std::string CutTo(std::string name, float room) {
+    while (!name.empty() && ui::TextWidth(name.c_str(), ui::TextSize::Name) > room) {
+        name.pop_back(); // (a letter of a name is one byte, as in ready_box.cpp)
+    }
+    return name;
+}
+
+// Whether the status board shows icons of the drawn player's own (a floor's alone: a town has no board).
+bool BoardShowsAilments(PlayerNo view) {
+    const std::optional<PlayerVitals> own = VitalsOf(view);
+    return own && own->ailments != 0;
+}
+
 void DrawRows(PlayerNo view) {
     const std::optional<PlayerPlace> here = PlaceOf(view);
     const bool                       floor = CurrentPlace() == Place::kDungeon;
-    float                            top = floor ? kTopFloor - kBoardSlide * (1.0f - ui::StatusBoardRate()) : kTopTown;
+    const float                      first = kTopFloor + (floor && BoardShowsAilments(view) ? kOwnAilments : 0.0f);
+    float                            top = floor ? first - kBoardSlide * (1.0f - ui::StatusBoardRate()) : kTopTown;
     ui::HudScope                     corner;
     bool                             any = false;
+    const bool                       letters = ui::LettersReady();
     for (PlayerNo player : AllPlayers()) {
         PartyRowShown &row = g_party.shown.rows[static_cast<std::size_t>(player.row())];
         row = {};
@@ -86,10 +110,18 @@ void DrawRows(PlayerNo view) {
         const ui::PortraitShown portrait = ui::Portrait(kLeft + kFaceX, top + kFaceY, ui::PortraitSize::Row, row.face_chr);
         row.face = Kept(portrait.face);
         row.ring = Kept(portrait.ring);
-        std::snprintf(row.name_text, sizeof row.name_text, "%s", word ? word->words : ShownName(player).c_str());
-        row.name = Kept(ui::Text(kLeft + kNameX, top + kNameY, row.name_text, word ? ui::kWhite : PlayerColour(player), ui::TextSize::Name,
+        // (with the life bar alone, and none on a player who is down, as in DC1; while a word stands in the name's place they wait)
+        if (vitals && vitals->hp > 0 && !word) {
+            row.ailments_at = Kept(ui::Ailments(kAilmentsRight, top + kAilmentsY, vitals->ailments));
+            row.ailments = row.ailments_at.w > 0.0f ? vitals->ailments : 0;
+        }
+        const std::string name = word                  ? std::string(word->words)
+                                 : row.ailments != 0 && letters ? CutTo(ShownName(player), row.ailments_at.x - kNameGap - (kLeft + kNameX))
+                                                       : ShownName(player);
+        std::snprintf(row.name_text, sizeof row.name_text, "%s", name.c_str());
+        row.name = !letters ? PartyBox{} : Kept(ui::Text(kLeft + kNameX, top + kNameY, row.name_text, word ? ui::kWhite : PlayerColour(player), ui::TextSize::Name,
                                  word ? word->fade : 1.0f));
-        if (word && RowNoticeOf(player)) {
+        if (word && letters && RowNoticeOf(player)) {
             RowNoticeDrawn(player, row.name.x, row.name.y, row.name.w, row.name.h);
         }
         if (vitals) {
@@ -98,7 +130,7 @@ void DrawRows(PlayerNo view) {
             row.life = Kept(ui::LifeRow(kLeft + kLifeX, top + kLifeY, kLifeScale, vitals->hp, vitals->hp_max));
         } else if (place) {
             std::snprintf(row.place_text, sizeof row.place_text, "%s", ui::PlaceTitle(place->Named()));
-            row.place = Kept(ui::Text(kLeft + kPlaceX, top + kPlaceY, row.place_text, ui::kWhite, ui::TextSize::Words));
+            row.place = !letters ? PartyBox{} : Kept(ui::Text(kLeft + kPlaceX, top + kPlaceY, row.place_text, ui::kWhite, ui::TextSize::Words));
         }
         top += kPitch;
         any = true;
@@ -125,8 +157,8 @@ bool NotAlone(PlayerNo view) {
     return false;
 }
 
-void PartyPicturesReady() {
-    ui::PicturesReady();
+void PartyPicturesFrame() {
+    ui::PicturesStep(ViewPlayer().has_value());
 }
 
 const PartyShown &PartyRowsShown() {

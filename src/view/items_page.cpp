@@ -20,9 +20,8 @@
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
-#include "coop/players/event_slot.hpp"
+#include "coop/players/free.hpp"
 #include "coop/players/items_between.hpp"
-#include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -542,13 +541,7 @@ void Asks(PlayerNo player) { // the landings and the ways back are asked by thei
 
 // ---- the question
 
-bool Busy(PlayerNo player) { // its menu, its pause, a scene, lying down, another question of ours: it waits unseen
-    const PlayerOwnRow &own = OwnRow(player);
-    return own.menu.open || own.menu.paused || EventRuns() || HasEvent(player) || LiesDown(player) || own.ready.up || own.trade.question || own.along.up || own.down.up ||
-           own.revive.up;
-}
-
-void Question(PlayerNo player) {
+void QuestionFrame(PlayerNo player) {
     Between                         &mine = g_items[player.row()];
     PlayerAlongBox                  &own = OwnRow(player).give;
     const int                        presses = std::exchange(own.presses, 0);
@@ -558,8 +551,7 @@ void Question(PlayerNo player) {
     const std::optional<LiveBag>        bag = LiveBagOf(player);
     const bool                          said = ask && ask->id == mine.answered && mine.answered_age < kAskAgain;
     const bool                          was = own.up;
-    own.up = ask && found && bag && !said && !Busy(player);
-    if (!own.up) {
+    if (!BoxComesUp(player, Question::kGive, own.up, ask && found && bag && !said)) {
         if (was) {
             LogLine("view: items question player=%d closes%s\n", player.number(), ask ? "" : " over");
         }
@@ -624,7 +616,7 @@ void ItemsBetweenFrame() {
         }
         Ends(player);
         Asks(player);
-        Question(player);
+        QuestionFrame(player);
     }
 }
 

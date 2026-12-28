@@ -126,6 +126,7 @@ struct PlayerVitals {
     int hp = 0;
     int hp_max = 0;
     int money = 0;
+    unsigned ailments = 0; // what ails its hero, the game's CHARA_STATUS bits (none on a ridepod or in a monster's form, as its board shows none)
 };
 std::optional<PlayerVitals> VitalsOf(PlayerNo player);
 // A joined player's bag (plan.md stage 6 task 9; bags.hpp): its gilda, the places of its item board in use, and how many of
@@ -276,6 +277,8 @@ struct HeroChange {
     std::function<int()>  key;
     std::function<void()> close;
 };
+// A change waits while its player is in a talk or a chest of its own, or builds (free.hpp HoldsChange), and a trade while either of the two is:
+// it runs after. ChangeRunsNow: one that waits for neither is there.
 std::vector<PlayerNo> RunDueTrade(const HeroChange &game);
 // Whether a scene is over whose script put another hero into a player's body: RunDueTrade gives each their own back (scene_hero.ipp).
 bool HeroBackDue();
@@ -296,6 +299,7 @@ bool AnotherBodysBlock(int block); // the block has another body's pictures than
 bool MenuAsideHides(int block); // a texture block of the menu put by: no look by a picture's name finds it
 inline constexpr int kMenuBlocks = 16; // the texture blocks of one menu (dng_main.cpp, editloop.cpp: tex_block_num)
 int ChangeBlocks();       // the first of the blocks past the place's table where a hero change beside a menu has its pictures; 0: none here
+bool                  ChangeRunsNow();
 // Before the game's MenuMainInit, with the menu's player's pass begun: the menu's arguments take the storage of that player's
 // body (its character buffer, part workspaces and texture block; the game's own for the game's own body), so a hero change
 // in the menu loads into the body it changes.

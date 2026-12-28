@@ -22,6 +22,7 @@
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/event_slot.hpp"
+#include "coop/players/free.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/loan.hpp"
@@ -154,9 +155,9 @@ void SetLinkGroup(std::optional<std::uint32_t> players) {
 
 namespace {
 
-// Whether a box or question of ours, or a trade ask of the player's (CoopSeamPadRead), is up here: its keys stay the window's until they are let go (PlayerOwnRow.box_keys).
+// Whether a box or question of ours, or a trade ask of the player's (CoopSeamPadRead; none while its box waits unseen), is up here: its keys stay the window's until they are let go (PlayerOwnRow.box_keys).
 bool BoxUp(PlayerNo player, const PlayerOwnRow &own) {
-    return own.trade.question || trade::AskOf(player).has_value() || own.ready.up || own.along.up || own.give.up || own.down.up || own.revive.up;
+    return own.trade.question || (trade::AskOf(player) && NotFree(player, Question::kTradeWaits) == nullptr) || own.ready.up || own.along.up || own.give.up || own.down.up || own.revive.up;
 }
 
 } // namespace

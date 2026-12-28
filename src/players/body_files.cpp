@@ -16,6 +16,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -64,6 +65,7 @@ struct ReadFiles {
     bool                                                     icons = false; // the icon sheets asked for: made once nothing of the above is left
     std::map<std::string, Sidecar>                           sidecars;
     std::map<std::pair<std::string, std::string>, std::size_t> memory; // ... and by profile
+    std::set<std::string>                                    done; // read, with its pictures (or it cannot be: the frame that enters it says why)
     unsigned                                                 clears = 0; // how often the port emptied its tables
     std::map<std::string, PicturePack>                       packs;     // the menus' main file and a keeper's page's, once asked for
     std::map<std::string, PictureDocument>                   documents; // their picture documents as read, by path: the frame that enters one copies it
@@ -291,6 +293,9 @@ void ReadAsked(const std::stop_token &stop) {
         if (const auto found = g_files.sidecars.find(Key(file)); !Late() && found != g_files.sidecars.end()) {
             found->second.done = true;
         }
+        if (!Late()) {
+            g_files.done.insert(Key(file));
+        }
         if (g_files.asked.empty()) {
             held.unlock();
             SayKept(pictures);
@@ -461,6 +466,15 @@ void AskPack(const char *name, const char *whose, std::vector<const char *> pict
 
 } // namespace
 
+void ReadModelAhead(const std::string &path) {
+    Ask({std::filesystem::path(path)});
+}
+
+bool ModelReadAhead(const std::string &path) {
+    const std::lock_guard<std::mutex> held(g_files.lock);
+    return g_files.done.contains(Key(std::filesystem::path(path)));
+}
+
 void ReadPlayedFilesAhead(unsigned long step) {
     CUserDataManager *user = GetUserDataMan();
     if (user == nullptr || PortLoopNo != LOOP_DUNGEON) {
@@ -611,6 +625,7 @@ void CoopSeamDocumentsCleared() {
     coop::g_files.memory.clear();
     coop::g_files.packs.clear();
     coop::g_files.documents.clear();
+    coop::g_files.done.clear();
     coop::g_selections.clear();
 }
 

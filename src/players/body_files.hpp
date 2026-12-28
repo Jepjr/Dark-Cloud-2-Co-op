@@ -40,6 +40,10 @@ void ReadPlayedFilesAhead(unsigned long step);
 // menus' recoloured icon sheets, as long as one is missing (icon_sheets.ipp).
 void ReadMenuPicturesAhead();
 
+// A model file asked for by its path, read with its gameplay file and its pictures and kept; whether that is done (view's, the status board's textures).
+void ReadModelAhead(const std::string &path);
+bool ModelReadAhead(const std::string &path);
+
 // bank_files.cpp: whether the heroes' sound banks are to be read (again) now: the place starts, or a bank was entered since; and their reading.
 bool HeroBanksWanted(bool starts);
 void ReadHeroBanksAhead(std::vector<std::string> bundles);

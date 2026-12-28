@@ -54,9 +54,21 @@ private:
 float StatusBoardRate();
 // The status board's life row for life of most, its frame's top left at (x, y), at scale of the game's size.
 Box LifeRow(float x, float y, float scale, int life, int most);
-// What the party's rows and arrows are drawn with (the faces' sheet, a town's life row, each player's arrow), read and made now if it
-// is not yet: a file read is a load's, never the frame's in which somebody first shows (s8-drop-in: 78 ms of the host's).
-void PicturesReady();
+// CONST. The status board's ailment icons in a party row (mockup party-ailments): half the board's 24, half its step of 26, and where the
+// board's own end (the drawn player's, dng_status.cpp DrawMainUnitStatusBord: from 74 down).
+inline constexpr float kAilmentSize = 12.0f, kAilmentStep = 13.0f;
+inline constexpr float kOwnAilmentsBottom = 98.0f;
+// The icons of the ailments (the game's CHARA_STATUS bits) side by side in the board's order, the last one ending at right, their top at y.
+// The box round them all; nothing drawn for none, or without the game's sheet. AilmentsWidth: how wide they are.
+Box Ailments(float right, float y, unsigned ailments);
+float AilmentsWidth(unsigned ailments);
+// Each frame's end, whatever the game shows: of what the party's rows and arrows are drawn with (the letters' font, the faces' sheet, a town's life
+// row and ailment icons, and, linked, each player's arrow), the next piece whose files the thread has read is entered (picture_files.hpp). From the
+// program's first frames on, so before any place: no load and no frame somebody first shows in reads or decodes one (s9-pictures-ahead). What is
+// not there yet is not drawn: Portrait, LifeRow and Ailments answer no box.
+void PicturesStep(bool linked);
+// Whether Text may draw the party's letters without opening the font's file in that frame.
+bool LettersReady();
 // CONST. A portrait's sizes, across, in the pixels of the mockup's frames (1280 by 960; four-players\index.md, "The ring round every
 // portrait"): the face, the whole ring and the ring's thickness, whose inner edge lies a pixel over the face's.
 enum class PortraitSize { Row, Box }; // (a party row's; a row's of the ready box)

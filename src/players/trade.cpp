@@ -374,6 +374,11 @@ std::optional<Due> DueNow() {
     return std::nullopt;
 }
 
+std::optional<Due> DueToRun(Waits waits) {
+    const std::optional<Due> due = DueNow();
+    return due && !waits(due->first) && !waits(due->second) ? due : std::nullopt;
+}
+
 void Ran() {
     for (PlayerNo player : AllPlayers()) {
         Row &row = RowOf(player);
@@ -721,9 +726,9 @@ void Changes(PlayerNo player, HeroId to) {
     }
 }
 
-std::optional<Change> ChangeNow() {
+std::optional<Change> ChangeToRun(Waits waits) {
     for (PlayerNo player : AllPlayers()) {
-        if (const std::optional<HeroId> to = RowOf(player).change) {
+        if (const std::optional<HeroId> to = RowOf(player).change; to && !waits(player)) {
             return Change{player, *to};
         }
     }
@@ -732,6 +737,14 @@ std::optional<Change> ChangeNow() {
 
 bool LoadDue(PlayerNo player) {
     return RowOf(player).due || RowOf(player).change.has_value();
+}
+
+std::optional<Change> ChangeNow() {
+    return ChangeToRun([](PlayerNo) { return false; });
+}
+
+bool Changing(PlayerNo player) {
+    return RowOf(player).change.has_value();
 }
 
 void ChangeRan(PlayerNo player) {

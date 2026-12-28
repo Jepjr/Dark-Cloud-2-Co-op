@@ -16,8 +16,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
-#include "coop/players/event_slot.hpp"
-#include "coop/players/leave.hpp"
+#include "coop/players/free.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -51,7 +50,7 @@ void Close(PlayerNo player, const char *why) {
     OwnAlong &box = g_along_boxes[player.row()];
     LogLine("view: along player=%d from=%d closes why=%s age=%d\n", player.number(), box.from ? box.from->number() : 0, why, box.age);
     box = OwnAlong{};
-    OwnRow(player).along.up = false;
+    OwnRow(player).along.up.Down();
 }
 
 } // namespace
@@ -83,10 +82,9 @@ void AlongBoxesFrame() {
     for (PlayerNo player : AllPlayers()) {
         OwnAlong         &box = g_along_boxes[player.row()];
         PlayerAlongBox   &own = OwnRow(player).along;
-        const PlayerMenu &menu = OwnRow(player).menu;
         const int         presses = std::exchange(own.presses, 0);
         if (!box.from) {
-            own.up = false;
+            own.up.Down();
             continue;
         }
         const bool back = box.out && InPlace(*box.from);
@@ -99,10 +97,8 @@ void AlongBoxesFrame() {
             Close(player, "down");
             continue;
         }
-        // Busy (its menu, its pause, an event of the place: a talk, a chest, a scene; another question of ours): it waits unseen.
-        const bool was = own.up;
-        own.up = !menu.open && !menu.paused && !EventRuns() && !HasEvent(player) && !OwnRow(player).ready.up && !OwnRow(player).trade.question;
-        if (!own.up) {
+        const bool was = own.up; // (a player who is not free: it waits unseen)
+        if (!BoxComesUp(player, Question::kAlong, own.up, true)) {
             continue;
         }
         if (!was) { // (it comes up, its pointer on NO; the grace runs again)

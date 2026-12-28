@@ -115,7 +115,7 @@ bool GoesBack(PlayerNo player) {
     if (!hero || !MayChangeHero(player, *hero)) {
         return false;
     }
-    if (trade::ChangeNow() && trade::ChangeNow()->player == player) {
+    if (trade::Changing(player)) {
         return true; // (asked already: it waits for the world's field)
     }
     trade::Changes(player, *hero);

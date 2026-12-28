@@ -185,6 +185,10 @@ std::optional<PlayerVitals> VitalsOf(PlayerNo player) {
     vitals.hp = view->GetNowHp_i();
     vitals.hp_max = view->GetMaxHp_i();
     vitals.money = bag->gilda;
+    // (from the player's own view: the game's GetAttr asks the record the globals hold, which may be another player's)
+    if (view->chara_type == BATTLE_CHARA_HUMAN && view->chara_data.human != nullptr) {
+        vitals.ailments = view->chara_data.human->status_attr;
+    }
     return vitals;
 }
 

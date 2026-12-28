@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "coop/players/georama_own.hpp"
+#include "coop/players/free.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/shot.hpp"
@@ -71,13 +71,6 @@ int TakePresses(PlayerNo player) {
     return presses;
 }
 
-// Whether the player's own menu or pause holds its seat here, or the ready question is on its screen: its box waits (the question waits
-// until the asked is free).
-bool Busy(PlayerNo player) {
-    const PlayerMenu &menu = OwnRow(player).menu;
-    return menu.open || menu.paused || OwnRow(player).ready.up;
-}
-
 void Say(PlayerNo player, TradeSay what) {
     PlayerTradeBox &own = OwnRow(player).trade;
     own.said = PlayerTradeInput{what, -1};
@@ -122,14 +115,15 @@ void TradeBoxesFrame() {
         OwnBox   &box = BoxOf(player);
         const int presses = TakePresses(player);
         if (!OwnRow(player).PlaysNow() || !roster::In(player)) {
-            OwnRow(player).trade.question = false;
+            OwnRow(player).trade.question.Down();
+            OwnRow(player).trade.waits.Down();
             box.asker.reset();
             continue;
         }
         const trade::Counts             counts = trade::CountsOf(player);
         const std::optional<trade::Ask> to = trade::AskTo(player);
-        const bool                      question = to.has_value() && !Busy(player);
-        const bool                      waiting = !question && trade::AskOf(player).has_value() && !Busy(player);
+        const bool                      question = BoxComesUp(player, Question::kTrade, OwnRow(player).trade.question, to.has_value());
+        const bool                      waiting = BoxComesUp(player, Question::kTradeWaits, OwnRow(player).trade.waits, !question && trade::AskOf(player));
         const std::optional<PlayerNo>   asker = question ? std::optional<PlayerNo>(to->asker) : waiting ? std::optional<PlayerNo>(player) : std::nullopt;
         const unsigned                  ask = asker ? trade::CountsOf(*asker).asked : 0;
         const bool                      comes_up = asker && (box.asker != asker || box.ask != ask);
@@ -160,7 +154,6 @@ void TradeBoxesFrame() {
         } else if (waiting && Pressed(pad, PAD_CIRCLE)) {
             Say(player, TradeSay::kCancel);
         }
-        OwnRow(player).trade.question = question;
         if (box.known && IsView(player) && (counts.refused != box.seen.refused || counts.cancelled != box.seen.cancelled)) {
             ui::Sound(ui::Se::Refused);
             ++g_trade_shown.refused_sounds;
@@ -178,14 +171,15 @@ void TradeBoxesFrame() {
 void QuestionsFrame() {
     ReadyBoxesFrame(); // (first: a trade's question waits for it)
     TradeBoxesFrame();
-    AlongBoxesFrame(); // (it waits for both)
+    AlongBoxesFrame(); // (it waits for both, and for the asker's "Waiting for ...", as those after it do)
     DownBoxesFrame();  // (a fallen player's box and the question beside one wait for every other)
     ItemsBetweenFrame(); // (last: an item asked of the player waits for all of them)
-    for (PlayerNo player : AllPlayers()) { // (a window that asks adds its own here)
+    for (PlayerNo player : AllPlayers()) { // (a window that asks adds its own here: its BoxOnScreen, brought up by BoxComesUp)
         const PlayerOwnRow &own = OwnRow(player);
-        OwnRow(player).asked = g_hud_shown && ((BoxOf(player).asker && !own.trade.over) || (own.ready.up && !own.ready.over) ||
-                                               (own.along.up && !own.along.over) || (own.down.up && !own.down.over) ||
-                                               (own.revive.up && !own.revive.over) || (own.give.up && !own.give.over));
+        const auto          holds = [](const BoxOnScreen &up, bool over) { return up && !over; };
+        OwnRow(player).asked = g_hud_shown && (holds(own.trade.waits, own.trade.over) || holds(own.trade.question, own.trade.over) ||
+                                               holds(own.ready.up, own.ready.over) || holds(own.along.up, own.along.over) || holds(own.down.up, own.down.over) ||
+                                               holds(own.revive.up, own.revive.over) || holds(own.give.up, own.give.over));
         OwnRow(player).asked = OwnRow(player).asked || own.under_lobby; // (under the window's lobby: DC1 kActorMenuHeld)
     }
 }
@@ -209,7 +203,7 @@ void TradeBoxesDraw(bool shown) {
         drawn = ui::Question(g_trade_shown.text, BoxOf(*view).choice, kQuestionTop);
         g_trade_shown.question = true;
         g_trade_shown.choice = BoxOf(*view).choice;
-    } else if (const std::optional<trade::Ask> own = trade::AskOf(*view)) {
+    } else if (const std::optional<trade::Ask> own = trade::AskOf(*view); own && OwnRow(*view).trade.waits) {
         std::snprintf(g_trade_shown.text, sizeof g_trade_shown.text, "Waiting for %s\nto answer the swap.", ShownName(own->asked).c_str());
         drawn = ui::MessageWindow(g_trade_shown.text, kWaitingTop);
         g_trade_shown.waiting = true;
@@ -280,7 +274,7 @@ void CoopSeamDngChangeOpen(void (*open)(int unit), int unit) {
 }
 
 void CoopSeamDngHeroChange(void (*own)(), void (*close)()) {
-    if (!Resident() || (!trade::DueNow() && !trade::ChangeNow() && !HeroBackDue() && !g_at_change) || DngStatus.mode != DNG_STATUS_FIELD || ShooterNow() || g_dng_change_lines == nullptr) {
+    if (!Resident() || (!ChangeRunsNow() && !HeroBackDue() && !g_at_change) || DngStatus.mode != DNG_STATUS_FIELD || ShooterNow() || g_dng_change_lines == nullptr) {
         return;
     }
     EndOwnMenu(close); // the game has one menu: the one open on this copy ends by the loop's own close before the change's
@@ -293,14 +287,9 @@ void CoopSeamTownHeroChange(void (*request)(int &open_menu, int &menu_mode, int 
     // walk's, notes "Town design"), the player in control, and no background map load (the open block's own condition: there
     // the game drops the request): else the change waits.
     CScene *scene = GetMainScene();
-    if (!Resident() || (!trade::DueNow() && !trade::ChangeNow() && !g_at_change) || PortTownLoopMode != EDIT_LOOP_WALK ||
+    if (!Resident() || (!ChangeRunsNow() && !g_at_change) || PortTownLoopMode != EDIT_LOOP_WALK ||
         PortTownControlMode != EDIT_CONTROL_PLAYER || scene == nullptr || scene->bg_load_step > 0) {
         return;
-    }
-    const std::optional<trade::Due>    due = trade::DueNow();
-    const std::optional<trade::Change> change = trade::ChangeNow();
-    if ((due && (Builds(due->first) || Builds(due->second))) || (change && Builds(change->player))) {
-        return; // a change of a builder's hero waits for the end of its build
     }
     // The game has one menu: the one open on this copy ends by the game's own exit (as when the world leaves the walk).
     EndOwnMenu([] { MenuMainExit(); });

@@ -338,6 +338,8 @@ FadesSeen SeeFades(PlayerNo player);
 void ResetFadePart(PlayerNo player);
 void TradeBoxesFrame();
 void QuestionsFrame();
+// boxes.cpp: the one way a box of ours comes up, or stays up: wanted, and its player free for it (players free.hpp BoxFree). Whether it is up.
+bool BoxComesUp(PlayerNo player, Question asks, BoxOnScreen &box, bool wanted);
 void TradeBoxesDraw(bool shown);
 bool TradeRequest(PlayerNo player, HeroId wants);
 // Whether the request block that just ran asked for a quick change (the hidden menu the game's change runs in). A quick change
@@ -477,6 +479,8 @@ struct PartyRowShown {
     int      hp = 0, hp_max = 0;
     char     name_text[PlayerUserData::kProfileBytes + 1]{}; // (a profile's name, or "Player <n>"; a notice's words in its place)
     char     place_text[64]{};
+    unsigned ailments = 0;      // the ailments whose icons it showed (the game's CHARA_STATUS bits), and the box round them all
+    PartyBox ailments_at;
 };
 struct PartyShown {
     long          asked = 0;                // frames the game's HUD asked for the rows (drawn or none to draw)
@@ -487,8 +491,8 @@ struct PartyShown {
     bool          arrow[kMaxPlayers]{};     // whose arrows the last map draw showed
 };
 const PartyShown &PartyRowsShown();
-// A linked place's start, still its load: the party rows' pictures made (ui_native.hpp PicturesReady), whoever is here yet.
-void PartyPicturesReady();
+// Each frame's end (every loop's, the title's too): the party rows' pictures, a piece as its files are read (ui_native.hpp PicturesStep).
+void PartyPicturesFrame();
 // A test's word for where a player is (the apart branch: one copy holds every player in one place): the kind of place and
 // its map, or nothing: where the players module says.
 void SetPartyPlaceChoice(PlayerNo player, std::optional<PlayerPlace> place);

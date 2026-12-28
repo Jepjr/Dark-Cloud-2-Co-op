@@ -8,8 +8,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
-#include "coop/players/downs.hpp"
-#include "coop/players/event_slot.hpp"
+#include "coop/players/free.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -108,8 +107,8 @@ bool HeroLeftHere(wire::PlayerSet goes) {
 }
 
 // Why the player cannot be asked now, or nullptr. A trade's question that is there first is answered first; one that comes later waits for
-// this one (view trade.cpp Busy).
-const char *BusyWith(PlayerNo player);
+// this one (players free.hpp Question: their order).
+const char *BusyWith(PlayerNo player, Question asks = Question::kStory);
 
 // The starter in another place whose call the player answers now: the lowest one still asking that the player has not answered. Never
 // while its own group's question asks it (that one first).
@@ -126,17 +125,9 @@ std::optional<PlayerNo> CallerOf(PlayerNo player) {
     return std::nullopt;
 }
 
-const char *BusyWith(PlayerNo player) {
-    const PlayerHeld &held = TickRow(player).held;
-    const Asked       asked = AskedNow();
-    if (held.menu || held.pause) {
-        return held.menu ? "its menu" : "its pause";
-    }
-    if (asked.event || EventTakerNow() == player || HasEvent(player)) { // (asked this tick; its talk or scene running)
-        return "a talk or a scene";
-    }
-    if (asked.sub_game && SubGameTakerNow() == player) {
-        return "its fishing";
+const char *BusyWith(PlayerNo player, Question asks) {
+    if (const char *const busy = NotFree(player, asks); busy != nullptr) {
+        return busy;
     }
     return !g_story.table.Asking(player) && (trade::AskTo(player) || trade::AskOf(player)) ? "a hero trade" : nullptr;
 }
@@ -223,7 +214,7 @@ std::optional<PlayerNo> FloorCallerOf(PlayerNo player) {
 // Why the player cannot answer a floor's call now, or nullptr: also a fallen one, whose own box is up (view down_box.cpp): it goes nowhere
 // and trades no hero until it is up.
 const char *BusyForFloor(PlayerNo player) {
-    return LiesDown(player) ? "its fall" : BusyWith(player);
+    return BusyWith(player, Question::kFloorCall);
 }
 
 // A floor's call, in the step on every copy of the asked one's group: a busy player's answer is said at once (DC1 CallFree, its answer 2:

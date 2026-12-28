@@ -170,15 +170,29 @@ struct PlayerHeld {
     }
     friend constexpr bool operator==(const PlayerHeld &, const PlayerHeld &) = default;
 };
+// BoxOnScreen: a box of ours is on its player's screen. It comes up by the one answer to "is this player free" alone (view boxes.cpp BoxComesUp;
+// players free.hpp), so a box that brings a list of its own of what makes a player busy does not compile.
+enum class Question : unsigned char;
+class BoxOnScreen {
+public:
+    constexpr operator bool() const { return up_; }
+    void Down() { up_ = false; }
+
+private:
+    friend bool BoxComesUp(PlayerNo player, Question asks, BoxOnScreen &box, bool wanted);
+    bool up_ = false;
+};
 // PlayerTradeBox: the player's trade boxes on this copy (view\trade.cpp). said: what its box's keys said since the last pad
 // read (the read moves it into the tick's row); question: the asked's Yes/No is up for the player here, so its seat's read
 // is the question's and the step is handed a pad at rest, as for its menu (and for an asker while its ask stands: pads.cpp).
+// waits: its own ask's box is up, "Waiting for ...", whose Circle takes the ask back.
 // over: its question's word is said, by its keys or by its copy for it (trade.cpp EndByWord): nothing holds it until its next box comes up.
 // presses: the seat's buttons pressed since its box's frame last took them (a frame may read the pads twice: pads.cpp).
 struct PlayerTradeBox {
     PlayerTradeInput said;
     bool             over = false;
-    bool             question = false;
+    BoxOnScreen            question;
+    BoxOnScreen            waits;
     int              presses = 0;
 };
 // PlayerReadyBox: the ready question of a story scene on this copy (view\ready_box.cpp; the question itself is sync-story's, on every
@@ -188,7 +202,7 @@ enum class ReadySaid : unsigned char { kNone, kYes, kNo, kStartNow, kCancel, kSw
 struct PlayerReadyBox {
     ReadySaid     said = ReadySaid::kNone;
     std::uint32_t number = 0;
-    bool          up = false;
+    BoxOnScreen         up;
     bool          over = false;
     int           presses = 0;
 };
@@ -196,14 +210,14 @@ struct PlayerReadyBox {
 // screen, so its seat's read is the question's and the step is handed a pad at rest (pads.cpp); over, presses: as the trade box's.
 // Its answer goes as the player's own act (a YES: the way the one who left took), so nothing of it is said otherwise.
 struct PlayerAlongBox {
-    bool up = false;
+    BoxOnScreen up;
     bool over = false;
     int  presses = 0;
 };
 // PlayerDownBox: a fallen player's own box on this copy (view\down_box.cpp; mockup downs, frames 01, 01b), and a standing one's question
 // beside it, "Use a Resurrection Powder?" (frame 02). up, over, presses: as the come-along question's; its answers are the player's acts.
 struct PlayerDownBox {
-    bool up = false;
+    BoxOnScreen up;
     bool over = false;
     int  presses = 0;
 };
