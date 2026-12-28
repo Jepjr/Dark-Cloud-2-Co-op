@@ -147,12 +147,18 @@ bool PictureSortKey(signed char &key) {
     return true;
 }
 
+void BindAlbum() {
+    if (CInventUserData *album = Album()) {
+        album->ResetAddress();
+    }
+}
+
 // The menu's lines for its sort (inventmn.cpp INVENT_KEY_COMMAND_SORT_PHOTOS), by the key the player's menu had: the game keeps it in a
 // static of its own, each copy's menu's, which its seam hands in (PictureSortKey).
 static void SortAlbum(CInventUserData &album, int by) {
+    album.ResetAddress(); // (a loaded save's have none, and the sort moves the pixels by them)
     g_sort_run = SortRun{true, by, nullptr, 0};
     PictureSeiton(album.GetPhotoInfo(0), album.GetPhototWorkAdr(), static_cast<int>(std::extent_v<decltype(CInventUserData::photo)>));
-    album.ResetAddress();
     if (g_sort_run.key != nullptr) {
         *g_sort_run.key = g_sort_run.kept;
     }

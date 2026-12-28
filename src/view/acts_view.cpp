@@ -314,6 +314,7 @@ void SayUnnamedAct(PlayerNo player, const char *what) {
 
 void BeginActsView(PlayerNo player) {
     ActsView &view = g_views.rows[player.row()];
+    BindAlbum(); // (the world's own, before it is read: no part's end takes them away)
     g_view_part = ViewPart{player, Region(), {}};
     g_view_part.world = Read(g_view_part.spans);
     if (!roster::In(player)) { // (out: no act of its reaches a step; what it asked is gone with it)

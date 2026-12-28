@@ -439,6 +439,9 @@ void RunPictures(PlayerNo player);
 std::uint64_t PictureWhole(const USER_PICTURE_INFO &picture);
 int           PicturePlace(int no, std::uint64_t whole);
 bool          AlbumHasRoom();
+// The album's records take the addresses of their pixels, as the game's inventions page gives them at its opening (CInventUserData::ResetAddress).
+// A load leaves them empty, and what the page writes in the world is put back at its part's end, so a player's own menu asks this before each part.
+void BindAlbum();
 // In the step's run of PictureSeiton: the game's key for it takes the sort's own (this copy's menu's is put back after). False: no such run.
 bool PictureSortKey(signed char &key);
 // The lockstep's frame for the step (src\link; plan.md stage 7 task 4): each given player's input as every copy of its group
