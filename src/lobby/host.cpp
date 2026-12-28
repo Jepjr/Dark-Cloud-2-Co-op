@@ -55,6 +55,10 @@ void HostOpened(const std::string &at, const std::string &code) {
     g_host.now.why_not.clear();
 }
 
+void HostListening(int port) {
+    g_host.now.port = port;
+}
+
 void HostFailed(const std::string &why) {
     g_host.now.why_not = why;
 }

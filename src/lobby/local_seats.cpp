@@ -99,9 +99,9 @@ LocalSeatRow &Row(int seat) {
     return g_seats.seats[seat - 1];
 }
 
-// This copy's game as a copy on this PC reaches it.
+// This copy's game as a copy on this PC reaches it: the port it listens on, never the one its code holds (its router's).
 std::string OwnGame() {
-    return "127.0.0.1" + Host().at.substr(std::min(Host().at.rfind(':'), Host().at.size()));
+    return "127.0.0.1:" + std::to_string(Host().port);
 }
 
 std::string Who(int seat) {

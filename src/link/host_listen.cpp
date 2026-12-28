@@ -165,6 +165,7 @@ void HostListenFrame() {
     }
     at.port = static_cast<std::uint16_t>(g_host_held.endpoint->port());
     SplitGameAt(transport::Address{.ip = 0x7F000001u, .port = at.port}, session::JoinBy::kAddress);
+    lobby::HostListening(at.port); // (before the internet's address is known)
     DoorHostOpened(*g_host_held.endpoint, at, options.loopback_only);
     lobby::SessionLine("hosting at " + at.LogText() + ", code " + (at.home() ? session::JoinCode(at) : std::string("-")) + ", its port " +
                        (g_host_held.endpoint->alone() ? "claimed alone" : "shared"));

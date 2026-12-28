@@ -17,6 +17,7 @@ struct HostNow {
     bool                              new_game = true;  // New Game (false: Continue)
     std::string                       at;               // where it listens, as friends reach it (empty: not open yet)
     std::string                       code;             // at's join code
+    int                               port = 0;         // the port it listens on, on this PC (at's is its router's, once the internet's address is known)
     std::string                       why_not;          // the Endpoint's failure, when it could not open
 };
 
@@ -33,6 +34,7 @@ const HostNow &Host();
 bool HostWanted();
 bool HostLoopback();
 void HostOpened(const std::string &at, const std::string &code);
+void HostListening(int port);
 void HostFailed(const std::string &why);
 
 // A test's choice: the host listens on loopback alone (two copies on one PC, no firewall question). Unset: every network.
