@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "coop/core/max_players.hpp"
@@ -75,6 +76,11 @@ bool StoodStill(const ChangingPane &pane, std::int64_t told_ns, std::int64_t now
 // The first load is over: the game of every view in `views` (a bit each) plays (Ring::Plays), or is gone. Till then the first view has the window whole, so
 // nobody sees a half that cannot be played (DC1 FirstLoadPump, DCO-404 and 658). One out of its load that has shown no life for kWordNs is not waited for.
 bool EveryPanePlays(const Ring &ring, std::uint32_t views, std::int64_t now);
+
+// The view across the window while the games of `views` come, -1 once every one plays. `beside`: they came to a window two or more played in, so it is the
+// first pane's only while the lobby they sat down in is up (nothing: the panes' own words say); closed, those who play have their panes back, and the
+// comer's is dark till it plays.
+std::optional<int> LoadAcross(const Ring &ring, std::uint32_t views, bool beside, std::int64_t now);
 
 // This copy's word, each frame, into its ring. True: it is another than the last.
 bool SayMoment(const Moment &moment);

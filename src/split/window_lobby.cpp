@@ -8,8 +8,10 @@
 namespace coop::split {
 namespace {
 
-bool There(const Ring &ring, int view) {
-    return ring.Pid(view) != 0 && !ring.Left(view) && ring.EndingNs(view) == 0;
+// An ask of the first pane's lobby stands while its asker is there, another than the first, and no longer than a word (kWordNs).
+bool AskStands(const Ring &ring) {
+    const int asks = ring.LobbyAsk();
+    return asks >= 0 && ring.There(asks) && asks != FirstView(ring) && NowNs() - ring.LobbyAskNs() <= kWordNs;
 }
 
 } // namespace
@@ -17,7 +19,7 @@ bool There(const Ring &ring, int view) {
 int WindowLobby() {
     const Pane &pane = ThisPane();
     for (int v = 0; pane.ring != nullptr && v < kViews; v++) {
-        if (There(*pane.ring, v) && MomentOf(pane.ring->Moment(v)).kind == MomentKind::kLobby && NowNs() - pane.ring->MomentNs(v) <= kWordNs) {
+        if (pane.ring->There(v) && MomentOf(pane.ring->Moment(v)).kind == MomentKind::kLobby && NowNs() - pane.ring->MomentNs(v) <= kWordNs) {
             return v;
         }
     }
@@ -30,17 +32,16 @@ bool HeldByLobby() {
         return false;
     }
     const int lobby = WindowLobby();
-    return lobby >= 0 ? lobby != pane.view : pane.ring->LobbyAsk() == pane.view && NowNs() - pane.ring->LobbyAskNs() <= kWordNs;
+    return lobby >= 0 ? lobby != pane.view : pane.ring->LobbyAsk() == pane.view && AskStands(*pane.ring);
 }
 
 bool LobbyIsHere() {
-    const Pane &pane = ThisPane();
-    return pane.ring == nullptr || pane.view <= 0 || !There(*pane.ring, 0);
+    return IsFirstPane();
 }
 
 bool AskLobby() {
     const Pane &pane = ThisPane();
-    if (LobbyIsHere() || WindowLobby() >= 0 || pane.ring->LobbyAsk() >= 0) {
+    if (LobbyIsHere() || WindowLobby() >= 0 || AskStands(*pane.ring)) {
         return false;
     }
     pane.ring->AskLobby(pane.view, NowNs());
@@ -49,12 +50,11 @@ bool AskLobby() {
 
 int LobbyAsked() {
     const Pane &pane = ThisPane();
-    const int   asks = pane.ring != nullptr && pane.view == 0 ? pane.ring->LobbyAsk() : -1;
-    return asks > 0 && There(*pane.ring, asks) ? asks : -1;
+    return pane.ring != nullptr && IsFirstPane() && AskStands(*pane.ring) ? pane.ring->LobbyAsk() : -1;
 }
 
 void LobbyAnswered() {
-    if (const Pane &pane = ThisPane(); pane.ring != nullptr && pane.view == 0) {
+    if (const Pane &pane = ThisPane(); pane.ring != nullptr && IsFirstPane()) {
         pane.ring->AskLobby(-1, 0);
     }
 }

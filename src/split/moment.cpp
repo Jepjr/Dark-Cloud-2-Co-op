@@ -136,6 +136,14 @@ bool EveryPanePlays(const Ring &ring, std::uint32_t views, std::int64_t now) {
     return true;
 }
 
+std::optional<int> LoadAcross(const Ring &ring, std::uint32_t views, bool beside, std::int64_t now) {
+    const int first = FirstView(ring);
+    if (first < 0 || EveryPanePlays(ring, views, now)) {
+        return -1;
+    }
+    return beside && MomentOf(ring.Moment(first)).kind != MomentKind::kLobby ? std::nullopt : std::optional<int>(first);
+}
+
 bool SayMoment(const Moment &moment) {
     const Pane &pane = ThisPane();
     if (pane.ring == nullptr) {

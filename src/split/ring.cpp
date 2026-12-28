@@ -11,7 +11,7 @@ namespace coop::split {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x32435053; // 'SPC2'
-constexpr std::uint32_t kVersion = 11; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats); 9: the device a view's sound plays on (speaker-follows); 10: the lobby in play (split-join-in-play); 11: a view plays (split-first-load)
+constexpr std::uint32_t kVersion = 12; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats); 9: the device a view's sound plays on (speaker-follows); 10: the lobby in play (split-join-in-play); 11: a view plays (split-first-load); 12: a view hosts (split-four)
 constexpr int           kPadBytes = 256;
 constexpr int           kSoundBytes = 256;
 constexpr int           kGameBytes = 32; // (an address with its port is 21 letters at most, a code 11)
@@ -49,6 +49,7 @@ struct Ring::Header {
         std::atomic<std::uint32_t> loading;   // 1: its game is in a load
         std::atomic<std::int64_t>  loaded_ns; // when its last load ended, 0 none yet
         std::atomic<std::uint32_t> plays;     // 1: its game came into play in this session
+        std::atomic<std::uint32_t> hosts;     // 1: its copy hosts the session it is in
         std::atomic<std::uint32_t> moment;    // the moment its copy is in (moment.hpp), 0 none
         std::atomic<std::int64_t>  moment_ns; // when it said so last
         std::atomic<std::uint32_t> lobby_keys; // its player's presses for the window's lobby, not taken yet
@@ -217,6 +218,7 @@ void Ring::Fresh(int view) {
     v.loading.store(0);
     v.loaded_ns.store(0);
     v.plays.store(0);
+    v.hosts.store(0);
     v.moment.store(0);
     v.moment_ns.store(0);
     SaySound(view, "");
@@ -345,8 +347,11 @@ void          Ring::SetLoading(int view, bool loading) {
 bool          Ring::Loading(int view) const { return header_->view[view].loading.load() != 0; }
 std::int64_t  Ring::LoadedNs(int view) const { return header_->view[view].loaded_ns.load(); }
 void          Ring::SayPlays(int view, bool plays) { header_->view[view].plays.store(plays ? 1 : 0); }
+void          Ring::SayHosts(int view, bool hosts) { header_->view[view].hosts.store(hosts ? 1 : 0); }
+bool          Ring::Hosts(int view) const { return header_->view[view].hosts.load() != 0; }
+bool          Ring::There(int view) const { return Pid(view) != 0 && !Left(view) && EndingNs(view) == 0; }
 bool          Ring::Plays(int view) const {
-    return Pid(view) != 0 && !Left(view) && EndingNs(view) == 0 && Player(view) != 0 && header_->view[view].plays.load() != 0 && !Loading(view);
+    return There(view) && Player(view) != 0 && header_->view[view].plays.load() != 0 && !Loading(view);
 }
 void          Ring::SayMoment(int view, std::uint32_t word, std::int64_t ns) {
     header_->view[view].moment.store(word);

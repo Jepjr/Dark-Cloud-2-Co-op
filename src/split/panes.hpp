@@ -81,9 +81,19 @@ struct Pane {
 void        SetThisPane(const Pane &pane);
 const Pane &ThisPane();
 
+// The first pane: the lowest view whose copy is there, -1 none. It has the window's keyboard, its lobby and the word of the game the others join; when it
+// goes, the next is the first. This copy's is it, or there is no split window to ask.
+int  FirstView(const Ring &ring);
+bool IsFirstPane();
+// Whether the window ends as a pane goes: whether that was the first, whether its copy hosts the session (ring.hpp SayHosts), and the players of the panes
+// left (0: in no session). DC1's rule (coop_split_owner.ipp SplitWindowOwnerRun, coop-v03pt2-g13d): the host's does, whose session the others are in, and
+// the first when nobody left plays; any other is a pane like the rest.
+bool WindowEnds(bool first, bool hosts, const std::vector<int> &left);
+
 // The word a pane says for its player, each frame (nothing: its player is in no session), and the one question about it: is that
 // player's pane in this copy's own window (DC1 SplitSameScreen, DCO-305). False with no split screen.
 void SayMyPlayer(std::optional<PlayerNo> player);
+void SayIHost(bool hosts);
 void SayIPlay(bool plays); // (ring.hpp SayPlays: its game can be played, not its player's name alone)
 bool InMyWindow(PlayerNo player);
 

@@ -13,6 +13,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/present/game_api.hpp"
+#include "coop/split/panes.hpp"
 
 namespace coop {
 namespace {
@@ -144,9 +145,11 @@ std::wstring CopyArguments(int view, int width, int height, bool script) {
     return out + L" --offscreen --window " + std::to_wstring(width) + L"x" + std::to_wstring(height);
 }
 
-HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, const split::LocalPlayer &player) {
+HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, const split::LocalPlayer &player, int panes) {
     int width = 0, height = 0;
     SDL_GetWindowSizeInPixels(WindowHandle(), &width, &height);
+    const std::vector<split::Rect> places = split::Panes(panes, width, height, split::Layout::kSide);
+    const split::Rect              place = places.empty() ? split::Rect{} : places.front();
     const EnvironmentFor words({{"DC2_SPLIT_WINDOW", ""},
                                 {"DC2_SPLIT", session},
                                 {"DC2_SPLIT_VIEW", std::to_string(player.seat - 1)},
@@ -157,7 +160,7 @@ HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, c
                                 {"DC2_LOCAL_HERO", std::to_string(player.hero)},
                                 {"DC2_LOCAL_LANGUAGE", std::to_string(ask.language)},
                                 {"DC2_ROW_LOG", RowLogOf(player.seat)}});
-    return Started(CopyArguments(player.seat - 1, std::max(width / 2, 320), std::max(height, 240), false), false,
+    return Started(CopyArguments(player.seat - 1, std::max(place.w, 320), std::max(place.h, 240), false), false,
                    "the game of the player in seat " + std::to_string(player.seat));
 }
 
@@ -180,7 +183,7 @@ HANDLE StartSplitWindow(const std::string &session, unsigned views) {
                                 {"DC2_SPLIT_AT", full ? "" : std::to_string(x) + "," + std::to_string(y) + (maximized ? ",max" : "")},
                                 {"DC2_SPLIT_COPY", std::to_string(split::CopyNumber())},
                                 {"DC2_RENDER_THREAD", "off"},
-                                {"DC2_ROW_LOG", RowLogOf(9)}});
+                                {"DC2_ROW_LOG", RowLogOf(kMaxPlayers + 1)}});
     return Started(arguments, true, "the split window");
 }
 

@@ -27,6 +27,7 @@
 #include <nlohmann/json.hpp>
 
 #include "coop/core/log_line.hpp"
+#include "coop/lobby/room.hpp"
 #include "coop/lobby/small_files.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/scene_word.hpp"
@@ -197,7 +198,7 @@ void SayMoment() {
         const PlayerOwnRow &own = OwnRow(*view);
         moment.asks = own.menu.open || own.menu.paused || own.asked;
     }
-    const bool lobby = pane.view == 0 && MultiplayerPageOpen(); // (the lobby in play is the whole window's: DC1 SplitLobbySpanBegin)
+    const bool lobby = split::IsFirstPane() && MultiplayerPageOpen(); // (the lobby in play is the whole window's: DC1 SplitLobbySpanBegin)
     if (lobby) {
         moment = {split::MomentKind::kLobby, moment.players, 0, false};
     }
@@ -258,6 +259,7 @@ void WindowMomentFrame() {
 
 // Once a frame (CoopSeamFramePad). A copy whose window its player has not moved makes room as another starts.
 void WindowFrame() {
+    split::SayIHost(lobby::Room().role == lobby::RoomRole::kHost);
     split::SayMyPlayer(ViewPlayer()); // (a split screen's pane: whose it is, for the others in its window)
     ShareDisplay();
     if (g_window.place) {

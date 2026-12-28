@@ -4,8 +4,8 @@
 // CoopSeamSplitWindow in main.cpp's Run takes it. It lays the panes out (split\panes.hpp), takes every view's newest picture from the
 // session's ring each frame and asks each for its next (split\reader.hpp), draws each in its pane, pixel for pixel, and the 2-pixel
 // line inside the pane to its left or above. The keys held in it go to the first pane's game (DCO-310); each pane is given a
-// controller to open. A pane whose game ended gives its space to the others at once; the first pane's game ending, or the window
-// closed, ends every copy.
+// controller to open. A pane whose game ended gives its space to the others at once; the host's game ending, or the window
+// closed, ends every copy (split::WindowEnds).
 //   DC2_SPLIT_WINDOW=<session>  this process is the window of that session; "new": of one of its own name
 //   DC2_SPLIT_PLAYERS=<n>       the copies it starts, 1 to kMaxPlayers (2): each its own exe and arguments, --offscreen and its
 //                               pane's size, DC2_SPLIT=<session>, DC2_SPLIT_VIEW=<pane>; 0: none, its panes are the views that
@@ -94,11 +94,13 @@ struct SplitWindow {
     int                            copies = 2;     // DC2_SPLIT_PLAYERS
     bool                           handed = false; // DC2_SPLIT_HANDED: the host's copy started it, to stand for its own window
     unsigned                       first = 0;      // ... the views it waits for, a bit each: till all play, the first is across the window
+    bool                           beside = false; // ... they came to a window two or more played in (split::LoadAcross)
     bool                           up = true;      // on the screen (one handed: from its first picture)
     int                            width = 0, height = 0;
     bool                           changed = true; // the panes are laid out at the next frame
     bool                           verify = false;
     split::Ring::Keys              keys;
+    int                            keys_to = 0; // the first pane there, whose they are
     std::vector<split::PanePad>    pads = std::vector<split::PanePad>(split::kViews); // each pane's controller, and its last one while that is away
     std::int64_t                   pads_at = 0, closing_ns = 0;
     std::int64_t                   laid_ns = 0;   // when it took a layout a player chose
@@ -165,6 +167,12 @@ int Shown(const SplitWindow &w) {
     return static_cast<int>(std::count_if(std::begin(w.panes), std::end(w.panes), [](const ViewPane &p) { return p.there; }));
 }
 
+// The first pane there (split::FirstView, of the panes laid out; 0 before any is).
+int First(const SplitWindow &w) {
+    const auto at = std::find_if(std::begin(w.panes), std::end(w.panes), [](const ViewPane &p) { return p.there; });
+    return at != std::end(w.panes) ? static_cast<int>(at - std::begin(w.panes)) : 0;
+}
+
 void Blank(SplitWindow &w) {
     w.turned_ns = split::NowNs();
     for (ViewPane &pane : w.panes) {
@@ -183,7 +191,9 @@ std::vector<split::Rect> PlacesIn(const SplitWindow &w, split::Layout layout, in
 // The view the panes' words put across the window now, -1 none.
 int AcrossNow(const SplitWindow &w) {
     if (w.first != 0) { // (DC1: the first load is the first view's, across the window, till every pane plays)
-        return split::EveryPanePlays(*w.ring, w.first, split::NowNs()) ? -1 : 0;
+        if (const std::optional<int> across = split::LoadAcross(*w.ring, w.first, w.beside, split::NowNs())) {
+            return *across;
+        }
     }
     std::vector<split::MomentPane> panes;
     for (int v = 0; v < split::kViews; v++) {
@@ -214,7 +224,7 @@ void LayOut(SplitWindow &w, int across) {
             LogLine("split-window: pane %d stands unseen, pane %d across the window", v, across);
         } else if (pane.there) {
             LogLine("split-window: pane %d at %d,%d %dx%d of %dx%d (%s, %d panes)", v, pane.at.x, pane.at.y, pane.at.w, pane.at.h, w.width,
-                    w.height, across >= 0 ? "across" : split::LayoutKey(w.layout), Shown(w));
+                    w.height, across >= 0 ? "across" : split::LayoutKey(split::OfferedOr(w.layout, Shown(w))), Shown(w));
         }
     }
 }
@@ -349,7 +359,7 @@ void Turn(SplitWindow &w) {
 // The panes' words ask for another shape than the one there is or is on its way: the change begins, or, one under way, begins anew from where the
 // window stands. A layout chosen meanwhile, or on its way, comes with it.
 void TakeMoment(SplitWindow &w) {
-    if (w.first != 0 && !w.changed && AcrossNow(w) < 0) {
+    if (w.first != 0 && !w.changed && split::EveryPanePlays(*w.ring, w.first, split::NowNs())) {
         LogLine("split-window: every player's game plays: the panes from here");
         w.first = 0;
     }
@@ -445,15 +455,23 @@ void MomentStep(SplitWindow &w) {
     LayOut(w, w.next_across);
 }
 
-// Its game ended: its space goes to the others (DCO-314); the first pane's: the window ends with it.
+// Its game ended: its space goes to the others (DCO-314), or the window ends with it (split::WindowEnds).
 void Gone(SplitWindow &w, int view) {
     ViewPane &pane = w.panes[view];
     if (!pane.there || w.ring->Left(view)) {
         return;
     }
-    LogLine("split-window: pane %d's game ended%s", view, view == 0 ? ": the window closes with it" : "");
+    const bool       first = view == First(w);
+    std::vector<int> left;
+    for (int v = 0; v < split::kViews; v++) {
+        if (v != view && w.panes[v].there) {
+            left.push_back(w.ring->Player(v));
+        }
+    }
+    const bool ends = split::WindowEnds(first, w.ring->Hosts(view), left);
+    LogLine("split-window: pane %d's game ended%s", view, ends ? ": the window closes with it" : "");
     w.ring->SetLeft(view, true);
-    if (view == 0) {
+    if (ends) {
         w.ring->Close();
     } else {
         pane.there = false;
@@ -604,9 +622,14 @@ void SayKeys(SplitWindow &w, int test_key) {
         keys.bits[test_key / 32] |= 1u << (test_key % 32);
     }
     w.ring->SetFocused(focused);
-    if (!(keys == w.keys)) {
+    const int to = First(w);
+    if (to != w.keys_to) { // (the first pane went: what was held in it is let go there)
+        w.ring->SetKeys(w.keys_to, {});
+    }
+    if (!(keys == w.keys) || to != w.keys_to) {
         w.keys = keys;
-        w.ring->SetKeys(0, keys);
+        w.keys_to = to;
+        w.ring->SetKeys(to, keys);
     }
 }
 
@@ -785,7 +808,8 @@ void WaitUntil(std::int64_t due) {
 
 // The window that stands for the host copy's own comes up with that copy's first picture in it, and says so: that one hides under it.
 void ComeUp(SplitWindow &w, bool headless) {
-    if (w.up || !w.panes[0].there || w.panes[0].shown.seq == 0) {
+    const ViewPane &first = w.panes[First(w)];
+    if (w.up || !first.there || first.shown.seq == 0) {
         return;
     }
     w.up = true;
@@ -879,6 +903,7 @@ void RunWindow(SplitWindow &w, bool headless) {
             if (pane.there && (w.ring->EndingNs(v) != 0 || (pane.process != nullptr && WaitForSingleObject(pane.process, 0) == WAIT_OBJECT_0))) {
                 Gone(w, v); // (as it says it ends, its process a moment later; or it ended before it came to the ring)
             } else if (w.copies == 0 && !pane.there && w.ring->Pid(v) != 0 && !w.ring->Left(v)) {
+                w.beside = w.first == 0 ? Shown(w) > 1 : w.beside;
                 pane.there = w.changed = true;
                 pane.shown = pane.next.shown = {}; // (nothing of the game that had this view before)
                 pane.after_ns = pane.live_ns = 0;

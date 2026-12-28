@@ -18,6 +18,7 @@
 #include "coop/present/game_api.hpp"
 #include "coop/present/present.hpp"
 #include "coop/split/local_play.hpp"
+#include "coop/split/panes.hpp"
 #include "coop/split/ring.hpp"
 
 namespace coop {
@@ -64,12 +65,13 @@ void Begin(const split::SplitAsk &ask) {
     }
     unsigned views = 1;
     h.starting = 0;
+    const int panes = std::max(1, split::PanesInMyWindow()) + static_cast<int>(ask.players.size());
     for (const split::LocalPlayer &player : ask.players) {
         if (ok) {
             views |= 1u << (player.seat - 1);
             h.starting |= 1u << (player.seat - 1);
             SplitViewRing()->SetPad(player.seat - 1, player.pad);
-            ok = Keep(player, false, StartPlayerGame(h.session, ask, player));
+            ok = Keep(player, false, StartPlayerGame(h.session, ask, player, panes));
         }
     }
     if (ok && !h.offscreen) {

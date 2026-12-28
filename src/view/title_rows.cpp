@@ -326,7 +326,7 @@ void JoinFirstPane(TitleRows &t) {
         ui::Sound(ui::Se::Window);
         return;
     }
-    if (pane.ring == nullptr || pane.view <= 0) {
+    if (pane.ring == nullptr || split::IsFirstPane()) {
         return;
     }
     split::Ring::Game game;

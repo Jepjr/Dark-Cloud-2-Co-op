@@ -236,9 +236,33 @@ void SetThisPane(const Pane &pane) {
 }
 const Pane &ThisPane() { return g_pane; }
 
+int FirstView(const Ring &ring) {
+    for (int v = 0; v < kViews; v++) {
+        if (ring.There(v)) {
+            return v;
+        }
+    }
+    return -1;
+}
+
+bool IsFirstPane() {
+    const int first = g_pane.ring != nullptr ? FirstView(*g_pane.ring) : -1;
+    return first < 0 || first == g_pane.view;
+}
+
+bool WindowEnds(bool first, bool hosts, const std::vector<int> &left) {
+    return left.empty() || hosts || (first && std::none_of(left.begin(), left.end(), [](int each) { return each != 0; }));
+}
+
 void SayMyPlayer(std::optional<PlayerNo> player) {
     if (g_pane.ring != nullptr) {
         g_pane.ring->SayPlayer(g_pane.view, player ? player->number() : 0);
+    }
+}
+
+void SayIHost(bool hosts) {
+    if (g_pane.ring != nullptr) {
+        g_pane.ring->SayHosts(g_pane.view, hosts);
     }
 }
 

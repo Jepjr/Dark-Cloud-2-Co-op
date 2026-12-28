@@ -59,7 +59,7 @@ std::array<int, kSessionStepSettings> StepSettingsNow() {
 void SplitGameAt(const std::optional<transport::Address> &host, session::JoinBy by) {
     const split::Pane &pane = split::ThisPane();
     split::Ring::Game  said, now;
-    if (pane.ring == nullptr || pane.view != 0 || !pane.ring->ReadGame(said)) {
+    if (pane.ring == nullptr || !split::IsFirstPane() || !pane.ring->ReadGame(said)) {
         return;
     }
     if (host) {

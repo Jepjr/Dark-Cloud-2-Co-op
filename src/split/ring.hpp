@@ -113,6 +113,9 @@ public:
     int  Player(int view) const;
     void SetLeft(int view, bool left);
     bool Left(int view) const;
+    void SayHosts(int view, bool hosts); // its copy's word: the session is its own, and ends with it
+    bool Hosts(int view) const;
+    bool There(int view) const; // it has a copy, which neither left nor says it ends
     // Its game is in a load: its screen dark, or the game's loading card (the window takes a new layout only then: panes.hpp).
     void         SetLoading(int view, bool loading);
     bool         Loading(int view) const;

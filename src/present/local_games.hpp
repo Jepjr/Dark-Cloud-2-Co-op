@@ -23,7 +23,7 @@ std::wstring CopyArguments(int view, int width, int height, bool script);
 // The game of a player who picked everything in this copy's lobby (link local_players.cpp HandedSeatStart), a view of the session's ring; the
 // split window of that session, where this copy's own window stands (views: those it waits for, a bit each); and a player's own window,
 // which joins this lobby from its title. The process, nullptr when it did not start.
-HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, const split::LocalPlayer &player);
+HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, const split::LocalPlayer &player, int panes); // (as large as one of so many)
 HANDLE StartSplitWindow(const std::string &session, unsigned views);
 HANDLE StartOwnWindow(const std::string &join, const split::LocalPlayer &player);
 
