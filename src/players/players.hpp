@@ -156,6 +156,9 @@ struct ProfileChoice {
     bool        fresh = false;
 };
 void NameProfiles(const std::array<ProfileChoice, kMaxPlayers> &choices);
+// One who comes into the game under way, its profile named by its In (or the out that brings it in) on one frame on every copy, before it
+// is in. Nobody else's bag is dealt anew. No name: as every copy has it.
+void NameProfile(PlayerNo player, const std::string &name);
 // The session's end (link Close): the names the lobby's Start gave are forgotten, every player "Player <n>" again and a later
 // game not begun by a lobby joins under none of them (DC1 ProfileBagsSeatsClear, DCO-715). The bags are not touched.
 void ForgetProfiles();

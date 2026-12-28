@@ -4,26 +4,6 @@
 namespace coop::session {
 namespace {
 
-void PutName(wire::Writer &w, const std::string &name) {
-    w.put(static_cast<std::uint8_t>(name.size()));
-    w.bytes(name.data(), name.size());
-}
-
-// A name, its length first: empty allowed only where `empty_ok` (an open seat's).
-std::string TakeName(wire::Reader &r, bool empty_ok, const char *name) {
-    const auto  size = r.take<std::uint8_t>(name);
-    std::string text;
-    if (!r.fits(size <= kLobbyNameBytes && (empty_ok || size > 0), name, size)) {
-        return text;
-    }
-    for (std::size_t i = 0; i < size && r.ok(); ++i) {
-        const auto c = r.take<std::uint8_t>(name);
-        r.fits(c >= 0x20 && c != 0x7F, name, c);
-        text += static_cast<char>(c);
-    }
-    return text;
-}
-
 int TakeHero(wire::Reader &r, const char *name) {
     return r.within(static_cast<int>(r.take<std::int8_t>(name)), -1, kLobbyHeroes - 1, name);
 }

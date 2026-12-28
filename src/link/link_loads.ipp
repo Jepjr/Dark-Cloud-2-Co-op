@@ -38,6 +38,7 @@ void FollowApplied(Link &l, const session::Due &due) {
     SetLinkGroup(l.lockstep->members().Now().in.bits());
     for (const session::Outcome &outcome : due.applied ? due.applied->outcomes : std::vector<session::Outcome>{}) {
         if (const std::optional<session::InCommand> in = session::AsIn(outcome.command); in && outcome.refusal == session::Refusal::kNone && in->hero) {
+            NameProfile(in->player, in->name); // (before it is in: its bag is its profile's, on this frame on every copy)
             TakeIntoRoster(l, in->player, in->hero);
             RecordToArriver(l, in->player, due.frame);
             if (l.offers && !l.offers->Offered(in->player)) {
@@ -294,7 +295,7 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         l.comings.Offered(arriver, arrival, l.offers->ArrivalOf(arriver));
         // Its pick, or the hero its gone row kept for it (a drop keeps it, s7-leave-release's leave step; DC1 DCO-516), else a free one.
         const std::optional<Character> character = roster::FreeCharacter(arriver, l.start.heroes[arriver.row()].value_or(Character::Hero(GameHeroNow())));
-        commands.push_back(session::Make(session::InCommand{arriver, pads_from, character}));
+        commands.push_back(session::Make(session::InCommand{arriver, pads_from, character, l.start.names[arriver.row()]}));
         l.offer_from = head->state ? lockstep.Next() : head->anchor_bytes > 0 ? head->from : -1;
         coop::LogLine("link: offer %u to player %d at frame %lld: its own input from frame %lld, hero %d, %s\n", head->number,
                       arriver.number(), static_cast<long long>(lockstep.Next()), static_cast<long long>(pads_from), character ? character->number() : -1,

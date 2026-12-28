@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "coop/core/player_types.hpp"
@@ -115,6 +116,7 @@ struct InCommand {
                         // its input, so no one waits for an arriver still replaying (B5)
     std::optional<Character> hero = std::nullopt; // who it plays, the leader's pick: every copy's Roster takes it in as that one (B4: one
                         // copy decides); none named: a copy's own table only, never the Roster's
+    std::string name = {}; // the profile it plays, as the leader's room has it (empty: as every copy has it already): each copy names it on this frame
     friend bool operator==(const InCommand &, const InCommand &) = default;
 };
 struct OutCommand {
@@ -122,6 +124,7 @@ struct OutCommand {
     OutWhy   why;
     Tick     lacks = -1; // a cut's parting in place: the first of the group's frames that player's copy lacks, told it from there (-1: none)
     std::optional<Character> hero = std::nullopt; // kParted alone: a friend comes into the session under way as this one, in a place of its own (s8-drop-in; none: no newcomer)
+    std::string name = {}; // ... and the profile it plays, as InCommand's
     friend bool operator==(const OutCommand &, const OutCommand &) = default;
 };
 struct LeadCommand {

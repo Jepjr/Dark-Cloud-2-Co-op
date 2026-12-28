@@ -80,4 +80,25 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r);
 // A name a profile may have: 1 to kLobbyNameBytes bytes, no control byte.
 bool NameFits(const std::string &name);
 
+// A name's bytes, here and in the commands that say who comes in (command.cpp).
+inline void PutName(wire::Writer &w, const std::string &name) {
+    w.put(static_cast<std::uint8_t>(name.size()));
+    w.bytes(name.data(), name.size());
+}
+
+// A name, its length first: empty allowed only where `empty_ok` (an open seat's).
+inline std::string TakeName(wire::Reader &r, bool empty_ok, const char *name) {
+    const auto  size = r.take<std::uint8_t>(name);
+    std::string text;
+    if (!r.fits(size <= kLobbyNameBytes && (empty_ok || size > 0), name, size)) {
+        return text;
+    }
+    for (std::size_t i = 0; i < size && r.ok(); ++i) {
+        const auto c = r.take<std::uint8_t>(name);
+        r.fits(c >= 0x20 && c != 0x7F, name, c);
+        text += static_cast<char>(c);
+    }
+    return text;
+}
+
 } // namespace coop::session

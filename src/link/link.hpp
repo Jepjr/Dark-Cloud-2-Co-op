@@ -84,6 +84,8 @@ struct Start {
     bool arrives = false;
     // Each player's pick (none: a free one): the leader's own players' Roster rows and each arriver's In.
     std::optional<Character> heroes[kMaxPlayers];
+    // The profile of each who came into the game under way, as this copy's room has it: its In says it (empty: every copy named it at Start).
+    std::string names[kMaxPlayers];
 };
 
 // The session's link opened: this copy's Endpoint, its routes, the lockstep from frame 0 at the next main frame's pad read.
@@ -96,11 +98,11 @@ bool Open(const Start &start, std::string *why);
 bool Open(const Start &start, std::unique_ptr<transport::Endpoint> endpoint, std::string *why);
 bool Linked();
 // The leader's copy, its game under way (s8-drop-in; DC1 FEATURES.md "Drop in, drop out", netplay_join.cpp:185 LoneHostLoads): a
-// friend its room seated and that is ready on `hero` becomes `player` of the session at `at`: its link row (the next after the
+// friend its room seated and that is ready on `hero` with the profile `name` becomes `player` of the session at `at`: its link row (the next after the
 // start's, or that of its seat's earlier copy, gone from the group), its route, its pick. It then arrives by its offer, the host's save
 // as it is then and a town to start in (link_newcomer.ipp); false, why said, when this copy serves no offers, the player is in the group
 // or plays here, or no row is free.
-bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, int town, std::string *why);
+bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, const std::string &name, int town, std::string *why);
 // Whether a player whose Start was said is in the session, or its coming in is said already (its out or In on the way, its offer made).
 bool ArriverIn(PlayerNo player);
 // Whether a player is in this copy's group, or an offer is made to it: it plays, whatever the lobby holds of it.

@@ -17,6 +17,7 @@ void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame)
     }
     roster::Apply(roster::Leave{out.player, true}); // (what was kept of it, as it was only elsewhere, is over: another person's row now)
     swap::ModValuesOver(out.player); // (one that dropped and never came back may have left words' values in the row)
+    NameProfile(out.player, out.name);
     TakeIntoRoster(l, out.player, out.hero);
     l.took[row] = false; // (no body of its here until it meets this group)
     l.went[row] = true;
@@ -59,7 +60,7 @@ bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &comm
         const std::optional<Character> character = roster::FreeCharacter(arriver, l.start.heroes[arriver.row()].value_or(Character::Hero(GameHeroNow())));
         if (character) { // (none free: every hero another player's; it waits)
             step = Newcomer::kSaid;
-            commands.push_back(session::Make(session::OutCommand{arriver, session::OutWhy::kParted, -1, character}));
+            commands.push_back(session::Make(session::OutCommand{arriver, session::OutWhy::kParted, -1, character, l.start.names[arriver.row()]}));
         }
     }
     return step != Newcomer::kNone;

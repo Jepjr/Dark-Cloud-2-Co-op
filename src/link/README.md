@@ -120,7 +120,7 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   nothing, and its ask says so (session LetGo; test_link_return_state_talk_flicker_town). Rows test_link_return_state_floor,
   test_link_return_state_bodies_floor, test_link_return_state_weapon_floor.
 - A friend who comes late (s8-drop-in, `link_newcomer.ipp`; DC1 netplay_join.cpp:44 JoinLoadTown): the lobby's room seats it in play
-  (TakeArriver, its seat's earlier copy's row used again), an out "parted" that names its hero brings it into the session elsewhere on one
+  (TakeArriver, its seat's earlier copy's row used again), an out "parted" that names its hero and its profile brings it into the session elsewhere on one
   frame on every copy, and that frame's save document (state MakeTownAnchor) goes to it with the town it starts in (players JoinTown: the
   host's own, a dungeon's way-out town, from its floor list too; none guessed). Its copy starts there as a group apart, no frame replayed, and meets whoever stands
   there (link_meet.ipp). The save says where the host's group stands and carries the load record of who stands first in that town, so the

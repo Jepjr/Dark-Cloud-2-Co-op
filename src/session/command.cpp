@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 #include "coop/session/hello.hpp" // (the step settings: SessionSetting's first six)
+#include "coop/session/lobby_wire.hpp" // (a profile's name)
 
 namespace coop::session {
 namespace {
@@ -25,14 +27,16 @@ std::optional<Character> TakeCharacter(wire::Reader &r, const char *name, bool m
     return Character::FromNumber(r.within(r.take<std::int8_t>(name), -1, may ? Character::kCount - 1 : -1, name));
 }
 
+static_assert(1 + 1 + sizeof(Tick) + 1 + 1 + kLobbyNameBytes <= kMaxCommandBytes, "who comes in, with their profile's name, is one command");
 std::optional<InCommand> ReadIn(wire::Reader &r) {
     const std::optional<PlayerNo> player = TakePlayer(r, "in: player");
     const Tick pads_from = r.within(r.take<Tick>("in: pads from"), 0, std::numeric_limits<Tick>::max(), "in: pads from");
     const std::optional<Character> hero = TakeCharacter(r, "in: hero");
+    std::string name = TakeName(r, true, "in: name");
     if (!r.done("in: its end") || !player) {
         return std::nullopt;
     }
-    return InCommand{*player, pads_from, hero};
+    return InCommand{*player, pads_from, hero, std::move(name)};
 }
 
 std::optional<OutCommand> ReadOut(wire::Reader &r) {
@@ -40,10 +44,12 @@ std::optional<OutCommand> ReadOut(wire::Reader &r) {
     const auto why = r.within(r.take<std::uint8_t>("out: why"), 0, static_cast<int>(OutWhy::kCount) - 1, "out: why");
     const Tick lacks = r.within(r.take<Tick>("out: lacks"), -1, std::numeric_limits<Tick>::max(), "out: lacks");
     const std::optional<Character> hero = TakeCharacter(r, "out: hero", why == static_cast<int>(OutWhy::kParted));
+    std::string name = TakeName(r, true, "out: name");
+    r.fits(name.empty() || hero, "out: a name with no hero", 0);
     if (!r.done("out: its end") || !player) {
         return std::nullopt;
     }
-    return OutCommand{*player, static_cast<OutWhy>(why), lacks, hero};
+    return OutCommand{*player, static_cast<OutWhy>(why), lacks, hero, std::move(name)};
 }
 
 std::optional<LeadCommand> ReadLead(wire::Reader &r) {
@@ -327,6 +333,7 @@ Command Make(const InCommand &in) {
     w.put(static_cast<std::uint8_t>(in.player.number()));
     w.put(in.pads_from);
     PutCharacter(w, in.hero);
+    PutName(w, in.name);
     c.size_ = static_cast<std::uint8_t>(w.size());
     return c;
 }
@@ -338,6 +345,7 @@ Command Make(const OutCommand &out) {
     w.put(static_cast<std::uint8_t>(out.why));
     w.put(out.lacks);
     PutCharacter(w, out.hero);
+    PutName(w, out.name);
     c.size_ = static_cast<std::uint8_t>(w.size());
     return c;
 }

@@ -1,5 +1,6 @@
 // testplay.cpp: see testplay.hpp. Two copies meet through the lobby's own functions, then play a script of buttons on the session's
-// frames. Each copy's play.log: "frame <n> <sum of the shared state> group=<players> <player>:<body>:<x,y,z>...". Jep.
+// frames. Each copy's play.log: "frame <n> <sum of the shared state> group=<players> <player>:<body>:<x,y,z>...", "doing <n> ..." and
+// "told <n> ..." when they change. Jep.
 #include "coop/testhooks/testplay.hpp"
 
 #include <algorithm>
@@ -26,6 +27,7 @@
 #include "coop/players/roster.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/testhooks/game_api.hpp"
+#include "coop/view/notices.hpp"
 
 namespace coop::testplay {
 namespace {
@@ -40,16 +42,17 @@ struct Play {
     fs::path                 folder;
     std::FILE               *log = nullptr;
     int                      seat = 1;
-    bool                     hosts = false; // its game is the one the others join
     int                      hero = 0;
     int                      waits = 0; // the host starts once this many others are ready
-    long long                opens = 0; // the frame from which the others may join (0: from the start)
+    long long                opens = 0; // the frame from which those who come late may join (0: nobody comes late)
+    bool                     late = false; // it comes late
     long long                ends = 0;
     InputScript              pads;
     std::optional<long long> shift;
     long long                written = -1;
     std::string              at; // the host's address
     std::string              doing;
+    std::string              told;
     bool                     opened = false;
     bool                     hosting = false;
     bool                     read = false;
@@ -90,14 +93,14 @@ Play *Playing() {
         for (std::string key, value; words >> key >> value;) {
             if (key == "seat") {
                 play.seat = std::stoi(value);
-            } else if (key == "hosts") {
-                play.hosts = value == "1";
             } else if (key == "hero") {
                 play.hero = std::stoi(value);
             } else if (key == "waits_for") {
                 play.waits = std::stoi(value);
             } else if (key == "opens") {
                 play.opens = std::stoll(value);
+            } else if (key == "late") {
+                play.late = value != "0";
             } else if (key == "ends") {
                 play.ends = std::stoll(value);
             } else {
@@ -115,14 +118,24 @@ Play *Playing() {
     return g_play.log != nullptr ? &g_play : nullptr;
 }
 
-// Holds the host's address once the others may join, in the folder every copy's folder is in.
-fs::path Door(const Play &play) {
-    return play.folder.parent_path() / "open.txt";
+// Holds the host's address once the others, or those who come late, may join, in the folder every copy's folder is in.
+fs::path Door(const Play &play, bool late) {
+    return play.folder.parent_path() / (late ? "late.txt" : "open.txt");
 }
 
-void OpenDoor(Play &play) {
-    play.opened = true;
-    const fs::path path = Door(play), part = path.string() + ".new";
+// There once that player has its seat, so that everybody gets the seat of their own number.
+fs::path Seated(const Play &play, int seat) {
+    return play.folder.parent_path() / ("seated" + std::to_string(seat) + ".txt");
+}
+
+// The host has nobody before it: everybody joins its game.
+bool Hosts(const Play &play) {
+    return !PlayerNo::FromNumber(play.seat - 1);
+}
+
+void OpenDoor(Play &play, bool late) {
+    play.opened = late || play.opens == 0;
+    const fs::path path = Door(play, late), part = path.string() + ".new";
     std::ofstream(part) << play.at;
     std::error_code error;
     fs::rename(part, path, error);
@@ -155,9 +168,7 @@ void HostGame(Play &play) {
         }
         if (play.at.empty() && !lobby::Host().at.empty()) {
             play.at = lobby::Host().at;
-            if (play.opens == 0) {
-                OpenDoor(play);
-            }
+            OpenDoor(play, false);
         }
         int ready = 0;
         for (const session::LobbySeat &seat : lobby::Room().room.seats) {
@@ -200,7 +211,7 @@ void WriteFrame(Play &play, long long frame, std::uint64_t total) {
     std::fprintf(play.log, "frame %lld %016llx group=%s%s\n", frame, static_cast<unsigned long long>(total), group.c_str(), line.c_str());
 }
 
-// What only this copy's own player does: its menu, and the place it is in.
+// What only this copy's own player does and is told: its menu, the place it is in, and the notice on its screen.
 void WriteDoing(Play &play, PlayerNo me, long long frame) {
     const std::optional<PlayerPlace> at = WhereIs(me);
     const std::string doing = std::string("menu=") + (OwnRow(me).menu.open ? "1" : "0") + " map=" + std::to_string(at ? at->map_no : -1) +
@@ -209,18 +220,28 @@ void WriteDoing(Play &play, PlayerNo me, long long frame) {
         play.doing = doing;
         std::fprintf(play.log, "doing %lld %s\n", frame, doing.c_str());
     }
+    std::string told;
+    for (PlayerNo player : AllPlayers()) {
+        if (const std::optional<RowNotice> row = RowNoticeOf(player)) {
+            told += " " + std::to_string(player.number()) + ": " + row->words;
+        }
+    }
+    if (play.told != told) {
+        play.told = told;
+        std::fprintf(play.log, "told %lld%s\n", frame, told.c_str());
+    }
 }
 } // namespace
 
 bool Start(int *loop_no, INIT_LOOP_ARG *arg) {
     Play *const play = Playing();
-    if (play == nullptr || play->hosts) {
+    if (play == nullptr || Hosts(*play)) {
         return false;
     }
     std::string at;
     Until(*play, "the game to join", [&] {
-        at = Text(Door(*play));
-        return !at.empty();
+        at = Text(Door(*play, play->late));
+        return !at.empty() && fs::exists(Seated(*play, play->seat - 1));
     });
     lobby::AskJoin(session::JoinBy::kAddress, at, false);
     Until(*play, "a seat in the host's game", [&] {
@@ -232,6 +253,7 @@ bool Start(int *loop_no, INIT_LOOP_ARG *arg) {
         }
         if (lobby::Room().role == lobby::RoomRole::kJoiner && !lobby::Room().mine.ready) {
             lobby::SetMine(Ready(*play));
+            std::ofstream(Seated(*play, play->seat)) << at;
         }
         return link::Arriving();
     });
@@ -244,10 +266,11 @@ bool Start(int *loop_no, INIT_LOOP_ARG *arg) {
 
 void AreaStart(int loop_no) {
     Play *const play = Playing();
-    if (play == nullptr || !play->hosts || play->hosting || !state::AreaMode(loop_no)) {
+    if (play == nullptr || !Hosts(*play) || play->hosting || !state::AreaMode(loop_no)) {
         return;
     }
     play->hosting = true;
+    std::ofstream(Seated(*play, play->seat)) << "hosts"; // (before it opens: the next player waits for this)
     HostGame(*play);
 }
 
@@ -272,7 +295,7 @@ void FrameEnd(int frame) {
         WriteDoing(*play, *me, *now.ran);
     }
     if (!play->opened && !play->at.empty() && *now.ran >= play->opens) {
-        OpenDoor(*play);
+        OpenDoor(*play, true);
     }
     if (*now.ran >= play->ends) {
         std::fclose(play->log);

@@ -158,7 +158,7 @@ void ArriverGone(PlayerNo player) {
     coop::LogLine("link: player %d comes no more: nothing of its coming is kept\n", player.number());
 }
 
-bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, int town, std::string *why) {
+bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, const std::string &name, int town, std::string *why) {
     Link &l = g_link;
     if (!l.lockstep || !l.offers || !l.endpoint) {
         *why = "this copy serves no offers";
@@ -197,6 +197,7 @@ bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Ch
     l.newcomer[player.row()] = Newcomer::kAsks;
     l.join_town = town;
     l.start.heroes[player.row()] = hero;
+    l.start.names[player.row()] = name;
     coop::LogLine("link: player %d comes into the game under way from %s by link row %d: it arrives by its offer, the one way in\n",
                   player.number(), at.LogText().c_str(), row->index());
     return true;

@@ -652,14 +652,13 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
                 endpoint.ForgetLink(*seated.row); // (its watch's row: the link's own row is the session's next, one row an address)
             }
             std::string why;
-            if (!TakeArriver(player, at, Character::FromNumber(taken.hero), town, &why)) {
+            if (!TakeArriver(player, at, Character::FromNumber(taken.hero), taken.name, town, &why)) {
                 lobby::SessionLine("room: player " + std::to_string(s) + " cannot come into the game under way: " + why);
                 SayRoom(endpoint, 0, at);
                 freed(s, false);
                 break;
             }
             g_talk.played[static_cast<std::size_t>(s - 1)] = {};
-            NameRoomProfiles(lobby::Room().room); // (its profile for its player's join, as Start names every seat's)
             lobby::SessionLine("room: player " + std::to_string(s) + " ready in the game under way: start said, it arrives by its offer");
             session::SeatComes(seated, endpoint.RouteOf(player)); // (the session's own link row: its watch goes on there)
             SayRoom(endpoint, s);

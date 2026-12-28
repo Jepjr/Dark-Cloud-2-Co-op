@@ -434,7 +434,7 @@ void LateSeat(long long row_tick, const coop::link::Now &now) {
         for (int player = 0; player <= friend_no->row() && picks >> hero; ++player) {
         }
     }
-    if (port && coop::link::TakeArriver(*friend_no, coop::transport::Address{0x7F000001u, static_cast<std::uint16_t>(*port)}, coop::Character::FromNumber(hero), town, &why)) {
+    if (port && coop::link::TakeArriver(*friend_no, coop::transport::Address{0x7F000001u, static_cast<std::uint16_t>(*port)}, coop::Character::FromNumber(hero), "", town, &why)) {
         g_link_row.seated = true;
         Say("row: link late seat player=" + std::to_string(friend_no->number()) + " hero=" + std::to_string(hero) + " town=" + std::to_string(town) +
             " frame=" + std::to_string(now.next - 1));

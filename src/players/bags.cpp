@@ -703,6 +703,18 @@ void NameProfiles(const std::array<ProfileChoice, kMaxPlayers> &choices) {
     Give(owner, false, "the lobby names the seats");
 }
 
+void NameProfile(PlayerNo player, const std::string &name) {
+    if (name.empty()) {
+        return;
+    }
+    const ProfileName owner = RecordOwner();
+    g_profiles[static_cast<std::size_t>(player.row())] = {name, false};
+    Say("players: player %d plays profile %s", player.number(), name.c_str());
+    if (const PlayerUserData &row = SessionRow(player).user; row.has && row.profile != NamedFor(player)) {
+        Give(owner, false, "another player has the seat");
+    }
+}
+
 void ForgetProfiles() {
     bool any = false;
     for (const ProfileChoice &named : g_profiles) {
