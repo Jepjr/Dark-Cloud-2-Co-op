@@ -299,6 +299,8 @@ enum class ActKind : unsigned char {
     kFuse, kBoil, kName, // (written into an item in place, its note WriteNote: a spectrum put into a weapon, a fish boiled, a new name; menu_writes.hpp)
     kEventSilent, // (another player's own event waits for that one's answer and its copy is not heard: quantity the player, its note SilentNote; event_slot.hpp)
     kBuy, kSell, // (a shop's page of its own talk: bought, or sold from the place a, its note ShopNote: shop_acts.hpp)
+    kRidepodVoice, // (its Ridepod's voice on or off, quantity 1 or 0: own_marks.hpp)
+    kPhotosSeen, // (it looked at the album's new photos: at all of them, or, quantity its place and one more, at the one its note's first 8 bytes are: PictureWhole)
     kCount
 };
 // kTemp: the menu's set-aside (MenuMoveTempGameDataUsed); kLift: the lift's own copy of one of its two items (no 0, 1); kFlight:

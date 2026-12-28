@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "coop/players/menu_writes.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -177,11 +178,20 @@ bool PutBackIsRight(const std::vector<Span> &spans, std::size_t offset) {
             if (at >= menus && at < menus + sizeof save->menu_system_data) {
                 return true;
             }
-            // A photo's "not yet looked at" mark, taken off as the album shows it: the mark alone comes back, never the photo.
-            const auto &photos = save->user_data.invent_data.photo;
-            return std::any_of(std::begin(photos), std::end(photos), [&](const USER_PICTURE_INFO &photo) { return at == reinterpret_cast<const unsigned char *>(&photo.is_new); });
+            return writes::IsOwnMark(at); // (shown as the player's own over the world's set: players own_marks.hpp)
         }
         first += span.size;
+    }
+    return false;
+}
+
+// Whether the offset is a mark each player has its own of: the player's menu shows its own, never the world's byte.
+bool OwnMarkAt(const std::vector<Span> &spans, std::size_t offset) {
+    for (const Span &span : spans) {
+        if (offset < span.size) {
+            return writes::IsOwnMark(span.at + offset);
+        }
+        offset -= span.size;
     }
     return false;
 }
@@ -206,7 +216,7 @@ void ViewCaughtUp(PlayerNo player, const std::vector<Span> &spans, const std::ve
     if (world.size() == view.region) {
         for (const ActsView::Run &run : view.runs) {
             for (std::size_t i = 0; i < run.bytes.size() && !differs; ++i) {
-                if (world[run.at + i] != run.bytes[i]) {
+                if (world[run.at + i] != run.bytes[i] && !OwnMarkAt(spans, run.at + i)) {
                     differs = run.at + i;
                 }
             }

@@ -1,0 +1,55 @@
+# port/src/object/dun/dng_event.cpp from Chronicle's port/src/object/dun/dng_event.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_event.cpp
+base port/src/object/dun/dng_event.cpp
+from 82ff4bf3c9f5aeee28a69ddfbae0c92638b46c22
+to cba2644ab940c9e584f33af4fa689e9424a1c000
+@@ -900,0 +901,24
++static void LowLifeWarning() {
+=902 cd8b43b4a506e740
+=970 3cebe215c5d4295e
++
+=972 97707ed3d875ccaa
+=973 9fb7a19043b208fd
+=974 48f224ac4b5d8616
++        } else {
+=976 815a9073646ba6ff
+=977 6828326f9d2bf67b
+=978 c9f9e35e9b5c42e1
+=979 7949dd0008ff3141
++
+=981 24f0720159231022
+=982 f2945f558d02757a
++
+=984 ed70e1d934bc8cdf
+=985 b10cec2c0a80ffea
++                }
++            }
++        }
++    }
++}
++
+@@ -964,0 +989,1
++    CoopSeamActorStatic(&counter_1489, static_cast<int>(sizeof(counter_1489)), "StatusWarningSnd counter");
+@@ -969,21 +994,1
+- cd8b43b4a506e740
+- 3cebe215c5d4295e
+- e3b0c44298fc1c14
+- 97707ed3d875ccaa
+- 9fb7a19043b208fd
+- 48f224ac4b5d8616
+- 77885ad5ce27a0ac
+- 815a9073646ba6ff
+- 6828326f9d2bf67b
+- c9f9e35e9b5c42e1
+- 7949dd0008ff3141
+- e3b0c44298fc1c14
+- 24f0720159231022
+- f2945f558d02757a
+- e3b0c44298fc1c14
+- ed70e1d934bc8cdf
+- b10cec2c0a80ffea
+- 0bf0a088a649c22d
+- 86afdf70a95436e8
+- 2a44168318e224e1
+- 28d86778615f6af4
++    CoopSeamLowLife(LowLifeWarning);

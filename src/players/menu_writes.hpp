@@ -1,4 +1,5 @@
-// menu_writes.hpp: what a menu writes into an item in place, as acts: a spectrum put into a weapon, a boiled fish, a new name (menu_writes.cpp). Jep, 2026-12-25.
+// menu_writes.hpp: what a menu writes in place, as acts: a spectrum put into a weapon, a boiled fish, a new name, and the marks that are each player's
+// own (own_marks.hpp): its Ridepod's voice, a photo looked at (menu_writes.cpp). Jep, 2026-12-25.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +8,7 @@
 #include "coop/players/player_table.hpp"
 
 class CGameDataUsed;
+struct USER_PICTURE_INFO;
 
 namespace coop::writes {
 
@@ -22,6 +24,21 @@ struct WriteNote {
 PlayerAct FuseAct(const ActPlace &weapon, const CGameDataUsed &seen);
 PlayerAct BoilAct(const ActPlace &place, const CGameDataUsed &fish);
 PlayerAct NameAct(const ActPlace &place, int was, int becomes, const char *name);
+
+PlayerAct VoiceAct(bool on);
+// A photo of the album in a menu's view, as it lies there; nullptr: every one.
+PlayerAct SeenAct(const USER_PICTURE_INFO *photo, int place);
+
+// The player's own marks in place of the byte's set (own_marks.hpp), for its menu to read: what is another's alone reads as none. Only inside a part
+// of the player's own, whose bytes are put back as it ends (view acts_view.cpp).
+void ShowOwnMarks(PlayerNo player);
+// Whether that address is such a mark's: its menu shows it unlike the world's on purpose.
+bool IsOwnMark(const unsigned char *at);
+// A save was loaded with nobody in a session: what player 1 has is everybody's, as the game alone asks and writes it.
+void MarksOfOne();
+
+// The two marks' acts on their tick.
+void RunMark(PlayerNo player, const PlayerAct &act);
 
 // The act on its tick, in the player's pass: a its item, b the spectrum in the player's hand.
 void Run(PlayerNo player, const PlayerAct &act, CGameDataUsed *a, CGameDataUsed *b);

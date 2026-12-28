@@ -1,5 +1,7 @@
 // own_writes.cpp: what a player's own menu writes into an item in place, told as acts (players menu_writes.hpp; s10-spectrum-act). Jep, 2026-12-25.
 // Nothing here draws.
+#include <algorithm>
+#include <iterator>
 #include <optional>
 #include <utility>
 
@@ -90,6 +92,25 @@ void CoopSeamItemNamed(CGameDataUsed *item, const char *name) {
     }
     if (const std::optional<ActPlace> place = MenuPlaceOf(item)) { // (none: a fish in the aquarium, told by its id: CoopSeamFishNamed)
         AskAct(*owner, writes::NameAct(*place, g_named_item.was, item->item_no != g_named_item.was ? item->item_no : 0, name));
+    }
+}
+
+void CoopSeamRidepodVoiceSet(int on) {
+    if (const std::optional<PlayerNo> owner = ActOwner()) {
+        AskAct(*owner, writes::VoiceAct(on != 0));
+    }
+}
+
+void CoopSeamPhotosSeen(USER_PICTURE_INFO *photo) {
+    const std::optional<PlayerNo> owner = ActOwner();
+    CUserDataManager *const       user = GetUserDataMan();
+    if (!owner || user == nullptr) {
+        return;
+    }
+    const auto &album = user->invent_data.photo;
+    if (photo == nullptr ? std::ranges::any_of(album, [](const USER_PICTURE_INFO &one) { return one.used != 0 && one.is_new != 0; })
+                         : photo >= std::begin(album) && photo < std::end(album) && photo->is_new != 0) { // (its menu's view: new to this player)
+        AskAct(*owner, writes::SeenAct(photo, photo != nullptr ? static_cast<int>(photo - std::begin(album)) : 0));
     }
 }
 

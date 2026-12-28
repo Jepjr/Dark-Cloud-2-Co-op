@@ -30,7 +30,7 @@ CoopSeamPlayerTextures	DngMainDraw (dng_main.cpp)	first	players	test_faces_blink
 CoopSeamPlayerShadow	DngMainDraw (dng_main.cpp)	first	players	players_two_pads_floor
 CoopSeamTownCharaPass	EditControl (editctrl.cpp)	first	players	players_two_pads_town
 CoopSeamTownScenePass	EditStepChara, EditDrawShadowChara, EditDrawChara (editctrl.cpp)	first	players	players_two_pads_town
-CoopSeamActorStatic	HumanMoveIF, MonsterMoveIF, RunScript (actionchara.cpp); actscript.cpp; userdata.cpp; editctrl.cpp; EditInit; PortDrawQuickChangeBanner (menuchr.cpp); CCameraControl::Step (cameracontrol.cpp); DungeonFirstPersonWalk (first_person_walk.cpp)	told	players	players_swap_round_trip
+CoopSeamActorStatic	HumanMoveIF, MonsterMoveIF, RunScript (actionchara.cpp); actscript.cpp; userdata.cpp; editctrl.cpp; EditInit; PortDrawQuickChangeBanner (menuchr.cpp); CCameraControl::Step (cameracontrol.cpp); DungeonFirstPersonWalk (first_person_walk.cpp); BattleSoundManager (dng_event.cpp)	told	players	players_swap_round_trip
 CoopSeamDocuments	Read, Clear (model_assets.cpp)	told	players	test_link_join_body_floor
 CoopSeamSidecarKnown	ParseGameplay (model_assets.cpp)	first	players	test_link_join_body_floor
 CoopSeamSidecar	ParseGameplay (model_assets.cpp)	first	players	test_link_join_body_floor
@@ -103,6 +103,7 @@ CoopSeamMonsterTarget	CMonsterMan::ThinkHost (monster.cpp)	first	players	world_m
 CoopSeamMonsterNear	CMonsterMan::ThinkHost (monster.cpp)	first	players	test_monster_near_chest
 CoopSeamMonstersRanked	CMonsterMan::ThinkHost (monster.cpp), after PriorityLevelCheck	told	players	test_monster_near_chest
 CoopSeamBattleStance	BattleAreaBGMCtrl (dng_event.cpp)	first	players	test_monster_near_stance
+CoopSeamLowLife	StatusWarningSnd (dng_event.cpp)	first	view	test_monster_near_stance
 CoopSeamMonsterPushBody	CMonsterMan::CollisionCheck (monster.cpp)	first	players	world_monster_target
 CoopSeamMonsterDamagePass	DngStep (dng_main.cpp)	first	players	world_hit_player
 CoopSeamPickupPass	DngStep (dng_main.cpp)	first	players	world_pickup_taker
@@ -281,6 +282,9 @@ CoopSeamHaveItemTrim	CheckEnableHaveItemNum (menusys.cpp)	told	view	test_link_ow
 CoopSeamSpectrumAside	TransSpectolDataSave (menusys.cpp)	told	view	test_link_own_spectrum_town
 CoopSeamSpectrum	CBaseMenuClass::IsSpectolTrans (menusys.cpp)	told	view	test_link_own_spectrum_town
 CoopSeamBuildUp	BuildUpWeaponTrans (menusys.cpp)	told	view	test_link_own_spectrum_town
+CoopSeamRidepodVoiceSet	CBaseMenuClass::IsAskItemCommand (menusys.cpp)	told	view	test_link_ridepod_voice_floor
+CoopSeamPhotosSeen	CInventUserData::PhotoCheckEnd, CMenuInvent (inventmn.cpp)	told	view	test_inventions_idea_floor
+CoopSeamRidepodVoiceOn	CUserDataManager::CheckRoboVoiceFlag (userdata.cpp)	first	players	test_link_ridepod_voice_floor
 CoopSeamFuse	CBaseMenuClass::IsSpectolFusion (menusys.cpp)	told	view	test_menu_fusion_town
 CoopSeamBoil	the Boil command (menusys.cpp)	told	view	test_menu_boil_town
 CoopSeamItemNamed	NameRegistKey (nameregi.cpp)	told	view	test_menu_name_town

@@ -92,6 +92,8 @@ constexpr Line kTable[] = {
     {"shot canon_slot", kSession, kV, kZero, false, false, kFresh},
     {"shot sw", kSession, kV, kPlaces},
     {"machine gun cnt", kSession, kV, kZero, false, false, kFresh},
+    // the low-life warning's steps to its next look (dng_event.cpp counter_1489): counted in each member's pass (CoopSeamLowLife)
+    {"StatusWarningSnd counter", kSession, kV, kZero, false, false, kFresh},
     // the battle view's time statics (userdata.cpp: SetChrNo and RefreshParamater, both from the seam, write them from the
     // scene; zero is the game's start value and SetChrNo's): a copy's from before the session are its own history
     {"BattleParamater_Time", kSession, kV, kZero, false, false, kFresh},

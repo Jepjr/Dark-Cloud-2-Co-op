@@ -301,6 +301,8 @@ void CoopSeamMonsterNear(void (*measure)(CActiveMonster *, CActionChara *, float
 void CoopSeamMonstersRanked(void (*measure)(CActiveMonster *, CActionChara *, float *, float *));
 // BattleAreaBGMCtrl: the battle stance of a body by the distance of its nearest monster (the game's lines): each player's own.
 void CoopSeamBattleStance(void (*stance)(CActionChara *, float), CActionChara *player, float distance);
+// StatusWarningSnd: the low-life warning (the game's lines; their step count is a static of the passing player's): each player's own, heard on its copy alone (view own_sound.cpp).
+void CoopSeamLowLife(void (*warning)());
 // CMonsterMan::CollisionCheck, after it takes scene slot 0 as the body a monster is pushed off: the body of the player nearest
 // the monster.
 void CoopSeamMonsterPushBody(CActiveMonster *monster, CActiveMonster **body);
@@ -525,6 +527,12 @@ void CoopSeamBuildUp(CGameDataUsed *weapon, int item_no);
 void CoopSeamFuse(CGameDataUsed *weapon);
 void CoopSeamBoil(CGameDataUsed *fish);
 void CoopSeamItemNamed(CGameDataUsed *item, const char *name);
+// ... and its two marks that are each player's own (players own_marks.hpp): the Ridepod's voice turned on or off, and photos looked at (one, before its
+// mark goes; nullptr: all, PhotoCheckEnd).
+void CoopSeamRidepodVoiceSet(int on);
+void CoopSeamPhotosSeen(USER_PICTURE_INFO *photo);
+// CUserDataManager::CheckRoboVoiceFlag, last, with the voice part fitted: whether the passing player's Ridepod speaks (players menu_writes.cpp).
+void CoopSeamRidepodVoiceOn(int flag, int *on);
 // ... and the Escape Powder a YES of the item page takes for the way out of a dungeon, before its line.
 void CoopSeamEscape(CGameDataUsed *powder);
 // ... and the half purse the floor map's jump takes from a floor not cleared (dngmenu.cpp), before its lines: both are paid as the way out goes.

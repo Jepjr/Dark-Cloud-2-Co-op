@@ -35,6 +35,7 @@
 // 6. A menu with a song of its own (a shop's page: menushop.cpp loads it as the scene's music and puts the scene's back) has the scene's second
 //    music for it (CScene::bgm[1], port 11, which the game never uses): inside its parts that one is the active one, so the page's own lines
 //    load and play it there, and the world's song goes on where it is, unheard on this copy until the menu closes (OwnMenuSong; own-event.md).
+// 7. The low-life beep is each player's own, on its own life (CoopSeamLowLife; DC1 coop_audio.cpp PartnerWeaponWarning).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -204,6 +205,7 @@ void MusicOut(bool keep) {
 struct SoundPart {
     std::optional<PlayerNo> player;
     bool                    ui = false; // a window of ours sounds: this copy's alone (ui_native.cpp Sound)
+    std::optional<PlayerNo> hurt; // (whose low-life warning runs: inside its one call of the game's lines)
     std::optional<PlayerNo> caller; // (whose voice HelpVoice is playing: inside its one call of the game's sound routine)
 };
 SoundPart g_sound_part;
@@ -472,6 +474,21 @@ int CoopSeamEventSoundLoad(int port, unsigned int *pack, int *sound_id) {
     return 1;
 }
 
+// StatusWarningSnd (dng_event.cpp): the low-life beep. The game's lines ran once a step, outside the players' passes, on the floor's holder's life, and
+// every copy played that beep. Each member's own pass runs them on its own life and count (the swap set's "StatusWarningSnd counter"), and its own
+// copy plays its beep (CoopSeamSoundLeftOut).
+void CoopSeamLowLife(void (*warning)()) {
+    coop::EachMemberPass([&](std::optional<coop::PlayerNo> player) {
+        if (!player) {
+            warning(); // (the plain game)
+            return;
+        }
+        coop::g_sound_part.hurt = player;
+        warning();
+        coop::g_sound_part.hurt.reset();
+    }, [](coop::PlayerNo) { return true; });
+}
+
 // sndSePlaySeID (snd_mngr.cpp), first: 1 leaves the sound out on this copy. A menu sound of the system set played in a player's
 // pass is that player's: played on the copies that seat it (its own part's run on its copy alone, and the plain game, play it
 // as ever).
@@ -481,6 +498,9 @@ int CoopSeamSoundLeftOut(unsigned int snd_id, int se_no) {
     }
     if (coop::g_sound_part.caller) { // (said here: the game's own sound routine has it)
         coop::LogLine("view: the game plays sound %d of bank %08x: player %d's call for help\n", se_no, snd_id, coop::g_sound_part.caller->number());
+    }
+    if (const std::optional<coop::PlayerNo> hurt = coop::g_sound_part.hurt) {
+        return coop::OwnRow(*hurt).seat ? 0 : 1; // (its own copy's, in a split screen each half's)
     }
     if (coop::g_sound_part.player || coop::g_sound_part.ui) {
         return 0; // (this copy's alone)

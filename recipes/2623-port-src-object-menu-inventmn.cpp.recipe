@@ -1,0 +1,11 @@
+# port/src/object/menu/inventmn.cpp from Chronicle's port/src/object/menu/inventmn.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/inventmn.cpp
+base port/src/object/menu/inventmn.cpp
+from 352aa9cf7599dafd004fa67e892b8c05b12de590
+to 30f41a0b90c1b73d2b1948952f6303d696f5fe01
+@@ -893,0 +894,1
++    CoopSeamPhotosSeen(nullptr);
+@@ -2160,0 +2162,1
++        CoopSeamPhotosSeen(photo);
+@@ -4245,0 +4248,1
++        CoopSeamPhotosSeen(menu_invent_command_info_pict_info);

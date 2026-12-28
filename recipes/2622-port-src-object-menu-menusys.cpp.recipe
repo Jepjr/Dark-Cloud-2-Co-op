@@ -1,0 +1,7 @@
+# port/src/object/menu/menusys.cpp from Chronicle's port/src/object/menu/menusys.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menusys.cpp
+base port/src/object/menu/menusys.cpp
+from d83c08ec0ef038891d8de4897b06ae9a5baae01d
+to 91992a453b979ef402965d26bfe809481578d546
+@@ -12390,0 +12391,1
++                        CoopSeamRidepodVoiceSet(cmd == ITEM_MENU_COMMAND_ENABLE_RIDEPOD_VOICE);

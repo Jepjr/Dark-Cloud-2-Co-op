@@ -27,6 +27,7 @@
 #include "coop/players/kept_file.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/key_items.hpp"
+#include "coop/players/menu_writes.hpp"
 #include "coop/players/mod_saved.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -1294,6 +1295,9 @@ void CoopSeamSaveLoaded(const CoopPathChar *path, unsigned long long counter) {
     swap::Rests(std::nullopt); // (the save says whose its bag is by the profile's name: the give lays it from there)
     Give(g_store.record, true, "the save's load");
     PickAquarium(); // (the setting in force picks: the image's may be the one beside it)
+    if (!roster::LowestIn() && std::ranges::all_of(g_profiles, [](const ProfileChoice &named) { return named.name.empty(); })) {
+        writes::MarksOfOne(); // (played alone: own_marks.hpp)
+    }
 }
 
 // The game's world starts anew (InitSaveData: a new game, the title, an extra): no profile's bag is known, and every seat's bag

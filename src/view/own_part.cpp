@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "coop/players/event_slot.hpp"
+#include "coop/players/menu_writes.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -267,6 +268,7 @@ bool BeginOwnPart(PlayerNo player) {
     }
     g_own_part.player = player;
     BeginActsView(player); // (inside its own pass: its bag is the game's board)
+    writes::ShowOwnMarks(player); // (the save's marks that are each player's own, as this one has them: players own_marks.hpp)
     BeginOwnAqua(player);  // (its shown fish's health over it: own_aqua.cpp)
     BeginOwnRod(player);   // (its rod's points page not kept yet: rod_points.cpp)
     BeginOwnEffects(player); // (the effects its part makes and steps are its own: own_effects.cpp)

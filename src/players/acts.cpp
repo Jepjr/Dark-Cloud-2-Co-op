@@ -616,6 +616,8 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kEventSilent: LetSilentGo(act); break;
         case ActKind::kBuy:
         case ActKind::kSell: shop::Run(player, act, a); break;
+        case ActKind::kRidepodVoice:
+        case ActKind::kPhotosSeen: writes::RunMark(player, act); break;
         case ActKind::kCount: break;
     }
 }

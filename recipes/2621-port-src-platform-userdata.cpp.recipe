@@ -1,0 +1,7 @@
+# port/src/platform/userdata.cpp from Chronicle's port/src/platform/userdata.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/platform/userdata.cpp
+base port/src/platform/userdata.cpp
+from 775271fb4597e0dd4d991ddfbeab489c823e3314
+to 5bfc5a760b7725579e2e883a4201a3db7a00c1a8
+@@ -3184,0 +3185,1
++        CoopSeamRidepodVoiceOn(robo_data.voice_flag, &enabled);

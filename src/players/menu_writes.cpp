@@ -6,10 +6,17 @@
 // does both: till then the spectrum is in the player's hand in every copy's record, and a menu ended from outside gives it back (acts.cpp MenuItemsHome).
 #include "coop/players/menu_writes.hpp"
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
+#include <optional>
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/own_marks.hpp"
+#include "coop/players/players.hpp"
+#include "coop/players/roster.hpp"
+#include "coop/seam/coop_seam.hpp"
 
 namespace coop::writes {
 namespace {
@@ -94,6 +101,82 @@ PlayerAct NameAct(const ActPlace &place, int was, int becomes, const char *name)
     return Make(ActKind::kName, place, note);
 }
 
+PlayerAct VoiceAct(bool on) {
+    PlayerAct act;
+    act.kind = ActKind::kRidepodVoice;
+    act.quantity = on ? 1 : 0;
+    return act;
+}
+
+PlayerAct SeenAct(const USER_PICTURE_INFO *photo, int place) {
+    PlayerAct act;
+    act.kind = ActKind::kPhotosSeen;
+    if (photo != nullptr) {
+        const std::uint64_t whole = PictureWhole(*photo);
+        act.quantity = place + 1;
+        std::memcpy(act.note.data(), &whole, sizeof whole);
+    }
+    return act;
+}
+
+void ShowOwnMarks(PlayerNo player) {
+    CUserDataManager *const user = GetUserDataMan();
+    if (user == nullptr) {
+        return;
+    }
+    s8 &voice = user->robo_data.voice_flag;
+    voice = marks::Has(voice, player) ? voice : static_cast<s8>(0);
+    for (USER_PICTURE_INFO &photo : user->invent_data.photo) {
+        photo.is_new = marks::Has(photo.is_new, player) ? photo.is_new : static_cast<s8>(0);
+    }
+}
+
+bool IsOwnMark(const unsigned char *at) {
+    const CUserDataManager *const user = GetUserDataMan();
+    const auto                    is = [at](const s8 &mark) { return at == reinterpret_cast<const unsigned char *>(&mark); };
+    return user != nullptr && (is(user->robo_data.voice_flag) || std::ranges::any_of(user->invent_data.photo, [&](const USER_PICTURE_INFO &photo) { return is(photo.is_new); }));
+}
+
+void MarksOfOne() {
+    CUserDataManager *const user = GetUserDataMan();
+    if (user == nullptr) {
+        return;
+    }
+    const PlayerNo first = *PlayerNo::FromRow(0);
+    const auto     one = [first](s8 &mark) { mark = marks::Has(mark, first) ? 1 : 0; };
+    one(user->robo_data.voice_flag);
+    for (USER_PICTURE_INFO &photo : user->invent_data.photo) {
+        one(photo.is_new);
+    }
+}
+
+void RunMark(PlayerNo player, const PlayerAct &act) {
+    CUserDataManager *const user = GetUserDataMan();
+    if (user == nullptr) {
+        return;
+    }
+    if (act.kind == ActKind::kRidepodVoice) {
+        s8 &voice = user->robo_data.voice_flag;
+        voice = marks::Put(voice, player, act.quantity != 0);
+        coop::LogLine("players: acts: player %d's Ridepod voice is %s\n", player.number(), act.quantity != 0 ? "on" : "off");
+        return;
+    }
+    unsigned in = 0;
+    for (const PlayerNo one : AllPlayers()) {
+        in |= roster::In(one) ? 1u << one.row() : 0u;
+    }
+    const auto looked = [&](USER_PICTURE_INFO &photo) { photo.is_new = marks::Looked(photo.is_new, player, in); };
+    if (act.quantity == 0) {
+        std::ranges::for_each(user->invent_data.photo, looked);
+        return;
+    }
+    std::uint64_t whole = 0;
+    std::memcpy(&whole, act.note.data(), sizeof whole);
+    if (const int place = PicturePlace(act.quantity - 1, whole); place >= 0) { // (-1: thrown away meanwhile)
+        looked(user->invent_data.photo[place]);
+    }
+}
+
 void Run(PlayerNo player, const PlayerAct &act, CGameDataUsed *a, CGameDataUsed *b) {
     WriteNote note;
     std::memcpy(&note, act.note.data(), sizeof note);
@@ -109,3 +192,10 @@ void Run(PlayerNo player, const PlayerAct &act, CGameDataUsed *a, CGameDataUsed 
 }
 
 } // namespace coop::writes
+
+// CUserDataManager::CheckRoboVoiceFlag (userdata.cpp), once the voice part is fitted: the byte is a set of players in a session; the one whose pass it is.
+void CoopSeamRidepodVoiceOn(int flag, int *on) {
+    if (const std::optional<coop::PlayerNo> player = coop::PassingPlayer(); player && on != nullptr) {
+        *on = coop::marks::Has(static_cast<signed char>(flag), *player) ? 1 : 0;
+    }
+}
