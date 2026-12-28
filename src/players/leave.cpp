@@ -18,6 +18,8 @@
 #include "coop/players/players.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/ridepod_voice.hpp"
+#include "coop/players/roster.hpp"
+#include "coop/players/start_maps.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/story_place.hpp"
@@ -61,9 +63,6 @@ constexpr WayOut kWaysOut[] = {
     {"s63", 300}, {"s69", 300},
 };
 constexpr int kGateFirst = 300, kGateLast = 333; // a floor's exit gates (d0N_*.luau script[300], [320], [330])
-// Where the floor map's way to town leads, by dungeon, its arrival event 100 (dng_main.cpp, the menu's close on MENU_END_DNG_MOVE: the game's
-// own list). A floor list's floor 0 is the dungeon's own script's (story_place.cpp ToCome).
-constexpr const char *kTownOf[] = {"d01e01", "s02", "g02", "g03", "g04", "d06e01", "m05"};
 // The first dungeon's two gates whose "yes" starts a story scene once: the floor, and the save flag it sets.
 constexpr struct { int floor, flag; } kGateScenes[] = {{1, 101}, {5, 9}};
 
@@ -470,37 +469,79 @@ bool AtFloorList() {
     return menu && MenuCommonInfo != nullptr && MenuCommonInfo->open_type == MENU_OPEN_DNG_TREE_MAP;
 }
 
+// The menu that is the place's own now (a player's own menu is not: view), by what it was opened as; -1: none.
+static int PlaceMenu() {
+    const bool menu = PortLoopNo == LOOP_DUNGEON ? DngStatus.mode == DNG_STATUS_MENU || DngStatus.mode == DNG_STATUS_EVENT_MENU
+                                                 : PortLoopNo == LOOP_EDIT && PortTownLoopMode == EDIT_LOOP_WALK_MENU;
+    return menu && MenuCommonInfo != nullptr ? MenuCommonInfo->open_type : -1;
+}
+
+// What of this place bars a start now. (The floor list is the event's own wait for a choice, and the game itself saves there: its save is
+// whole. Any other event or scene bars.)
+static JoinWait PlaceBars() {
+    if (AtFloorList() || (!EventRuns() && WorldInField())) {
+        return JoinWait::kNone;
+    }
+    if (ShooterNow()) {
+        return JoinWait::kShot;
+    }
+    if (const int menu = PlaceMenu(); menu >= 0) { // (before the event that opened it: what the host looks at)
+        return menu == MENU_OPEN_WORLD_MOVE || menu == MENU_OPEN_WORLD_MOVE_B ? JoinWait::kWorldMap : JoinWait::kMenu;
+    }
+    return EventRuns() || SceneShown() ? JoinWait::kScene : JoinWait::kBetween;
+}
+
 // A floor's other ways out are its own events': the floor map's is the one the game has on every floor (kTownOf).
-int JoinTown(const char **why) {
-    const auto none = [why](const char *what) {
-        if (why != nullptr) {
-            *why = what;
-        }
-        return -1;
-    };
+TownToJoin JoinTown() {
     CScene *const    scene = PlaceScene();
     CSaveData *const save = GetSaveData();
-    // (The floor list is the event's own wait for a choice, and the game itself saves there: its save is whole. Any other event or scene bars.)
-    const bool list = AtFloorList();
     if (scene == nullptr || save == nullptr) {
-        return none("no scene or no save yet");
+        return {.waits = JoinWait::kBetween};
     }
-    if ((!list && (EventRuns() || !WorldInField())) || CheckStartChapter8(save) != 0) {
-        return none(list ? "chapter 8's start" : "an event or a scene runs, or chapter 8's start"); // (that start: Continue goes to its story scene whatever the save's town)
+    if (const JoinWait bars = PlaceBars(); bars != JoinWait::kNone) {
+        return {.waits = bars};
+    }
+    if (CheckStartChapter8(save) != 0) { // (Continue goes to its story scene whatever the save's town)
+        return {.waits = JoinWait::kChapter8};
     }
     const bool floor = CurrentPlace() == Place::kDungeon;
     const int  stage = save->save_dungeon.stage_id;
-    if (floor && (stage < 0 || stage >= static_cast<int>(std::size(kTownOf)))) {
-        return none("a dungeon with no town");
+    const int  town = !floor ? GetMainMapNo() // (the town, in a house of its too)
+                      : stage >= 0 && stage < static_cast<int>(std::size(kTownOf)) ? MapNumber(kTownOf[stage]) : -1;
+    const char *const name = town >= 0 ? GetMapName(town, nullptr) : nullptr;
+    if (name == nullptr) {
+        return {.waits = JoinWait::kNoTown};
     }
-    const int town = floor ? MapNumber(kTownOf[stage]) : GetMainMapNo(); // (the town, in a house of its too)
-    if (town < 0) {
-        return none("the town has no map number");
+    if (!GameStartsIn(name)) {
+        return {.waits = name == kRideMap ? JoinWait::kRide : JoinWait::kScene};
     }
-    if (StorySceneToCome({.map = town, .from = floor ? scene->GetMainMapNo() : save->prev_map_no})) {
-        return none("a story scene waits in the town");
+    // The friend starts there by the save's load. A story scene ahead in the town is no bar: the town's script plays none on a load, or it is
+    // held on the friend's copy (HeldAtLoad), and it waits for everyone at the next way in. DC1 stands the friend on a black screen till the
+    // others come (netplay_join.cpp:44 JoinLoadTown, DCO-208): whether a friend walks or waits is these lines and HeldAtLoad, nothing else.
+    if (!ScenesAtLoad(town, save->prev_map_no)) {
+        return {.waits = JoinWait::kStory};
     }
-    return town == kInParts && save->sub_map_no >= kInParts && save->sub_map_no <= kLastPart ? save->sub_map_no : town;
+    return {.map = town == kInParts && save->sub_map_no >= kInParts && save->sub_map_no <= kLastPart ? save->sub_map_no : town};
+}
+
+// A friend's town starts on its copy by the save's load (state MakeTownAnchor) while the others are elsewhere: a story scene its script would
+// play on a load all the same (Sindain's station, s02.luau:1054, asks for the load only after it) is held. Its flag reads as if it had
+// played and stays unset, so everyone sees it at the next way in. A save the players load together is no such start: nobody is elsewhere.
+static bool HeldAtLoad(int flag) {
+    constexpr int              kArrival = 100;
+    const INIT_LOOP_ARG *const arg = GetNowInitArg();
+    if (PortLoopNo != LOOP_EDIT || arg == nullptr || arg->mc_load == 0 || g_leave_event != kArrival) {
+        return false;
+    }
+    bool elsewhere = false;
+    for (PlayerNo player : AllPlayers()) {
+        elsewhere = elsewhere || (roster::In(player) && SessionRow(player).away.away);
+    }
+    if (!elsewhere) {
+        return false;
+    }
+    const auto scenes = ScenesAtLoad(arg->map_no, GetSaveData()->prev_map_no);
+    return scenes && std::ranges::find(*scenes, flag) != scenes->end();
 }
 
 bool EventRuns() {
@@ -582,7 +623,15 @@ std::optional<PlayerAct> TownAct(PlayerNo player, const char **why) {
            : !FieldAlone()                                       ? "an event, a menu or a scene"
            : Fishes(player) || Shoots(player) || LiesDown(player) ? "its player fishes, aims or lies down"
                                                                  : nullptr;
-    if (*why != nullptr || JoinTown(why) < 0) {
+    if (*why != nullptr) {
+        return std::nullopt;
+    }
+    if (const TownToJoin town = JoinTown(); town.map < 0) {
+        *why = JoinWaitLineOf(town.waits).log;
+    } else if (StorySceneToCome({.map = town.map, .from = PlaceScene()->GetMainMapNo()})) { // (this player walks in, as a friend who joins does not)
+        *why = "a story scene waits in the town";
+    }
+    if (*why != nullptr) {
         return std::nullopt;
     }
     return WayAct(ActKind::kLeave, 0, 1, 0); // (the floor map's and the Escape Powder's own numbers: downs.cpp DownLeave)
@@ -664,6 +713,11 @@ void CoopSeamEventButton(int button, int *pressed) {
 // in its hero's player's row that it waits for that one (story_call NoteNeed).
 void CoopSeamEventFlag(int flag, int *value) {
     if (*value != 0 || !SessionOpen() || AskingAhead()) { // (no look at scene->event_run: the floor's events never set it)
+        return;
+    }
+    if (HeldAtLoad(flag)) {
+        LogLine("players: the story scene behind save flag %d is held (town %d, a friend's start by a load): it waits for everyone", flag, GetNowInitArg()->map_no);
+        *value = 1;
         return;
     }
     const CSaveDataDungeon &save = GetSaveData()->save_dungeon;

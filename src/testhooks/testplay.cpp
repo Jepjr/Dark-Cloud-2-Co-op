@@ -22,6 +22,7 @@
 #include "coop/lobby/host.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/room.hpp"
+#include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -47,6 +48,7 @@ struct Play {
     long long                opens = 0; // the frame from which those who come late may join (0: nobody comes late)
     bool                     late = false; // it comes late
     long long                ends = 0;
+    int                      flag = -1; // the host's save flag set as it begins: the story stands past it
     InputScript              pads;
     std::optional<long long> shift;
     long long                written = -1;
@@ -102,6 +104,8 @@ Play *Playing() {
                 play.opens = std::stoll(value);
             } else if (key == "late") {
                 play.late = value != "0";
+            } else if (key == "flag") {
+                play.flag = std::stoi(value);
             } else if (key == "ends") {
                 play.ends = std::stoll(value);
             } else {
@@ -242,7 +246,7 @@ void WriteLooks(Play &play, long long frame) {
 void WriteDoing(Play &play, PlayerNo me, long long frame) {
     const std::optional<PlayerPlace> at = WhereIs(me);
     const std::string doing = std::string("menu=") + (OwnRow(me).menu.open ? "1" : "0") + " map=" + std::to_string(at ? at->map_no : -1) +
-                              " inside=" + (InInterior() != 0 ? "1" : "0");
+                              " inside=" + (InInterior() != 0 ? "1" : "0") + " event=" + std::to_string(EventRuns() ? EventNumberNow() : -1);
     if (play.doing != doing) {
         play.doing = doing;
         std::fprintf(play.log, "doing %lld %s\n", frame, doing.c_str());
@@ -297,6 +301,9 @@ void AreaStart(int loop_no) {
         return;
     }
     play->hosting = true;
+    if (play->flag >= 0) {
+        GetSaveData()->SetBitFlag(play->flag, 1);
+    }
     std::ofstream(Seated(*play, play->seat)) << "hosts"; // (before it opens: the next player waits for this)
     HostGame(*play);
 }

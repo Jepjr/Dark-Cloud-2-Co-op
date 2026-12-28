@@ -14,6 +14,7 @@
 #include <optional>
 #include <vector>
 
+#include "coop/core/join_wait.hpp"
 #include "coop/core/player_types.hpp"
 #include "coop/session/link_watch.hpp"
 #include "coop/session/lobby_wire.hpp"
@@ -33,7 +34,7 @@ struct HostSeat {
     // kStartSays: all said, its player not in yet).
     std::optional<PeerIx> row;
     long                  start_says = -1;
-    bool                  waits = false; // ready, and no town to start in yet
+    JoinWait              waits = JoinWait::kNone; // ready, and no town to start in yet: why
     // Its choice as it was at its Start, on a seat handed back to the lobby after it (SeatSay::kBack) and on no other: the one reason to let
     // the seat go as its player plays after all. What the session holds of the player is none: an offer outlives a friend whose game died.
     std::optional<LobbySeat> handed_back;
@@ -144,7 +145,7 @@ inline SeatSay SeatHeard(HostSeat &seat, const LobbySay &say, bool in, const Lob
         return SeatSay::kStartAgain;
     }
     seat.start_says = -1;
-    seat.waits = false;
+    seat.waits = JoinWait::kNone;
     seat.handed_back = taken;
     return SeatSay::kBack;
 }
@@ -192,7 +193,7 @@ inline void SeatComes(HostSeat &seat, std::optional<PeerIx> row) {
     seat.start_says = 0;
     seat.row = row;
     seat.watch = LinkWatch{};
-    seat.waits = false;
+    seat.waits = JoinWait::kNone;
     seat.handed_back.reset();
 }
 

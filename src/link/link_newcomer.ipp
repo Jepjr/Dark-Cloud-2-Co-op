@@ -43,7 +43,7 @@ bool ComesByTown(Link &l, PlayerNo arriver) {
     if (!l.anchor_left || l.offers->AnchorFrom() || l.offers->PlaceOf(arriver) != 0) {
         return false;
     }
-    const int town = l.lockstep->Next() % kTownLook == 0 ? JoinTown() : -1;
+    const int town = l.lockstep->Next() % kTownLook == 0 ? JoinTown().map : -1;
     if (town >= 0) {
         l.newcomer[arriver.row()] = Newcomer::kAsks;
         l.join_town = town;
@@ -142,7 +142,7 @@ void NewcomerBytes(Link &l) {
             continue;
         }
         const auto began = std::chrono::steady_clock::now();
-        const int  town = JoinTown(); // (a scene began since it was taken: the town it was taken for)
+        const int  town = JoinTown().map; // (a scene began since it was taken: the town it was taken for)
         l.join_town = town >= 0 ? town : l.join_town;
         const auto                   document = std::chrono::steady_clock::now();
         std::string                  why;

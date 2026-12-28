@@ -261,8 +261,8 @@ session::LobbyRoom RoomFor(int seat) {
     room.yours = seat;
     if (g_room.begun && seat != g_room.room.yours) { // a game under way: start is each seat's own, once it is ready (s8-drop-in;
         const bool ready = seat >= 1 && seat <= kMaxPlayers && SeatOf(seat).state == SeatState::kReady; // DC1 FEATURES.md:66)
-        room.waits = ready && g_room.waits[static_cast<std::size_t>(seat - 1)];
-        room.start = ready && !room.waits;
+        room.waits = ready ? g_room.waits[static_cast<std::size_t>(seat - 1)] : JoinWait::kNone;
+        room.start = ready && room.waits == JoinWait::kNone;
     }
     return room;
 }
@@ -274,7 +274,7 @@ void RoomLeave(int seat, bool lost) {
     }
 }
 
-void RoomWaits(int seat, bool waits) {
+void RoomWaits(int seat, JoinWait waits) {
     if (seat >= 1 && seat <= kMaxPlayers) {
         g_room.waits[static_cast<std::size_t>(seat - 1)] = waits;
     }
@@ -297,8 +297,8 @@ void RoomHeard(const session::LobbyRoom &room) {
         RoomEnd();
         return;
     }
-    if (room.waits && !g_room.room.waits) {
-        Note("The host is in a scene.\nYou join as it ends.");
+    if (room.waits != JoinWait::kNone && room.waits != g_room.room.waits) {
+        SessionLine("room: this copy waits: " + std::string(JoinWaitLineOf(room.waits).log));
     }
     g_room.room = room;
     ++g_room.heard;

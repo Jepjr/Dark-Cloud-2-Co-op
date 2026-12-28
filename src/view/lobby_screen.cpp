@@ -195,6 +195,9 @@ std::string HolderWords(int hero) {
 
 std::string Words() {
     const lobby::RoomNow &now = RoomOf();
+    if (now.room.waits != JoinWait::kNone) { // (ready, in a game under way: why it is not in yet stands as long as it waits)
+        return std::string(JoinWaitLineOf(now.room.waits).words);
+    }
     if (g_screen.note_frames > 0 && !now.note.empty() && !g_screen.in_game) { // a seat's note, for a while (DC1 Note)
         return now.note;
     }

@@ -48,6 +48,7 @@ struct Ahead {
     int         program = -1;
     const PlaceAhead *floor = nullptr; // the floor asked about, as if picked
     std::vector<int>  seen;            // the flags taken as set (FloorScenes: a scene seen, another may follow)
+    bool last_asked = false;           // ... and the last of them was asked for
     int  town = -1;       // a floor that is a town's map: the map its script goes to (a floor 0, the town), the event that starts there,
     int  town_event = -1; // (-1: the arrival's)
     int  left = -1;       // and the map its script says it left
@@ -184,7 +185,11 @@ int Answer(int no, dc2::script::RunArguments arguments, int count) {
     if (g_ahead.floor != nullptr && count == 1 && (no == EVENT_EXT_DNG_GET_FLOOR_ID || no == EVENT_EXT_DNG_GET_STAGE_ID)) {
         return Give(arguments, no == EVENT_EXT_DNG_GET_FLOOR_ID ? g_ahead.floor->floor : g_ahead.floor->stage);
     }
+    if (no == EVENT_EXT_CHECK_MC_LOAD && g_door && g_door->load) { // (the game's own command clears it as it is asked: never run ahead)
+        return Give(arguments, 1);
+    }
     if (no == EVENT_EXT_GET_FLAG && count == 2 && Seen(dc2::script::RunInteger(arguments))) {
+        g_ahead.last_asked = g_ahead.last_asked || dc2::script::RunInteger(arguments) == g_ahead.seen.back();
         return Give(arguments + 1, 1);
     }
     if (g_door && count == 1 && (no == EVENT_EXT_GET_OLD_MAP_NO || no == EVENT_EXT_GET_OLD_INTERIOR_MAP_NO)) {
@@ -361,6 +366,12 @@ const Told &AskedFloor(int stage, int floor, int from) {
     return told;
 }
 
+// (An arrival that sets a flag and no more is the game's own note, no scene: Palm Brinks and the channel's entrance set and clear flag
+// 40 each time. A scene speaks, or puts motions on the player: s01's first walk in says nothing.)
+bool TownSceneAsked() {
+    return (g_ahead.story && (g_ahead.speaks || g_ahead.motions)) || g_ahead.jumps;
+}
+
 // The place's own arrival event asked; g_ahead holds what it said last.
 bool ToCome(const PlaceAhead &place) {
     if (place.kind == PlaceAhead::Kind::kFloor) {
@@ -375,15 +386,12 @@ bool ToCome(const PlaceAhead &place) {
         return story;
     }
     g_door = place;
-    // (An arrival that sets a flag and no more is the game's own note, no scene: Palm Brinks and the channel's entrance set and clear flag
-    // 40 each time. A scene speaks, or puts motions on the player: s01's first walk in says nothing.)
-    const auto to_come = [] { return (g_ahead.story && (g_ahead.speaks || g_ahead.motions)) || g_ahead.jumps; };
-    Ask(ModuleOf(place.map), place.event, -1, to_come);
+    Ask(ModuleOf(place.map), place.event, -1, TownSceneAsked);
     g_door.reset();
-    if (to_come()) {
+    if (TownSceneAsked()) {
         LogLine("players: a story scene is still to come in map %d (save flag %d)", place.map, g_ahead.flag);
     }
-    return to_come();
+    return TownSceneAsked();
 }
 
 // The floors a player can pick now: the dungeon's open ones (floor 0, the town, from a floor alone: from the town it is no way out), and the
@@ -414,6 +422,26 @@ bool AskingAhead() {
 
 bool StorySceneToCome(const PlaceAhead &place) {
     return place.kind == PlaceAhead::Kind::kFloor && place.event == kArrival ? AskedFloor(place.stage, place.floor, MapLeft()).story : ToCome(place);
+}
+
+std::optional<std::vector<int>> ScenesAtLoad(int map, int from) {
+    constexpr std::size_t kMostScenes = 8;
+    std::vector<int>      flags;
+    while (true) {
+        g_door = PlaceAhead{.map = map, .from = from, .load = true};
+        Ask(ModuleOf(map), kArrival, -1, TownSceneAsked, nullptr, flags);
+        g_door.reset();
+        if (!flags.empty() && !g_ahead.last_asked) {
+            return std::nullopt; // (the scene set that flag and never asked it: it would play all the same)
+        }
+        if (!TownSceneAsked()) {
+            return flags;
+        }
+        if (g_ahead.flag < 0 || flags.size() == kMostScenes) {
+            return std::nullopt;
+        }
+        flags.push_back(g_ahead.flag);
+    }
 }
 
 // The scene of that event in that script, and whose it is (story_place.hpp StorySceneFor).

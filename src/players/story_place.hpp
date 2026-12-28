@@ -27,10 +27,16 @@ struct PlaceAhead {
     int  from = -1;   // kTown: the map left, by a town's edge (a door: none, as the game has it)
     int  event = 100; // kTown: the event that starts there (editloop.cpp: 100 after a door, an edge, a jump that names none);
                       // kFloor: an event of the dungeon's own in place of the floor's arrival (s33's way in: 500)
+    bool load = false; // kTown: a save's load starts it there (title.cpp's Continue), not a way in: most towns' scripts then play no scene
 };
 
 // The same answer on every copy (it reads the shared save alone), asked in the step.
 bool StorySceneToCome(const PlaceAhead &place);
+
+// The story scenes that town's arrival by a save's load would play, each by the save flag its script asks before it: read as set, the scene
+// waits and the arrival goes on as after it (leave.cpp HeldAtLoad). Empty: none (its script asks for the load first, as most do). Nothing: one
+// that no such flag holds. from: the map the save was left from.
+std::optional<std::vector<int>> ScenesAtLoad(int map, int from);
 
 // An event of the town the players are in (a talk, a spot, an arrival), by its number in the script that runs: the persons its scene is
 // made for, as party bits by USER_CHARA, and whether it is the story's (it changes a save flag). No persons: it puts no motion on the

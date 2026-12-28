@@ -56,6 +56,7 @@
 #include "coop/transport/socket.hpp"
 #include "coop/wire/datagram.hpp"
 #include "coop/wire/writer.hpp"
+#include "coop/core/join_wait.hpp"
 #include "coop/core/log_line.hpp"
 
 namespace coop::link {
@@ -525,7 +526,7 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
         if (!SessionLink(*seated.row)) {
             endpoint.ForgetLink(*seated.row);
         }
-        lobby::RoomWaits(seat, false);
+        lobby::RoomWaits(seat, JoinWait::kNone);
         seated = Seated{};
     };
     std::vector<PlaySay> heard;
@@ -609,10 +610,11 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
         const bool               started = seated.start_says >= 0;
         session::SeatFacts       facts{.in = ArriverIn(player), .plays = PlaysOrOffered(player), .ready = taken.state == session::SeatState::kReady};
         const std::string        gone = started && (facts.in || seated.start_says < kStartSays) ? "" : seated.watch.Frame(endpoint, *seated.row, kLobbyUnheardMs);
-        // Where it starts: a town the game names, never a guess. None now (the host is in a scene): its start waits, said to it.
-        const int town = !started && facts.ready && (!seated.waits || now % kTownAgain == 0) ? JoinTown() : -1;
+        // Where it starts: a town the game names, never a guess. None now: its start waits, and why is said to it.
+        const bool       looks = !started && facts.ready && (seated.waits == JoinWait::kNone || now % kTownAgain == 0);
+        const TownToJoin town = looks ? JoinTown() : TownToJoin{.waits = seated.waits};
         facts.gone = !gone.empty();
-        facts.town = town >= 0;
+        facts.town = town.map >= 0;
         switch (session::SeatPlayFrame(seated, g_talk.played[static_cast<std::size_t>(s - 1)], facts)) { // (the one decision: lobby_seats.hpp)
         case session::SeatFrame::kNothing:
             break;
@@ -629,27 +631,27 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
             if (!SessionLink(*seated.row)) {
                 endpoint.ForgetLink(*seated.row);
             }
-            lobby::RoomWaits(s, false);
+            lobby::RoomWaits(s, JoinWait::kNone);
             lobby::RoomBack(s, *seated.handed_back);
             g_talk.played[static_cast<std::size_t>(s - 1)].was.reset(); // (on its way in, as from its start: PlayedSeats)
             seated = Seated{};
             break;
         case session::SeatFrame::kWaits:
-            lobby::RoomWaits(s, true);
-            if (!std::exchange(seated.waits, true)) {
-                lobby::SessionLine("room: player " + std::to_string(s) + " is ready and waits: no town to start in now (an event or a scene here)");
+            lobby::RoomWaits(s, town.waits);
+            if (std::exchange(seated.waits, town.waits) != town.waits) {
+                lobby::SessionLine("room: player " + std::to_string(s) + " is ready and waits: " + std::string(JoinWaitLineOf(town.waits).log));
                 SayRoom(endpoint, s);
             } else if (now % kSayEvery == 0) {
                 SayRoom(endpoint, s);
             }
             break;
         case session::SeatFrame::kComes: { // ready: the session's player now, by its offer (the one way in)
-            lobby::RoomWaits(s, false);
+            lobby::RoomWaits(s, JoinWait::kNone);
             if (!SessionLink(*seated.row)) {
                 endpoint.ForgetLink(*seated.row); // (its watch's row: the link's own row is the session's next, one row an address)
             }
             std::string why;
-            if (!TakeArriver(player, at, Character::FromNumber(taken.hero), taken.name, town, &why)) {
+            if (!TakeArriver(player, at, Character::FromNumber(taken.hero), taken.name, town.map, &why)) {
                 lobby::SessionLine("room: player " + std::to_string(s) + " cannot come into the game under way: " + why);
                 SayRoom(endpoint, 0, at);
                 freed(s, false);

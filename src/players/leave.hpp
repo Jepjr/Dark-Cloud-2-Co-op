@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "coop/core/join_wait.hpp"
 #include "coop/core/player_types.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/story_place.hpp"
@@ -83,9 +84,14 @@ void TownLockGoes(PlayerNo player);
 // floor is being chosen and nothing else goes on: no key's menu, no scene, and not the world map's list, which is its player's own menu.
 bool AtFloorList();
 // The town a friend new in the session starts in (s8-drop-in), by its map number: the town the players are in (its houses are its), a
-// dungeon's the town its floor map leads back to, from its floor list too (AtFloorList). -1, asked again later: none now (any other
-// event or a scene runs, or the game would start a story scene there), and none is guessed; `why`: which of them, for a line.
-int JoinTown(const char **why = nullptr);
+// dungeon's the town its floor map leads back to, from its floor list too (AtFloorList). None now (an event or a scene runs, or a
+// map no game starts in), and none is guessed: why the friend waits, asked again later. A story scene ahead in that town is no wait: the
+// friend walks the town at once and the scene is held for everyone (leave.cpp HeldAtLoad).
+struct TownToJoin {
+    int      map = -1;
+    JoinWait waits = JoinWait::kNone; // (kNone with a town, and only then)
+};
+TownToJoin JoinTown();
 // Whether any event of this place runs.
 bool EventRuns();
 // The same, or a scene nobody took: one asked for, a town's by who has the control (event_run is over as it starts, editloop.cpp:2112), a

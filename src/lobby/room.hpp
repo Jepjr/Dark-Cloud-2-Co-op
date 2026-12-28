@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "coop/core/join_wait.hpp"
 #include "coop/core/player_types.hpp"
 #include "coop/session/lobby_wire.hpp"
 
@@ -47,7 +48,7 @@ struct RoomNow {
     session::LobbySay   mine;      // this copy's own choice
     long                heard = 0; // rooms heard (a joiner) or says taken (the host)
     bool                begun = false; // Start opened the link
-    bool                waits[kMaxPlayers] = {}; // by seat, in a game under way: ready, its start waits (RoomWaits)
+    JoinWait            waits[kMaxPlayers] = {}; // by seat, in a game under way: ready, why its start waits (RoomWaits)
     long                refused = 0;   // this copy's Ready refused, its hero another seat's: its want cleared (view's refusal)
     std::string         note;          // the host's last note (view shows it in the window for a while: DC1's 180 frames)
     long                notes = 0;     // the last note's number, this copy's own count (view's: a new one shows)
@@ -85,9 +86,9 @@ std::optional<int> RoomSeat();
 bool               RoomTake(int seat, const session::LobbySay &say, std::string *why);
 session::LobbyRoom RoomFor(int seat); // (once begun, a game under way: start for a seat once it is ready, s8-drop-in)
 void               RoomLeave(int seat, bool lost);
-// In a game under way (s8-drop-in): a ready friend's start waits, the host being where nobody can join now, or no more; and the seat of
+// In a game under way (s8-drop-in): why a ready friend's start waits (kNone: no more), view's line of the friend's lobby; and the seat of
 // a player whose copy came back by itself after its seat was freed, its own again.
-void RoomWaits(int seat, bool waits);
+void RoomWaits(int seat, JoinWait waits);
 void RoomBack(int seat, const session::LobbySeat &was);
 // A seat's name as the room says it: its profile, or "Player <n>" before it is named (DC1 SeatName).
 std::string SeatName(int seat);

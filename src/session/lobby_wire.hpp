@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "coop/core/join_wait.hpp"
 #include "coop/core/max_players.hpp"
 #include "coop/core/player_types.hpp"
 #include "coop/wire/reader.hpp"
@@ -68,7 +69,7 @@ struct LobbyRoom {
     bool                               start = false;
     std::vector<std::string>           profiles;
     bool                               closed = false;
-    bool                               waits = false; // the reader is ready and the host's game goes on in a place nobody can join now (s8-drop-in)
+    JoinWait                           waits = JoinWait::kNone; // the reader is ready and cannot start now in the host's game: why (s8-drop-in)
     bool                               unfit = false;
     friend bool operator==(const LobbyRoom &, const LobbyRoom &) = default;
 };
