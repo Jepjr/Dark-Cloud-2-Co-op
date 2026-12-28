@@ -1,0 +1,15 @@
+# port/src/object/subgame/fishing.cpp from Chronicle's port/src/object/subgame/fishing.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/subgame/fishing.cpp
+base port/src/object/subgame/fishing.cpp
+from 863e290735e195847980671306d6bfd4bb89815f
+to 664f695aa60e96acc9df6503baf4ea3e97792949
+@@ -1655,0 +1656,5
++static void FishingStartFade(CScene *scene) {
+=1697 f41c98d015ee9fba
+=1698 a87f304c8849d88b
++}
++
+@@ -1697,2 +1702,1
+- f41c98d015ee9fba
+- a87f304c8849d88b
++                CoopSeamFixCameraFade(FishingStartFade, scene);

@@ -186,6 +186,9 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         }
         SayKeys(tick);
         EndFishing();
+        for (const LocalRow::Setup &setup : g_row.fishers) {
+            FishRow(setup, at, tick);
+        }
         SayRods(tick);
         for (LocalRow::Setup &setup : g_row.rods) {
             if (!setup.done && at >= setup.tick) {

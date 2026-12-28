@@ -1,25 +1,254 @@
-// players_fish.ipp: the fisher's row (part of players_row.cpp, included in place: no unit of its own). Jep, 2026-12-19.
-// DC2_ROW_FISH="<tick>:<player>:0" (test_fishing_body.py; s9-fishing-monica-body): the player fishes from the stand to the catch, the same on
-// every copy. The rod's equip and the menu's close are another row's (test_fishing_rod_any_hero): here the rod is put in the hero's own record in
-// its pass and the fishing asked as that close asks it (KeepAsks; asks.cpp RunFishing): everything after is the game's. The row finds the place's own
-// fishing water, stands the player by it and plays its pad by what the fishing says, in the tick's input every copy has: walk, run, cast, the
-// strike as the fish bites, the rod left, up and the reel; then the battle is won by the game's own InitSuccess (a fight's length is chance),
-// the fishing ended and a second one begun.
-// "row: fish <n> tick=<t> frame=<f> phase=<p> motion=<hex> full= rod= hold= reach= fingers= lead= fish= ankles= slip= tail= tailend=" each frame
-// its body is posed (fish_body.hpp FishBodySays). With DC2_ROW_FISH_SHOTS=1 each copy writes <its folder>\fish-<what>.png ("row: fish shot").
-enum class FishPhase : int { kWater, kRod, kShore, kWait, kBattle, kCatch, kAgain, kOver };
+// players_fish.ipp: the fishers' row (part of players_row.cpp, included in place: no unit of its own). Jep, 2026-12-19; each player its own, 12-28.
+// DC2_ROW_FISH="<tick>:<player>:0;..." (test_fishing_own.py): each player named fishes from the stand to the catch, the same on every copy. The rod is put in
+// the hero's own record in its pass and the fishing asked as the menu's close asks it (KeepAsks; asks.cpp RunFishing): everything after is the game's. The row
+// finds the place's own fishing water, stands the player by it (not where one stands already) and plays its pad by what its fishing says, in the tick's input every
+// copy has: cast, the strike as the fish bites, the reel; then the battle is won by the game's own InitSuccess (a fight's length is chance).
+// "row: fish <what> player=<n> tick=<t> ..." as each happens. With DC2_ROW_FISH_SHOTS=1 each copy writes <its folder>\fish-<what>-<n>.png.
+enum class FishPhase : int { kWater, kRod, kShore, kWait, kBattle, kCatch, kOver };
 
-// LOCAL, lifetime: process. The row's own place in its script.
+// LOCAL, lifetime: process. The row's own place in each player's script.
 struct RowFisher {
     FishPhase phase = FishPhase::kWater;
     int       frames = 0; // in the phase
+    bool      stands = false;
     float     spot[4]{};
     float     yaw = 0.0f;
-    long long posed = -1; // the frame the feet were last read on
-    float     wanted[2][2]{}, stands[2][2]{};
-    bool      asked_held = false; // DC2_ROW_FISH_HELD: its one ask is made
-    long long ran = -1;           // the world's frame it last counted, and the pad it left for the next step
+    long long ran = -1; // the world's frame it last counted, and the pad it left for the next step
+    int       fish = -1;
     coop::PlayerInput left;
 };
-RowFisher g_row_fisher;
+RowFisher g_row_fishers[coop::kMaxPlayers];
 
+void SayFish(const char *what, coop::PlayerNo player, long long tick, const std::string &more = {}) {
+    Say(std::string("row: fish ") + what + " player=" + std::to_string(player.number()) + " tick=" + std::to_string(tick) + (more.empty() ? "" : " " + more));
+}
+
+void ToPhase(RowFisher &fisher, FishPhase phase) {
+    fisher.phase = phase;
+    fisher.frames = -1;
+}
+
+// The nearest spot to the player with ground under it, no wall round it, and fishing water in front as far as the row casts.
+bool FindWater(CScene *scene, CActionChara *body, RowFisher &fisher) {
+    constexpr int kMost = 1024;
+    const std::unique_ptr<CCPoly[]> polys(new CCPoly[kMost]);
+    float at[4]{};
+    body->GetPosition(at);
+    for (int ring = 1; ring <= 80; ++ring) {
+        const int ways = 8 * ring;
+        for (int way = 0; way < ways; ++way) {
+            const float turn = 6.2831853f * static_cast<float>(way) / static_cast<float>(ways);
+            float       from[4] = {at[0] + 30.0f * static_cast<float>(ring) * std::sin(turn), at[1] + 40.0f, at[2] + 30.0f * static_cast<float>(ring) * std::cos(turn), 1.0f};
+            mgVu0FBOX   box{};
+            for (int axis = 0; axis < 3; ++axis) {
+                box.min[axis] = from[axis] - (axis == 1 ? 300.0f : 30.0f);
+                box.max[axis] = from[axis] + 30.0f;
+            }
+            box.min[3] = box.max[3] = 1.0f;
+            float     hit[4]{};
+            const int count = scene->GetColPoly(polys.get(), box, kMost);
+            const int under = count > 0 ? CheckHitVertical(polys.get(), count, from, -300.0f, hit, 1) : -1;
+            if (under < 0 || polys[static_cast<std::size_t>(under)].area_kind == COL_AREA_FISHING_WATER) {
+                continue;
+            }
+            float spot[4] = {from[0], hit[1], from[2], 1.0f};
+            bool  clear = std::none_of(std::begin(g_row_fishers), std::end(g_row_fishers), [&](const RowFisher &taken) { // (not where one stands already)
+                return taken.stands && std::hypot(taken.spot[0] - spot[0], taken.spot[2] - spot[2]) < 60.0f;
+            });
+            for (int side = 0; side < 4 && clear; ++side) {
+                float eye[4] = {spot[0], spot[1] + 10.0f, spot[2], 1.0f}, wall[4]{};
+                float to[4] = {spot[0] + (side == 0 ? 15.0f : side == 1 ? -15.0f : 0.0f), spot[1] + 10.0f, spot[2] + (side == 2 ? 15.0f : side == 3 ? -15.0f : 0.0f), 1.0f};
+                clear = CheckHit(polys.get(), count, eye, to, wall, 0, 1) < 0;
+            }
+            for (int facing = 0; clear && facing < 16; ++facing) {
+                const float yaw = 0.39269908f * static_cast<float>(facing) - 3.1415927f;
+                bool        water = true;
+                for (const float far_out : {160.0f, 250.0f}) {
+                    float cast[4] = {spot[0] + far_out * std::sin(yaw), spot[1], spot[2] + far_out * std::cos(yaw), 1.0f};
+                    water = water && CheckCasting(scene, spot, cast) != 0;
+                }
+                if (water) {
+                    std::copy(spot, spot + 4, fisher.spot);
+                    fisher.yaw = yaw;
+                    fisher.stands = true;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+void FishShot(const char *what, coop::PlayerNo player, long long tick) {
+    if (std::getenv("DC2_ROW_FISH_SHOTS") == nullptr || std::getenv("DC2_ROW_LOG") == nullptr) {
+        return;
+    }
+    std::vector<std::uint8_t>   pixels;
+    std::uint32_t               width = 0, height = 0;
+    const std::string           name = std::string(what) + "-" + std::to_string(player.number());
+    const std::filesystem::path path = std::filesystem::path(std::getenv("DC2_ROW_LOG")).parent_path() / ("fish-" + name + ".png");
+    const bool ok = (gfx::ReadbackTexture(gfx::kPreviousFrame, pixels, width, height) || gfx::ReadbackFrame(pixels, width, height)) &&
+                    gfx::WritePng(path, pixels.data(), width, height);
+    SayFish("shot", player, tick, name + " ok=" + (ok ? "1" : "0"));
+}
+
+// The rod in the hero's own record, its own weapon in the bag as the menu's equip leaves it, and the fishing asked as a menu's close asks it.
+void AskWithRod(coop::PlayerNo player, long long tick) {
+    if (coop::BeginOwnPass(player)) {
+        CUserDataManager *const user = GetUserDataMan();
+        CGameDataUsed *const    end = user->used_data + GetNowBagMax(ITEM_BOARD_ALL);
+        CGameDataUsed *const    place = std::find_if(user->used_data, end, [](const CGameDataUsed &one) { return one.item_no <= 0; });
+        if (place != end) {
+            place->CopyGameData(coop::rod::Slot());
+            SetFishingGamePreEquip(place);
+        }
+        user->SetChrEquipDirect(coop::rod::Holder().chr_no(), ITEM_ID_FISHING_ROD);
+        coop::EndOwnPass();
+    }
+    coop::PlayerAsks asks;
+    asks.fishing.pieces = PortLoopNo == LOOP_DUNGEON ? coop::PlayerFishing::kDng : coop::PlayerFishing::kTownStart;
+    asks.fishing.fishing = true;
+    asks.fishing.rod = ITEM_ID_FISHING_ROD;
+    asks.fishing.bait = 0x11F; // (fishing.cpp EsaInfo's first)
+    coop::KeepAsks(player, asks);
+    SayFish("asked", player, tick);
+}
+
+void FishRow(const LocalRow::Setup &setup, long long at, long long tick) {
+    const auto    player = coop::PlayerNo::FromNumber(setup.player);
+    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
+    CScene       *scene = GetMainScene();
+    if (at < setup.tick || body == nullptr || scene == nullptr) {
+        return;
+    }
+    RowFisher         &fisher = g_row_fishers[player->row()];
+    const int          frame = fisher.frames;
+    coop::PlayerInput &pad = coop::TickRow(*player).pad; // the next step's, the same on every copy
+    // (a copy whose own menu is open has two frame ends to a frame of the world: counted twice, its fisher cast 48 frames before the other copy's)
+    if (at == fisher.ran) {
+        pad = fisher.left;
+        coop::TickRow(*player).pad_image = false;
+        return;
+    }
+    fisher.ran = at;
+    const coop::FishingSeen seen = coop::FishingSeenOf(*player);
+    const auto press = [&](int no) { pad.buttons |= PadCtrl.btn[no].config & PAD_CTRL_BUTTON_MASK; };
+    if (fisher.phase > FishPhase::kRod && fisher.phase < FishPhase::kOver && !seen.runs) {
+        SayFish("lost", *player, tick, "phase=" + std::to_string(static_cast<int>(fisher.phase)));
+        ToPhase(fisher, FishPhase::kOver);
+    }
+    switch (fisher.phase) {
+        case FishPhase::kWater: {
+            const bool found = FindWater(scene, body, fisher);
+            SayFish("water", *player, tick, "found=" + std::to_string(found) + " at " + std::to_string(fisher.spot[0]) + " " + std::to_string(fisher.spot[2]));
+            if (found) {
+                body->SetPosition(fisher.spot[0], fisher.spot[1], fisher.spot[2]);
+                body->SetRotation(0.0f, fisher.yaw, 0.0f);
+                body->ResetDAPosition();
+            }
+            ToPhase(fisher, found || PortLoopNo == LOOP_DUNGEON ? FishPhase::kRod : FishPhase::kOver); // (a floor without water: the rod alone)
+            break;
+        }
+        case FishPhase::kRod:
+            if (frame == 30) {
+                AskWithRod(*player, tick);
+            }
+            if (seen.runs && seen.ready) {
+                SayFish("ready", *player, tick, "rod=" + std::to_string(seen.rod) + " bait=" + std::to_string(seen.bait));
+                ToPhase(fisher, FishPhase::kShore);
+            } else if (frame == 600) {
+                SayFish("none", *player, tick);
+                ToPhase(fisher, FishPhase::kOver);
+            }
+            break;
+        case FishPhase::kShore:
+            if (frame == 20) {
+                FishShot("stand", *player, tick);
+            } else if (!fisher.stands) { // (no water: a walk with the rod, and away with it)
+                pad.stick.ly = frame > 40 && frame < 80 ? 255 : pad.stick.ly;
+                if (frame == 120) {
+                    coop::rod::StopFishing(*player);
+                    SayFish("stops", *player, tick, "runs=" + std::to_string(coop::FishingSeenOf(*player).runs));
+                    ToPhase(fisher, FishPhase::kOver);
+                }
+            } else if (frame == 40 || frame == 100) { // (the casting point, then the cast)
+                press(PAD_BTN_FISH_ACTION);
+            } else if (frame >= 60 && frame < 75) {
+                pad.stick.ly = 0; // (farther out)
+            } else if (frame == 160) {
+                SayFish("cast", *player, tick, "mode=" + std::to_string(seen.mode));
+                ToPhase(fisher, FishPhase::kWait);
+            }
+            break;
+        case FishPhase::kWait: { // (its mark over the head: the fish pulls; a slot is the player's in its own pass)
+            bool bites = false;
+            if (coop::BeginOwnPass(*player)) {
+                bites = (scene->chara[scene->player_chara].status & SCENE_CHARA_EXCLAMATION) != 0;
+                coop::EndOwnPass();
+            }
+            if (frame == 60) {
+                FishShot("wait", *player, tick);
+            }
+            if (bites || frame >= 2400) {
+                fisher.fish = seen.fish;
+                SayFish("bites", *player, tick, "yes=" + std::to_string(bites) + " fish=" + std::to_string(seen.fish) + " waited=" + std::to_string(frame));
+                pad.stick.lx = 255;
+                ToPhase(fisher, bites ? FishPhase::kBattle : FishPhase::kOver);
+            }
+            break;
+        }
+        case FishPhase::kBattle:
+            if (frame < 20) {
+                pad.stick.lx = 255;
+            } else if (frame >= 25 && frame < 45) {
+                pad.stick.lx = 0;
+            } else if (frame >= 50 && frame < 70) {
+                pad.stick.ly = 255;
+            } else if (frame >= 75 && frame < 95) {
+                press(PAD_BTN_FISH_REEL);
+            }
+            if (frame == 92) {
+                FishShot("reel", *player, tick);
+            } else if (frame == 95 && coop::BeginOwnPass(*player)) { // (the game ends a fight itself from its frame 100 on)
+                int won = 0;
+                {
+                    const coop::FisherBodyIn in;
+                    won = InitSuccess(scene);
+                    if (won != 0) {
+                        EndFishBattle();
+                        SetNextMode(FISHING_CHARA_MODE_SUCCESS);
+                    }
+                }
+                coop::EndOwnPass();
+                SayFish("won", *player, tick, "yes=" + std::to_string(won) + " fish=" + std::to_string(coop::FishingSeenOf(*player).fish));
+                ToPhase(fisher, FishPhase::kCatch);
+            }
+            break;
+        case FishPhase::kCatch:
+            if (frame == 60 || frame == 180) {
+                FishShot(frame == 60 ? "lift" : "catch", *player, tick);
+            } else if (frame == 200) { // (the game's own way out, as DC2_ROW_FISH_END's)
+                std::string caught;
+                coop::WithBagInGame(*player, [](void *arg) { // (what is in its own bag now)
+                    for (const CGameDataUsed &one : GetUserDataMan()->used_data) {
+                        if (one.item_no > 0 && one.used_type == USED_ITEM_TYPE_FISH) {
+                            *static_cast<std::string *>(arg) += " " + std::to_string(one.item_no) + ":" + std::to_string(one.data.fish.size);
+                        }
+                    }
+                }, &caught);
+                SayFish("bag", *player, tick, "fish:" + caught);
+                SayFish("holds", *player, tick, "fish=" + std::to_string(seen.fish) + " struck=" + std::to_string(fisher.fish) + " rod=" + std::to_string(seen.rod) + " bait=" + std::to_string(seen.bait));
+                coop::rod::StopFishing(*player);
+                ToPhase(fisher, FishPhase::kOver);
+            }
+            break;
+        case FishPhase::kOver:
+            if (frame == 0) {
+                SayFish("over", *player, tick);
+            }
+            break;
+    }
+    coop::TickRow(*player).pad_image = false; // (a pass of this frame end may have built the pad's image already: BuildPadImages)
+    fisher.left = pad;
+    ++fisher.frames;
+}

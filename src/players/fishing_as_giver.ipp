@@ -232,6 +232,17 @@ bool FishingServed() {
     return stage.loop != 0 && stage.mode != FISHING_CHARA_MODE_SUCCESS;
 }
 
+FishingSeen FishingSeenOf(PlayerNo player) {
+    FishingSeen seen;
+    if (fisher::Fishes(player)) {
+        fisher::With(player, [&] {
+            const FishingStage stage = StageNow();
+            seen = {true, stage.loop != 0, stage.mode, stage.fish, stage.bait, GetNowSubGameInfo()->rod_no};
+        });
+    }
+    return seen;
+}
+
 bool FishingHeld() {
     return g_held_fishing.fisher && !SubGameTakerNow();
 }

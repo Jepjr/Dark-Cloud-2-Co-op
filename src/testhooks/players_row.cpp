@@ -163,7 +163,7 @@
 // with a walk in their route> tick=<t>", a line a town, as the game's own schedule has them at every progress, by day and night.
 // The support character rows (test_support.py): DC2_ROW_SUPPORT, DC2_ROW_GAUGE, DC2_ROW_WEAR, DC2_ROW_NPC_HOURS, DC2_ROW_LEVEL: players_support.ipp.
 // The blink row (test_faces.py): DC2_ROW_EYES=1: players_lines.ipp EyeLines.
-// The fisher's row (test_fishing_body.py): DC2_ROW_FISH="<tick>:<player>:0", DC2_ROW_FISH_SHOTS=1, DC2_ROW_FISH_HELD=<player>,
+// The fishers' row (test_fishing_own.py): DC2_ROW_FISH="<tick>:<player>:0;...", DC2_ROW_FISH_SHOTS=1: players_fish.ipp.
 // The story door rows (test_story_doors.py; s9-story-doors): DC2_ROW_STORY="<tick>:<flag>:<value>;..." sets the save's story flags by the
 // game's own call (a script's set_save_flag), on every copy: "row: story flag=<f> value=<v> was=<w> tick=<t>"; and says each tick "row: story
 // tick=<t> map=<m> event=<n> <flag>=<v> ... fade=<the screen's cover> music=<its share> hidden=<characters not shown>". DC2_ROW_DOOR=
@@ -388,7 +388,7 @@ struct LocalRow {
     std::string        editor_told;
     std::vector<Setup> townsfolk; // DC2_ROW_TOWNSFOLK (value: none)
     const CList<mgCTexAnimeData> *eyes_said[coop::kMaxPlayers][MG_TEX_ANIME_GROUP_MAX]{}; // DC2_ROW_EYES: the record last said of each player's groups
-    std::vector<Setup> fishers;   // DC2_ROW_FISH (value: none; its first plays, the others only ask to fish at their tick, value 1: end the fishing that runs)
+    std::vector<Setup> fishers;   // DC2_ROW_FISH (value: none; each its own fisher)
     std::string        hands_said; // ... and the hands the town's draw drew (SayHands)
     std::string        parts_said; // DC2_ROW_TOWN_PARTS: what was last said, and when
     long long          parts_tick = -1;

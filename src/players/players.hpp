@@ -347,6 +347,12 @@ bool MusicAsGiver(const BodiesToLoad &bodies);
 // Whether the fishing that runs is one another copy can load as it stands (state_carry.hpp SetFishingServed); whether one was loaded here for a
 // state not put yet, which nothing of the game may see run (taker.cpp CoopSeamSubGameAside); and each world step's look whether it is still for one.
 bool FishingServed();
+// That player's fishing as it stands (a row's read): whether it runs and is loaded, its mode (FISHING_CHARA_MODE_*), its fish, bait and rod (-1: none).
+struct FishingSeen {
+    bool runs = false, ready = false;
+    int  mode = 0, fish = -1, bait = -1, rod = -1;
+};
+FishingSeen FishingSeenOf(PlayerNo player);
 bool FishingHeld();
 void HeldFishingStep();
 void OnFishingHeldForTest(void (*act)()); // a row's act in the frame one is held, before that frame's step
