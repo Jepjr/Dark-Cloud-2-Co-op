@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/finds.hpp"
 #include "coop/core/town_map.hpp"
@@ -61,6 +62,8 @@ bool UncarriedParts(Uncarried (&parts)[kUncarried]) {
 // The record as this copy's group had it at the last compare (words.hpp).
 constexpr std::uint32_t kNotSaid = 0xFFFFFFFFu; // (no place's word)
 
+constexpr int kWhereWords = 7; // CONST. a member's in Shadow::where
+
 struct Shadow {
     u32                        story[SAVE_BIT_FLAG_MAX / 32];
     CMapFlagData               maps[SAVE_MAP_FLAG_MAX];
@@ -98,7 +101,7 @@ struct Shadow {
     std::uint32_t              items[kMaxPlayers][between::kWords]; // ... of its items between players
     std::uint32_t              half[kMaxPlayers];                // whether each member's talk is half done, as last said (kNotSaid: said anew)
     std::uint32_t              keeper[kHeroesKept];              // whose each person's numbers were (its number; 0: nobody's)
-    std::uint32_t              where[1 + 6 * kMaxPlayers]; // the map, then each member's arrival, exact place, floor and its build or its house, the villagers loaded and the town's part (kNotSaid: said at the next look)
+    std::uint32_t              where[1 + kWhereWords * kMaxPlayers]; // the map, then each member's arrival, exact place, floor and its build or its house, the villagers loaded, the town's part and its fall (kNotSaid: said at the next look)
 
     Record View() {
         Record record;
@@ -612,6 +615,7 @@ PlayerAway StandsAs(PlayerNo player) {
     row.build = floor ? row.build : 0;
     // (no floor: in a town, the door of the house its group stands behind, 0 outdoors: a place's key, players PlaceKey; s9-town-record)
     row.house = !floor && CurrentPlace() == Place::kTown ? DoorBehind() : 0;
+    row.down = DownWordOf(player);
     row.half = TalkIsHalf(player) ? PlayerAway::kHalfOfWorld | PlayerAway::kHalfOwn : 0; // (a new friend's save has the half that talk did so far)
     return row;
 }
@@ -677,7 +681,7 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
     const std::uint32_t map = StandsAs(*AllPlayers().begin()).map;
     const bool          moved = std::exchange(s.where[0], map) != map;
     for (PlayerNo player : AllPlayers()) {
-        std::uint32_t *const said = &s.where[1 + 6 * player.row()];
+        std::uint32_t *const said = &s.where[1 + kWhereWords * player.row()];
         // (a member with no body here yet stands here too: at a dungeon's floor list only the game's own body is loaded)
         if (BodyOf(player) == nullptr && (stands == 0 || !roster::In(player) || SessionRow(player).away.away)) {
             continue;
@@ -703,6 +707,9 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
         if (said[5] != as.part) {
             said[5] = as.part;
             own.push_back(WorldWord{WorldWhat::kPart, 0, as.part});
+        }
+        if (std::exchange(said[6], as.down) != as.down) {
+            own.push_back(WorldWord{WorldWhat::kDown, 0, as.down});
         }
         if (said[2] != stood[0] || said[3] != stood[1]) {
             said[2] = stood[0];

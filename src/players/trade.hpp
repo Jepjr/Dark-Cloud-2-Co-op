@@ -16,6 +16,7 @@
 // Game-free: built into the selftest.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -59,6 +60,7 @@ struct Counts {
     unsigned cancelled = 0; // ... that the player took back
     unsigned traded = 0;    // trades the player was one of the two of
     unsigned apart = 0;     // ... of the refused: picks of a character whose player is in another place, the host's Trade only together on
+    unsigned hand_home = 0; // times what its open menu held went to its bag as a yes came in (trade_gear.cpp Hold): the menu reads its hand anew
     friend constexpr bool operator==(const Counts &, const Counts &) = default;
 };
 Counts CountsOf(PlayerNo player);
@@ -95,6 +97,19 @@ bool          SaysYes(int index, std::uint32_t word);
 // Another group's word put in, on every copy of this one at one tick. WordFits: one a player can have said.
 bool WordFits(int index, std::uint32_t word);
 void PutWord(PlayerNo player, int index, std::uint32_t word);
+// The word just put in is the yes to an ask of this group's own player, and the trade is one here (crossed asks: done already): the hero that
+// player gave, whose numbers come with it. Once; nothing in any other group, for a yes heard again or one that is no trade here, or for a badge.
+struct Settling {
+    PlayerNo asker;
+    HeroId   hero;
+};
+std::optional<Settling> TakeSettling();
+void HandHome(PlayerNo player); // (counted: Counts::hand_home)
+// The bag of a player whose ask waits for an answer from another place, as the ask was said: a sum a place, 0 for an empty one.
+constexpr int kBagPlaces = 150;
+bool BagUnkept(PlayerNo player);
+void KeepBag(PlayerNo player, const std::array<std::uint64_t, kBagPlaces> &sums);
+const std::array<std::uint64_t, kBagPlaces> &BagKept(PlayerNo player);
 // Who has the hero's numbers from here: the Roster's player, or, once another group's yes is in, the one it gave the hero to
 // (the bodies change some frames later).
 std::optional<PlayerNo> KeeperOf(HeroId person);

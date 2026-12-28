@@ -212,6 +212,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         GiveScroll();
     }
     SupportRows(at);
+    GearRows(at);
     if (const auto held = coop::seal::HeldNow(); g_row.keeper_gone && held && held->swaps && !held->asked) {
         g_row.keeper_gone = false;
         const auto refusal = coop::roster::Apply(coop::roster::Leave{held->keeper, true});
@@ -513,6 +514,11 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         }
         for (LocalRow::Setup &setup : g_row.lives) {
             if (!setup.done && at >= setup.tick) {
+                SetLife(setup, at);
+            }
+        }
+        for (LocalRow::Setup &setup : g_row.way_lives) {
+            if (!setup.done && at >= setup.tick && !coop::between::OnTheirWay().empty()) {
                 SetLife(setup, at);
             }
         }

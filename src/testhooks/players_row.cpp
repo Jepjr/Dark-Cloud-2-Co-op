@@ -19,6 +19,7 @@
 // DC2_ROW_HP="<tick>:<player>:<rate>" sets the player's hero's life to that rate of its most by the game's own SetHpRate, with
 // its actor in ("row: life player <n> tick=<t> hp=<h>"): 0 is its fall (test_downs.py), above 0 what a powder gives back.
 // DC2_ROW_HP_ONCE=1: one whose player is not here at its tick is let go, not kept until that player is back (test_boss_return.py).
+// DC2_ROW_HP_WAY: the same from that tick on, at the first frame an item is on its way between two bags (test_revive_afar.py).
 // DC2_ROW_HIT="<tick>:<player>:<kind>": one of the game's own attacks, 20 strong, at the player's body for 3 ticks (1 a middling one, 2 one that
 // ignores a block, 3 one that ignores it and throws, 0 none, only the lines); from 5 ticks before it to 40 after, each tick
 // "row: guard <n> tick=<t> prog=<p> flag=<g> life=<l> shield=<shields of light up in the floor, whoever's> reels=<1 its stagger motion, 2 its throw, 0 neither>
@@ -360,6 +361,7 @@ struct LocalRow {
     std::vector<Setup> grown; // DC2_ROW_GROWN
     std::vector<Setup> hits; // DC2_ROW_HIT (value: the hit's kind)
     std::vector<Setup> form_effects; // DC2_ROW_FORM_EFFECT (value: the monster's number)
+    std::vector<Setup> way_lives;  // DC2_ROW_HP_WAY (as DC2_ROW_HP, once an item is on its way between two bags)
     std::vector<Setup> form_lives; // DC2_ROW_FORM_LIFE (value: the badge's life as a rate of its most)
     std::vector<Setup> items;  // DC2_ROW_DROP_ITEM
     std::vector<Setup> actives; // DC2_ROW_ACTIVE_ITEM
@@ -484,6 +486,8 @@ struct LocalRow {
     std::vector<Setup> wears;     // DC2_ROW_WEAR (value: the durability taken)
     std::vector<Setup> npc_hours; // DC2_ROW_NPC_HOURS (value: the hours)
     std::vector<Setup> levels;    // DC2_ROW_LEVEL (value: none)
+    std::vector<Setup> gears;     // DC2_ROW_GEAR (value: what is moved): players_gear.ipp
+    std::string        gear_said; // "row: gear" last said
     std::string        support_said[coop::kMaxPlayers]; // each player's "row: support" last said
     int                order[coop::kMaxPlayers]{}; // DC2_LOCAL_ORDER: the numbers of the seated players, in the order they come in
     unsigned long      took_steps = 0;                // the world's steps at the last frame's end
@@ -501,6 +505,7 @@ LocalRow g_row;
 #include "coop/testhooks/players_fish.ipp"
 #include "coop/testhooks/players_chase.ipp"
 #include "coop/testhooks/players_support.ipp"
+#include "coop/testhooks/players_gear.ipp"
 
 #include "coop/testhooks/players_works.ipp"
 #include "coop/testhooks/players_bags.ipp"

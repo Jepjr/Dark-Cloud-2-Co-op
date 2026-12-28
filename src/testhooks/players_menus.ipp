@@ -5,6 +5,8 @@
 // (the page's own units, 512 by 480), and "row: coop settings tick=<t> force=<v,v,v> own=<v,v,v>" (in force, this copy's file).
 // DC2_ROW_COOP_OWN=<copy>:<tick>:<trade><revive><transitions>[,<copy>:<tick>:...] (each 0 or 1; two at most): at that tick,
 // that copy's own co-op file says so, written by no page (as a joiner's own file says what it says).
+// DC2_ROW_SETTING=<tick>:<setting>:<value> (test_revive_afar.py): from that tick the copy that plays the session's leader changes that session setting (its
+// SessionSettingName), as its page does (ChangeSessionSetting: its command); "row: setting tick=<t> <setting>=<value>" there.
 struct OwnWrite {
     bool      done = true;
     long long tick = 0;
@@ -15,6 +17,7 @@ struct SettingsSaid {
     std::string page, values;
     bool        own_read = false;
     OwnWrite    own[2];
+    bool        changed = false; // (DC2_ROW_SETTING's change is asked)
 };
 SettingsSaid g_settings_said;
 
@@ -149,8 +152,30 @@ void WindowLines(long long tick) {
     Say("row: window tick=" + std::to_string(tick) + line + " file=" + value("\"fullscreen\"") + " " + value("\"width\"") + "x" + value("\"height\""));
 }
 
+void SettingChange(long long tick) {
+    const char *ask = std::getenv("DC2_ROW_SETTING");
+    long long   at = 0;
+    char        name[64];
+    int         value = 0;
+    if (g_settings_said.changed || ask == nullptr || std::sscanf(ask, "%lld:%63[a-z_.]:%d", &at, name, &value) != 3 || tick < at) {
+        return;
+    }
+    const std::optional<coop::PlayerNo> leader = coop::SessionLeader();
+    if (!leader || !coop::testhooks::PlaysHere(*leader)) {
+        return;
+    }
+    for (int i = 0; i < coop::kSessionSettings; ++i) {
+        if (const auto setting = static_cast<coop::SessionSetting>(i); std::strcmp(coop::SessionSettingName(setting), name) == 0) {
+            g_settings_said.changed = true;
+            coop::ChangeSessionSetting(*leader, setting, value);
+            Say("row: setting tick=" + std::to_string(tick) + " " + name + "=" + std::to_string(value));
+        }
+    }
+}
+
 void SettingsLines(long long tick) {
     WindowLines(tick);
+    SettingChange(tick);
     if (!g_settings_said.own_read) {
         g_settings_said.own_read = true;
         int which = 0;

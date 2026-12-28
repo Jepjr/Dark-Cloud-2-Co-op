@@ -2,6 +2,7 @@
 #include "coop/players/trade.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <utility>
@@ -36,6 +37,9 @@ struct Row {
     std::uint32_t           answers_crossed = 0; // ... and the number of the asked's own ask of the player that had no answer here then (0: none)
     std::uint32_t           said[kWords] = {}; // WordOf
     std::optional<PlayerNo> needs; // whom its last pick refused for being elsewhere was of (Counts::apart)
+    std::uint32_t                         bag_of = 0; // the number of the ask its bag was kept for (KeepBag); 0: none
+    std::array<std::uint64_t, kBagPlaces> bag{};
+    std::optional<HeroId>                 settles;    // the hero it gave in the yes just put in (TakeSettling)
 };
 Row g_trade[kMaxPlayers];
 
@@ -96,6 +100,8 @@ void TradePart(PlayerNo player, state::Fields &fields) {
                                         row.needs ? static_cast<std::uint32_t>(row.needs->number()) : 0u};
     std::copy(std::begin(row.said), std::end(row.said), across + 6);
     fields.Field("across", across, sizeof across);
+    fields.Field("bag of", &row.bag_of, sizeof row.bag_of);
+    fields.Field("bag", row.bag.data(), sizeof row.bag);
 }
 
 bool AnyDue() {
@@ -467,6 +473,11 @@ bool YesHere(PlayerNo asked, PlayerNo asker, std::uint32_t number) {
 void PutAnswer(PlayerNo asked, PlayerNo asker, const Word &said) {
     Row       &row = RowOf(asker);
     const bool heard = YesHere(asked, asker, said.number); // (by another's telling)
+    const bool own = row.bound == asked && said.number == WordIn(row.said[0]).number; // (the asker's own group: it alone is bound)
+    const auto settle = [&] {
+        const std::optional<Character> gave = Character::FromNumber(static_cast<int>(said.gets));
+        row.settles = own && gave ? gave->Person() : std::nullopt; // (a hero alone wears gear)
+    };
     RowOf(asked).said[1 + asker.row()] = Bits(said);
     if (said.number == WordIn(row.said[0]).number) {
         if (row.bound == asked) {
@@ -477,6 +488,9 @@ void PutAnswer(PlayerNo asked, PlayerNo asker, const Word &said) {
             row.across = false;
             row.counts.refused += said.yes ? 0 : 1;
         }
+    }
+    if (said.yes && !heard && YesHere(asker, asked, said.whom)) {
+        settle(); // (crossed: that yes brings the hero as its group knew it all the same)
     }
     if (!said.yes || heard || YesHere(asker, asked, said.whom)) {
         return; // (a no; or each group said yes to the other's ask: the same trade, done already)
@@ -494,6 +508,7 @@ void PutAnswer(PlayerNo asked, PlayerNo asker, const Word &said) {
     }
     MakeDue(asker, asked);
     RowOf(asker).heard = RowOf(asked).heard = true;
+    settle();
 }
 } // namespace
 
@@ -511,6 +526,31 @@ void PutWord(PlayerNo player, int index, std::uint32_t word) {
     } else if (asker && *asker != player) {
         PutAnswer(player, *asker, WordIn(word));
     }
+}
+
+std::optional<Settling> TakeSettling() {
+    for (PlayerNo asker : AllPlayers()) {
+        if (const std::optional<HeroId> hero = std::exchange(RowOf(asker).settles, std::nullopt)) {
+            return Settling{asker, *hero};
+        }
+    }
+    return std::nullopt;
+}
+
+void HandHome(PlayerNo player) {
+    ++RowOf(player).counts.hand_home;
+}
+
+bool BagUnkept(PlayerNo player) {
+    const Row &row = RowOf(player);
+    return row.bound && Here(player) && row.bag_of != WordIn(row.said[0]).number;
+}
+void KeepBag(PlayerNo player, const std::array<std::uint64_t, kBagPlaces> &sums) {
+    RowOf(player).bag_of = WordIn(RowOf(player).said[0]).number;
+    RowOf(player).bag = sums;
+}
+const std::array<std::uint64_t, kBagPlaces> &BagKept(PlayerNo player) {
+    return RowOf(player).bag;
 }
 
 std::optional<PlayerNo> KeeperOf(HeroId person) {
@@ -537,7 +577,8 @@ void Moved() {
 
 namespace {
 constexpr std::size_t kRowFixed = 15; // (the words before the kept ones)
-constexpr std::size_t kRowWords = kRowFixed + 2 * kKeptWords + kWords;
+constexpr std::size_t kSaidEnd = kRowFixed + 2 * kKeptWords + kWords; // (then the bag kept: its ask, and two words a place)
+constexpr std::size_t kRowWords = kSaidEnd + 2 + 2 * kBagPlaces;      // (... and last the hand's count)
 } // namespace
 
 std::vector<unsigned char> Bytes() {
@@ -556,6 +597,12 @@ std::vector<unsigned char> Bytes() {
             at[2 * i + 1] = static_cast<std::uint32_t>(row.kept[i].chr_no + 1);
         }
         std::copy(std::begin(row.said), std::end(row.said), at + 2 * kKeptWords);
+        words[kSaidEnd] = row.bag_of;
+        words[kRowWords - 1] = row.counts.hand_home;
+        for (std::size_t i = 0; i < row.bag.size(); ++i) {
+            words[kSaidEnd + 1 + 2 * i] = static_cast<std::uint32_t>(row.bag[i]);
+            words[kSaidEnd + 2 + 2 * i] = static_cast<std::uint32_t>(row.bag[i] >> 32);
+        }
         for (const std::uint32_t word : words) {
             for (int shift = 0; shift < 32; shift += 8) {
                 bytes.push_back(static_cast<unsigned char>(word >> shift));
@@ -591,7 +638,7 @@ bool Take(const unsigned char *bytes, std::size_t size, bool put) {
         fits = fits && wants;
         row.asked = player(words[0]);
         row.wants = wants.value_or(Character::Max());
-        row.counts = Counts{words[2], words[3], words[4], words[5], words[13]};
+        row.counts = Counts{words[2], words[3], words[4], words[5], words[13], words[kRowWords - 1]};
         row.needs = player(words[14]);
         row.due = (words[6] & 1u) != 0;
         row.across = (words[6] & 2u) != 0;
@@ -612,6 +659,11 @@ bool Take(const unsigned char *bytes, std::size_t size, bool put) {
         std::copy_n(words + kRowFixed + 2 * kKeptWords, kWords, row.said);
         for (int i = 0; i < kWords; ++i) {
             fits = fits && (row.said[i] == 0 || WordFits(i, row.said[i]));
+        }
+        row.bag_of = words[kSaidEnd];
+        fits = fits && row.bag_of < kNumbers;
+        for (std::size_t i = 0; i < row.bag.size(); ++i) {
+            row.bag[i] = words[kSaidEnd + 1 + 2 * i] | static_cast<std::uint64_t>(words[kSaidEnd + 2 + 2 * i]) << 32;
         }
     }
     if (fits && put) {

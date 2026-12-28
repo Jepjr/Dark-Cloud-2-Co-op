@@ -3,7 +3,7 @@
 //   the fall: IsRunDeadEvent in the player's key pass asks the death, and the hero's RunScript in its script pass runs the death
 //     program (ACTION_PROG_DEAD: the hero's own fall, max.luau on_death) and writes the floor's event 1200 (recipe 1890: that line moved
 //     into ActionDeadEvent). The program runs as the game runs it; the event is written only when no other member of the place
-//     stands (CoopSeamPlayerFalls). Else the player lies down: the floor is not paused and nobody's pass is held.
+//     stands (CoopSeamPlayerFalls; nor, by the setting, elsewhere: below). Else the player lies down: the floor is not paused and nobody's pass is held.
 //   lying down: the death program ends at once and hands the hero back to its normal program (actionchara.cpp, ACTION_PROG_MAIN at a
 //     program's end), so the player's script pass and its event check do not run while it lies (CoopSeamPlayerLies, recipe 1891): its
 //     hero keeps the death's last pose, its stick turns nothing and its press asks no event (DC1 DCO-273, DCO-280, DCO-431). The
@@ -33,6 +33,9 @@
 //     player's way out by leave.cpp as its menu's); Use an Escape Powder (the item's own: one taken, the same way out); Request help
 //     (CallForHelp: a count view shows on the others' screens). A standing member beside it is asked "Use a Resurrection Powder?":
 //     YES uses one from its own bag on the fallen hero by the Items page's own use (ReviveHero; acts.cpp kRevive), which gets it up.
+//   from another place (Revive from anywhere, s10-revive-from-afar; DC1 coop_deathmenu.cpp:333, DCO-4202, DCO-4206): the player lies as long as any
+//     player of the session stands anywhere (StanderFor); its fall and its calls go to the others as its own word (DownWordOf); a friend's powder
+//     comes as an item on its way does (items_between.hpp) and is used here on the hero, or goes back (PowderReaches).
 #include "coop/players/downs.hpp"
 
 #include <algorithm>
@@ -46,6 +49,7 @@
 #include "coop/players/bags.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/coop_settings.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/leave.hpp"
@@ -64,6 +68,7 @@ namespace {
 struct Downs {
     std::array<bool, kMaxPlayers>          down{};
     std::array<std::uint32_t, kMaxPlayers> help{}; // its calls for help on this floor
+    std::array<bool, kMaxPlayers>          leaves{}; // it lies here still, its own way out to the town taken: to the others elsewhere it lies no more
     struct Smoke {
         int group = 0; // its owner in the floor's effects (its player's alias slot)
         int slot = -1; // its place there; -1 none
@@ -124,10 +129,18 @@ bool Stands(PlayerNo player) {
     return InPlace(player) && !g_downs.down[player.row()] && vitals && (vitals->hp > 0 || BreaksDown(player));
 }
 
-// The one question of a fall and of every tick lying down: a member of the place, not this player, that stands (nothing: nobody).
-std::optional<PlayerNo> StanderBeside(PlayerNo player) {
+// The one question of a fall and of every tick lying down: a member of the place, not this player, that stands; with Revive from anywhere on, a
+// player of the session in another place too, till its own word says it lies down or its defeat runs (nothing: nobody). One that quit, or that the link names gone, is
+// not in the Roster. Two who fall apart in one moment each lie till the other's word is here, then both defeats run.
+std::optional<PlayerNo> StanderFor(PlayerNo player) {
     for (PlayerNo stander : AllPlayers()) {
         if (stander != player && Stands(stander)) {
+            return stander;
+        }
+    }
+    for (PlayerNo stander : AllPlayers()) {
+        if (ReviveFromAnywhere() && stander != player && roster::In(stander) && !InPlace(stander) &&
+            (DownWordOf(stander) & (PlayerAway::kLies | PlayerAway::kDefeat)) == 0) {
             return stander;
         }
     }
@@ -233,7 +246,7 @@ template <class Fn> void RunAs(PlayerNo player, Fn &&block) {
 // The checksum's per-player part "down".
 void DownPart(PlayerNo player, state::Fields &fields) {
     if (g_downs.down[player.row()]) {
-        const unsigned char down = 1;
+        const unsigned char down = g_downs.leaves[player.row()] ? 2 : 1;
         fields.Field("down", &down, sizeof down);
     }
     if (const int broken = FloorRow(player).broken; broken != 0) {
@@ -252,6 +265,20 @@ constexpr float kReviveReach = 30.0f;
 
 bool LiesDown(PlayerNo player) {
     return g_downs.down[player.row()];
+}
+
+std::uint32_t DownWordOf(PlayerNo player) {
+    return !InPlace(player) ? SessionRow(player).away.down
+                            : g_downs.help[player.row()] * PlayerAway::kCall + (g_downs.down[player.row()] && !g_downs.leaves[player.row()] ? PlayerAway::kLies : 0u) + (g_defeat ? PlayerAway::kDefeat : 0u);
+}
+
+bool LiesAnywhere(PlayerNo player) {
+    return (DownWordOf(player) & PlayerAway::kLies) != 0;
+}
+
+bool RevivedFromAnywhere(PlayerNo fallen) {
+    return ReviveFromAnywhere() && roster::In(fallen) && (DownWordOf(fallen) & (PlayerAway::kLies | PlayerAway::kDefeat)) == PlayerAway::kLies &&
+            roster::PersonOf(fallen).has_value();
 }
 
 // The hero of a player at rest while the others play on (its game stopped, or in a long load) is safe, as a broken-down form is (downs.cpp): its player
@@ -290,6 +317,10 @@ bool InMonsterForm(PlayerNo player) { // (read where the player's own battle val
     return held != nullptr && reinterpret_cast<const CBattleCharaInfo *>(held)->chr_no == USER_CHARA_MONSTER;
 }
 
+bool LiesForNobody(PlayerNo player) {
+    return g_downs.down[player.row()] && !StanderFor(player);
+}
+
 bool GetsUp(PlayerNo player) {
     if (!g_downs.down[player.row()] || !BeginOwnPass(player)) {
         return false;
@@ -304,6 +335,7 @@ bool GetsUp(PlayerNo player) {
 void ResetDown(PlayerNo player) {
     g_downs.down[player.row()] = false; // (a smoke goes at the next tick, with its floor row's broken: TidySmoke)
     g_downs.help[player.row()] = 0;
+    g_downs.leaves[player.row()] = false;
 }
 
 bool DefeatRuns() {
@@ -311,7 +343,7 @@ bool DefeatRuns() {
 }
 
 std::uint32_t HelpCalls(PlayerNo player) {
-    return g_downs.help[player.row()];
+    return DownWordOf(player) / PlayerAway::kCall;
 }
 
 bool BagHolds(PlayerNo player, int item_no) {
@@ -355,6 +387,7 @@ void DownLeave(PlayerNo player, int pay) {
     if (!LeaveByMenu(player, 0, 1, 0, price)) {
         return;
     }
+    g_downs.leaves[player.row()] = true;
     LogLine("players: player %d asks to leave lying down by %s\n", player.number(), by_powder ? "an Escape Powder" : "Leave");
 }
 
@@ -370,6 +403,15 @@ std::optional<int> ReviveHero(PlayerNo reviver, int fallen) {
     }
     LogLine("players: player %d revives player %d\n", reviver.number(), fallen);
     return hero->chr_no(); // (down in the Ridepod or the monster form: its own hero, whom it goes back to then)
+}
+
+std::optional<int> PowderReaches(PlayerNo fallen) {
+    CBattleCharaInfo           *info = GetBattleCharaInfo();
+    const std::optional<HeroId> hero = roster::PersonOf(fallen);
+    if (!InPlace(fallen) || !g_downs.down[fallen.row()] || g_defeat || info == nullptr || !AtItsEnd(*info) || !hero) {
+        return std::nullopt;
+    }
+    return hero->chr_no();
 }
 
 void CallForHelp(PlayerNo player) {
@@ -442,7 +484,7 @@ void CoopSeamPlayerFalls(void (*event)(CScene *), CScene *scene) {
         LogLine("players: player %d's form breaks down\n", player.number());
         return;
     }
-    if (const std::optional<PlayerNo> stander = StanderBeside(player)) {
+    if (const std::optional<PlayerNo> stander = StanderFor(player)) {
         g_downs.down[player.row()] = true;
         LogLine("players: player %d falls and lies down: player %d stands\n", player.number(), stander->number());
         return;
@@ -459,8 +501,8 @@ void CoopSeamPlayerFalls(void (*event)(CScene *), CScene *scene) {
 }
 
 // DngPlayerScriptPass (script 1) and DngPlayerEventCheck (0), first (recipe 1891): non-zero while the passing player lies down, so
-// neither runs for it. Life above 0 gets it up first, by the game's own back-to-normal program, run by its script pass. With no other
-// member standing any more, for any reason (the last stander fell, left the session, the floor or the group), its script pass hands the
+// neither runs for it. Life above 0 gets it up first, by the game's own back-to-normal program, run by its script pass. With nobody
+// standing for it any more (StanderFor), for any reason (the last stander fell, left the session, the floor or the group), its script pass hands the
 // hero the game's own death again, as DC1's PlayerDownStep runs the game's death each tick nobody stands to revive (coop_combat_attack.ipp
 // ReviverStands): its RunScript then runs the fall's one rule (CoopSeamPlayerFalls), nobody stands, and the defeat runs. Once it runs,
 // every player lying keeps lying and a later fall lies down: one defeat (DCO-284), whoever was the last to fall or to leave.
@@ -482,6 +524,9 @@ int CoopSeamPlayerLies(CActionChara *body, int script) {
     if (!g_downs.down[player.row()]) {
         return 0;
     }
+    if (!LeaveUnderWay() && DngStatus.mode != DNG_STATUS_EXIT) { // (its way out was given up: it lies on)
+        g_downs.leaves[player.row()] = false;
+    }
     CBattleCharaInfo *info = GetBattleCharaInfo();
     if (info == nullptr || body == nullptr) {
         return 1;
@@ -491,7 +536,7 @@ int CoopSeamPlayerLies(CActionChara *body, int script) {
         return 1;
     }
     if (AtItsEnd(*info)) {
-        if (script == 0 || g_defeat || StanderBeside(player)) { // (the defeat runs already: it keeps lying, one defeat; DCO-284)
+        if (script == 0 || g_defeat || StanderFor(player)) { // (the defeat runs already: it keeps lying, one defeat; DCO-284)
             return 1;
         }
         g_downs.down[player.row()] = false;

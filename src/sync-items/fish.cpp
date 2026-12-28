@@ -21,6 +21,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/item_rule.hpp"
+#include "coop/players/beside_save.hpp"
 #include "coop/sync-items/table.hpp"
 #include "coop/sync-items/things.hpp"
 
@@ -35,6 +36,15 @@ static_assert(sizeof(SavedFish) == 1 + kFishBytes);
 // SHARED, lifetime: process (as photos.cpp g_saved_pictures: set whole at each load of a save, emptied by a new game, read as the table
 // begins on the copy that opens the session). The fish a save kept that had no place in the aquarium.
 std::vector<SavedFish> g_saved_fish;
+// LOCAL, lifetime: session. This copy's saves alone: the fish still coming as each of the images under way was built (photos.cpp PicturesOnTheWay).
+struct FishOnTheWay {
+    struct Save {
+        std::uint64_t              image = 0;
+        std::vector<std::uint64_t> ids;
+    };
+    Save saves[beside::kImages];
+};
+FishOnTheWay g_fish_on_the_way;
 // CONST: the code's own, set once at the copy's start (SetSharedAquarium), the same on every copy of a build.
 CFishAquarium *(*g_shared_aquarium)() = nullptr;
 
@@ -342,6 +352,24 @@ bool LargeMayCome() { // (a head or two of each may be on their way already)
     return PicturesMayCome() && g_things.fish_coming_count < kFishWait - kMaxPlayers;
 }
 
+namespace {
+// A fish that was on its way as a save's image was built is all here: it goes with that save.
+void FishAfterSave(const FishComing &fish) {
+    SavedFish saved;
+    saved.tank = fish.tank;
+    std::memcpy(saved.bytes, fish.bytes, kFishBytes);
+    const std::uint64_t        count = 1;
+    std::vector<unsigned char> bytes{kFishFollow};
+    Put(bytes, &count, 1);
+    Put(bytes, &saved, 1);
+    for (FishOnTheWay::Save &way : g_fish_on_the_way.saves) {
+        if (std::erase(way.ids, fish.id) != 0) {
+            beside::Add(way.image, bytes, true); // (before the pictures, which go to the end)
+        }
+    }
+}
+} // namespace
+
 // One of another group's, on every copy of this one at one frame, in its stream's order (words_had.hpp).
 void PutFish(const WorldThing &thing) {
     FishComing *const coming = ComingOf(thing.id);
@@ -394,6 +422,7 @@ void PutFish(const WorldThing &thing) {
         DropComing(coming);
         return;
     }
+    FishAfterSave(*coming);
     g_things.fish_settle = true;
 }
 
@@ -524,8 +553,17 @@ bool TakeFish(std::span<const unsigned char> &from, Table &into) {
     return true;
 }
 
-void SaveFish(std::vector<unsigned char> &into) {
+void SaveFish(std::vector<unsigned char> &into, std::uint64_t image) {
     std::vector<SavedFish> now = g_saved_fish;
+    if (g_things.begun && image != 0) {
+        FishOnTheWay::Save &way = g_fish_on_the_way.saves[image % beside::kImages];
+        way = {image, {}};
+        for (int i = 0; i < g_things.fish_coming_count; ++i) {
+            if (g_things.fish_coming[i].parts < kFishParts) {
+                way.ids.push_back(g_things.fish_coming[i].id);
+            }
+        }
+    }
     if (g_things.begun) {
         now.clear();
         for (int i = 0; i < g_things.fish_coming_count; ++i) {
@@ -545,19 +583,31 @@ void SaveFish(std::vector<unsigned char> &into) {
     }
 }
 
+void ForgetFishOnTheWay() {
+    g_fish_on_the_way = {};
+}
+bool FishOwed(std::uint64_t image) {
+    const FishOnTheWay::Save &way = g_fish_on_the_way.saves[image % beside::kImages];
+    return way.image == image && !way.ids.empty();
+}
+
+// (more than one run of them: each that came after the save's image was built is one of its own)
 std::size_t GiveFish(std::span<const unsigned char> bytes) {
-    g_saved_fish.clear();
+    if (bytes.empty()) {
+        g_saved_fish.clear();
+    }
     std::uint64_t count = 0;
     if (bytes.size() < kUnsettledBytes || bytes[0] != kFishFollow) {
         return 0;
     }
     std::memcpy(&count, bytes.data() + 1, sizeof count);
     std::span<const unsigned char> rest = bytes.subspan(kUnsettledBytes);
-    if (count > static_cast<std::uint64_t>(kFishWait) || rest.size() < count * sizeof(SavedFish)) {
+    if (count > static_cast<std::uint64_t>(kFishWait) - g_saved_fish.size() || rest.size() < count * sizeof(SavedFish)) {
         coop::LogLine("sync-items: the fish kept beside the save are not whole: none taken\n");
         return 0;
     }
-    for (SavedFish one; g_saved_fish.size() < count && Take(rest, &one, 1);) {
+    SavedFish one;
+    for (std::uint64_t i = 0; i < count && Take(rest, &one, 1); ++i) {
         if (one.tank < kTanks && IsFish(one.bytes)) {
             g_saved_fish.push_back(one);
         } else { // (it alone: the save and the rest load)

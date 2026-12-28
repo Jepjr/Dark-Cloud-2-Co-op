@@ -336,6 +336,12 @@ int AskedOf(CGameDataUsed &item, bool pile) { // how many an ask is for: one, or
     return pile ? std::min(item.GetNum(), 255) : 1;
 }
 
+// Whether the held item is a Resurrection Powder and the page's player lies down where a friend's reaches it (players downs.hpp): put down there, it is
+// used on that player, whatever the pointer is on (a fallen player can use none it is given).
+bool UsesOn(const CGameDataUsed &hand) {
+    return hand.item_no == ITEM_ID_RESURRECTION_POWDER && g_item_page.of && RevivedFromAnywhere(*g_item_page.of) && PutsHere();
+}
+
 // The help window's words on this page (nothing: the game's own stand). The game's texts write the button that decides (O) and the one that
 // takes back (X), as on the Japanese disc, and its font draws them as Cross and Circle on ours (font.cpp DrawGaiji_sub); (#) is Square.
 std::string Words(PlayerNo owner) {
@@ -356,6 +362,9 @@ std::string Words(PlayerNo owner) {
     }
     CGameDataUsed &hand = MenuCommonInfo->have_item;
     if (hand.item_no > 0) {
+        if (UsesOn(hand)) {
+            return Quoted(hand) + "\n(O) Use it on " + name + "\n(X) Keep it";
+        }
         return Quoted(hand) + (!between::MayGo(&hand) ? "" : PutsHere() && !away ? "\n(O) Give it to " + name + "\n(X) Keep it" : "\n(X) Keep it");
     }
     const int place = Pointed();
@@ -377,11 +386,34 @@ std::string Words(PlayerNo owner) {
     return "";
 }
 
+// One powder of the hand's goes to the fallen player; what is left of the pile stays in the hand.
+void Revive(PlayerNo owner, PlayerNo fallen, std::uint32_t id) {
+    CGameDataUsed &hand = MenuCommonInfo->have_item;
+    if (!between::MayGo(&hand) || !AskAct(owner, between::ReviveAct(fallen, id))) {
+        ui::Sound(ui::Se::Refused);
+        return;
+    }
+    g_items[owner.row()].give = Between::Waiting{id, fallen, 0, {}, Quoted(hand), between::End::kNone};
+    LogLine("view: items revive player=%d of=%d\n", owner.number(), fallen.number());
+    const bool more = hand.GetNum() > 1; // (the menu's own view of the act, as Give's)
+    if (more) {
+        hand.AddNum(-1, 1);
+    } else {
+        hand.Init();
+    }
+    MenuCommonInfo->SetHaveItemInfo(more ? 1 : 0, 1);
+    ui::Sound(ui::Se::Decide);
+}
+
 void Give(PlayerNo owner) {
     CGameDataUsed &hand = MenuCommonInfo->have_item;
     Between       &mine = g_items[owner.row()];
     const PlayerNo to = *g_item_page.of;
     const std::uint32_t id = NewId(owner);
+    if (UsesOn(hand)) {
+        Revive(owner, to, id);
+        return;
+    }
     if (!PutsHere() || !between::MayGo(&hand) || !AskAct(owner, between::GiveAct(to, OnBag() ? MenuCommonInfo->cursor : 0, 0, id))) {
         ui::Sound(ui::Se::Refused);
         return;
@@ -462,6 +494,8 @@ void Ends(PlayerNo player) {
         mine.give.end = ended.end;
         if (ended.end == between::End::kFull) {
             SayLine(player, mine.give, ShownName(*mine.give.with) + "'s bag is full.", "their-full");
+        } else if (ended.end == between::End::kUp) {
+            SayLine(player, mine.give, ShownName(*mine.give.with) + " no longer needs the " + mine.give.item + ".", "up");
         } else if ((ended.end == between::End::kBusy || ended.end == between::End::kKept) && IsView(player)) {
             ui::Sound(ui::Se::Refused); // (four are on their way, or the game's rule holds it back by now: in the hand still, no words, as the game has none: items_between.cpp says which)
         }

@@ -33,6 +33,9 @@ inline constexpr const char *kRowWaitingForYou = "Waiting for You";
 // In the row of whoever plays a held story scene's hero now (a scene waits for a hero, not a player), to who set it off (mockup 4b, decision 145).
 inline constexpr const char *kRowNeeded = "Needed for a Story Scene";
 
+// In a fallen player's row: its call for help, and, from another place with Revive from anywhere on, as long as it lies there (DC1's kPartyRowRequest).
+inline constexpr const char *kRowHelp = "Needs Revive";
+
 // A line of no row's (DC1 SetNotice), said in the log.
 void ShowNotice(const std::string &text);
 // A word about one player (DC1 SetPlayerNotice): row, in its party row; text, the whole sentence, the log's. Nothing for the

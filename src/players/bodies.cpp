@@ -37,6 +37,7 @@
 #include "coop/players/body_files.hpp"
 #include "coop/players/bank_order.hpp"
 #include "coop/players/comes_in.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/fish_body.hpp"
 #include "coop/players/event_slot.hpp"
@@ -1104,7 +1105,8 @@ void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
     const std::uint32_t last_part = !InPlace(player) ? was.last_part : CurrentPlace() == Place::kTown ? static_cast<std::uint32_t>(PartsWordOf(player).own) : 0;
     const PlayerAway now{.away = true, .map = keeps_where ? was.map : 0, .stands = keeps_where ? was.stands : 0, .number = was.number,
                          .floor = keeps_where ? was.floor : 0, .build = keeps_where ? was.build : 0, .house = keeps_where ? was.house : 0,
-                         .villagers = keeps_where ? was.villagers : 0, .part = keeps_where ? was.part : 0, .last_part = last_part, .half = keeps_where ? was.half : 0};
+                         .villagers = keeps_where ? was.villagers : 0, .part = keeps_where ? was.part : 0, .last_part = last_part, .half = keeps_where ? was.half : 0,
+                         .down = DownWordOf(player)}; // (its fall is its own wherever it is: its copy says it again only as it changes)
     if (!InPlace(player) || body.object == nullptr) {
         if (roster::In(player)) { // (in the group, its body still to come here: elsewhere now all the same, so no place of this group's
             SessionRow(player).away = now; // loads one, and its next In does)

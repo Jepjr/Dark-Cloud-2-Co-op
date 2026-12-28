@@ -19,6 +19,7 @@ constexpr PlayerRecord kViewRecords[] = {
     {"g_along_boxes", Lifetime::kFloor, ResetAlongBox},
     {"g_items", Lifetime::kSession, ResetItemsBetween, nullptr, nullptr, nullptr, ItemsBetweenPut},
     {"g_down_boxes", Lifetime::kFloor, ResetDownBox},
+    {"g_calls_heard", Lifetime::kSession, ResetCallsHeard},
     {"g_own_part", Lifetime::kTick, ResetOwnPart},
     {"g_own_reads", Lifetime::kSession, ResetOwnReads},
     {"g_views", Lifetime::kSession, ResetActsView, nullptr, nullptr, nullptr, ActsViewPut},

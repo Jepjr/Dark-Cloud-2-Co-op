@@ -23,6 +23,12 @@ namespace coop {
 
 // Whether the player lies down now (its hero fell while another member stood, and has no life yet).
 bool LiesDown(PlayerNo player);
+// ... or, of a player in another place, as its own word says (PlayerAway::down). DownWordOf: that word of any player, its calls for help in it.
+bool          LiesAnywhere(PlayerNo player);
+std::uint32_t DownWordOf(PlayerNo player);
+// Whether a friend may use a Resurrection Powder on the player from the Items page wherever the two are: Revive from anywhere is on, it lies down
+// with no defeat running, and plays a hero (a badge's life is not its own yet).
+bool RevivedFromAnywhere(PlayerNo fallen);
 // Whether the player's Ridepod or monster form stands broken down, its hero about to take over; and whether its breakdown message is up,
 // waiting for its player's press (the view's).
 bool BreaksDown(PlayerNo player);
@@ -34,6 +40,8 @@ bool InMonsterForm(PlayerNo player);
 // Whether the player lying down is up at its next pass: its hero has life again, or its broken form's own hero can take over. Its box goes
 // then, not at that pass: a box holds the world while everyone else here is in a menu (players.hpp HoldFrame), and a held world runs no pass.
 bool GetsUp(PlayerNo player);
+// Whether the player lying down has nobody standing for it any more: the defeat runs at its next pass, and its box goes first, for the same reason.
+bool LiesForNobody(PlayerNo player);
 // Whether the defeat of everyone down runs (its event written, its way out not taken yet): nobody's box is up then.
 bool DefeatRuns();
 // A script set the place's exit flag, with no ending playing (link CoopSeamSceneExit): a loss of its own (debug\test\selftest\test_scene_exits.py names every
@@ -42,7 +50,7 @@ bool DefeatRuns();
 bool SceneLost();
 // A load is over (link CoopSeamLoadEnd): that locomotive's: the others stand beside the first player.
 void LostChaseArrives();
-// The fallen player's calls for help on this floor (kHelp): a count, the same on every copy (view shows each new one).
+// The fallen player's calls for help on the floor it is on (kHelp), here or in another place: a count, the same on every copy (view shows each new one).
 std::uint32_t HelpCalls(PlayerNo player);
 // Whether the player's bag holds one of the game's item item_no (its board and overflow places, as SearchItemOnItemBrd reads them).
 bool BagHolds(PlayerNo player, int item_no);
@@ -56,6 +64,9 @@ enum class DownPay : int { kHalf = 1, kEscapePowder = 2 };
 // the fallen hero beside it (fallen: its number; the hero's index, or nothing: no revive now); a call for help.
 void DownLeave(PlayerNo player, int pay);
 std::optional<int> ReviveHero(PlayerNo reviver, int fallen);
+// A friend's powder is here (items_between.cpp Land, in the fallen player's pass): the hero it goes to; nothing: the player lies down no more, or the
+// defeat runs, and the powder goes back.
+std::optional<int> PowderReaches(PlayerNo fallen);
 void CallForHelp(PlayerNo player);
 
 // The effect a breakdown shows, loaded with the floor's own (form_guard.cpp CoopSeamFloorEffects).

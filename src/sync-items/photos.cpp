@@ -14,7 +14,10 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/beside_save.hpp"
+#include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/shots_on_the_way.hpp"
 #include "coop/sync-items/table.hpp"
 #include "coop/sync-items/things.hpp"
 
@@ -30,6 +33,24 @@ static_assert(sizeof(SavedPicture) == sizeof(PictureRecord) + kPicturePixels);
 // the copy that opens the session). The pictures a save kept that had no place in the album.
 std::vector<SavedPicture> g_saved_pictures;
 
+// What is on its way as a save's image is built, and goes after it (players beside_save.hpp): this copy's own files alone, nothing the step reads.
+// LOCAL, lifetime: session. Each player's own pictures on their way, and the one this copy sends for its player.
+struct OwnOnTheWay {
+    beside::ShotsOnTheWay way;
+    SavedPicture          sent;
+};
+OwnOnTheWay g_own_on_the_way[kMaxPlayers];
+// LOCAL, lifetime: session. The images under way: whether the bytes have pictures at their end, and which of the other groups' it waits for.
+struct PicturesOnTheWay {
+    struct Save {
+        std::uint64_t              image = 0;
+        bool                       follow = false;
+        std::vector<std::uint64_t> ids;
+    };
+    Save saves[beside::kImages];
+};
+PicturesOnTheWay g_pictures_on_the_way;
+
 CInventUserData *Album() {
     CUserDataManager *user = GetSaveData() != nullptr ? GetUserDataMan() : nullptr;
     return user != nullptr ? &user->invent_data : nullptr;
@@ -39,6 +60,11 @@ const unsigned char *PixelsOf(const CInventUserData &album, int place) {
 }
 PictureRecord RecordOf(const USER_PICTURE_INFO &photo) {
     return PictureRecord{static_cast<std::int16_t>(photo.is_new != 0 ? 1 : 0), photo.map_no, photo.npc_no, photo.monster_no, photo.unk_8, photo.neta_id};
+}
+PictureRecord RecordIn(const PlayerShotWord &shot) {
+    USER_PICTURE_INFO photo{};
+    std::memcpy(static_cast<void *>(&photo), shot.record.data(), sizeof photo);
+    return RecordOf(photo);
 }
 std::uint64_t WholeOfPicture(PictureRecord record, const unsigned char *pixels) { // (never 0: an empty place's)
     record.is_new = 0;
@@ -192,12 +218,54 @@ bool PicturesMayCome() { // (a head or two may be on their way already)
     return g_things.coming_count < kPicturesWait - kMaxPlayers;
 }
 
+namespace {
+void AfterSave(PicturesOnTheWay::Save &way, const PictureRecord &record, const unsigned char *pixels) {
+    std::vector<unsigned char> bytes;
+    if (!std::exchange(way.follow, true)) {
+        bytes.insert(bytes.end(), kUnsettledBytes, kPicturesFollow);
+    }
+    Put(bytes, &record, 1);
+    Put(bytes, pixels, kPicturePixels);
+    beside::Add(way.image, bytes, false);
+}
+
+SavedPicture SavedFrom(const PlayerShot &picture) {
+    SavedPicture saved;
+    saved.record = RecordIn(picture);
+    std::memcpy(saved.pixels, picture.pixels.data(), kPicturePixels);
+    return saved;
+}
+
+// The player's own pictures that are not in the album yet, as a save's image is built. Those whose pixels this copy has go into the save now:
+// the ones its step has not run, and, on the copy that sends them, the ones on their way. The rest is owed (players shots_on_the_way.hpp).
+void TakeOwn(PlayerNo player, std::uint64_t image, std::vector<SavedPicture> &now) {
+    EachKeptPicture(player, [](const PlayerShot &picture, void *with) { static_cast<std::vector<SavedPicture> *>(with)->push_back(SavedFrom(picture)); }, &now);
+    const auto &asks = OwnRow(player).pictures.asks;
+    const auto  shot = [](const PlayerPictures::One &one) { return !one.picture.empty() && !one.ask.act; };
+    const auto  shots = static_cast<int>(std::ranges::count_if(asks, shot));
+    const OwnComing &own = g_things.own[player.row()];
+    OwnOnTheWay     &on_the_way = g_own_on_the_way[player.row()];
+    auto             take = on_the_way.way.Image(image % beside::kImages, own.serial, own.done, shots);
+    if (take.sent) {
+        now.push_back(on_the_way.sent);
+    }
+    for (const PlayerPictures::One &one : asks) {
+        if (!one.picture.empty() && (one.ask.act || take.unsent-- > 0)) {
+            now.push_back(SavedFrom(one.picture.front()));
+        }
+    }
+}
+} // namespace
+
 // One of another group's, on every copy of this one at one frame. Its stream's order is kept (words_had.hpp), so a part is the next one or
 // of a picture that is not wanted here: gone, here already, or refused.
 void PutPicture(const WorldThing &thing) {
     PictureComing *const coming = ComingOf(thing.id);
     if (thing.say == ThingSay::kPhotoGone) {
         MarkGone(thing.id, 0);
+        for (PicturesOnTheWay::Save &way : g_pictures_on_the_way.saves) {
+            std::erase(way.ids, thing.id);
+        }
         if (coming != nullptr) {
             DropComing(coming);
         }
@@ -236,11 +304,21 @@ void PutPicture(const WorldThing &thing) {
         DropComing(coming);
         return;
     }
+    for (PicturesOnTheWay::Save &way : g_pictures_on_the_way.saves) {
+        if (std::erase(way.ids, coming->id) != 0) {
+            AfterSave(way, coming->record, coming->pixels);
+        }
+    }
     g_things.pictures_settle = true;
 }
 
 // At each frame's end, on every copy alike: what is gone leaves the album, then what is all here takes the places free, in its order.
 void SettlePictures(bool in_hands) {
+    for (PlayerNo player : AllPlayers()) {
+        if (SessionRow(player).away.away) {
+            OwnOnTheWayPut(player);
+        }
+    }
     CInventUserData *album = Album();
     if (!g_things.begun || !g_things.pictures_settle || album == nullptr || in_hands) {
         return;
@@ -266,6 +344,21 @@ void SettlePictures(bool in_hands) {
     if (wait > 0) {
         coop::LogLine("sync-items: the album is full: %d pictures of players elsewhere wait for a place\n", wait);
     }
+}
+
+void ForgetOwnOnTheWay(PlayerNo player) {
+    g_own_on_the_way[player.row()] = {};
+}
+void OwnOnTheWayPut(PlayerNo player) { // (what came meanwhile came to the state put in here)
+    g_own_on_the_way[player.row()].way.Over();
+}
+void ForgetPicturesOnTheWay() {
+    g_pictures_on_the_way = {};
+}
+bool PicturesOwed(std::uint64_t image) {
+    const std::size_t slot = image % beside::kImages;
+    return g_pictures_on_the_way.saves[slot].image == image &&
+           (!g_pictures_on_the_way.saves[slot].ids.empty() || std::ranges::any_of(g_own_on_the_way, [&](const OwnOnTheWay &own) { return own.way.Owes(slot); }));
 }
 
 // As the table begins: what is in the album, and what the save kept beside it, is every group's alike.
@@ -336,9 +429,14 @@ bool TakePictures(std::span<const unsigned char> &from, Table &into) {
     return true;
 }
 
-void SavePictures(std::vector<unsigned char> &into) {
+namespace {
+void TakeOwn(PlayerNo player, std::uint64_t image, std::vector<SavedPicture> &now);
+}
+
+void SavePictures(std::vector<unsigned char> &into, std::uint64_t image) {
     std::vector<SavedPicture> now = g_saved_pictures;
-    if (g_things.begun) {
+    const bool                begun = g_things.begun;
+    if (begun) {
         now.clear();
         for (int i = 0; i < g_things.coming_count; ++i) {
             const PictureComing &one = g_things.coming[i];
@@ -348,6 +446,20 @@ void SavePictures(std::vector<unsigned char> &into) {
                 std::memcpy(saved.pixels, one.pixels, kPicturePixels);
             }
         }
+    }
+    if (begun && image != 0) {
+        PicturesOnTheWay::Save &way = g_pictures_on_the_way.saves[image % beside::kImages];
+        way = {};
+        way.image = image;
+        for (PlayerNo player : AllPlayers()) {
+            TakeOwn(player, image, now);
+        }
+        for (int i = 0; i < g_things.coming_count; ++i) {
+            if (g_things.coming[i].parts < kPictureParts) {
+                way.ids.push_back(g_things.coming[i].id);
+            }
+        }
+        way.follow = !now.empty();
     }
     if (!now.empty()) {
         into.insert(into.end(), kUnsettledBytes, kPicturesFollow);
@@ -387,11 +499,6 @@ USER_PICTURE_INFO PhotoFrom(const PictureRecord &record) {
     photo.unk_8 = record.unk_8;
     photo.neta_id = record.neta_id;
     return photo;
-}
-PictureRecord RecordIn(const PlayerShotWord &shot) {
-    USER_PICTURE_INFO photo{};
-    std::memcpy(static_cast<void *>(&photo), shot.record.data(), sizeof photo);
-    return RecordOf(photo);
 }
 
 // All of it is here: to the player's step on this frame; with no place free, or its step behind, it waits as another group's does.
@@ -438,8 +545,12 @@ WorldThing SayOwnAsk(const PictureAsk &ask) {
     return thing;
 }
 
-void SayOwnPicture(ThingsSaid &say, std::uint64_t serial, bool menus, const PlayerShot &picture) {
+void SayOwnPicture(ThingsSaid &say, PlayerNo player, std::uint64_t serial, bool menus, const PlayerShot &picture) {
     const PictureRecord record = RecordIn(picture);
+    OwnOnTheWay &own = g_own_on_the_way[player.row()]; // (for a save made meanwhile: TakeOwn)
+    own.way.sent = serial;
+    own.way.sent_act = menus;
+    own.sent = SavedFrom(picture);
     SayLarge(say, ThingSay::kOwnPicture, ThingSay::kOwnPicturePart, menus ? 1 : 0, serial, record, WholeOfPicture(record, picture.pixels.data()), picture.pixels.data());
 }
 
@@ -454,6 +565,7 @@ void PutOwnPicture(PlayerNo player, const WorldThing &thing) {
         shot.picture = thing.id != 0;
         std::memcpy(shot.record.data(), static_cast<const void *>(&photo), sizeof photo);
         KeptShot(player) = shot;
+        g_own_on_the_way[player.row()].way.shots += shot.picture ? 1 : 0;
         return;
     }
     if (thing.say == ThingSay::kOwnPictureOut || thing.say == ThingSay::kOwnPictureSort) { // (its menu's, each an act; a picture by its id)
@@ -479,6 +591,7 @@ void PutOwnPicture(PlayerNo player, const WorldThing &thing) {
         own.record = head->record;
         own.town = thing.town;
         own.parts = 0;
+        g_own_on_the_way[player.row()].way.Head(thing.id, own.town == 1);
         return;
     }
     if (own.serial == 0 || thing.id != own.serial || thing.rev != own.parts || own.parts >= kPictureParts) {
@@ -489,7 +602,13 @@ void PutOwnPicture(PlayerNo player, const WorldThing &thing) {
     if (++own.parts < kPictureParts) {
         return;
     }
-    if (WholeOfPicture(own.record, own.pixels) == own.whole) {
+    const bool all_in = WholeOfPicture(own.record, own.pixels) == own.whole;
+    for (std::size_t slot = 0; slot < beside::kImages; ++slot) {
+        if (g_own_on_the_way[player.row()].way.Came(own.serial, slot) && all_in) {
+            AfterSave(g_pictures_on_the_way.saves[slot], own.record, own.pixels);
+        }
+    }
+    if (all_in) {
         OwnAllIn(player, own);
     } else { // (on every copy alike)
         coop::LogLine("sync-items: player %d's picture is not what its head says: refused\n", player.number());
@@ -545,7 +664,7 @@ bool RowPicturesWait(int wait) {
 
 int RowPicturesKept() {
     std::vector<unsigned char> bytes;
-    SavePictures(bytes);
+    SavePictures(bytes, 0);
     const std::vector<SavedPicture> before = std::move(g_saved_pictures);
     GivePictures(std::span<const unsigned char>(bytes).subspan(std::min(kUnsettledBytes, bytes.size())));
     int same = 0;

@@ -9,7 +9,9 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/bags.hpp"
+#include "coop/players/acts.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/item_rule.hpp"
 #include "coop/players/items_words.hpp"
@@ -58,7 +60,7 @@ std::uint32_t WhereTo(PlayerNo player, int place) {
     return static_cast<std::uint32_t>(player.number()) | static_cast<std::uint32_t>(std::clamp(place, -1, PlayerUserData::kPlaces - 1) + 1) << 8;
 }
 int PlaceIn(std::uint32_t where) {
-    return static_cast<int>(where >> 8) - 1;
+    return static_cast<int>((where & ~kToRevive) >> 8) - 1;
 }
 
 // Whether the player said it quit: it hears and says nothing more, so what the others have of it is all there is. One who is gone without that
@@ -116,6 +118,10 @@ Note NoteOf(const PlayerAct &act) {
 // first, if it can take it): all of it, or the bag is as it was. false: it had no room.
 bool PutInBag(CGameDataUsed &item, int place, bool overflow) {
     CUserDataManager *user = GetUserDataMan();
+    struct MenuUserLent { // (the game's swap reads the menu's pointer to the user data: on a copy that never opened a menu there is none, acts.cpp)
+        CUserDataManager *was = std::exchange(MenuUserDataManPtr, GetUserDataMan());
+        ~MenuUserLent() { MenuUserDataManPtr = was; }
+    } const lent;
     std::vector<unsigned char> was(sizeof user->used_data);
     std::memcpy(was.data(), static_cast<const void *>(user->used_data), was.size());
     const CGameDataUsed before = item;
@@ -254,12 +260,18 @@ void Receipt(PlayerNo receiver, std::uint32_t id, End end) {
 void Give(PlayerNo giver, const PlayerAct &act, CGameDataUsed &hand) {
     const Note                    note = NoteOf(act);
     const std::optional<PlayerNo> to = PlayerNo::FromRow(note.player - 1);
-    if (!to || *to == giver || note.id == 0 || note.id > kIdMost || hand.item_no <= 0) {
+    const bool                    revives = act.kind == ActKind::kItemRevive;
+    if (!to || *to == giver || note.id == 0 || note.id > kIdMost || hand.item_no <= 0 || (revives && hand.item_no != ITEM_ID_RESURRECTION_POWDER)) {
         return;
     }
     if (!roster::In(*to)) { // (its player left in the frames the act was on its way)
         At(giver, kGave) = Mark(note.id, End::kKept);
         coop::LogLine("items: give player=%d to=%d stays: that player is gone", giver.number(), to->number());
+        return;
+    }
+    if (revives && !RevivedFromAnywhere(*to)) { // (it got up, or was given up, in those frames)
+        At(giver, kGave) = Mark(note.id, End::kUp);
+        coop::LogLine("items: revive player=%d of=%d stays: it lies down no more", giver.number(), to->number());
         return;
     }
     CGameDataUsed part = hand;
@@ -282,19 +294,20 @@ void Give(PlayerNo giver, const PlayerAct &act, CGameDataUsed &hand) {
         coop::LogLine("items: give player=%d to=%d stays: %s", giver.number(), to->number(), may ? "four are on their way" : "it never goes");
         return;
     }
-    if (!HasRoom(*to, part, act.b.no)) {
+    if (!revives && !HasRoom(*to, part, act.b.no)) {
         At(giver, kGave) = Mark(note.id, End::kFull);
         coop::LogLine("items: give player=%d to=%d no room", giver.number(), to->number());
         return;
     }
     Open(giver, *slot, *to, act.b.no, note.id, part);
+    At(giver, *slot * kParcelWords + kTo) |= revives ? kToRevive : 0u;
     if (count < hand.GetNum()) {
         hand.AddNum(-count, 1);
     } else {
         hand.Init();
     }
     At(giver, kGave) = Mark(note.id, End::kGiven);
-    coop::LogLine("items: give player=%d to=%d item=%d count=%d", giver.number(), to->number(), part.item_no, count);
+    coop::LogLine("items: %s player=%d to=%d item=%d count=%d", revives ? "revive" : "give", giver.number(), to->number(), part.item_no, count);
 }
 
 void AskFor(PlayerNo asker, const PlayerAct &act) {
@@ -380,6 +393,15 @@ void Land(PlayerNo receiver, std::uint32_t id) {
     }
     CGameDataUsed item = ItemOf(*parcel);
     const int     item_no = item.item_no;
+    if ((At(parcel->giver, parcel->slot * kParcelWords + kTo) & kToRevive) != 0) { // (in the receiver's pass, as every act)
+        const std::optional<int> hero = PowderReaches(receiver);
+        if (hero) {
+            UseOnHero(item, *hero);
+        }
+        Receipt(receiver, id, hero ? End::kGiven : End::kUp);
+        coop::LogLine("items: powder player=%d from=%d %s", receiver.number(), parcel->giver.number(), hero ? "used" : "goes back: it lies down no more");
+        return;
+    }
     if (!Put(receiver, item, PlaceIn(At(parcel->giver, parcel->slot * kParcelWords + kTo)))) {
         if (!Quit(parcel->giver)) {
             Receipt(receiver, id, End::kFull);
@@ -513,7 +535,7 @@ void Decide() {
 // Back to its giver: the receiver has no room, or said it quit. One who is only gone may have it already, where its own copy plays on, and brings it
 // along: its parcel waits, is saved with the game as every other, and lands in its bag at that save's load.
 bool GoesBack(const Parcel &parcel) {
-    return parcel.receipt == End::kFull || (parcel.receipt == End::kNone && Quit(parcel.to));
+    return NotTaken(parcel.receipt) || (parcel.receipt == End::kNone && Quit(parcel.to));
 }
 void Back(PlayerNo giver, std::uint32_t id) {
     const std::optional<Parcel> parcel = ParcelOf(id, giver);
@@ -529,7 +551,7 @@ void Back(PlayerNo giver, std::uint32_t id) {
         return;
     }
     if (Put(giver, item, -1, true)) { // (else it waits for a free place)
-        At(giver, kGave) = Mark(id, End::kFull);
+        At(giver, kGave) = Mark(id, parcel->receipt == End::kUp ? End::kUp : End::kFull);
         At(giver, parcel->slot * kParcelWords + kId) = 0;
         if (At(parcel->to, kAskId) == id) { // (it was asked for: the asker is told why it did not come)
             Answer(giver, parcel->to, End::kFull);
@@ -558,6 +580,9 @@ bool MayGo(CGameDataUsed *item) {
 PlayerAct GiveAct(PlayerNo to, int place, int count, std::uint32_t id) {
     return ActOf(ActKind::kItemGive, Note{id, to.number()}, place, count);
 }
+PlayerAct ReviveAct(PlayerNo fallen, std::uint32_t id) {
+    return ActOf(ActKind::kItemRevive, Note{id, fallen.number()}, 0, 1);
+}
 PlayerAct AskAct(PlayerNo of, int place, const CGameDataUsed &item, int count, std::uint32_t id) {
     return ActOf(ActKind::kItemAsk, Note{id, of.number(), SumOf(&item), item.item_no}, place, count);
 }
@@ -579,6 +604,7 @@ void Run(PlayerNo player, const PlayerAct &act, CGameDataUsed *hand) {
     const std::uint32_t id = NoteOf(act).id;
     switch (act.kind) {
         case ActKind::kItemGive:
+        case ActKind::kItemRevive:
             if (hand != nullptr) {
                 Give(player, act, *hand);
             }
@@ -747,12 +773,12 @@ bool WordFits(int index, std::uint32_t word) {
     if (index < 0 || index >= kWords) {
         return false;
     }
-    const auto to = [&] { return word == 0 || (PlayerIn(word) && PlaceIn(word) < PlayerUserData::kPlaces); };
+    const auto to = [&](bool parcel) { return word == 0 || ((parcel || (word & kToRevive) == 0) && PlayerIn(word) && PlaceIn(word) < PlayerUserData::kPlaces); };
     const auto mark = [&] { return static_cast<int>(Read(word).end) < static_cast<int>(End::kCount); };
     if (index < kReceiptsAt) {
         const int in = index % kParcelWords;
         const int item_no = static_cast<std::int16_t>(word >> 16); // (an item's first four bytes: its family, then its number)
-        return in == 0 ? item_no == 0 || IsGameItem(item_no) : in == kTo ? to() : in == kId ? word <= kIdMost : true;
+        return in == 0 ? item_no == 0 || IsGameItem(item_no) : in == kTo ? to(true) : in == kId ? word <= kIdMost : true;
     }
     if (index >= kMovedAt) {
         return word <= kIdMost;
@@ -765,7 +791,7 @@ bool WordFits(int index, std::uint32_t word) {
                                   : index == kTakeBy ? word == 0 || (word <= 0xFF && PlayerIn(word)) : index != kTakeId || word <= kIdMost;
     }
     const int item_no = static_cast<int>(word & 0xFFFF);
-    return index == kAskOf ? to() : index == kAskItem ? word == 0 || (IsGameItem(item_no) && (word >> 16) <= 0xFF) : index == kAskId ? word <= kIdMost : true;
+    return index == kAskOf ? to(false) : index == kAskItem ? word == 0 || (IsGameItem(item_no) && (word >> 16) <= 0xFF) : index == kAskId ? word <= kIdMost : true;
 }
 
 void PutWord(PlayerNo player, int index, std::uint32_t word) {
@@ -844,7 +870,8 @@ std::vector<OnItsWay> OnTheirWay() {
     for (PlayerNo giver : AllPlayers()) {
         for (int slot = 0; slot < kParcels; ++slot) {
             if (const std::optional<Parcel> parcel = ParcelAt(giver, slot); parcel && parcel->receipt != End::kGiven) {
-                parcels.push_back(OnItsWay{giver, parcel->to, At(giver, slot * kParcelWords + kFrom), &At(giver, slot * kParcelWords)});
+                const bool revives = (At(giver, slot * kParcelWords + kTo) & kToRevive) != 0; // (used on nobody yet: its giver's, in a save)
+                parcels.push_back(OnItsWay{giver, revives ? giver : parcel->to, At(giver, slot * kParcelWords + kFrom), &At(giver, slot * kParcelWords)});
             }
         }
     }
@@ -853,6 +880,19 @@ std::vector<OnItsWay> OnTheirWay() {
 
 bool PutInGame(CGameDataUsed &item, bool overflow) {
     return PutInBag(item, -1, overflow);
+}
+
+Returned GiveBack(PlayerNo player, CGameDataUsed &item, std::uint32_t id) {
+    if (!HoldsLanding(player) && Put(player, item, -1, true)) {
+        return Returned::kIn;
+    }
+    const std::optional<int> slot = FreeSlot(player);
+    if (!slot) {
+        return Returned::kNo;
+    }
+    Open(player, *slot, player, 0, id, item);
+    Receipt(player, id, End::kFull);
+    return Returned::kOwed;
 }
 
 std::vector<std::array<std::uint32_t, kCells>> Reseat(PlayerNo seat, std::optional<PlayerNo> now) {

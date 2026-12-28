@@ -12,6 +12,8 @@
 #include <cstdio>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/bodies.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -66,8 +68,11 @@ void DrawRows(PlayerNo view) {
     for (PlayerNo player : AllPlayers()) {
         PartyRowShown &row = g_party.shown.rows[static_cast<std::size_t>(player.row())];
         row = {};
-        const std::optional<RowNotice> word = RowNoticeOf(player);
-        const bool                     in = roster::In(player);
+        const bool               in = roster::In(player);
+        std::optional<RowNotice> word = RowNoticeOf(player);
+        if (!word && in && !InPlace(player) && RevivedFromAnywhere(player)) { // (nobody walks past it there: its row says it, called or not)
+            word = RowNotice{kRowHelp, 1.0f};
+        }
         if (player == view || !(in || word)) { // (a player who left keeps its row for its word's time: its face and the word)
             continue;
         }
@@ -84,7 +89,7 @@ void DrawRows(PlayerNo view) {
         std::snprintf(row.name_text, sizeof row.name_text, "%s", word ? word->words : ShownName(player).c_str());
         row.name = Kept(ui::Text(kLeft + kNameX, top + kNameY, row.name_text, word ? ui::kWhite : PlayerColour(player), ui::TextSize::Name,
                                  word ? word->fade : 1.0f));
-        if (word) {
+        if (word && RowNoticeOf(player)) {
             RowNoticeDrawn(player, row.name.x, row.name.y, row.name.w, row.name.h);
         }
         if (vitals) {

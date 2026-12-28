@@ -148,6 +148,7 @@ const ItemsShown &ItemsBetweenShown();
 void DownBoxesFrame();
 void DownBoxesDraw(bool shown);
 void ResetDownBox(PlayerNo player);
+void ResetCallsHeard(PlayerNo player); // (the calls for help this copy heard of the player: the session's)
 struct DownShown {
     long        frames = 0;        // frames that drew one
     bool        box = false;       // the last HUD frame drew the fallen player's box
@@ -292,6 +293,7 @@ struct PassSoundsSeen {
 PassSoundsSeen PassSoundsOf(PlayerNo player);
 // A fallen player's call for help as this copy hears it (own_sound.cpp; DC1 HelpCallSound): its hero's own hurt voice, once, at the bank's
 // own volume wherever it lies, when this copy seats a player on its floor other than the caller.
+// From another place that bank is not loaded here (it comes with a hero's body): the game's own window sound, on this copy.
 void HelpVoice(PlayerNo caller);
 // Inside its life the sounds are a window's of ours, on this copy alone: no other copy of the output makes them (own_sound.cpp).
 struct OwnUiSound {

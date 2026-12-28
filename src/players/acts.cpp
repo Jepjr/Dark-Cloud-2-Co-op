@@ -586,6 +586,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kFishBred:
         case ActKind::kFishNamed: RunFishAct(player, act, a); break;
         case ActKind::kItemGive:
+        case ActKind::kItemRevive:
         case ActKind::kItemAsk:
         case ActKind::kItemAskBack:
         case ActKind::kItemAnswer:
@@ -600,11 +601,8 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kRevive:
             if (const std::optional<int> hero = ReviveHero(player, act.quantity)) { // (the fallen one beside it now, as its question saw)
                 CGameDataUsed *powder = GetUserDataMan()->SearchItemOnItemBrd(ITEM_ID_RESURRECTION_POWDER, ITEM_BOARD_ALL);
-                std::optional<CItemUseTarget> target = TargetOf(ActPlace{ActPlaceKind::kHero, 0, *hero}, own);
-                if (powder != nullptr && target) {
-                    const UseStatics kept = KeepUseStatics();
-                    MenuItemUse.UseItem(powder, &*target); // the game's own, as the Items page uses it (menucls1.cpp: full life, one used)
-                    PutUseStatics(kept);
+                if (powder != nullptr) {
+                    UseOnHero(*powder, *hero); // (full life, one used)
                 }
             }
             break;
@@ -623,6 +621,15 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
 }
 
 } // namespace
+
+void UseOnHero(CGameDataUsed &item, int hero) {
+    OwnPlaces own;
+    if (std::optional<CItemUseTarget> target = TargetOf(ActPlace{ActPlaceKind::kHero, 0, hero}, own)) {
+        const UseStatics kept = KeepUseStatics();
+        MenuItemUse.UseItem(&item, &*target); // the game's own (menucls1.cpp)
+        PutUseStatics(kept);
+    }
+}
 
 std::optional<ActPlace> MenuPlaceOf(const void *address) {
     CUserDataManager *user = GetUserDataMan();

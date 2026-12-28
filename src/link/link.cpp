@@ -54,6 +54,7 @@
 #include "coop/players/taker.hpp"
 #include "coop/players/town_parts.hpp"
 #include "coop/players/trade.hpp"
+#include "coop/players/trade_gear.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/session/apart_steps.hpp"
 #include "coop/session/arrivals.hpp"

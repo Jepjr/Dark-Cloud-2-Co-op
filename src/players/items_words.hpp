@@ -22,6 +22,7 @@ namespace coop::between {
 // to another decider. After them what every copy of the group works out alike, never told.
 inline constexpr int kTo = kCells, kFrom = kCells + 1, kId = kCells + 2; // in a parcel: the receiver's number, and the place on its board plus one from 0x100 up;
                                                                            // the profile it came from, away (0: its giver gave it)
+inline constexpr std::uint32_t kToRevive = 1u << 16; // ... and in kTo: a Resurrection Powder used on that player where it lies, never laid into its bag
 inline constexpr int kReceiptsAt = kParcels * kParcelWords;
 inline constexpr int kAskAt = kReceiptsAt + kReceipts;
 inline constexpr int kAskOf = kAskAt, kAskItem = kAskAt + 1, kAskSum = kAskAt + 2, kAskId = kAskAt + 4; // (of: as kTo; item: its number, the count above)
@@ -63,6 +64,10 @@ inline End ReceiptOf(Rows &rows, PlayerNo receiver, std::uint32_t id) {
     }
     return End::kNone;
 }
+// A receipt that sends the parcel back: no room there, or the player it was to get up lies down no more.
+inline bool NotTaken(End receipt) {
+    return receipt == End::kFull || receipt == End::kUp;
+}
 struct Parcel {
     PlayerNo      giver;
     int           slot = 0;
@@ -101,11 +106,16 @@ inline std::vector<std::array<std::uint32_t, kCells>> ReseatIn(Rows &rows, Playe
     for (PlayerNo giver : AllPlayers()) {
         for (int slot = 0; slot < kParcels; ++slot) {
             const std::optional<Parcel> parcel = ParcelAt(rows, giver, slot);
-            if (!parcel || parcel->to != seat || parcel->receipt == End::kFull) {
+            if (parcel && parcel->receipt == End::kFull && parcel->giver == seat && parcel->to == seat) { // (its own thing, owed till there is room: its profile's)
+                std::copy_n(&WordAt(rows, giver, slot * kParcelWords), kCells, left.emplace_back().begin());
+                WordAt(rows, giver, slot * kParcelWords + kId) = 0;
+                continue;
+            }
+            if (!parcel || parcel->to != seat || NotTaken(parcel->receipt)) {
                 continue;
             }
             if (parcel->receipt == End::kNone && now) {
-                WordAt(rows, giver, slot * kParcelWords + kTo) = static_cast<std::uint32_t>(now->number()); // (no place of its own on that board)
+                WordAt(rows, giver, slot * kParcelWords + kTo) = static_cast<std::uint32_t>(now->number()) | (WordAt(rows, giver, slot * kParcelWords + kTo) & kToRevive); // (no place of its own on that board)
                 continue;
             }
             if (parcel->receipt == End::kNone) {

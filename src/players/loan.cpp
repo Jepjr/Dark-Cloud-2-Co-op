@@ -9,10 +9,12 @@
 #include <optional>
 #include <span>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "coop/core/player_types.hpp"
 #include "coop/players/bags.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/item_rule.hpp"
 #include "coop/players/key_items.hpp"
@@ -60,6 +62,7 @@ Loans g_loans;
 // bags are taken (CoopSeamSaveImageLoans), the game's record and every bag as they were, put back after.
 struct Bracket {
     int                        story_reads = 0;
+    std::optional<u16>         change; // the game's change bits, while a defeat's check runs without the heroes others play
     bool                       lending = false;
     u16                        party = 0;
     bool                       image = false;
@@ -478,7 +481,22 @@ bool CoopSeamMonicaLeaves() {
 }
 
 void CoopSeamStoryPartyRead(int start) {
-    loan::g_bracket.story_reads += start != 0 ? 1 : -1;
+    loan::Bracket &bracket = loan::g_bracket;
+    bracket.story_reads += start != 0 ? 1 : -1;
+    // The defeat asks whether the other hero can go on (dungeon.luau run_defeat_sequence). One another player plays, in whatever place, cannot:
+    // the fallen player was offered it in the hero menu, and its defeat never ended.
+    CUserDataManager *const       user = GetUserDataMan();
+    const std::optional<PlayerNo> fallen = PassingPlayer();
+    if (start != 0 && user != nullptr && fallen && DefeatRuns() && !bracket.change) {
+        bracket.change = static_cast<u16>(user->chara_change);
+        for (PlayerNo player : AllPlayers()) {
+            if (const std::optional<HeroId> hero = roster::PersonOf(player); player != *fallen && roster::In(player) && hero) {
+                user->chara_change = static_cast<u16>(user->chara_change & ~(1u << hero->chr_no()));
+            }
+        }
+    } else if (start == 0 && user != nullptr && bracket.change) {
+        user->chara_change = *std::exchange(bracket.change, std::nullopt);
+    }
 }
 
 // The save's image and the bags taken with it: each lent person's items that came from a bag back in their bags and its kept

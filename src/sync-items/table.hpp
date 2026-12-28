@@ -213,7 +213,13 @@ bool TakePictures(std::span<const unsigned char> &from, Table &into);
 // has says they follow, so a file from before them reads as it did).
 inline constexpr std::size_t   kUnsettledBytes = 1 + sizeof(std::uint64_t); // (a town, and its part's whole)
 inline constexpr unsigned char kPicturesFollow = 0xFF;
-void SavePictures(std::vector<unsigned char> &into);
+// image: the save's image they go with (players beside_save.hpp): a picture whose parts are not all here then goes after it as its last one
+// comes (0: none does).
+void SavePictures(std::vector<unsigned char> &into, std::uint64_t image);
+void ForgetPicturesOnTheWay(); // (these: the records' resets, things.cpp StartThings)
+void ForgetOwnOnTheWay(PlayerNo player);
+bool PicturesOwed(std::uint64_t image); // whether something is still to go after that image
+void OwnOnTheWayPut(PlayerNo player);
 bool GivePictures(std::span<const unsigned char> bytes); // false: not all of it could be read
 void PicturesLoaded(); // a save's load: what it kept goes into the places free
 
@@ -226,7 +232,9 @@ void FishBytes(std::vector<unsigned char> &into);
 bool TakeFish(std::span<const unsigned char> &from, Table &into);
 // Kept beside the save as the pictures are: a marker, then how many (in a part's whole's bytes), then each fish with its tank.
 inline constexpr unsigned char kFishFollow = 0xFE;
-void SaveFish(std::vector<unsigned char> &into);
+void SaveFish(std::vector<unsigned char> &into, std::uint64_t image); // (image: as SavePictures)
+void ForgetFishOnTheWay();
+bool FishOwed(std::uint64_t image);
 std::size_t GiveFish(std::span<const unsigned char> bytes); // the bytes it took (from the marker on); 0: none of the fish's, or not whole
 void FishLoaded();
 

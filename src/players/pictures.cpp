@@ -84,6 +84,13 @@ bool PicturesAsked(PlayerNo player) {
     return kept.count > 0 || kept.shot.made;
 }
 
+void EachKeptPicture(PlayerNo player, void (*each)(const PlayerShot &picture, void *with), void *with) {
+    const KeptPictures::Row &kept = g_kept_pictures.row[player.row()];
+    for (int i = 0; i < kept.in_count; ++i) {
+        each(kept.in[i], with);
+    }
+}
+
 std::uint64_t PictureWhole(const USER_PICTURE_INFO &picture) { // (0: an empty place's alone)
     if (picture.used == 0 || picture.image == nullptr) {
         return 0;

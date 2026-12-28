@@ -462,7 +462,7 @@ std::optional<WorldThing> ApartToSay(std::uint32_t apart) {
 }
 
 namespace {
-std::vector<unsigned char> TakeUnsettled() {
+std::vector<unsigned char> TakeUnsettled(std::uint64_t image) {
     std::vector<Unsettled> now = g_unsettled;
     if (g_things.begun) {
         now.clear();
@@ -480,8 +480,8 @@ std::vector<unsigned char> TakeUnsettled() {
         bytes.push_back(one.town);
         bytes.insert(bytes.end(), whole, whole + sizeof one.whole);
     }
-    SaveFish(bytes); // (before the pictures, which go to the end)
-    SavePictures(bytes);
+    SaveFish(bytes, image); // (before the pictures, which go to the end)
+    SavePictures(bytes, image);
     return bytes;
 }
 
@@ -516,7 +516,7 @@ bool GiveUnsettled(std::span<const unsigned char> bytes) {
 
 void ResetThings() {
     if (g_things.begun) { // (the session is over: what it left unsettled is saved still)
-        GiveUnsettled(TakeUnsettled());
+        GiveUnsettled(TakeUnsettled(0));
     }
     ResetTable();
 }
@@ -528,8 +528,13 @@ void StartThings() {
                       PicturesLoaded();
                       FishLoaded();
                       return whole;
-                  }});
-    static constexpr WholeRecord kRecords[] = {{"g_things", Lifetime::kSession, ResetThings}};
+                  },
+                  [](std::uint64_t image) { return PicturesOwed(image) || FishOwed(image); }});
+    static constexpr WholeRecord kRecords[] = {{"g_things", Lifetime::kSession, ResetThings},
+                                                {"g_pictures_on_the_way", Lifetime::kSession, ForgetPicturesOnTheWay},
+                                                {"g_fish_on_the_way", Lifetime::kSession, ForgetFishOnTheWay}};
+    static constexpr PlayerRecord kPlayers[] = {{"g_own_on_the_way", Lifetime::kSession, ForgetOwnOnTheWay, nullptr, nullptr, nullptr, OwnOnTheWayPut}};
+    AddPlayerRecords(kPlayers, static_cast<int>(std::size(kPlayers)));
     AddWholeRecords(kRecords, static_cast<int>(std::size(kRecords)));
 }
 

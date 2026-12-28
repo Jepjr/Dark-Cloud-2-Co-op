@@ -10,8 +10,8 @@
 //   Revive (Priest Bruno)  only while he is its support character and may be used (players support.hpp MayReviveSelf; frame 03): his
 //                          ability as the Character page's, the same act (kAbility), which spends his points and gives its hero life.
 // and outside both, at the screen's foot, the game's button picture of Triangle (the font's own cell, which the port draws for the
-// controller in use: frame 01b) and ": Request help": a call (players CallForHelp) the others on its floor see in its party row as
-// "Needs Revive", with its hero's voice (HelpVoice), again only after DC1's half second. The box cannot be closed: it goes when the player has life again (GetsUp), leaves, or everyone is
+// controller in use: frame 01b) and ": Request help": a call (players CallForHelp) the others on its floor, and with Revive
+// from anywhere on in every place, see in its party row as "Needs Revive", with its hero's voice (HelpVoice; from afar the window's sound), again only after DC1's half second. The box cannot be closed: it goes when the player has life again (GetsUp) or nobody stands for it (LiesForNobody), leaves, or everyone is
 // down (the game's defeat runs). A standing player beside a fallen one (players FallenBeside: the game's check reach) who presses Cross
 // is asked "Use a Resurrection Powder?" in the game's YES/NO window, its pointer on NO (frame 02); YES uses one from its own bag on the
 // fallen hero (players kRevive: the Items page's own use, which gets the player up). Every answer is the player's act: it goes as its
@@ -53,14 +53,12 @@ constexpr int   kRidepodBreaks = 2, kMonsterBreaks = 4; // CONST. a form's break
 constexpr int   kLeave = 0, kEscape = 1, kBruno = 2, kYes = 0, kNo = 1;
 // CONST. DC1's wait between one player's calls for help (coop_deathmenu.hpp kRequestWaitTicks: 30 ticks at 60), in 60ths.
 constexpr int kHelpWait = 30;
-// CONST. The words (frame 03: the third choice; frame 01: the choices, the prompt, its button the font's Triangle cell "(A)"; frame 02: the question; the
-// row's word, DC1's kPartyRowRequest).
+// CONST. The words (frame 03: the third choice; frame 01: the choices, the prompt, its button the font's Triangle cell "(A)"; frame 02: the question).
 constexpr const char *kLeaveWords = "Leave (1/2 the $)";
 constexpr const char *kEscapeWords = "Use an Escape Powder";
 constexpr const char *kBrunoWords = "Revive (Priest Bruno)";
 constexpr const char *kHelpPrompt = "(A): Request help";
 constexpr const char *kReviveWords = "Use a Resurrection\nPowder?";
-constexpr const char *kRowHelp = "Needs Revive";
 
 // LOCAL, lifetime: floor. Each seated player's box (while it lies down) and its question (beside a fallen one) on this copy, and the
 // calls for help of each player this copy has shown.
@@ -74,9 +72,11 @@ struct OwnDown {
     std::optional<PlayerNo> fallen;             // the question: whom it is about
     int                     question_age = 0;
     int                     question_choice = kNo;
-    std::uint32_t           calls_seen = 0;     // the player's calls for help shown here
 };
 OwnDown g_down_boxes[kMaxPlayers];
+// LOCAL, lifetime: session. Each player's calls for help this copy has heard, as its word last counted them: it outlives this copy's own place, for a
+// friend may lie elsewhere while its player goes through a door.
+std::uint32_t g_calls_heard[kMaxPlayers] = {};
 // LOCAL, lifetime: process. What the last frame drew.
 DownShown g_down_shown;
 
@@ -94,27 +94,30 @@ void Ask(PlayerNo player, ActKind kind, int quantity) {
     AskAct(player, act);
 }
 
-// The calls for help heard here: the caller's voice and a word in its row for each new one, on its floor (DC1 HelpHeard; Revive From
-// Anywhere off). The word goes when the caller is up.
+// The calls for help heard here: the caller's voice and a word in its row for each new one, on its floor; with Revive from anywhere on, in every
+// place (DC1 HelpHeard, DeathMenuHelpHeardApart). A call is new when the count differs, not when it is more: it begins again with each floor of the
+// caller's (DCO-4202). The word goes when the caller is up.
 void HelpHeard() {
     for (PlayerNo caller : AllPlayers()) {
-        OwnDown            &own = g_down_boxes[caller.row()];
-        const std::uint32_t calls = HelpCalls(caller);
-        if (calls > own.calls_seen && InPlace(caller)) {
-            HelpVoice(caller);
+        const std::uint32_t calls = HelpCalls(caller), heard = std::exchange(g_calls_heard[caller.row()], calls);
+        if (calls != heard && calls != 0 && LiesAnywhere(caller) && (InPlace(caller) || RevivedFromAnywhere(caller))) {
+            if (InPlace(caller)) {
+                HelpVoice(caller);
+            } else if (!OwnRow(caller).PlaysNow()) {
+                ui::Sound(ui::Se::Window);
+            }
             ShowPlayerNotice(caller, ShownName(caller) + " is requesting a revive", kRowHelp);
         }
-        if (!LiesDown(caller)) {
+        if (!LiesAnywhere(caller)) {
             EndPlayerNotice(caller, kRowHelp);
         }
-        own.calls_seen = calls;
     }
 }
 
 // The fallen player's box: its keys.
 void BoxFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presses) {
     const bool was = own.up;
-    own.up = LiesDown(player) && !GetsUp(player) && !DefeatRuns() && Free(player);
+    own.up = LiesDown(player) && !GetsUp(player) && !LiesForNobody(player) && !DefeatRuns() && Free(player);
     if (!own.up) {
         own.over = own.over && LiesDown(player); // (an answer given holds it till the player is up or gone)
         return;
@@ -231,6 +234,10 @@ void ResetDownBox(PlayerNo player) {
     g_down_boxes[player.row()] = OwnDown{};
     OwnRow(player).down = PlayerDownBox{};
     OwnRow(player).revive = PlayerDownBox{};
+}
+
+void ResetCallsHeard(PlayerNo player) {
+    g_calls_heard[player.row()] = 0;
 }
 
 const DownShown &DownBoxShown() {

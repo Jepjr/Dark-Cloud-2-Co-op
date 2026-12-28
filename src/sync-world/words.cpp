@@ -24,6 +24,7 @@
 #include "coop/players/story_call.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/trade.hpp"
+#include "coop/players/trade_gear.hpp"
 #include "coop/sync-world/floor.hpp"
 #include "coop/sync-world/record.hpp"
 
@@ -154,6 +155,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kFloorStood: return true; // (place 0, no floor: its value the house's door in a town, 0 outdoors)
         case WorldWhat::kVillagers: return v % 4 <= 2 && v / 4 <= 2;
         case WorldWhat::kPart: return PartsWord::Fits(v);
+        case WorldWhat::kDown: return true; // (two bits and a count)
         case WorldWhat::kPaidFor: return keys::PaidFits(word.index, v);
         case WorldWhat::kFound: return IsGameItem(word.index) && v <= static_cast<std::uint32_t>(SAVE_DUNGEON_FLOOR_NUM);
         case WorldWhat::kCount: break;
@@ -241,12 +243,17 @@ bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
         away.last_part = word.value != 0 ? static_cast<std::uint32_t>(PartsWord::From(word.value).own) : away.last_part;
         return true;
     }
+    if (word.what == WorldWhat::kDown) {
+        SessionRow(owner).away.down = word.value;
+        return true;
+    }
     if (word.what == WorldWhat::kOwnTalkHalf) {
         PutHalf(owner, PlayerAway::kHalfOwn, word.value != 0);
         return true;
     }
     if (word.what == WorldWhat::kTrade) {
         trade::PutWord(owner, word.index, word.value);
+        gear::Hold(); // (a yes: before the hero's numbers that follow it)
         return true;
     }
     if (word.what == WorldWhat::kStory) {
@@ -558,7 +565,7 @@ std::vector<unsigned char> AwayBytes() {
 std::vector<unsigned char> AwayBytes(const PlayerAway (&rows)[kMaxPlayers]) {
     std::vector<unsigned char> bytes;
     for (const PlayerAway &away : rows) {
-        for (const std::uint32_t value : {away.away ? 1u : 0u, away.map, away.stands, away.number, away.door, away.floor, away.build, away.house, away.villagers, away.part, away.last_part, away.half}) {
+        for (const std::uint32_t value : {away.away ? 1u : 0u, away.map, away.stands, away.number, away.door, away.floor, away.build, away.house, away.villagers, away.part, away.last_part, away.half, away.down}) {
             for (int shift = 0; shift < 32; shift += 8) {
                 bytes.push_back(static_cast<unsigned char>(value >> shift));
             }
@@ -571,7 +578,7 @@ void TakeAway(const unsigned char *bytes) {
     for (PlayerNo player : AllPlayers()) {
         PlayerAway   &row = SessionRow(player).away;
         std::uint32_t away = 0;
-        for (std::uint32_t *value : {&away, &row.map, &row.stands, &row.number, &row.door, &row.floor, &row.build, &row.house, &row.villagers, &row.part, &row.last_part, &row.half}) {
+        for (std::uint32_t *value : {&away, &row.map, &row.stands, &row.number, &row.door, &row.floor, &row.build, &row.house, &row.villagers, &row.part, &row.last_part, &row.half, &row.down}) {
             *value = 0;
             for (int shift = 0; shift < 32; shift += 8) {
                 *value |= static_cast<std::uint32_t>(*bytes++) << shift;

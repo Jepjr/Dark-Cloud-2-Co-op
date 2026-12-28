@@ -82,7 +82,7 @@ void          FishMoved(const void *from, const void *to);
 // menu's, not its shot's). Every copy of the group puts them in on one frame (PutOwnPicture) and hands each to the player's step.
 WorldThing SayOwnShot(const PlayerShotWord &shot);
 WorldThing SayOwnAsk(const PictureAsk &ask);
-void       SayOwnPicture(ThingsSaid &say, std::uint64_t serial, bool menus, const PlayerShot &picture);
+void       SayOwnPicture(ThingsSaid &say, PlayerNo player, std::uint64_t serial, bool menus, const PlayerShot &picture);
 void       PutOwnPicture(PlayerNo player, const WorldThing &thing);
 
 // The game has loaded a town from its record (the seam CoopSeamTownPartsLoaded): its first parts named; and of two buildings put

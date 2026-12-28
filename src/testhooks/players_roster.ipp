@@ -101,6 +101,7 @@ void Configure() {
     g_row.drops = ReadSetups("DC2_ROW_DROP");
     g_row.lives = ReadSetups("DC2_ROW_HP");
     g_row.form_lives = ReadSetups("DC2_ROW_FORM_LIFE");
+    g_row.way_lives = ReadSetups("DC2_ROW_HP_WAY");
     g_row.hits = ReadSetups("DC2_ROW_HIT");
     g_row.grown = ReadSetups("DC2_ROW_GROWN");
     g_row.form_effects = ReadSetups("DC2_ROW_FORM_EFFECT");
@@ -144,6 +145,7 @@ void Configure() {
     g_row.wears = ReadSetups("DC2_ROW_WEAR");
     g_row.npc_hours = ReadSetups("DC2_ROW_NPC_HOURS");
     g_row.levels = ReadSetups("DC2_ROW_LEVEL");
+    g_row.gears = ReadSetups("DC2_ROW_GEAR");
     g_row.flights = ReadSetups("DC2_ROW_FLIGHT");
     g_row.way_finds = ReadSetups("DC2_ROW_FIND_ON_WAY");
     g_row.act_finds = ReadSetups("DC2_ROW_FIND_ON_ACTS");

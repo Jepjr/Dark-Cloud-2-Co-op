@@ -17,11 +17,13 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/trade.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
 #include "coop/core/log_line.hpp"
@@ -89,6 +91,7 @@ struct ActsView {
     std::size_t                region = 0; // the region's size the runs are of (a place's change makes another)
     std::vector<unsigned char> hand;       // the menu's hand as its last part left it (empty: none taken)
     int                        world_won = 0; // the times the world's result differed from this view and stood
+    unsigned                   hand_home = 0; // trade::Counts::hand_home as its menu last read it
 };
 // LOCAL, lifetime: session. Every player's (ActsView above).
 struct ActsViews {
@@ -191,6 +194,11 @@ CGameDataUsed *MenuHand() {
 // result (the world changed in those frames), the world's wins: said, and the menu reads the world's hand at once.
 void ViewCaughtUp(PlayerNo player, const std::vector<Span> &spans, const std::vector<unsigned char> &world) {
     ActsView &view = g_views.rows[player.row()];
+    if (const unsigned home = trade::CountsOf(player).hand_home; std::exchange(view.hand_home, home) != home && view.hand.empty() && OwnRow(player).menu.open) {
+        if (CGameDataUsed *hand = MenuHand()) { // (a yes to its ask put what it held in its bag, no act of its own: trade_gear.cpp)
+            std::memcpy(static_cast<void *>(hand), SessionRow(player).user.hand.data(), sizeof *hand);
+        }
+    }
     if (view.runs.empty() && view.hand.empty()) {
         return;
     }

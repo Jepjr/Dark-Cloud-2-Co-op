@@ -1211,6 +1211,7 @@ void CoopSeamSaveWritten(const CoopPathChar *path, const SaveDocument *document,
         Say("players: bags not saved: the save was not written (counter %llu); the bags file there is as it was", counter);
     } else if ((now->staged || StageOurs(*now, now->save, document)) && (!now->there || now->files.Swap(now->patience))) { // (not staged: a name that was free again)
         now->files.Keep();
+        beside::Made(now->save, document, counter);
     } else {
         now->files.PutBack(back);
         const bool whole = kept::PutBackBytes(now->save, now->there, now->game, back);

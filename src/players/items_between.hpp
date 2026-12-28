@@ -15,6 +15,8 @@
 //     into its receiver's bag, or its giver's where there is no room; what was on its way in the world before the load is that world's (Forget).
 // So an item is in one bag or on its way, whoever leaves, whatever a cut link's two sides had of it (DC1 DCO-788); what is left open is in the
 // ledger (DCO2-NEW-coop-s10-items-pages, DCO2-NEW-coop-s10-items-away).
+// A Resurrection Powder used on a fallen player from anywhere (s10-revive-from-afar) is a parcel too, marked so (items_words.hpp kToRevive): it lands by
+// the game's own use of it on that player's hero, in no bag; and where the player lies down no more it goes back as one with no room does (DC1 DCO-4206).
 // An ask is its asker's record (whose bag, the item, how many), the owner's answer the owner's record, by the ask's id: a question is open
 // while the owner's last answer to that asker has another id. The item is followed by what it is, not by its place (things have ids).
 // A weapon taken from a profile that is away (s10-items-away; decision 167): nobody is asked, but one player's group decides: the take names the
@@ -54,7 +56,7 @@ inline constexpr int kWords = kParcels * kParcelWords + kReceipts + kAskWords + 
 static_assert(kReceipts > kParcels * kMaxPlayers, "a receipt is kept as long as its parcel is there");
 
 // How an ask, a give or a parcel ended.
-enum class End : std::uint8_t { kNone, kGiven, kKept, kGone, kFull, kBusy, kCount }; // kBusy: every parcel of the giver's is on its way still
+enum class End : std::uint8_t { kNone, kGiven, kKept, kGone, kFull, kBusy, kUp, kCount }; // kBusy: every parcel of the giver's is on its way still; kUp: the player it was to get up lies down no more
 struct Ended {
     std::uint32_t id = 0;
     End           end = End::kNone;
@@ -67,6 +69,7 @@ inline constexpr std::uint32_t kIdMost = (1u << 29) - 1;
 
 // The acts, as a player's own menu or box asks them.
 PlayerAct GiveAct(PlayerNo to, int place, int count, std::uint32_t id);                                // the hand's, at that place if it is free
+PlayerAct ReviveAct(PlayerNo fallen, std::uint32_t id);                                                    // one Resurrection Powder of the hand's, used on that player wherever it lies
 PlayerAct AskAct(PlayerNo of, int place, const CGameDataUsed &item, int count, std::uint32_t id);      // count: how many at most
 PlayerAct TakeAct(std::uint32_t profile, int place, const CGameDataUsed &item, std::uint32_t id);        // a weapon of a bag that is away (bags.hpp AwayBags)
 // Whether the item may be taken from a bag that is away: a weapon the game lets go. The bag in the game.
@@ -132,6 +135,11 @@ struct OnItsWay {
 };
 std::vector<OnItsWay> OnTheirWay();
 bool                  PutInGame(CGameDataUsed &item, bool overflow);
+// A thing of the player's own back into its bag, the places past it too (s9-trade-gear). No room, or an item in its open menu's hand: it is a
+// parcel of the player's to itself, on its way back (GoesBack) till there is room, saved and told as every parcel. False: neither, four are on
+// their way. id: alike on every copy, never used before.
+enum class Returned : std::uint8_t { kIn, kOwed, kNo };
+Returned              GiveBack(PlayerNo player, CGameDataUsed &item, std::uint32_t id);
 void                  Forget();
 // The seat's profile has another seat now, or none (bags.cpp Give): what is on its way to it goes there; none: those items, on their way no more.
 std::vector<std::array<std::uint32_t, kCells>> Reseat(PlayerNo seat, std::optional<PlayerNo> now);

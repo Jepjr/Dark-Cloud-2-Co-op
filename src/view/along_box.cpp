@@ -15,6 +15,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
@@ -69,8 +70,8 @@ void AskAlong(PlayerNo from, const std::optional<PlayerAct> &act) {
         return;
     }
     for (PlayerNo player : AllPlayers()) {
-        if (player == from || !OwnRow(player).PlaysNow() || !roster::In(player) || !InPlace(player)) {
-            continue; // (who went along, who plays elsewhere, who is not on this floor)
+        if (player == from || !OwnRow(player).PlaysNow() || !roster::In(player) || !InPlace(player) || LiesDown(player)) {
+            continue; // (who went along, who plays elsewhere, who is not on this floor; who lies down has its own box, whose way out has its price)
         }
         g_along_boxes[player.row()] = OwnAlong{from, *act};
         OwnRow(player).along = PlayerAlongBox{};
@@ -92,6 +93,10 @@ void AlongBoxesFrame() {
         box.out = box.out || !InPlace(*box.from);
         if (back || !InPlace(player) || !roster::In(player) || !OwnRow(player).PlaysNow()) {
             Close(player, back ? "back" : "gone"); // (the one who left came back first; or this one is off the floor)
+            continue;
+        }
+        if (LiesDown(player)) { // (it fell while the question waited unseen)
+            Close(player, "down");
             continue;
         }
         // Busy (its menu, its pause, an event of the place: a talk, a chest, a scene; another question of ours): it waits unseen.

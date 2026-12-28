@@ -432,6 +432,8 @@ bool KeepPicture(PlayerNo player, const PictureAsk &ask, const PlayerShot *pictu
 // The step's run of the kept ones, in the player's pass (RunWorldAsks), by the game's own routines (Copy_USER_PICTURE_INFO,
 // DeletePhotoData, PictureSeiton).
 bool PicturesAsked(PlayerNo player);
+// Each picture kept so that no step has run yet (none runs while the player's place is held), in their order.
+void EachKeptPicture(PlayerNo player, void (*each)(const PlayerShot &picture, void *with), void *with);
 void RunPictures(PlayerNo player);
 // What a picture is (its record but its "new" mark, and its pixels), and where in the album it lies (no first; -1: it is not there).
 std::uint64_t PictureWhole(const USER_PICTURE_INFO &picture);

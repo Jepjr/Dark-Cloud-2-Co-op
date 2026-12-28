@@ -291,7 +291,7 @@ enum class ActKind : unsigned char {
     kAbility, // (its support character's ability: quantity the townsperson, a the item repaired, b's slot the command, its note AbilityNote: support.hpp)
     kIdea, kInvent, kMake, // (its inventions page's: ideas registered, an invention created (quantity: its card), items made; invent_acts.cpp)
     kSaved, // (it left its own save screen, which an event opened: every copy closes it now; taker.hpp SaveScreen)
-    kItemGive, kItemAsk, kItemAskBack, kItemAnswer, kItemLand, kItemBack, kItemTake, // (an item between two players: items_between.hpp)
+    kItemGive, kItemAsk, kItemAskBack, kItemAnswer, kItemLand, kItemBack, kItemTake, kItemRevive, // (an item between two players: items_between.hpp)
     kRodPoints, // (its fishing rod's points page kept: a the rod's place, its note RodNote: rod.hpp)
     kEventMenu, // (its own event's menu is closed: c.no which, the item picked in a.no + 100 * b.no, one more than its number, 0 none; event_slot.hpp)
     kAgain, // (its place is to be loaded again, its numbers as kLeave's: leave.hpp LoadAgain; asked by the link, link_again.ipp)
@@ -480,6 +480,10 @@ struct PlayerAway {
     // kHalfOwn: kOwnTalkHalf): a save here waits (event_slot.hpp TalkHalfDone).
     static constexpr std::uint32_t kHalfOfWorld = 1, kHalfOwn = 2;
     std::uint32_t                  half = 0;
+    // ... and whether it lies down with no life there (kLies), whether the defeat of everyone there runs (kDefeat), and above that how often it called for
+    // help on that floor (downs.hpp DownWordOf).
+    static constexpr std::uint32_t kLies = 1, kDefeat = 2, kCall = 4;
+    std::uint32_t                  down = 0;
 };
 // A place as one key (s9-town-record, design-principles G2): a dungeon's floor (its record's place in the save plus one), else a town's map
 // as WhereIs names it (PlaceWord) and the house's door behind it there (0: outdoors). Where a player stands by its own words (KeyOf) and
