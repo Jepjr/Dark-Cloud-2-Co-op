@@ -48,7 +48,6 @@
 #include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
-#include "coop/players/shot.hpp"
 #include "coop/players/ridepod_voice.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -513,7 +512,7 @@ int CoopSeamSoundLeftOut(unsigned int snd_id, int se_no) {
         return shared();
     }
     const std::optional<coop::PlayerNo> player = coop::PassingPlayer();
-    const bool scene = coop::EventTakerNow().has_value() && !(coop::ShooterNow() && player && !coop::Shoots(*player)); // (beside a Spheda shot: its own)
+    const bool scene = coop::EventTakerNow().has_value();
     if (!player && !scene && !coop::SubGameTakerNow() && !coop::EventRuns()) {
         return 0; // (no player's step made it: this copy's own menus and windows)
     }

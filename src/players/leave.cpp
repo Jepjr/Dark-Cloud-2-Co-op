@@ -17,8 +17,8 @@
 #include "coop/players/georama_own.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/event_slot.hpp"
-#include "coop/players/shot.hpp"
 #include "coop/players/ridepod_voice.hpp"
+#include "coop/players/shot.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/story_place.hpp"
 #include "coop/players/taker.hpp"
@@ -335,7 +335,7 @@ const char *AgainWaits(PlayerNo player) {
     if (!FieldAlone()) {
         return "an event, a talk or a scene";
     }
-    if (Fishes(player) || Shoots(player) || Builds(player) || LiesDown(player)) {
+    if (Fishes(player) || Builds(player) || LiesDown(player)) {
         return "its player fishes, builds, aims or lies down";
     }
     if (GetMainMapNo() == EDIT_ANALYZE_MAP_HEIM && GetSaveData()->GetBitFlag(SAVE_FLAG_HEIM_FIRE_OUT) == 0) {
@@ -536,7 +536,7 @@ bool FieldAlone() {
 
 bool InItsEvent(PlayerNo player) {
     // (a Spheda shot and a player's own event end at once as their player goes, so nobody waits for their end: shot.hpp, event_slot.hpp)
-    return (EventTakerNow() == player && !Shoots(player)) || TownEventTakerNow() == player; // (a town's door: until TownEventIdle, the step after its END)
+    return EventTakerNow() == player || TownEventTakerNow() == player; // (a town's door: until TownEventIdle, the step after its END)
 }
 
 bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price) {

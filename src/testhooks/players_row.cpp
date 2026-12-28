@@ -467,8 +467,7 @@ struct LocalRow {
     int                   ending_hand = 0; // the item this copy's player's menu had in its hand
     int                skip_state = 0;  // the event's skip state last said
     std::vector<Setup> shots;   // DC2_ROW_SHOT (value: the kind)
-    std::vector<Setup> sphedas; // DC2_ROW_SPHEDA (the floor's clear, then the shot, value: the club; players_spheda.ipp)
-    bool               spheda_ready = false; // its course is up and its players placed
+    std::vector<Setup> sphedas; // DC2_ROW_SPHEDA (the floor's clear, then each one's shot, value: the club; players_spheda.ipp)
     bool               spheda_cleared = false; // this copy stood on the floor as it was cleared
     std::string        spheda_course;          // the last "row: spheda course" line's words
     long long          shot_from = 0, shot_lines = -1; // the ticks "row: shot effects" is said for

@@ -755,7 +755,7 @@ bool SpotIsHeld(PlayerNo player, const float *point) {
 // A free spot round `at` for a body that comes in while the place goes on (DC1 coop_town.cpp:2682 FreeSpotRoundToan): rings round
 // it from its side by the way it faces (beside.hpp), the nearest first, each on ground at its height or a little below, with no wall on the way there
 // and clear of every body, every spot one walks to and every character the scene holds. The world's own state alone, so every copy finds the same one.
-bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot) {
+bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests) {
     constexpr float kEye = 12.0f;  // the height the way there is looked along: over a step, under a fence's top
     constexpr float kDrop = 40.0f; // the ground is sought this far below `at`
     CScene         *scene = g_place.scene;
@@ -789,7 +789,9 @@ bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot) {
             return false; // a wall on the way, or no ground there
         }
         point[1] = hit[1];
-        return !SpotIsHeld(player, point) && !character(point);
+        float ground[4] = {point[0], point[1], point[2], 1.0f};
+        const bool chest = from_chests > 0.0f && TreasureBoxMan != nullptr && TreasureBoxMan->CheckArea(ground, from_chests) == 0;
+        return !SpotIsHeld(player, point) && !character(point) && !chest;
     };
     return FindBeside(at, yaw, free, spot);
 }
@@ -811,7 +813,7 @@ void PutAlias(PlayerNo player, const CSceneCharacter &entry) {
 
 // Whether the world is in its field: no scene plays and no event runs (a hero's change and a joiner's body wait for it).
 bool WorldInField() {
-    return g_place.place == Place::kDungeon ? DngStatus.mode == DNG_STATUS_FIELD && !ShooterNow() : PortTownLoopMode == EDIT_LOOP_WALK;
+    return g_place.place == Place::kDungeon ? DngStatus.mode == DNG_STATUS_FIELD : PortTownLoopMode == EDIT_LOOP_WALK;
 }
 
 std::optional<BodySlot> AliasOf(PlayerNo player) {
@@ -1408,8 +1410,7 @@ void LeaveBody(PlayerNo player) {
     rod::Leaves(player); // (while its body and its values are here)
     entrance::GoesOut(player); // (its walk in too, whichever way it leaves)
     MenuParts(player);   // (one named gone by a drop may play on by itself, and its bag is told: StepOut)
-    CallEventOff(player, "it has left"); // (its own event too: event_slot.hpp)
-    ShotLeaves(player); // (its Spheda shot ends with it, while its body is here: DC1 DCO-885)
+    CallEventOff(player, "it has left"); // (its own event, a Spheda shot too, while its body is here: event_slot.hpp; DC1 DCO-885)
     StopRidepodVoice(player); // (while it still is in the place, and the globals hold whom they held)
     EndEffectsOf(player); // (a throw, a spell under way: hero_effects.hpp)
     PrimsEnter(player);

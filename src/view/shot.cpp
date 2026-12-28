@@ -1,13 +1,12 @@
-// shot.cpp: a Spheda shot beside the floor's own frame, and what each copy shows of it (players\shot.hpp; s10-spheda). Jep, 2026-12-20.
-// The shot's tick is the game's own (RunMainEvent, its script and all), once a tick in its player's pass with that player's camera and
+// shot.cpp: the players' own events beside the floor's own frame, Spheda's among them, and what each copy shows of them (players\shot.hpp,
+// event_slot.hpp; s10-spheda, s10-spheda-two). Jep, 2026-12-25.
+// An event's tick is the game's own (RunMainEvent, its script and all), once a tick in its player's pass with that player's camera and
 // its own screen fade in, as the fishing's tick runs (camera.cpp CoopSeamTownSubGame). Then the floor's field frame runs for everyone
-// else. The copy that shows the player who shoots draws the game's own screen; another copy draws its own player's camera, HUD and
-// fades, with the swing and the ball in the world and none of the shot's panel, sprites or windows.
-#include <utility>
-
+// else. The copy that shows a player who shoots draws the game's own screen; another copy draws its own player's camera, HUD and
+// fades, with the swing and every ball in the world and none of the shot's panel, sprites or windows.
 #include "coop/players/bodies.hpp"
-#include "coop/players/players.hpp"
 #include "coop/players/event_slot.hpp"
+#include "coop/players/players.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -17,12 +16,8 @@
 namespace coop {
 namespace {
 
-// LOCAL, lifetime: tick (the floor's draw begins and ends inside one frame). What this copy's draw has set aside: whether the shot's
-// values are in for it, and the shot's panel and shot line left out of it (what they held).
+// LOCAL, lifetime: tick (the floor's draw begins and ends inside one frame). What this copy's last draw did with a shot.
 struct ShotDraw {
-    bool in = false;
-    bool left_out = false;
-    int  panel = 0, line = 0;
     ShotShown last = ShotShown::kNone;
 };
 ShotDraw g_shot_draw;
@@ -34,17 +29,10 @@ struct Mark {
     float angle = 0.0f;
 };
 
-bool Unseen() {
-    const std::optional<PlayerNo> shooter = ShooterNow(), view = ViewPlayer();
-    return shooter && view && *view != *shooter;
-}
-
 } // namespace
 
 void ResetShotDraw() {
-    const ShotShown last = g_shot_draw.last; // (the frame drawn last, until the next one)
-    g_shot_draw = ShotDraw{};
-    g_shot_draw.last = last;
+    g_shot_draw = ShotDraw{g_shot_draw.last}; // (the frame drawn last, until the next one)
 }
 
 ShotShown ShotShownHere() {
@@ -55,52 +43,49 @@ ShotShown ShotShownHere() {
 
 using namespace coop;
 
-// MainKeyCore, before the game's own Spheda step: the same step for each member in its pass, its own camera in (a shot's camera starts
-// as a copy of it), lowest first, until one starts a shot: that one's own from there. The tick goes on for the others; the game's own
-// line after this finds its step run already (CoopSeamSphidaAside). Beside a shot none is stepped: its event steps the gauge.
+// MainKeyCore, before the game's own Spheda step: the same step for each member in its pass, its own camera and ball in (a shot's camera
+// starts as a copy of it), lowest first; the shot it starts is that player's own event from there. The game's own line after this finds
+// its step run already (CoopSeamSphidaAside).
 int CoopSeamPlayerSphidaStep(CSphida *sphida) {
     if (!OwnShots()) {
+        SphedaAlone();
         return SphidaStepBeside(sphida);
     }
-    if (ShooterNow()) {
-        if (AskedNow().event) { // (one asked in no player's pass)
-            KeepAsked(std::nullopt);
-        }
-        return 0;
-    }
-    AskKept();
     if (sphida == nullptr) {
         return 0;
     }
     CCameraControl *camera = TownControlCamera(GetMainScene()); // (the place's: a floor's too)
     Mark            mark;
-    EachMemberPass(
-        [&](std::optional<PlayerNo> player) {
-            CameraIn(player, camera);
-            if (sphida->Step() != 0 && player) {
-                BeginShot(*player);
-            }
-            CameraOut(player, camera);
-            if (player && IsView(*player)) {
-                mark.asked = sphida->red_mark.draw_request;
-                mark.angle = sphida->red_mark.angle;
-                sphida->red_mark.GetPosition(mark.at);
-            }
-        },
-        [](PlayerNo) { return !ShooterNow() && !AnyEvent(); });
+    SphedaSteps(sphida, [&](PlayerNo player, const std::function<void()> &step) {
+        CameraIn(player, camera);
+        step();
+        CameraOut(player, camera);
+        if (IsView(player)) {
+            mark.asked = sphida->red_mark.draw_request;
+            mark.angle = sphida->red_mark.angle;
+            sphida->red_mark.GetPosition(mark.at);
+        }
+    });
     CameraOfView(camera);
-    sphida->red_mark.SetPosition(mark.at);
-    sphida->red_mark.angle = mark.angle;
-    sphida->red_mark.draw_request = ShooterNow() ? 0 : mark.asked;
+    if (mark.asked != 0) {
+        sphida->red_mark.SetPosition(mark.at);
+        sphida->red_mark.angle = mark.angle;
+    }
+    sphida->red_mark.draw_request = mark.asked;
     return 0;
 }
 
+// (Nor in a player's own event, whose tick would step it once more; Spheda's own steps its gauge there.)
 int CoopSeamSphidaAside() {
-    return (OwnShots() && !InPass()) || EventScriptOf() ? 1 : 0; // (nor in a player's own event, whose tick would step it once more)
+    const std::optional<PlayerNo> script = EventScriptOf();
+    return (OwnShots() && !InPass()) || (script && !IsSpheda(*script)) ? 1 : 0;
 }
 
-// Each player's own event (event_slot.hpp) has its tick here too, once, in its player's pass, with its camera and its screen's fade in.
-static void OwnEventTicks(int (*once)()) {
+// Each player's own event (event_slot.hpp) has its tick here, once, in its player's pass, with its camera and its screen's fade in.
+void CoopSeamDngShot(int (*once)()) {
+    if (!AnyEvent()) {
+        return;
+    }
     CCameraControl *camera = TownControlCamera(GetMainScene());
     for (PlayerNo player : AllPlayers()) {
         if (!HasEvent(player) || !BeginOwnPass(player)) {
@@ -116,51 +101,18 @@ static void OwnEventTicks(int (*once)()) {
     CameraOfView(camera);
 }
 
-void CoopSeamDngShot(int (*once)()) {
-    if (AnyEvent()) {
-        OwnEventTicks(once);
-    }
-    const std::optional<PlayerNo> shooter = ShooterNow();
-    if (!shooter) {
-        return;
-    }
-    if (EventTakerNow() != shooter) {
-        CallShotOff("has no event any more");
-        return;
-    }
-    CCameraControl *camera = TownControlCamera(GetMainScene());
-    AsShooter([&] {
-        CameraIn(shooter, camera);
-        const OwnFadeSwap fade = BeginOwnFade(*shooter, OwnFadeFrom::kClear);
-        ShotTick(once);
-        EndOwnFade(fade);
-        CameraOut(shooter, camera);
-        return 0;
-    });
-    CameraOfView(camera);
-}
-
 void CoopSeamDngStatusBar(void (*once)(DNG_BATTLE_AREA *), DNG_BATTLE_AREA *area) {
-    ShotBarStep([&] { once(area); });
+    once(area);
     EventBarsStep([&] { once(area); });
 }
 
 void CoopSeamShotDraw(int begins) {
     const std::optional<PlayerNo> view = ViewPlayer();
-    CSphida *const                sphida = GetSphidaPtr();
     if (begins == 0) {
-        if (g_shot_draw.in) {
-            ShotViewOut();
-        }
+        g_shot_draw.last = !ShooterNow() ? ShotShown::kNone : view && EventIn() == view && Shoots(*view) ? ShotShown::kShown : ShotShown::kLeftOut;
         EventViewOut();
-        if (g_shot_draw.left_out && sphida != nullptr) {
-            sphida->status_flag = g_shot_draw.panel;
-            sphida->mm_line_flag = g_shot_draw.line;
-        }
-        g_shot_draw.last = g_shot_draw.left_out ? ShotShown::kLeftOut : g_shot_draw.in && ShooterNow() ? ShotShown::kShown : ShotShown::kNone;
-        ResetShotDraw();
-        if (view && OwnShots()) {
-            DrawLeftFade(*view); // (the shot's own cross-fade, over its player's screen)
+        if (view && OwnEvents()) {
+            DrawLeftFade(*view); // (an event's own cross-fade, over its player's screen)
         }
         return;
     }
@@ -168,46 +120,40 @@ void CoopSeamShotDraw(int begins) {
         return;
     }
     StepUnseenEvents(*view);
-    if (EventViewIn(*view)) { // (the whole screen is its player's event's: the camera, the windows, the characters)
+    EventViewIn(*view); // (the whole screen is its player's event's: the camera, the windows, the characters)
+}
+
+// (An event's sprites and windows lie in its slot: those that are in are this view's.)
+void CoopSeamShotWindow(void (*draw)()) {
+    draw();
+}
+
+// Spheda's own draw (its panel, the map its player scrolls by its pad) reads "the player" and the pad: the player's this copy shows, its
+// ball in. Then the count of shots left over each other ball, as the game draws it on a floor in its field.
+void CoopSeamSphidaDraw(void (*draw)(CSphida *), CSphida *sphida) {
+    const std::optional<PlayerNo> view = ViewPlayer();
+    if (!view || !OwnShots()) {
+        draw(sphida);
         return;
     }
-    g_shot_draw.in = ShotViewIn(*view);
-    if (Unseen() && sphida != nullptr) {
-        g_shot_draw.left_out = true;
-        g_shot_draw.panel = std::exchange(sphida->status_flag, 0);
-        g_shot_draw.line = std::exchange(sphida->mm_line_flag, 0);
-        if (mgCCamera *camera = ShotCamera(); camera != nullptr) {
-            camera->Step(1); // (the shot's camera moves once a frame on every copy, as where the draw shows it)
+    const bool in = IsSpheda(*view) && MemberViewEnter(*view);
+    AsBallOf(*view, [&] { draw(sphida); });
+    if (in) {
+        MemberViewLeave(*view);
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (player != *view && DngStatus.mode == DNG_STATUS_FIELD && !Holed(player)) {
+            AsBallOf(player, [&] { sphida->DrawParCounter(); });
         }
     }
 }
 
-int CoopSeamShotUnseen() {
-    return Unseen() ? 1 : 0;
-}
-
-void CoopSeamShotWindow(void (*draw)()) {
-    if (!Unseen()) { // (an own event's window is in its slot: the one that is in is this view's)
-        draw();
-    }
-}
-
-// Spheda's own draw (its panel, the map its player scrolls by its pad) reads "the player" and the pad: the shooter's, on its copy.
-void CoopSeamSphidaDraw(void (*draw)(CSphida *), CSphida *sphida) {
-    const std::optional<PlayerNo> view = ViewPlayer();
-    const bool                    in = view && Shoots(*view) && MemberViewEnter(*view);
-    draw(sphida);
-    if (in) {
-        MemberViewLeave(*view);
-    }
-}
-
-// Whether what asks (the mouse's camera, the quick panel) asks for a player whose shot runs: its keys and its camera are the shot's.
+// Whether what asks (the mouse's camera, the quick panel) asks for a player whose event runs: its keys and its camera are the event's.
 // The quick panel's routine under a window of its player's own is answered so too (menu.cpp CoopSeamQuickLoadoutPanel).
 int CoopSeamShotKeys() {
     if (PanelRests()) {
         return 1;
     }
     const std::optional<PlayerNo> player = InPass() ? PassingPlayer() : ViewPassPlayer() ? ViewPassPlayer() : ViewPlayer();
-    return player && (Shoots(*player) || HasEvent(*player)) ? 1 : 0;
+    return player && HasEvent(*player) ? 1 : 0;
 }

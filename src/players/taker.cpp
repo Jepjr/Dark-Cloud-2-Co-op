@@ -111,6 +111,15 @@ void Take(Taken what, PlayerNo player) {
     }
 }
 
+// The game looks at no press while its player is in the eye view (dng_main.cpp IsEventRun), after what it checks for everyone: the
+// healing spring, a monster's own event, the floor cleared. So with that value in, nothing a press asks is taken up, half or whole.
+void QuietEventCheck(void (*check)()) {
+    const int eye = DngStatus.eye_view;
+    DngStatus.eye_view = 1;
+    check();
+    DngStatus.eye_view = eye;
+}
+
 using SaveFlags = std::array<std::uint32_t, SAVE_BIT_FLAG_MAX / 32>;
 
 SaveFlags FlagsNow() {
@@ -337,11 +346,7 @@ void NoteAsked(PlayerNo player, const Asked &before) {
     }
     const Asked after = AskedNow();
     if (!before.event && after.event) {
-        if (ShooterNow()) {
-            KeepAsked(player); // (until the shot that runs is over: shot.hpp)
-        } else {
-            Take(Taken::kEvent, player);
-        }
+        Take(Taken::kEvent, player);
     }
     if (!before.sub_game && after.sub_game && GetSubGameNo() != SUBGAME_BUGGY) { // (the chase is everyone's: chase.hpp)
         Take(Taken::kSubGame, player);
@@ -535,19 +540,8 @@ bool OwnTalks() {
     return !Plain() && CurrentPlace() == Place::kTown;
 }
 
-bool OwnShots() {
-    return !Plain() && CurrentPlace() == Place::kDungeon;
-}
-
-void AsShooter(const std::function<int()> &block) {
-    AsTaker(Taken::kEvent, Once::kLoop, block);
-    if (!ShooterNow() && DngStatus.mode != DNG_STATUS_EVENT_MENU) { // (an event's menu is its player's still: EventMenuTaker)
-        UseUp(Taken::kEvent);
-    }
-}
-
-void UseUpEvent() {
-    UseUp(Taken::kEvent);
+bool PlainGame() {
+    return Plain();
 }
 
 // The holder's own check stays the game's line, last.
@@ -714,15 +708,11 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
     // A press asks beside another player's own event as ever: the exit, a gate are everyone's and start (CoopSeamDngEventSetup); an own one
     // begins here at once, so nobody's keys or menu wait a tick for it. One there is no room for, or whose chest, monster or stone
     // another player has, asks nothing.
-    const bool                          shot = ShooterNow().has_value(); // (the one event script is a shot's: shot.hpp)
-    const std::function<bool(PlayerNo)> only = [](PlayerNo player) { return !AskedNow().event && !Shoots(player) && !HasEvent(player); };
+    const std::function<bool(PlayerNo)> only = [](PlayerNo player) { return !AskedNow().event && !HasEvent(player); };
+    // (Not who shoots at Spheda: a course's floor is cleared already, and a scene of everyone's would call the shot off.)
     const std::function<bool(PlayerNo)> last = [](PlayerNo player) { return !AskedNow().event && !Shoots(player) && HasEvent(player); };
     EachMemberPass(
         [&](std::optional<PlayerNo> player) {
-            if (shot) {
-                QuietEventCheck(check);
-                return;
-            }
             const auto          before = BattleAreaScene->script.event_no;
             CActionChara *const body = MainChara__2;
             const ACTION_ACCELE walks = body != nullptr ? body->accele : ACTION_ACCELE{};
@@ -796,6 +786,13 @@ int CoopSeamEventStart(int (*run)(int, CScene *), int *event_no, CScene *scene) 
     }
     if (EventIn()) {
         return 0; // (a player's own event, as it starts or goes on: event_slot.hpp)
+    }
+    if (SphedaStarting()) { // (Spheda's step in a player's pass asks it: that player's own, begun here in its slot)
+        if (!SphedaStarts(*event_no)) {
+            *event_no = 0;
+            return 1;
+        }
+        return 0;
     }
     g_event_takers.files_asked = false;
     if (InPass()) {
@@ -1198,7 +1195,7 @@ void coop::TownLockGoes(PlayerNo player) {
 }
 
 void coop::HandEventOn(PlayerNo player) {
-    const bool script = Slot(Taken::kEvent) == player && !Shoots(player);
+    const bool script = Slot(Taken::kEvent) == player;
     const bool menu = (PortLoopNo == LOOP_DUNGEON && DngStatus.mode == DNG_STATUS_EVENT_MENU) || (PortLoopNo == LOOP_EDIT && PortTownLoopMode == EDIT_LOOP_WALK_MENU);
     const bool story = g_event_takers.story;
     if (!script || Plain() || g_event_takers.let_go || (menu && !story) || LeaveUnderWay()) {

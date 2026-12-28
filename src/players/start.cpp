@@ -67,6 +67,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_stood", Lifetime::kFloor, scene_place::ResetStood},
     {"g_astray", Lifetime::kFloor, ship_battle::ResetAstray},
     {"g_downs", Lifetime::kFloor, ResetDown},
+    {"g_balls", Lifetime::kFloor, ResetBall, "a ball lies where its player left it: who comes back to the floor plays on from there (one who quit does not: shot.cpp CourseSettles)"},
     {"g_form_guards", Lifetime::kFloor, ResetFormGuard},
     {"g_chest_openings", Lifetime::kFloor, ResetChestOpenings},
     {"g_save_screen", Lifetime::kFloor, ResetSaveScreen, "the game's screen is open on every copy: a leaver's closes at its next step (view menu.cpp CoopSeamSaveScreenKey)"},
@@ -119,8 +120,8 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_text", Lifetime::kFloor, ResetTextWindows}, // (one reset for the three: the windows' words, their serials, this copy's side)
     {"g_ids", Lifetime::kFloor, ResetTextWindows},
     {"g_own", Lifetime::kFloor, ResetTextWindows, ForgetTextWords},
-    {"g_shot", Lifetime::kFloor, ResetShotHeld}, // (a leaver's shot ends with its body: LeaveBody, ShotLeaves)
-    {"g_shot_in", Lifetime::kTick, ResetShotIn},
+    {"g_course", Lifetime::kFloor, ResetCourse},
+    {"g_ball_in", Lifetime::kTick, ResetBallIn},
     {"g_near_held", Lifetime::kTick, ResetNearHeld},
     {"g_event_in", Lifetime::kTick, ResetEventIn},
     {"g_statics", Lifetime::kSession, ResetActorStatics}, // (the live values; each player's are its swap copies, g_swap's)

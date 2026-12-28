@@ -411,11 +411,13 @@ void WholeIn(PlayerNo player) {
     KeepPlaces(player, fields);
     ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
     g_event_in.whole = g_event_in.room = player;
+    BallIn(player); // (its own ball on a Spheda course: shot.hpp)
 }
 
 void WholeOut() {
     if (g_event_in.whole) {
         const PlayerNo player = *std::exchange(g_event_in.whole, std::nullopt);
+        BallOut();
         ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
         const Fields fields = Whole();
         KeepPlaces(player, fields);
@@ -490,6 +492,7 @@ void MakeWhole(PlayerNo player) {
     DropEventProgram(g_aside_programs[player.row()]);
     ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
     g_event_in.whole = g_event_in.room = player;
+    BallIn(player);
 }
 
 // The slot that is in is over: what it owns goes, and the place's values are back.
@@ -497,6 +500,7 @@ void DropWhole(PlayerNo player) {
     if (g_event_in.whole != player) {
         return;
     }
+    BallOut();
     const Fields         fields = Whole();
     const unsigned char *aside = SlotOf(player).whole;
     ExchangeEventProgram(&EventScript, g_aside_programs[player.row()]);
@@ -760,7 +764,7 @@ bool TalkEnds() {
 }
 
 bool OwnEvents() {
-    return OwnShots() || OwnTalks();
+    return (!PlainGame() && CurrentPlace() == Place::kDungeon) || OwnTalks();
 }
 
 bool IsOwnEvent(int event_no) {
@@ -852,7 +856,7 @@ bool EventCanStart(PlayerNo player) {
     if (!OnFloor()) { // (one that waits to load another script waits for the talks that run, never for new ones)
         return !HasEvent(player) && std::ranges::none_of(g_event_slots, [](const EventSlot &slot) { return slot.waits != 0; });
     }
-    return !HasEvent(player) && !ShooterNow() && (g_event_blocks > 0 || Running() == 0);
+    return !HasEvent(player) && (g_event_blocks > 0 || Running() == 0);
 }
 
 bool EventThingTaken(PlayerNo player, int event_no) {
@@ -977,6 +981,39 @@ void BeginEvent(PlayerNo player, int event_no) {
     slot.loop.mode = EventMode();
     Shelter();
     LogLine("players: event %d is player %d's own (%d): the place goes on", event_no, player.number(), slot.thing);
+}
+
+bool BeginEventInStep(PlayerNo player, int event_no) {
+    if (Bytes(Whole()) > kWholeBytes || !MakeRoom(player)) {
+        LogLine("players: player %d's own event %d does not start: no memory for it", player.number(), event_no);
+        return false;
+    }
+    EventSlot &slot = SlotOf(player);
+    ResetEventLoads(player);
+    slot.runs = true;
+    slot.starting = slot.gave = slot.kept = false;
+    slot.event_no = event_no;
+    slot.thing = -1;
+    slot.told = GetSaveData()->GetBitFlag(kStoneFlag) != 0;
+    slot.before = TickRow(player).pad.eye;
+    g_event_in.world = Now();
+    g_event_in.loop = player;
+    MakeWhole(player);
+    ShutWindows(kFloorWindows);
+    InitEvent(DngMainScene); // (the routine's own was on the place's event)
+    LogLine("players: event %d is player %d's own: the floor goes on", event_no, player.number());
+    return true;
+}
+
+void EventBegunInStep(PlayerNo player, int place_camera) {
+    g_event_in.world.active_camera = place_camera; // (the routine named the event's camera before it asked)
+    if (DngStatus.mode != DNG_STATUS_EVENT) {
+        LogLine("players: player %d's own event %d did not start", player.number(), SlotOf(player).event_no);
+        LetThingsGo();
+        Over(player);
+        return;
+    }
+    Shelter();
 }
 
 void EventPassIn(PlayerNo player) {
@@ -1264,6 +1301,7 @@ void TickEvent(PlayerNo player, int (*run)()) {
     }
     WholeIn(player);
     run();
+    SphedaTicked(player);
     if (DngStatus.mode == DNG_STATUS_EVENT_MENU) {
         SlotOf(player).menu_no = SlotOf(player).menu_no % 99 + 1;
         LogLine("players: player %d's own event %d waits for their menu (kind %d)", player.number(), SlotOf(player).event_no, static_cast<int>(MenuArg.open_type));
@@ -1357,6 +1395,9 @@ void CallEventOff(PlayerNo player, const char *why) {
     }
     if (OnFloor()) {
         PutThingBack(SlotOf(player));
+        if (IsSphedaEvent(SlotOf(player).event_no)) {
+            SphedaCut(player);
+        }
     } else if (IsBox(SlotOf(player))) {
         PutBoxBack(SlotOf(player));
     } else {
@@ -1510,6 +1551,7 @@ void EventBarsStep(const std::function<void()> &once) {
 
 void WithEventCharacters(const std::function<void()> &once) {
     once(); // (the place's, or those of the slot this copy's draw has in)
+    WithBallsAside(once);
     if (!AnyEvent()) {
         return;
     }

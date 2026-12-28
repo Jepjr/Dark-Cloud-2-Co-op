@@ -1,0 +1,17 @@
+# port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/event_func.cpp
+base port/src/object/event/event_func.cpp
+from 3b5a7a58ebb8f36da130ab4116f4b2f2c7e12c4f
+to 08dba04d49b84c7183cc3b55bebb49f99b81348f
+@@ -4003,0 +4004,1
++    if (CoopSeamScriptCharaKept(chara_no)) return true;
+@@ -4046,0 +4048,1
++    if (CoopSeamSphedaPack(chara_no)) return true;
+@@ -5190,0 +5193,1
++    CoopSeamSphedaHero(&dc2::script::RunOutput(stack).val.i);
+@@ -6612,0 +6616,1
++    CoopSeamSphedaClub(&dc2::script::RunOutput(stack).val.i);
+@@ -16603,0 +16608,1
++    CoopSeamSphedaPrize(position);
+@@ -17307,0 +17313,1
++            CoopSeamSphedaCount(&dc2::script::RunOutput(stack).val.i, info->flag);

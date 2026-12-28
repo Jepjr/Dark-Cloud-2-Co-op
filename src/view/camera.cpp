@@ -19,7 +19,6 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/scene_word.hpp"
-#include "coop/players/shot.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/players/town_parts.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -472,7 +471,7 @@ int CoopSeamPlayerKeyPass(int (*pass)(CBattleCharaInfo *, CCameraControl *), CCa
             }
         },
         [](PlayerNo player) { // (a player whose pad asked for a menu this tick: the game's block left before it)
-            return !TickRow(player).asked_menu && !Shoots(player) && !HasEvent(player);
+            return !TickRow(player).asked_menu && !HasEvent(player);
         });
     CameraOfView(camera);
     return answer;

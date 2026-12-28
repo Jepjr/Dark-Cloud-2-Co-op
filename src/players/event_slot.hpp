@@ -70,6 +70,10 @@ bool EventThingTaken(PlayerNo player, int event_no);
 // Its player asked it, in that one's pass: the slot is that player's from here, and its next tick runs the game's setup (an event that does not start
 // then is over).
 void BeginEvent(PlayerNo player, int event_no);
+// The same for an event a routine of the game's starts itself, by RunEvent in its player's pass (Spheda's: shot.hpp): the slot is made and in, and
+// the game's RunEvent goes on in it. False: no room. EventBegunInStep: that routine is over; it goes out with the pass.
+bool BeginEventInStep(PlayerNo player, int event_no);
+void EventBegunInStep(PlayerNo player, int place_camera);
 // Whether the talk just asked of the town's scene is with somebody who talks to another player: a press asks nothing then, whatever the talk is.
 bool TalkIsWithTaken();
 // A town's: the talk, or the save, the player's press asked of the scene (CScene::RunEvent) is that one's own, and nothing is asked of the scene any more. False:

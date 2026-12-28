@@ -39,10 +39,8 @@ void  NoteAsked(PlayerNo player, const Asked &before);
 // A floor's own event asked as that player's, as the floor's checks ask one in its pass (the next field step starts it, its taker
 // that player): s9-come-along's floor list (DNG_EVENT_FLOOR_START) for who goes along.
 void  AskFloorEvent(PlayerNo player, int event_no);
-// A shot's tick (shot.hpp), once a tick in the pass of the player whose shot it is; its event used up when the shot is over. UseUpEvent:
-// the event is nobody's any more (a shot called off).
-void  AsShooter(const std::function<int()> &block);
-void  UseUpEvent();
+// Nobody is seated on this copy, or the globals hold nobody's values: the game's own lines run.
+bool  PlainGame();
 // Spheda's step for each member but the one the globals hold, as before a shot was its player's own.
 int   SphidaStepBeside(CSphida *sphida);
 

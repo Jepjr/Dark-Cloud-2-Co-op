@@ -51,7 +51,7 @@ CoopSeamRecoloured	MgTextureCreateColorVariant (mg_texture.cpp)	first	players	te
 CoopSeamLogicalPixelsMade	MakeLogicalPixels (mg_texture.cpp)	first	players	test_shop_page_ahead
 CoopSeamDocumentEntered	EnterSource (mg_texture.cpp)	told	players	test_menu_page_pictures
 CoopSeamModelAsked	MenuItemCharaDataLoad, MenuItemRoboDataLoad, MenuItemChrLoad, MenuMonsterLoadBG (menuchr.cpp)	told	players	test_menu_hitches_floor
-CoopSeamEventFileAsked	_SET_LOADBG_FILE (event_background.cpp)	told	players	test_spheda_shot_beside
+CoopSeamEventFileAsked	_SET_LOADBG_FILE (event_background.cpp)	told	players	test_spheda_talk_fall_beside
 CoopSeamDngBody	LoadDungeonMain	told	players	test_badge_pair_floor
 CoopSeamDngReady	LoadDungeonMain	told	players	players_two_pads_floor
 CoopSeamBodyTexturesIn	LoadDungeonMain, the town loop's init (editloop.cpp), ManualPartyBack (menuop.cpp), the event's hero change (event_func.cpp)	told	state	test_return_joined_floor_taken
@@ -189,13 +189,12 @@ CoopSeamTitleOptions	TitleInit (title.cpp)	told	view	test_lobby_own_options_kept
 CoopSeamOptionsPageClosed	CMenuOption::KeyStep (menuop.cpp)	told	view	test_lobby_own_options_kept
 CoopSeamMapSizeKey	CSphida::Draw (sphida.cpp)	told	view	test_lobby_own_options_kept
 CoopSeamPlayerEventCheck	MainKeyCore (dng_main.cpp)	first	players	test_players_event_taker_floor
-CoopSeamPlayerSphidaStep	MainKeyCore (dng_main.cpp)	first	view	test_spheda_shot_beside
-CoopSeamSphidaAside	CSphida::Step (sphida.cpp)	first	view	test_spheda_shot_beside
-CoopSeamDngShot	DngFieldFrame (dng_main.cpp)	told	view	test_spheda_shot_beside
-CoopSeamDngStatusBar	DngStep (dng_main.cpp)	first	view	test_spheda_shot_beside
-CoopSeamShotDraw	DngMainDraw (dng_main.cpp), its start and its end	told	view	test_spheda_shot_beside
-CoopSeamShotUnseen	CEventSprite2::Draw (eventsprite.cpp)	first	view	test_spheda_shot_beside
-CoopSeamShotWindow	DngHudDraw (dng_main.cpp)	first	view	test_spheda_shot_beside
+CoopSeamPlayerSphidaStep	MainKeyCore (dng_main.cpp)	first	view	test_spheda_talk_fall_beside
+CoopSeamSphidaAside	CSphida::Step (sphida.cpp)	first	view	test_spheda_talk_fall_beside
+CoopSeamDngShot	DngFieldFrame (dng_main.cpp)	told	view	test_spheda_talk_fall_beside
+CoopSeamDngStatusBar	DngStep (dng_main.cpp)	first	view	test_spheda_talk_fall_beside
+CoopSeamShotDraw	DngMainDraw (dng_main.cpp), its start and its end	told	view	test_spheda_talk_fall_beside
+CoopSeamShotWindow	DngHudDraw (dng_main.cpp)	first	view	test_spheda_talk_fall_beside
 CoopSeamScriptCameraBefore	_GET_BEFORE_CAMERA_POS, _REF, _NEXT_POS, _NEXT_REF (event_func.cpp), after the game's read	first	players	test_own_event_circle
 CoopSeamMimicsComing	IsEventRun (dng_main.cpp), after MimicCount	told	players	test_own_event_mimic
 CoopSeamEventPaid	_ADD_WHP, _ADD_HP_RATE2 (event_func.cpp), last	told	players	test_own_event_forced
@@ -211,8 +210,15 @@ CoopSeamEventCharaStep	DngStep (dng_main.cpp)	first	players	test_own_event_chest
 CoopSeamEventCharaShadow	DngMainDraw (dng_main.cpp)	first	players	test_own_event_chest
 CoopSeamEventCharaDraw	DngMainDraw (dng_main.cpp)	first	players	test_own_event_chest
 CoopSeamEventCharaEffectDraw	DngMainDraw (dng_main.cpp)	first	players	test_own_event_chest
-CoopSeamSphidaDraw	DngMainDraw (dng_main.cpp)	first	view	test_spheda_shot_beside
-CoopSeamShotKeys	DungeonMouseCameraOwns (camera_mouse.cpp), Usable (quick_loadout.cpp)	first	view	test_spheda_shot_beside
+CoopSeamScriptCharaKept	_DELETE_CHARA (event_func.cpp)	first	players	test_spheda_talk_fall_beside
+CoopSeamSphidaSymbols	CSphida::DrawMiniMapSymbol (sphida.cpp)	first	players	test_spheda_talk_fall_beside
+CoopSeamSphedaPrize	_POST_TREASURE_BOX (event_func.cpp), before PutTreasureBox	told	players	test_spheda_talk_fall_beside
+CoopSeamSphedaCount	_GET_FLOOR_INFO (event_func.cpp), spheda_clear, last	told	players	test_spheda_talk_fall_beside
+CoopSeamSphedaHero	_GET_ACTIVE_CHR_NO (event_func.cpp), last	told	players	test_spheda_talk_fall_beside
+CoopSeamSphedaClub	_GET_EQUIP_ITEMNO (event_func.cpp), last	told	players	test_spheda_talk_fall_beside
+CoopSeamSphedaPack	_LOAD_MOTION_sub (event_func.cpp)	first	players	test_spheda_talk_fall_beside
+CoopSeamSphidaDraw	DngMainDraw (dng_main.cpp)	first	view	test_spheda_talk_fall_beside
+CoopSeamShotKeys	DungeonMouseCameraOwns (camera_mouse.cpp), Usable (quick_loadout.cpp)	first	view	test_spheda_talk_fall_beside
 CoopSeamDngEventSetup	MainKeyCore (dng_main.cpp)	first	players	test_players_event_taker_floor
 CoopSeamEventStart	RunEvent (event.cpp)	first	players	test_players_event_taker_floor
 CoopSeamEventJump	EventLoop (event.cpp), before CoopSeamEventLoop	first	link	test_jump_apart_gate_town

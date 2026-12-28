@@ -1,356 +1,568 @@
-// shot.cpp: a Spheda shot is its player's alone (shot.hpp; s10-spheda). Jep, 2026-12-20.
-// DC1's answer, followed: the player's own loop values held beside the world's and put in around its own step (coop_fishing.cpp; here
-// as georama_own.cpp's BuilderPass holds a builder's loop mode). DC2 differs: a shot is an event script, and the game has one.
+// shot.cpp: Spheda, a ball for each player (shot.hpp; s10-spheda-two). Jep, 2026-12-25.
+// DC1's answer, followed: each player's game of its own beside the others' (coop_fishing.cpp). DC2 differs: a shot is an event script, so it
+// runs in its player's event slot, and the ball is two models of the floor's scene, drawn once a ball; and a ball in the hole ends nobody
+// else's try, for the fewest hits count, not who was first (Jep, 12-26).
 #include "coop/players/shot.hpp"
 
 #include <algorithm>
-#include <array>
 #include <iterator>
 
 #include "coop/core/log_line.hpp"
-#include "coop/players/body_files.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/body_files.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/pads.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/roster.hpp"
 #include "coop/players/taker.hpp"
+#include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
 
 namespace coop {
 namespace {
 
-// The course's scene characters (minigame.luau set_up_sphida_course: two balls, the pin's two parts) and the shot's own (d01.luau
-// sphida_shot: the cup's effect); the body's weapon (the scene's third slot), which the shot's script hides.
-constexpr int kBalls[] = {8, 9}, kCourse[] = {8, 9, 10, 11}, kCupEffect = 12, kWeapon = 2;
-constexpr int kKeptMost = 8;
+// The course's scene characters (minigame.luau set_up_sphida_course: the ball in its two colours, the pin's two parts).
+constexpr int kBalls[] = {8, 9}, kPins[] = {10, 11}, kCourse[] = {8, 9, 10, 11};
+constexpr int kLastCharacter = DNG_CHARA_SLOT_EVENT + DNG_CHARA_EVENT_NUM;
+constexpr int kMedalGiven = 128;      // DNG_FLOOR_SAVE.flag, by minigame.luau finish_sphida_round: this floor's Spheda medal is in the purse
+constexpr float kChestApart = 24.0f; // two chests nearer than this stand in one another
 
-// What a shot has of its own and the floor has one of.
-struct LoopValues {
-    int   mode = 0, active_camera = 0, before_camera = 0;
-    s8    bar_show = 0, bar_show_old = 0;
-    float bar_rate = 0.0f, bar_speed = 0.0f;
+struct BallModel {
+    float at[4]{}, turn[4]{};
+    int   active = 0;
 };
 
-struct KeptEvent {
-    int event = -1;
-    int player = 0; // its number (0: nobody's, the floor's own)
+// What CSphida holds of one player's play.
+struct Ball {
+    CPowGage  gage;
+    int       play = 0, minimap = 0, line = 0, panel = 0;
+    float     line_at[5][4]{};
+    float     at[4]{};
+    int       color = 0, par = 0;
+    float     map_at[4]{};
+    int       map_level = 0;
+    float     spin_x = 0.0f, spin_y = 0.0f;
+    int       club = 0;
+    float     carry = 0.0f;
+    int       last = 0;
+    int       hits = 0; // not the game's, which counts down alone: how many of the par went, a miss and a moved ball among them, as it takes them
+    BallModel model[2];
 };
 
-// SHARED, lifetime: floor. The shot that runs: its player, its own loop values, the projection its script set, where the course stood
-// as it began (a shot called off never happened), and the events kept until it is over. Written by the step's passes alone, the same on
-// every copy. Summed: the world part "shot"; sum: carried.
-struct ShotHeld {
-    std::optional<PlayerNo>          of;
-    std::optional<PlayerNo>          bar_of; // whose status bar is its own: the shooter's, until it has slid back in after the shot
-    LoopValues                       own;
-    float                            projection = 0.0f;
-    float                            ball[4]{};
-    int                              ball_col = 0, par = 0, boxes = 0;
-    std::array<KeptEvent, kKeptMost> kept{};
-    int                              kept_count = 0;
+enum class Hole { kNone, kIn, kChest }; // not in; in, its prize to come; its prize stands
+
+// SHARED, lifetime: floor. By the player's row, seated or not: its ball on this floor's course, as it lies while it is not in, and as it lay
+// before the shot that runs; whether it is in the hole, and the pin as its player sees it (the script takes it away as the ball drops in, and
+// the others play on to it). Whoever comes later finds the course's own start there. Summed: the player part "ball"; sum: carried.
+struct BallRow {
+    Ball now, before;
+    Hole hole = Hole::kNone;
+    bool pins[2] = {true, true};
 };
-ShotHeld g_shot;
-
-// SHARED, lifetime: tick. The world's values while the shot's are in the globals (a pass, or a draw on this copy, which puts them back
-// as it found them), and whether they are.
-struct ShotIn {
-    bool       in = false;
-    bool       bar_only = false; // only the status bar: the shot is over, its player's bar still slides in
-    LoopValues world;
-    float      projection = 0.0f;
+BallRow g_balls[kMaxPlayers];
+// SHARED, lifetime: floor. Whether the rows are this floor's course's; the ball it lays down for each; the fewest hits a ball went in with
+// (0: none yet), which outlives the course. Summed: the world part "course"; sum: carried.
+struct Course {
+    bool stands = false;
+    Ball laid;
+    int  best = 0;
 };
-ShotIn g_shot_in;
+Course g_course;
+// SHARED, lifetime: tick. Whose ball is in the game's values, and the floor's own meanwhile; whose step of Spheda runs.
+struct BallHeld {
+    std::optional<PlayerNo> of, steps;
+    bool                    symbols = false; // the small map's marks are drawn, a ball at a time
+    bool                    aside = false;   // WithBallsAside runs: the pin is drawn already
+    Ball                    floor;
+    bool                    pins[2] = {true, true};
+};
+BallHeld g_ball_in;
+// LOCAL, lifetime: process. The player this copy seats, for the day it plays on alone.
+std::optional<PlayerNo> g_ball_here;
+// CONST, once a row set it (SphedaAnyHeroForTest, the same on every copy): the club of a hero with no swing. 0 in every play.
+int g_any_hero_club = 0;
 
-LoopValues Now() {
-    const CScene          &scene = *DngMainScene;
-    const DNG_BATTLE_AREA &area = *BattleAreaScene;
-    return {DngStatus.mode, scene.active_camera, scene.before_camera, area.statusbar_show, area.statusbar_show_old, area.statusbar_rate, area.statusbar_speed};
-}
-
-void PutBar(const LoopValues &values) {
-    BattleAreaScene->statusbar_show = values.bar_show;
-    BattleAreaScene->statusbar_show_old = values.bar_show_old;
-    BattleAreaScene->statusbar_rate = values.bar_rate;
-    BattleAreaScene->statusbar_speed = values.bar_speed;
-}
-
-void Put(const LoopValues &values) {
-    DngStatus.mode = values.mode;
-    DngMainScene->active_camera = values.active_camera;
-    DngMainScene->before_camera = values.before_camera;
-    PutBar(values);
-}
-
-void In() {
-    g_shot_in = ShotIn{true, false, Now(), mgGetProjection()};
-    Put(g_shot.own);
-}
-
-void Out() {
-    Put(g_shot_in.world);
-    mgSetProjection(g_shot_in.projection);
-    g_shot_in = ShotIn{};
-}
-
-int BoxesHere() {
-    int boxes = 0;
-    for (int i = 0; TreasureBoxMan != nullptr && i < TREASURE_BOX_MAX; ++i) {
-        boxes += TreasureBoxMan->box[i].state != TREASURE_BOX_STATE_NONE ? 1 : 0;
+Ball BallThere() {
+    const CSphida &sphida = *GetSphidaPtr();
+    Ball           ball;
+    ball.gage = sphida.pow_gage;
+    ball.play = sphida.play_flag;
+    ball.minimap = sphida.minimap_flag;
+    ball.line = sphida.mm_line_flag;
+    ball.panel = sphida.status_flag;
+    std::copy_n(&sphida.mm_line_pos[0][0], 20, &ball.line_at[0][0]);
+    std::copy_n(sphida.ball_pos, 4, ball.at);
+    ball.color = sphida.ball_col;
+    ball.par = sphida.par_count;
+    std::copy_n(sphida.map_view_pos, 4, ball.map_at);
+    ball.map_level = sphida.mini_level;
+    ball.spin_x = sphida.spin_mark_pos_x;
+    ball.spin_y = sphida.spin_mark_pos_y;
+    ball.club = sphida.club_no;
+    ball.carry = sphida.carry;
+    ball.last = sphida.last_challenge;
+    for (int i = 0; i < 2; ++i) {
+        if (CCharacter2 *model = DngMainScene->GetCharacter(kBalls[i]); model != nullptr) {
+            model->GetPosition(ball.model[i].at);
+            model->GetRotation(ball.model[i].turn);
+            ball.model[i].active = DngMainScene->IsActive(SCENE_DATA_CHARA, kBalls[i]);
+        }
     }
-    return boxes;
+    return ball;
 }
 
-void ShotPart(state::Fields &fields) {
-    const int of = g_shot.of ? g_shot.of->number() : 0, bar = g_shot.bar_of ? g_shot.bar_of->number() : 0;
-    fields.Field("of", &of, sizeof of);
-    fields.Field("bar_of", &bar, sizeof bar);
-    fields.Field("mode", &g_shot.own.mode, sizeof g_shot.own.mode);
-    for (const KeptEvent &kept : g_shot.kept) {
-        fields.Field("kept", &kept, sizeof kept);
+void Show(int slot, bool active) {
+    if (active) {
+        DngMainScene->SetActive(SCENE_DATA_CHARA, slot);
+    } else {
+        DngMainScene->ResetActive(SCENE_DATA_CHARA, slot);
     }
+}
+
+void PutBall(const Ball &ball) {
+    CSphida &sphida = *GetSphidaPtr();
+    sphida.pow_gage = ball.gage;
+    sphida.play_flag = ball.play;
+    sphida.minimap_flag = ball.minimap;
+    sphida.mm_line_flag = ball.line;
+    sphida.status_flag = ball.panel;
+    std::copy_n(&ball.line_at[0][0], 20, &sphida.mm_line_pos[0][0]);
+    std::copy_n(ball.at, 4, sphida.ball_pos);
+    sphida.ball_col = ball.color;
+    sphida.par_count = ball.par;
+    std::copy_n(ball.map_at, 4, sphida.map_view_pos);
+    sphida.mini_level = ball.map_level;
+    sphida.spin_mark_pos_x = ball.spin_x;
+    sphida.spin_mark_pos_y = ball.spin_y;
+    sphida.club_no = ball.club;
+    sphida.carry = ball.carry;
+    sphida.last_challenge = ball.last;
+    for (int i = 0; i < 2; ++i) {
+        if (CCharacter2 *model = DngMainScene->GetCharacter(kBalls[i]); model != nullptr) {
+            float at[4], turn[4];
+            std::copy_n(ball.model[i].at, 4, at);
+            std::copy_n(ball.model[i].turn, 4, turn);
+            model->SetPosition(at);
+            model->SetRotation(turn);
+            Show(kBalls[i], ball.model[i].active != 0);
+        }
+    }
+}
+
+bool CourseHere() {
+    const CSphida *sphida = GetSphidaPtr();
+    return sphida != nullptr && sphida->play_flag != 0 && sphida->omake_mode == 0; // (the bonus course is the title's Extras: no session is there)
+}
+
+// The ball that is in, as the game has it now, with the hits its par went down by since it came in.
+Ball BallInNow() {
+    const Ball &was = g_balls[g_ball_in.of->row()].now;
+    Ball        ball = BallThere();
+    ball.hits = was.hits + std::max(0, was.par - ball.par);
+    return ball;
+}
+
+// The floor's course is new to the rows: every row's ball is the one the game laid down, with its par.
+void StandCourse() {
+    Ball ball = BallThere();
+    for (BallRow &row : g_balls) {
+        row = BallRow{};
+        row.now = row.before = ball;
+    }
+    g_course.laid = ball;
+    ball.model[0].active = ball.model[1].active = 0; // (outside a player's part no ball is in: WithBallsAside draws each)
+    PutBall(ball);
+    g_course.stands = true;
+    LogLine("players: a Spheda course stands: a ball and %d shots for each player", ball.par);
+}
+
+void ForgetCourse() {
+    std::ranges::fill(g_balls, BallRow{});
+    g_course.stands = false;
+}
+
+// The course is over for everyone: its characters go as the shot's script lets them go (event_func.cpp _DELETE_CHARA).
+void CloseCourse(const char *why) {
+    BallOut();
+    for (int slot : kCourse) {
+        if (const int block = DngMainScene->GetCharaTexb(slot); block >= 0) {
+            mgTexManager.DeleteBlock(block);
+        }
+        DngMainScene->DeleteChara(slot);
+    }
+    GetSphidaPtr()->play_flag = 0;
+    ForgetCourse();
+    LogLine("players: the Spheda course is over: %s", why);
+}
+
+// This copy plays on alone (no session holds its player any more): the game's one ball is that player's.
+void GoOnAlone() {
+    const PlayerNo here = g_ball_here.value_or(*PlayerNo::FromRow(0));
+    BallOut();
+    const Ball ball = g_balls[here.row()].now;
+    if (ball.play == 0) {
+        CloseCourse("this copy goes on alone, its player has no ball left");
+        return;
+    }
+    PutBall(ball);
+    ForgetCourse();
+}
+
+void CourseSettles() {
+    if (!CourseHere()) {
+        if (g_course.stands) {
+            ForgetCourse();
+        }
+        return;
+    }
+    if (!g_course.stands) {
+        StandCourse();
+        return;
+    }
+    bool any = false;
+    for (PlayerNo player : AllPlayers()) {
+        // (Who drops comes back to its ball; who quits gives its number up, and whoever has that next begins at the course's start.)
+        if (roster::Of(player).said_quit) {
+            g_balls[player.row()] = BallRow{g_course.laid, g_course.laid};
+        }
+        any = any || (InPlace(player) && g_balls[player.row()].now.play != 0);
+    }
+    if (!any) {
+        CloseCourse("nobody here has a ball left");
+    }
+}
+
+void BallPart(PlayerNo player, state::Fields &fields) {
+    const Ball ball = g_ball_in.of == player ? BallInNow() : g_balls[player.row()].now;
+    const int  hole = static_cast<int>(g_balls[player.row()].hole);
+    fields.Field("play", &ball.play, sizeof ball.play);
+    fields.Field("at", ball.at, sizeof ball.at);
+    fields.Field("color", &ball.color, sizeof ball.color);
+    fields.Field("par", &ball.par, sizeof ball.par);
+    fields.Field("last", &ball.last, sizeof ball.last);
+    fields.Field("hits", &ball.hits, sizeof ball.hits);
+    fields.Field("hole", &hole, sizeof hole);
+    fields.Field("gage", &ball.gage.count, sizeof ball.gage.count);
+    fields.Field("gage_state", &ball.gage.state, sizeof ball.gage.state);
+}
+
+void CoursePart(state::Fields &fields) {
+    const int stands = g_course.stands ? 1 : 0;
+    fields.Field("stands", &stands, sizeof stands);
+    fields.Field("best", &g_course.best, sizeof g_course.best);
 }
 
 } // namespace
 
-std::optional<PlayerNo> ShooterNow() {
-    return g_shot.of;
+bool OwnShots() {
+    return OwnEvents() && CurrentPlace() == Place::kDungeon;
+}
+
+bool IsSphedaEvent(int event_no) {
+    return event_no == SPHIDA_EVENT_SHOT || event_no == SPHIDA_EVENT_NEAR_BALL || event_no == SPHIDA_EVENT_NEAR_BALL_LAST;
+}
+
+bool IsSpheda(PlayerNo player) {
+    return IsSphedaEvent(EventNumber(player));
 }
 
 bool Shoots(PlayerNo player) {
-    return g_shot.of == player;
+    return EventNumber(player) == SPHIDA_EVENT_SHOT;
 }
 
-bool ShotOnScreen(PlayerNo player) {
-    return Shoots(player) && g_shot_in.in;
-}
-
-mgCCamera *ShotCamera() {
-    return g_shot.of && DngMainScene != nullptr ? DngMainScene->GetCamera(g_shot.own.active_camera) : nullptr;
-}
-
-void BeginShot(PlayerNo player) {
-    const LoopValues shot = Now();
-    const CSphida   &sphida = *GetSphidaPtr();
-    g_shot.of = g_shot.bar_of = player;
-    g_shot.own = shot;
-    g_shot.projection = mgGetProjection();
-    std::copy(std::begin(sphida.ball_pos), std::end(sphida.ball_pos), g_shot.ball);
-    g_shot.ball_col = sphida.ball_col;
-    g_shot.par = sphida.par_count;
-    g_shot.boxes = BoxesHere();
-    DngStatus.mode = DNG_STATUS_FIELD; // (a shot starts from the field alone: sphida.cpp Step; its camera is the field's, 0)
-    DngMainScene->active_camera = DngMainScene->before_camera = 0;
-    ReadBanksAhead({"snd2/mon/en_900.sound.json"}, "a Spheda shot's"); // (the one bank its script enters, with its models: sphida_shot)
-    LogLine("players: player %d's Spheda shot begins, its own: the floor goes on", player.number());
-}
-
-void ShotPassIn(PlayerNo player) {
-    if (Shoots(player) && !g_shot_in.in) {
-        In();
-    }
-}
-
-void ShotPassOut(PlayerNo player) {
-    if (!g_shot_in.in || (g_shot.of && !Shoots(player))) {
-        return;
-    }
-    g_shot.own = Now();
-    const int  mode = g_shot.own.mode, camera = g_shot.own.active_camera, before = g_shot.own.before_camera;
-    g_shot.projection = mgGetProjection();
-    Out();
-    if (mode == DNG_STATUS_EVENT) {
-        return;
-    }
-    g_shot.of.reset();
-    if (mode != DNG_STATUS_FIELD) { // (the event's menu, or its way out: the whole floor's, as any event's)
-        DngStatus.mode = mode;
-        DngMainScene->active_camera = camera;
-        DngMainScene->before_camera = before;
-    }
-    LogLine("players: player %d's Spheda shot is over (mode %d)", player.number(), mode);
-}
-
-void ShotTick(int (*run)()) {
-    const CBattleCharaInfo *const info = GetBattleCharaInfo();
-    if (info != nullptr && const_cast<CBattleCharaInfo *>(info)->GetNowHp_i() <= 0) {
-        CallShotOff("has fallen");
-        return;
-    }
-    run();
-    if (CSphida *sphida = GetSphidaPtr(); sphida != nullptr) {
-        sphida->red_mark.draw_request = 0; // (the event's own step of Spheda asks the ball's mark, which the field's draw would show)
-    }
-}
-
-void CallShotOff(const char *why) {
-    if (!g_shot.of) {
-        return;
-    }
-    const PlayerNo player = *g_shot.of;
-    LogLine("players: player %d's Spheda shot is called off: it %s", player.number(), why);
-    // The script ends as the game ends one that asks no more (event.cpp EventLoop), and what it had set up goes as its own end lets it go
-    // (d01.luau finish_sphida_shot): the panel, the cup's effect, its motions on the body, the hidden weapon.
-    EventScript.end = 1;
-    EdEventInfo.request = EVENT_REQUEST_NONE;
-    EdEventInfo.command_mode = EVENT_COMMAND_RUN;
-    EdEventEnd();
-    if (ClsMes *window = GetEventMessage(0); window != nullptr) {
-        window->mes_no = -1;
-        window->open = 0;
-    }
-    CScene *const scene = DngMainScene;
-    if (CCharacter2 *effect = scene->GetCharacter(kCupEffect); effect != nullptr) {
-        if (const int block = scene->GetCharaTexb(kCupEffect); block >= 0) {
-            mgTexManager.DeleteBlock(block);
-        }
-        scene->DeleteChara(kCupEffect);
-    }
-    if (PassingPlayer() == player) { // (its body is in: a leaver's goes as a whole)
-        if (CCharacter2 *body = scene->GetCharacter(scene->player_chara); body != nullptr) {
-            body->DeleteExtMotion();
-        }
-        if (CCharacter2 *weapon = scene->GetCharacter(kWeapon); weapon != nullptr) {
-            weapon->Show(1);
+std::optional<PlayerNo> ShooterNow() {
+    for (PlayerNo player : AllPlayers()) {
+        if (Shoots(player)) {
+            return player;
         }
     }
-    if (CSphida *sphida = GetSphidaPtr(); sphida != nullptr) {
-        sphida->status_flag = sphida->minimap_flag = sphida->mm_line_flag = 0;
-        sphida->red_mark.draw_request = 0;
-        const bool cup = sphida->play_flag != 0 && BoxesHere() > g_shot.boxes; // (its prize stands on the floor already: the hole is done)
-        if (cup) {
-            for (int slot : kCourse) {
-                scene->DeleteChara(slot);
-            }
-            sphida->play_flag = 0;
-        } else if (sphida->play_flag != 0) { // (the shot never happened: the ball where it lay, for whoever plays next)
-            std::copy(std::begin(g_shot.ball), std::end(g_shot.ball), sphida->ball_pos);
-            sphida->ball_col = g_shot.ball_col;
-            sphida->par_count = g_shot.par;
-            for (int slot : kCourse) {
-                scene->SetActive(SCENE_DATA_CHARA, slot);
-            }
-            scene->ResetActive(SCENE_DATA_CHARA, kBalls[sphida->ball_col == 0 ? 0 : 1]);
-            for (int slot : kBalls) {
-                if (CCharacter2 *ball = scene->GetCharacter(slot); ball != nullptr) {
-                    ball->SetPosition(g_shot.ball);
-                }
-            }
-        }
-    }
-    UseUpEvent();
-    if (g_shot_in.in) { // (inside its pass: the pass's end puts the world's values back)
-        DngStatus.mode = DNG_STATUS_FIELD;
-        DngMainScene->active_camera = 0;
-    } else {
-        g_shot.of.reset();
-    }
-    g_shot.bar_of.reset();
+    return std::nullopt;
 }
 
-void ShotLeaves(PlayerNo player) {
-    if (!Shoots(player) || DngMainScene == nullptr) {
+bool HasBall(PlayerNo player) {
+    return g_course.stands && InPlace(player) && g_balls[player.row()].now.play != 0;
+}
+
+void BallIn(PlayerNo player) {
+    if (!g_course.stands || g_ball_in.of || GetSphidaPtr() == nullptr) {
         return;
     }
-    const bool pass = BeginOwnPass(player);
-    CallShotOff("has left");
-    if (pass) {
-        EndOwnPass();
+    const BallRow &row = g_balls[player.row()];
+    g_ball_in.floor = BallThere();
+    PutBall(row.now);
+    for (int i = 0; i < 2 && !g_ball_in.aside; ++i) {
+        g_ball_in.pins[i] = DngMainScene->IsActive(SCENE_DATA_CHARA, kPins[i]) != 0;
+        Show(kPins[i], row.pins[i] || !IsSpheda(player)); // (its try over, the pin the others play to is there for it too)
+    }
+    g_ball_in.of = player;
+}
+
+void BallOut() {
+    if (!g_ball_in.of) {
+        return;
+    }
+    if (!g_course.stands || GetSphidaPtr() == nullptr) {
+        g_ball_in.of.reset();
+        return;
+    }
+    BallRow &row = g_balls[g_ball_in.of->row()];
+    row.now = BallInNow();
+    g_ball_in.of.reset();
+    PutBall(g_ball_in.floor);
+    for (int i = 0; i < 2 && !g_ball_in.aside; ++i) {
+        row.pins[i] = DngMainScene->IsActive(SCENE_DATA_CHARA, kPins[i]) != 0;
+        Show(kPins[i], g_ball_in.pins[i]);
     }
 }
 
-bool ShotViewIn(PlayerNo player) {
-    if (g_shot_in.in) {
+bool AsBallOf(PlayerNo player, const std::function<void()> &work) {
+    if (!HasBall(player)) {
         return false;
     }
-    if (Shoots(player)) {
-        In();
-        mgSetProjection(g_shot.projection);
+    const std::optional<PlayerNo> held = g_ball_in.of;
+    if (held == player) {
+        work();
         return true;
     }
-    if (g_shot.bar_of == player) {
-        g_shot_in = ShotIn{true, true, Now(), mgGetProjection()};
-        PutBar(g_shot.own);
-        return true;
+    BallOut();
+    BallIn(player);
+    work();
+    BallOut();
+    if (held) {
+        BallIn(*held);
     }
-    return false;
+    return true;
 }
 
-void ShotViewOut() {
-    Out();
-}
-
-void ShotBarStep(const std::function<void()> &once) {
-    once();
-    if (!g_shot.bar_of) {
+void WithBallsAside(const std::function<void()> &once) {
+    if (!g_course.stands) {
         return;
     }
-    const LoopValues world = Now();
-    PutBar(g_shot.own);
-    once();
-    const LoopValues own = Now();
-    g_shot.own.bar_show = own.bar_show;
-    g_shot.own.bar_show_old = own.bar_show_old;
-    g_shot.own.bar_rate = own.bar_rate;
-    PutBar(world);
-    if (!g_shot.of && (own.bar_rate >= 1.0f || world.bar_show == 0)) { // (in again, or another event hides everyone's)
-        g_shot.bar_of.reset();
+    const std::optional<PlayerNo> in = g_ball_in.of;
+    bool                          shown[kLastCharacter]{};
+    for (int slot = kPins[0]; slot < kLastCharacter; ++slot) {
+        shown[slot] = DngMainScene->IsActive(SCENE_DATA_CHARA, slot) != 0;
+        if (shown[slot]) {
+            Show(slot, false);
+        }
+    }
+    g_ball_in.aside = true;
+    for (PlayerNo player : AllPlayers()) {
+        if (player != in) {
+            AsBallOf(player, once);
+        }
+    }
+    g_ball_in.aside = false;
+    for (int slot = kPins[0]; slot < kLastCharacter; ++slot) {
+        if (shown[slot]) {
+            Show(slot, true);
+        }
     }
 }
 
-void KeepAsked(std::optional<PlayerNo> player) {
-    const KeptEvent asked{DngMainScene->event_run != 0 ? DngMainScene->event_no : BattleAreaScene->script.event_no, player ? player->number() : 0};
-    DngMainScene->event_run = 0;
-    BattleAreaScene->script.event_no = -1;
-    for (int i = 0; i < g_shot.kept_count; ++i) {
-        if (g_shot.kept[i].event == asked.event && g_shot.kept[i].player == asked.player) {
-            return;
-        }
-    }
-    if (g_shot.kept_count == kKeptMost) {
-        LogLine("players: event %d of player %d is lost: %d are kept already", asked.event, asked.player, kKeptMost);
+void SphedaSteps(CSphida *sphida, const std::function<void(PlayerNo, const std::function<void()> &)> &with_camera) {
+    if (sphida == nullptr) {
         return;
     }
-    g_shot.kept[g_shot.kept_count++] = asked;
-    LogLine("players: event %d of player %d waits for player %d's shot to end", asked.event, asked.player, g_shot.of ? g_shot.of->number() : 0);
+    CourseSettles();
+    if (!g_course.stands) {
+        return;
+    }
+    EachMemberPass(
+        [&](std::optional<PlayerNo> player) {
+            if (!player) {
+                return;
+            }
+            if (IsResident(*player)) {
+                g_ball_here = player;
+            }
+            BallIn(*player);
+            g_ball_in.steps = player;
+            const auto camera = DngMainScene->active_camera;
+            with_camera(*player, [&] { sphida->Step(); });
+            g_ball_in.steps.reset();
+            if (HasEvent(*player)) {
+                EventBegunInStep(*player, camera); // (the slot, and the ball with it, goes out with the pass)
+            } else {
+                DngMainScene->active_camera = camera; // (a press that started nothing had named the event's)
+                BallOut();
+            }
+        },
+        [](PlayerNo player) { return HasBall(player) && !AskedNow().event && EventCanStart(player); });
 }
 
-void AskKept() {
-    while (!g_shot.of && g_shot.kept_count > 0 && !AskedNow().event) {
-        const KeptEvent kept = g_shot.kept[0];
-        std::move(g_shot.kept.begin() + 1, g_shot.kept.end(), g_shot.kept.begin());
-        g_shot.kept.back() = KeptEvent{};
-        --g_shot.kept_count;
-        const std::optional<PlayerNo> player = PlayerNo::FromNumber(kept.player);
-        if (kept.player != 0 && (!player || !InPlace(*player))) {
-            continue; // (its player went: the event with it)
-        }
-        LogLine("players: event %d of player %d, kept for a shot's end, is asked", kept.event, kept.player);
-        if (player) {
-            AskFloorEvent(*player, kept.event);
-        } else {
-            BattleAreaScene->script.event_no = static_cast<s16>(kept.event);
-        }
+void SphedaAlone() {
+    if (g_course.stands && GetSphidaPtr() != nullptr && DngMainScene != nullptr) {
+        GoOnAlone();
     }
 }
 
-void QuietEventCheck(void (*check)()) {
-    // The game looks at no press while its player is in the eye view (dng_main.cpp IsEventRun), after what it checks for everyone: the
-    // healing spring, a monster's own event, the floor cleared. So with that value in, nothing a press asks is taken up, half or whole.
-    const int eye = DngStatus.eye_view;
-    DngStatus.eye_view = 1;
-    check();
-    DngStatus.eye_view = eye;
+bool SphedaStarting() {
+    return g_ball_in.steps.has_value();
 }
 
-void ResetShotHeld() {
-    g_shot = ShotHeld{};
+bool SphedaStarts(int event_no) {
+    const PlayerNo player = *g_ball_in.steps;
+    if (!IsSphedaEvent(event_no)) {
+        return false;
+    }
+    if (event_no == SPHIDA_EVENT_SHOT) { // (the one bank its script enters, with its models: sphida_shot)
+        ReadBanksAhead({"snd2/mon/en_900.sound.json"}, "a Spheda shot's");
+    }
+    NoteBallBefore(player);
+    return BeginEventInStep(player, event_no);
 }
 
-void ResetShotIn() {
-    g_shot_in = ShotIn{};
+void NoteBallBefore(PlayerNo player) {
+    g_balls[player.row()].before = BallInNow();
+}
+
+void SphedaTicked(PlayerNo player) {
+    if (!g_course.stands || g_ball_in.of != player) {
+        return;
+    }
+    CSphida &sphida = *GetSphidaPtr();
+    sphida.red_mark.draw_request = 0; // (the event's own step of Spheda asks the ball's mark, which the field's draw would show)
+    // The script hides the ball in both colours on the tick it is in the hole, and at no other (d01_1.luau sphida_shot).
+    if (BallRow &row = g_balls[player.row()]; Shoots(player) && row.hole == Hole::kNone && sphida.play_flag != 0 && !DngMainScene->IsActive(SCENE_DATA_CHARA, kBalls[0]) &&
+        !DngMainScene->IsActive(SCENE_DATA_CHARA, kBalls[1])) {
+        row.hole = Hole::kIn;
+        LogLine("players: player %d's ball is in the hole", player.number());
+    }
+}
+
+void SphedaCut(PlayerNo player) {
+    if (!g_course.stands || g_ball_in.of != player) {
+        return;
+    }
+    BallRow &row = g_balls[player.row()];
+    if (row.hole == Hole::kChest) { // (its prize stands: its try is done)
+        GetSphidaPtr()->play_flag = 0;
+        return;
+    }
+    row.hole = Hole::kNone;
+    for (int slot : kPins) {
+        Show(slot, true);
+    }
+    row.now = row.before;
+    PutBall(row.before);
+}
+
+std::optional<BallSeen> BallSeenOf(PlayerNo player) {
+    if (!g_course.stands || g_balls[player.row()].now.play == 0) {
+        return std::nullopt;
+    }
+    const Ball &ball = g_balls[player.row()].now;
+    return BallSeen{{ball.at[0], ball.at[1], ball.at[2]}, ball.color, ball.par, static_cast<float>(ball.gage.count)};
+}
+
+bool Holed(PlayerNo player) {
+    return g_balls[player.row()].hole != Hole::kNone;
+}
+
+int FewestHits() {
+    return g_course.best;
+}
+
+void SphedaAnyHeroForTest(int club) {
+    g_any_hero_club = club;
+}
+
+void ResetBall(PlayerNo player) {
+    g_balls[player.row()] = BallRow{};
+}
+
+void ResetCourse() {
+    g_course = Course{};
+}
+
+void ResetBallIn() {
+    g_ball_in = BallHeld{};
 }
 
 void ShotStart() {
-    state::AddWorldPart("shot", ShotPart);
+    state::AddPlayerPart("ball", BallPart);
+    state::AddWorldPart("course", CoursePart);
 }
 
 } // namespace coop
+
+using namespace coop;
+
+// _DELETE_CHARA (event_func.cpp), first: 1 keeps the course's characters as one player's shot ends. The script lets them go when its player's
+// par is used up or its ball is in the hole; the others may have a ball still, and the course goes when nobody has (CourseSettles).
+int CoopSeamScriptCharaKept(int slot) {
+    return g_course.stands && EventScriptOf() && IsSpheda(*EventScriptOf()) && std::ranges::find(kCourse, slot) != std::end(kCourse) ? 1 : 0;
+}
+
+// _POST_TREASURE_BOX (event_func.cpp), before the chest stands: the prize of a ball in the hole, whose try is done with it. The hit it went in
+// by goes off the par only as the shot ends (minigame.luau consume_sphida_shot), so it is one more here. The fewest of the tries are the
+// floor's. A chest stands at the pin already: this one's place is a free one beside it.
+void CoopSeamSphedaPrize(float *position) {
+    const std::optional<PlayerNo> player = EventScriptOf();
+    if (!player || g_ball_in.of != player || !Shoots(*player) || g_balls[player->row()].hole != Hole::kIn) {
+        return;
+    }
+    g_balls[player->row()].hole = Hole::kChest;
+    const int hits = BallInNow().hits + 1;
+    if (g_course.best == 0 || hits < g_course.best) {
+        g_course.best = hits;
+    }
+    if (TreasureBoxMan->CheckArea(position, kChestApart) == 0 &&
+        !FreeSpotBeside(*player, position, 0.0f, position, kChestApart)) {
+        LogLine("players: no free spot beside the chest at the pin: player %d's prize stands on it", player->number());
+    }
+    LogLine("players: player %d's prize stands at %.1f,%.1f,%.1f: %d hits, the floor's fewest %d", player->number(), static_cast<double>(position[0]),
+            static_cast<double>(position[1]), static_cast<double>(position[2]), hits, g_course.best);
+}
+
+// _GET_FLOOR_INFO (event_func.cpp), how often the floor's hole was played, last: as a shot ends, its ball done, the script reads it for the
+// floor's one medal, which goes with the first time (minigame.luau finish_sphida_round). Another ball may have gone in since this one, so the
+// first time is while no medal was given.
+void CoopSeamSphedaCount(int *times, int flag) {
+    const std::optional<PlayerNo> player = EventScriptOf();
+    if (!OwnShots() || !player || !Shoots(*player) || GetSphidaPtr() == nullptr || GetSphidaPtr()->play_flag != 0) {
+        return;
+    }
+    *times = (flag & kMedalGiven) != 0 ? std::max(*times, 2) : 1;
+}
+
+// _GET_ACTIVE_CHR_NO and _GET_EQUIP_ITEMNO (event_func.cpp), last: who swings, and with what, as a shot's script asks. A row's alone for now.
+void CoopSeamSphedaHero(int *chr_no) {
+    if (g_any_hero_club != 0 && EventScriptOf() && Shoots(*EventScriptOf())) {
+        *chr_no = USER_CHARA_MAX;
+    }
+}
+
+void CoopSeamSphedaClub(int *item_no) {
+    if (g_any_hero_club != 0 && EventScriptOf() && Shoots(*EventScriptOf())) {
+        *item_no = g_any_hero_club;
+    }
+}
+
+// _LOAD_MOTION_sub (event_func.cpp), before the pack is read: true, a shot's script loads none on its player's body. Both of its packs are Max's
+// (c01_golf, c01b_miss) and hold the actions of Max's model alone: on another hero's the load fails, and the scene drops that body. A name
+// the body has no action of changes nothing (character.cpp SetMotionPara), so that hero plays the shot as it stands.
+bool CoopSeamSphedaPack(int chara_no) {
+    return g_any_hero_club != 0 && chara_no == 0 && EventScriptOf() && Shoots(*EventScriptOf()) && GetUserDataMan()->active_chr_no != USER_CHARA_MAX;
+}
+
+// CSphida::DrawMiniMapSymbol, first: 1 when it was drawn for each ball, the shot's line for the ball that is in alone.
+int CoopSeamSphidaSymbols(CSphida *sphida, CMiniMapSymbol *symbol) {
+    if (g_ball_in.symbols || !g_course.stands) {
+        return 0;
+    }
+    g_ball_in.symbols = true; // (the draws below come through here again)
+    const std::optional<PlayerNo> in = g_ball_in.of;
+    for (PlayerNo player : AllPlayers()) {
+        AsBallOf(player, [&] {
+            const int line = sphida->mm_line_flag;
+            sphida->mm_line_flag = player == in ? line : 0;
+            sphida->DrawMiniMapSymbol(symbol);
+            sphida->mm_line_flag = line;
+        });
+    }
+    g_ball_in.symbols = false;
+    return 1;
+}

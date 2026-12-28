@@ -27,7 +27,6 @@
 #include "coop/players/place_lead.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
-#include "coop/players/shot.hpp"
 #include "coop/players/records.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/session_settings.hpp"
@@ -547,7 +546,7 @@ void CoopSeamPadRead(CGamePad *pad) {
             input.yaw = BuilderYaw(player).value_or(input.yaw); // (a builder's: its edit camera's, the view its stick is moved in)
             input.eye_reverse = OwnRow(player).options.eye_reverse.value_or(copy_eye_reverse != nullptr ? *copy_eye_reverse : 0);
             mgCCamera *const event = EventCameraOf(player); // (its own event's: event_slot.hpp)
-            mgCCamera *const seen = Shoots(player) ? ShotCamera() : event != nullptr ? event : shown; // (a Spheda shot's event camera: shot.hpp)
+            mgCCamera *const seen = event != nullptr ? event : shown;
             input.eye = seen == nullptr ? PlayerEye{} : own.of == seen ? own.eye : EyeOf(*seen);
             input.eye_view = EyeViewOf(port, OwnRow(player));
             input.pose = OwnRow(player).pose; // (what its copy's last draw found, as its shot: photo.cpp)

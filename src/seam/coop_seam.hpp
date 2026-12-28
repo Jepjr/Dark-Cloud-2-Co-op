@@ -984,6 +984,7 @@ void CoopSeamViewDngProjection(int start);
 // The event's taker (design-principles A5; players\taker.cpp): an event or a sub game runs in the pass of the player whose own
 // pass asked it, so "the player" its routines read (scene slot 0, MainChara__2, player_chara, the pads, the active character,
 // the scripts' get_player_character_slot) is that player's. With no player joined in the place, each leaves the game's line.
+class CMiniMapSymbol;
 class CSphida;
 struct DNG_BATTLE_AREA;
 struct SYSTEM_SCRIPT_INFO;
@@ -1026,9 +1027,18 @@ void CoopSeamDngStatusBar(void (*once)(DNG_BATTLE_AREA *), DNG_BATTLE_AREA *area
 // DngMainDraw's start (1) and end (0): the shot's screen on the copy that shows its player, none of it on another. No pass: no player's
 // values go in (a parameter named start would tell steplint they do, and hide the whole draw's reads from it).
 void CoopSeamShotDraw(int begins);
-// CEventSprite2::Draw, first: non-zero leaves a shot's sprite out on a copy that shows another player. DngHudDraw's event window likewise.
-int  CoopSeamShotUnseen();
+// DngHudDraw's event window: the one of the event this copy shows.
 void CoopSeamShotWindow(void (*draw)());
+// Spheda with a ball for each player (players shot.cpp). _DELETE_CHARA, first: 1 keeps the course's characters as one player's shot ends.
+// CSphida::DrawMiniMapSymbol, first: 1 when each ball's marks were drawn. _GET_ACTIVE_CHR_NO and _GET_EQUIP_ITEMNO, last: a shot's hero and club.
+// _POST_TREASURE_BOX, before the chest stands: a ball's prize, its place. _GET_FLOOR_INFO, the hole's count, last: as a shot asks for the medal.
+int  CoopSeamScriptCharaKept(int slot);
+int  CoopSeamSphidaSymbols(CSphida *sphida, CMiniMapSymbol *symbol);
+void CoopSeamSphedaPrize(float *position);
+void CoopSeamSphedaCount(int *times, int flag);
+void CoopSeamSphedaHero(int *chr_no);
+void CoopSeamSphedaClub(int *item_no);
+bool CoopSeamSphedaPack(int chara_no);
 // DngStep and DngMainDraw, the scene's event characters, their loops moved unchanged into functions: once for the place's, and once for
 // each player's own event (players\event_slot.hpp) with its characters in the scene's places.
 void CoopSeamEventCharaStep(void (*step)(float, float *, int), float power, float *wind, int first);

@@ -39,7 +39,6 @@
 #include "coop/players/event_slot.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
-#include "coop/players/shot.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/seal.hpp"
 #include "coop/players/taker.hpp"
@@ -684,7 +683,7 @@ void CoopSeamPlayerOwnPass(void (*pass)()) {
             }
             CameraOut(player, camera);
         },
-        [](PlayerNo player) { return !Shoots(player) && !HasEvent(player); });
+        [](PlayerNo player) { return !HasEvent(player); });
     CameraOfView(camera);
 }
 
@@ -736,7 +735,7 @@ int CoopSeamPlayerMenuRequest(int (*request)()) {
             }
             CameraOut(player, camera);
         },
-        [](PlayerNo player) { return !TickRow(player).asked_menu && !Shoots(player) && !HasEvent(player); }); // (a Spheda shot's keys are its script's; a quick-loadout equip asked already this tick)
+        [](PlayerNo player) { return !TickRow(player).asked_menu && !HasEvent(player); }); // (a Spheda shot's keys are its script's; a quick-loadout equip asked already this tick)
     CameraOfView(camera);
     seal::Step(MayChangeHero);  // (a change it makes is the player's own, run with the trade's)
     seal::SwapsAgreed();
@@ -1131,7 +1130,7 @@ void CoopSeamDngMenuWorld() {
     g_dng_field_frame(key);
     if (g_dng_fade_step != nullptr) {
         g_dng_fade_step(); // the world's fade, once a world frame, after its mode's frame, as the loop steps it (CoopSeamDngFadeStep)
-        if (OwnShots()) {
+        if (OwnEvents()) {
             StepLeftFades(); // (a Spheda shot's own: shot.cpp)
         }
     }
@@ -1627,7 +1626,7 @@ void CoopSeamDngFadeStep(void (*once)()) {
     }
     if (!OwnMenuFrame() || CurrentPlace() != Place::kDungeon || DngStatus.mode != DNG_STATUS_MENU) {
         once();
-        if (OwnShots()) {
+        if (OwnEvents()) {
             StepLeftFades();
         }
         return;

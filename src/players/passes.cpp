@@ -27,7 +27,6 @@
 #include "coop/players/players.hpp"
 #include "coop/players/scene_place.hpp"
 #include "coop/players/ship_battle.hpp"
-#include "coop/players/shot.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/players/world.hpp"
@@ -121,7 +120,6 @@ template <class Fn> void Run(Fn &&block, std::optional<PlayerNo> player, bool dr
     }
     g_passing = Passing{true, player};
     if (player && !draw) {
-        ShotPassIn(*player);  // (its Spheda shot's own loop values: shot.hpp)
         EventPassIn(*player); // (its own event's: event_slot.hpp)
         NearEnter(*player);   // (how near each monster is to it: monster_near.hpp)
         EffectsEnter(*player); // (whose the effects it makes are: hero_effects.hpp)
@@ -131,7 +129,6 @@ template <class Fn> void Run(Fn &&block, std::optional<PlayerNo> player, bool dr
         EffectsLeave(*player);
         NearLeave();
         EventPassOut(*player);
-        ShotPassOut(*player);
     }
     g_passing = Passing{};
     if (statics) {
@@ -251,7 +248,7 @@ constexpr int kBody = 0; // the player's body in the scene (dng_main.cpp CheckDr
 
 bool HidByOwnEvent(PlayerNo player) {
     const CScene *const scene = PlaceScene();
-    return scene != nullptr && (EventStands(player) || Shoots(player)) &&
+    return scene != nullptr && EventStands(player) &&
            (scene->chara[kBody].status & (SCENE_DATA_ASSIGNED | SCENE_DATA_ACTIVE)) == SCENE_DATA_ASSIGNED;
 }
 
@@ -269,7 +266,7 @@ template <class Fn> void WithBodyIn(bool hid, Fn &&block) {
 
 // A draw of the player's body, on a copy whose screen its event is or is not.
 template <class Fn> void DrawBody(std::optional<PlayerNo> player, Fn &&draw) {
-    WithBodyIn(player && HidByOwnEvent(*player) && !EventOnScreen(*player) && !ShotOnScreen(*player), draw);
+    WithBodyIn(player && HidByOwnEvent(*player) && !EventOnScreen(*player), draw);
 }
 
 } // namespace
@@ -315,7 +312,6 @@ bool BeginOwnPass(PlayerNo player) {
         g_pass_statics.in(player);
     }
     g_passing = Passing{true, player, AskedNow()};
-    ShotPassIn(player);
     EventPassIn(player);
     NearEnter(player);
     EffectsEnter(player);
@@ -331,7 +327,6 @@ void EndOwnPass() {
     EffectsLeave(player);
     NearLeave();
     EventPassOut(player);
-    ShotPassOut(player);
     if (g_pass_statics.out != nullptr) {
         g_pass_statics.out(player);
     }

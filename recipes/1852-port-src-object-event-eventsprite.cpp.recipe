@@ -1,9 +1,0 @@
-# port/src/object/event/eventsprite.cpp from Chronicle's port/src/object/event/eventsprite.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
-target port/src/object/event/eventsprite.cpp
-base port/src/object/event/eventsprite.cpp
-from ca154db6b78e77202a9d38b11ab0684f33364bc4
-to 4e82d4ac6ffe146ee54e3f83ccef83b016733698
-@@ -7,0 +8,1
-+#include "coop/seam/coop_seam.hpp"
-@@ -386,0 +388,1
-+    if (CoopSeamShotUnseen()) return;
