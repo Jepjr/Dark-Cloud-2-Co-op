@@ -787,6 +787,14 @@ std::optional<PlayerNo> EventIn() {
     return g_event_in.loop;
 }
 
+bool EventStands(PlayerNo player) {
+    return Stands(player) && !PlaceHoldsTalks();
+}
+
+bool EventOnScreen(PlayerNo player) {
+    return g_event_in.whole == player;
+}
+
 int EventNumber(PlayerNo player) {
     return HasEvent(player) ? SlotOf(player).event_no : -1;
 }

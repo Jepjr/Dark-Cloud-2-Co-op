@@ -119,6 +119,10 @@ bool Shoots(PlayerNo player) {
     return g_shot.of == player;
 }
 
+bool ShotOnScreen(PlayerNo player) {
+    return Shoots(player) && g_shot_in.in;
+}
+
 mgCCamera *ShotCamera() {
     return g_shot.of && DngMainScene != nullptr ? DngMainScene->GetCamera(g_shot.own.active_camera) : nullptr;
 }

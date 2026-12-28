@@ -244,6 +244,34 @@ void EachPlayer(Fn &&block, bool draw, const std::function<bool(PlayerNo)> *only
     }
 }
 
+// An own event's script hides its player's body for its own close-up (a floor's chest, its clown, its mimic; the camp's talk; a Spheda shot that is
+// in): set_character_active(0, 0), the "takes part" bit of the scene's first slot. The game has one screen and one player, so it is a rule of that
+// screen alone: every other copy draws the player where they stand. The bit is the player's own (a line of the swap set) and stays as the script set it.
+constexpr int kBody = 0; // the player's body in the scene (dng_main.cpp CheckDrawChara(0); editctrl.cpp)
+
+bool HidByOwnEvent(PlayerNo player) {
+    const CScene *const scene = PlaceScene();
+    return scene != nullptr && (EventStands(player) || Shoots(player)) &&
+           (scene->chara[kBody].status & (SCENE_DATA_ASSIGNED | SCENE_DATA_ACTIVE)) == SCENE_DATA_ASSIGNED;
+}
+
+// The block with that body taking part, where its own event hid it.
+template <class Fn> void WithBodyIn(bool hid, Fn &&block) {
+    if (!hid) {
+        block();
+        return;
+    }
+    CScene &scene = *PlaceScene();
+    scene.SetActive(SCENE_DATA_CHARA, kBody);
+    block();
+    scene.ResetActive(SCENE_DATA_CHARA, kBody);
+}
+
+// A draw of the player's body, on a copy whose screen its event is or is not.
+template <class Fn> void DrawBody(std::optional<PlayerNo> player, Fn &&draw) {
+    WithBodyIn(player && HidByOwnEvent(*player) && !EventOnScreen(*player) && !ShotOnScreen(*player), draw);
+}
+
 } // namespace
 
 // The pass's line of the record registry: no pass runs for the player (a leave is between passes).
@@ -509,6 +537,8 @@ void CoopSeamPlayerPass(void (*pass)(), int draw) {
         [&](std::optional<coop::PlayerNo> player) {
             if (player && draw == 0) {
                 coop::SafePass(*player, pass);
+            } else if (draw != 0) {
+                coop::DrawBody(player, pass);
             } else {
                 pass();
             }
@@ -527,7 +557,19 @@ void CoopSeamPlayerBodyPass(void (*pass)(float, float *), float power, float *wi
     }
     coop::scene_place::Step();
     coop::ship_battle::Step(); // (after it: a scene that fetched everyone to one deck)
-    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(power, wind); }, false);
+    EachPlayer(
+        [&](std::optional<coop::PlayerNo> player) {
+            // (a chest's script stops the step of the body it hid; the others see that body, and it breathes. The same on every copy.)
+            const bool stopped = player && coop::HidByOwnEvent(*player) && (BattleAreaScene->pause_flag & DNG_PAUSE_PLAYER_STEP) != 0;
+            if (stopped) {
+                BattleAreaScene->pause_flag &= ~DNG_PAUSE_PLAYER_STEP;
+            }
+            pass(power, wind);
+            if (stopped) {
+                BattleAreaScene->pause_flag |= DNG_PAUSE_PLAYER_STEP;
+            }
+        },
+        false);
 }
 
 // DngStep, the monsters' check of the hits on them (the game's block, moved unchanged): once for each member, with that member
@@ -547,7 +589,7 @@ void CoopSeamMonsterDamagePass(void (*pass)()) {
 }
 
 void CoopSeamPlayerDraw(void (*draw)(mgCTextureManager *), mgCTextureManager *tex_man) {
-    EachPlayer([&](std::optional<coop::PlayerNo>) { draw(tex_man); }, true);
+    EachPlayer([&](std::optional<coop::PlayerNo> player) { coop::DrawBody(player, [&] { draw(tex_man); }); }, true);
 }
 
 // A body's texture animations step as its block is selected to draw it (mg_texture.cpp ReloadTexture): the town's draw selects the
@@ -564,7 +606,7 @@ void CoopSeamPlayerTextures(void (*draw)(mgCTextureManager *), mgCTextureManager
 }
 
 void CoopSeamPlayerShadow(void (*draw)(float (&)[4], float (&)[4], float (&)[4]), float (&dir)[4], float (&pos)[4], float (&normal)[4]) {
-    EachPlayer([&](std::optional<coop::PlayerNo>) { draw(dir, pos, normal); }, true);
+    EachPlayer([&](std::optional<coop::PlayerNo> player) { coop::DrawBody(player, [&] { draw(dir, pos, normal); }); }, true);
 }
 
 // The frame loop's hero-change effect (menuchr.cpp's PortStepQuickChangeEffect body, called by the game once a frame): once for
@@ -626,7 +668,15 @@ void CoopSeamTownScenePass(void (*pass)(CScene *), CScene *scene, int draw) {
     if (draw == 0) {
         coop::scene_place::Step();
     }
-    EachPlayer([&](std::optional<coop::PlayerNo>) { pass(scene); }, draw != 0);
+    EachPlayer(
+        [&](std::optional<coop::PlayerNo> player) {
+            if (draw != 0) {
+                coop::DrawBody(player, [&] { pass(scene); });
+            } else {
+                coop::WithBodyIn(player && coop::HidByOwnEvent(*player), [&] { pass(scene); }); // (the town steps no body that takes no part)
+            }
+        },
+        draw != 0);
 }
 
 // EditLoop's walk, before it asks whether a sub game runs: the step's asks are run first, so a fishing that a menu's close asked for

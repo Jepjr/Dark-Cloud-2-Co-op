@@ -276,7 +276,9 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "coop/core/log_line.hpp"
@@ -489,6 +491,7 @@ LocalRow g_row;
 #include "coop/testhooks/players_near.ipp"
 #include "coop/testhooks/players_parts.ipp"
 #include "coop/testhooks/players_draw_walker.ipp"
+#include "coop/testhooks/players_bodies_drawn.ipp"
 #include "coop/testhooks/players_effects.ipp"
 #include "coop/testhooks/players_keys.ipp"
 #include "coop/testhooks/players_fish.ipp"

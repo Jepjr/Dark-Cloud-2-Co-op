@@ -45,6 +45,10 @@ void GuideNotRead(int event_no);
 bool                    HasEvent(PlayerNo player);
 bool                    AnyEvent();
 std::optional<PlayerNo> EventIn(); // whose slot's values the globals hold now
+// Whether the player's own event stands and the place's own is not over it: what its script hides, it hides for its player's screen. EventOnScreen: this
+// copy's draw shows that event (its slot is in).
+bool EventStands(PlayerNo player);
+bool EventOnScreen(PlayerNo player);
 int                     EventNumber(PlayerNo player); // -1: none runs
 int                     EventThing(PlayerNo player); // the chest or monster it is about (-1: none, or another kind)
 const PlayerEye        &EventEyeBefore(PlayerNo player); // the camera its player had as it began

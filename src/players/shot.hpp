@@ -22,6 +22,7 @@ bool OwnTalks();
 // The player whose shot runs now, or nothing.
 std::optional<PlayerNo> ShooterNow();
 bool Shoots(PlayerNo player);
+bool ShotOnScreen(PlayerNo player); // this copy's draw shows that player's shot (its values are in)
 
 // In the pass whose step of the game's started a shot: the shot's values aside, the world's back.
 void BeginShot(PlayerNo player);
