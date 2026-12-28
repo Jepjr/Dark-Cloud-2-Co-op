@@ -14,6 +14,7 @@
 #include "coop/players/players.hpp"
 #include "coop/players/records.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/split/local_play.hpp"
 #include "coop/session/waited_for.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/state/ending_save.hpp"
@@ -42,6 +43,7 @@ struct Ending {
     bool        plays = false;              // ... its link is closed and the ending runs, to the game's own title
     Save               save = Save::kNone;
     state::EndingPlace place; // ... where it was
+    session::LeaveWhy at_exit = session::LeaveWhy::kLeft; // LeaveAtExit
     int  over = 0;  // the sessions this copy forgot (its log's count)
 };
 Ending g_ending;
@@ -119,9 +121,16 @@ void HeardEnded(const session::Lockstep &lockstep, std::optional<PlayerNo> apart
     EndedHere("its first player quit the game while this copy was apart: the session has ended");
 }
 
-void EndingPlays(EndingScene scene) {
+void EndingPlays(const session::Lockstep &lockstep, std::optional<PlayerNo> first, EndingScene scene) {
     if (scene == EndingScene::kNone || g_ending.close) {
         return;
+    }
+    if (!split::EndingPlaysHere()) {
+        // (the first player here is at this same step, and comes to its movie by it: told of an ending, it would go there by the other way)
+        if (!first || !lockstep.members().Now().in.Has(*first)) {
+            g_ending.at_exit = scene == EndingScene::kFirst ? session::LeaveWhy::kFirstEnding : session::LeaveWhy::kLastEnding;
+        }
+        coop::LogLine("link: the ending plays in this PC's first game: this copy closes\n");
     }
     g_ending.scene = scene;
     g_ending.close = true;
@@ -129,20 +138,24 @@ void EndingPlays(EndingScene scene) {
     coop::LogLine("link: the game's %s ending plays: the session ends here with it\n", scene == EndingScene::kFirst ? "first" : "last");
 }
 
-void HeardEnding(const session::Lockstep &lockstep) {
+void HeardEnding(const session::Lockstep &lockstep, std::optional<PlayerNo> first) {
     if (g_ending.close || g_ending.title) {
         return;
     }
     for (PlayerNo player : AllPlayers()) {
         const session::Departure &gone = lockstep.DepartureOf(player);
-        const bool first = gone.leave_why == session::LeaveWhy::kFirstEnding, last = gone.leave_why == session::LeaveWhy::kLastEnding;
-        if (gone.leave < 0 || lockstep.settings().own.Has(player) || !(first || last)) {
+        const bool first_ending = gone.leave_why == session::LeaveWhy::kFirstEnding, last = gone.leave_why == session::LeaveWhy::kLastEnding;
+        if (gone.leave < 0 || lockstep.settings().own.Has(player) || !(first_ending || last)) {
             continue;
         }
-        EndingPlays(first ? EndingScene::kFirst : EndingScene::kLast);
+        EndingPlays(lockstep, first, first_ending ? EndingScene::kFirst : EndingScene::kLast);
         g_ending.sent = g_ending.close;
         return;
     }
+}
+
+session::LeaveWhy LeaveAtExit() {
+    return g_ending.at_exit;
 }
 
 EndingScene EndingDue() {

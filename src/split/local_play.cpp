@@ -133,4 +133,12 @@ bool OwnWindowSeat() {
     return std::getenv("DC2_LOCAL_WINDOW") != nullptr;
 }
 
+bool EndingPlaysHere() {
+    if (HandedSeat() || OwnWindowSeat()) {
+        EndThisCopy();
+        return false;
+    }
+    return true;
+}
+
 } // namespace coop::split

@@ -87,6 +87,9 @@ bool Lockstep::Flush(long long ms, long long answers_ms) {
             if (!Elsewhere().Only(InNow()).Has(copy)) {
                 continue; // (a gone copy holds nothing more of this one's: never waited for)
             }
+            if (Quit(copy) && QuietMs(copy).value_or(0) >= kEndedMs) {
+                continue; // (it ended while this copy stood in one frame, an ending's movie: in the table still, and it answers nothing)
+            }
             held = held && totals_heard_[copy.row()] >= ran_last_;
             for (PlayerNo player : AllPlayers()) {
                 held = held && (!settings_.own.Has(player) || acked_[copy.row()][player.row()] >= own_last_[player.row()]);

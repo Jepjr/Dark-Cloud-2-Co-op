@@ -151,7 +151,7 @@ void CoopSeamFramePads() {
     // (a member held for its silence, a leader apart from; one in another place is waited for by nobody)
     link::WaitingWord(lockstep, lockstep.CutOff() && !lockstep.Parted() ? l.first : std::nullopt);
     link::HeardEnded(lockstep, lockstep.CutOff() || link::PartedFrom(l).Has(*l.first) ? l.first : std::nullopt);
-    link::HeardEnding(lockstep);
+    link::HeardEnding(lockstep, l.first);
     if (l.offers) {
         l.offers->Log(session::LogOf(*l.due));
         link::OffersDone(l);
@@ -516,7 +516,8 @@ void CoopSeamMovieFrame() {
 void CoopSeamMovieAsked(const char *name, int size, int *captions) {
     const std::string_view movie(name, static_cast<std::size_t>(size));
     if (link::g_link.lockstep) {
-        link::EndingPlays(movie.ends_with("/end1.mp4")   ? link::EndingScene::kFirst
+        link::EndingPlays(*link::g_link.lockstep, link::g_link.first,
+                          movie.ends_with("/end1.mp4")   ? link::EndingScene::kFirst
                           : movie.ends_with("/end2.mp4") ? link::EndingScene::kLast
                                                          : link::EndingScene::kNone);
     } else if (link::EndingSentTo() == link::EndingScene::kLast) {

@@ -51,8 +51,11 @@ void EndSession(const char *why);
 // the group, alike): its link closes at the frame's end, and from there its own player's pad and bag alone run the scene (EndingAlone), to the
 // game's own title. HeardEnding: a copy in another place hears it and goes to the same ending by a mode change of its own.
 enum class EndingScene : unsigned char { kNone, kFirst, kLast };
-void        EndingPlays(EndingScene scene);
-void        HeardEnding(const session::Lockstep &lockstep);
+// A game started for a seat of another copy's PC closes there instead, as a closed window ends it (split local_play.hpp EndingPlaysHere).
+void        EndingPlays(const session::Lockstep &lockstep, std::optional<PlayerNo> first, EndingScene scene); // (first: the session's)
+// What this copy's Leave says as its process ends: left; or the ending it closes for, when the first player stands elsewhere and must hear of it.
+session::LeaveWhy LeaveAtExit();
+void        HeardEnding(const session::Lockstep &lockstep, std::optional<PlayerNo> first);
 EndingScene EndingDue();                            // (with SessionCloseDue: the ending the link closes for)
 void        EndingAlone(const wire::PlayerSet &own); // its link closed: every other player let go
 EndingScene EndingSentTo();                         // the ending this copy was taken to from another place, while it plays there

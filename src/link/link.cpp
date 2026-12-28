@@ -403,7 +403,7 @@ long long                                g_desync_slow_ms = 0; // LOCAL, lifetim
 // teardown handlers, which main set before any link opened, so they run after this one.
 void CloseAtExit() {
     if (g_link.lockstep) {
-        Close("the process ends", true);
+        Close("the process ends", true, LeaveAtExit());
     }
 }
 

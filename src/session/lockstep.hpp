@@ -489,6 +489,7 @@ public:
     const std::optional<Desync> &FirstDesync() const { return first_desync_; }
 
     static constexpr long long kResendMs = 20;
+    static constexpr long long kEndedMs = 200; // a copy in its own Flush sends every kResendMs: ten in a row not heard, its process is over
     static constexpr long long kAnswersMs = 1000; // the longest a copy's end waits for its words' answers (DC1's closing game)
 
 private:

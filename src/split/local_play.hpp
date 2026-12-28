@@ -66,6 +66,9 @@ void EndLocalPlay();
 // This copy was started for a seat and that seat is given up: it closes, its pane leaving the window (DC1 SplitViewQuits, DCO-314).
 void EndThisCopy();
 bool ThisCopyEnds();
+// The game's ending begins here. It plays once on a PC, in its first player's game, which makes the one save, everyone's things in it: a game that was
+// started for another seat closes instead (DC1 DCO-298, netplay_loads.ipp: each seat window of the host's PC). True: it plays here.
+bool EndingPlaysHere();
 
 // The controllers players past the first hold here, in the lobby or by their games: this copy's own player opens none of them (DC1's claims, one controller one seat).
 void HoldPad(const std::string &path);
