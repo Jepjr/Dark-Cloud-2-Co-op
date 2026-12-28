@@ -751,6 +751,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         }
     }
     EyeLines(tick);
+    PanelLines(tick);
     MenuHoldsLines(tick);
     BagOrderLine(tick);
     if (g_row.item > 0) { // each tick it changes: in every bag together, and on its way between two (s10-items-away)

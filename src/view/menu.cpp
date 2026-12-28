@@ -744,6 +744,12 @@ int CoopSeamPlayerMenuRequest(int (*request)()) {
     return plain;
 }
 
+namespace {
+// LOCAL, lifetime: tick. The quick-loadout panel's routine runs now, for a player with a window of its own up (CoopSeamQuickLoadoutPanel).
+// Never while the step equips a slot (the port's Equip asks Usable too, on every copy alike).
+bool g_panel_rests = false;
+} // namespace
+
 int CoopSeamPlayerLoadoutKey(int (*key)(), int *request, void *slots, int slot_bytes, int entry_bytes, int per_chara) {
     if (!Resident() || entry_bytes != PlayerLoadout::kEntryBytes) {
         return key(); // the plain game: the port's own block reads its panel's request
@@ -766,6 +772,13 @@ int CoopSeamPlayerLoadoutKey(int (*key)(), int *request, void *slots, int slot_b
     return 1;
 }
 
+bool coop::PanelRests() {
+    return g_panel_rests;
+}
+
+// The panel's own key is read from the PC's input, not from a pad (InputHostHeld, bound to Down), so the pad at rest under a window of
+// its player's own does not keep it from it: there the panel's routine runs as where it cannot be used (its Usable: CoopSeamShotKeys),
+// so an open panel closes, none opens, and a Down held as the window closes is no new press (DCO2-NEW-coop-loadout-under-menu).
 void CoopSeamQuickLoadoutPanel(void (*own)(), int *request, void *slots, int slot_bytes, int entry_bytes, int per_chara) {
     const std::optional<PlayerNo> view = ViewPlayer();
     if (!Resident() || !view || !OwnRow(*view).seat || CurrentPlace() != Place::kDungeon ||
@@ -779,7 +792,9 @@ void CoopSeamQuickLoadoutPanel(void (*own)(), int *request, void *slots, int slo
         return;
     }
     const int before = GamePad__2.pad[0].button;
+    g_panel_rests = OwnWindowUp(*view, OwnRow(*view));
     own();
+    g_panel_rests = false;
     if (const int taken = before & ~GamePad__2.pad[0].button; taken != 0) { // the face buttons the panel kept from the game
         TickRow(*view).pad.buttons &= ~taken;
         TickRow(*view).pad_image = false;

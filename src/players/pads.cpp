@@ -143,6 +143,19 @@ void SetLinkGroup(std::optional<std::uint32_t> players) {
     g_link_group.players = players;
 }
 
+namespace {
+
+// Whether a box or question of ours, or a trade ask of the player's (CoopSeamPadRead), is up here: its keys stay the window's until they are let go (PlayerOwnRow.box_keys).
+bool BoxUp(PlayerNo player, const PlayerOwnRow &own) {
+    return own.trade.question || trade::AskOf(player).has_value() || own.ready.up || own.along.up || own.give.up || own.down.up || own.revive.up;
+}
+
+} // namespace
+
+bool OwnWindowUp(PlayerNo player, const PlayerOwnRow &own) {
+    return own.menu.open || own.menu.paused || BoxUp(player, own);
+}
+
 bool InLinkGroup(PlayerNo player) {
     return !g_link_group.players || (*g_link_group.players & 1u << player.row()) != 0;
 }
@@ -566,19 +579,14 @@ void CoopSeamPadRead(CGamePad *pad) {
         // DCO-454: a player waiting on a request with a Cancel stays put until it is answered or taken back): the step is
         // handed a pad at rest, and the Circle that takes the ask back is read from the seat's own read (menu.pad: view\
         // trade.cpp). The ask is the trade's, the same on every copy.
-        const bool asking = trade::AskOf(player).has_value();
         // A key down as such a window closes is the window's until it is let go, or the Cross that answered would open the door in front as
         // the step's pad comes back (DC1 coop_worlds.cpp NetplayTakeAnswerPress, "never on to the game").
         if (int &keys = OwnRow(player).box_keys; input.read) {
-            keys = box.question || asking || OwnRow(player).ready.up || OwnRow(player).along.up || OwnRow(player).give.up ||
-                           OwnRow(player).down.up || OwnRow(player).revive.up
-                       ? input.buttons
-                       : keys & input.buttons;
+            keys = BoxUp(player, OwnRow(player)) ? input.buttons : keys & input.buttons;
             input.buttons &= ~keys;
             input.previous &= ~keys;
         }
-        if (input.read && (menu.open || menu.paused || box.question || asking || OwnRow(player).ready.up || OwnRow(player).along.up ||
-                           OwnRow(player).give.up || OwnRow(player).down.up || OwnRow(player).revive.up)) {
+        if (input.read && OwnWindowUp(player, OwnRow(player))) {
             input.buttons = 0;
             input.stick = PlayerStick{};
             input.eye_view = PlayerEyeView{};

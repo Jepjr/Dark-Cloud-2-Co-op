@@ -630,6 +630,9 @@ std::optional<PlayerNo> PassingPlayer();
 // Whether the player is in its first-person view (a floor's DngStatus.eye_view, a town's view mode EDIT_VIEW_MODE_EYE, as
 // the player holds it).
 bool InEyeView(PlayerNo player);
+// Whether a window of the player's own is up on this copy (its menu or pause, a box or question of ours, its standing trade ask): its pad
+// is the window's, and the step's is at rest (pads.cpp). What reads this PC's input past the pad asks here too (the quick-loadout panel).
+bool OwnWindowUp(PlayerNo player, const PlayerOwnRow &own);
 // The player's first-person pitch (a floor's viewAngleV__2, a town's eye tilt, as the player holds it) while it is in that
 // view, else nothing.
 std::optional<float> EyePitch(PlayerNo player);

@@ -203,7 +203,11 @@ void CoopSeamSphidaDraw(void (*draw)(CSphida *), CSphida *sphida) {
 }
 
 // Whether what asks (the mouse's camera, the quick panel) asks for a player whose shot runs: its keys and its camera are the shot's.
+// The quick panel's routine under a window of its player's own is answered so too (menu.cpp CoopSeamQuickLoadoutPanel).
 int CoopSeamShotKeys() {
+    if (PanelRests()) {
+        return 1;
+    }
     const std::optional<PlayerNo> player = InPass() ? PassingPlayer() : ViewPassPlayer() ? ViewPassPlayer() : ViewPlayer();
     return player && (Shoots(*player) || HasEvent(*player)) ? 1 : 0;
 }

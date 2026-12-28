@@ -68,6 +68,26 @@ void MenuWorkLines(coop::PlayerNo owner, bool opened, long long tick) {
         " of=" + std::to_string(of));
 }
 
+// What the d-pad's Down did for each player this copy draws, said when it changes (test_link_menus.py): "row: panel <n> tick=<t> open=<0|1>
+// menu=<0|1> cursor=<c>": its quick-loadout panel, whether its own menu is open here, and the top menu's cursor in it (-1: no menu).
+// LOCAL, lifetime: process. The line last said: the test's own.
+std::string g_panel_said;
+
+void PanelLines(long long tick) {
+    const std::optional<coop::PlayerNo> player = coop::ViewPlayer();
+    const unsigned char *open = player ? coop::swap::ValueNamed(*player, "quick_loadout panel_open") : nullptr;
+    if (open == nullptr) {
+        return;
+    }
+    const bool menu = coop::OwnRow(*player).menu.open;
+    const bool drawn = menu && coop::MenuOwner() == player && CMenuInterPt != nullptr;
+    std::string line = std::string(" open=") + (*open != 0 ? "1" : "0") + " menu=" + (menu ? "1" : "0") + " cursor=" +
+                       std::to_string(drawn ? CMenuInterPt->select_no : -1);
+    if (std::exchange(g_panel_said, line) != line) {
+        Say("row: panel " + std::to_string(player->number()) + " tick=" + std::to_string(tick) + line);
+    }
+}
+
 // The window mode row (test_window.py): DC2_ROW_WINDOW=<copy>[,<copy>] (the copies that run as the second one of their folder, 0 none)
 // puts a window in numbers in a headless copy's window's place (Kazarov's display.hpp DisplayUseWindow, made for tests): it takes
 // each mode asked of it by the port's rule (window.hpp WindowConfig: both sizes 0 is fullscreen whatever fullscreen says). Said

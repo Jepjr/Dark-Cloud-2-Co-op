@@ -41,6 +41,7 @@ void OwnMenuPut(PlayerNo player); // (another copy's state is in: which event's 
 void ResetSaveHere(); // (this copy's side of an event's save screen: the record registry's line)
 // The player whose menu the game's menu on this copy is (menu.cpp), or nothing: no player's (the title, the plain game).
 std::optional<PlayerNo> MenuOwner();
+bool                    PanelRests(); // the quick-loadout panel's routine runs under a window of its player's own: not to be used (menu.cpp)
 bool                    OwnSaveWaits(); // this copy's player has said yes to its own save, and a friend's talk is half done (menu.cpp CoopSeamSaveYes)
 // The floor's status bar (BattleAreaScene's four values) is the world's: its events slide it, every copy's step reads it. Kept from
 // the begin of a part of one player's menu to its end, where it is put back as it was (menu.cpp; DCO2-NEW-coop-s12-status-bar-own):
