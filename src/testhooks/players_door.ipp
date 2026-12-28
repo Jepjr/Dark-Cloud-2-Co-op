@@ -2,18 +2,23 @@
 // debug\test\tests\test_floor_door.py; coop-floor-doors). Jep, 2026-12-28.
 //   door    the player stands at the floor's locked door (map event 348), at its point, with one of its key in the bag if the bag has none; from then on, as it
 //           changes: "row: own door tick=<t> part=<the map's piece, as an event's thing> point=<its point on> tile=<the small map's> keys=<of its key, the
-//           world's> at=<the players a press would find that door for, "-" none>"
+//           world's> at=<the players a press would find that door for, "-" none> open=<the floor's first gate is open>"
+//   gate    the same at the floor's first exit gate (map event 300) with that floor's gate key (coop-floor-gates)
 
 struct DoorRow {
     int         part = -1; // the map's piece
+    bool        gate = false; // it is the exit gate, not the locked door
     std::string said;
 };
 // LOCAL, lifetime: process. The rows' own bookkeeping.
 DoorRow g_door_row;
 
 // The floor's locked door: the piece of the map with the point the scripts switch off as they open it ("key"; the fifth dungeon's is "door01").
-constexpr int kLockedDoor = 348;
+constexpr int kLockedDoor = 348, kFirstGate = 300;
 CFuncPoint *LockedDoor(CMapParts &part) {
+    if (g_door_row.gate) {
+        return EventPoint(part.func_point_mngr, kFirstGate);
+    }
     CFuncPoint *const point = part.func_point_mngr.Search(const_cast<char *>("key"));
     return point != nullptr && (point->event.point_no == kLockedDoor || point->event.event_no == kLockedDoor) ? point : nullptr;
 }
@@ -22,9 +27,11 @@ CMap *FloorMap() {
 }
 int DoorKey() {
     const auto &save = GetSaveData()->save_dungeon;
-    return GetKeyDoorIndex(save.stage_id, save.floor_id[save.stage_id]);
+    const int   floor = save.floor_id[save.stage_id];
+    return g_door_row.gate ? GetGateKeyIndex(save.stage_id, floor) : GetKeyDoorIndex(save.stage_id, floor);
 }
-std::string StandAtDoor(CActionChara &body) {
+std::string StandAtDoor(CActionChara &body, bool gate) {
+    g_door_row.gate = gate;
     CMap *const map = FloorMap();
     for (int i = 0; map != nullptr && i < map->place_parts_max; ++i) {
         CMapParts        &part = map->place_parts[i];
@@ -79,7 +86,8 @@ void SayDoor(long long tick) {
         }
     }
     const std::string said = "part=" + std::to_string(g_door_row.part) + " point=" + std::to_string(point != nullptr ? point->enable : -1) + " tile=" +
-                             std::to_string(part.minimap_tile) + " keys=" + std::to_string(coop::keys::CountOf(DoorKey())) + " at=" + (at.empty() ? "-" : at);
+                             std::to_string(part.minimap_tile) + " keys=" + std::to_string(coop::keys::CountOf(DoorKey())) + " at=" + (at.empty() ? "-" : at) +
+                             " open=" + (GetLocalFlag(0) != 0 ? "1" : "0");
     if (said != g_door_row.said) {
         Say("row: own door tick=" + std::to_string(tick) + " " + said);
         g_door_row.said = said;

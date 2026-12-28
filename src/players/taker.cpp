@@ -121,6 +121,25 @@ void QuietEventCheck(void (*check)()) {
     DngStatus.eye_view = eye;
 }
 
+// The monster that asks for the first hit's lesson now (one: the save's flag is set as it asks); nullptr: none.
+CActiveMonster *LessonAsker() {
+    for (int i = 0; i < MONSTER_ACTIVE_MAX; ++i) {
+        if (CActiveMonster *const monster = ActiveMonster->GetActiveMonster(i); monster != nullptr && monster->event_no == kHitLesson) {
+            return monster;
+        }
+    }
+    return nullptr;
+}
+
+// The look with that monster's ask out of its sight (nullptr: as it is).
+void LessonAside(CActiveMonster *monster, const std::function<void()> &look) {
+    const auto asks = monster != nullptr ? std::exchange(monster->event_no, static_cast<s16>(-1)) : static_cast<s16>(-1);
+    look();
+    if (monster != nullptr) {
+        monster->event_no = asks; // (none any more, if its hitter has it)
+    }
+}
+
 using SaveFlags = std::array<std::uint32_t, SAVE_BIT_FLAG_MAX / 32>;
 
 SaveFlags FlagsNow() {
@@ -732,18 +751,26 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
     const std::function<bool(PlayerNo)> only = [&quiet](PlayerNo player) { return !AskedNow().event && !quiet[player.row()] && !Fishes(player); };
     // (Not who shoots at Spheda: a course's floor is cleared already, and a scene of everyone's would call the shot off.)
     const std::function<bool(PlayerNo)> last = [&quiet](PlayerNo player) { return !AskedNow().event && !Shoots(player) && (quiet[player.row()] || HasEvent(player)); };
+    // The lesson a monster asks after a blow of Max's: the game hands it to whoever looks first. It is that hero's player's, and waits on the monster
+    // while that one is busy; with nobody here as Max it is whoever's.
+    CActiveMonster *const         lesson = LessonAsker();
+    const std::optional<PlayerNo> hitter = lesson != nullptr ? PlaysHere(1u << HeroId(HeroId::Kind::Max).chr_no()) : std::nullopt;
     EachMemberPass(
         [&](std::optional<PlayerNo> player) {
             const auto          before = BattleAreaScene->script.event_no;
             CActionChara *const body = MainChara__2;
             const ACTION_ACCELE walks = body != nullptr ? body->accele : ACTION_ACCELE{};
-            check();
+            LessonAside(player && hitter && *player != *hitter ? lesson : nullptr, check);
             // A door is asked by a point of the map, in the scene's own words (CScene::RunEvent), which MainKeyCore would make the floor's event:
             // they are taken back whether it begins or not.
             CScene *const scene = DngMainScene;
             const bool    door = scene->event_run != 0 && IsDoor(scene->event_no);
             const int     asked = door ? scene->event_no : BattleAreaScene->script.event_no;
-            if (!player || !OwnEvents() || (!door && asked == before) || !IsOwnEvent(asked)) {
+            if (!player || !OwnEvents() || (!door && asked == before)) {
+                return;
+            }
+            // (A gate another player is just opening is no way on yet: it asks nothing, as a door in somebody's hands.)
+            if (!IsOwnEvent(asked) && !(door && EventThingTaken(*player, asked))) {
                 return;
             }
             BattleAreaScene->script.event_no = before;
@@ -758,7 +785,11 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
             }
         },
         only);
-    EachMemberPass([&](std::optional<PlayerNo>) { QuietEventCheck(check); }, last);
+    EachMemberPass([&](std::optional<PlayerNo>) { LessonAside(lesson, [check] { QuietEventCheck(check); }); }, last);
+    if (lesson != nullptr && lesson->event_no == kHitLesson && lesson->state != ACTIVE_MONSTER_LIVE) {
+        lesson->event_no = -1; // (it fell while its hitter was busy: the next one asks again)
+        GuideNotRead(kHitLesson);
+    }
 }
 
 // MainKeyCore's event start (the game's EventScriptSetup, moved into a function): in the taker's pass, so its eye view reset,
@@ -775,7 +806,7 @@ void CoopSeamDngEventSetup(void (*setup)(SYSTEM_SCRIPT_INFO *), SYSTEM_SCRIPT_IN
             }
             return;
         }
-        // (Everyone's: the floor cleared, a boss's scene, a gate. A wait would harm the floor (own-event.md): the own events end.)
+        // (Everyone's: the floor cleared, a boss's scene, an open gate. A wait would harm the floor (own-event.md): the own events end.)
         LogLine("players: event %d is the floor's own", script->event_no);
         CallEventsOff("an event of everyone's starts");
     }

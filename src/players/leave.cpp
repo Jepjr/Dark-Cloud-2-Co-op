@@ -101,6 +101,12 @@ int MapNumber(const char *name) {
     return SearchMapNo(const_cast<char *>(name));
 }
 
+// A floor of a dungeon's own list, whose exits are the gates (a map of its own, as s06, has doors of the same number).
+bool OnGateFloor() {
+    const char *map = MapName();
+    return CurrentPlace() == Place::kDungeon && map[0] == 'd' && std::strlen(map) >= 6 && map[3] == 'f';
+}
+
 bool StoryFirst(int flag) {
     return flag >= 0 && CheckBitFlagMenu(flag) == 0;
 }
@@ -116,7 +122,7 @@ struct RowsOut {
 RowsOut RowsOutNow() {
     const char *map = MapName();
     const int   dungeon = GetSaveData()->save_dungeon.stage_id;
-    if (CurrentPlace() == Place::kDungeon && map[0] == 'd' && std::strlen(map) >= 6 && map[3] == 'f') {
+    if (OnGateFloor()) {
         if (g_leave_event < kGateFirst || g_leave_event > kGateLast) {
             return {};
         }
@@ -246,6 +252,15 @@ bool FloorListEvent() {
     constexpr int kArrival = 1010; // (go_to_dungeon's: the floor is picked already)
     constexpr int kList = DNG_EVENT_FLOOR_START; // (a dungeon come into with no event named: a town's door; after a special floor)
     return CurrentPlace() == Place::kDungeon && (g_leave_event == kArrival || g_leave_event == kList || (g_leave_event >= kGateFirst && g_leave_event <= kGateLast));
+}
+
+bool IsGate(int event_no) {
+    return event_no >= kGateFirst && event_no <= kGateLast && OnGateFloor();
+}
+
+bool LockedGate(int event_no) {
+    constexpr int kCanyon = 2; // (d03_1.luau use_condor_perch: it never reads its flag)
+    return IsGate(event_no) && GetSaveData()->save_dungeon.stage_id != kCanyon && GetLocalFlag((event_no - kGateFirst) / 10) == 0;
 }
 
 void ResetEventNumber() {

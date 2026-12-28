@@ -46,7 +46,7 @@
 //   force   that chest is locked and trapped (the trap that takes life)
 //   mimic   that chest hides a mimic: the monster it holds is the nearest live one's kind
 //   flags   nothing: that chest's lock, trap and mimic bits, said
-//   door    players_door.ipp
+//   door, gate   players_door.ipp
 //   kill    the monster the player's own event talks to has no life left, as another's last blow leaves it
 //   fade    its screen is faded out to black as the bag-full menu's script does before that menu ("row: own fade left" says it)
 //   level   its weapon goes up a level, as far as its notice says it (the game's guide of levelling up looks at that alone)
@@ -542,8 +542,8 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
         body.SetPosition(home[0], home[1], home[2]);
         return "back";
     }
-    if (set.what == "door") {
-        return StandAtDoor(body);
+    if (set.what == "door" || set.what == "gate") {
+        return StandAtDoor(body, set.what == "gate");
     }
     if (set.what == "stone") {
         return StandByStone(body);

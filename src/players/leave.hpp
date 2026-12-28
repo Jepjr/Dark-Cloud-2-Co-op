@@ -144,6 +144,10 @@ std::optional<PlayerAct> AlongAct();
 std::optional<PlayerAct> TownAct(PlayerNo player, const char **why);
 // Whether the running event is a floor's that holds the floor list, the load of the floor picked and its opening.
 bool FloorListEvent();
+// Whether the number is an exit gate's of a floor, and whether that gate is locked still: its question and its key are then its player's own. Open, the same
+// number is the way on, which everyone is asked along to. (Never Starlight Canyon's, the perch: there the key is the way on, in one run of the script.)
+bool IsGate(int event_no);
+bool LockedGate(int event_no);
 // Between two steps, once a frame: one floor more behind this place's ways out asked for its story scene (story_place.hpp AskFloorsAhead),
 // so the "yes" that needs them all asks none.
 void AskWaysAhead();

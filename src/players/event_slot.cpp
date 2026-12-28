@@ -24,6 +24,7 @@
 #include "coop/players/event_rooms.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/key_items.hpp"
+#include "coop/players/leave.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/roster.hpp"
@@ -40,20 +41,22 @@ namespace {
 using words::Add, words::AddBytes, words::AddEmpty, words::Bytes, words::Field, words::Fields, words::OffsetOf;
 
 // CONST. The floor's own events (dng_main.hpp DNG_EVENT_*), the guides, and a floor's doors, asked by a point of the map (no DNG_EVENT_* names them): a star
-// key's, and the locked room's.
+// key's, and the locked room's. (An exit gate is its player's too while it is locked: leave.hpp LockedGate.)
 constexpr int kStarDoor = 340, kKeyDoor = 348;
 constexpr int kOwnEvents[] = {DNG_EVENT_TREASURE_BOX, DNG_EVENT_RANDOM_CIRCLE, DNG_EVENT_GEOSTONE, DNG_EVENT_MONSTER_TALK, DNG_EVENT_RANDOM_STONE,
-                              DNG_EVENT_LEVEL_UP_GUIDE, DNG_EVENT_ROBO_BIKE_GUIDE, DNG_EVENT_MAGIC_SWORD_GUIDE, kStarDoor, kKeyDoor};
+                              DNG_EVENT_LEVEL_UP_GUIDE, DNG_EVENT_ROBO_BIKE_GUIDE, DNG_EVENT_MAGIC_SWORD_GUIDE, kHitLesson, kStarDoor, kKeyDoor};
 constexpr int kOpensAnyDoor = 4; // the party member with whom a door's script opens it at once, with no key (examine_key_door: Donny)
 // CONST. The guides the game shows once a save, to whoever comes to it first, and the save's flag of each, set before it is read: as it is asked
-// (dng_main.cpp IsEventRun), the random stones' by its script's first lines (random_stone_guide).
+// (dng_main.cpp IsEventRun), the random stones' by its script's first lines (random_stone_guide), the first hit's by the monster (vanguard.luau).
 struct Guide {
     int event_no, flag;
 };
+constexpr int   kHitLessonFlag = 51;
 constexpr Guide kGuides[] = {{DNG_EVENT_LEVEL_UP_GUIDE, SAVE_FLAG_GUIDE_LEVEL_UP},
                              {DNG_EVENT_ROBO_BIKE_GUIDE, SAVE_FLAG_ROBO_BIKE_EVENT_SEEN},
                              {DNG_EVENT_MAGIC_SWORD_GUIDE, SAVE_FLAG_GUIDE_MAGIC_SWORD},
-                             {DNG_EVENT_RANDOM_STONE, SAVE_FLAG_GUIDE_RANDOM_STONE}};
+                             {DNG_EVENT_RANDOM_STONE, SAVE_FLAG_GUIDE_RANDOM_STONE},
+                             {kHitLesson, kHitLessonFlag}};
 // The scene's places an event's script loads its characters into; 8 to 11 are Spheda's course (shot.cpp).
 constexpr int kFirstCharacter = 12, kCharacters = DNG_CHARA_SLOT_EVENT + DNG_CHARA_EVENT_NUM - kFirstCharacter;
 constexpr int kEventCamera = 1; // the scene's camera an event is seen by (dng_main.cpp EventScriptSetup)
@@ -701,7 +704,7 @@ bool OwnEvents() {
 }
 
 bool IsOwnEvent(int event_no) {
-    return std::ranges::find(kOwnEvents, event_no) != std::end(kOwnEvents);
+    return std::ranges::find(kOwnEvents, event_no) != std::end(kOwnEvents) || LockedGate(event_no);
 }
 
 void GuideNotRead(int event_no) {
@@ -712,7 +715,7 @@ void GuideNotRead(int event_no) {
 }
 
 bool IsDoor(int event_no) {
-    return event_no == kStarDoor || event_no == kKeyDoor;
+    return event_no == kStarDoor || event_no == kKeyDoor || IsGate(event_no);
 }
 
 bool HasEvent(PlayerNo player) {
@@ -1215,6 +1218,16 @@ void EventToPlace(PlayerNo player, bool keeps_fade) {
     g_event_in.loop.reset(); // (the globals hold the event's loop values: the place's now)
 }
 
+// The number noted of the event that runs is this one's in its tick alone (a "yes" in it is judged by it: leave.cpp RowsOutNow), and the place's
+// again after it: a locked gate's stands for the floor list there (FloorListEvent).
+struct PlaceEventNumber {
+    int place = EventNumberNow();
+    explicit PlaceEventNumber(int own) { NoteEventNumber(own); }
+    ~PlaceEventNumber() { NoteEventNumber(place); }
+    PlaceEventNumber(const PlaceEventNumber &) = delete;
+    PlaceEventNumber &operator=(const PlaceEventNumber &) = delete;
+};
+
 void TickEvent(PlayerNo player, int (*run)()) {
     if (!HasEvent(player) || g_event_in.loop != player) {
         return;
@@ -1234,6 +1247,7 @@ void TickEvent(PlayerNo player, int (*run)()) {
         CallEventOff(player, kNotHeard);
         return;
     }
+    const PlaceEventNumber place(slot.event_no);
     if (slot.starting) {
         Start(player);
         return;
@@ -1336,7 +1350,7 @@ void CallEventOff(PlayerNo player, const char *why) {
         WholeIn(player);
     }
     if (OnFloor()) { // (a chest's key marks it kept too: the chest is put back, its lock paid)
-        if (SlotOf(player).event_no == kKeyDoor && SlotOf(player).kept) {
+        if ((SlotOf(player).event_no == kKeyDoor || IsGate(SlotOf(player).event_no)) && SlotOf(player).kept) {
             EndByScript(player);
         }
         PutThingBack(SlotOf(player));
