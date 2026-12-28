@@ -1911,6 +1911,7 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
             const roster::Refusal refusal = trade::Becomes(change->player, now, floors); // (told to the groups elsewhere)
             Say("players: trade: player %d plays hero %d now (refusal %d)", change->player.number(), now.number(),
                 static_cast<int>(refusal));
+            FollowLeader(); // (the story's person may have left the one who led for another's, as after a trade)
         }
     }
     const std::optional<trade::Due> due = trade::DueToRun(&ChangeWaits);
