@@ -9,14 +9,13 @@
 // that never does, a mark cleared by either could make this copy load again at each meeting, a load its player sees every time.
 // The hold (s9-same-floor): a state no frame here can make fit is not asked for again until this copy's place or where its giver stands changes, or
 // it met. Beside the marks, so one word ends both (Met), by whichever way they came together: a state put here, an anchor, or as the one who gave it.
-// Game-free and header-only (no unit of its own: no module's closure grows). link_again.ipp runs it. Twin refused-stays.
+// Game-free and header-only (no unit of its own: no module's closure grows). link_again.ipp runs it.
 #pragma once
 
 #include <cstdint>
 
 #include "coop/core/max_players.hpp"
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/state/load_record.hpp"
 
 namespace coop::state {
@@ -26,10 +25,6 @@ public:
     enum class Refusal : std::uint8_t { kLoads, kSpent, kNoRecord };
     // A state of that giver's was refused for the counts, with the record that came beside it.
     Refusal Refused(PlayerNo giver, const LoadRecord &record) {
-        if (SwitchOn(TestSwitch::kRefusedStays)) {
-            Over();
-            return Refusal::kSpent;
-        }
         if (record.load == 0 || loaded_[giver.row()]) {
             Over();
             return record.load == 0 ? Refusal::kNoRecord : Refusal::kSpent;
@@ -73,9 +68,6 @@ public:
     // This copy and that player are in one group. by_state: a state went in here just now; else it came by an anchor, or that player came here. An
     // anchor's way in may overtake a load asked for, whose mark its own load then took: nothing was loaded by that record (AgainStarts, no place known).
     void Met(PlayerNo who, bool by_state) {
-        if (!by_state && SwitchOn(TestSwitch::kMetByStateAlone)) {
-            return;
-        }
         loaded_[who.row()] = false;
         HoldOver();
     }

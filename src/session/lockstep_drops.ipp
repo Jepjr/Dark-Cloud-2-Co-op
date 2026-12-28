@@ -57,19 +57,19 @@ void Lockstep::Silence(long long now, long long waited_ms) {
     }
     // The start's wait for the others' first inputs (DC1 HoldAllowed, SilentApartAllowed: never its link's first tick): no copy was
     // with the group yet, so none is held and none goes apart in it for kFirstWaitMs; the gone rule goes on.
-    const bool first = next_ <= first_wait_ && waited_ms < kFirstWaitMs && !SwitchOn(TestSwitch::kStartWaitJudged);
+    const bool first = next_ <= first_wait_ && waited_ms < kFirstWaitMs;
     // (a link's quiet counted within this wait: a stall of this copy's own, its reader's backlog unread, is no one's silence)
     const auto within = [&](PlayerNo player) -> std::optional<long long> {
         const std::optional<long long> ms = Quiet(player, now);
         return ms ? std::optional<long long>(std::min(*ms, waited_ms)) : std::nullopt;
     };
-    if (!first && !LeadsHere() && group->leader && !settings_.own.Has(*group->leader) && !SwitchOn(TestSwitch::kApartWaits)) {
+    if (!first && !LeadsHere() && group->leader && !settings_.own.Has(*group->leader)) {
         const PlayerNo                 leader = *group->leader;
         const std::optional<long long> ms = within(leader);
         if (const std::optional<transport::LinkStatus> link = ctl_.StatusTo(leader); ms && link) {
             const long long silence = SilenceTime(*link, delay_.RoundTrip(leader), now);
             const long long game_ms = link->last_game_ms < 0 ? 0 : std::min(now - link->last_game_ms, waited_ms); // (a hung game's reader thread talks on)
-            const long long most = link->loads && !SwitchOn(TestSwitch::kLoadAsHang) ? settings_.load_gone_ms : StandMost(*link, now); // (a load past its rest word's frames, as Silent)
+            const long long most = link->loads ? settings_.load_gone_ms : StandMost(*link, now); // (a load past its rest word's frames, as Silent)
             if (*ms >= silence || game_ms >= most) {
                 GoApart(leader, std::max(*ms, game_ms), *ms >= silence ? silence : most);
                 return;
@@ -83,12 +83,12 @@ void Lockstep::Silence(long long now, long long waited_ms) {
         }
         const std::optional<long long> ms = within(player);
         // (a member never heard is arriving: its word gives its frames, it is never held)
-        if (ms && !first && LeadsHere() && !SwitchOn(TestSwitch::kSilenceHoldOff)) {
+        if (ms && !first && LeadsHere()) {
             const transport::LinkStatus link = *ctl_.StatusTo(player);
             const long long             silence = SilenceTime(link, delay_.RoundTrip(player), now);
             // (a released copy still taking frames comes to its release, however slowly: its stand counts from its last one. Counted
             // from the wait's start, a slow PC's release was taken back on its way there, and named and taken back again)
-            const bool      coming = silence_[row].from >= 0 && silence_[row].released && !SwitchOn(TestSwitch::kReleaseWaitCapped);
+            const bool      coming = silence_[row].from >= 0 && silence_[row].released;
             // (one taken in that gave no frame here yet stands for its own coming, or went on since: nobody stands 15 s for that; DC1 coop-joingiveup)
             const long long most = heard_from_[row] ? StandMost(link, now) : kHoldAfterMs;
             // (one whose game went on after a stop sends its first words before its frame: its frames are late from there, not from the wait's start)
@@ -97,8 +97,8 @@ void Lockstep::Silence(long long now, long long waited_ms) {
             }
             const long long late_ms = Stands(link, now) || stood_at_[row] == 0 ? waited_ms : std::min(waited_ms, now - stood_at_[row]);
             const long long stood_ms = coming ? std::min(late_ms, now - pace_of_[row].NewestAt()) : late_ms;
-            if (LentThrough(player) < next_ && (SwitchOn(TestSwitch::kSilenceHoldAtOnce) || asked_back_[row] || *ms >= silence || stood_ms >= most)) {
-                Hold(player, *ms, waited_ms, SwitchOn(TestSwitch::kSilenceHoldAtOnce) || asked_back_[row] ? 0 : silence);
+            if (LentThrough(player) < next_ && (asked_back_[row] || *ms >= silence || stood_ms >= most)) {
+                Hold(player, *ms, waited_ms, asked_back_[row] ? 0 : silence);
                 continue;
             }
         }
@@ -131,7 +131,6 @@ void Lockstep::GoApart(PlayerNo leader, long long quiet_ms, long long silence_ms
 // leader's copy names a restarted member gone. Not after the player's Leave (it left by its word: its new copy arrives by the
 // one way in) or its out. A player out of this copy's group is noted: where it went to another place, its group's leader names the old
 // copy left by it, or the new one would be taken for one that stands elsewhere and never be served (link LeftElsewhere; s9-meet).
-// Twin session-unsaid: no session said, none judged.
 void Lockstep::JudgeRestarts() {
     for (PlayerNo player : AllPlayers()) {
         const int row = player.row();
@@ -228,8 +227,7 @@ std::string Lockstep::Closed(PlayerNo player, long long quiet_ms) const {
 }
 
 // A quiet member (its frame missing, or held for its silence): its link probed, backing off; gone by the gone rule (Closed),
-// decided by the group's leader alone. The twins silent-gone and apart-waits: gone past kOldSilentMs of silence alone, by the
-// lowest player in whose copy this copy hears, as before.
+// decided by the group's leader alone.
 void Lockstep::Judge(PlayerNo player, long long ms, long long now) {
     const std::optional<Group> group = members_.At(next_);
     const int                  row = player.row();
@@ -251,45 +249,12 @@ void Lockstep::Judge(PlayerNo player, long long ms, long long now) {
     if (silence_said_[row]) {
         return;
     }
-    std::string why;
-    if (SwitchOn(TestSwitch::kSilentGone) || SwitchOn(TestSwitch::kApartWaits)) {
-        if (ms < kOldSilentMs) {
-            return;
-        }
-        // The decider: the lowest player in whose copy this copy hears (its own first of all), so one copy decides.
-        std::optional<PlayerNo> decider;
-        for (PlayerNo candidate : AllPlayers()) {
-            if (candidate == player || !group->in.Has(candidate)) {
-                continue;
-            }
-            const std::optional<long long> heard_ms = settings_.own.Has(candidate) ? std::optional<long long>(0) : Quiet(candidate, now);
-            if (heard_ms && *heard_ms < kOldSilentMs) {
-                decider = candidate;
-                break;
-            }
-        }
-        if (!decider || !settings_.own.Has(*decider)) {
-            silence_said_[row] = true;
-            coop::LogLine("session: lockstep: frame %lld: player %d's copy silent %lld ms: player %d's copy decides, its word awaited\n",
-                          static_cast<long long>(next_), player.number(), ms, decider ? decider->number() : 0);
-            return;
-        }
-        why = "silent past " + std::to_string(kOldSilentMs) + " ms (the twins' rule)";
-    } else {
-        if (!LeadsHere()) {
-            return; // (one copy decides: the leader's; a copy whose leader is silent goes apart: Silence)
-        }
-        why = Closed(player, ms);
-        if (why.empty()) {
-            return; // (not from silence alone: the hold goes on)
-        }
+    if (!LeadsHere()) {
+        return; // (one copy decides: the leader's; a copy whose leader is silent goes apart: Silence)
     }
-    if (SwitchOn(TestSwitch::kSilenceWaits)) { // the twin: silence is said and waited out for good, as before the rule
-        silence_said_[row] = true;
-        Tell("row: link silent player=" + std::to_string(player.number()) + " ms=" + std::to_string(ms) + " gone=0 next=" + std::to_string(next_));
-        coop::LogLine("session: lockstep: frame %lld: player %d's copy silent %lld ms: not named gone (the twin silence-waits)\n",
-                      static_cast<long long>(next_), player.number(), ms);
-        return;
+    const std::string why = Closed(player, ms);
+    if (why.empty()) {
+        return; // (not from silence alone: the hold goes on)
     }
     coop::LogLine("session: lockstep: frame %lld: player %d's copy: %s: the gone rule\n", static_cast<long long>(next_), player.number(),
                   why.c_str());
@@ -300,7 +265,7 @@ void Lockstep::Judge(PlayerNo player, long long ms, long long now) {
 // own input's frame (extended each frame: KeepHolds); its word to every copy in, the held one's too.
 void Lockstep::Hold(PlayerNo player, long long quiet_ms, long long waited_ms, long long silence_ms) {
     const int    row = player.row();
-    if (SilenceHold &held = silence_[row]; held.from >= 0 && held.released && !SwitchOn(TestSwitch::kReleaseOnce)) {
+    if (SilenceHold &held = silence_[row]; held.from >= 0 && held.released) {
         // Its release not answered past the silence time (its copy's own frame after it never came): taken back, the same hold
         // goes on, so its copy, its release lost, plays on at rest as the group does; one that took it plays on its own (cut off).
         held.released = false;
@@ -354,8 +319,7 @@ void Lockstep::ExtendHold(PlayerNo player) {
 // Whether a held copy's first own input after a release named now, for the frame `release`, would be here as this copy asks for
 // that frame: that copy gives it at its own frame its delay before the release, its catch-up's frames from its newest word on at
 // the pace they came (pace.hpp CatchUpPace), this copy's at the world's. Its pace counts as the world's at the slowest: a copy on
-// its clock again is in time when its newest word, had it carried that input, was. The twin release-unpaced: near is enough,
-// whatever its pace, as before.
+// its clock again is in time when its newest word, had it carried that input, was.
 double Lockstep::WaitFor(PlayerNo player, Tick release, long long now, double its_ms) const {
     const double frame_ms = settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
     const double frames = static_cast<double>(release - delay_.HeardDelay(player) - heard_next_[player.row()]);
@@ -364,9 +328,6 @@ double Lockstep::WaitFor(PlayerNo player, Tick release, long long now, double it
 }
 
 bool Lockstep::InTime(PlayerNo player, Tick release, long long now) const {
-    if (SwitchOn(TestSwitch::kReleaseUnpaced)) {
-        return true;
-    }
     const CatchUpPace &pace = pace_of_[player.row()];
     if (pace.FrameMs() < 0.0) {
         return false; // (one word of it: its next says its pace)
@@ -392,11 +353,10 @@ void Lockstep::KeepHolds(long long now) {
         // Its copy went to another place while this copy held it: its own out rides a frame at rest here, never to be taken (a hold released since: only
         // one before the release). So it goes out by this copy's word, as parted, from the first of the group's frames its copy lacks; nobody is named
         // gone, and a meeting brings it back (DC1 DCO-877, netplay_hold.cpp:2020). Before, it stood here for kHoldMost frames and was named dropped
-        // (twin went-on-waits). Not where its way back rides already, its ask heard first: put out once more, it was out just as it was back (twin
-        // went-on-out-again). Where those frames cannot be told it alone (ToldAlready), it is out as dropped, a rejoin its way back: at once too.
+        // for it. Not where its way back rides already, its ask heard first: put out once more, it was out just as it was back. Where those frames cannot be told it alone (ToldAlready), it is out as dropped, a rejoin its way back: at once too.
         const Departure &went = departed_[row];
         if (LeadsHere() && went.leave >= 0 && went.leave_why == LeaveWhy::kWentOn && (!hold.released || went.leave <= hold.through) &&
-            (!Decided(player) || SwitchOn(TestSwitch::kWentOnOutAgain)) && !SwitchOn(TestSwitch::kWentOnWaits)) {
+            !Decided(player)) {
             const bool told = ToldAlready(went.leave_lacks);
             Tell("row: link held went on player=" + std::to_string(player.number()) + " from=" + std::to_string(hold.from) + " lacks=" +
                  std::to_string(went.leave_lacks) + " told=" + (told ? "1" : "0") + " next=" + std::to_string(next_));
@@ -405,8 +365,7 @@ void Lockstep::KeepHolds(long long now) {
             continue;
         }
         if (hold.released) {
-            const bool over = SwitchOn(TestSwitch::kReleaseOnce) ? next_ > hold.through // (the twin: said until passed, as before)
-                                                                  : next_ > hold.through + 1 || HeldThrough(player) > hold.through;
+            const bool over = next_ > hold.through + 1 || HeldThrough(player) > hold.through;
             if (over) {
                 hold = SilenceHold{}; // (its own input came after the release: the hold is over)
             }
@@ -426,9 +385,8 @@ void Lockstep::KeepHolds(long long now) {
         }
         // Its copy said it quits while this copy holds it: its own out rides a frame that is at rest here, never to be taken, so
         // it is named gone now by this copy's word, left and not dropped (DC1 DCO-952, DCO-961: a quit alone). Before, it waited
-        // for its link to be judged closed: 30 s where no system says so (twin held-leave-waits).
-        if (const Departure &gone = departed_[row]; LeadsHere() && gone.leave >= 0 && SaidQuit(OutOfLeave(gone.leave_why)) &&
-                                                    !SwitchOn(TestSwitch::kHeldLeaveWaits)) {
+        // for its link to be judged closed: 30 s where no system says so.
+        if (const Departure &gone = departed_[row]; LeadsHere() && gone.leave >= 0 && SaidQuit(OutOfLeave(gone.leave_why))) {
             Drop(player, ms.value_or(0));
             hold = SilenceHold{};
             continue;
@@ -453,14 +411,13 @@ void Lockstep::KeepHolds(long long now) {
         // gets: released wherever it is, its group waiting once, as one near was before. By its distance, never by its pace: a slow
         // PC's uneven frames say a pace like the world's while it still gains. One still gaining as the record ends is released
         // there too, once: near, it costs its group one wait, never its place (not come by then, the next frame names it gone).
-        bool stuck = (hold.nearest <= HoldClose() && next_ - hold.nearer_at >= kHoldNoNearer) || (next_ - hold.from == kHoldMost && Near(player));
+        bool stuck = (hold.nearest <= kHoldCloseFrames && next_ - hold.nearer_at >= kHoldNoNearer) || (next_ - hold.from == kHoldMost && Near(player));
         // Released once its copy is near (DC1's kHoldCloseTicks: its frames taken at once, it reaches the release first), and
-        // its first own input would be in time (InTime), never only once with the group: a catch-up no faster than the group's frames never got there (s7-hold-release; twin
-        // release-with-group: With, as before).
-        const Tick release = next_ + delay() + 1 + HoldLead();
+        // its first own input would be in time (InTime), never only once with the group: a catch-up no faster than the group's frames never got there (s7-hold-release).
+        const Tick release = next_ + delay() + 1 + kHoldLead;
         // (a stuck one's group stands for it once, or not at all: its wait predicted at its own pace as it is found stuck, and not
-        // asked again until it comes nearer, so one near the limit is never let in by a fast moment. Twin release-any-wait)
-        if (stuck && hold.answered && !SwitchOn(TestSwitch::kReleaseAnyWait)) {
+        // asked again until it comes nearer, so one near the limit is never let in by a fast moment.)
+        if (stuck && hold.answered) {
             const double its_ms = pace_of_[row].FrameMs();
             const double wait_ms = its_ms < 0.0 ? 0.0 : WaitFor(player, release, now, its_ms);
             if (!hold.too_slow && wait_ms > static_cast<double>(kHoldLongestMs)) {
@@ -473,7 +430,7 @@ void Lockstep::KeepHolds(long long now) {
             }
             stuck = !hold.too_slow && its_ms >= 0.0; // (no pace known yet: its next word says it)
         }
-        if (hold.answered && (SwitchOn(TestSwitch::kReleaseWithGroup) ? With(player) : stuck || (Near(player) && InTime(player, release, now)))) {
+        if (hold.answered && (stuck || (Near(player) && InTime(player, release, now)))) {
             for (Tick frame = hold.through + 1; frame < release && frame < next_ + kKept; ++frame) {
                 SlotOf(frame, player) = Slot{frame, true, hold.rest, {}};
             }
@@ -530,7 +487,7 @@ void Lockstep::OnSilence(const wire::Datagram &datagram) {
         return; // (the word of a copy that does not lead this copy's group)
     }
     if (!settings_.own.Has(word->player)) { // another copy's player held (3+ copies): its frames at rest as the leader says
-        if (copy.Has(*leader) && !SwitchOn(TestSwitch::kHeldWordUnkept)) {
+        if (copy.Has(*leader)) {
             hold_said_[row] = word->released || word->through < word->from ? HoldSaid{} : HoldSaid{word->from, word->through, leader};
         }
         for (std::size_t i = 0; i < word->inputs.size(); ++i) { // (and its last ones before that, which this copy may lack)
@@ -545,7 +502,7 @@ void Lockstep::OnSilence(const wire::Datagram &datagram) {
         return;
     }
     if (word->from <= released_[row]) {
-        if (word->released || word->through <= released_[row] || SwitchOn(TestSwitch::kReleaseOnce)) {
+        if (word->released || word->through <= released_[row]) {
             return; // (a hold this copy played and was released from, said again)
         }
         // Its release taken back (its own frames after it never came to the leader): it plays the hold on from the frame after the
@@ -618,12 +575,9 @@ void Lockstep::OnSilence(const wire::Datagram &datagram) {
 }
 
 // A dropped copy's totals from a frame on are its own world's (Drop decides it, the gone word tells it). One heard before that left the mark of the
-// first desync set, and a real one after it was not asked for and wrote no files (twin dropped-mark-kept).
+// first desync set, and a real one after it was not asked for and wrote no files.
 void Lockstep::SetApart(PlayerNo player, Tick from) {
     apart_from_[player.row()] = std::min(apart_from_[player.row()], from);
-    if (SwitchOn(TestSwitch::kDroppedMarkKept)) {
-        return;
-    }
     if (first_desync_ && first_desync_->from == player && first_desync_->frame >= from) {
         first_desync_.reset();
     }
@@ -645,12 +599,10 @@ void Lockstep::Drop(PlayerNo player, long long silent_ms, std::optional<OutWhy> 
     gone.decided = true;
     gone.lacks = std::min(silence_[player.row()].from >= 0 ? silence_[player.row()].from : from, out + 1);
     // Its copy's world is not the group's from the first frame it was not there for, whatever it says till its cut's word is heard: a total of its
-    // own, come first, was judged a desync, and it was put out again just as it was back (twin dropped-totals-judged). A held copy that
+    // own, come first, was judged a desync, and it was put out again just as it was back. A held copy that
     // answered plays the group's frames, so its totals of those go on being compared. The gone word tells the others (OnGone).
-    if (!SwitchOn(TestSwitch::kDroppedTotalsJudged)) {
-        const bool played = silence_[player.row()].from < 0 || (silence_[player.row()].answered && !SwitchOn(TestSwitch::kAnsweredTotalsSkipped));
-        SetApart(player, std::min(played ? from : gone.lacks, out + 1));
-    }
+    const bool played = silence_[player.row()].from < 0 || silence_[player.row()].answered;
+    SetApart(player, std::min(played ? from : gone.lacks, out + 1));
     // (a close word wins over the silence rule; a copy that went on alone and then fell silent is dropped: a parted out is its own,
     // s7-leave-release, or of one taken in that went on before it heard of it, JudgeNotComing)
     const OutWhy heard = gone.leave >= 0 ? OutOfLeave(gone.leave_why) : OutWhy::kDropped;
@@ -684,7 +636,7 @@ void Lockstep::OnGone(const wire::Datagram &datagram) {
     if (cut_.off && settings_.own.Has(word->player)) {
         return; // (a group of its own already)
     }
-    if (settings_.own.Has(word->player) && LeadsHere() && word->counts >= 0 && word->counts < LastIn(from) && !SwitchOn(TestSwitch::kCutWordUnnamed)) {
+    if (settings_.own.Has(word->player) && LeadsHere() && word->counts >= 0 && word->counts < LastIn(from)) {
         Tell("row: link gone old player=" + std::to_string(word->player.number()) + " from=" + std::to_string(from.number()) + " counts=" +
              std::to_string(word->counts) + " in=" + std::to_string(LastIn(from)) + " next=" + std::to_string(next_));
         return; // (a cut from before that copy's last In: it is back since, or on its way; parted by it, it was apart anew just after)
@@ -717,7 +669,7 @@ void Lockstep::OnGone(const wire::Datagram &datagram) {
             // parted already by a door while held is told the first of its frames this group lacked.
             if (const Departure &gone = departed_[player.row()]; InNow().Has(player) && gone.out < 0) {
                 silence_said_[player.row()] = true;
-                Drop(player, 0, SwitchOn(TestSwitch::kCutOneSided) ? std::nullopt : std::optional(OutWhy::kParted), word->out + 1);
+                Drop(player, 0, OutWhy::kParted, word->out + 1);
             } else if (PartsAfter(player, word->out + 1); gone.why == OutWhy::kParted && gone.lacks >= 0) {
                 SendGoneWord(player, wire::PlayerSet::Of(player), gone.out);
             }
@@ -749,9 +701,9 @@ void Lockstep::OnGone(const wire::Datagram &datagram) {
         }
     }
     Departure &gone = departed_[word->player.row()];
-    // Its copy's totals from the decider's bound on are no comparison here either (twin gone-totals-compared). Not by a word older than its In:
+    // Its copy's totals from the decider's bound on are no comparison here either. Not by a word older than its In:
     // `taken` is new then.
-    if (word->apart >= 0 && (word->out >= next_ || gone.taken == word->out) && !SwitchOn(TestSwitch::kGoneTotalsCompared)) {
+    if (word->apart >= 0 && (word->out >= next_ || gone.taken == word->out)) {
         SetApart(word->player, word->apart);
     }
     if (gone.out < word->out && word->out >= next_) { // (a frame taken already: its out with it, and maybe its In again since)

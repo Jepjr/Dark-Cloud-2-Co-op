@@ -8,7 +8,6 @@
 
 #include "coop/transport/socket.hpp"
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 
 namespace coop::session {
 namespace {
@@ -346,8 +345,7 @@ std::uint32_t Offers::ArrivalOf(PlayerNo arriver) const {
 }
 
 bool CountsAsRefused(LetGo let_go, OutWhy out) {
-    const bool differed = out == OutWhy::kCatchUp && !SwitchOn(TestSwitch::kDriftUncounted);
-    return let_go == LetGo::kRefused || (let_go == LetGo::kOver && (differed || SwitchOn(TestSwitch::kFlickerRefuses)));
+    return let_go == LetGo::kRefused || (let_go == LetGo::kOver && out == OutWhy::kCatchUp);
 }
 
 LetGo Offers::TakeLetGo(PlayerNo arriver) {
@@ -606,7 +604,7 @@ void Arrival::Reset() {
 }
 
 void Arrival::Refuse() {
-    over_ = over_ && (!head_ || SwitchOn(TestSwitch::kOverKept)); // (what is refused now is this offer, not the one it was over with)
+    over_ = over_ && !head_; // (what is refused now is this offer, not the one it was over with)
     refused_ = head_ ? head_->number : refused_;
     ++counts_.anew;
     Reset();
@@ -633,7 +631,7 @@ void Arrival::Ask() {
     SayNeed(now);
     // The anchor's pieces, then the log's frames, under the pace's window, each again once its answer is overdue; into silence
     // one again an overdue time (AskPace: DC1's piece sender; before, 32 out, each again every 60 ms whatever the round trip).
-    if (head_->far && !SwitchOn(TestSwitch::kAsksUnpaced)) {
+    if (head_->far) {
         pace_.Far();
     }
     pace_.Follow(now);
@@ -806,7 +804,7 @@ void Arrival::Heard(const transport::Received &received) {
                 pace_.Answered(came_ms, came_ms - asked->second, frames_again_.count(piece->at) == 0);
                 frames_asked_.erase(asked);
                 frames_again_.erase(piece->at);
-            } else if (frames_over_.erase(piece->at) == 0 && !SwitchOn(TestSwitch::kOfferFramesUnasked)) {
+            } else if (frames_over_.erase(piece->at) == 0) {
                 ++counts_.unasked; // (an ask answered twice: the first answer is kept; or never asked: past every ask is said)
                 if (piece->at >= next_out_ + kKept && !std::exchange(unasked_said_, true)) {
                     coop::LogLine("session: arrival: offer %u: frames from %lld sent and never asked for (%d held at most): not kept\n", head_->number,
@@ -847,15 +845,12 @@ std::vector<LoggedFrame> Arrival::TakeFrames(Tick below) {
 // ---- an arriver's word from its head on (s7-drop-hold) ----
 
 wire::PlayerSet RestToldTo(const OfferHead &head, wire::PlayerSet asked, wire::PlayerSet own, wire::PlayerSet company) {
-    const wire::PlayerSet plays_with = SwitchOn(TestSwitch::kRestToldCompany) ? wire::PlayerSet{} : company.Without(head.in_now);
-    if (SwitchOn(TestSwitch::kRestToldNow)) {
-        return head.in_now.Without(own);
-    }
-    return SwitchOn(TestSwitch::kRestToldAsked) ? asked : wire::PlayerSet::All().Without(own).Without(plays_with);
+    const wire::PlayerSet plays_with = company.Without(head.in_now);
+    return wire::PlayerSet::All().Without(own).Without(plays_with);
 }
 
 wire::PlayerSet RestMovedBy(const OfferHead &head, wire::PlayerSet own) {
-    return (SwitchOn(TestSwitch::kRestToldSession) ? wire::PlayerSet::All() : head.in_now).Without(own);
+    return head.in_now.Without(own);
 }
 
 ArrivalWord::ArrivalWord(transport::Endpoint &endpoint, wire::PlayerSet own, PlayerNo arriver, wire::PlayerSet leader, wire::PlayerSet company, int delay,

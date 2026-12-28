@@ -10,7 +10,6 @@
 #include <cstdlib>
 
 #include "coop/core/crashed.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/transport/steam.hpp"
 #include "coop/wire/writer.hpp"
 #include "coop/core/log_line.hpp"
@@ -169,11 +168,7 @@ std::optional<Address> LocalAddress() {
 }
 
 LinkShape LinkShapeFromSwitches() {
-    LinkShape shape;
-    shape.loss_pct = SwitchOn(TestSwitch::kLinkLoss) ? 10 : 0;
-    shape.delay_ms = SwitchOn(TestSwitch::kLinkDelay) ? 80 : 0;
-    shape.jitter_ms = SwitchOn(TestSwitch::kLinkReorder) ? 60 : 0;
-    return shape;
+    return {};
 }
 
 long long Endpoint::NowMs() {
@@ -203,11 +198,9 @@ std::unique_ptr<Endpoint> Endpoint::Open(const Options &options, std::string *wh
     // And no other socket binds it beside this one (s7-pt1-crash, Playtest 1): Windows lets a bind to 127.0.0.1:P sit beside
     // another's bind to every address on P, and gives the first the datagrams sent to 127.0.0.1:P. A player hosts on every
     // address; a second copy on that PC joining 127.0.0.1 then took the host's own port and asked itself. Claimed alone, a
-    // taken port refuses every bind on it, whichever address, and the copy takes the next of its range. (Twin port-shared.)
-    if (!SwitchOn(TestSwitch::kPortShared)) {
-        const int on = 1;
-        setsockopt(s, 0xFFFF, ~4, &on, sizeof on); // SOL_SOCKET, SO_EXCLUSIVEADDRUSE (~SO_REUSEADDR)
-    }
+    // taken port refuses every bind on it, whichever address, and the copy takes the next of its range.
+    const int on = 1;
+    setsockopt(s, 0xFFFF, ~4, &on, sizeof on); // SOL_SOCKET, SO_EXCLUSIVEADDRUSE (~SO_REUSEADDR)
     int bound = 0;
     for (int i = 0; i < options.ports.count && bound == 0; ++i) {
         const int port = options.ports.first + i;
@@ -237,7 +230,6 @@ std::unique_ptr<Endpoint> Endpoint::Open(const Options &options, std::string *wh
     e->session_ = options.session;
     e->clock_ = options.clock != nullptr ? options.clock : &kRealClock;
     e->random_.seed(options.shape.seed * 2u + static_cast<unsigned>(bound));
-    (void)wire::Unchecked(); // (the switch table reads its environment at the first ask: here, before the reader asks)
     coop::LogLine("transport: socket on UDP port %d%s\n", bound, options.loopback_only ? ", loopback only" : "");
     if (e->shape_.on()) {
         coop::LogLine("transport: test: link shaping on port %d: %d%% loss, %d ms delay, up to %d ms more\n", bound, e->shape_.loss_pct,
@@ -333,7 +325,7 @@ std::optional<LinkStatus> Endpoint::BehindLocked(wire::PlayerSet copy) const {
             newest = one;
         }
     }
-    return SwitchOn(TestSwitch::kQuietByLink) ? std::nullopt : newest;
+    return newest;
 }
 
 std::optional<LinkStatus> Endpoint::StatusTo(wire::PlayerSet copy) const {
@@ -379,9 +371,7 @@ wire::Probe Endpoint::AnswerLocked(const wire::Probe &probe) const {
 }
 
 void Endpoint::GoesOn() {
-    if (!SwitchOn(TestSwitch::kGoesByReceive)) {
-        stepped_ms_.store(Now());
-    }
+    stepped_ms_.store(Now());
 }
 
 long long Endpoint::StoodMs() const {
@@ -569,7 +559,7 @@ bool Endpoint::StrictNat() const {
 
 void Endpoint::Punch(Address to) {
     std::lock_guard<std::mutex> hold(lock_);
-    if (to.is_steam() || to.ip == 0 || CutLocked() || SwitchOn(TestSwitch::kNoPunch)) {
+    if (to.is_steam() || to.ip == 0 || CutLocked()) {
         return;
     }
     NoteSentLocked(to);
@@ -638,10 +628,10 @@ void Endpoint::ReleaseLocked() {
 }
 
 // Every datagram this copy sends, its own and those it passes on, by one way (lock_ held): its own under its session, one it
-// passes on under its first sender's (the twin session-unsaid: none said, as before the session).
+// passes on under its first sender's.
 void Endpoint::SendLocked(const Address &to, const wire::Datagram &original) {
     ++counts_.sent;
-    const bool           stamp = session_ != 0 && !original.header().relayed && !SwitchOn(TestSwitch::kSessionUnsaid);
+    const bool           stamp = session_ != 0 && !original.header().relayed;
     const wire::Datagram datagram = stamp ? original.Stamped(session_, wire::SenderKey()) : original;
     if (!shape_.on()) {
         SendNow(to, datagram);
@@ -763,7 +753,7 @@ void Endpoint::Beat() {
     std::lock_guard<std::mutex> hold(lock_);
     const long long               now = Now();
     const std::optional<PlayerNo> own = FirstOwnLocked();
-    if (beat_to_.empty() || !own || now - beat_ms_ < kBeatEveryMs || beat_while_.expired() || SwitchOn(TestSwitch::kBeatUnsaid)) {
+    if (beat_to_.empty() || !own || now - beat_ms_ < kBeatEveryMs || beat_while_.expired()) {
         return;
     }
     wire::PlayerSet due;
@@ -828,7 +818,7 @@ std::uint32_t NewSession() {
 
 void Endpoint::Queue(const wire::Datagram &datagram, std::optional<PeerIx> link, const Address &from) {
     std::lock_guard<std::mutex> hold(queue_lock_);
-    const bool stranger = !link && !SwitchOn(TestSwitch::kStrangersShareQueue);
+    const bool stranger = !link;
     if (stranger && stranger_bytes_ + datagram.size() > kStrangersMax) {
         std::lock_guard<std::mutex> count(lock_);
         if (counts_.strangers_dropped++ % 1000 == 0) {
@@ -855,7 +845,7 @@ std::optional<Received> Endpoint::Receive() {
     }
     std::optional<Received> next(std::move(queue_.front()));
     queue_.pop_front();
-    (!next->link && !SwitchOn(TestSwitch::kStrangersShareQueue) ? stranger_bytes_ : queued_bytes_) -= next->datagram.size();
+    (!next->link ? stranger_bytes_ : queued_bytes_) -= next->datagram.size();
     return next;
 }
 
@@ -917,7 +907,7 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
                 ++counts_.refused;
                 return;
             }
-            const bool not_yet = hello_.empty() && hello_comes_ && !SwitchOn(TestSwitch::kHelloWaitUnsaid);
+            const bool not_yet = hello_.empty() && hello_comes_;
             const std::optional<wire::Datagram> answer =
                 hello_.empty() && !not_yet ? std::nullopt : wire::BuildHelloAnswer(ask->nonce, hello_.data(), hello_.size());
             if (!answer || answer->size() > size) {
@@ -926,9 +916,6 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
             }
             SendLocked(from, *answer);
             ++(not_yet ? counts_.hello_not_yet : counts_.hello_answers);
-            if (SwitchOn(TestSwitch::kHelloAnswerOnce)) {
-                hello_.clear(); // (the twin: DC1's host, deaf after the first joiner it answered)
-            }
             return;
         }
         link = LinkOfLocked(from);
@@ -1016,7 +1003,7 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
                     return;
                 }
                 LinkStatus     &said = h.relayed ? behind_[h.from->row()] : row.status;
-                const long long stood = SwitchOn(TestSwitch::kBeatAsGame) ? 0 : static_cast<long long>(beat->stood_ms);
+                const long long stood = static_cast<long long>(beat->stood_ms);
                 said.last_game_ms = std::max(said.last_game_ms, Now() - stood);
                 said.loads = beat->loads;
                 return; // (the reader thread's alone: a game thread that stands finds no pile of them)
@@ -1047,7 +1034,7 @@ void Endpoint::NoOneAt(const Address &port) {
     ++counts_.resets;
     const std::optional<PeerIx> closed = LinkOfLocked(port);
     for (Link &row : links_) {
-        if ((closed && &row == &links_[closed->index()]) || SwitchOn(TestSwitch::kResetsOneCount)) { // (the twin: every link's)
+        if (closed && &row == &links_[closed->index()]) {
             ++row.status.resets;
         }
     }
@@ -1090,9 +1077,7 @@ void Endpoint::Run() {
                 if (WSAGetLastError() != kConnReset) {
                     break;
                 }
-                if (!SwitchOn(TestSwitch::kClosedWordUnread)) {
-                    NoOneAt(FromSystem(from));
-                }
+                NoOneAt(FromSystem(from));
                 continue;
             }
             clock_->Taken(here_);
@@ -1104,7 +1089,7 @@ void Endpoint::Run() {
         Beat();
         if (read == 0) {
             if (clock_->Emulated()) {
-                clock_->IdleMs(1, here_); // (a test's clock: time passes only as its threads sleep on it)
+                clock_->IdleMs(shaping ? 1 : 5, here_); // (a test's clock, the real one's waits: time passes only as its threads sleep on it)
             } else {
                 CoopPollFd fd{socket_, 0x0100, 0}; // POLLRDNORM
                 WSAPoll(&fd, 1, shaping ? 1 : 5);

@@ -9,7 +9,7 @@
 namespace coop {
 
 // Whether CObject::CheckDraw is asked by the world's step now (outside every own scope), so the step's answer, never this
-// copy's camera, is given. False with the twin step-camera.
+// copy's camera, is given.
 bool StepAsksLive();
 
 // The step's alpha of a script's fade-out on the event scene's character slot `slot`: false when none runs there (row hooks).

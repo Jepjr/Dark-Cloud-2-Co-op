@@ -7,7 +7,6 @@
 
 #include <algorithm>
 
-#include "coop/core/switches.hpp"
 #include "coop/state/image.hpp"
 
 namespace {
@@ -48,13 +47,6 @@ unsigned coop::state::PageFaults() {
 std::string coop::state::ExeSidePath(const char *extension) {
     char        path[MAX_PATH];
     std::string file(path, GetModuleFileNameA(nullptr, path, MAX_PATH));
-    if (coop::SwitchOn(coop::TestSwitch::kExePathPcPage)) { // (the path as a program with no manifest reads it on an English Windows)
-        wchar_t wide[MAX_PATH];
-        BOOL    lost = FALSE;
-        GetModuleFileNameW(nullptr, wide, MAX_PATH);
-        const int size = WideCharToMultiByte(1252, WC_NO_BEST_FIT_CHARS, wide, -1, path, MAX_PATH, nullptr, &lost);
-        file.assign(path, size > 0 ? size - 1 : 0);
-    }
     return file.substr(0, file.rfind('.')) + extension;
 }
 

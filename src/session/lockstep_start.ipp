@@ -124,7 +124,7 @@ wire::PlayerSet Lockstep::StartAwaits(bool trips, long long now) const {
 }
 
 void Lockstep::StartTogether() {
-    if (!OwnFirst() || Elsewhere().empty() || next_ != 0 || start_.met || SwitchOn(TestSwitch::kStartUnmet)) {
+    if (!OwnFirst() || Elsewhere().empty() || next_ != 0 || start_.met) {
         return;
     }
     const long long from = NowMs();
@@ -143,12 +143,11 @@ void Lockstep::StartTogether() {
             for (PlayerNo player : AllPlayers()) {
                 trips[player.row()] = StartTrip(player); // (by copy: a copy's words are its first player's)
             }
-            path = StartPath(trips, SwitchOn(TestSwitch::kStarStartOneLeg));
+            path = StartPath(trips);
             const double frame_ms = settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
-            const bool   unknown = SwitchOn(TestSwitch::kStartTripUnknown);
             start_.decided = true;
-            start_.delay = unknown ? settings_.delay : StartDelay(path, frame_ms, settings_.delay, kMaxDelay);
-            hold_ms = unknown ? 0 : std::lround(std::max(0.0, *std::max_element(trips.begin(), trips.end())) / 2.0);
+            start_.delay = StartDelay(path, frame_ms, settings_.delay, kMaxDelay);
+            hold_ms = std::lround(std::max(0.0, *std::max_element(trips.begin(), trips.end())) / 2.0);
             hold_until = now + hold_ms;
             sent_at = now - kResendMs;
         }

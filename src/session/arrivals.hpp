@@ -10,7 +10,6 @@
 
 #include "coop/core/max_players.hpp"
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/session/lockstep.hpp" // kHoldAfterMs
 #include "coop/wire/datagram.hpp"
 
@@ -33,11 +32,11 @@ inline std::uint32_t NextArrival(const Standings &all) {
     return highest + 1;
 }
 
-// The first of some players by arrival; by player alone where `by_player` (the twin host-always-sends).
-inline std::optional<PlayerNo> FirstThere(const Standings &all, wire::PlayerSet of, bool by_player = false) {
+// The first of some players by arrival.
+inline std::optional<PlayerNo> FirstThere(const Standings &all, wire::PlayerSet of) {
     std::optional<PlayerNo> first;
     for (PlayerNo player : AllPlayers()) { // (lowest first: of two alike the lower stays)
-        if (of.Has(player) && (!first || (!by_player && all[player.row()].number < all[first->row()].number))) {
+        if (of.Has(player) && (!first || all[player.row()].number < all[first->row()].number)) {
             first = player;
         }
     }
@@ -60,10 +59,10 @@ public:
     }
     // An offer made to it, with the arrival the group has of it, and the one its ask said it stands by (asked; 0: none said). A copy cut
     // off comes to its place anew before it asks, and its word of that goes along with it: heard after the offer, and read as gone on,
-    // it took the player out again, its copy waiting for good (s9-pass-reds-1219; twin ask-arrival-unsaid).
+    // it took the player out again, its copy waiting for good (s9-pass-reds-1219).
     void Offered(PlayerNo player, std::uint32_t number, std::uint32_t asked = 0) {
         newest_[player.row()] = number;
-        with_[player.row()] = asked > number && !SwitchOn(TestSwitch::kAskArrivalUnsaid) ? asked : number;
+        with_[player.row()] = asked > number ? asked : number;
     }
 
 private:
@@ -105,7 +104,7 @@ struct WayTaken {
 // off later picks a floor of its own and meets who picked the same). A town's list is a place no more than before (state PlaceNow, PlaceStood: 0 under a walk menu). Those who came there each by a way of their own do not meet: the arrival's number is in the
 // place's name, and each picks a floor (DC1 coop_worlds.cpp MergeReady, "not at the entrance's floor menu"). Past the list it is on its way again.
 inline bool StandsNowhere(bool way, const WayTaken &now) {
-    return way && !now.over() && (now.under_way || !now.list || SwitchOn(TestSwitch::kListBetween));
+    return way && !now.over() && (now.under_way || !now.list);
 }
 
 // The place a player said (0: none), and the number of its arrival there.
@@ -121,9 +120,9 @@ inline bool SaysWhere(const SaidPlace &word, const SaidPlace &before) {
 
 // Whether one apart is served the kept anchor of where this group stands: both in one place, and it asks from none, as no state goes in there (a floor's list;
 // a town for one cut off as it builds). The scene bar is the state's alone: an anchor is from the area's start and takes nothing of the scene. The floor list counts as a scene
-// (players SceneRuns: a floor's mode but its field), so who was cut off there was never answered (twin scene-bars-anchor).
+// (players SceneRuns: a floor's mode but its field), so who was cut off there was never answered.
 inline bool AnchorServes(bool apart, std::uint64_t asks_from, bool elsewhere, Barred barred) {
-    return apart && asks_from == 0 && !elsewhere && !barred.refused && !(barred.scene && SwitchOn(TestSwitch::kSceneBarsAnchor));
+    return apart && asks_from == 0 && !elsewhere && !barred.refused;
 }
 
 // Whether an own player's door waits for a meeting that began so long ago: while the copy there has taken it in (head), or may be about to: who goes then

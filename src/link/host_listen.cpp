@@ -22,7 +22,6 @@
 #include "coop/session/hello.hpp"
 #include "coop/session/join_code.hpp"
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/split/panes.hpp"
 #include "coop/split/ring.hpp"
 
@@ -100,9 +99,6 @@ void HelloFrame(transport::Endpoint &endpoint) {
     }
     // CONST. A mod's settings are looked at every so many frames: MoonFactory tells of no change, and reading them all is no frame's work.
     constexpr int kModsEvery = 30;
-    if (SwitchOn(TestSwitch::kHelloFilledOnce)) { // (the twin: filled at its open alone, as before)
-        return;
-    }
     const bool look = --g_hello_said.mods_in < 0;
     g_hello_said.mods_in = look ? kModsEvery : g_hello_said.mods_in;
     const bool mods = look && lobby::GameModsChanged();
@@ -121,7 +117,7 @@ void HostListenFrame() {
         if (!LobbyBegun()) { // (after Start the door is the session's, DoorPlayFrame, until that ends)
             DoorHostClosed();
             // (a joiner's: the game it joined, once it sits there, so its own seat is taken first; session's end: none)
-            SplitGameAt(SwitchOn(TestSwitch::kSplitHostedOnly) ? std::nullopt : JoinedHost(), lobby::Join().by);
+            SplitGameAt(JoinedHost(), lobby::Join().by);
         }
         if (g_host_held.endpoint) { // (hosting ended before Start: every seated joiner told the room closed, then the Endpoint closes)
             HostTalkClose(*g_host_held.endpoint);

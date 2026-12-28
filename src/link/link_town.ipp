@@ -35,7 +35,7 @@ OldGroup OldGroupStands(const Link &l, bool &quiet) {
 void TownFrame(Link &l) {
     const session::Lockstep::CutFrames &cut = l.lockstep->CutAt();
     TownWay                            &way = l.town_way;
-    if (!l.lockstep->CutFrom() || !cut.past_gone || way.judged == cut.own || SwitchOn(TestSwitch::kLongCutStays)) {
+    if (!l.lockstep->CutFrom() || !cut.past_gone || way.judged == cut.own) {
         return;
     }
     if (l.load || l.loading != 0 || l.behind || Between(l) || !l.lockstep->members().Now().in.Without(l.start.own).empty()) {

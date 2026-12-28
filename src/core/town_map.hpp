@@ -6,8 +6,6 @@
 
 #include <cstdint>
 
-#include "coop/core/switches.hpp"
-
 namespace coop {
 
 inline constexpr int kTownOfParts = 10, kFirstPart = 11, kLastPart = 14;
@@ -16,12 +14,12 @@ constexpr bool IsTownPart(int map_no) {
     return map_no >= kFirstPart && map_no <= kLastPart;
 }
 // main: the town's main map, or a map a load is given (a part's number loads the town with it). sub: the map read over it (-1: none). house: whether
-// that is a house its players are in. Twin part-in-name: the part is the name, as before.
+// that is a house its players are in.
 inline int TownMap(int main, int sub, bool house) {
-    if (main == kTownOfParts && sub >= 0 && (house || SwitchOn(TestSwitch::kPartInName))) {
+    if (main == kTownOfParts && sub >= 0 && house) {
         return sub;
     }
-    return IsTownPart(main) && !SwitchOn(TestSwitch::kPartInName) ? kTownOfParts : main;
+    return IsTownPart(main) ? kTownOfParts : main;
 }
 
 // The parts a copy holds of it, one for each of the scene's further map slots, 1 to 3 (0: none in it): players town_parts.hpp.

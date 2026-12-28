@@ -12,13 +12,13 @@
 //   - One look's words (FindWords: what one step changed) go in together, with the last of them (Arrives): two commands a frame bring them, and a save or
 //     a link that drops in between had an item out of one bag and nowhere else, or in a bag and still on its way (s10-items-away). So they
 //     are given only once all of them are here (Kept::whole), and those that came before the last are held on every copy of the group alike (WordsHad here).
-//     DC1's give across places is one word (coop_worlds.cpp kWhatGive), so never half. The twin words-half-in: each goes in as it comes.
+//     DC1's give across places is one word (coop_worlds.cpp kWhatGive), so never half.
 //   - Let go (LetGo): in here, and said to be in (HasThem) by every player apart. A player who dropped or left is not waited
 //     for: it comes back by taking a group's whole world.
 //   - A thing larger than one command (core world_word.hpp LargeThing; s9-photos-apart) is some hundreds of them, in a stream of their own:
 //     told kLargeAhead past what is said to be in, given so many a frame as the caller has room for beside the plain words.
 // This copy's own, read by no step: what it gives goes by commands, and what is in is the group's table (core words_had.hpp).
-// Game-free: session-selftest.cpp, case `words`. The twin words-forgotten: kept by the saying copy alone, let go at a return, none carried to an arriver.
+// Game-free: session-selftest.cpp, case `words`.
 #pragma once
 
 #include <cstddef>
@@ -68,8 +68,8 @@ public:
     static constexpr std::size_t kMostHeard = 2 * (kMost + kMostLarge);
     static constexpr int         kLargeAhead = 128;  // of those, told a player and not said to be in: less than goes in in kTellAgain
 
-    // This copy's group found it (in its record and its table already). has: the players in the group; said_here: this copy says it.
-    void Found(const WorldCommand &words, wire::PlayerSet has, bool said_here);
+    // This copy's group found it (in its record and its table already). has: the players in the group.
+    void Found(const WorldCommand &words, wire::PlayerSet has);
     // Another group's copy told it. False: kept already, or no room (kMostHeard).
     bool Heard(const WorldCommand &words);
     // This copy's group puts it in, by whoever's command: kept here too, so whichever copy leads can tell it (DC1's Compare takes all that

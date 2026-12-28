@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 
 namespace coop::transport {
 namespace {
@@ -81,9 +80,7 @@ void SteamDoor::Host(const SteamWants &wants, bool on) {
     }
     if (helper_ && on && !wants.code.empty() && wants.code != told_code_) {
         told_code_ = wants.code;
-        if (!SwitchOn(TestSwitch::kSteamCodesUnsent)) { // (twin: a lobby with no code, and no code sent to a host)
-            helper_->LobbySet("nat", wants.code);
-        }
+        helper_->LobbySet("nat", wants.code);
     }
     if (!wants.invites) {
         now_.invites = SteamInvites::kOff;
@@ -160,7 +157,7 @@ void SteamDoor::Pick(const SteamWants &wants, long long now_ms) {
             now_.stage = SteamPick::kCode;
             now_.code = state.join_code;
         }
-        if (!wants.own_code.empty() && state.join_host != 0 && now_ms >= send_ms_ && !SwitchOn(TestSwitch::kSteamCodesUnsent)) {
+        if (!wants.own_code.empty() && state.join_host != 0 && now_ms >= send_ms_) {
             send_ms_ = now_ms + kCodeEveryMs;
             helper_->SendCode(state.join_host, wants.own_code);
         }

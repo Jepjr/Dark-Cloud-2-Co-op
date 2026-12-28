@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 
 namespace coop::session {
 namespace {
@@ -82,9 +81,6 @@ bool Ctl::Say(wire::PlayerSet to, wire::Kind kind, const wire::Writer &word) {
         out.words.push_back(Word{out.next++, kind, said_to, {word.data(), word.data() + word.size()}, now, now, 0});
         ++counts_.said;
         SendDue(player, now);
-        if (SwitchOn(TestSwitch::kCtlUnanswered)) {
-            out.words.clear(); // (the twin: sent once, never again)
-        }
     }
     return true;
 }
@@ -173,7 +169,7 @@ void Ctl::Heard(const transport::Received &received) {
         in.epoch = message->epoch;
         in.before = before;
     }
-    if (message->base > in.next) { // (those before it come no more: answered under another inbox, or the twin's)
+    if (message->base > in.next) { // (those before it come no more: answered under another inbox)
         in.next = message->base;
         in.held.erase(in.held.begin(), in.held.lower_bound(in.next));
     }
@@ -227,9 +223,9 @@ bool Ctl::AnsweredByHeard(wire::PlayerSet by) const {
     const long long now = endpoint_.Now();
     for (PlayerNo player : AllPlayers()) {
         const std::optional<transport::LinkStatus> link = StatusTo(player);
-        const long long                            last = link ? (SwitchOn(TestSwitch::kHungAlive) ? link->last_heard_ms : link->last_game_ms) : -1; // (its game answers a word, not its reader)
-        if (by.Has(player) && (SwitchOn(TestSwitch::kWordsForgotten) || (last >= 0 && now - last < kSilentWordsMs))) {
-            heard = heard.With(wire::PlayerSet::Of(player)); // (the twin: every one waited for, as before)
+        const long long                            last = link ? link->last_game_ms : -1; // (its game answers a word, not its reader)
+        if (by.Has(player) && last >= 0 && now - last < kSilentWordsMs) {
+            heard = heard.With(wire::PlayerSet::Of(player));
         }
     }
     return Answered(heard);
@@ -247,12 +243,6 @@ void Ctl::Plays(wire::PlayerSet own) {
 
 wire::PlayerSet Ctl::CopyOf(PlayerNo player) const {
     wire::PlayerSet copy = wire::PlayerSet::Of(player).With(plays_[player.row()]);
-    if (SwitchOn(TestSwitch::kLinkForCopy) && !own_.Has(player)) { // the twin: all this copy reaches by one link, as before
-        const std::optional<PeerIx> link = endpoint_.RouteOf(player);
-        for (PlayerNo each : AllPlayers()) {
-            copy = link && !own_.Has(each) && endpoint_.RouteOf(each) == link ? copy.With(wire::PlayerSet::Of(each)) : copy;
-        }
-    }
     return copy;
 }
 

@@ -13,7 +13,7 @@
 // same way (DC1 netplay_hold.cpp: the host quit while apart). A copy's own Quit Game (Quit) ends its session the same way,
 // with no word on its own screen. The waiting word: "Waiting for <name>..." while a member held
 // for its silence (by this copy, or by its leader's word: behind the host by its own datagrams, session Ctl::StatusTo), or the leader of a copy apart from it, has been heard of by nothing for kWaitingWordMs (DC1's
-// 1 s), gone once heard. Words through view notices.hpp. The twin gone-kept: no Roster leave (as before).
+// 1 s), gone once heard. Words through view notices.hpp.
 #pragma once
 
 #include <optional>

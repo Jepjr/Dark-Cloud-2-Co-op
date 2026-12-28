@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/arena_pin.hpp"
 #include "coop/state/image.hpp"
@@ -49,12 +48,6 @@ bool ReadGlobals(std::vector<Region> &out, std::vector<std::uint64_t> &owners) {
         }
         if (size == 0 || !coop::state::ImageWritable(offset, size)) {
             bad++;
-            continue;
-        }
-        if (coop::SwitchOn(coop::TestSwitch::kTrailArenaOut) && std::string(name) == "SwordEffectStack") {
-            continue;
-        }
-        if (coop::SwitchOn(coop::TestSwitch::kTextureManagerOwn) && std::string(name) == "mgTexManager") {
             continue;
         }
         if (std::string(kind) == "arena") {

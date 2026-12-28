@@ -6,7 +6,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/stands.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/state/game_api.hpp"
@@ -45,7 +44,7 @@ const char *TownUnserved(const CScene &scene) {
         return "a sub game runs that no other copy can load as it stands";
     }
     // (each builder's editor is that player's record and the town's mode stays the walk's: s9-georama-own; the game's one editor is the town's mode)
-    if (TownBuilt() && (PortTownLoopMode != EDIT_LOOP_WALK || SwitchOn(TestSwitch::kBuilderBarsState))) {
+    if (TownBuilt() && PortTownLoopMode != EDIT_LOOP_WALK) {
         return "its Georama is being built";
     }
     if (PortTownLoopMode == EDIT_LOOP_WALK_MENU) {
@@ -95,7 +94,7 @@ void SetFishingServed(bool (*served)()) {
 // not there, and crashed (s10-part-given).
 void PartFileDone() {
     CScene *const scene = GetMainScene();
-    if (scene == nullptr || scene->bg_load_step != 0 || SwitchOn(TestSwitch::kPartFileStays)) {
+    if (scene == nullptr || scene->bg_load_step != 0) {
         return;
     }
     scene->bg_load_info = SCN_LOADMAP_INFO2{};
@@ -119,8 +118,8 @@ std::uint64_t PlaceStood() {
     const CScene *scene = GetMainScene();
     const bool    georama = TownBuilt();
     if (PortLoopNo != LOOP_EDIT || scene == nullptr || !georama || SubGameRunning() != 0) {
-        // (an event's menu on a floor, the floor list: no state is put there either; twin list-nowhere: it is nowhere, as before)
-        if (PortLoopNo == LOOP_DUNGEON && scene != nullptr && DngStatus.mode == DNG_STATUS_EVENT_MENU && !SwitchOn(TestSwitch::kListNowhere)) {
+        // (an event's menu on a floor, the floor list: no state is put there either)
+        if (PortLoopNo == LOOP_DUNGEON && scene != nullptr && DngStatus.mode == DNG_STATUS_EVENT_MENU) {
             return Named({PortLoopNo, DngStatus.dungeon_no, static_cast<long long>(reinterpret_cast<std::uintptr_t>(NowFloorInfoPtr)), scene->now_map_no, DNG_STATUS_EVENT_MENU});
         }
         return PlaceNow();
@@ -133,9 +132,6 @@ bool MenuOpening() {
 }
 
 bool TakeStateReady(std::shared_ptr<SnapshotPrep> &prep) {
-    if (SwitchOn(TestSwitch::kStateTakeAtOnce)) {
-        return true;
-    }
     std::vector<Region> regions;
     if (!prep) {
         if (!SnapshotRegions(regions)) {

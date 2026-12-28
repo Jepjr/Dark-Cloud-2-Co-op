@@ -18,7 +18,7 @@ void Lockstep::Compare(Kept &kept, PlayerNo copy) {
                       static_cast<long long>(kept.frame), copy.number(), static_cast<unsigned long long>(kept.theirs[copy.row()]),
                       static_cast<unsigned long long>(kept.total));
     }
-    if (!equal && !SwitchOn(TestSwitch::kSumsTotalOnly) && kept.frame > repaired_ && (!first_desync_ || kept.frame < first_desync_->frame)) {
+    if (!equal && kept.frame > repaired_ && (!first_desync_ || kept.frame < first_desync_->frame)) {
         Ask(copy, kept.frame);
     }
     Weigh(kept.frame, false);
@@ -32,7 +32,7 @@ void Lockstep::Weigh(Tick frame, bool late) {
     Kept *const kept = frame >= 0 ? &kept_[static_cast<std::size_t>(frame % kKept)] : nullptr;
     const std::optional<Group> at = members_.At(frame);
     if (kept == nullptr || kept->frame != frame || kept->parts.empty() || kept->judged || lead_out_ || !at || !at->leader ||
-        !settings_.own.Has(*at->leader) || !LeadsHere() || !settings_.repairs || SwitchOn(TestSwitch::kDesyncPlaysOn)) {
+        !settings_.own.Has(*at->leader) || !LeadsHere() || !settings_.repairs) {
         return;
     }
     std::vector<PlayerNo> differ; // (the player that speaks for each copy whose sum is not this copy's)
@@ -41,9 +41,6 @@ void Lockstep::Weigh(Tick frame, bool late) {
     for (PlayerNo player : AllPlayers()) {
         if (settings_.own.Has(player) || !Counted(at, player, frame) || frame <= catch_out_[player.row()]) {
             continue;
-        }
-        if (departed_[player.row()].decided && SwitchOn(TestSwitch::kDroppedNoVote)) {
-            continue; // (the twin: a copy named out votes no more on a frame it was in)
         }
         if (!kept->said.Has(player)) {
             waiting = waiting.With(wire::PlayerSet::Of(player));
@@ -84,7 +81,7 @@ void Lockstep::Weigh(Tick frame, bool late) {
     for (PlayerNo speaker : differ) { // every player of its copy, once till it is back
         const wire::PlayerSet copy = ctl_.CopyOf(speaker);
         for (PlayerNo player : AllPlayers()) {
-            if (departed_[player.row()].decided && !SwitchOn(TestSwitch::kDroppedOutAgain)) {
+            if (departed_[player.row()].decided) {
                 continue; // (named out already: its sum counts, as DC1's roster of the tick has it, but it is not put out a second time)
             }
             if (player == speaker || (copy.Has(player) && at->in.Has(player))) {

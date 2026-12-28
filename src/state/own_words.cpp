@@ -11,7 +11,6 @@
 #include <type_traits>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/snapshot.hpp"
@@ -170,12 +169,12 @@ std::size_t MotionKeys(bool afresh) {
 
 std::vector<Thing> Things(const SetRanges &set, coop::state::WordsTook *took = nullptr, bool afresh = false) {
     std::vector<Thing> out;
-    const std::size_t  made = MotionKeys(afresh || coop::SwitchOn(coop::TestSwitch::kGiverKeysAfresh)); // (the twin: each at every take, as before)
+    const std::size_t  made = MotionKeys(afresh);
     if (took != nullptr) {
         *took = {g_motions.size(), made};
     }
     for (const MotionSet &motion : g_motions) {
-        if (set.Holds(motion.anchor) && !coop::SwitchOn(coop::TestSwitch::kMotionStampGiver)) { // (the twin motion-stamp-giver: the giver's stamp, as before)
+        if (set.Holds(motion.anchor)) {
             out.push_back({kMotion, At(motion.anchor), motion.key, {StampWord(motion.anchor)}});
         }
     }
@@ -415,9 +414,7 @@ int WindowsOver(const mgCMemory &memory) {
 
 // A menu that ended (the floor list's file is loaded by its opening alone: s10-limited-floor).
 void CoopSeamMenuMemoryOver(const mgCMemory &memory) {
-    if (!coop::SwitchOn(coop::TestSwitch::kMenuTablesStay)) {
-        WindowsOver(memory);
-    }
+    WindowsOver(memory);
 }
 
 // A fishing that ended (s10-fished-before). Its rod, float, hook and the hero's fishing moves lay on, live, till the next fishing or the next
@@ -425,9 +422,6 @@ void CoopSeamMenuMemoryOver(const mgCMemory &memory) {
 // fishing took no state in from one where somebody had ever fished. The memory a town's fishing loads into is an arena of its own
 // (editloop.cpp TownMenuFishingStart); a floor's is the scene's stack 5, which only begins anew, and only while the fishing's own lie in it.
 void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &sounds, mgCMemory &fish, mgCMemory &moves, mgCMemory &read) {
-    if (coop::SwitchOn(coop::TestSwitch::kFishingStays)) {
-        return;
-    }
     // (its banks lie there too, and a sound whose bank is gone can no longer be stopped by its number (snd_mngr.cpp sndSeStop): a reel that turns as another
     // player's door ends the fishing is stopped first, as sgRestartFishing stops both ports, which are the fishing's own while it runs)
     sndSeAllStop(SND_PORT_ENEMY);
@@ -439,11 +433,7 @@ void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &so
     if (info->load_buff != nullptr) {
         info->load_buff->stSetBuffer(nullptr, 0);
     } else if (mgCMemory *const stack = lies ? info->scene->GetStack(5) : nullptr; stack != nullptr) {
-        if (coop::SwitchOn(coop::TestSwitch::kFishingLoadsAnywhere)) {
-            stack->stReset();
-        } else {
-            info->scene->AssignStack(5); // (as the fishing's own start did: whoever still has a thing there lets go of it first)
-        }
+        info->scene->AssignStack(5); // (as the fishing's own start did: whoever still has a thing there lets go of it first)
     }
 }
 
@@ -452,7 +442,7 @@ void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &so
 // been on a floor gave no world a friend's copy could take (s10-held-table). The main stack alone: another arena may be begun as it is
 // bound elsewhere, and the memory it names till then can be a living place's.
 void coop::state::MainStackBegun(const void *arena) {
-    if (arena != GetMainStack() || SwitchOn(TestSwitch::kFloorWindowStays)) {
+    if (arena != GetMainStack()) {
         return;
     }
     if (const int held = WindowsOver(*GetMainStack()); held > 0) {

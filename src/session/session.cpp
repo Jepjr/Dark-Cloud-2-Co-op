@@ -3,7 +3,6 @@
 
 #include <cstdio>
 
-#include "coop/core/switches.hpp"
 #include "coop/core/log_line.hpp"
 
 namespace coop::session {
@@ -43,8 +42,7 @@ bool PhaseMayGo(Phase from, Phase to) {
 #pragma GCC diagnostic pop
 
 bool Session::To(Phase next, const char *why) {
-    // (the twin, session-any-change: every change taken, as loose flags each call site combined its own way: DC1 items 9, 28)
-    if (!PhaseMayGo(now_, next) && !SwitchOn(TestSwitch::kSessionAnyChange)) {
+    if (!PhaseMayGo(now_, next)) {
         ++refused_;
         coop::LogLine("session: refused %s -> %s (%s)\n", PhaseName(now_), PhaseName(next), why);
         return false;

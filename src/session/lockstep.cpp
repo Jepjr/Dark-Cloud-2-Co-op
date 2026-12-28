@@ -11,7 +11,6 @@
 #include <numeric>
 #include <thread>
 
-#include "coop/core/switches.hpp"
 #include "coop/session/desync_files.hpp"
 #include "coop/session/rest_word.hpp"
 #include "coop/session/frame_room.hpp"
@@ -22,8 +21,6 @@ namespace coop::session {
 namespace {
 
 constexpr int kLastWords = 3;  // a copy's last message at its end, sent this many times (one in ten lost: one in a thousand)
-// The twins silent-gone and apart-waits (switches.inc): the gone rule from silence alone, as before s7-drop-hold's port of DC1's.
-constexpr long long kOldSilentMs = 3000;
 
 std::uint64_t SumOfParts(const std::vector<std::uint64_t> &parts) {
     std::uint64_t h = 0xCBF29CE484222325ull;

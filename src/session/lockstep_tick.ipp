@@ -1,8 +1,5 @@
 // lockstep_tick.ipp: the frame's wait, flush and take, and the input delay (part of lockstep.cpp, included in place: no unit of its own). Jep, 2026-12-15.
 bool Lockstep::Ready() const {
-    if (SwitchOn(TestSwitch::kFramesAsHeard)) {
-        return true; // the twin: no copy waits for a frame's inputs
-    }
     const std::optional<Group> group = members_.At(next_);
     for (PlayerNo player : AllPlayers()) {
         if (Counted(group, player, next_) && Held(next_, player) == nullptr) {
@@ -168,10 +165,7 @@ Due Lockstep::Take() {
         Due::Player &one = due.players[player.row()];
         one.before = last_[player.row()];
         const Slot *slot = Held(next_, player);
-        if (SwitchOn(TestSwitch::kFramesAsHeard)) { // the twin: the input as heard last, whatever frame it was read for
-            one.counted = group && group->in.Has(player);
-            one.input = one.counted ? heard_last_[player.row()] : AtRest(last_[player.row()]);
-        } else if (Counted(group, player, next_) && slot != nullptr) {
+        if (Counted(group, player, next_) && slot != nullptr) {
             one.counted = true;
             one.input = slot->input;
             if (!settings_.own.Has(player) && slot->at_ms >= 0 && asked_ms_ >= 0) {
@@ -195,9 +189,6 @@ Due Lockstep::Take() {
     // What this copy knew of a player's earlier copy, or of its leaving: nothing of it is the one's that comes now.
     const auto forget = [this](PlayerNo player) {
         const int row = player.row();
-        if (departed_[row].leave >= 0 && SaidQuit(OutOfLeave(departed_[row].leave_why))) {
-            twin_quit_[row] = departed_[row]; // (the twin quit-mark-kept sets it again at this player's In)
-        }
         departed_[row] = Departure{};
         silence_[row] = SilenceHold{};
         hold_said_[row] = HoldSaid{};
@@ -209,9 +200,7 @@ Due Lockstep::Take() {
         heard_next_[row] = 0;
         pace_of_[row] = CatchUpPace{};
         totals_heard_[row] = -1;
-        if (!SwitchOn(TestSwitch::kInMarkKept)) {
-            apart_from_[row] = std::numeric_limits<Tick>::max();
-        }
+        apart_from_[row] = std::numeric_limits<Tick>::max();
         for (Tick &held : acked_[row]) {
             held = -1;
         }
@@ -234,10 +223,9 @@ Due Lockstep::Take() {
         } else if (out && !settings_.own.Has(out->player)) {
             if (out->hero) { // (a friend new in the session: s8-drop-in)
                 forget(out->player);
-                if (!SwitchOn(TestSwitch::kGoneMarkKept)) { // (nor is it gone as the seat's earlier copy was: named so, it was put out as it came)
-                    cut_.gone = cut_.gone.Without(wire::PlayerSet::Of(out->player));
-                    cut_.from[out->player.row()] = CutFrames::Heard{.count = 0, .at = due.frame, .anew = true};
-                }
+                // (nor is it gone as the seat's earlier copy was: named so, it was put out as it came)
+                cut_.gone = cut_.gone.Without(wire::PlayerSet::Of(out->player));
+                cut_.from[out->player.row()] = CutFrames::Heard{.count = 0, .at = due.frame, .anew = true};
             }
             Departure &gone = departed_[out->player.row()];
             gone.taken = due.frame;
@@ -259,8 +247,8 @@ Due Lockstep::Take() {
             if (not_coming_[out->player.row()] == OutWhy::kParted) {
                 not_coming_[out->player.row()].reset(); // (out: it may come again, by its next ask)
             }
-            if (group && group->leader == out->player && !SwitchOn(TestSwitch::kHolderOutHeld)) {
-                EndOwnHolds("holder-out"); // its holder out: a held copy's own input counts again after it (twin holder-out-held)
+            if (group && group->leader == out->player) {
+                EndOwnHolds("holder-out"); // its holder out: a held copy's own input counts again after it
             }
         }
         const std::optional<InCommand> in = outcome.refusal == Refusal::kNone ? AsIn(outcome.command) : std::nullopt;
@@ -270,8 +258,8 @@ Due Lockstep::Take() {
             parted_ = false;                               // sessions before its first In; and this copy's going is over: it has company)
         }
         // This copy's group took one in: a meeting, or a friend new in the session, who starts in a place of its own and meets it next. It is cut off no more:
-        // it is a host as any other (twin newcomer-cut-on: the friend asked it, it asked the friend, and neither served).
-        const std::optional<PlayerNo> took = in ? std::optional(in->player) : out && out->hero && !SwitchOn(TestSwitch::kNewcomerCutOn) ? std::optional(out->player) : std::nullopt;
+        // it is a host as any other.
+        const std::optional<PlayerNo> took = in ? std::optional(in->player) : out && out->hero ? std::optional(out->player) : std::nullopt;
         if (took && !settings_.own.Has(*took) && cut_.off) {
             CutMeets(*took, due.frame);
         }
@@ -288,12 +276,8 @@ Due Lockstep::Take() {
                 repaired_ = due.frame;
             }
             catch_out_[row] = due.frame; // (weighed again from its own input's frames)
-            in_again_[row] = SwitchOn(TestSwitch::kBackTotalsCompared) ? Tick{-1} : due.frame;
+            in_again_[row] = due.frame;
             forget(in->player);
-            if (SwitchOn(TestSwitch::kQuitMarkKept) && twin_quit_[row].leave >= 0) { // (the twin: DC1 DCO-4190)
-                departed_[row].leave = twin_quit_[row].leave, departed_[row].leave_why = twin_quit_[row].leave_why;
-                twin_quit_[row] = Departure{};
-            }
             Tell("row: link in again player=" + std::to_string(in->player.number()) + " frame=" + std::to_string(due.frame) + " pads_from=" +
                  std::to_string(in->pads_from));
         }
@@ -337,9 +321,6 @@ bool Lockstep::AwayNow(PlayerNo copy, double frame_ms) const {
 }
 
 bool Lockstep::LateStill() const {
-    if (SwitchOn(TestSwitch::kLoadLevelByWord)) {
-        return false;
-    }
     const double frame_ms = settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
     for (PlayerNo copy : AllPlayers()) {
         if (!Elsewhere().Only(InNow()).Has(copy) || !heard_from_[copy.row()] || AwayNow(copy, frame_ms) || next_ > heard_next_[copy.row()] + delay_.HeardDelay(copy)) {
@@ -374,15 +355,11 @@ bool Lockstep::Live() const {
 
 // The delay for the next frame's input, from what the group's copies told (delay.hpp), when this copy plays live: its own input
 // given at the frame it just took; apart (catching up, held, in a load, cut off: its clock anchored anew where its catch-up
-// ends), up to the rule's start, never down (delay.hpp: a copy apart starts again; the twin trips-kept-apart: kept as it was).
-// The twin delay-fixed: the session's setting for good, as before.
+// ends), up to the rule's start, never down (delay.hpp: a copy apart starts again).
 void Lockstep::AdaptDelay() {
     const bool live = live_at_ == next_ - 1 && Live();
-    if (SwitchOn(TestSwitch::kDelayFixed) || (!live && SwitchOn(TestSwitch::kTripsKeptApart))) {
-        return;
-    }
     const double frame_ms = settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
-    const std::optional<InputDelay::Change> change = live ? delay_.Adapt(Elsewhere().Only(InNow()), NowMs(), frame_ms, SwitchOn(TestSwitch::kShrinkNoRoom))
+    const std::optional<InputDelay::Change> change = live ? delay_.Adapt(Elsewhere().Only(InNow()), NowMs(), frame_ms)
                                                           : delay_.Apart(Elsewhere().Only(InNow()), frame_ms);
     if (!change) {
         return;
@@ -397,11 +374,11 @@ void Lockstep::AdaptDelay() {
          std::to_string(std::lround(change->rtt)) + " trip=" + trip(change->trip) + " counted=" + trip(change->counted));
 }
 
-// A shrink to come (delay.hpp RoomMove): this copy's clock moved later for it, while it plays live; the twin shrink-no-room
-// moves it for none. A move of the clock (the pace rule's or room's): its rooms measured again, and those told of its inputs
+// A shrink to come (delay.hpp RoomMove): this copy's clock moved later for it, while it plays live.
+// A move of the clock (the pace rule's or room's): its rooms measured again, and those told of its inputs
 // taken again from the first frame of its inputs sent since (Next() and its delay, a frame more: never one sent before).
 long long Lockstep::RoomMove() {
-    return Live() ? delay_.RoomMove(Elsewhere().Only(InNow()), settings_.own, NowMs(), SwitchOn(TestSwitch::kShrinkNoRoom)) : 0;
+    return Live() ? delay_.RoomMove(Elsewhere().Only(InNow()), settings_.own, NowMs()) : 0;
 }
 
 void Lockstep::Moved() {
@@ -409,14 +386,10 @@ void Lockstep::Moved() {
 }
 
 // A shrink's frame: its frame given already, the read's new presses (against the frame before's), its mouse look and its trade
-// word go with the next frame given (Input), its commands with it too (carried_). The twin shrink-drops-press: the read lost,
-// as DC1 before its carry (its commands are carried all the same: an ask is never lost).
+// word go with the next frame given (Input), its commands with it too (carried_).
 void Lockstep::Carry(PlayerNo player, const FrameInput &read, const std::vector<Command> &commands) {
     const int row = player.row();
     Later(player, commands);
-    if (SwitchOn(TestSwitch::kShrinkDropsPress)) {
-        return;
-    }
     const std::uint32_t pressed = read.buttons & ~OwnLastInput(player).buttons;
     if (pressed != 0 && carry_read_[row] < 0) { // (its press line counts from this read, not the frame it rides)
         carry_read_[row] = next_;

@@ -25,7 +25,7 @@ void SayGoes(Link &l, wire::PlayerSet go) {
     l.between = true;
     l.numbered = true;
     l.forms = {}; // (the game ends every form at a floor's exit itself: dng_main.cpp:1157-1163)
-    if (l.words.shadow && sync::Had().LooksAsGoes(go.bits(), l.start.own.bits())) {
+    if (l.words.shadow && sync::Had().LooksAsGoes(go.bits())) {
         LookWords(l, true);
         TellKept(l);
     }
@@ -46,10 +46,10 @@ bool Between(Link &l) {
 }
 
 // Who goes as those players take a way out (a copy goes whole: one link, one place), and who stays: the group's members, one with no body here
-// yet too (taken in anew while an event runs, its body waits for the event's end: players LoadJoinersBody; twin sides-by-bodies: bodies
-// alone). here: on a copy that goes, its own alone; the others that go do so on their own copies (s9-meet: they meet there).
+// yet too (taken in anew while an event runs, its body waits for the event's end: players LoadJoinersBody).
+// here: on a copy that goes, its own alone; the others that go do so on their own copies (s9-meet: they meet there).
 std::pair<wire::PlayerSet, wire::PlayerSet> Sides(Link &l, wire::PlayerSet goes, bool here) {
-    wire::PlayerSet present = SwitchOn(TestSwitch::kSidesByBodies) ? wire::PlayerSet() : GroupAt(l, l.lockstep->Next());
+    wire::PlayerSet present = GroupAt(l, l.lockstep->Next());
     for (PlayerNo player : AllPlayers()) {
         present = BodyOf(player) != nullptr ? present.With(wire::PlayerSet::Of(player)) : present;
     }
@@ -145,7 +145,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
         SayGoes(l, go);
         // The place its anchor starts at is left, and a way within the town's mode starts no area, so no newer one takes its place. Who came by it
         // replayed this way as a leaver's and stood on where nobody is, unlike from then on (DCO2-NEW-coop-s10-key-board).
-        if (l.offers && !SwitchOn(TestSwitch::kAnchorOutlivesPlace)) {
+        if (l.offers) {
             AnchorLeft(l);
             l.offers->Drop();
         }
@@ -224,7 +224,7 @@ void LeaveFrame(Link &l) {
         sync::StoryWayTaken();
         return;
     }
-    if (!l.lockstep || l.doors_for_all || SwitchOn(TestSwitch::kWayTakesAll)) {
+    if (!l.lockstep || l.doors_for_all) {
         LeaveAnswered(true); // (the plain game's, one PC's players: everyone in the place)
         return;
     }

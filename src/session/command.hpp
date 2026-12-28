@@ -10,7 +10,7 @@
 // its copy (a menu, the quick-loadout panel) asks of the shared world, which every copy's step then runs in that player's
 // pass at the same tick (the step's routine is the game's own; the table only judges the sender, as any command's). One way in (B3): kIn is join, rejoin, a catch-up's return and a merge alike; why a player came is not the
 // table's to know. Commands are made only by Make (from typed fields) or ReadCommand (through the checked reader), so a
-// Command's fields always read back (AsIn, AsOut, AsLead) but under the wire twin.
+// Command's fields always read back (AsIn, AsOut, AsLead).
 // Game-free (plan.md 8.1 R5): built alone by debug\build\selftest\session-selftest.cpp.
 #pragma once
 
@@ -307,7 +307,7 @@ Command Make(const WorldCommand &world);
 Command Make(const ReadyCommand &ready);
 Command Make(const ModCommand &mod);
 
-// The kind's fields: nothing when the command is another kind (or, under the wire twin alone, its bytes do not read as one).
+// The kind's fields: nothing when the command is another kind (or its bytes do not read as one).
 std::optional<InCommand>   AsIn(const Command &command);
 std::optional<OutCommand>  AsOut(const Command &command);
 std::optional<LeadCommand> AsLead(const Command &command);

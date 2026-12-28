@@ -6,14 +6,13 @@
 // Start; and one who leaves the lobby, or whose copy is gone, has it freed. DC1's answer: coop_lobby_step.ipp SeatFreed (a seat is
 // freed however its friend came).
 // Who gets a seat at all is here too (SayHeard; s8-seat-asks-hello): a copy whose Hello is the host's, in the lobby and in a game under way.
-// Game-free: the link's lobby talk (src\link\lobby_talk.cpp) drives it. Selftest case seats (twins start-seats-held, late-say-back, seat-back-guessed).
+// Game-free: the link's lobby talk (src\link\lobby_talk.cpp) drives it. Selftest case seats.
 #pragma once
 
 #include <array>
 #include <optional>
 
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/session/link_watch.hpp"
 #include "coop/session/lobby_wire.hpp"
 #include "coop/transport/socket.hpp"
@@ -56,9 +55,9 @@ inline int SeatAt(const HostSeats &seats, const transport::Address &from) {
     return seat;
 }
 
-// Whether a copy's Hello fits the host's own, each as its HelloFit. (Twin stranger-seated: any does, as before.)
+// Whether a copy's Hello fits the host's own, each as its HelloFit.
 inline bool FitsHost(std::uint64_t host, std::uint64_t fit) {
-    return (host != 0 && host == fit) || SwitchOn(TestSwitch::kStrangerSeated);
+    return host != 0 && host == fit;
 }
 
 enum class SayIs {
@@ -85,13 +84,11 @@ inline LobbyRoom UnfitRoom() {
 }
 
 // At the host's Start: a friend who sat here has had its Start said, as one who came in later has; `row`: its link row in the
-// session. (Twin start-seats-held: no row, so nothing lets its seat go, and one that lost its Start is told no seat.)
+// session.
 inline void SatAtStart(HostSeat &seat, PeerIx row) {
-    if (!SwitchOn(TestSwitch::kStartSeatsHeld)) {
-        seat.row = row;
-        seat.start_says = kStartSays;
-        seat.watch = LinkWatch{}; // (another link row's from here)
-    }
+    seat.row = row;
+    seat.start_says = kStartSays;
+    seat.watch = LinkWatch{}; // (another link row's from here)
 }
 
 enum class SeatSay {
@@ -105,9 +102,6 @@ enum class SeatSay {
 
 // A say from the address that holds the seat, `taken` its choice so far. `in`: its player is in the session, or its coming in is said already.
 inline SeatSay SeatHeard(HostSeat &seat, const LobbySay &say, bool in, const LobbySeat &taken) {
-    if (SwitchOn(TestSwitch::kStartSeatsHeld)) { // (as before: nothing it says past its Start is read)
-        return seat.start_says >= 0 ? SeatSay::kPassed : say.bye ? SeatSay::kLeaves : SeatSay::kTake;
-    }
     if (seat.start_says >= 0 && in) {
         return SeatSay::kPassed;
     }
@@ -120,7 +114,7 @@ inline SeatSay SeatHeard(HostSeat &seat, const LobbySay &say, bool in, const Lob
     if (seat.start_says < kStartSays) {
         return SeatSay::kPassed;
     }
-    if (say.ready && !SwitchOn(TestSwitch::kLateSayBack)) {
+    if (say.ready) {
         seat.start_says = 0;
         return SeatSay::kStartAgain;
     }
@@ -154,9 +148,6 @@ inline SeatFrame SeatPlayFrame(HostSeat &seat, const PlayedSeat &played, const S
     if (seat.start_says >= 0) {
         if (seat.start_says < kStartSays) {
             ++seat.start_says;
-            if (seat.start_says == kStartSays && SwitchOn(TestSwitch::kStartSeatsHeld)) {
-                seat = HostSeat{}; // (as before: one who came in later is forgotten once the last is said)
-            }
             return SeatFrame::kSayRoom;
         }
         if (is.in) {
@@ -165,10 +156,7 @@ inline SeatFrame SeatPlayFrame(HostSeat &seat, const PlayedSeat &played, const S
         }
         return is.gone ? SeatFrame::kLost : SeatFrame::kNothing;
     }
-    if (SwitchOn(TestSwitch::kSeatBackGuessed) && !seat.handed_back && is.plays) {
-        seat.handed_back = played.was; // (the twin: guessed from what the session had of the player)
-    }
-    if (seat.handed_back && is.plays && !SwitchOn(TestSwitch::kLateSayBack)) {
+    if (seat.handed_back && is.plays) {
         return SeatFrame::kAfterAll;
     }
     return is.gone ? SeatFrame::kLost : !is.ready ? SeatFrame::kChooses : is.town ? SeatFrame::kComes : SeatFrame::kWaits;
@@ -190,7 +178,7 @@ inline bool SeatFreed(const HostSeat &seat, PlayedSeat &played, const LobbySeat 
         played.was = taken;
         return true;
     }
-    if (seat.handed_back && !SwitchOn(TestSwitch::kSeatBackGuessed)) { // (the session let go of it as it was handed back)
+    if (seat.handed_back) { // (the session let go of it as it was handed back)
         played.was = seat.handed_back;
     }
     return false;

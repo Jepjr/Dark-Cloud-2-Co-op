@@ -12,8 +12,8 @@
 //     is told, the round trip's half and a frame to spare, never under the session's setting (DC1's least delay); before any
 //     round trip, the setting. It grows a frame at a time, each frame it wants more, and shrinks a frame after a second of
 //     wanting less (a quarter second while it is more than DC1's four ticks over);
-//   - a trip seen is taken less the lead the other copy says this copy holds over it (DC2's, s7-input-delay; the twin
-//     trip-lead-counted: whole, as DC1). DC2's pace rule (pace.hpp, DC1's rephase) moves a copy that waits until its frames
+//   - a trip seen is taken less the lead the other copy says this copy holds over it (DC2's, s7-input-delay; DC1
+//     takes it whole). DC2's pace rule (pace.hpp, DC1's rephase) moves a copy that waits until its frames
 //     start just past the inputs it waits for: the copy that leads reads each message of the copy it leads that copy's delay
 //     after it was sent, whatever the link, and tells that trip, so the copy led keeps the delay it had when the leader moved
 //     (on one PC 2 frames for good: the cap above is 2 on any round trip over 0 ms). The lead shows on the copy led as the
@@ -31,7 +31,7 @@
 //     where the copy that leads stands part of a frame more ahead than the way back (a round trip of 20 to 50 ms), the trip
 //     told is a frame over what fits and the copy led keeps a frame more than it needs (never more than before: main's 2); a
 //     lead in ms, from the rooms the copies measure, is its root;
-//   - a shrink is made room for (DC2's, s7-input-delay; the twin shrink-no-room: at once, as DC1): a copy's inputs then come a
+//   - a shrink is made room for (DC2's, s7-input-delay): a copy's inputs then come a
 //     frame later than they did, and a copy whose frames start less than a frame and kRoomMarginMs after they came waits on
 //     them, its first frame that waits showing the wait whole (a picture 33.3 ms and the wait after the last: the pace rule
 //     leaves the copy that leads 8 ms past the inputs it waits for, so a shrink of the copy it leads made it wait 21 ms, a
@@ -63,8 +63,8 @@
 //     nothing for a frame and a half (DC1's 40 ms at 60 a second) takes no trip or round trip for kTripQuietMs, and a copy whose
 //     own sends were that far apart says what is left of that quiet with every message, so no copy takes a trip of it meanwhile;
 //   - a copy apart starts again (DC1's coop-joindelay and SlackReset ported: netplay_catchup.cpp:766-770 and 779, a join's two
-//     copies back at the delay the link began at and their trips cleared; DC1's hold only took no trips, netplay_wire.cpp:1316;
-//     the twin trips-kept-apart: kept, as before). DC2 differs: every catch-up's end anchors the copy's clock anew (link.cpp
+//     copies back at the delay the link began at and their trips cleared; DC1's hold only took no trips, netplay_wire.cpp:1316).
+//     DC2 differs: every catch-up's end anchors the copy's clock anew (link.cpp
 //     PaceBehind), so every copy apart starts again, not a join's alone: a copy whose own input does not count (catching up,
 //     held by its leader's silence word, in a load's rest and replay, cut off) comes back where its catch-up ends, a
 //     phase nobody chose, and a delay shrunk with room made on its clock before may have none on
@@ -282,14 +282,14 @@ inline int StartDelay(double rtt, double frame_ms, int least, int most) {
 
 // The way there and back between the two copies furthest apart, from the leader's round trips to each copy elsewhere (under 0:
 // none there, or not known): one such copy, its trip; more, the two slowest summed, their inputs going through the leader's copy
-// (DC1 StarStartDelay). `one_leg`: the twin star-start-one-leg, the slowest alone.
-inline double StartPath(const std::array<double, kMaxPlayers> &trips, bool one_leg = false) {
+// (DC1 StarStartDelay).
+inline double StartPath(const std::array<double, kMaxPlayers> &trips) {
     double slowest = -1.0, next = -1.0;
     for (double trip : trips) {
         next = std::max(next, std::min(slowest, trip));
         slowest = std::max(slowest, trip);
     }
-    return next < 0.0 || one_leg ? slowest : slowest + next;
+    return next < 0.0 ? slowest : slowest + next;
 }
 
 // One copy's input delay by the rule (one object a lockstep: LOCAL, lifetime: the lockstep's; its own players' delay, the copies
@@ -361,14 +361,12 @@ public:
 
     // A frame message of the copy playing `from`, read now (`at_ms`: when its reader thread read it, -1 unknown) before this copy
     // takes frame `read_at` (`waiting`: in its wait's later reads); `sent`: its next, `fresh`: no message of that next or later
-    // was read before; `own`: this copy's players, `live_here`: whether this copy plays live; `lead_counted`: the twin
-    // trip-lead-counted (each trip taken whole, its lead in it, as DC1); `kept_apart`: the twin trips-kept-apart (what was
-    // measured with a copy kept while either is apart, as before); each read by the caller each message, as a switch is.
+    // was read before; `own`: this copy's players, `live_here`: whether this copy plays live.
     void Heard(wire::PlayerSet from, wire::PlayerSet own, const TripSay &say, Tick sent, bool fresh, Tick read_at, bool waiting,
-               bool live_here, long long now, long long at_ms, bool lead_counted = false, bool kept_apart = false) {
+               bool live_here, long long now, long long at_ms) {
         const long long arrived = at_ms >= 0 ? at_ms : now;
         bool            quiet = now < own_quiet_until_;
-        const bool      apart = (!say.live || !live_here) && !kept_apart; // (either copy apart: what was measured between them is of a phase gone)
+        const bool      apart = !say.live || !live_here; // (either copy apart: what was measured between them is of a phase gone)
         std::optional<PlayerNo> me; // (this copy's first player: what that copy says of this copy's messages is said of each)
         for (PlayerNo player : AllPlayers()) {
             if (own.Has(player) && !me) {
@@ -421,7 +419,7 @@ public:
         // makes room its trips are held as they were (its own move is no trip; none at all ran its blocks out).
         if (fresh && say.live && live_here && !quiet) {
             const int  raw = static_cast<int>(std::clamp<Tick>(read_at - sent + (waiting ? 1 : 0), -kTripMost, kTripMost));
-            const int  lead = me && !lead_counted ? say.early[me->row()] : 0;
+            const int  lead = me ? say.early[me->row()] : 0;
             const bool making = now < making_until_;
             for (PlayerNo player : AllPlayers()) {
                 if (from.Has(player)) {
@@ -490,17 +488,16 @@ public:
     // How far this copy's frame clock moves later at its next frame's start for a shrink to come (0: not at all), by the rule's
     // room above: `group` as Adapt's, `own` this copy's players. Only on rooms measured since its clock last moved; never past
     // the room each copy of the group says it has on this copy's inputs (none while one says nothing of it); while this copy
-    // wants less itself, none for a player numbered past its own first; none unless each copy's room covers the whole need. `no_room`:
-    // the twin shrink-no-room (none: as DC1). A move starts its making room (its trips held, kRoomMakingMs on), a decision of
+    // wants less itself, none for a player numbered past its own first; none unless each copy's room covers the whole need. A move starts its making room (its trips held, kRoomMakingMs on), a decision of
     // none ends it; one it cannot make yet leaves it as it was.
-    long long RoomMove(wire::PlayerSet group, wire::PlayerSet own, long long now, bool no_room = false) {
+    long long RoomMove(wire::PlayerSet group, wire::PlayerSet own, long long now) {
         std::optional<PlayerNo> me;
         for (PlayerNo player : AllPlayers()) {
             if (own.Has(player) && !me) {
                 me = player;
             }
         }
-        if (no_room || !me) {
+        if (!me) {
             making_until_ = 0;
             return 0;
         }
@@ -538,8 +535,8 @@ public:
 
     // The delay for this copy's next input, by the rule: `group` the players of the copies that wait for its input (its group's
     // members elsewhere), `frame_ms` the world's frame now. A change, said by the caller; nothing when it stays. A shrink waits
-    // for every copy of the group to say the room for it (`no_room`: the twin shrink-no-room, at once).
-    std::optional<Change> Adapt(wire::PlayerSet group, long long now, double frame_ms, bool no_room = false) {
+    // for every copy of the group to say the room for it.
+    std::optional<Change> Adapt(wire::PlayerSet group, long long now, double frame_ms) {
         frame_ms_ = frame_ms > 0.0 ? frame_ms : frame_ms_;
         const double rtt = GroupRtt(group);
         if (rtt < 0.0) {
@@ -563,7 +560,7 @@ public:
             shrink_wait_ = 0;
         } else if (const int after = (delay_ - want) * frame_ms_ > kFastOverMs ? frames(kFastShrinkMs) : frames(kShrinkMs);
                    want < delay_ && ++shrink_wait_ >= after) {
-            if (no_room || Roomy(group)) {
+            if (Roomy(group)) {
                 --delay_;
                 shrink_wait_ = 0;
             } else {

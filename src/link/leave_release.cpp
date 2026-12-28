@@ -6,7 +6,6 @@
 #include <iterator>
 #include <string>
 
-#include "coop/core/switches.hpp"
 #include "coop/link/link.hpp"
 #include "coop/lobby/seat_saves.hpp"
 #include "coop/players/coop_settings.hpp"
@@ -77,20 +76,15 @@ bool ReleaseOut(const session::OutCommand &out, session::Tick frame, bool ended)
         return false;
     }
     bool           taken = true; // (false: gone by its quit already, taken out of the group and then named left by its leader: said once)
-    if (SwitchOn(TestSwitch::kGoneKept)) {
-        coop::LogLine("link: frame %lld: player %d out (%s): the Roster keeps it (the twin gone-kept)\n", static_cast<long long>(frame),
-                      player.number(), session::OutWhyName(out.why));
-    } else {
-        const bool            in = roster::In(player);
-        const roster::Refusal refusal = roster::Apply(roster::Leave{player, quits, sync::Had().apart.Of(player) == Apart::kParted});
-        taken = refusal == roster::Refusal::kNone && in; // (one that dropped and quit after: its hero is free now, and it was said gone then)
-        if (quits && !taken) { // (gone before it said it quits: its copy's words since put its mods' values back in its row)
-            swap::ModValuesOver(player);
-        }
-        coop::LogLine("link: frame %lld: player %d out (%s): the Roster's leave %s: what it held let go, its hero %s\n",
-                      static_cast<long long>(frame), player.number(), session::OutWhyName(out.why),
-                      refusal == roster::Refusal::kNone ? "taken" : "refused (not in)", quits ? "free" : "kept for its return");
+    const bool            in = roster::In(player);
+    const roster::Refusal refusal = roster::Apply(roster::Leave{player, quits, sync::Had().apart.Of(player) == Apart::kParted});
+    taken = refusal == roster::Refusal::kNone && in; // (one that dropped and quit after: its hero is free now, and it was said gone then)
+    if (quits && !taken) { // (gone before it said it quits: its copy's words since put its mods' values back in its row)
+        swap::ModValuesOver(player);
     }
+    coop::LogLine("link: frame %lld: player %d out (%s): the Roster's leave %s: what it held let go, its hero %s\n",
+                  static_cast<long long>(frame), player.number(), session::OutWhyName(out.why),
+                  refusal == roster::Refusal::kNone ? "taken" : "refused (not in)", quits ? "free" : "kept for its return");
     if (ended) {
         EndedHere("its first player quit the game: the session has ended");
     }
@@ -126,7 +120,7 @@ void HeardEnded(const session::Lockstep &lockstep, std::optional<PlayerNo> apart
 }
 
 void EndingPlays(EndingScene scene) {
-    if (scene == EndingScene::kNone || g_ending.close || SwitchOn(TestSwitch::kEndingKeptLinked)) { // (the twin: nothing ends, as before)
+    if (scene == EndingScene::kNone || g_ending.close) {
         return;
     }
     g_ending.scene = scene;
@@ -179,7 +173,7 @@ EndingScene EndingSentTo() {
 }
 
 bool EndingSaves() {
-    if (EndingSentTo() != EndingScene::kLast || g_ending.save != Save::kNone || SwitchOn(TestSwitch::kEndingLastUnsaved)) {
+    if (EndingSentTo() != EndingScene::kLast || g_ending.save != Save::kNone) {
         return false;
     }
     g_ending.save = Save::kAsked;
@@ -197,7 +191,7 @@ void WaitingWord(const session::Lockstep &lockstep, std::optional<PlayerNo> apar
         if (lockstep.settings().own.Has(player) || !(lockstep.SilenceHeld(player) || apart == player)) {
             continue;
         }
-        if (!lockstep.ComesBack(player) && !SwitchOn(TestSwitch::kWaitsForGone)) {
+        if (!lockstep.ComesBack(player)) {
             continue; // (it quit, or was named gone, while this copy was apart: nobody to wait for; DC1 DCO-999)
         }
         const std::optional<long long> quiet = lockstep.QuietMs(player);

@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "coop/core/session_setting.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/wire/datagram.hpp"
 
 namespace coop::session {
@@ -294,7 +293,7 @@ std::string GameModsWords(const GameMods &mine, const GameMods &host) {
 }
 
 // Why the two games' datapacks keep the joiner out (DC1 SameDataDiffers): the first in full, then how many more. One a PC could not read
-// comes first: whether it differs is not known (DCO-4236). Twin pack-unread-unsaid: it is as one that PC does not have.
+// comes first: whether it differs is not known (DCO-4236).
 std::string PacksWords(const Hello &mine, const Hello &host) {
     std::string first;
     int         more = 0;
@@ -302,7 +301,6 @@ std::string PacksWords(const Hello &mine, const Hello &host) {
         more += first.empty() ? 0 : 1;
         first = first.empty() ? words : first;
     };
-    const bool say_unread = !SwitchOn(TestSwitch::kPackUnreadUnsaid);
     const auto named = [](const Hello &on, const std::string &name) {
         const auto at = std::find_if(on.pack_list.begin(), on.pack_list.end(), [&name](const HelloPack &pack) { return !pack.more && pack.name == name; });
         return at != on.pack_list.end() ? &*at : nullptr;
@@ -313,7 +311,7 @@ std::string PacksWords(const Hello &mine, const Hello &host) {
     const auto goes_on = [](const Hello &on) { return !on.pack_list.empty() && on.pack_list.back().more; };
     for (const Hello *on : {&mine, &host}) {
         for (const HelloPack &pack : on->pack_list) {
-            if (pack.unread && say_unread) {
+            if (pack.unread) {
                 add((on == &mine ? "Your game" : "The host's game") + std::string(" could not read the datapack ") + pack.name + ".");
             }
         }
@@ -325,7 +323,7 @@ std::string PacksWords(const Hello &mine, const Hello &host) {
                 continue;
             }
             const HelloPack *there = named(facing, pack.name);
-            if (there != nullptr && (!there->unread || say_unread)) {
+            if (there != nullptr) {
                 if (!there->unread && on == &mine) { // (said once, and one a PC could not read is said above)
                     add("The datapack " + pack.name + " has other contents here than on the host's game.");
                 }
@@ -546,7 +544,7 @@ std::optional<Hello> ReadHello(wire::Reader &r) {
             wire::Reader field("a hello mod", bytes, size);
             const HelloMod mod = TakeMod(field);
             const bool     right = field.done("hello: a mod's end") && tag == kModTag + mods && mods < hello.game_mods.mods.size();
-            if (!r.fits(right, "hello: a mod", tag) || mods >= hello.game_mods.mods.size()) { // (past the list: never written, whatever the twin lets by)
+            if (!r.fits(right, "hello: a mod", tag) || mods >= hello.game_mods.mods.size()) { // (past the list: never written)
                 break;
             }
             hello.game_mods.mods[mods++] = mod;
@@ -571,9 +569,6 @@ std::optional<Hello> ReadHello(wire::Reader &r) {
 
 std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
     std::vector<Difference> out;
-    if (SwitchOn(TestSwitch::kHelloBlind)) {
-        return out; // (the twin: the joiner takes any host's Hello as its own)
-    }
     const auto differs = [&](Axis axis, bool same) { return (host.said & Bit(axis)) == 0 || (mine.said & Bit(axis)) == 0 || !same; };
     const auto add = [&](Axis axis, std::string reason) { out.push_back(Difference{axis, StepSetting::kCount, std::move(reason)}); };
     const auto unsaid = [&](Axis axis) { return (host.said & Bit(axis)) == 0; };
@@ -595,9 +590,6 @@ std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
                                                  : std::string("The host plays the ") + RegionName(host.region) + " disc; you play " +
                                                        RegionName(mine.region) + ".");
     }
-    if (SwitchOn(TestSwitch::kLanguageRefused) && differs(Axis::kLanguage, host.language == mine.language)) {
-        add(Axis::kLanguage, unsaid(Axis::kLanguage) ? not_said + "language." : LanguageWords(mine, host)); // (the twin: as before)
-    }
     if (!region && differs(Axis::kData, host.data == mine.data)) {
         add(Axis::kData, unsaid(Axis::kData) ? not_said + "game data."
                                              : "Your game data differs from the host's, from the same disc: extract it again from "
@@ -614,17 +606,7 @@ std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
     if (unsaid(Axis::kSettings) || (mine.said & Bit(Axis::kSettings)) == 0) {
         add(Axis::kSettings, not_said + "settings.");
     } else {
-        // A setting's value differs: the joiner plays on the host's for the session (Named; DC1 DCO-26, NetplayHelloAdopt). The
-        // twin settings-refused: each refuses the join, as before.
-        for (int id = 0; SwitchOn(TestSwitch::kSettingsRefused) && id < kStepSettings; ++id) {
-            if (host.settings[id] != mine.settings[id]) {
-                const auto setting = static_cast<StepSetting>(id);
-                out.push_back(Difference{Axis::kSettings, setting,
-                                         std::string("The host plays with ") + StepSettingLabel(setting) + " " +
-                                             StepSettingValue(setting, host.settings[id]) + "; you have it " +
-                                             StepSettingValue(setting, mine.settings[id]) + "."});
-            }
-        }
+        // A setting's value differs: the joiner plays on the host's for the session (Named; DC1 DCO-26, NetplayHelloAdopt).
         if (host.foreign_setting) {
             out.push_back(Difference{Axis::kSettings, StepSetting::kCount, "The host plays with a setting this game does not have."});
         }
@@ -633,9 +615,6 @@ std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
         add(Axis::kScripts, unsaid(Axis::kScripts) ? not_said + "scripts."
                                                    : "Your game scripts differ from the host's. Use the same scripts folder, or none of "
                                                      "your own, then start the game again.");
-    }
-    if (SwitchOn(TestSwitch::kModsUnchecked)) {
-        return out; // (the twin, DC1's mods_unchecked: the mods not compared, as before)
     }
     if (unsaid(Axis::kGameMods) || (mine.said & Bit(Axis::kGameMods)) == 0) {
         if (!release && !build) {
@@ -654,7 +633,7 @@ std::vector<Difference> Named(const Hello &mine, const Hello &host) {
         out.push_back(Difference{Axis::kLanguage, StepSetting::kCount, LanguageWords(mine, host)});
     }
     const std::uint16_t set = Bit(Axis::kSettings);
-    for (int id = 0; (host.said & set) != 0 && (mine.said & set) != 0 && !SwitchOn(TestSwitch::kSettingsRefused) && id < kStepSettings; ++id) {
+    for (int id = 0; (host.said & set) != 0 && (mine.said & set) != 0 && id < kStepSettings; ++id) {
         if (host.settings[id] != mine.settings[id]) {
             const auto setting = static_cast<StepSetting>(id);
             out.push_back(Difference{Axis::kSettings, setting,

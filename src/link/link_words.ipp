@@ -23,7 +23,7 @@ constexpr session::Tick kSlowWordsFrames = 15;    // the heroes' numbers said tw
 // parted, as the group's own commands said it (the words table's `apart`: a copy that arrived since took none of those outs itself, its
 // lockstep knows nothing of them), or, on a copy that went itself, everyone else: read from the one record (core apart.hpp). A copy cut off is parted from them in place (s9-drop-kept; DC1
 // coop_worlds.cpp DropApart): what it does is told, and its return takes their world as a meeting does. The copies it lost hold its players in
-// their own world, which is the one taken, so what they do is in it without a word. Twin cut-no-parting: the cut copy tells nothing but where it stands (link_cut.ipp Told; LookWords).
+// their own world, which is the one taken, so what they do is in it without a word.
 wire::PlayerSet PartedFrom(const Link &l) {
     if (!l.lockstep) {
         return {};
@@ -37,11 +37,11 @@ wire::PlayerSet PartedFrom(const Link &l) {
 
 // A cut copy's parted, as its lockstep has the cut (the change's input, put in the record by FollowApart's cut step): every player of the
 // session but its own and those who quit and were let go for it. Not from the quit's word on: the record was then without a player its group's
-// leader had not named left yet, so nobody ever did (LeftElsewhere; s14-cut-then-quit; twin cut-quit-forgotten). Who it tells and meets asks Quit itself (PartedFrom).
+// leader had not named left yet, so nobody ever did (LeftElsewhere; s14-cut-then-quit). Who it tells and meets asks Quit itself (PartedFrom).
 wire::PlayerSet CutParted(const Link &l) {
     wire::PlayerSet parted;
     for (PlayerNo player : AllPlayers()) {
-        const bool named = l.lockstep->Quit(player) && (!roster::In(player) || SwitchOn(TestSwitch::kCutQuitForgotten));
+        const bool named = l.lockstep->Quit(player) && !roster::In(player);
         if (l.start.session.Has(player) && !l.start.own.Has(player) && !named) {
             parted = parted.With(wire::PlayerSet::Of(player));
         }
@@ -100,9 +100,7 @@ void FindWords(Link &l, PlayerNo player, const std::vector<WorldWord> &words, st
         }
         some.more = at < words.size();
         l.words.said += some.count;
-        if (!SwitchOn(TestSwitch::kWorldWordsUnsent)) {
-            l.words.kept.Found(some, has, l.start.own.Has(player));
-        }
+        l.words.kept.Found(some, has);
     }
 }
 
@@ -122,9 +120,7 @@ void NumberThings(Link &l, const sync::ThingsSaid &things, std::optional<wire::P
         const std::uint32_t number = had.NumberOf(*player, epoch) + 1;
         had.Put(*player, epoch, number);
         ++l.words.said;
-        if (!SwitchOn(TestSwitch::kWorldWordsUnsent)) {
-            l.words.kept.Found(session::WorldCommand{*player, epoch, number, 0, {}, thing}, group, l.start.own.Has(*player));
-        }
+        l.words.kept.Found(session::WorldCommand{*player, epoch, number, 0, {}, thing}, group);
     }
 }
 
@@ -195,12 +191,6 @@ void LookWords(Link &l, bool slow) {
     if (Told(l, l.words.kept_looks.step())) {
         WithoutDoubles(l, l.words.kept_looks.step(), changed);
         NumberWords(l, changed, PlayersOf(sync::Had().group).Without(PlayersOf(sync::Had().apart.Parted())));
-    } else if (SwitchOn(TestSwitch::kCutNoParting)) { // (twin: where its players stand is still said, so they meet; nothing they did)
-        changed.world.clear();
-        for (std::vector<WorldWord> &own : changed.own) {
-            std::erase_if(own, [](const WorldWord &word) { return word.what != WorldWhat::kWhere; });
-        }
-        NumberWords(l, changed, PlayersOf(sync::Had().group).Without(PlayersOf(sync::Had().apart.Parted())));
     }
 }
 
@@ -208,9 +198,7 @@ void LookWords(Link &l, bool slow) {
 // in the list only from here (players key_items.hpp: else from the next step's start, past this look; each of two groups that part would
 // tell the other of the one they both had, and a return or another's words would lose it: s9-floors-land).
 void LookWordsLast(Link &l) {
-    if (!SwitchOn(TestSwitch::kKeyItemsLate)) {
-        keys::Count(); // (never Moved: a find later in this frame, before the step settles, would be taken back)
-    }
+    keys::Count(); // (never Moved: a find later in this frame, before the step settles, would be taken back)
     LookWords(l, true);
 }
 
@@ -405,7 +393,7 @@ void FollowApart(Link &l, const session::Due &due, bool anchored) {
 // commands name the goer out some frames later. Called with the group as it was (before Lockstep::Part).
 // A town being built counts as it stands: whoever goes leaves it while another's Georama mode is open, and what was built by then is in both.
 void DoorWords(Link &l, wire::PlayerSet go, bool here) {
-    FindThings(l, !SwitchOn(TestSwitch::kDoorModeTwice));
+    FindThings(l, true);
     LookWordsLast(l);
     WordsHad             &had = sync::Had();
     const session::Tick   next = l.lockstep->Next();
@@ -800,9 +788,9 @@ void LeftElsewhere(Link &l, std::vector<session::Command> &commands) {
         // (one that went before this copy arrived is in the group's table of who is apart, its out in none of this copy's rows)
         const bool went = l.went[player.row()] || sync::Had().apart.Of(player) == Apart::kParted;
         const bool lost = l.lockstep->Lost(player); // (cut off, nothing of its group past the gone rule: gone, not quit)
-        // (one that dropped here and said it quits after: left, so its hero is kept no more; DC1 netplay_hold.cpp:218. Twin dropped-quit-kept)
+        // (one that dropped here and said it quits after: left, so its hero is kept no more; DC1 netplay_hold.cpp:218.)
         const roster::Entry row = roster::Of(player);
-        const bool          kept = row.state == roster::Member::kGone && !row.said_quit && l.lockstep->Quit(player) && !SwitchOn(TestSwitch::kDroppedQuitKept);
+        const bool          kept = row.state == roster::Member::kGone && !row.said_quit && l.lockstep->Quit(player);
         if ((went || kept) && !l.left_said[player.row()] && !l.start.own.Has(player) && !in.Has(player) && (l.lockstep->Quit(player) || lost)) {
             l.went[player.row()] = false;
             l.left_said[player.row()] = true;

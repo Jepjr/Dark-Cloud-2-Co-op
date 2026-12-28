@@ -18,8 +18,6 @@
 #include <cstdint>
 #include <thread>
 
-#include "coop/core/switches.hpp"
-
 namespace coop {
 
 // Where a UDP reader listens, or a datagram goes: the address and the port, never the port alone (12-20: two sockets of one PC had one port on
@@ -65,12 +63,6 @@ inline constexpr RealClock kRealClock{};
 // busy PC 25 s and more of a case that was over (DCO2-NEW-coop-s7-held-slower). On the real clock this is the join, nothing else.
 inline void JoinOnClock(const Clock &clock, std::thread &ending, const std::atomic<bool> &over) {
     if (clock.Emulated()) {
-        if (SwitchOn(TestSwitch::kClockLeftAtJoin)) {
-            clock.Leave();
-            ending.join();
-            clock.Enter();
-            return;
-        }
         while (!over) {
             clock.SleepMs(1);
         }

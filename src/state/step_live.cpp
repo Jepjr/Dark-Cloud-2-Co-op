@@ -20,10 +20,8 @@
 // out, the character shown again or its fade off. Every other fade is the camera's and leaves the step: a script's fade-in is
 // shown (live from its start, as its 0.0001 is), a distance fade is shown or not. A fade-out the game starts with no script
 // (Show(0) on a fading object: an inline of the game's header, no seam) is not live from its start: named open in the ledger.
-// Twins: step-camera (the game's own CheckDraw everywhere), step-script-fade (no script fade kept: the first fix's behaviour).
 #include "coop/state/step_live.hpp"
 
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/rand_streams.hpp"
@@ -87,7 +85,7 @@ auto WithoutCamera(CObject *object, const float *alpha, Call call) {
 } // namespace
 
 bool StepAsksLive() {
-    return !InOwnScope() && !SwitchOn(TestSwitch::kStepCamera);
+    return !InOwnScope();
 }
 
 void ResetScriptFades() {
@@ -140,7 +138,7 @@ int CoopSeamStepLive(CObject *object) {
 // _SET_CHARA_SHOW (event_func.cpp), last: the script has set the character's show, fade, speed and alpha. A fade-out (fade 1,
 // show 0: its alpha 1) starts the step's own; anything else ends the one its slot had.
 void CoopSeamScriptFade(CCharacter2 *character) {
-    if (character == nullptr || coop::SwitchOn(coop::TestSwitch::kStepScriptFade)) {
+    if (character == nullptr) {
         return;
     }
     int slot = -1;

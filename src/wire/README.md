@@ -12,4 +12,4 @@ wire: the checked reader and the message formats; includes core; no game header 
 - stun.hpp (s7-internet-door): a STUN request, and its answer read through the Reader: taken only with the asker's own id.
 - Guards: debug\build\lint\netlint.py (no raw copy or cast in wire, transport, session, helper outside reader.hpp and
   writer.hpp, and the helper's two named homes); debug\build\selftest\net-selftest.cpp (a fuzz case per header field and per
-  kind) and steam-selftest.cpp (a fuzz case per pipe kind, broken headers, every cut); twin DC2_MUTATE=wire-unchecked.
+  kind) and steam-selftest.cpp (a fuzz case per pipe kind, broken headers, every cut).

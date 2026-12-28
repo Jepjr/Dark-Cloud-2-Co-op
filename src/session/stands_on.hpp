@@ -4,7 +4,7 @@
 // one value, and a copy that comes back by a state takes the giver's whole (link_state.ipp BesideState). Before, it was the link's own on each
 // copy, and one that came back while a third player's body stood knew of nobody (s10-own-save-cut). By an anchor none is needed: it is of a
 // place's start, where nobody stands yet, and the frames after it say each going again.
-// Game-free: session-selftest.cpp, case `standing` (twin stands-uncarried).
+// Game-free: session-selftest.cpp, case `standing`.
 #pragma once
 
 #include <algorithm>
@@ -14,7 +14,6 @@
 
 #include "coop/core/apart.hpp"
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/session/command.hpp"
 #include "coop/wire/reader.hpp"
 #include "coop/wire/writer.hpp"
@@ -79,13 +78,13 @@ private:
 // Whether the buttons of a player whose body is here come no more (s10-list-nobodys). In the group that stays: who was cut off and stands in their
 // event. On a copy cut off nobody is stepped out (DC1 DCO-877: apart in place), so its row says nothing: the apart record does (parted, or quit
 // before the cut), which every copy of a group has alike and which stays as two copies cut from one player meet. The copy's own cut mark ends
-// there, and that player's menu stood for good (twin absent-unrecorded: the row alone). Not the member table: who is out of it to catch up is back at once.
+// there, and that player's menu stood for good. Not the member table: who is out of it to catch up is back at once.
 inline bool AbsentHere(const StandsOn &stands, const ApartRecord &apart, PlayerNo player) {
     if (stands.Has(player)) {
         return stands.Of(player).cut;
     }
     const Apart now = apart.Of(player);
-    return (now == Apart::kParted || now == Apart::kQuit) && !SwitchOn(TestSwitch::kAbsentUnrecorded);
+    return (now == Apart::kParted || now == Apart::kQuit);
 }
 
 // What a state's giver has of each player beside the state's bodies: whom the link took in, and who stands on. One value with one way in, so a
@@ -112,9 +111,7 @@ struct PlaceRows {
     // The state is in: this copy's own are the giver's from here.
     void Into(bool (&its_took)[kMaxPlayers], StandsOn &its_stands) const {
         std::copy(std::begin(took), std::end(took), std::begin(its_took));
-        if (!SwitchOn(TestSwitch::kStandsUncarried)) {
-            its_stands = stands;
-        }
+        its_stands = stands;
     }
 };
 

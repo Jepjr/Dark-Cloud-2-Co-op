@@ -6,7 +6,7 @@
 // menus. Turning a camera or opening a menu then moves nothing another copy's world draws (M1c: the camera moved the dungeon's
 // monsters some 260 frames later; M8: a menu drew 14,780 numbers from the world's generator). On in single player too: an
 // anchor made alone is replayed later by a joiner, so the history must be made on the same streams (stage5-review Root 2); single
-// player's numbers differ from the plain port's, with the same odds (the owner told, K5). Twin: DC2_MUTATE=rand_streams_shared.
+// player's numbers differ from the plain port's, with the same odds (the owner told, K5).
 // The game reaches this through three seams: CoopSeamRandState (in srand and rand: the generator is handed the stream of the
 // innermost open scope before it is read or written) and CoopSeamRandLocal / CoopSeamRandLocalEnd (a scope's start and end,
 // inserted around the sites; their numbers are RandScope's).

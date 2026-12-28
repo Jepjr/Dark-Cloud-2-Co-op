@@ -12,7 +12,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/max_players.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/load_record.hpp"
@@ -178,8 +177,8 @@ void Unlink(T **head, const Next &next, const Is &own) {
 
 void coop::state::OwnTexturesIn(const std::vector<int> &bodies) {
     OwnTextures &own = g_own_textures;
-    if (++own.depth > 1 || mgTexManager.texture_buf == nullptr || SwitchOn(TestSwitch::kMenuTexturesWorld)) {
-        return; // (no pool, or the twin: the part's textures take the world's next slots, as the game's menu does)
+    if (++own.depth > 1 || mgTexManager.texture_buf == nullptr) {
+        return; // (no pool: the part's textures take the world's next slots, as the game's menu does)
     }
     Settle();
     const auto mine = Links(true);
@@ -233,7 +232,7 @@ struct BodyHanding {
     const mgCTexture         *pool = nullptr;
     std::vector<mgCTexture *> world;
     int                       most = 0; // the most textures one body's load has taken in this process (the check below)
-    std::vector<mgCTexture *> before;   // the free slots as the outermost load began, sorted (what it took: slots), on the twin too
+    std::vector<mgCTexture *> before;   // the free slots as the outermost load began, sorted (what it took: slots)
     std::vector<OwnSlot>      slots;    // the slots bodies' loads took; one that holds another since goes at the next read (WorldTextureSlots)
 };
 BodyHanding g_body; // LOCAL, lifetime: process (each body's load sets it again; `most` grows for the process).
@@ -265,8 +264,8 @@ void coop::state::BodyTexturesIn() {
     if (++body.depth == 1 && pool.texture_stack != nullptr) {
         NoteBodyStart();
     }
-    if (body.depth > 1 || pool.texture_stack == nullptr || SwitchOn(TestSwitch::kBodyTexturesNext)) {
-        return; // (the twin: a body's textures take the world's next free slots, as before)
+    if (body.depth > 1 || pool.texture_stack == nullptr) {
+        return;
     }
     if (!g_own_textures.in) { // (an own texture the world freed stands in the list twice: a body would be handed its slot twice)
         Settle();
@@ -543,7 +542,7 @@ bool GivenUp(mgCTextureManager &pool, std::uint16_t slot) {
     const mgCTexture &holder = pool.texture_buf[slot];
     const int         block = holder.block;
     const auto        left = std::find(g_named.leaving.begin(), g_named.leaving.end(), block);
-    if (!Live(holder) || left == g_named.leaving.end() || Own(&holder) || BodySlot(&holder) || coop::SwitchOn(coop::TestSwitch::kSceneHoldsSlots) ||
+    if (!Live(holder) || left == g_named.leaving.end() || Own(&holder) || BodySlot(&holder) ||
         (block != kGameObjects && std::none_of(g_named.list.slots.begin(), g_named.list.slots.end(),
                                                [&](const auto &one) { return one.first.ends_with(" block " + std::to_string(block)); }))) {
         return false;
@@ -635,9 +634,8 @@ void CoopSeamTextureEnters(mgCTextureManager *manager, const char *name, int wid
     if (manager != &pool || std::exchange(g_named.keep_next, false)) {
         return; // (another pool; or a replacement in place: its materials hold that slot)
     }
-    if (!g_named.list.on || name == nullptr || pool.texture_stack == nullptr || pool.texture_num >= pool.texture_max || g_body.depth > 0 || g_own_textures.in ||
-        coop::SwitchOn(coop::TestSwitch::kTextureMapJumpHistory)) {
-        return; // (a body's or an own menu's take their own ends; the twin: the next free slot, as before)
+    if (!g_named.list.on || name == nullptr || pool.texture_stack == nullptr || pool.texture_num >= pool.texture_max || g_body.depth > 0 || g_own_textures.in) {
+        return; // (a body's or an own menu's take their own ends)
     }
     if (pool.texture_max != g_named.list.pool) { // (the place's loop has not made its pool yet: what it enters goes with the pool)
         if (!std::exchange(g_named.list.pool_unlike, true)) {

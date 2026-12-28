@@ -68,7 +68,7 @@ int PartAmong(PlayerNo player, int own) {
 // That part, of the giver whose state was refused.
 int PartOfGiver(const Link &l) {
     const std::optional<PlayerNo> giver = PlayerNo::FromNumber(l.again.For());
-    return giver && !SwitchOn(TestSwitch::kPartOwn) ? PartAmong(*giver, TownAround()) : 0;
+    return giver ? PartAmong(*giver, TownAround()) : 0;
 }
 
 // Each frame while a load is due: the way out asked for once it may start. Whether a story scene would begin there is asked in the act's step, by
@@ -117,7 +117,7 @@ bool AgainStopped(Link &l, PlayerNo goer) {
 }
 
 // A load of this copy's starts: the one asked for, or another, and then that is over. A place not known counts as the one asked for,
-// so that no refusal asks for loads without end: a twin's, or an anchor's whose offer came first (its mode exit names a menu next); HasMet clears that one.
+// so that no refusal asks for loads without end: an anchor's whose offer came first (its mode exit names a menu next); HasMet clears that one.
 void AgainStarts(Link &l) {
     const std::optional<PlaceKey> place = sync::PlaceLoading();
     const bool                    there = !place || l.again_place.Same(*place);
@@ -131,7 +131,7 @@ const state::LoadRecord *AgainRecord(const Link &l, const std::optional<PlaceKey
     if (!giver || SessionRow(*giver).away.stands != l.again_stands) {
         return nullptr;
     }
-    return place && l.again_place.Same(*place) && !SwitchOn(TestSwitch::kLoadOwnCount) ? l.again.Record() : nullptr;
+    return place && l.again_place.Same(*place) ? l.again.Record() : nullptr;
 }
 
 // ---- Palm Brinks' parts (s10-part-given, s10-part-each; core town_map.hpp) ----
@@ -140,7 +140,7 @@ const state::LoadRecord *AgainRecord(const Link &l, const std::optional<PlaceKey
 // giver's place by name, :1705 LeaveForState. Alike on every copy of the comer's group: it goes by the words of who stands there, as the villagers do.
 // Nothing: the load brings what it brings alone.
 std::optional<TownRooms> RoomsComing(const Link &l, int map_no) {
-    if (!l.lockstep || !sync::Had().apart.Any() || TownMap(map_no, -1, false) != kTownOfParts || SwitchOn(TestSwitch::kPartOwn)) {
+    if (!l.lockstep || !sync::Had().apart.Any() || TownMap(map_no, -1, false) != kTownOfParts) {
         return std::nullopt;
     }
     const std::optional<PlaceKey> place = sync::PlaceLoading();

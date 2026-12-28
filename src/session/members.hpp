@@ -66,8 +66,6 @@ private:
     Tick                 tick_;
     std::vector<Command> lists_[kMaxPlayers];
     bool                 heard_[kMaxPlayers] = {};
-    int                  rank_[kMaxPlayers] = {}; // the order each sender was heard in (read only by the twin, commands-as-heard)
-    int                  heard_count_ = 0;
 };
 
 enum class Refusal : std::uint8_t {
@@ -79,7 +77,7 @@ enum class Refusal : std::uint8_t {
     kAlreadyIn,   // kIn of a player in
     kNotIn,       // kOut of a player not in (but the leader's word that one in another place left or is gone, or came into the session there), or the lead to one
     kPadsTooSoon, // kIn whose player's own input would count at or before the command's tick
-    kFields,      // its bytes do not read as its kind (only under the wire twin, wire-unchecked)
+    kFields,      // its bytes do not read as its kind
 };
 const char *RefusalName(Refusal refusal);
 

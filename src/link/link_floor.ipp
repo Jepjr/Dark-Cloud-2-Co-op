@@ -13,7 +13,7 @@
 // answer and must have the same one, while each hears a silence by its own clock (session Silent). Whom to ask leaves the silent out (MeetingWith).
 // Nobody there, and the place a town outdoors: who stands in a house of it, whose group has that town loaded around the house (DC1's joiner lands in the
 // town of the giver's house, by its checkpoint: netplay_catchup.cpp Checkpoint, building). A town loaded by this copy's own history alone never
-// becomes that group's as its player follows them in: a house's door begins none of the town (s14-house-after-floor). Twin house-not-of-town.
+// becomes that group's as its player follows them in: a house's door begins none of the town (s14-house-after-floor).
 std::optional<PlayerNo> StandsAt(const PlaceKey &place) {
     PlayerAway      rows[kMaxPlayers];
     wire::PlayerSet parted;
@@ -21,7 +21,7 @@ std::optional<PlayerNo> StandsAt(const PlaceKey &place) {
         rows[player.row()] = SessionRow(player).away;
         parted = sync::Had().apart.Of(player) == Apart::kParted ? parted.With(wire::PlayerSet::Of(player)) : parted;
     }
-    return SwitchOn(TestSwitch::kHouseNotOfTown) ? FirstThere(rows, parted, place) : FirstThereOrInside(rows, parted, place, HouseOfTown);
+    return FirstThereOrInside(rows, parted, place, HouseOfTown);
 }
 
 // Whether the villagers a load asks for are the house's or part's (CoopSeamSubVillagers). SHARED, lifetime: tick (around one game call that
@@ -35,7 +35,7 @@ void FloorBuild(Link &l) {
     }
     std::uint32_t build = RandWorldState();
     std::string   from = "own";
-    if (l.lockstep && sync::Had().apart.Any() && !SwitchOn(TestSwitch::kFloorSeedOwn)) {
+    if (l.lockstep && sync::Had().apart.Any()) {
         const std::optional<PlayerNo> there = StandsAt(PlaceKey{.floor = *floor});
         build = there ? SessionRow(*there).away.build : sync::Had().NextBuild(*floor);
         from = there ? "player" + std::to_string(there->number()) : "agreed";
@@ -106,10 +106,6 @@ void SayFloorsHeard(Link &l) {
 // starts now counts from: that of the copy of the player who stands where it goes (`place`: sync PlaceLoading, or a go's place ahead,
 // sync KeyAhead). None: it counts from its own history, as before, and why is said.
 const state::LoadRecord *GroupRecord(Link &l, const std::optional<PlaceKey> &place, std::string &why, std::optional<PlayerNo> &whose) {
-    if (SwitchOn(TestSwitch::kLoadOwnCount)) {
-        why = "the twin load-own-count";
-        return nullptr;
-    }
     const std::optional<PlayerNo> there = StandsWhere(place, why);
     if (!there) {
         return nullptr;
@@ -145,7 +141,7 @@ void LoadRecordStart(Link &l) {
         }
         if (found != nullptr) {
             l.place_record.Found(*found, whose->number(), frame);
-        } else if (place || SwitchOn(TestSwitch::kLoadOwnCount)) {
+        } else if (place) {
             l.place_record.Over(); // (a place with no group's record: another place)
         }
         from = l.place_record.For(frame);
@@ -195,16 +191,15 @@ wire::PlayerSet RecordHearers(const Link &l) {
 }
 
 // ... at a start all are in from: every player of it. The members say so from frame 2 on alone: until then the leader's have nobody but its own first
-// player, and its record went to nobody (s10-leader-record). Twin leader-record-unsaid.
+// player, and its record went to nobody (s10-leader-record).
 wire::PlayerSet RecordHearersAtStart(const Link &l) {
-    return SwitchOn(TestSwitch::kLeaderRecordUnsaid) ? RecordHearers(l) : l.start.session.Without(l.start.own);
+    return l.start.session.Without(l.start.own);
 }
 
 // A player another copy plays came in by an offer (its In applied on a live frame): its copy is told this copy's record, which it may
 // never have heard: this copy's loads were before it (s9-record-with-join; DC1's checkpoint goes with the join: netplay_join.cpp:936-944).
-// Twin record-not-offered: told at a load alone, as before.
 void RecordToArriver(Link &l, PlayerNo player, session::Tick frame) {
-    if (!l.start.own.Has(player) && frame >= l.lockstep->settings().own_from && !SwitchOn(TestSwitch::kRecordNotOffered)) {
+    if (!l.start.own.Has(player) && frame >= l.lockstep->settings().own_from) {
         SayRecord(l, wire::PlayerSet::Of(player));
     }
 }

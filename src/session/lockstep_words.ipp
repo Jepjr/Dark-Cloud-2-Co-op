@@ -4,7 +4,7 @@
 // The first frame whose total is not the group's, as a gone word says it to the copy it names: a held copy that answered played its hold's frames as the
 // group did, so it is after them (`lacks`: the hold's first).
 static std::optional<Tick> ApartBy(const GoneWord &word) {
-    return word.apart >= 0 && !SwitchOn(TestSwitch::kGoneApartUnread) ? std::optional(word.apart) : std::nullopt;
+    return word.apart >= 0 ? std::optional(word.apart) : std::nullopt;
 }
 
 bool WriteFrameMessage(wire::Writer &w, const FrameMessage &message) {
@@ -316,10 +316,6 @@ std::optional<SilenceWord> ReadSilenceWord(wire::Reader &r) {
     return word;
 }
 
-// The release's nearness and lead: our frames (DC1's tick counts), or DC1's times under the twin (lockstep.hpp kHoldCloseTimes).
-Tick HoldClose() { return SwitchOn(TestSwitch::kHoldDc1Times) ? kHoldCloseTimes : kHoldCloseFrames; }
-int  HoldLead() { return SwitchOn(TestSwitch::kHoldDc1Times) ? kHoldLeadTimes : kHoldLead; }
-
 // What a silence seen on one copy may be shorter by than the same one seen on the other: the link's longest gap with room (DC1
 // SilenceAllowMs; 350 at most: kHoldAfterMs less kHaveStaleMs).
 long long SilenceAllow(const transport::LinkStatus &status) {
@@ -331,7 +327,7 @@ long long SilenceTime(const transport::LinkStatus &status, double round_trip_ms,
         return kHoldAfterMs; // (a link's first seconds: its gaps, or its round trip, not learned yet)
     }
     const long long gap = std::max(status.gap_most, status.gap_most_before);
-    const long long trip = SwitchOn(TestSwitch::kSilenceUnderTrip) ? 0 : static_cast<long long>(round_trip_ms) + kStaleFloorMs + SilenceAllow(status);
+    const long long trip = static_cast<long long>(round_trip_ms) + kStaleFloorMs + SilenceAllow(status);
     return std::clamp(std::max(kSilenceTimes * gap, trip), kSilenceFloorMs, kHoldAfterMs);
 }
 
@@ -442,7 +438,7 @@ void LoadWord::Say(Tick through, Tick next) {
 Tick LoadWord::Claim(Tick frame) {
     const std::lock_guard<std::mutex> hold(lock_);
     const Tick                        through = through_.load();
-    if (through < frame && !SwitchOn(TestSwitch::kRestWordUnclaimed)) {
+    if (through < frame) {
         claimed_ = std::max(claimed_, frame);
     }
     return through;

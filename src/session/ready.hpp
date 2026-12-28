@@ -12,7 +12,7 @@
 // by its bytes (Write), and an arriver takes it whole (Read: DC1's Take), so a copy that comes in mid-question has the same rows,
 // hand and buttons. No address in it and no leftover: closed, it is the same everywhere whatever it decided last. What a close
 // decided is handed back by it (ReadyDecision) and never kept (DC1 kept the last table; apart, two copies' differed and the sums
-// parted: its coop-readylast). The twins: ready-no-autostart, ready-start-now-all, ready-cancel-starts.
+// parted: its coop-readylast).
 // Not taken from DC1: the calls from a host apart (kHostCall, kHostDoor: no DC2 caller), QuestionTimedOut (called by its test alone),
 // Restore (a second way in beside Take), FirstAsked (each copy draws its own player's question: Asking), the rows' shown words (view's).
 // Game-free: session-selftest.cpp, case `ready`.

@@ -9,7 +9,6 @@
 #include <mutex>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/game_api.hpp"
 
@@ -57,8 +56,7 @@ static_assert(KindBytes() < kBlockBytes / 8);
 // At the block's start: CONST in shape, its values are the world's and go with the block.
 struct Heap {
     std::size_t    used;    // from the start
-    std::size_t    ordered; // twin objects-by-order: from kScriptsEnd down
-    unsigned char *free[2 * kClasses];
+    unsigned char *free[kClasses];
     std::uint64_t  taken[(KindPlaces() + 63) / 64]; // a bit for each place of kKinds
 };
 
@@ -84,9 +82,8 @@ int ClassOf(std::size_t bytes, std::size_t *size) {
 
 // A piece's bytes by its class, as StateHeapTake made it.
 std::size_t BytesOf(int which) {
-    const int         small = which % kClasses, quarter = (small - 1) % 4 + 1, octave = (small - 1) / 4 + 6;
-    const std::size_t size = small == 0 ? 64 : (std::size_t{1} << octave) + static_cast<std::size_t>(quarter) * (std::size_t{1} << (octave - 2));
-    return which < kClasses ? size : (size + kHead + 63) / 64 * 64 - kHead;
+    const int         quarter = (which - 1) % 4 + 1, octave = (which - 1) / 4 + 6;
+    return which == 0 ? 64 : (std::size_t{1} << octave) + static_cast<std::size_t>(quarter) * (std::size_t{1} << (octave - 2));
 }
 
 Heap &TheHeap() {
@@ -123,19 +120,6 @@ const Kind *KindOf(int object) {
         }
     }
     return nullptr;
-}
-
-// Twin objects-by-order: the first place ever made of that class which is free now (they go down from the end, so the highest), out of its list.
-unsigned char *FirstFree(Heap &heap, int which) {
-    unsigned char **first = nullptr;
-    for (unsigned char **at = &heap.free[which]; *at != nullptr; at = reinterpret_cast<unsigned char **>(*at)) {
-        first = first == nullptr || *at > *first ? at : first;
-    }
-    unsigned char *piece = first != nullptr ? *first : nullptr;
-    if (piece != nullptr) {
-        std::memcpy(first, piece, sizeof piece);
-    }
-    return piece;
 }
 
 // An object's place: a map's is its scene slot's, or (that one taken) the first free of the spare ones; any other's the first free of its kind.
@@ -183,8 +167,7 @@ void coop::state::StateHeapMapSlot(int slot) {
 void *coop::state::StateHeapTake(std::size_t bytes, int object) {
     const std::lock_guard<std::mutex> lock(g_lock);
     Heap                             &heap = TheHeap();
-    const bool                        ordered = object != 0 && coop::SwitchOn(coop::TestSwitch::kObjectsByOrder);
-    if (object != 0 && !ordered && !coop::SwitchOn(coop::TestSwitch::kMapsAmongScripts)) {
+    if (object != 0) {
         return TakePlace(heap, bytes, object == kCoopStateMap + 1 ? kCoopStateMap + g_map_slot : object);
     }
     std::size_t size = 0;
@@ -192,20 +175,16 @@ void *coop::state::StateHeapTake(std::size_t bytes, int object) {
     if (which >= kClasses) {
         return nullptr;
     }
-    which += ordered ? kClasses : 0;
-    if (unsigned char *piece = ordered ? FirstFree(heap, which) : nullptr) {
-        return piece;
-    }
     if (unsigned char *piece = heap.free[which]) {
         std::memcpy(&heap.free[which], piece, sizeof piece);
         return piece;
     }
-    size = ordered ? Lines(size + kHead) : size + kHead;
-    if (size > kScriptsEnd - heap.used - heap.ordered) {
+    size += kHead;
+    if (size > kScriptsEnd - heap.used) {
         return nullptr; // (Full says it: a log line here would come back for memory under the lock)
     }
-    (ordered ? heap.ordered : heap.used) += size;
-    unsigned char *at = g_block + (ordered ? kScriptsEnd - heap.ordered : heap.used - size);
+    heap.used += size;
+    unsigned char *at = g_block + heap.used - size;
     std::memcpy(at, &which, sizeof which);
     return at + kHead;
 }
@@ -238,7 +217,7 @@ bool coop::state::StateHeapHolds(const void *object) {
 std::size_t coop::state::StateHeapUsed() {
     const std::lock_guard<std::mutex> lock(g_lock);
     const Heap                       &heap = TheHeap();
-    std::size_t                       bytes = heap.used + heap.ordered;
+    std::size_t                       bytes = heap.used;
     ForKinds([&](const Kind &kind, int first, std::size_t) {
         for (int i = 0; i < kind.places; ++i) {
             bytes += Taken(heap, first + i) ? kind.bytes : 0;
@@ -258,9 +237,9 @@ std::vector<std::pair<std::uint64_t, std::uint64_t>> coop::state::StateHeapFree(
         return out;
     }
     std::size_t left = kBlockBytes / kHead; // (a giver's bytes: a list that never ends is cut)
-    for (int which = 0; which < 2 * kClasses; ++which) {
+    for (int which = 0; which < kClasses; ++which) {
         for (auto at = reinterpret_cast<std::uint64_t>(heap.free[which]); at != 0 && left > 0; --left) {
-            const std::size_t bytes = which % kClasses <= 80 ? BytesOf(which) : kBlockBytes;
+            const std::size_t bytes = which <= 80 ? BytesOf(which) : kBlockBytes;
             if (at < block + kHead || at - block > kBlockBytes || bytes > kBlockBytes - (at - block)) {
                 return {};
             }
@@ -326,19 +305,14 @@ std::shared_ptr<void> CoopSeamStateHold(std::size_t bytes, void (*destroy)(void 
     return std::shared_ptr<void>(*block, HoldEnd{destroy}, coop::state::StateMemory<char>());
 }
 
-// The old text given back, the new one's place (an empty one has none). Twin script-name-heap: on the process's heap, as a std::string.
+// The old text given back, the new one's place (an empty one has none).
 char *CoopSeamStateText(char *old, const char *text, std::size_t size) {
-    const bool heap = coop::SwitchOn(coop::TestSwitch::kScriptNameHeap);
     char      *fresh = nullptr;
     if (size != 0) {
-        fresh = static_cast<char *>(heap ? std::malloc(size) : CoopSeamStateTake(size));
+        fresh = static_cast<char *>(CoopSeamStateTake(size));
         std::memcpy(fresh, text, size);
     }
-    if (heap) {
-        std::free(old);
-    } else {
-        CoopSeamStateGive(old);
-    }
+    CoopSeamStateGive(old);
     return fresh;
 }
 

@@ -14,7 +14,6 @@
 // when its clock says, so after as many frames on every copy. A copy's own frames (a menu's pace, its open's grab, a sync wait)
 // run none: the world's frames carry the time. A load runs no world frame: linked, nothing sounds while a copy loads (s7-loads
 // gives loads their frames).
-// Twin: DC2_MUTATE=av-platform-clock (link.cpp: from the row's ticks the platform's clock and this copy's audio drive them again).
 #pragma once
 
 namespace coop::state {
@@ -30,7 +29,7 @@ void StepTimeFrame(int ticks, void (*out)(const float *samples, int frames));
 // so a row sees its start, its end and what follows and never sits through it. 1: as it is.
 void MovieSpeedForTest(int times);
 
-// The link's close (or the twin): the tick callback back to the platform clock.
+// The link's close: the tick callback back to the platform clock.
 void StepTimeEnd();
 
 } // namespace coop::state

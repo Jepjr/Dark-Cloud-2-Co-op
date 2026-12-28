@@ -119,7 +119,7 @@ void Lockstep::Send() {
         }
     }
     for (Tick frame = std::max<Tick>(0, ran_last_ - kTotalsSent + 1); frame <= ran_last_; ++frame) {
-        if (cut_.off && frame >= cut_.apart && !SwitchOn(TestSwitch::kCutTotalsTold)) {
+        if (cut_.off && frame >= cut_.apart) {
             break; // (its own world's, which only this copy knows: no total of its old group's, OwnWorld)
         }
         if (const std::optional<std::uint64_t> total = TotalOf(frame)) {
@@ -135,13 +135,13 @@ void Lockstep::Send() {
     const std::size_t share = FrameShare(own_count, message.totals.size());
     // One message to every copy whose lacking frames and this copy's newest fit in it. One that lacks more (held for its silence, its cable
     // out) is sent its own, on from the last one sent, those that lack the same together: in one message to all, from the oldest any copy
-    // lacks, no other was ever sent the newest frame (DC1 netplay_hold.cpp:1133: the held player's apart, in windows; twin frames-one-for-all).
+    // lacks, no other was ever sent the newest frame (DC1 netplay_hold.cpp:1133: the held player's apart, in windows).
     // One whose round trip is longer than the frames of one message is sent the newest ones too: its acks are always a round trip old, so by the
     // others alone it took one message's frames in each trip, and every copy played at half the game's pace over 400 ms (DC1 netplay_hold.cpp
-    // HostlessRestBy: its windows go on to the newest frame; twin far-oldest-only).
+    // HostlessRestBy: its windows go on to the newest frame).
     wire::PlayerSet near = Elsewhere(), far;
     for (PlayerNo copy : AllPlayers()) {
-        if (!near.Has(copy) || FillFrames(message, wire::PlayerSet::Of(copy), share) || SwitchOn(TestSwitch::kFramesOneForAll)) {
+        if (!near.Has(copy) || FillFrames(message, wire::PlayerSet::Of(copy), share)) {
             continue;
         }
         wire::PlayerSet alike;
@@ -155,7 +155,7 @@ void Lockstep::Send() {
         FillOn(message, alike, copy, share);
         SendFrames(message, alike, true);
     }
-    if (!far.empty() && !SwitchOn(TestSwitch::kFarOldestOnly)) {
+    if (!far.empty()) {
         (void)FillFrames(message, far, share, -1, true);
         SendFrames(message, far, true);
     }

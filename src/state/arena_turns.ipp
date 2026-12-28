@@ -161,7 +161,7 @@ bool NumbersMeet(const Turns &turns, const OwnRow &own, const OwnRow &giver) {
 Turns TurnsToTake(const std::vector<OwnRow> &here, const std::vector<OwnRow> &giver, const std::vector<const void *> &apart, const coop::state::BuiltAlike &alike,
                   std::map<const void *, std::string> &why) {
     Turns turns;
-    if (!alike.place || coop::SwitchOn(coop::TestSwitch::kTurnsRefused)) {
+    if (!alike.place) {
         return turns;
     }
     for (const OwnRow &own : here) {

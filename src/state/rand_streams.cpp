@@ -9,7 +9,6 @@
 
 #include <cstdint>
 
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 
 namespace coop {
@@ -62,9 +61,9 @@ struct Watch {
 
 Watch g_watch;
 
-// The stream the generator must hold: the innermost open scope's (the world's with the twin on).
+// The stream the generator must hold: the innermost open scope's.
 int Wanted(const Scopes &scopes) {
-    if (scopes.depth == 0 || SwitchOn(TestSwitch::kRandStreamsShared)) {
+    if (scopes.depth == 0) {
         return kWorld;
     }
     return scopes.open[scopes.depth - 1];
@@ -169,16 +168,11 @@ void CoopSeamRandLocalEnd(int scope) {
 }
 
 // The floor load's warm-up (LoadDungeonMapFile: the map effect's sixteen steps ahead, by this copy's camera; DCO2-NEW-coop-s7-
-// drop-hold-warmup): in the decorations' scope, as DngStep's steps are, so a copy's camera never moves the world's numbers. The
-// twin warmup-world-rand: outside it, as before (the world's generator draws by each copy's camera).
+// drop-hold-warmup): in the decorations' scope, as DngStep's steps are, so a copy's camera never moves the world's numbers.
 void CoopSeamFloorWarmup() {
-    if (!coop::SwitchOn(coop::TestSwitch::kWarmupWorldRand)) {
-        CoopSeamRandLocal(2);
-    }
+    CoopSeamRandLocal(2);
 }
 
 void CoopSeamFloorWarmupEnd() {
-    if (!coop::SwitchOn(coop::TestSwitch::kWarmupWorldRand)) {
-        CoopSeamRandLocalEnd(2);
-    }
+    CoopSeamRandLocalEnd(2);
 }

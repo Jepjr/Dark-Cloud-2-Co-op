@@ -12,14 +12,14 @@ player's swap-set fields of kind value (after coop-s6-cuts lands with the kind).
 Linked, the step's time is the world's frames: each frame the world steps, and each frame of an event movie inside one, runs
 its ticks here (the game's VSync routine, one tick of the mixer), never the platform clock or the sound device. Its sound goes
 to view's SoundOut (this copy's device, output only). Seams: CoopSeamStepAudio (EzBgmStep), CoopSeamMovieStart and
-CoopSeamMovieClock (movie.cpp); the event movie's frame seam is link's. Row test_link_voice_floor, twin av-platform-clock.
+CoopSeamMovieClock (movie.cpp); the event movie's frame seam is link's. Row test_link_voice_floor.
 
 ## The world's hold (world_hold.hpp; s7-world-hold)
 Linked, every copy decides the world's hold from the same frame's input (players HoldFrame: every member of the place held by
 its own menu or pause) and hands it here once a frame the link takes, so it begins and ends at one frame everywhere. A hold
 with a member in its pause runs the pause's world acts at its frames (the play-time count off, the sound sequences and the
 voice streams paused, an event's and each Ridepod's, and back at its end); a hold of menus alone holds the step only, as the game's own menu. Summed in the
-part "hold". Rows test_link_hold_* (test_link.py), twin hold-local.
+part "hold". Rows test_link_hold_* (test_link.py).
 
 ## The anchor (anchor.hpp; s8-join)
 A world as an area begins, for a copy to take (the one way in) and for the test hooks' saved moments (no second loader): the
@@ -37,11 +37,11 @@ The game asks CObject::CheckDraw both in its draw and in its step (a character's
 bump into it, the walk's event check). Its answer reads the camera (far and near distances, the fade the draw steps from the
 camera's distance), and each copy has its own. In the world's step (outside every own scope of rand_streams.hpp) the game's
 own CheckDraw runs with the object's camera terms out: every copy steps every object alike; each copy's draw asks the game's.
-Seams CoopSeamStepDraw and CoopSeamStepLive (object.cpp, recipe 1130). Row test_link_villager_town, twin step-camera.
+Seams CoopSeamStepDraw and CoopSeamStepLive (object.cpp, recipe 1130). Row test_link_villager_town.
 A script's fade-out (set_character_visible with a fade: _SET_CHARA_SHOW) is the world's and stays a step input: the step keeps
 its own alpha of it (CoopSeamScriptFade, recipe 1131), stepped once a frame after the character's step by the game's FarClip
 with no camera term (CoopSeamCharaStepped, recipe 1132), as the draw steps it on main; summed in the part "fades". Row
-test_link_script_fade_town, twin step-script-fade.
+test_link_script_fade_town.
 ## The screen's fade (world_parts.cpp, part "screen"; s7-own-fade)
 The scene's fade (MainScene.fade, the game's one screen fade) is the world's: its step reads it (the town's door events wait on
 its end, editevent.cpp; a town request's quick change reads its cross-fade) and steps it, so what the step reads and what
@@ -49,14 +49,14 @@ moves it are summed: mode, end, alpha, while it runs its speed and cross flag (a
 Its colour and cross-fade rate are not: no anchor carries them and no area start resets them all, and only the draw reads them.
 A player's own menu fades and steps a fade of its own, swapped into the scene's inside the player's own part (view
 own_effects.cpp BeginOwnFade), and a seated player's fixed camera change cross-fades its own, left running outside a menu
-until it ends (view camera.cpp CoopSeamFixCameraFade). Rows test_link_own_page_fade_town and test_link_own_menu_fade_floor,
-twin fade-world; test_link_own_camera_fade_town, twin camera-fade-world.
+until it ends (view camera.cpp CoopSeamFixCameraFade). Rows test_link_own_page_fade_town and test_link_own_menu_fade_floor;
+test_link_own_camera_fade_town.
 
 ## The scripts read ahead (script_files.hpp; s9-return-body)
 A thread reads every script under map\ and lib\ from disk once, so the game's thread opens none of them in play: whether a story scene
 waits behind a way out is asked in the frame players part, on the copy that stays too (DC1's DCO-246, DataReadPrefetch). Only bytes are
 read there; the load into the script machine is the port's own, on the game's thread. Not read yet: the game reads it, and the log says
-which. Seam CoopSeamScriptRead. Row test_jump_apart_gate_town, twin scripts-unread.
+which. Seam CoopSeamScriptRead. Row test_jump_apart_gate_town.
 
 ## The state as bytes (s8-raw-copy; DC1's snapshot_state.cpp)
 The world taken as raw memory and put on another copy of the same exe. No pointer is rewritten: the exe's base is fixed and every
@@ -69,8 +69,8 @@ arena block is mapped at a pinned place (`arena_pin`), so an address means the s
 - **A menu's own** (s8-menu-return): in no state, as DC1's menu globals. `own_textures` hands an own part (view own_part.cpp) the texture
   pool's free slots from the far end and puts the world's free order back after it, so the world's textures take the same slots on every
   copy, a menu open or not; the take writes the pool without them (`PoolWithoutOwn`, the live pool untouched). The menu's and the pause's
-  globals are left out in `snapregions.txt`. Rows test_link_return_state_menu_floor and _town, twin menu-textures-world. The HUD's fill of its
-  hero's icons runs in the same scope (view ui_native.cpp StatusIcons; row test_link_return_state_spheda_floor, twin icon-sheets-world).
+  globals are left out in `snapregions.txt`. Rows test_link_return_state_menu_floor and _town. The HUD's fill of its
+  hero's icons runs in the same scope (view ui_native.cpp StatusIcons; row test_link_return_state_spheda_floor).
 - **Beside it, as values**: the register of which allocation is live, which every script's liveness check asks (`arena_leases`), and
   each town's Georama layout, vectors on the process's heap (`town_layouts`). A loaded record of the giver's is matched to this copy's own
   by arena, place, number and type; one no handle of the set names is left out; a character's parts record (which arenas its parts came
@@ -85,19 +85,19 @@ arena block is mapped at a pinned place (`arena_pin`), so an address means the s
   things' handles (walked by their kinds, `CoopValueFields` Turning), in what the port keeps outside the state (`turn_*.ipp`, recipes
   2190 to 2192, and the sound ports' banks; the file cache is ended) and in the records held. Any other difference is refused as before, and
   said. While a row listens the log counts handles left in the exe's own words: 0, or the list there lacks a place. That look sees no heap, no
-  handle that has a record's number alone, and none that lies across a page's edge. Row test_come_along_at_once_floor, twin turns-refused.
+  handle that has a record's number alone, and none that lies across a page's edge. Row test_come_along_at_once_floor.
 - **A body the giver loaded since** (`GiverArenas`, s8-weapon-away): how far its arenas' numbers are ahead of this copy's after the same
   load, and which slot of the texture pool each of its textures has (`OrderAsGiver`), so that a second load gives the giver's.
 - **Taken in under 10 ms** (`snapshot_prep`, s8-desync-repair; DC1's jointake and coop-prepguard): first two threads beside the game read
   the arenas' pages, start Windows' write watch on them (`image` MapAt, WrittenPages) and test them; the take then tests only those not
   zero there or written since. Their reads hold the arenas' map guard, which Kazarov's arena.cpp holds alone while a block's pages are
-  away (CoopSeamArenaAway, K1593). Twins state-take-at-once, prep-unguarded (row test_snapshot_prep_race_floor).
+  away (CoopSeamArenaAway, K1593). Row test_snapshot_prep_race_floor.
 - **By pages** (`snapshot_pages`, s8-page-diff; DC1's coop-pagediff): a set's page list (a hash a page, one of the whole), the pages a taker
   lacks against a set of its own, those pages' bytes, and the giver's set built again from them byte for byte, else refused. Game-free:
   debug\build\selftest\pages-selftest.cpp.
 - **Put** (`snapshot_bytes`): everything is checked before a block is made or a byte written, against the set as it will be: a block's place
   follows from its owner (`arena_pin` PinPlaceFor), and its owner must lie in the state. A set refused leaves this copy as it was. Rows
-  test_snapshot.py, twin state-set-no-block.
+  test_snapshot.py.
 - **Read on the thread that unpacks it** (`SetReadOf`, s9-comer-put-frame): all of a set's bytes that asks nothing of the taker's: its regions, the
   register's rows, and the words that can lead to a loaded thing (`reached` StateWords). Whatever the taker's own register then asks, for the bodies' load
   or the put, is searched for in those words, so nothing is read twice and no answer can grow old. The put's frame gives up the clock's wait before it

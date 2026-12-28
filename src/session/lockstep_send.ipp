@@ -51,10 +51,10 @@ Lockstep::Lockstep(transport::Endpoint &endpoint, Ctl &ctl, Members members, Loc
                   settings_.delay * 1000 / 30, settings_.parts.size(), static_cast<long long>(next_));
     // An arriver's (from a later frame; at frame 0 the group is the first player alone, and the first frames' Ins bring the rest): who is outside the group it
     // starts in is elsewhere, as after a cut or a parting: nothing is said to them, nothing of theirs is taken till their In. Before, an arriver of two
-    // players' group told its frames to the group it was cut from, which took them for its new ones once it was in there: the numbers are the same (twin outside-told).
-    // Not who is in it by now: an anchor from before its giver was in names no giver in its group (twin giver-outside).
-    away_ = settings_.start <= 0 || SwitchOn(TestSwitch::kOutsideTold) ? wire::PlayerSet{} : settings_.session.Without(settings_.own).Without(InNow());
-    away_ = SwitchOn(TestSwitch::kGiverOutside) ? away_ : away_.Without(settings_.with);
+    // players' group told its frames to the group it was cut from, which took them for its new ones once it was in there: the numbers are the same.
+    // Not who is in it by now: an anchor from before its giver was in names no giver in its group.
+    away_ = settings_.start <= 0 ? wire::PlayerSet{} : settings_.session.Without(settings_.own).Without(InNow());
+    away_ = away_.Without(settings_.with);
     if (!settings_.parted.empty()) {
         PartedFrom(settings_.parted);
     }
@@ -92,8 +92,8 @@ const Lockstep::Slot *Lockstep::Held(Tick frame, PlayerNo player) const {
 bool Lockstep::Counted(const std::optional<Group> &group, PlayerNo player, Tick frame) const {
     // Cut off in its replay, below the frame its own input counts from: its group's log may never come again, and Input gives no frame there. One the
     // log did give is kept; at any other it is in and at rest. From its In on its group has it so too; at a frame before that (an anchor's replay) the
-    // group may have its real input, and rest is safe as it is alone, its way back a new offer (s14-three-replay; twin cut-waits-log).
-    if (cut_.off && settings_.own.Has(player) && frame < settings_.own_from && Held(frame, player) == nullptr && !SwitchOn(TestSwitch::kCutWaitsLog)) {
+    // group may have its real input, and rest is safe as it is alone, its way back a new offer (s14-three-replay).
+    if (cut_.off && settings_.own.Has(player) && frame < settings_.own_from && Held(frame, player) == nullptr) {
         return false;
     }
     return group && group->in.Has(player) && group->pads_from[player.row()] <= frame;
@@ -123,14 +123,6 @@ std::size_t Lockstep::CommandRoom() const {
 // What a frame says (NextFrame). decided: this copy's own outs ride it too.
 std::vector<Command> Lockstep::Carried(int row, const std::vector<Command> &commands, const std::vector<Command> &decided) {
     std::vector<std::vector<Command>> &waiting = carried_[row];
-    if (SwitchOn(TestSwitch::kCarriedLast)) { // the twin: the new ones first, then as many as the frame message takes, as before
-        std::vector<Command> now = commands;
-        while (!waiting.empty() && now.size() + waiting.front().size() <= static_cast<std::size_t>(kFrameCommandsMost)) {
-            now.insert(now.end(), waiting.front().begin(), waiting.front().end());
-            waiting.erase(waiting.begin());
-        }
-        return now;
-    }
     return NextFrame(waiting, commands, CommandRoom() - (CommandBytes(decided) - 1));
 }
 
@@ -164,8 +156,7 @@ void Lockstep::Input(PlayerNo player, const FrameInput &read, const std::vector<
         Carry(player, read, commands);
         return;
     }
-    // The read a shrink's frame kept (Carry): its new presses, its mouse look and its trade word go with this one (DC1 Link::carry;
-    // the twin shrink-drops-press: lost, as DC1's before).
+    // The read a shrink's frame kept (Carry): its new presses, its mouse look and its trade word go with this one (DC1 Link::carry).
     FrameInput input = read;
     input.buttons |= carry_buttons_[row];
     for (int axis = 0; axis < 2; ++axis) {
@@ -218,21 +209,18 @@ void Lockstep::Input(PlayerNo player, const FrameInput &read, const std::vector<
         slot.commands.insert(slot.commands.begin(), decided_.begin(), decided_.end());
         decided_.clear();
     }
-    if (SwitchOn(TestSwitch::kFramesAsHeard)) { // the twin: an own input is stepped as soon as it is read
-        heard_last_[player.row()] = input;
-    }
 }
 
 void Lockstep::SendLeave() {
     unsigned char buffer[32];
     wire::Writer  w(buffer);
-    // (gone on: from Next() on this copy steps none of the group's frames; its outs ride a frame the input delay later. Twin went-on-by-out)
+    // (gone on: from Next() on this copy steps none of the group's frames; its outs ride a frame the input delay later.)
     const bool went = leaving_why_ == LeaveWhy::kWentOn;
-    WriteLeaveWord(w, LeaveWord{settings_.own, leaving_, leaving_why_, !went ? Tick{-1} : SwitchOn(TestSwitch::kWentOnByOut) ? leaving_ : std::min(next_, leaving_)});
+    WriteLeaveWord(w, LeaveWord{settings_.own, leaving_, leaving_why_, !went ? Tick{-1} : std::min(next_, leaving_)});
     // A quit is said to every player this copy started with, a copy cut off from its group (Elsewhere then empty) too: the group it
     // went apart from may still hold its players (DC1 netplay_link.cpp NetplayExitSay: "linked or apart"; s7-landing17-reds). Any
     // other why stays its group's: a copy that comes back says no leaving to the one it comes back to.
-    const bool      quits = SaidQuit(OutOfLeave(leaving_why_)) && !SwitchOn(TestSwitch::kCutLeaveUnsaid);
+    const bool      quits = SaidQuit(OutOfLeave(leaving_why_));
     wire::PlayerSet to = quits ? linked_.Without(settings_.own) : Elsewhere();
     for (PlayerNo player : AllPlayers()) { // (a copy whose players said they quit hears nobody's)
         if (const Departure &gone = departed_[player.row()]; gone.leave >= 0 && SaidQuit(OutOfLeave(gone.leave_why))) {
@@ -244,8 +232,7 @@ void Lockstep::SendLeave() {
 
 // The decider's word for a gone player to every other copy in that may lack its frames through its out (none with two copies),
 // and to the gone player's own copy (s7-drop-hold, the review's root A): a copy named gone while it lives is cut off by it,
-// never left waiting for its own frames past its out (a held copy's come by the leader's word alone). The twin gone-untold:
-// its own copy is never told, as before.
+// never left waiting for its own frames past its out (a held copy's come by the leader's word alone).
 void Lockstep::SendGone(PlayerNo player) {
     const Departure &gone = departed_[player.row()];
     wire::PlayerSet  to;
@@ -258,7 +245,7 @@ void Lockstep::SendGone(PlayerNo player) {
         first = std::min(first, acked_[copy.row()][player.row()] + 1);
     }
     SendGoneWord(player, to, first);
-    if (gone.decided && !SwitchOn(TestSwitch::kGoneUntold)) {
+    if (gone.decided) {
         SendGoneWord(player, wire::PlayerSet::Of(player), gone.out); // (its own copy needs no frame of it: the out alone)
     }
 }
@@ -398,8 +385,7 @@ void Lockstep::OnFrame(const wire::Datagram &datagram, long long at_ms) {
     ctl_.Plays(message->own);
     // The input delay's word (delay.hpp): its trip here when it is the first message of its next, what it says of this copy's.
     const bool fresh = !heard_from_[from.row()] || message->next > heard_next_[from.row()];
-    delay_.Heard(message->own, settings_.own, message->trips, message->next, fresh, next_, waiting_, Live(), NowMs(), at_ms,
-                 SwitchOn(TestSwitch::kTripLeadCounted), SwitchOn(TestSwitch::kTripsKeptApart));
+    delay_.Heard(message->own, settings_.own, message->trips, message->next, fresh, next_, waiting_, Live(), NowMs(), at_ms);
     for (PlayerNo player : AllPlayers()) {
         if (message->own.Has(player)) {
             if (fresh) {
@@ -438,7 +424,6 @@ void Lockstep::OnFrame(const wire::Datagram &datagram, long long at_ms) {
                 coop::LogLine("session: lockstep: player %d's frame %lld differs from its rest word: the word kept\n", frames.player.number(),
                               static_cast<long long>(frame));
             }
-            heard_last_[frames.player.row()] = frames.inputs[i]; // (read only by the twin frames-as-heard)
         }
     }
     for (const FrameMessage::Total &total : message->totals) {
@@ -556,7 +541,7 @@ bool Lockstep::HeldHere() const {
 }
 
 bool Lockstep::RestsHere() const {
-    if (HeldHere() || SwitchOn(TestSwitch::kCatchUpToRelease)) {
+    if (HeldHere()) {
         return HeldHere();
     }
     for (PlayerNo player : AllPlayers()) {
@@ -603,7 +588,6 @@ bool Lockstep::Put(Tick frame, PlayerNo player, const FrameInput &input, const s
         slot.has = true;
         slot.input = input;
         slot.commands = commands;
-        heard_last_[player.row()] = input; // (read only by the twin frames-as-heard)
         return true;
     }
     if (!(slot.input == input) || slot.commands != commands) {
@@ -624,7 +608,7 @@ bool Lockstep::With(PlayerNo copy) const {
 }
 
 bool Lockstep::Near(PlayerNo copy) const {
-    return heard_from_[copy.row()] && heard_next_[copy.row()] >= next_ - HoldClose();
+    return heard_from_[copy.row()] && heard_next_[copy.row()] >= next_ - kHoldCloseFrames;
 }
 
 Tick Lockstep::Lead() const {
@@ -643,7 +627,7 @@ Tick Lockstep::Lead() const {
 
 bool Lockstep::Behind() const {
     if (RestsHere()) {
-        return SwitchOn(TestSwitch::kLevelByWord) ? Lead() > 0 : LateThere();
+        return LateThere();
     }
     return Lead() > delay();
 }
@@ -689,7 +673,6 @@ void Lockstep::OnRest(const wire::Datagram &datagram) {
                 slot.has = true;
                 slot.input = rest.input;
                 slot.commands.clear();
-                heard_last_[rest.player.row()] = rest.input; // (read only by the twin frames-as-heard)
             } else if (!(slot.input == rest.input) || !slot.commands.empty()) {
                 ++counts_.refused; // (a copy said two things for one frame: its frame message holds, said)
                 coop::LogLine("session: lockstep: player %d's rest word for frame %lld differs from its frame: the frame kept\n",

@@ -1,26 +1,17 @@
 // link_tick.ipp: the frame tick: a frame's ticks, the pad read into commands and the applied commands (part of link.cpp, included in place: no unit of its own). Jep, 2026-12-15.
 // A frame the step ran, or an event movie's frame inside one: its ticks are the step's time (state step_time.hpp), their sound
-// this copy's device's (view SoundOutPush). The twin (av-platform-clock) hands the time back to the platform from the row's ticks.
-void FrameTicks(Link &l) {
-    if (l.time_back) {
-        return;
-    }
-    if (SwitchOn(TestSwitch::kAvPlatformClock)) {
-        l.time_back = true;
-        state::StepTimeEnd();
-        SoundOutEnd();
-        return;
-    }
+// this copy's device's (view SoundOutPush).
+void FrameTicks() {
     state::StepTimeFrame(WorldFrameRate(), SoundOutPush);
 }
 
 // A frame the lockstep took after waiting `waited` ms on the link (s7-pacing, session pace.hpp): when its frames start before
 // the group's inputs for them come, the copy's frame clock moves to where they came (view PaceMove: the waiter alone, later
 // only). Frames that say nothing of it start the rule's count again: a catch-up taken at no clock's pace (behind), a load and
-// its replay (its word), an arrival, a clock not on real time. The twin (no-rephase) says the rule's verdict and moves nothing:
-// the clock stays where the start left it. A frame the rule does not move: room for a shrink to come (s7-input-delay, session
+// its replay (its word), an arrival, a clock not on real time.
+// A frame the rule does not move: room for a shrink to come (s7-input-delay, session
 // delay.hpp RoomMove: the clock later, kRoomStepMs at most, before that copy's inputs come a frame later), moved at the next
-// frame's start (FrameStart; none under the twin either). Each move is told the lockstep (Moved: its rooms measured again).
+// frame's start (FrameStart). Each move is told the lockstep (Moved: its rooms measured again).
 void Rephase(Link &l, long long waited) {
     l.room_due = 0;
     if (l.behind || l.loading > 0 || l.load || l.arrival || !PaceOnClock()) {
@@ -28,15 +19,11 @@ void Rephase(Link &l, long long waited) {
         return;
     }
     if (!l.phase.Due(waited)) {
-        l.room_due = SwitchOn(TestSwitch::kNoRephase) ? 0 : l.lockstep->RoomMove();
+        l.room_due = l.lockstep->RoomMove();
         return;
     }
     ++l.moves;
     const long long frame = l.due ? static_cast<long long>(l.due->frame) : -1;
-    if (SwitchOn(TestSwitch::kNoRephase)) {
-        coop::LogLine("link: frame %lld: its frames start before the group's inputs come: the clock stays (the twin no-rephase)\n", frame);
-        return;
-    }
     PaceMove(session::kPhaseMarginMs);
     l.lockstep->Moved();
     coop::LogLine("link: frame %lld: its frames started before the group's inputs came (waited %lld ms): the clock moved %lld ms past them\n",
@@ -60,9 +47,9 @@ void FrameStart() {
 
 // Whether this copy plays the frame as one it was not in yet: below its own_from a frame is the group's, from its log (an arriver, or a
 // copy that comes back). The copy's own player there is what the log says it did, for this copy as for every other of the group
-// then: only a live frame's own player is played here. The twin replay-plays: played here whatever the frame, as before.
+// then: only a live frame's own player is played here.
 bool Replays(const Link &l, session::Tick frame) {
-    return frame < l.lockstep->settings().own_from && !SwitchOn(TestSwitch::kReplayPlays);
+    return frame < l.lockstep->settings().own_from;
 }
 
 std::uint8_t StickByte(int value) {
@@ -99,7 +86,7 @@ session::FrameInput FromRow(const PlayerTickRow &row, const PlayerAsks &asks) {
         input.look_stick[1] = StickByte(pad.eye_view.look_ly);
         input.pose = static_cast<std::int8_t>(pad.pose >= 0 && pad.pose < session::kPoseSlots ? pad.pose : -1);
     }
-    const PlayerTradeInput &trade = asks.trade.what != TradeSay::kNone ? asks.trade : row.trade; // (row: the twin asks-seat-only's read)
+    const PlayerTradeInput &trade = asks.trade.what != TradeSay::kNone ? asks.trade : row.trade;
     input.trade = static_cast<std::uint8_t>(trade.what);
     input.trade_chr = static_cast<std::int16_t>(std::clamp(trade.chr_no, -1, 255));
     input.held = static_cast<std::uint8_t>((row.held.menu ? session::kHeldMenu : 0) | (row.held.pause ? session::kHeldPause : 0) |
@@ -136,8 +123,7 @@ void TalkOfSilent(Link &l, PlayerNo player, std::vector<session::Command> &comma
         const bool        half = away.away && ((roster::In(talks) && away.half != 0) || away.last_part != 0);
         const wire::PlayerSet one = wire::PlayerSet::Of(talks);
         l.talk_let_go = half ? l.talk_let_go : l.talk_let_go.Without(one);
-        if (!AskedIfThere(l, l.talk_quiet[talks.row()], half ? std::optional(talks) : std::nullopt) || l.talk_let_go.Has(talks) || !l.lockstep->Silent(talks) ||
-            SwitchOn(TestSwitch::kSilentTalkHolds)) {
+        if (!AskedIfThere(l, l.talk_quiet[talks.row()], half ? std::optional(talks) : std::nullopt) || l.talk_let_go.Has(talks) || !l.lockstep->Silent(talks)) {
             continue;
         }
         l.talk_let_go = l.talk_let_go.With(one); // (once: it goes in some frames later)
@@ -170,7 +156,7 @@ void EventsOfSilent(Link &l, PlayerNo leader) {
     for (PlayerNo each : AllPlayers()) {
         Link::QuietLink               &probe = l.event_quiet[each.row()];
         const std::optional<PlayerAct> act = !l.start.own.Has(each) && l.lockstep->SilenceHeld(each) ? SilentEventAct(each) : std::nullopt;
-        const bool silent = AnswersNothing(l, act ? std::optional<PlayerNo>(each) : std::nullopt, probe) || (act && SwitchOn(TestSwitch::kStalledEventGoes));
+        const bool silent = AnswersNothing(l, act ? std::optional<PlayerNo>(each) : std::nullopt, probe);
         if (silent && AskAct(leader, *act)) {
             coop::LogLine("link: player %d's own event is to be let go if it waits: its copy answers nothing for %lld ms\n", each.number(),
                           l.lockstep->QuietMs(each).value_or(0));
@@ -180,12 +166,9 @@ void EventsOfSilent(Link &l, PlayerNo leader) {
 }
 
 // What an own player's own parts here asked since its last frame's input (its menu's refreshes and close, its quick-loadout panel's
-// slot, its trade box's word), taken once; the twin asks-seat-only: none (the read put them in this copy's tick, as before).
+// slot, its trade box's word), taken once.
 PlayerAsks TakeOwnAsks(PlayerNo player) {
     PlayerAsks asks;
-    if (SwitchOn(TestSwitch::kAsksSeatOnly)) {
-        return asks;
-    }
     PlayerOwnRow &own = OwnRow(player);
     asks.refresh = std::min(own.refresh, PlayerAsks::kMaxRefreshes);
     asks.loadout = own.loadout;
@@ -212,16 +195,12 @@ PlayerAsks TakeOwnAsks(PlayerNo player) {
 
 // The members whose held state the world's hold reads: every member of the group at the frame (its table, the same on every
 // copy: a player out by its Leave or the silence rule is no member from the frame after its out, and the Roster's leave takes
-// its body on the frame of its out, s7-leave-release); the twin hold-local: this copy's own players alone (the hold
-// judged on each copy from its own state, as one copy's pause held the world before s7-world-hold); the twin hold-judges-gone:
-// every player in the place, a gone one too (whose input at rest never holds it, so the world never holds again).
+// its body on the frame of its out, s7-leave-release).
 std::array<bool, kMaxPlayers> HoldJudged(const std::optional<session::Group> &group) {
     std::array<bool, kMaxPlayers> judged{};
-    const bool local = SwitchOn(TestSwitch::kHoldLocal);
-    const bool gone_too = SwitchOn(TestSwitch::kHoldJudgesGone);
     for (PlayerNo player : AllPlayers()) {
-        const bool member = gone_too || (group && group->in.Has(player));
-        judged[player.row()] = member && (!local || OwnRow(player).seat.has_value());
+        const bool member = group && group->in.Has(player);
+        judged[player.row()] = member;
     }
     return judged;
 }

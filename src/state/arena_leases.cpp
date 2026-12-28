@@ -26,7 +26,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/image.hpp"
@@ -667,11 +666,8 @@ Kept *RecordOf(OwnRow &row, std::uint64_t id) {
     return at != row.records.end() ? &*at : nullptr;
 }
 
-// The take's: which of its loaded records were made in play, and these written as their fields (none under the twin play-values-none).
+// The take's: which of its loaded records were made in play, and these written as their fields.
 void MarkMadeInPlay(std::vector<OwnRow> &rows) {
-    if (coop::SwitchOn(coop::TestSwitch::kPlayValuesNone)) {
-        return;
-    }
     {
         const std::lock_guard lock(g_values.lock);
         std::erase_if(g_values.in_play, [&](const Number &number) { // (each marks its record; of the set's arenas, those gone are forgotten)
@@ -874,11 +870,10 @@ namespace {
 
 // Of the giver's arenas, those with a loaded thing this copy has none like (`asked`): what only their own memory names is not asked for
 // (reached.hpp). One with a live arena in its memory that is none of these counts as a place in use, and so does one past the bound (the
-// giver's words, bounded in all: then none is told). Twin event-things-count: none told, so every name counts, as before; event-tail-counts:
-// what a larger event left past the last allocation counts as in use.
+// giver's words, bounded in all: then none is told).
 coop::state::ArenasTold AskedArenas(const std::vector<OwnRow> &giver, const std::set<Number> &asked) {
     coop::state::ArenasTold told;
-    if (asked.empty() || coop::SwitchOn(coop::TestSwitch::kEventThingsCount)) {
+    if (asked.empty()) {
         return told;
     }
     std::map<const void *, const OwnRow *> rows;
@@ -943,9 +938,6 @@ coop::state::ArenasTold AskedArenas(const std::vector<OwnRow> &giver, const std:
         }
         if (inside.bytes > left) {
             return {};
-        }
-        if (coop::SwitchOn(coop::TestSwitch::kEventTailCounts)) {
-            inside.whole = inside.bytes;
         }
         left -= inside.bytes;
         std::sort(inside.pieces.begin(), inside.pieces.end(), [](const auto &a, const auto &b) { return a.start < b.start; });
@@ -1412,7 +1404,7 @@ void EndHeldModels() {
         arenas.swap(g_models_turns);
     }
     CScene *const scene = GetMainScene();
-    if (scene == nullptr || coop::SwitchOn(coop::TestSwitch::kModelsStayLive)) {
+    if (scene == nullptr) {
         return;
     }
     int        ended = 0;
@@ -1459,12 +1451,11 @@ void CoopSeamHeldImages(int (*end)(const void *arena, const dc2::memory::ArenaLi
         return;
     }
     const dc2::memory::ArenaLifetime ended = EndedLifetime();
-    const bool                       kept = coop::SwitchOn(coop::TestSwitch::kHeldStaysLive);
     int                              live = 0;
     for (const void *arena : arenas) {
-        live += end(arena, kept ? nullptr : &ended);
+        live += end(arena, &ended);
     }
-    coop::LogLine("arenas: %zu turns set, %d picture sets of an earlier visit read live, %d kept", arenas.size(), live, kept ? live : 0);
+    coop::LogLine("arenas: %zu turns set, %d picture sets of an earlier visit read live, 0 kept", arenas.size(), live);
 }
 
 std::uint64_t coop::state::LoadedNow() {
@@ -1501,18 +1492,6 @@ std::mutex              g_load_lock; // LOCAL, lifetime: process. Taken inside t
 // What each arena counted on from at its last begin, in a load or in play (BegunInside).
 [[clang::no_destroy]] std::map<const void *, coop::state::ArenaCounts> g_begun; // LOCAL, lifetime: process. Under g_load_lock, never destroyed, as g_load.
 coop::state::LoadRecord g_record; // LOCAL, lifetime: process. Its loads' record, merged as each load ends (MergeLoadRecord), for the one sender.
-
-// The twin seam-state-ends: they end among the statics, as they did.
-struct SeamStateEnds {
-    ~SeamStateEnds() {
-        if (coop::SwitchOn(coop::TestSwitch::kSeamStateEnds)) {
-            g_load.~LoadNoting();
-            g_turns_set.~set();
-            g_models_turns.~set();
-        }
-    }
-};
-SeamStateEnds g_seam_state_ends; // CONST: it holds nothing
 
 } // namespace
 
@@ -1622,7 +1601,7 @@ void CoopSeamArenaBegun(const void *arena, std::uint64_t *generation, std::uint6
         const AtBegin     begin = std::this_thread::get_id() == g_load.thread ? CountsAtBegin(&from->second, naming) : AtBegin{std::nullopt, true};
         if (begin.set) {
             TurnSet(arena);
-            g_held_dead = !coop::SwitchOn(coop::TestSwitch::kHeldStaysLive);
+            g_held_dead = true;
             *generation = begin.set->generation;
             *next_lease = begin.set->lease;
             *next_text = begin.set->text;
@@ -1652,9 +1631,6 @@ void CoopSeamValueStored(const dc2::memory::ArenaResource &handle, CoopValueWalk
     const void *const type = words.owner != nullptr ? coop::state::RecordType(words.owner, words.resource) : nullptr;
     if (type == nullptr) {
         return; // (none stored: a dead anchor)
-    }
-    if (coop::SwitchOn(coop::TestSwitch::kPieceListUntold) && std::string_view(kind) == "PieceBindings") {
-        return;
     }
     bool in_load = false;
     {

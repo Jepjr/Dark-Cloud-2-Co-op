@@ -1,9 +1,9 @@
 // lockstep_hold_word.ipp: a silence hold's word: as it is sent, and the waking copy that waits for it (part of lockstep.cpp, included in place: no unit of its own). Jep, 2026-12-26.
 
 // The held player's last frames before its hold, that this copy has and another lacks (lost on their way, and their sender says nothing
-// more), go with the hold: that copy stood for them until the gone word (DC1 netplay_hold.cpp, the hold's record; twin held-frames-unsaid).
+// more), go with the hold: that copy stood for them until the gone word (DC1 netplay_hold.cpp, the hold's record).
 // Each copy has them from the first it lacks, those that lack the same in one word, those that lack none in one of the hold alone: a word holds some
-// 16 frames, and one to all, from the oldest any copy lacks, never reached a living copy's while another, long silent, lacked more (twin held-one-for-all).
+// 16 frames, and one to all, from the oldest any copy lacks, never reached a living copy's while another, long silent, lacked more.
 void Lockstep::SendSilence(PlayerNo player, bool answer) {
     const SilenceHold    &hold = silence_[player.row()];
     const Tick            from = hold.from >= 0 ? hold.from : HeldThrough(player) + 1;
@@ -11,14 +11,9 @@ void Lockstep::SendSilence(PlayerNo player, bool answer) {
     Tick                  first[kMaxPlayers]; // (each copy's: the first frame before the hold it lacks, `from` where it lacks none)
     Tick                  oldest = from;
     for (PlayerNo copy : AllPlayers()) {
-        const bool asks = !answer && copy != player && to_all.Has(copy) && heard_from_[copy.row()] && !SwitchOn(TestSwitch::kHeldFramesUnsaid);
+        const bool asks = !answer && copy != player && to_all.Has(copy) && heard_from_[copy.row()];
         first[copy.row()] = asks ? std::clamp(acked_[copy.row()][player.row()] + 1, from - kKept + 1, from) : from;
         oldest = std::min(oldest, first[copy.row()]);
-    }
-    if (SwitchOn(TestSwitch::kHeldOneForAll)) {
-        for (PlayerNo copy : AllPlayers()) {
-            first[copy.row()] = hold.from >= 0 || first[copy.row()] < from ? oldest : from;
-        }
     }
     for (wire::PlayerSet left = to_all; !left.empty();) {
         std::optional<Tick> next;
@@ -70,11 +65,11 @@ void Lockstep::SendSilenceWord(PlayerNo player, bool answer, Tick from, Tick fir
 // ---- the waking copy's guard (lockstep.hpp kHaveStaleMs) ----
 
 // Its own stand for the hold's word is a gap in its leader's a round trip later. Taken as a new one, it stood again, once in every trip for good: over
-// 400 ms each way a third of the game's time. So that one may be as much longer, within what its leader waits before it holds (twin word-gap-echoes).
+// 400 ms each way a third of the game's time. So that one may be as much longer, within what its leader waits before it holds.
 void Lockstep::LeaderGap(long long now) {
     long long stale_ms = led_.stale_ms;
     if (const std::optional<transport::LinkStatus> link = led_.leader ? ctl_.StatusTo(*led_.leader) : std::nullopt;
-        link && now <= led_.echo_ms && !SwitchOn(TestSwitch::kWordGapEchoes)) {
+        link && now <= led_.echo_ms) {
         stale_ms = std::max(stale_ms, std::min(stale_ms + led_.stood_ms, kHoldAfterMs - SilenceAllow(*link)));
     }
     if (led_.need >= 0 || led_.grew_ms < 0 || now - led_.grew_ms <= stale_ms) {
@@ -115,8 +110,7 @@ bool Lockstep::HoldWordDue(long long now) {
     const std::optional<Group>    group = members_.At(next_);
     const std::optional<PlayerNo> first = OwnFirst();
     const bool led = group && group->leader && first && !settings_.own.Has(*group->leader) && !cut_.off && Counted(group, *first, next_) &&
-                     next_ >= settings_.own_from && !RestsHere() && departed_[group->leader->row()].leave < 0 && departed_[group->leader->row()].out < 0 &&
-                     !SwitchOn(TestSwitch::kHoldWordUnasked);
+                     next_ >= settings_.own_from && !RestsHere() && departed_[group->leader->row()].leave < 0 && departed_[group->leader->row()].out < 0;
     if (!led || led_.leader != group->leader || led_.grew_ms < 0) {
         led_ = LeaderWord{led ? group->leader : std::nullopt, -1, now, -1, kHaveStaleMs};
         return false;

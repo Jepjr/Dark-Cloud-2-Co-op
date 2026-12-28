@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "coop/core/log_folder.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/core/log_line.hpp"
 
 namespace coop::session {
@@ -83,7 +82,6 @@ void DesyncFiles::Hold(Tick frame, std::vector<unsigned char> &bytes, double wal
 void DesyncFiles::Found(const Desync &desync, const LockstepSettings &settings, const std::optional<Group> &group, Tick next,
                         const std::vector<std::uint64_t> &theirs, const std::function<const std::vector<std::uint64_t> *(Tick)> &kept) {
     const auto   began = std::chrono::steady_clock::now();
-    const bool   inline_writes = SwitchOn(TestSwitch::kDesyncFilesInline);
     DesyncReport report;
     report.desync = desync;
     for (PlayerNo player : AllPlayers()) {
@@ -114,10 +112,7 @@ void DesyncFiles::Found(const Desync &desync, const LockstepSettings &settings, 
     report.walk_us_max = walk_us_max_;
     const Tick frame = desync.frame;
     bool       queued = false;
-    if (inline_writes) {
-        report.handed_ms = MsSince(began);
-        Write(report);
-    } else {
+    {
         std::lock_guard<std::mutex> hold(lock_);
         if (!stop_) {
             report.handed_ms = MsSince(began);
@@ -130,9 +125,9 @@ void DesyncFiles::Found(const Desync &desync, const LockstepSettings &settings, 
         }
     }
     char line[256];
-    std::snprintf(line, sizeof line, "row: desync files handed frame=%lld next=%lld ms=%.2f inline=%d%s", static_cast<long long>(frame),
-                  static_cast<long long>(next), MsSince(began), inline_writes ? 1 : 0,
-                  inline_writes || queued ? "" : " (the link closed: not written)");
+    std::snprintf(line, sizeof line, "row: desync files handed frame=%lld next=%lld ms=%.2f inline=0%s", static_cast<long long>(frame),
+                  static_cast<long long>(next), MsSince(began),
+                  queued ? "" : " (the link closed: not written)");
     coop::LogTold(settings_.told, line);
 }
 
@@ -163,7 +158,7 @@ void DesyncFiles::Run() {
     }
 }
 
-// The writer thread's (the game thread's under the twin): the files, then the keep list over this copy's files in the folder.
+// The writer thread's: the files, then the keep list over this copy's files in the folder.
 void DesyncFiles::Write(const DesyncReport &report) {
     namespace fs = std::filesystem;
     const auto        began = std::chrono::steady_clock::now();

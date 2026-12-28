@@ -90,10 +90,9 @@ bool StandIn(const mgCTexture &texture);
 // for nothing; the state's check then refuses as before. The same name entered twice takes the record's next slot of that name; a
 // replacement in place keeps the game's slot (CoopSeamTextureReplaced). DC1 moved each picture onto the state's entry of its name
 // (DCO-333); the port's registry is kept by the slot's address (mg_texture.cpp:965-1012), so a texture is entered into its slot.
-// Twin texture-map-jump-history: the pool's next free slot, as before.
 // SceneGoes: a map jump's load begins. The scene before leaves its game objects' and its sky's textures in the pool till their new ones enter,
 // after the map, so a slot the record names for the map may still be theirs: such a block is given up when a named texture asks for its
-// slot (s14-town-mode-memory). Twin scene-holds-slots: it is held, a CHECK line, as before.
+// slot (s14-town-mode-memory).
 struct LoadRecord;
 struct TextureSlot;
 void                     TexturesNamed(const LoadRecord *from); // a load's start (none: not counting from a record); its end, none

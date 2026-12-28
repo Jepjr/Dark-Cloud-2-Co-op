@@ -4,7 +4,7 @@
 // (players Arrives); a group's members say where they stand, the door behind them and who leads them in one word (kWhere). A copy
 // whose group stands where another's does, and was not there first, asks the copy that leads the first one's group (session
 // arrivals.hpp) for its state, by the one way in (RejoinAsk), and plays on meanwhile; the copy that was there first serves and goes
-// on playing. Twin host-always-sends: the lowest player number counts as the first wherever it stands.
+// on playing.
 
 constexpr int kLeaderBits = 3; // a place's word: the place, and in its low bits the row of the player that leads the group there
 static_assert(kMaxPlayers <= 1 << kLeaderBits);
@@ -306,7 +306,7 @@ void OfferRefused(Link &l, const transport::Received &received) {
 // A copy not cut off whose player opened the Georama mode with an offer on its way, a meeting's or its old group's: it would wait for the mode's end with
 // this player at rest there, and in the end hold the group. Given back, the copy there takes it out again; the ask goes on as one who builds (StandsHere).
 void BuilderGivesBack(Link &l) {
-    if (l.arrival && l.rejoin && !l.mode_left && l.arrival->head() && !l.lockstep->CutOff() && BuildingHere(l).here && !SwitchOn(TestSwitch::kBuilderKeepsOffer)) {
+    if (l.arrival && l.rejoin && !l.mode_left && l.arrival->head() && !l.lockstep->CutOff() && BuildingHere(l).here) {
         StateRefused(l, "its player builds");
     }
 }

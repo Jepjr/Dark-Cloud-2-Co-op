@@ -6,7 +6,7 @@
 // The group's own finds are numbered here too, alike on every copy of it: the epoch is new with every change of who is in the
 // group, made from the one before, the members and the frame, so no two groups ever number in one stream.
 // A value and no static, no address in it: sync-world holds the one instance, SHARED (summed, in the anchor and the state).
-// Game-free: session-selftest.cpp, case `words`. The twin words-forgotten: one epoch a player remembered, as before.
+// Game-free: session-selftest.cpp, case `words`.
 #pragma once
 
 #include <algorithm>
@@ -17,7 +17,6 @@
 
 #include "coop/core/apart.hpp"
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/core/world_word.hpp"
 
 namespace coop {
@@ -59,8 +58,7 @@ struct WordsHad {
     }
     // The word goes in now: false when it is in already, or when one before it is not.
     bool Put(PlayerNo player, std::uint32_t of, std::uint32_t number) {
-        const bool once = !SwitchOn(TestSwitch::kWordsForgotten);
-        if (Has(player, of, number) || (once && number != NumberOf(player, of) + 1)) {
+        if (Has(player, of, number) || number != NumberOf(player, of) + 1) {
             return false;
         }
         Stream *stream = const_cast<Stream *>(Find(player, of));
@@ -91,9 +89,9 @@ struct WordsHad {
         return true;
     }
     // Whether the group's look comes as `go` take a way out, or load where they stand (link SayGoes): by whose record it is, so on every copy that
-    // follows it, one that takes the group's frames again too, which has no player of its own there. `own`: the twin going-by-own's alone.
-    bool LooksAsGoes(std::uint32_t go, std::uint32_t own) const {
-        return (go & (SwitchOn(TestSwitch::kGoingByOwn) ? own : group)) != 0;
+    // follows it, one that takes the group's frames again too, which has no player of its own there.
+    bool LooksAsGoes(std::uint32_t go) const {
+        return (go & group) != 0;
     }
     // The first of everyone to go elsewhere goes on this frame: called on every copy while nobody is apart yet.
     void Parts(std::int64_t frame) {
@@ -202,7 +200,7 @@ private:
         }
         const auto most = static_cast<std::uint32_t>(std::max_element(std::begin(many), std::end(many)) - std::begin(many));
         Stream    *goes = std::find_if(std::begin(streams), std::end(streams), [&](const Stream &one) { return one.player == most && !own(one); });
-        if (goes == std::end(streams) || SwitchOn(TestSwitch::kWordsOldestGoes)) {
+        if (goes == std::end(streams)) {
             goes = std::begin(streams);
         }
         std::copy(goes + 1, std::end(streams), goes);
@@ -218,9 +216,8 @@ private:
         return mix;
     }
     const Stream *Find(PlayerNo player, std::uint32_t of) const {
-        const bool any = SwitchOn(TestSwitch::kWordsForgotten); // (the twin: the player's one line, whatever its epoch)
         for (int i = 0; i < count; ++i) {
-            if (streams[i].player == static_cast<std::uint32_t>(player.number()) && (any || streams[i].epoch == of)) {
+            if (streams[i].player == static_cast<std::uint32_t>(player.number()) && streams[i].epoch == of) {
                 return &streams[i];
             }
         }

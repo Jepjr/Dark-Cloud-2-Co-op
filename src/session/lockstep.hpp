@@ -191,7 +191,7 @@ inline constexpr long long kUnansweredMs = 100; // ... and one outside the group
 // counts within its wait, so a stall of its own (its reader's backlog unread) is never its leader's silence. A copy whose game thread alone
 // stands (a save, a menu's pictures, a slow frame) is not silent: its reader thread says it lives (Endpoint::BeatTo, s14-busy-beat). It is waited for,
 // kStandMostMs at most (s12-long-stops): then its member's copy is held, and its leader's left by the time its game last said a
-// word (twin beat-as-game), one in a load at load_gone_ms. From `from`, the
+// word, one in a load at load_gone_ms. From `from`, the
 // first frame of the member's the leader lacks, its input is at rest (AtRest of its last) in every copy's step: the leader's
 // silence word (kSilenceHold) says so with every frame message, through the frame the leader's own input reaches, and the gone
 // rule goes on beside play. Its copy, back (a frozen process: its own clock stood too), hears the word: if it took no frame from
@@ -204,7 +204,7 @@ inline constexpr long long kUnansweredMs = 100; // ... and one outside the group
 // released and its player's presses counted for nothing), said with every message until that copy's own frame after it comes (DC1 DCO-334: the record sent
 // until the held copy holds it all; a lost release never leaves it waiting; one that comes late finds that copy's own inputs
 // since taken under the hold, so its frames there are at rest). Its link silent past the silence time, or its copy taking no frame
-// for kHoldAfterMs (one that still takes them comes: waited for, twin release-wait-capped), the release is taken back:
+// for kHoldAfterMs (one that still takes them comes: waited for), the release is taken back:
 // the same hold goes on (a copy that played past the release is cut off). A copy that took a frame past
 // `from` (its frames for it lost on the way) cannot play the group's: it is cut off and comes back by the one way in (link);
 // one held past kHoldMost frames (the ring it would replay from) is named gone; a held copy's own hold ends when it is cut
@@ -212,7 +212,7 @@ inline constexpr long long kUnansweredMs = 100; // ... and one outside the group
 // its own input's frame each message). The silence time: kSilenceTimes the longest gap its link's datagrams came apart in the last 5 to 10 s, within
 // kSilenceFloorMs and kHoldAfterMs; kHoldAfterMs in its first kSilenceLearnMs, or with no round trip
 // measured yet; and never under that link's round trip (delay.hpp RoundTrip) with kStaleFloorMs and SilenceAllow over it (DC1
-// SilenceHoldMs; s7-hold-lift, twin silence-under-trip), within kHoldAfterMs. kStaleFloorMs is DC1's 60 ms as frames: 3.6 of its
+// SilenceHoldMs; s7-hold-lift), within kHoldAfterMs. kStaleFloorMs is DC1's 60 ms as frames: 3.6 of its
 // ticks (60 a second), so 120 ms of our 30; at 60 the waking copy's guard below sets itself off by its own short stand.
 inline constexpr long long kSilenceFloorMs = 150;
 inline constexpr long long kHoldAfterMs = 750;
@@ -243,12 +243,8 @@ long long                  SilenceAllow(const transport::LinkStatus &status);
 // past kHoldMost, as one never near is.
 inline constexpr Tick      kHoldCloseFrames = 30;
 inline constexpr int       kHoldLead = 10;
-// DC1's two as times, 500 and 167 ms: 15 and 5 of our frames (s7-hold-lift, measured: a copy slower than the group never comes
-// within 15 and stays out, and a lead of 5 is worse for the leader past 45 ms each way). Ours are DC1's counts; hold-dc1-times, its times.
-inline constexpr Tick      kHoldCloseTimes = 15;
-inline constexpr int       kHoldLeadTimes = 5;
-Tick                       HoldClose();
-int                        HoldLead();
+// Ours are DC1's counts, not its times, 500 and 167 ms: 15 and 5 of our frames (s7-hold-lift, measured: a copy slower than the group
+// never comes within 15 and stays out, and a lead of 5 is worse for the leader past 45 ms each way).
 inline constexpr Tick      kHoldNoNearer = 45; // (a second and a half without one frame gained: at 1.03 times the group's pace it gains one)
 inline constexpr Tick      kHoldMost = kKept - 64;
 // The longest one stand the group makes for a copy that comes no nearer, as predicted: twice kHoldAfterMs. Those who play must not
@@ -353,18 +349,18 @@ public:
     // than the delay: this copy is catching up (its frames are here to take at once, B3's replay to live). Never the step's.
     // A copy whose player its leader's silence word holds catches up further (LateThere), and on through its release until its
     // own input counts again (RestsHere; DC1's held copy replays, at no clock's pace, to the release's tick, NetplayHeldReplaying):
-    // named while it is Near, its release ends nothing. Stopped the delay behind at the naming (the twin catch-up-to-release),
+    // named while it is Near, its release ends nothing. Stopped the delay behind at the naming,
     // its first own inputs came a frame and a half late for the group, which waits for them from the release on.
     Tick Lead() const;
     bool Behind() const;
     // Whether an own input given at the frame just taken would come late for a copy elsewhere in the group (s7-slow-catchup): a
     // held copy's catch-up goes on until it would not, so the first one that counts does not either. Level with the newest frame
-    // the group said (the twin level-by-word, as before) is up to two frames and the link behind the group's own frame.
+    // the group said is up to two frames and the link behind the group's own frame.
     bool LateThere() const;
     // The same of a load's or an arrival's replay (Load::Behind): it goes on past level while its first own input would come late:
     // by where a copy is now (CatchUpPace::FrameBy), or as that copy's input for its next frame, given by it, is not here, so it
     // stands for it. No further than that copy's frames go (its next and its delay, by its newest message): there it is as near as
-    // the link lets it come, or that copy stands in a load of its own. The twin load-level-by-word: over once level.
+    // the link lets it come, or that copy stands in a load of its own.
     bool LateStill() const;
     bool AwayNow(PlayerNo copy, double frame_ms) const; // it said its players at rest since its last frame message, and that is some frames old
     // The longest round trip to a copy of the group, in frames begun (nothing: none measured): how far a load's word must reach (rest_word.hpp).
@@ -415,7 +411,7 @@ public:
     // This copy's players leave the session (s7-leave), before anything of the copy is torn down: each one's input for its next
     // frame (at rest), carrying its own out (its why's: OutOfLeave), and the Leave word with the why, said once on the channel
     // (Flush waits for its answer). Ended only from the copy that plays the session's first player (another's is said as left).
-    // The frame its outs ride, or nothing under the twin leave-unsaid (nothing said: the others find the copy by its silence).
+    // The frame its outs ride.
     std::optional<Tick> Leave(LeaveWhy why = LeaveWhy::kLeft);
     // This copy's players go to another place, inside the step of a frame (s9-part-house; DC1 coop_worlds.cpp SplitTo): their own
     // parted outs ride this copy's next input (Leave, went on), so every other copy takes them at one frame and no silence is
@@ -607,12 +603,10 @@ private:
     Tick                 totals_heard_[kMaxPlayers];       // the newest frame whose total the player's copy told, -1 none
     Tick                 heard_next_[kMaxPlayers] = {};    // the newest next the player's copy said: where its group stands
     FrameInput           last_[kMaxPlayers] = {};      // what each player was given on the frame before Next()
-    FrameInput           heard_last_[kMaxPlayers] = {}; // the twin frames-as-heard: each player's input as heard last
     std::vector<Slot>    slots_;                      // [kKept][kMaxPlayers]
     std::vector<Kept>    kept_;                       // [kKept]
     std::vector<Command> decided_;                    // this copy's decisions (a silent member's out) for its next own frame
     Departure            departed_[kMaxPlayers];
-    Departure            twin_quit_[kMaxPlayers]; // the twin quit-mark-kept: the Leave of a copy that quit, forgotten, for its In
     wire::PlayerSet      away_;                       // the players in another place (out as parted, or left by this copy's own going)
     long long            stood_at_[kMaxPlayers] = {}; // when a member's game was last seen to stand as this copy waited for it (0: never)
     long long            probe_at_[kMaxPlayers] = {}; // the next probe of a quiet member's link, and the gap after it

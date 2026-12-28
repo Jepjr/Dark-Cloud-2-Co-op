@@ -36,7 +36,6 @@ std::unique_ptr<HelloAsk> HelloAsk::Open(transport::Address host, transport::Por
     transport::Options options;
     options.ports = ports;
     options.loopback_only = loopback_only;
-    options.shape = transport::LinkShapeFromSwitches();
     std::unique_ptr<transport::Endpoint> endpoint = transport::Endpoint::Open(options, why);
     if (!endpoint) {
         return nullptr;

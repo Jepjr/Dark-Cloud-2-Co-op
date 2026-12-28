@@ -17,7 +17,6 @@
 #include <unordered_map>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/state_heap.hpp"
@@ -114,15 +113,13 @@ bool CoopSeamScriptRead(lua_State *lua, int cache, const std::filesystem::path &
     if (scripts.filename() != "scripts" || inside.empty() || std::ranges::find(kFolders, inside.begin()->string()) == kFolders.end()) {
         return false;
     }
-    if (!coop::SwitchOn(coop::TestSwitch::kScriptsUnread) && !coop::state::LuaNativeAsked() && !g_scripts.reader.joinable()) {
+    if (!coop::state::LuaNativeAsked() && !g_scripts.reader.joinable()) {
         // (the one reader, from the first script of a place on)
         g_scripts.folder = scripts;
         g_scripts.reader = std::jthread([](const std::stop_token &stop) { ReadAhead(stop, g_scripts.folder); });
     }
     std::optional<std::string> read;
-    // (the twin is asked here, at every load: its first ask above comes as the moment loads, while switches are held off, and the
-    // reader is started then, so a twin asked only there turned nothing off: job 73124)
-    if (!g_scripts.unread && !coop::SwitchOn(coop::TestSwitch::kScriptsUnread)) {
+    if (!g_scripts.unread) {
         const std::lock_guard<std::mutex> held(g_scripts.lock);
         if (const auto found = g_scripts.bytecode.find(NameOf(file)); found != g_scripts.bytecode.end()) {
             read = found->second;

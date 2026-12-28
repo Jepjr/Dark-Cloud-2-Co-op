@@ -52,14 +52,14 @@ void Lockstep::Cut(const std::string &why, Tick from, std::optional<Tick> lacks,
 // A copy cut off took this player in, or a friend new in its seat: it is a host as any other from here, with company. Whom it was cut from stands on,
 // till one of these: that group's leader is the one taken in, or nobody of that group is left outside (CutOver); a copy that led that group itself has no
 // word of a leader's to wait for. Before, any In ended both: that group's word that it had named this copy gone was never heard, and neither
-// asked the other (s9-drop-kept:93; twin cut-ends-any-in).
+// asked the other (s9-drop-kept:93).
 void Lockstep::CutMeets(PlayerNo took, Tick frame) {
     const bool leads = cut_.leader == took;
     cut_.in = cut_.in.Without(wire::PlayerSet::Of(took)); // (it is out of that group: here, or a new player in its seat)
     cut_.gone = cut_.gone.Without(wire::PlayerSet::Of(took));
     cut_.off = cut_.lost = cut_.restarted = false;
     cut_.company = true;
-    if (leads || CutOver() || SwitchOn(TestSwitch::kCutEndsAnyIn)) {
+    if (leads || CutOver()) {
         cut_ = CutFrames{};
         Tell("row: link cut ended player=" + std::to_string(took.number()) + " frame=" + std::to_string(frame));
         coop::LogLine("session: lockstep: frame %lld: player %d taken in by this copy's group: its cut is over\n", static_cast<long long>(frame), took.number());
@@ -72,7 +72,7 @@ void Lockstep::CutMeets(PlayerNo took, Tick frame) {
 }
 
 wire::PlayerSet Lockstep::StepsWith() const {
-    return SwitchOn(TestSwitch::kStepsWithCut) ? Company() : InNow();
+    return InNow();
 }
 
 wire::PlayerSet Lockstep::Company() const {
@@ -99,7 +99,7 @@ void Lockstep::CutGoesOn() {
     const CutFrames &was = settings_.cut;
     const wire::PlayerSet here = InNow().With(settings_.with).Without(settings_.own);
     const bool            back = was.leader && here.Has(*was.leader);
-    if (!(was.off || was.company) || was.restarted || back || SwitchOn(TestSwitch::kCutEndsAnyIn)) {
+    if (!(was.off || was.company) || was.restarted || back) {
         return;
     }
     cut_ = CutFrames{false, next_, next_, next_, next_, was.leader, was.session};
@@ -160,7 +160,7 @@ void Lockstep::HeardCutOff(const wire::Datagram &datagram) {
 // gone word, a catch-up) is no news there, and its word, said until answered, could come after this copy is in again and part it anew.
 void Lockstep::SayCut(Tick from) {
     const std::optional<PlayerNo> leader = cut_.leader;
-    if (!leader || settings_.own.Has(*leader) || SwitchOn(TestSwitch::kCutOneSided)) {
+    if (!leader || settings_.own.Has(*leader)) {
         return;
     }
     // (its ask waits till this word is answered, link Apart: else it was in again and then parted by the word, s14-three-copies)
@@ -185,23 +185,23 @@ bool Lockstep::ToldAlready(Tick lacks) const {
     for (PlayerNo came : AllPlayers()) {
         told = told || (InNow().Has(came) && members_.Now().pads_from[came.row()] > lacks);
     }
-    return told && !SwitchOn(TestSwitch::kLatePartsTold);
+    return told;
 }
 
 // One this copy named gone lives: its copy was cut off and went on alone past the gone rule, and says so now that the link is back. It parts in place
 // after all, as one whose word came in time does (OnGone): a second out, as parted, from the first of this group's frames its copy lacks. As dropped
-// it was told nothing of what this group did, and came back to it in a world of its own (s14-named-gone; twin dropped-stays-gone). DC1's answer: a drop
+// it was told nothing of what this group did, and came back to it in a world of its own (s14-named-gone). DC1's answer: a drop
 // is a split in place however long it lasts, and the relink a merge (coop_worlds.cpp DropApart).
 void Lockstep::PartsAfter(PlayerNo player, Tick lacks) {
     Departure &gone = departed_[player.row()];
-    if (gone.why != OutWhy::kDropped || gone.left || !(gone.decided || gone.taken >= 0) || SwitchOn(TestSwitch::kDroppedStaysGone)) {
+    if (gone.why != OutWhy::kDropped || gone.left || !(gone.decided || gone.taken >= 0)) {
         return;
     }
     // Not where those frames cannot be told it alone: what was found in them was told another player already, under numbers of its own, or a copy came
     // since that has none of them. Told anew, a kill counted twice for the third (measured: 9 or 12 for 6), and this one waited for a number that
-    // never comes. It stays gone then, as before, its way back a rejoin: a bound, no mend (ledger; twin late-parts-told).
+    // never comes. It stays gone then, as before, its way back a rejoin: a bound, no mend (ledger).
     // (nor one put out again before it stood here: this group's looks from its first cut on were not all kept while it was in)
-    if (ToldAlready(lacks) || (lacks < gone.counted && !SwitchOn(TestSwitch::kLatePartsTold))) {
+    if (ToldAlready(lacks) || lacks < gone.counted) {
         Tell("row: link gone stays player=" + std::to_string(player.number()) + " lacks=" + std::to_string(lacks) + " told=" + std::to_string(told_through_) + " next=" + std::to_string(next_));
         return;
     }
@@ -219,18 +219,17 @@ void Lockstep::PartsAfter(PlayerNo player, Tick lacks) {
 
 // An out by its leader's word or the silence rule here, or a command that is to ride or rides, in any frame held from the next on. A copy served
 // before its own out is taken got the state from before that frame and took the out itself, with none of the looks its group told the parting
-// from (kept_looks.hpp): the tables of words had differed, and it was out and in once more (twin offer-before-out). And one that let an offer go
+// from (kept_looks.hpp): the tables of words had differed, and it was out and in once more. And one that let an offer go
 // before that offer's In was taken got a second one that named another frame than the In the group goes by, and its own In was refused, its
-// player in already (twin offer-over-in).
+// player in already.
 bool Lockstep::Decided(PlayerNo player) const {
-    const bool outs = !SwitchOn(TestSwitch::kOfferBeforeOut), ins = !SwitchOn(TestSwitch::kOfferOverIn);
     const auto of = [&](const Command &command) {
         const std::optional<OutCommand> out = AsOut(command);
         const std::optional<InCommand>  in = AsIn(command);
-        return (outs && out && out->player == player) || (ins && in && in->player == player);
+        return (out && out->player == player) || (in && in->player == player);
     };
     const auto among = [&](const std::vector<Command> &commands) { return std::any_of(commands.begin(), commands.end(), of); };
-    bool       decided = (outs && departed_[player.row()].out >= next_) || among(decided_);
+    bool       decided = departed_[player.row()].out >= next_ || among(decided_);
     for (PlayerNo sayer : AllPlayers()) {
         for (Tick frame = next_; const Slot *slot = Held(frame, sayer); ++frame) {
             decided = decided || among(slot->commands);
@@ -250,12 +249,12 @@ bool Lockstep::Lost(PlayerNo player) const {
 
 // A player in no group with this copy may have nothing to say to it for minutes (it plays on in another place), and what its copy says to others is not
 // heard here behind the host. So its copy is asked while it is quiet (C6: ask before deciding), and its reader thread answers, in a load too: quiet past the
-// gone rule's time is then a copy that is gone (Silent), never one that had nothing to say. A member's is asked by its own rule (Judge). Twin quiet-unasked.
+// gone rule's time is then a copy that is gone (Silent), never one that had nothing to say. A member's is asked by its own rule (Judge).
 // One that talks is asked as often: its answer alone says that it hears this copy (Sees).
 void Lockstep::AskQuiet() {
     const long long now = NowMs();
     for (PlayerNo player : AllPlayers()) {
-        if (settings_.own.Has(player) || !settings_.session.Has(player) || InNow().Has(player) || Quit(player) || (!CutFrom() && SwitchOn(TestSwitch::kQuietUnasked))) {
+        if (settings_.own.Has(player) || !settings_.session.Has(player) || InNow().Has(player) || Quit(player)) {
             continue;
         }
         // (its game's own word: a hung one's reader thread may talk all the while, in answers to an arriver's asks)
@@ -277,9 +276,9 @@ bool Lockstep::Sees(PlayerNo player) const {
 // The gone rule from a cut copy's side: a player's copy heard by nothing for kHoldMost frames of this one's, as long as that group holds a silent
 // player before it names it gone (Drop): it is gone from here too (DC1 netplay_link.cpp SilentHostGoneNotice: "has left"). Counted from the cut till
 // a word of its group is here (a copy cut in its replay hears none though its link talks: it asks anew by this rule), then from the last its copy
-// was heard: it may die all the same (twin cut-heard-once: that word ended the count for good). It is asked while it is quiet: AskQuiet.
+// was heard: it may die all the same. It is asked while it is quiet: AskQuiet.
 void Lockstep::CutLost() { // (its probes: AskQuiet)
-    if (!CutFrom() || cut_.lost || (cut_.heard && SwitchOn(TestSwitch::kCutHeardOnce))) {
+    if (!CutFrom() || cut_.lost) {
         return;
     }
     bool all = true;
@@ -289,13 +288,13 @@ void Lockstep::CutLost() { // (its probes: AskQuiet)
         }
         CutFrames::Heard           &from = cut_.from[player.row()];
         const long long             count = ctl_.StatusTo(player).value_or(transport::LinkStatus{}).heard;
-        if (count == 0 && !SwitchOn(TestSwitch::kGoneMarkKept)) {
+        if (count == 0) {
             continue; // (a seat nobody came to yet: nobody there to be gone)
         }
         if (from.count != count) {
             from.at = from.count < 0 ? cut_.own : next_; // (the first look: the cut's own frame)
             from.count = count;
-            if (cut_.heard && cut_.gone.Has(player) && !SwitchOn(TestSwitch::kGoneMarkKept)) { // (its cable is back: to meet, as before)
+            if (cut_.heard && cut_.gone.Has(player)) { // (its cable is back: to meet, as before)
                 cut_.gone = cut_.gone.Without(wire::PlayerSet::Of(player));
                 Tell("row: link cut back player=" + std::to_string(player.number()) + " next=" + std::to_string(next_));
             }
@@ -338,9 +337,6 @@ void Lockstep::HeardLacks(Tick frame, PlayerNo from, Tick apart) {
 // One still in the group this copy is out of may serve it however long it is silent: that group goes on without it, and would never meet it.
 // A seat nobody came to yet is in the session too: never heard from.
 bool Lockstep::NobodyServes() const {
-    if (SwitchOn(TestSwitch::kOutvotedAsksOn)) {
-        return false;
-    }
     for (PlayerNo player : AllPlayers()) {
         const Departure &gone = departed_[player.row()];
         if (settings_.own.Has(player) || !settings_.session.Has(player) || Quit(player)) {
@@ -361,10 +357,10 @@ bool Lockstep::NobodyServes() const {
 
 // Those this copy asked say they leave (offer.hpp kGivenUp: their link closes): they quit, as their Leave says a frame or more later, or never, if that
 // is lost. From the first of the two words on nobody waits for them. Before, the ask alone was given up, for as long as the link was open: a host
-// again once the Leave came, this copy asked nobody ever after, not the friend back whom it came to meet (twin give-up-unread).
+// again once the Leave came, this copy asked nobody ever after, not the friend back whom it came to meet.
 void Lockstep::HeardLeaves(wire::PlayerSet leaving) {
     for (PlayerNo player : AllPlayers()) {
-        if (!leaving.Has(player) || settings_.own.Has(player) || InNow().Has(player) || departed_[player.row()].left || SwitchOn(TestSwitch::kGiveUpUnread)) {
+        if (!leaving.Has(player) || settings_.own.Has(player) || InNow().Has(player) || departed_[player.row()].left) {
             continue;
         }
         departed_[player.row()].left = true;
@@ -373,26 +369,26 @@ void Lockstep::HeardLeaves(wire::PlayerSet leaving) {
 }
 
 // Nothing heard of the player's copy past the gone rule's time: it serves nobody, and nobody meets it. So does one whose program answers while its game
-// stands: a hang past the same time (twin hung-alive), a load past DC1's load wait (twin load-as-hang). It ends as that game goes on.
+// stands: a hang past the same time, a load past DC1's load wait. It ends as that game goes on.
 bool Lockstep::Silent(PlayerNo player) const {
     const std::optional<transport::LinkStatus> link = ctl_.StatusTo(player);
     if (QuietMs(player).value_or(0) > settings_.unheard_gone_ms) {
         return true;
     }
-    if (!link || link->last_game_ms < 0 || SwitchOn(TestSwitch::kHungAlive)) {
+    if (!link || link->last_game_ms < 0) {
         return false;
     }
-    return NowMs() - link->last_game_ms > (link->loads && !SwitchOn(TestSwitch::kLoadAsHang) ? settings_.load_gone_ms : settings_.unheard_gone_ms);
+    return NowMs() - link->last_game_ms > (link->loads ? settings_.load_gone_ms : settings_.unheard_gone_ms);
 }
 
 // A cut copy hears a player who quit play again: a frame, or a word of its world, under its copy's new session. It is back with the group this copy is
-// out of, or alone from there on, and may serve this one: no longer one that quit (twin back-still-quit: two hosts for good once the last of the others quit).
+// out of, or alone from there on, and may serve this one: no longer one that quit.
 // Cut or not, once it says where its group stands: it is told where this one does then, and may ask it (s14-who-serves).
 void Lockstep::HeardAgain(const transport::Received &received) {
     const wire::Header &h = received.datagram.header();
     Departure          &gone = departed_[h.from->row()];
     const bool heard = h.kind == wire::Kind::kStanding || (CutFrom() && (h.kind == wire::Kind::kFrame || h.kind == wire::Kind::kWorldWords));
-    if (!heard || !gone.restarted || InNow().Has(*h.from) || SwitchOn(TestSwitch::kBackStillQuit)) {
+    if (!heard || !gone.restarted || InNow().Has(*h.from)) {
         return;
     }
     gone.left = gone.restarted = false;
@@ -419,12 +415,12 @@ bool Lockstep::OutvotedForTest() {
 }
 
 // The cut copy's world and its old group's are apart from its first frame alone, or from the first of its frames that group lacks, if that is before it (it
-// took those past its hold: that group has its players at rest there). From there neither copy's totals are the other's (Send; twins cut-totals-told,
-// cut-past-totals-told), till one is in with the other.
+// took those past its hold: that group has its players at rest there). From there neither copy's totals are the other's (Send),
+// till one is in with the other.
 void Lockstep::OwnWorld(Tick from) {
-    cut_.apart = SwitchOn(TestSwitch::kCutPastTotalsTold) ? cut_.own : std::min(cut_.apart, from);
+    cut_.apart = std::min(cut_.apart, from);
     for (PlayerNo player : AllPlayers()) {
-        if (!settings_.own.Has(player) && !(cut_.company && InNow().Has(player)) && !SwitchOn(TestSwitch::kCutTotalsTold)) { // (its company's world is its own)
+        if (!settings_.own.Has(player) && !(cut_.company && InNow().Has(player))) { // (its company's world is its own)
             SetApart(player, cut_.apart);
         }
     }
@@ -439,9 +435,9 @@ void Lockstep::OwnGroup(Tick from) {
     }
     members_ = Members(settings_.own, from);
     // The others' frames held from there are their old group's. Kept, one was taken for that player's own once it was in again, and the
-    // two copies stepped different inputs (OnFrame keeps the frame it has; twin cut-keeps-frames).
+    // two copies stepped different inputs (OnFrame keeps the frame it has).
     for (PlayerNo player : AllPlayers()) {
-        for (Tick frame = from; !settings_.own.Has(player) && !SwitchOn(TestSwitch::kCutKeepsFrames) && frame < next_ + kKept; ++frame) {
+        for (Tick frame = from; !settings_.own.Has(player) && frame < next_ + kKept; ++frame) {
             if (Held(frame, player) != nullptr) {
                 SlotOf(frame, player) = Slot{frame, false, {}, {}};
             }

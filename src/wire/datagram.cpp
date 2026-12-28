@@ -5,7 +5,6 @@
 #include <atomic>
 #include <cstdio>
 
-#include "coop/core/switches.hpp"
 #include "coop/wire/writer.hpp"
 #include "coop/core/log_line.hpp"
 
@@ -26,10 +25,6 @@ void Refused(const char *what, std::size_t size, const char *name, long long val
 
 long long RefusedCount() {
     return g_refused.load();
-}
-
-bool Unchecked() {
-    return SwitchOn(TestSwitch::kWireUnchecked);
 }
 
 std::optional<Datagram> Datagram::Parse(const void *data, std::size_t size) {

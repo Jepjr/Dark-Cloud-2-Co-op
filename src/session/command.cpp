@@ -272,7 +272,7 @@ bool FieldsFit(CommandKind kind, wire::Reader &r) {
         case CommandKind::kMod: return ReadMod(r).has_value();
         case CommandKind::kCount: break;
     }
-    return false; // (a kind past the list: only under the wire twin, which takes the kind as it came)
+    return false; // (a kind past the list: the reader refuses it before)
 }
 #pragma GCC diagnostic pop
 
@@ -550,7 +550,7 @@ std::optional<Command> ReadCommand(wire::Reader &r) {
     const auto kind = r.within(r.take<std::uint8_t>("command kind"), 1, static_cast<int>(CommandKind::kCount) - 1, "command kind");
     const auto size = r.within(r.take<std::uint8_t>("command length"), 0, static_cast<std::int64_t>(kMaxCommandBytes), "command length");
     const unsigned char *bytes = r.bytes(size, "command bytes");
-    // (past kMaxCommandBytes is refused above; the twin takes a length as it came, and this buffer still holds no more)
+    // (past kMaxCommandBytes is refused above)
     if (bytes == nullptr || size > kMaxCommandBytes) {
         return std::nullopt;
     }

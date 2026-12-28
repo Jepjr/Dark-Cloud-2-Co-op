@@ -20,9 +20,6 @@ static_assert(std::endian::native == std::endian::little, "the wire holds values
 // A refused message: counted, and said in the log (the first few, then one in a thousand: a sender cannot fill the log).
 void      Refused(const char *what, std::size_t size, const char *name, long long value);
 long long RefusedCount();
-// The twin of the value rules (TestSwitch::kWireUnchecked): a count, index or number is taken as it came. The bytes left are
-// checked all the same: the twin never reads past the message.
-bool Unchecked();
 
 class Reader {
 public:
@@ -78,7 +75,7 @@ public:
 
     // Any rule of the message's own: refused unless it holds.
     bool fits(bool holds, const char *name, long long value) {
-        if (ok_ && !holds && !Unchecked()) {
+        if (ok_ && !holds) {
             ok_ = false;
             Refused(what_, size_, name, value);
         }

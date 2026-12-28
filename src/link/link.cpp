@@ -29,7 +29,6 @@
 #include "coop/core/build_id.hpp"
 #include "coop/core/crashed.hpp"
 #include "coop/core/stands.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/core/town_map.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
@@ -229,12 +228,11 @@ struct Link {
     bool                                 behind = false;
     session::Tick                        behind_from = 0;
     long long                            behind_began_ms = 0;
-    bool                                 time_back = false; // the twin gave the step's time back to the platform
     session::ClockPhase                  phase;          // where this copy's frames start against the group's inputs (s7-pacing)
     long long                            moves = 0;      // ... and how often the rule moved its frame clock
     long long                            room_due = 0;   // room for a shrink to come: the move at the next frame's start (ms)
     // The one way in (s8-join). The leader's copy: its offers (served on the reader thread). An arriver's: its offer, its word
-    // (its player at rest from its commanded frame, said by the reader thread: none under the twin join-waits), and its anchor
+    // (its player at rest from its commanded frame, said by the reader thread), and its anchor
     // once taken, until its area's start begins its lockstep. (Declared after the endpoint: each ends before it.)
     std::unique_ptr<session::Offers>     offers;
     std::unique_ptr<session::Arrival>    arrival;
@@ -281,7 +279,6 @@ struct Link {
     std::string                          bodies_never; // why no load here makes that offer's state fit (none: empty)
     bool                                 bodies_wait = false; // ... and none can load here yet (BodiesWait)
     bool                                 unsummed = false;    // the giver's bodies loaded here in a group with others: its frames are not summed
-    session::Tick                        shut_to = 0;         // a test's: the block shut to that frame (BlockShut)
     session::CutFrames                   cut; // whom this copy was cut from as its last lockstep ended, for the one it starts next (OldGroupOver, StartAtHead)
     std::uint32_t                        had_offer = 0; // the offer this copy last started from (0: none)
     int                                  test_rate_kbit = 0; // a test's slow uplink (RateForTest)
@@ -402,24 +399,11 @@ long long                                g_desync_slow_ms = 0; // LOCAL, lifetim
 
 // The process ends (std::exit: a closed window, the run's last frame, a row's end): the link's Leave before the game's own
 // teardown handlers, which main set before any link opened, so they run after this one.
-// The twin leave-at-teardown is asked here, as the process ends (a copy at a moment holds a twin off until the moment's tick,
-// after the link's open): under it this handler says nothing and the static object below says the Leave.
 void CloseAtExit() {
-    if (g_link.lockstep && !SwitchOn(TestSwitch::kLeaveAtTeardown)) {
+    if (g_link.lockstep) {
         Close("the process ends", true);
     }
 }
-
-// The twin leave-at-teardown: no exit handler; the Leave is said when the static objects end, after the game's own teardown
-// (DC1 DCO-952's order). LOCAL, lifetime: process; declared after g_link, so it ends first.
-struct CloseAtStaticEnd {
-    ~CloseAtStaticEnd() {
-        if (g_link.lockstep) {
-            Close("the process ends (the twin leave-at-teardown: at the static objects' end)", true);
-        }
-    }
-};
-CloseAtStaticEnd g_close_at_static_end;
 
 // The world's frame rate as it runs (view WorldFrameRate: a menu's own pace aside), a part of the frame's sum: the frame unit
 // follows mgFrameRate, so two copies whose world runs at another rate differ here first.
@@ -443,10 +427,10 @@ void OwnStaticsPart(state::Fields &fields) {
     fields.Field("story question", story.data(), story.size());
 }
 
-// What this copy's sends go through now: the switches' shape and a test's lag on top (none in a player's copy).
+// What this copy's sends go through now: a test's lag and rate (none in a player's copy).
 transport::LinkShape ShapeNow(const Link &l) {
-    transport::LinkShape shape = transport::LinkShapeFromSwitches();
-    shape.delay_ms += l.test_lag_ms;
+    transport::LinkShape shape;
+    shape.delay_ms = l.test_lag_ms;
     shape.rate_kbit = l.test_rate_kbit;
     return shape;
 }

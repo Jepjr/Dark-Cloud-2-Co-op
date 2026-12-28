@@ -14,7 +14,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/stands.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/image.hpp"
 #include "coop/state/own_words.hpp"
@@ -56,9 +55,9 @@ std::atomic<unsigned> g_resets{0};  // LOCAL, lifetime: process. One reset for a
 std::atomic<std::size_t> g_largest{0}; // LOCAL, lifetime: process. The largest set this copy has taken (SnapshotRoomSeen), its room's floor.
 
 // A block's pages go away for a moment as an outgrown one is mapped anew, or all are cleared, while this runs beside the game: a
-// read then faults. Twin prep-unguarded: no guard (DC1's crash).
+// read then faults (DC1's crash).
 std::shared_lock<std::shared_mutex> Hold() {
-    return coop::SwitchOn(coop::TestSwitch::kPrepUnguarded) ? std::shared_lock<std::shared_mutex>() : std::shared_lock<std::shared_mutex>(g_map_guard);
+    return std::shared_lock<std::shared_mutex>(g_map_guard);
 }
 
 bool ZeroPage(const unsigned char *at, std::size_t size) {
@@ -126,9 +125,8 @@ void Run(SnapshotPrep &prep) {
     for (const SnapshotPrep::Arena &arena : prep.arenas) {
         pages += static_cast<std::size_t>(std::count(arena.nonzero.begin(), arena.nonzero.end(), 1));
     }
-    // (its pages touched here, not at the take; the twin room-globals-uncounted: the arenas' pages and kRoomBeside alone, as before)
-    prep.room.resize(coop::SwitchOn(coop::TestSwitch::kRoomGlobalsUncounted) ? pages * kPage + kRoomBeside
-                                                                             : std::max(pages * kPage + prep.beside + kRoomBeside, g_largest.load() + kRoomOver));
+    // (its pages touched here, not at the take)
+    prep.room.resize(std::max(pages * kPage + prep.beside + kRoomBeside, g_largest.load() + kRoomOver));
     prep.done.store(true, std::memory_order_release);
 }
 
@@ -196,7 +194,7 @@ void CoopSeamArenaAway(int away) {
             const auto                from = std::chrono::steady_clock::now();
             g_map_guard.lock();
             const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - from).count();
-            if (ms > kGuardSaysMs && !coop::SwitchOn(coop::TestSwitch::kStandsUnsaid)) {
+            if (ms > kGuardSaysMs) {
                 coop::LogLine("state: an arena's pages waited %lld ms for a preparation's read", ms);
             }
         }

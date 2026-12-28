@@ -13,7 +13,6 @@
 
 #include "coop/core/max_players.hpp"
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/wire/datagram.hpp"
 #include "coop/wire/reader.hpp"
 #include "coop/wire/writer.hpp"
@@ -34,7 +33,7 @@ struct StandingWord {
 
     // The order: a sound world before a stale one, one that lacks nothing before one left out, then who was there first, then the lower leader. No two groups have one leader, so no two are alike.
     auto Rank() const {
-        return std::tuple(stale, left_out, SwitchOn(TestSwitch::kHostAlwaysSends) ? 0u : first, leader ? leader->number() : kMaxPlayers + 1);
+        return std::tuple(stale, left_out, first, leader ? leader->number() : kMaxPlayers + 1);
     }
     friend bool operator==(const StandingWord &, const StandingWord &) = default;
 };
@@ -174,13 +173,12 @@ private:
 
 // Why an ask of `asked`'s copy that is on ends before its offer is in here (nothing: it goes on). head: the offer's (none yet: none). An offer once here is
 // taken, whatever the standings say meanwhile, but for what makes it no offer any more: its giver gone, or its group's no longer, judged wrong, or elsewhere.
-// (twin asked-dead-waits: one whose game died was waited for till the ask's own time was up.)
 template <typename LockstepT>
 const char *AskEnds(const GroupStandings &all, const LockstepT &lockstep, PlayerNo asked, const std::optional<StandingWord> &head) {
     if (lockstep.Quit(asked)) {
         return "it is gone";
     }
-    if (lockstep.Silent(asked) && !SwitchOn(TestSwitch::kAskedDeadWaits)) {
+    if (lockstep.Silent(asked)) {
         return "it is heard no more";
     }
     const StandingWord &there = all.Of(asked);
@@ -199,9 +197,7 @@ const char *AskEnds(const GroupStandings &all, const LockstepT &lockstep, Player
                 return "one of its group and this copy do not hear each other";
             }
         }
-        if (!SwitchOn(TestSwitch::kOfferedAskEnded)) {
-            return nullptr;
-        }
+        return nullptr;
     }
     const WhoServes now = all.Judge([&](PlayerNo player) { return lockstep.Sees(player); }, [&](PlayerNo player) { return lockstep.Quit(player); });
     return now.asked == asked ? nullptr : now.asked ? "another serves" : "it serves this group no more";

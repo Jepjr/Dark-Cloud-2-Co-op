@@ -8,8 +8,8 @@
 // In a star (G2) that is player 1's copy, because every joiner links to it; the rule is the same on every copy.
 // An Endpoint is an object, not globals: several live in one process (the selftest; a split window's copies do not, each
 // is a process). Nothing here is read by the step: a link row is this copy's own (LOCAL, lifetime: link).
-// DC1's netplay_socket.* changed (reuse.md): peers as arguments; the test impairment is LinkShape, set from the switch
-// table; a port range for each copy. Its faults closed here: R2 row 3 (a stranger's datagram read as player 1's: a stranger
+// DC1's netplay_socket.* changed (reuse.md): peers as arguments; the test impairment is LinkShape;
+// a port range for each copy. Its faults closed here: R2 row 3 (a stranger's datagram read as player 1's: a stranger
 // may name no player, and a link may name only players routed by it), R1 small (a datagram over 2,048 bytes silently not
 // relayed: wire::kMaxDatagram bounds build, send, read and relay alike), R1 row 7 (peer row 0 special).
 // Steam (steam.hpp) is the second way out of SendNow and in to Handle: a link row whose Address names a Steam user goes through
@@ -104,7 +104,7 @@ struct LinkShape {
         return loss_pct > 0 || delay_ms > 0 || jitter_ms > 0 || rate_kbit > 0;
     }
 };
-// The shape the switch table asks for (TestSwitch::kLinkLoss, kLinkDelay, kLinkReorder); none on: a clean link.
+// A clean link. (Read by src\testhooks alone, and goes with its last call there.)
 LinkShape LinkShapeFromSwitches();
 
 struct Options {
@@ -217,7 +217,7 @@ public:
     std::optional<Address> LinkAddress(PeerIx link) const;
     LinkStatus             Status(PeerIx link) const;
 
-    // The link shaping from now on (a row's: the switches are held until its moment's tick); the same shape again changes nothing.
+    // The link shaping from now on (a row's); the same shape again changes nothing.
     void SetShape(const LinkShape &shape);
     // This copy's session from now on, stamped on every datagram it sends first (Options::session's; the link's Open sets a new
     // one on whichever Endpoint it links on: one opened before it, the lobby's or a row's, sent unstamped until then).
@@ -279,7 +279,7 @@ public:
     // How one copy is heard, its players given (session Ctl::StatusTo, ProbeTo ask for a player's copy), and a probe to it, answered by its reader
     // thread; nothing, kNoLink: no way to it. With a link of its own: that link's. Behind a relay (its datagrams come passed on): by the datagrams
     // naming its players, whoever else the relay's link brings (s14-quiet-behind); a log's are no sign of life there either. Of a closed far
-    // link (Steam's state, a port's reset) nothing is known here then. Nothing of it come yet: the link's (twin quiet-by-link: always).
+    // link (Steam's state, a port's reset) nothing is known here then. Nothing of it come yet: the link's.
     std::optional<LinkStatus> StatusTo(wire::PlayerSet copy) const;
     Sent                      ProbeTo(wire::PlayerSet copy, std::uint32_t nonce);
 

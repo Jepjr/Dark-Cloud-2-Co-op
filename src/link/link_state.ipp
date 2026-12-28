@@ -13,7 +13,7 @@ std::vector<unsigned char> BesideState(const Link &l) {
     const std::string                pad = state::PadText();
     const std::vector<unsigned char> statics = OwnStaticsWorld(), settings = SessionSettingsBytes(), worn = BodiesWorn(), bags = BagsCarried(),
                                      kept = l.words.kept.Bytes(), behind = LookBehind(l),
-                                     record = SwitchOn(TestSwitch::kRecordNotOffered) ? std::vector<unsigned char>{} : state::LoadRecordPiece(state::OwnLoadRecord());
+                                     record = state::LoadRecordPiece(state::OwnLoadRecord());
     const std::string                listed = mods::Listed();
     const std::vector<unsigned char> mods(listed.begin(), listed.end()), events = EventLoadsNow();
     wire::Growing                    w; // (its size is what is written: no sum beside it to forget a part in)
@@ -81,12 +81,12 @@ session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {
     }
     // A scene here has its things in use: who was not here as it began has none of them, so it waits for the scene's end and no take is made
     // for nothing on this frame. Who was, and was cut off since, has them, and may stand in that scene still, where no press of the player
-    // it is of reaches it: it is offered a state in the scene (the twin scene-bars-cut: it waits too, and stood in a town's talk for good), and
+    // it is of reaches it: it is offered a state in the scene, and
     // after one refused there no other till the scene ends.
     // A player's own event bars nobody: the comer loads its things itself; one that could not waits for that event's end too.
-    const bool was_here = l.scene_with.Has(arriver) && !SwitchOn(TestSwitch::kSceneBarsCut);
+    const bool was_here = l.scene_with.Has(arriver);
     there.in_scene = there.in_scene && SceneRuns();
-    if (SceneRuns() && (there.in_scene || (ComesByMeeting(l, arriver) && !was_here && !OwnEventsAlone())) && !SwitchOn(TestSwitch::kStateInScene)) {
+    if (SceneRuns() && (there.in_scene || (ComesByMeeting(l, arriver) && !was_here && !OwnEventsAlone()))) {
         return {.scene = true, .refused = there.times >= kRefusalsAtOnce};
     }
     if (there.times < kRefusalsAtOnce) {
@@ -112,7 +112,7 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
         }
         return true;
     }
-    if (EventReadsUnderWay() && !SwitchOn(TestSwitch::kStateInRead)) {
+    if (EventReadsUnderWay()) {
         return true; // (before the take is made ready: made ready then, it would grow old meanwhile)
     }
     if (l.packing || state::MenuOpening() || !state::TakeStateReady(l.ready)) { // (the take made ready beside the game first)
@@ -129,7 +129,6 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
     }
     l.refused_there[arriver.row()].taken = GivesNow();
     l.refused_there[arriver.row()].taken_in_scene = SceneRuns();
-    l.refused_there[arriver.row()].in_scene = l.refused_there[arriver.row()].in_scene || (SceneRuns() && SwitchOn(TestSwitch::kFlickerRefuses)); // (the twin: the take itself bars the next, as before)
     const bool by_pages = PagesOver(l, arriver);
     job->step = by_pages ? StateJob::Step::kList : StateJob::Step::kState;
     session::FrameInput before[kMaxPlayers];
@@ -192,21 +191,9 @@ void BodiesOver(Link &l) {
 
 // A return's state let go, gone in or not, and with it the load that reads its bytes: the one way either ends.
 void StateOver(Link &l) {
-    if (!SwitchOn(TestSwitch::kLoadOutlivesRefusal)) {
-        BodiesOver(l);
-    }
+    BodiesOver(l);
     EventLoadsOver(std::exchange(l.events_ahead, {}));
     l.unpacking.reset();
-}
-
-// A case's: the hero change block as in a scene of this copy's own, from its first state on for some 15 s.
-bool BlockShut(Link &l) {
-    constexpr session::Tick kShut = 450;
-    if (!SwitchOn(TestSwitch::kBodiesShut)) {
-        return false;
-    }
-    l.shut_to = l.shut_to == 0 ? l.lockstep->Next() + kShut : l.shut_to;
-    return l.lockstep->Next() < l.shut_to;
 }
 
 // The block did not run: no state whose bodies load here goes in before it does, so till then this copy names no place (StandsHere)
@@ -215,9 +202,6 @@ void BodiesWait(Link &l) {
     BodiesOver(l);
     l.bodies_wait = true;
     LoadAtHeroChange([&l](const HeroChange &) {
-        if (BlockShut(l)) {
-            return false;
-        }
         l.bodies_wait = false;
         coop::LogLine("link: coming back: bodies load here again: a state asked for\n");
         return true;
@@ -250,7 +234,7 @@ void FormsBack(Link &l) {
         if (!form || (l.arrival && (l.unpacking || l.refusals == 0)) || !l.lockstep || BodyOf(player) == nullptr || !WorldInField()) {
             continue;
         }
-        if (BodyChrOf(player) != form->form.chr_no() && !SwitchOn(TestSwitch::kFormLost)) {
+        if (BodyChrOf(player) != form->form.chr_no()) {
             const bool monster = form->form == HeroId(HeroId::Kind::MonsterForm);
             coop::LogLine("link: player %d is in its form again (%s)\n", player.number(), monster ? "the monster" : "the Ridepod");
             if (monster) {
@@ -300,9 +284,6 @@ Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, co
         if (l.bodies.Any()) {
             EndOwnMenuHere(); // (the game has one menu, which loads into the body's own storage)
             LoadAtHeroChange([&l](const HeroChange &game) {
-                if (BlockShut(l)) {
-                    return false;
-                }
                 // What a load writes is the giver's own: found as this copy's change it would undo what came since. So what changed here
                 // is found before it; in a group with others, whose looks come on one frame, it stays behind the record for the next look.
                 // That group's record is not the giver's: this copy's frames are not summed from here till a state is in, or its
@@ -333,13 +314,13 @@ Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, co
     return ++l.bodies_frames <= kLoadFrames ? Bodies::kLoading : Bodies::kWait;
 }
 
-// Who builds here (session BuildingOf). Twin cut-builder-unplaced: a friend's body left with its editor open counts as one who builds, as before.
+// Who builds here (session BuildingOf).
 session::Building BuildingHere(const Link &l) {
     wire::PlayerSet builders;
     for (PlayerNo player : AllPlayers()) {
         builders = Builds(player) ? builders.With(wire::PlayerSet::Of(player)) : builders;
     }
-    return session::BuildingOf(SwitchOn(TestSwitch::kCutBuilderUnplaced) ? wire::PlayerSet::All() : GroupAt(l, l.lockstep->Next()), builders);
+    return session::BuildingOf(GroupAt(l, l.lockstep->Next()), builders);
 }
 
 // Whether the towns' things are looked at with the Georama mode open: its end is not to come here. On a copy cut off, whose world ends as it goes
@@ -348,19 +329,19 @@ bool LooksOpen(const Link &l) {
     return l.lockstep->CutOff() || BuildingHere(l).left;
 }
 
-// The place this copy names with its ask: none in a load, none while no body can load here (BodiesWait), or under the twins
-// (refused-waits: none where a state did not go in). While a player of its group builds, another place than any: what is built is found as the
+// The place this copy names with its ask: none in a load, none while no body can load here (BodiesWait).
+// While a player of its group builds, another place than any: what is built is found as the
 // mode ends and no state is taken before (WordsAnswered), so neither a state nor an anchor is offered meanwhile (either would hold this player at
 // rest, and in the end the group with it) and the ask is good again as the mode ends. Cut off it names none then, as before: it takes what comes.
 std::uint64_t StandsHere(const Link &l) {
-    if (BuildingHere(l).here && !l.load && !SwitchOn(TestSwitch::kReturnByAnchor)) {
+    if (BuildingHere(l).here && !l.load) {
         return l.lockstep->CutOff() ? 0 : session::kAsksAsItBuilds;
     }
-    const std::uint64_t place = l.load || l.bodies_wait || SwitchOn(TestSwitch::kReturnByAnchor) ? 0 : PlaceHere();
+    const std::uint64_t place = l.load || l.bodies_wait ? 0 : PlaceHere();
     if (l.again.Held() && place != 0 && HoldPlace() == l.again.HeldPlace()) {
         return 0; // (the hold: no state fits here, NeverHoldLook)
     }
-    return place == l.refused_place && SwitchOn(TestSwitch::kRefusedWaits) ? 0 : place;
+    return place;
 }
 
 // Where the player this copy's group is to ask stands (0: none, a rejoin's).
@@ -397,9 +378,7 @@ void HasMetGroup(Link &l, bool by_state) {
             HasMet(l, player, by_state);
         }
     }
-    if (by_state || !SwitchOn(TestSwitch::kMetByStateAlone)) {
-        l.again.HoldOver(); // (its own ask is over, whoever is there: who gave the way in may have gone out by a door as the replay ends)
-    }
+    l.again.HoldOver(); // (its own ask is over, whoever is there: who gave the way in may have gone out by a door as the replay ends)
     l.refused_place = 0;
     l.refusals = 0;
 }
@@ -457,17 +436,15 @@ void StartAtHead(Link &l, const session::OfferHead &head) {
     l.due = lockstep.Take();
     // Its own offers from here (s7-join-edges): should its player come to lead the group (the leader's copy gone), it serves the
     // next arrival at once (B4: the group's leader at the time), with the anchor it took if it came by one.
-    if (!SwitchOn(TestSwitch::kOfferFirstLeader)) {
-        l.offers = std::make_unique<session::Offers>(*l.endpoint, l.start.own, l.start.session);
-        if (!head.state) {
-            l.offers->Anchor(l.arrival->anchor(), session::LogOf(*l.due), head.group, head.before);
-        }
+    l.offers = std::make_unique<session::Offers>(*l.endpoint, l.start.own, l.start.session);
+    if (!head.state) {
+        l.offers->Anchor(l.arrival->anchor(), session::LogOf(*l.due), head.group, head.before);
     }
     FollowApplied(l, *l.due);
     FollowWords(l, *l.due, !head.state); // (by a state: this frame's words are in no record yet; by an anchor: they are, and go in once)
     SayApplied(*l.due);
     PutDue(*l.due);
-    if (head.state || head.town || SwitchOn(TestSwitch::kAnchorFrameTwice)) { // (an area start's anchor is made after its frame's: it is in its record, clocks and all, once)
+    if (head.state || head.town) { // (an area start's anchor is made after its frame's: it is in its record, clocks and all, once)
         StoryTaken(*l.due);
     }
     HoldFrame(HoldJudged(lockstep.members().At(l.due->frame)));
@@ -517,8 +494,8 @@ bool StateReturn(Link &l) {
     }
     const int                  prizes = r.within(r.take<std::int8_t>("state prizes"), -1, 1, "state prizes");
     // While an event runs at the giver's its things are in use and go with it: what does not go in now may once it is over, and the giver
-    // offers again then (StateMayFit), so such a refusal sets no hold (the twin state-in-scene: it does, as before).
-    const bool                 lasting = r.within(r.take<std::uint8_t>("state field"), 0, 1, "state field") != 0 || SwitchOn(TestSwitch::kStateInScene);
+    // offers again then (StateMayFit), so such a refusal sets no hold.
+    const bool                 lasting = r.within(r.take<std::uint8_t>("state field"), 0, 1, "state field") != 0;
     const auto                 scene_with = wire::PlayerSet::FromBits(r.take<std::uint8_t>("state scene"));
     const auto                 bags_size = static_cast<std::size_t>(r.within(r.take<std::uint32_t>("state bags"), 0, most, "state bags"));
     const unsigned char *const bags = r.bytes(bags_size, "state bags");
@@ -560,7 +537,7 @@ bool StateReturn(Link &l) {
         StateRefused(l, "a body there wears what the game does not have");
         return false;
     }
-    if (part != PartHere() && !SwitchOn(TestSwitch::kPartOwn)) { // (its map and pictures are not here: loaded, by the giver's record, before it goes in)
+    if (part != PartHere()) { // (its map and pictures are not here: loaded, by the giver's record, before it goes in)
         if (const std::optional<PlayerNo> giver = AgainGiver(l)) {
             l.again.PartRefused(*giver, part);
         }
@@ -569,15 +546,8 @@ bool StateReturn(Link &l) {
     }
     switch (BodiesLoading(l, *job, worn, mid_place, *events, *record)) {
         case Bodies::kLoading:
-            if (SwitchOn(TestSwitch::kStateMovedOnce) && l.refusals == 0) { // (a case: the place changed in the frame the load waits in)
-                StateRefused(l, "the switch state-moved-once");
-            }
             return false; // (put in a frame after it)
         case Bodies::kWait:
-            if (SwitchOn(TestSwitch::kBodiesWaitTried)) {
-                BodiesOver(l);
-                break;
-            }
             BodiesWait(l);
             StateRefused(l, "its bodies cannot load here yet");
             return false;
@@ -592,11 +562,7 @@ bool StateReturn(Link &l) {
     }
     state::PartsMs parts;
     const auto  began = std::chrono::steady_clock::now();
-    std::string why = "the twin state-refused";
-    const bool  never_in_house = SwitchOn(TestSwitch::kHouseStateRefused) && DoorBehind() != 0; // (a case: what no load mends)
-    if (never_in_house) {
-        why = "1 own things not here, the first the switch house-state-refused";
-    }
+    std::string why;
     const int prizes_here = state::PrizeTable();
     state::PrizeTableAs(prizes);
     LastWords(l); // (before the put: after it the record is the group's, and its changes are none of this copy's)
@@ -606,7 +572,7 @@ bool StateReturn(Link &l) {
     const std::optional<MenuStorage> storage = GameMenuStorage();
     BodyTreesSay("before the put", false);
     parts.Done("own view kept");
-    const bool put = !never_in_house && !SwitchOn(TestSwitch::kStateRefused) && !(SwitchOn(TestSwitch::kStateRefusedOnce) && l.refusals == 0) && state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why, job->read.get(), &parts);
+    const bool put = state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why, job->read.get(), &parts);
     KeepGameMenuStorage(storage);
     OwnViewBack();
     parts.Done("own view back");
@@ -616,9 +582,9 @@ bool StateReturn(Link &l) {
         // (snapshot_bytes.cpp: what the giver has, this copy has not, of a load: held; all made in play, "things made in play not here":
         // a later set may have none of them, so asked on, at the leader's pace, StateMayFit). What a load made here (the town's pictures, its
         // records) is set out by this copy's own history, as its counts are: loaded again, once, by the giver's record, which names each
-        // place (s10-shop-meets; before, it held and nothing was asked for). Twin own-things-stay.
+        // place (s10-shop-meets; before, it held and nothing was asked for).
         const bool own_things = lasting && why.find(" own things not here") != std::string::npos;
-        StateRefused(l, why, own_things, SwitchOn(TestSwitch::kOwnThingsStay) ? nullptr : &*record);
+        StateRefused(l, why, own_things, &*record);
         return false;
     }
     PutEventAnswer(); // (its script may not have read it yet)

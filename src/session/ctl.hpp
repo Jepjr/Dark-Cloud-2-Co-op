@@ -14,7 +14,6 @@
 // when its player left (Settle) or with its link. Only the game thread calls it.
 // DC2's differences: a word is up to one datagram (DC1: 512 bytes), for a gone word's frames and a frame's parts; an answer is a
 // datagram of its own, never on the back of a word.
-// The twin ctl-unanswered: each word sent once, never again, as a datagram alone was.
 #pragma once
 
 #include <cstddef>

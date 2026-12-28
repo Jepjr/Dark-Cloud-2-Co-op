@@ -12,7 +12,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/session/offer.hpp"
 
 namespace coop::session {
@@ -169,9 +168,6 @@ void CopyLogs::Frame() {
     if (endpoint_ == nullptr) {
         return;
     }
-    if (SwitchOn(TestSwitch::kLogFilesInline)) {
-        Work(); // the twin: the file work on the game's thread
-    }
     const long long             now = Now();
     std::lock_guard<std::mutex> hold(lock_);
     std::uint64_t               oldest = base_ + kept_.size();
@@ -275,7 +271,7 @@ void CopyLogs::Heard(const transport::Received &received) {
 }
 
 // A piece's bytes into its player's section, its whole lines to the writer.
-bool CopyLogs::TakeLines(PlayerNo from, const LogPiece &piece, bool bounded) {
+bool CopyLogs::TakeLines(PlayerNo from, const LogPiece &piece) {
     Incoming  &in = in_[from.row()];
     const bool first = piece.run != in.run;
     char       text[128];
@@ -299,7 +295,7 @@ bool CopyLogs::TakeLines(PlayerNo from, const LogPiece &piece, bool bounded) {
         in.line.append(piece.bytes, static_cast<std::size_t>(in.held - piece.offset), std::string::npos);
         in.held = piece.offset + piece.bytes.size();
     }
-    if (bounded && in.line.size() >= kLogLineMost && in.line.find('\n') == std::string::npos) {
+    if (in.line.size() >= kLogLineMost && in.line.find('\n') == std::string::npos) {
         std::snprintf(text, sizeof text, "\n[partner log: a line over %zu bytes, cut here]\n", kLogLineMost);
         in.line += text;
         if (!std::exchange(line_said_, true)) {
@@ -321,22 +317,21 @@ bool CopyLogs::TakeLines(PlayerNo from, const LogPiece &piece, bool bounded) {
 void CopyLogs::TakePiece(PlayerNo from, PeerIx link, const LogPiece &piece) {
     LogAck     answer{piece.run, 0};
     bool       first = false, lines = false;
-    const bool bounded = !SwitchOn(TestSwitch::kCopyLogUnbounded);
     {
         std::lock_guard<std::mutex> hold(lock_);
         const Incoming             &in = in_[from.row()];
-        if (bounded && piece.run != in.run && in.runs >= kLogRunsMost) { // (not answered: its copy asks on by a piece a probe)
+        if (piece.run != in.run && in.runs >= kLogRunsMost) { // (not answered: its copy asks on by a piece a probe)
             if (!std::exchange(runs_said_, true)) {
                 LogLine("partnerlog: player %d's game began %d logs: no further one is kept", from.number(), kLogRunsMost);
             }
             return;
         }
-        if (bounded && pending_.size() >= settings_.pending_most) { // (answered by what is held: the piece comes again)
+        if (pending_.size() >= settings_.pending_most) { // (answered by what is held: the piece comes again)
             if (!std::exchange(pending_said_, true)) {
                 LogLine("partnerlog: %zu bytes wait for partner-log.txt's disk: no more taken till they are written", pending_.size());
             }
         } else {
-            first = TakeLines(from, piece, bounded);
+            first = TakeLines(from, piece);
         }
         answer.held = piece.run == in.run ? in.held : 0;
         lines = !pending_.empty();
@@ -377,7 +372,7 @@ void CopyLogs::Run() {
     for (bool stop = false; !stop;) {
         {
             std::unique_lock<std::mutex> hold(lock_);
-            const auto due = [this] { return stop_ || (!pending_.empty() && !SwitchOn(TestSwitch::kLogFilesInline)); };
+            const auto due = [this] { return stop_ || !pending_.empty(); };
             if (linked_) {
                 wake_.wait_for(hold, std::chrono::milliseconds(kLogReadEveryMs), due);
             } else {
@@ -385,14 +380,11 @@ void CopyLogs::Run() {
             }
             stop = stop_;
         }
-        if (stop || !SwitchOn(TestSwitch::kLogFilesInline)) { // (the twin: Frame does it, on the game's thread)
-            Work();
-        }
+        Work();
     }
 }
 
 void CopyLogs::Work() {
-    std::lock_guard<std::mutex> files(files_lock_);
     if (const long long now = Now(); read_ms_ < 0 || now - read_ms_ >= kLogReadEveryMs) {
         read_ms_ = now;
         ReadOwn();
@@ -480,8 +472,7 @@ void CopyLogs::WriteOut(const std::string &text) {
         }
     }
     if (file_.is_open() && !full_) {
-        const bool        bounded = !SwitchOn(TestSwitch::kCopyLogUnbounded);
-        const std::size_t size = bounded ? static_cast<std::size_t>(std::min<std::uint64_t>(text.size(), settings_.file_most - written_)) : text.size();
+        const std::size_t size = static_cast<std::size_t>(std::min<std::uint64_t>(text.size(), settings_.file_most - written_));
         file_.write(text.data(), static_cast<std::streamsize>(size));
         written_ += size;
         if (size < text.size()) { // (what comes after is answered and let go, so no copy sends it again)

@@ -39,7 +39,7 @@ void AnchorLeft(Link &l) {
 constexpr session::Tick kTownLook = 15;
 bool ComesByTown(Link &l, PlayerNo arriver) {
     // (one that asks from a place plays there already: no first ask, and no town's save for it)
-    if (!l.anchor_left || l.offers->AnchorFrom() || l.offers->PlaceOf(arriver) != 0 || SwitchOn(TestSwitch::kFirstAskWaits)) {
+    if (!l.anchor_left || l.offers->AnchorFrom() || l.offers->PlaceOf(arriver) != 0) {
         return false;
     }
     const int town = l.lockstep->Next() % kTownLook == 0 ? JoinTown() : -1;
@@ -70,12 +70,12 @@ bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &comm
 // somebody stands in does (link_floor.ipp LoadRecordStart). It has heard of neither as its town loads: where the host's group stands is said
 // by words after its lockstep began, and the record comes on a channel its load does not wait for. So both go with the save. Before, the
 // friend's loads counted from its own history: alike only where both copies had loaded the same places as often, else the state was
-// refused and the two stood side by side in two games for good. Twin newcomer-own-count: neither goes, as before.
+// refused and the two stood side by side in two games for good.
 // The rows of where everyone stands, the host's own group too.
 void TownRows(const Link &l, PlayerAway (&rows)[kMaxPlayers]) {
     const wire::PlayerSet group = l.lockstep->members().Now().in;
     for (PlayerNo player : AllPlayers()) {
-        const bool here = group.Has(player) && !SwitchOn(TestSwitch::kNewcomerOwnCount);
+        const bool here = group.Has(player);
         rows[player.row()] = here ? sync::StandsAs(player) : SessionRow(player).away;
     }
 }
@@ -85,7 +85,7 @@ void TownRows(const Link &l, PlayerAway (&rows)[kMaxPlayers]) {
 std::vector<unsigned char> TownRecord(Link &l, PlayerNo comer, const PlayerAway (&rows)[kMaxPlayers]) {
     const wire::PlayerSet         group = l.lockstep->members().Now().in;
     const std::optional<PlayerNo> there = FirstThere(rows, group.With(PartedFrom(l)).Without(wire::PlayerSet::Of(comer)), TownKeyAhead(l.join_town, -1));
-    if (!there || SwitchOn(TestSwitch::kNewcomerOwnCount)) {
+    if (!there) {
         return {};
     }
     const state::LoadRecord *const record = group.Has(*there) ? &state::OwnLoadRecord() : RecordHeardOf(l, *there).Whole();

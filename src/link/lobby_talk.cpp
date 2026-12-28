@@ -17,8 +17,8 @@
 // link's Endpoint while the host plays on; its Ready is its own start (lobby RoomFor), and it arrives by its offer.
 // Start is a join at New Game (s8-join): the host's copy (seat 1, the lowest player: the
 // leader) begins New Game alone; each joiner arrives by its offer, taking the host's anchor at its own New Game's mode change
-// (link::TakeOffer), so its world is the host's (twin join-own-state: every seated player in at frame 0, each copy's New Game
-// its own, the frame 40 desync of s7-lobby). Said in the game's log: "room: player <s> in from <address>", "room: player <s>
+// (link::TakeOffer), so its world is the host's.
+// Said in the game's log: "room: player <s> in from <address>", "room: player <s>
 // left (its Bye)", "room: player <s> lost connection (<why>)", "room: this copy left the lobby: its Bye said", "room: the host
 // closed the lobby", "room: the host's copy is gone (<why>; quiet <ms> ms, <n> probes)", "room: the host closed the lobby: said
 // to <n> joiners"; on
@@ -34,7 +34,6 @@
 #include <string>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/link/copies.hpp"
 #include "coop/link/hello_ask.hpp"
 #include "coop/link/join_ask.hpp"
@@ -125,10 +124,6 @@ PeerIx SeatLink(int seat) {
     return *PeerIx::FromIndex(seat - 1);
 }
 
-bool EndsUnsaid() {
-    return SwitchOn(TestSwitch::kLobbyEndsUnsaid);
-}
-
 void SendSay(Joined &j, const session::LobbySay &say) {
     unsigned char buffer[wire::kMaxPayload];
     wire::Writer  w(buffer);
@@ -173,12 +168,11 @@ void SayRoom(transport::Endpoint &endpoint, int seat) {
 
 // The session's players: every seat the room gives (RoomSeats) and any seated past them: a seat open at Start is a player not in
 // yet, whom a friend may take in the game under way (s8-drop-in; DC1 coop_lobby.hpp LinkSeats: the link's seats, not who sat at
-// Start), as a seated one arrives by its offer. Alike on every copy (RoomSeats is the build's, the seats the host's room). `seated`:
-// those seated alone (the twin join-own-state's start, every player in at frame 0, and drop-in-refused's: as before).
-wire::PlayerSet SessionPlayers(const session::LobbyRoom &room, bool seated) {
+// Start), as a seated one arrives by its offer. Alike on every copy (RoomSeats is the build's, the seats the host's room).
+wire::PlayerSet SessionPlayers(const session::LobbyRoom &room) {
     wire::PlayerSet set;
     for (int s = 1; s <= kMaxPlayers; ++s) {
-        if ((!seated && s <= lobby::RoomSeats()) || room.seats[static_cast<std::size_t>(s - 1)].state != session::SeatState::kOpen) {
+        if (s <= lobby::RoomSeats() || room.seats[static_cast<std::size_t>(s - 1)].state != session::SeatState::kOpen) {
             set = set.With(wire::PlayerSet::Of(*PlayerNo::FromNumber(s)));
         }
     }
@@ -195,8 +189,7 @@ void Begin(std::unique_ptr<transport::Endpoint> endpoint, int seat, const sessio
     }
     Start start;
     start.own = wire::PlayerSet::Of(*PlayerNo::FromNumber(seat));
-    start.all_in = SwitchOn(TestSwitch::kJoinOwnState);
-    start.session = SessionPlayers(room, start.all_in || SwitchOn(TestSwitch::kDropInRefused));
+    start.session = SessionPlayers(room);
     std::vector<Peer> seated;
     if (centre) {
         for (int s = 1; s <= kMaxPlayers; ++s) {
@@ -316,15 +309,13 @@ void JoinerTalkFrame() {
         return;
     }
     if (lobby::Room().role != lobby::RoomRole::kJoiner) { // this copy left the lobby (its Circle): its Bye, then its Endpoint closes
-        if (!EndsUnsaid()) {
-            session::LobbySay bye = j.said;
-            bye.ready = false;
-            bye.bye = true;
-            for (int i = 0; i < kEndSays; ++i) {
-                SendSay(j, bye);
-            }
-            lobby::SessionLine("room: this copy left the lobby: its Bye said");
+        session::LobbySay bye = j.said;
+        bye.ready = false;
+        bye.bye = true;
+        for (int i = 0; i < kEndSays; ++i) {
+            SendSay(j, bye);
         }
+        lobby::SessionLine("room: this copy left the lobby: its Bye said");
         j = Joined{};
         return;
     }
@@ -357,13 +348,10 @@ void JoinerTalkFrame() {
         if (!room) {
             continue;
         }
-        if (room->closed) { // the host left its lobby (DC1 kTableClosed); under the twin no host says it
-            if (!EndsUnsaid()) {
-                lobby::SessionLine("room: the host closed the lobby");
-                JoinerOver(j, "The host closed the lobby.");
-                return;
-            }
-            continue;
+        if (room->closed) { // the host left its lobby (DC1 kTableClosed)
+            lobby::SessionLine("room: the host closed the lobby");
+            JoinerOver(j, "The host closed the lobby.");
+            return;
         }
         if (room->unfit) { // (said again to each say until the Hello's answer is judged: one ask at a time)
             if (!j.again) {
@@ -382,12 +370,11 @@ void JoinerTalkFrame() {
             return;
         }
     }
-    if (!EndsUnsaid()) { // the host's link: quiet, probed; gone by the system's word or kLobbyUnheardMs of nothing (DC1 kSilence)
-        if (const std::string gone = j.watch.Frame(*j.endpoint, HostLink(), kLobbyUnheardMs); !gone.empty()) {
-            lobby::SessionLine("room: the host's copy is gone (" + gone + "; quiet " + std::to_string(j.watch.quiet_ms()) + " ms, " +
-                               std::to_string(j.watch.probes()) + " probes)");
-            JoinerOver(j, "The host's connection was lost.");
-        }
+    // the host's link: quiet, probed; gone by the system's word or kLobbyUnheardMs of nothing (DC1 kSilence)
+    if (const std::string gone = j.watch.Frame(*j.endpoint, HostLink(), kLobbyUnheardMs); !gone.empty()) {
+        lobby::SessionLine("room: the host's copy is gone (" + gone + "; quiet " + std::to_string(j.watch.quiet_ms()) + " ms, " +
+                           std::to_string(j.watch.probes()) + " probes)");
+        JoinerOver(j, "The host's connection was lost.");
     }
 }
 
@@ -488,7 +475,7 @@ std::unique_ptr<transport::Endpoint> HostTalkFrame(std::unique_ptr<transport::En
 
 void HostTalkClose(transport::Endpoint &endpoint) {
     int told = 0;
-    if (!EndsUnsaid() && !g_talk.begun) {
+    if (!g_talk.begun) {
         session::LobbyRoom closed;
         closed.closed = true;
         unsigned char buffer[wire::kMaxPayload];
@@ -508,8 +495,8 @@ void HostTalkClose(transport::Endpoint &endpoint) {
 }
 
 void HostPlayHeard(const transport::Received &received) {
-    if (SwitchOn(TestSwitch::kDropInRefused) || lobby::Room().role != lobby::RoomRole::kHost || !lobby::RoomBegun()) {
-        return; // (the twin: a friend's say in a game under way is read and dropped, as before: its join ends unanswered)
+    if (lobby::Room().role != lobby::RoomRole::kHost || !lobby::RoomBegun()) {
+        return;
     }
     wire::Reader                           reader = received.datagram.payload("lobby say");
     const std::optional<session::LobbySay> say = session::ReadLobbySay(reader);
@@ -689,13 +676,11 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
 
 void LobbySessionEnded(const char *why) {
     lobby::RoomSessionEnded(why);
-    if (lobby::Join().stage == lobby::JoinStage::kSame && !SwitchOn(TestSwitch::kJoinKeptOver)) {
+    if (lobby::Join().stage == lobby::JoinStage::kSame) {
         lobby::EndJoin(); // (the join that began it is over with it: a split screen's pane is free to follow the first pane again)
     }
-    if (!SwitchOn(TestSwitch::kLobbyRoomKept)) { // (the twin: the start's names and the talk kept too, as before)
-        ForgetProfiles(); // (the start's names for the bags: DC1 ProfileBagsSeatsClear)
-        g_talk = Talk{};
-    }
+    ForgetProfiles(); // (the start's names for the bags: DC1 ProfileBagsSeatsClear)
+    g_talk = Talk{};
 }
 
 bool LobbyBegun() {

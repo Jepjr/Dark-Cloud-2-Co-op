@@ -9,10 +9,6 @@ std::optional<Tick> Lockstep::Leave(LeaveWhy why) {
         coop::LogLine("session: lockstep: this copy plays no session's first player: its ended said as left\n");
         why = LeaveWhy::kLeft;
     }
-    if (SwitchOn(TestSwitch::kLeaveUnsaid)) { // the twin: the copy goes with no word, as before (its silence is all the others find)
-        coop::LogLine("session: lockstep: this copy's Leave not said (the twin leave-unsaid)\n");
-        return std::nullopt;
-    }
     ComersOut();
     Tick last = -1;
     for (PlayerNo player : AllPlayers()) {
@@ -81,10 +77,9 @@ void Lockstep::Part(long long ms) {
         for (Tick frame = next_; settings_.own.Has(player) && frame <= own_last_[player.row()]; ++frame) {
             std::erase_if(SlotOf(frame, player).commands, [](const Command &command) { return AsOut(command) || AsIn(command); });
         }
-        if (!SwitchOn(TestSwitch::kWentOnOutKept)) { // (the hold's word came as it left: its out was set aside, and took it out of its own group, empty then)
-            for (std::vector<Command> &waiting : carried_[player.row()]) {
-                std::erase_if(waiting, [](const Command &command) { return AsOut(command) || AsIn(command); });
-            }
+        // (the hold's word came as it left: its out was set aside, and took it out of its own group, empty then)
+        for (std::vector<Command> &waiting : carried_[player.row()]) {
+            std::erase_if(waiting, [](const Command &command) { return AsOut(command) || AsIn(command); });
         }
     }
     for (std::optional<OutWhy> &why : not_coming_) { // (whom it took in is the old group's: none of them is out of this one)
@@ -123,7 +118,7 @@ void Lockstep::OnLeave(const wire::Datagram &datagram) {
             continue;
         }
         // (gone on before its last In, heard late: of its stay before. Noted, it put it out just as it was back, and its next Leave was not looked at)
-        if (word->why == LeaveWhy::kWentOn && InNow().Has(player) && word->last < members_.Now().pads_from[player.row()] && !SwitchOn(TestSwitch::kWentOnOutAgain)) {
+        if (word->why == LeaveWhy::kWentOn && InNow().Has(player) && word->last < members_.Now().pads_from[player.row()]) {
             continue;
         }
         gone.leave = word->last;

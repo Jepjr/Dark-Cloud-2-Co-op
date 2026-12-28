@@ -15,7 +15,7 @@
 // differs: a desync is found by asking (kPartsAsk/kPartsSay) and every frame is summed, so the files hold the sums the
 // lockstep keeps and the bytes of the frame that differs from a ring of the last kHeldFrames frames, where DC1 copied a ring
 // of 8 checks; the game's own dumps (DC1's party status, floor slots, save) are the parts' bytes here.
-// Twin desync-files-inline: written on the game thread, as DC1's were before DCO-813. A test's slow writes: Settings.slow_ms.
+// A test's slow writes: Settings.slow_ms.
 // Game-free: built alone by debug\build\selftest\session-selftest.cpp.
 #pragma once
 
@@ -87,7 +87,7 @@ public:
     // `walk_us`: how long the walk that summed and held them took (said at a desync: the hold's cost, as DC1's reg_cost).
     void Hold(Tick frame, std::vector<unsigned char> &bytes, double walk_us = 0.0);
     // The frame that finds a desync (the lockstep's): what it knows copied, the frame's held bytes with it, handed to the writer
-    // thread (started at the first), and back. Twin desync-files-inline: written here.
+    // thread (started at the first), and back.
     void Found(const Desync &desync, const LockstepSettings &settings, const std::optional<Group> &group, Tick next,
                const std::vector<std::uint64_t> &theirs, const std::function<const std::vector<std::uint64_t> *(Tick)> &kept);
     // What it holds written, the writer stopped and joined (the link's close). A desync found after it is said, not written.

@@ -17,7 +17,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/state/arena_pin.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/image.hpp"
@@ -368,9 +367,6 @@ std::uint32_t Read32(const unsigned char *at) {
 
 void coop::state::SnapshotTakeBytes(const std::vector<Region> &set, std::vector<unsigned char> &out, SnapshotPrep *prep) {
     std::vector<Region> regions = set;
-    if (SwitchOn(TestSwitch::kStateSetNoBlock)) {
-        std::erase_if(regions, [](const Region &region) { return StateHeapHolds(region.start + region.lead); });
-    }
     std::vector<std::size_t>                         first(regions.size() + 1, 0); // each region's first page in kept
     std::vector<std::pair<std::size_t, std::size_t>> runs;                         // (region, its first page)
     for (std::size_t r = 0; r < regions.size(); ++r) {

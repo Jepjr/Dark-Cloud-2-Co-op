@@ -69,7 +69,7 @@ struct Start {
     bool                 loopback_only = false;
     int                  delay = session::kDefaultDelay;
     // Every player of the session in at frame 0 (the leader's first tick), each copy from its own state: the link rows' start
-    // (both copies at one moment, the test hooks seating each player), and the twin join-own-state's (the lobby's old start).
+    // (both copies at one moment, the test hooks seating each player).
     // False: the one way in (above).
     bool all_in = false;
     // With all_in: the first player's copy serves offers all the same, and a copy apart asks to come back (testhooks link_row.cpp
@@ -158,7 +158,7 @@ struct Now {
     bool                            behind = false;
     bool                            resting = false; // its load's word lives: its players at rest by it (the load and its replay)
     // Its pace (s7-pacing): how often its frames were found starting before the group's inputs came (session pace.hpp ClockPhase),
-    // each time its frame clock moved to them (under the twin no-rephase: found, not moved).
+    // each time its frame clock moved to them.
     long long                       moves = 0;
     // Leaving (s7-leave): what this copy knows of each player's leaving (its Leave heard, its out decided or taken, the silence
     // judged), and whether this copy was itself named gone (cut off: a group of its own players).
@@ -262,7 +262,7 @@ bool WorldAllTold(PlayerNo player);
 // (transport Endpoint::Freeze); the hook holds the game thread as long. No link open: nothing.
 void FreezeForTest(long long ms);
 // A test's slow link one way (testhooks link_row.cpp DC2_ROW_LAG: s7-input-delay's row): everything this copy sends leaves `ms`
-// later from its next frame on (on top of the switches' shaping, transport LinkShape), what it reads as before. No link: nothing.
+// later from its next frame on (transport LinkShape), what it reads as before. No link: nothing.
 void LagForTest(int ms);
 // A test's slow uplink from now on (testhooks link_row.cpp DC2_ROW_RATE): this copy's sends at `kbit` a second, a far link to it (PagesOver).
 void RateForTest(int kbit);

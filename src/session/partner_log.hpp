@@ -19,7 +19,6 @@
 // on ----" where the file goes on with another player's (DC1 DCO-913: one receiver for every sender began a section a piece).
 // DC2 differs from DC1: links are rows, so what each link's copy holds is its own number (DC1 sent to one peer); the bytes come
 // and are answered on the reader thread (DC1: its receive pass); the own log is read by the writer thread too (DC1: the game's).
-// Twin partner-log-inline: the thread's work on the game thread, in Frame, as DC1's before DCO-580.
 // Game-free: built alone by debug\build\selftest\session-selftest.cpp (case logs).
 #pragma once
 
@@ -140,7 +139,7 @@ private:
     }
     void Heard(const transport::Received &received);
     void TakePiece(PlayerNo from, PeerIx link, const LogPiece &piece);
-    bool TakeLines(PlayerNo from, const LogPiece &piece, bool bounded); // lock_ held; a new run: true
+    bool TakeLines(PlayerNo from, const LogPiece &piece); // lock_ held; a new run: true
     void TakeAck(PeerIx link, const LogAck &ack);
     void SendTo(PeerIx link, Outgoing &to, long long now);
     void Run();
@@ -167,7 +166,6 @@ private:
     bool                    linked_ = false; // on a link: its own log is read
     bool                    stop_ = false;
 
-    std::mutex    files_lock_; // Work's: held by this object's thread; by the game thread under the twin alone
     std::ifstream own_log_;
     std::uint64_t read_at_ = 0;
     long long     read_ms_ = -1;

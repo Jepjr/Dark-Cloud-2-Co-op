@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/link/link.hpp"
 #include "coop/session/ctl.hpp"
 #include "coop/transport/socket.hpp"
@@ -41,11 +40,10 @@ inline void KnowCopies(session::Ctl &ctl, const Start &start) {
     }
 }
 
-// The players of the copy that plays one, for as long as the link is open, whoever leaves the Roster and comes back meanwhile (twin peer-forgotten:
-// every player is taken for one of this copy's, what a player's leave left of it before, when each player's record held it and was cleared).
-// The session's answer, never the link's: a joiner reaches every other copy by the host's (twin link-for-copy, session ctl.cpp).
+// The players of the copy that plays one, for as long as the link is open, whoever leaves the Roster and comes back meanwhile.
+// The session's answer, never the link's: a joiner reaches every other copy by the host's (session ctl.cpp).
 inline wire::PlayerSet CopyOf(const session::Ctl &ctl, PlayerNo of) {
-    return SwitchOn(TestSwitch::kPeerForgotten) ? wire::PlayerSet::All() : ctl.CopyOf(of);
+    return ctl.CopyOf(of);
 }
 
 // Who goes as `goes` take a way out (a copy goes whole: one link, one place), and who stays, of the players `present`. here: on a copy that goes, its

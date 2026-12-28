@@ -11,7 +11,6 @@
 #include <system_error>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/arrival_document.hpp"
 #include "coop/state/game_api.hpp"
@@ -197,10 +196,8 @@ void TitleMode(int *loop_no, INIT_LOOP_ARG *arg) {
     *arg = INIT_LOOP_ARG{}; // (map 0: the developer menu's "beginning" row's title, mainloop.cpp)
     // MainLoop's mode exit, which a session's end leaves its area by, turns the retail debug mode on for the developer menu it
     // goes to: this copy goes to the title, a player's, where a boot has it off (kept on, the next game played with the debug
-    // keys live: R3 the floor's debug menu, Select and Start out of the place). The twin session-kept: left on, as before.
-    if (!SwitchOn(TestSwitch::kSessionKept)) {
-        DebugFlag = 0;
-    }
+    // keys live: R3 the floor's debug menu, Select and Start out of the place).
+    DebugFlag = 0;
 }
 
 void EndingMode(int *loop_no, INIT_LOOP_ARG *arg, bool first) {
@@ -272,7 +269,7 @@ bool TakeAnchorMode(const Anchor &anchor, int *loop_no, INIT_LOOP_ARG *arg, std:
         *why = "its document did not load (error " + std::to_string(manager.error.code) + ")";
         return false;
     }
-    if (save != nullptr && GetSaveData() == save && !SwitchOn(TestSwitch::kOptionsTaken)) { // (the twin: the leader's options, as before)
+    if (save != nullptr && GetSaveData() == save) {
         const std::int32_t fast_time = save->config.fast_time;
         save->config = own;
         save->config.fast_time = fast_time;
@@ -281,9 +278,8 @@ bool TakeAnchorMode(const Anchor &anchor, int *loop_no, INIT_LOOP_ARG *arg, std:
                 static_cast<int>(own.vibration), static_cast<int>(own.message_speed), static_cast<int>(own.damage_off),
                 static_cast<int>(own.caption_off), static_cast<int>(own.rot_normal), static_cast<int>(fast_time));
     }
-    if (!SwitchOn(TestSwitch::kAnchorSpotOwn)) { // (the load above left none: its row is no autosave)
-        SpotWaits(anchor.spot);
-    }
+    // (the load above left none: its row is no autosave)
+    SpotWaits(anchor.spot);
     *loop_no = anchor.loop;
     std::memcpy(static_cast<void *>(arg), anchor.arg.data(), sizeof(INIT_LOOP_ARG));
     DebugFlag = anchor.debug; // (outside the save: MainLoop clears it, the retail debug menu sets it)
@@ -329,7 +325,7 @@ void TakeAnchorArea(const Anchor &anchor) {
     // The scene's block: the area's LoopInit decides its music and the scripts read its maps from the leader's values, not from
     // what this copy's way here left (a lobby joiner's own New Game kept its title song: title.cpp's New Game exit).
     CScene *scene = GetMainScene();
-    if (anchor.scene && scene != nullptr && !SwitchOn(TestSwitch::kAnchorSceneOwn)) {
+    if (anchor.scene && scene != nullptr) {
         scene->skip_load_bgm = anchor.scene->skip_load_bgm;
         scene->skip_play_bgm = anchor.scene->skip_play_bgm;
         scene->GetActiveBgmInfo()->vol = anchor.scene->bgm_vol; // (what this copy's title left there is not the leader's: a scene with no song keeps it)

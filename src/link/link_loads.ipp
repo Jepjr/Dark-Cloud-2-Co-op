@@ -71,7 +71,7 @@ void FollowApplied(Link &l, const session::Due &due) {
                 l.went[out->player.row()] = l.went[out->player.row()] && !session::SaidQuit(out->why); // (named left once: LeftElsewhere)
                 if (parted && BodyOf(out->player) != nullptr && !l.stands.Has(out->player)) { // (by no door of this step: it went to
                     l.went[out->player.row()] = true;                                         // meet another group, or its state did not
-                    StepOutOrStand(l, out->player, !SwitchOn(TestSwitch::kCutEndsTaker), true, out->lacks >= 0 || l.lockstep->CutOff()); // go in); its event here first
+                    StepOutOrStand(l, out->player, true, true, out->lacks >= 0 || l.lockstep->CutOff()); // go in); its event here first
                 }
             }
         }
@@ -96,21 +96,16 @@ void JoinTaken(Link &l) {
 }
 
 // The players a first arrival asks (s7-join-edges; B4, DC1 v0.4: the group's leader at the time serves): every other copy's, the
-// one whose player leads answering with its offer (the others note the ask: whichever leads next serves it). The twin
-// offer-first-leader: the session's first player's copy alone, as before.
+// one whose player leads answering with its offer (the others note the ask: whichever leads next serves it).
 wire::PlayerSet AskedOf(const Link &l) {
-    return (SwitchOn(TestSwitch::kOfferFirstLeader) ? CopyOf(*l.first) : l.start.session).Without(l.start.own);
+    return l.start.session.Without(l.start.own);
 }
 
 // The player whose input carries the offers' In commands: the group's leader now (the member table's: handed over by a Lead command, or to the
-// lowest left when it goes out); nothing when this copy does not play it, or its group asks another (session who_serves.hpp). The twin
-// offer-first-leader: the session's first player, on its own copy alone, as before.
+// lowest left when it goes out); nothing when this copy does not play it, or its group asks another (session who_serves.hpp).
 std::optional<PlayerNo> OfferingPlayer(const Link &l) {
     if (!l.lockstep || !l.offers || l.lockstep->LeadsOut()) {
         return std::nullopt;
-    }
-    if (SwitchOn(TestSwitch::kOfferFirstLeader)) {
-        return l.start.own.Has(*l.first) && !l.start.arrives ? l.first : std::nullopt;
     }
     const std::optional<PlayerNo> leader = l.lockstep->members().Now().leader;
     return leader && l.start.own.Has(*leader) && !MeetingWith(l) ? leader : std::nullopt; // (one that comes to another takes nobody in)
@@ -133,16 +128,12 @@ bool AnchorWanted(const Link &l) {
     return open;
 }
 
-// An arriver's word from its offer's head on, said by its reader thread (session ArrivalWord): set as it starts to arrive. Not
-// under the twins word-on-frame (its game thread's next frame makes it, as before) and join-waits (no word).
+// An arriver's word from its offer's head on, said by its reader thread (session ArrivalWord): set as it starts to arrive.
 // `refused`, `before`: after an offer whose state did not go in here (session ArrivalWord).
 wire::PlayerSet StepsWith(const Link &l) { // whom this copy steps with as it asks (its first arrival: nobody)
     return l.lockstep ? l.lockstep->StepsWith() : wire::PlayerSet{};
 }
 void StartArrivalWord(Link &l, PlayerNo own, std::uint32_t refused = 0, std::shared_ptr<session::LoadWord> before = nullptr) {
-    if (SwitchOn(TestSwitch::kWordOnFrame) || SwitchOn(TestSwitch::kJoinWaits)) {
-        return;
-    }
     l.arrival_word = std::make_shared<session::ArrivalWord>(*l.endpoint, l.start.own, own, l.leader, StepsWith(l), std::clamp(l.start.delay, 0, session::kMaxDelay),
                                                              refused, std::move(before));
     std::shared_ptr<session::ArrivalWord> word = l.arrival_word;
@@ -169,7 +160,7 @@ void ArrivalPump(Link &l) {
 // An arriver's word, its player at rest from its commanded frame, set as its Endpoint's answer once its head says the frame.
 void SetWord(Link &l) {
     session::Arrival &arrival = *l.arrival;
-    if (!arrival.head() || arrival.head()->town || l.word || SwitchOn(TestSwitch::kJoinWaits)) {
+    if (!arrival.head() || arrival.head()->town || l.word) {
         return;
     }
     if (l.arrival_word) { // (its reader thread made it as the head came: the same word, taken here)
@@ -217,26 +208,21 @@ void Feed(Link &l) {
 void MakeOffers(Link &l, std::vector<session::Command> &commands) {
     session::Lockstep &lockstep = *l.lockstep;
     // A copy that comes back to the place it stands in, the leader's too, is offered the state as it is now (s8-state-offer): taken as
-    // it asked, whatever any anchor's age, no wait for a place's start. Twin return-by-anchor: never, as before.
+    // it asked, whatever any anchor's age, no wait for a place's start.
     // Any other that comes back (its player in the group, held, or out of it before: s7-drop-hold) is offered only a kept anchor
     // no older than kAnchorKeptFrames (its replay fits its word's cap at half again the group's pace: the review's root D),
     // never one to come (its player would stand in the group at rest by its word to the next area start, past its word's
     // cap): else its ask waits, the old anchor kept while it does, for the leader's next area start's. A fresh arriver takes
     // the anchor kept for it at any age, as s8-join's (an old one's replay can reach the cap: the ledger), or the next area
-    // start's when none is kept (it waits at its boot, behind the game's loading card). Twin join-anchor-young: every
-    // arriver's anchor bounded, an old one let go at the ask and a fresh arriver offered one to come (the 12-14 join HANG).
+    // start's when none is kept (it waits at its boot, behind the game's loading card).
     const std::optional<session::Tick> kept = l.offers->AnchorFrom();
     const bool young = kept && lockstep.Next() - *kept <= kAnchorKeptFrames;
-    const bool all_bounded = SwitchOn(TestSwitch::kJoinAnchorYoung);
-    if (all_bounded && kept && !young && !l.offers->Waiting().empty()) {
-        l.offers->Drop(); // (none while an offer reads it: the arriver waits for that one's end)
-    }
     for (PlayerNo arriver : l.offers->Waiting()) {
         if (NewcomerSaid(l, arriver, commands)) {
             continue; // (it comes by a town: link_newcomer.ipp)
         }
         const std::uint32_t arrival = SessionRow(arriver).away.number;
-        if (lockstep.IsNotComing(arriver) || (lockstep.Silent(arriver) && !SwitchOn(TestSwitch::kSilentAsked)) || (((sync::Had().apart.Away() >> arriver.row() & 1u) != 0) && l.comings.WentOn(arriver, arrival))) {
+        if (lockstep.IsNotComing(arriver) || lockstep.Silent(arriver) || (((sync::Had().apart.Away() >> arriver.row() & 1u) != 0) && l.comings.WentOn(arriver, arrival))) {
             continue; // (its copy quit; or its game died since it asked; or it went on, and is out again, or its word of it in, before it is offered anew: s9-meet-leave)
         }
         if (!lockstep.Serves(arriver)) { // (in the group: its copy is apart, its missing frames held at once)
@@ -284,7 +270,7 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
             commands.push_back(session::Make(session::OutCommand{arriver, why_out}));
             continue;
         }
-        if (!head && (back || all_bounded) && l.offers->AnchorFrom() && !young) {
+        if (!head && back && l.offers->AnchorFrom() && !young) {
             NotServed(l, arriver, "no state goes in and the anchor is too old", elsewhere, barred);
             continue;
         }
@@ -463,10 +449,8 @@ bool Return(int *loop_no, INIT_LOOP_ARG *arg) {
     SetLockstepInputs(false);
     SetFrameStartHook(nullptr);
     state::HoldReset();
-    if (!l.time_back) {
-        state::StepTimeEnd();
-        SoundOutEnd();
-    }
+    state::StepTimeEnd();
+    SoundOutEnd();
     l.frames_started = false;
     return TakeOffer(loop_no, arg); // (the session's records start again there, as every arriver's: RecordsAnew)
 }
@@ -541,12 +525,8 @@ bool GiveUpJoin(Link &l, int *loop_no, INIT_LOOP_ARG *arg) {
 
 // The leader's save did not load here (DC1 DCO-4165, JoinLoadUnread): this copy never came in, so the group is told that its player leaves, as
 // one who quits, and its seat and its hero are free at once; heard by nobody, its silence says it, as before. Then the join ends as one given
-// up; the title is the caller's. The twin unread-plays-on: the link closed and nothing more, so its mode went on with no session.
+// up; the title is the caller's.
 void SaveUnread(Link &l, const char *why) {
-    if (SwitchOn(TestSwitch::kUnreadPlaysOn)) {
-        Close(why);
-        return;
-    }
     if (l.ctl && l.arrival && l.arrival->head()) {
         const session::OfferHead &head = *l.arrival->head();
         const wire::PlayerSet     group = head.group.in.With(head.in_now).Without(l.start.own);
@@ -712,7 +692,7 @@ bool Open(const Start &start, std::unique_ptr<transport::Endpoint> endpoint, std
                 TakeIntoRoster(l, player, start.heroes[player.row()]);
             }
         }
-    } else if (start.returns && (leads || !SwitchOn(TestSwitch::kOfferFirstLeader))) { // (whichever leads next serves: StartAtHead's rule)
+    } else if (start.returns) { // (whichever leads next serves: StartAtHead's rule)
         l.offers = std::make_unique<session::Offers>(*l.endpoint, start.own, start.session);
     }
     StartFrames();
@@ -764,9 +744,7 @@ bool TakeOffer(int *loop_no, INIT_LOOP_ARG *arg) {
     if (!globals) {
         coop::LogLine("link: arriving: offer %u not taken: %s\n", head.number, anchor ? why.c_str() : "its bytes are not an anchor");
         SaveUnread(l, "the leader's anchor did not load");
-        if (!SwitchOn(TestSwitch::kUnreadPlaysOn)) {
-            SessionForget(loop_no, arg); // (its next mode the title, whatever the anchor's document set)
-        }
+        SessionForget(loop_no, arg); // (its next mode the title, whatever the anchor's document set)
         return false;
     }
     TakeGlobals(*globals);
@@ -811,9 +789,7 @@ void AreaStart(int loop_no) {
         state::TakeAnchorArea(*l.taken);
         if (!head.town && !TakeSwapValues(l.taken->coop)) { // (a town's save starts a place of its own: nobody's values go with it)
             SaveUnread(l, "the leader's anchor did not load: its players' values are not this copy's");
-            if (!SwitchOn(TestSwitch::kUnreadPlaysOn)) {
-                EndSession("the leader's anchor did not load"); // (the place is loaded: its mode ends for the title)
-            }
+            EndSession("the leader's anchor did not load"); // (the place is loaded: its mode ends for the title)
             return; // (else it would play on with the group and part from it at once)
         }
         l.taken.reset(); // (its frames started as it took the anchor's document: TakeOffer)

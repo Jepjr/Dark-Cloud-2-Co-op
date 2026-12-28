@@ -98,7 +98,7 @@ std::vector<unsigned char> AnchorBytes(const Anchor &anchor) {
     w.put(static_cast<std::uint32_t>(anchor.coop.size()));
     w.bytes(anchor.coop.data(), anchor.coop.size());
     bytes.resize(w.ok() ? w.size() : 0);
-    if (bytes.empty() || SwitchOn(TestSwitch::kAnchorRaw)) {
+    if (bytes.empty()) {
         return bytes;
     }
     std::vector<unsigned char> packed; // (DC1 DCO-257, DCO-673: what a join or resync sends goes packed, the state set's LZ)
@@ -107,10 +107,6 @@ std::vector<unsigned char> AnchorBytes(const Anchor &anchor) {
 }
 
 bool AnchorUnpack(const std::vector<unsigned char> &bytes, std::vector<unsigned char> &form) {
-    if (SwitchOn(TestSwitch::kAnchorRaw)) {
-        form = bytes;
-        return true;
-    }
     return SnapshotUnpack(bytes, form);
 }
 
@@ -126,10 +122,8 @@ std::optional<Anchor> AnchorFromBytes(const std::vector<unsigned char> &bytes) {
     const unsigned char *from = r.bytes(arg, "anchor arg");
     anchor.arg.assign(from != nullptr ? from : nullptr, from != nullptr ? from + arg : nullptr);
     anchor.debug = r.take<std::int32_t>("anchor debug");
-    if (!SwitchOn(TestSwitch::kAnchorAreaUnchecked)) {
-        r.within(anchor.debug, 0, 1, "anchor debug"); // (DebugFlag: mainloop.cpp sets it off, on, or the other of the two)
-        CheckArea(r, anchor);
-    }
+    r.within(anchor.debug, 0, 1, "anchor debug"); // (DebugFlag: mainloop.cpp sets it off, on, or the other of the two)
+    CheckArea(r, anchor);
     anchor.count = r.within(r.take<std::uint8_t>("anchor count"), 0, 1, "anchor count");
     anchor.credit = r.within(r.take<std::uint8_t>("anchor credit"), 0, kMostCredit, "anchor credit");
     anchor.pad = TakeText(r, kMostText, "anchor pad");

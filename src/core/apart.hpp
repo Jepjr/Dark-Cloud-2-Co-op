@@ -13,7 +13,6 @@
 #include <utility>
 
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 
 namespace coop {
 
@@ -84,7 +83,7 @@ public:
                 continue;
             }
             Apart &now = of_[row];
-            if (step.kind <= ApartStep::Kind::kParts && !SwitchOn(TestSwitch::kTestHoldForgets) && std::exchange(holds_[row], false)) {
+            if (step.kind <= ApartStep::Kind::kParts && std::exchange(holds_[row], false)) {
                 now = held_[row]; // (what the group's commands say goes on under a test's hold: its release leaves it so, s14-return-looks)
             }
             switch (step.kind) {
@@ -115,7 +114,7 @@ public:
             stale_ = stale_ || step.stale;
             for (int row = 0; row < kMaxPlayers; ++row) {
                 holds_[row] = false;
-                const bool quit = (step.quit >> row & 1u) != 0 && !SwitchOn(TestSwitch::kCutQuitHere);
+                const bool quit = (step.quit >> row & 1u) != 0;
                 of_[row] = (step.players >> row & 1u) != 0 ? Apart::kParted : quit ? Apart::kQuit : of_[row] == Apart::kParted ? Apart::kHere : of_[row];
             }
         }

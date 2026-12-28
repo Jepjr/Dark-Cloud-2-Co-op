@@ -5,7 +5,6 @@
 #include <type_traits>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 
 namespace coop::session {
 
@@ -170,7 +169,7 @@ ReadyDecision ReadyTable::Decide(ReadyPick pick) {
     } else if (pick == ReadyPick::kStartNow && start_now_) {
         outcome = ReadyOutcome::kStartNow;
         why = "START NOW";
-    } else if (Accepted() == Asked() && !SwitchOn(TestSwitch::kReadyNoAutostart)) {
+    } else if (Accepted() == Asked()) {
         outcome = ReadyOutcome::kStartAll;
         why = "everyone accepted: it starts by itself";
     } else if (pick != ReadyPick::kNone) {
@@ -179,13 +178,9 @@ ReadyDecision ReadyTable::Decide(ReadyPick pick) {
     if (outcome == ReadyOutcome::kWaiting) {
         return {};
     }
-    if (outcome == ReadyOutcome::kCancel && SwitchOn(TestSwitch::kReadyCancelStarts)) { // (the twin: taken as START NOW)
-        outcome = ReadyOutcome::kStartNow;
-    }
     ReadyDecision decision{outcome, kind_, starter_, {}, Asked()};
     if (outcome != ReadyOutcome::kCancel) {
-        const bool            all = outcome == ReadyOutcome::kStartNow && SwitchOn(TestSwitch::kReadyStartNowAll);
-        const wire::PlayerSet along = all ? Asked() : Accepted();
+        const wire::PlayerSet along = Accepted();
         decision.goes = wire::PlayerSet::Of(*starter_).With(along);
         decision.stays = Asked().Without(along);
         LogLine("ready: %s: %s: starts with %s; left behind: %s\n", KindName(kind_), why, Names(decision.goes).c_str(), Names(decision.stays).c_str());

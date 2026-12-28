@@ -249,7 +249,7 @@ public:
     // This copy serves no offer from here (its players leave: the link's Close, before its Leave; DC1 StarJoinsSayGaveUp): each
     // arriver it made an offer or that asked is told at once (kGivenUp, on the link's channel: said again until it is answered;
     // DC1 JoinGaveUpSay), and every ask after is answered so until the Endpoint closes, so an arriver never waits for a leader
-    // that left (the twin join-giveup-untold: nothing said, as before).
+    // that left.
     void GiveUp(Ctl &ctl);
 
     // The reader thread's (Duty::kOffer): an ask answered from what the game thread made, under the lock.
@@ -470,11 +470,11 @@ private:
 };
 
 // Whom an arriver tells that its players rest: every player but its own, for another may come to the same group at that moment, and waits for these frames
-// as the rest do (in no head yet; twin rest-told-now); but not whom it still steps with as it asks (`company`: Lockstep::StepsWith), who
-// would take its players for resting (twin rest-told-company).
+// as the rest do (in no head yet); but not whom it still steps with as it asks (`company`: Lockstep::StepsWith), who
+// would take its players for resting.
 wire::PlayerSet RestToldTo(const OfferHead &head, wire::PlayerSet asked, wire::PlayerSet own, wire::PlayerSet company);
 // ... and whose frames say how far they rest: the group's it comes to as the offer was made (OfferHead::in_now; its giver is in it). Not that of the anchor,
-// which may be from before some of it were in, and no other group's, whose frame numbers are its own (twin rest-told-session).
+// which may be from before some of it were in, and no other group's, whose frame numbers are its own.
 wire::PlayerSet RestMovedBy(const OfferHead &head, wire::PlayerSet own);
 
 // An arriver's word from its offer's head on (s7-drop-hold, the review's root D; B5): set as its Endpoint's kRest answer as it
@@ -482,12 +482,12 @@ wire::PlayerSet RestMovedBy(const OfferHead &head, wire::PlayerSet own);
 // its arriver, makes the LoadWord that says its players at rest from the head's commanded frame, answering every frame message
 // after: so its group never waits on its game thread (in a load, or a hitch, as the head comes). It reads only the datagram and
 // what it was given here, through the checked reader. The game thread takes the word once made (Word): the same one, so nothing
-// it said is said otherwise. The twin word-on-frame: not set (the game thread makes the word at its next frame, as before).
+// it said is said otherwise.
 class ArrivalWord {
 public:
     // `own`: this copy's players; `arriver`: its player an offer names; `leader`: the players of the copy asked, whose head alone is taken;
     // `company`: the group this copy still steps in as it asks (none: empty); `delay`: the link's. Told is everybody who may wait for these frames, not
-    // the copy asked alone (twin rest-told-asked): RestToldTo; answered is the group in the head: RestMovedBy.
+    // the copy asked alone: RestToldTo; answered is the group in the head: RestMovedBy.
     // `refused`, `before`: after an offer whose state did not go in, that offer's number and its word, said until the next head
     // comes (its player stands in the group at rest by it until the leader takes it out).
     ArrivalWord(transport::Endpoint &endpoint, wire::PlayerSet own, PlayerNo arriver, wire::PlayerSet leader, wire::PlayerSet company, int delay,

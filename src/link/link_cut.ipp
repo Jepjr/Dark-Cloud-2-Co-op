@@ -19,7 +19,7 @@ WordsHad::Numbers NumbersNow(bool large) {
 
 // This copy's first frame cut off, up to where its own group begins (FollowApart): the last step's late looks are still of everyone together.
 bool FirstCut(const Link &l) {
-    return l.lockstep->CutOff() && PlayersOf(sync::Had().group) != l.start.own && !SwitchOn(TestSwitch::kCutNoParting);
+    return l.lockstep->CutOff() && PlayersOf(sync::Had().group) != l.start.own;
 }
 bool CutBefore(const Link &l) {
     return l.lockstep->CutOff() && !FirstCut(l);
@@ -27,7 +27,7 @@ bool CutBefore(const Link &l) {
 
 // Whether somebody of the group is named gone, its copy perhaps alive (Lockstep::PartsAfter): on every copy alike.
 bool SomebodyDropped() {
-    return sync::Had().apart.Dropped() != 0 && !SwitchOn(TestSwitch::kDroppedStaysGone);
+    return sync::Had().apart.Dropped() != 0;
 }
 
 // What a look found, kept for a cut to come (session kept_looks.hpp). Not on a copy cut off before this frame: it tells its own as it finds it.
@@ -38,12 +38,7 @@ void KeepLook(Link &l, sync::Changed changed, sync::ThingsSaid things, const Wor
     if (sync::Had().apart.Any()) {
         l.lockstep->ToldThrough(l.words.kept_looks.step()); // (numbered as it is found, for who is apart: PartsAfter)
     }
-    std::optional<session::Tick> held;
-    for (PlayerNo player : AllPlayers()) { // (the twin's alone: the players this copy itself holds)
-        const std::optional<session::Tick> from = SwitchOn(TestSwitch::kLooksByOwnHold) && !l.start.own.Has(player) ? l.lockstep->SilenceHeld(player) : std::nullopt;
-        held = from ? std::min(held.value_or(*from), *from) : held;
-    }
-    l.words.kept_looks.Keep(Link::Words::Look{std::move(changed), std::move(things), sync::Had().epoch, before, NumbersNow(true)}, held, SomebodyDropped());
+    l.words.kept_looks.Keep(Link::Words::Look{std::move(changed), std::move(things), sync::Had().epoch, before, NumbersNow(true)}, SomebodyDropped());
 }
 
 // Everyone together: the look that nothing is said of, kept alone.
@@ -67,10 +62,9 @@ void LookTogether(Link &l, bool slow) {
 }
 
 // Of what the step `step` changed: whether it is told as it is found. On a cut copy nothing from before its group may lack a frame of its
-// players, and nothing in its first frame cut off: that is kept, and told from there (TellSinceCut). Twin cut-no-parting: DC1's fault before
-// coop-apartsync ("her play since the drop was lost"), a cut copy that tells nothing of its own.
+// players, and nothing in its first frame cut off: that is kept, and told from there (TellSinceCut).
 bool Told(const Link &l, session::Tick step) {
-    return !l.lockstep->CutOff() || (!SwitchOn(TestSwitch::kCutNoParting) && !FirstCut(l) && step >= l.lockstep->CutAt().lacks_from);
+    return !l.lockstep->CutOff() || (!FirstCut(l) && step >= l.lockstep->CutAt().lacks_from);
 }
 
 // What says "so many more" of a step its old group may have taken as it did: put aside until that group says which of its frames it has
@@ -117,9 +111,7 @@ void TellAsideOfCompany(Link &l, const sync::Changed &changed, const sync::Thing
     number += static_cast<std::uint32_t>((changed.world.size() + kWorldWordsMost - 1) / kWorldWordsMost);
     for (const WorldThing &thing : things) {
         ++l.words.said;
-        if (!SwitchOn(TestSwitch::kWorldWordsUnsent)) {
-            l.words.kept.Found(session::WorldCommand{own, epoch, ++number, 0, {}, thing}, group, true);
-        }
+        l.words.kept.Found(session::WorldCommand{own, epoch, ++number, 0, {}, thing}, group);
     }
 }
 

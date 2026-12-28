@@ -217,8 +217,7 @@ Closed Quit() {
         EndSession("its Quit Game");
         return closed;
     }
-    const bool first = g_link.first && g_link.start.own.Has(*g_link.first);
-    const bool ended = first && !SwitchOn(TestSwitch::kEndedAsLeft); // (the twin ended-as-left: a plain leave, as before)
+    const bool ended = g_link.first && g_link.start.own.Has(*g_link.first);
     const Closed closed = Close("its Quit Game", false, ended ? session::LeaveWhy::kEnded : session::LeaveWhy::kLeft);
     EndSession(ended ? "its Quit Game: it ended the session for every player" : "its Quit Game");
     return closed;
@@ -303,7 +302,7 @@ void CloseEnded(Link &l) {
         loan::MonicaLeaves(); // (while every player is here: the scene's own return of her things knows one bag, the game's)
     }
     const session::LeaveWhy why = scene == EndingScene::kFirst ? session::LeaveWhy::kFirstEnding : session::LeaveWhy::kLastEnding;
-    Close("the game's ending", false, SwitchOn(TestSwitch::kEndingAsLeft) ? session::LeaveWhy::kLeft : why);
+    Close("the game's ending", false, why);
     EndingAlone(own);
 }
 
@@ -348,16 +347,15 @@ Closed Close(const char *why, bool ending, session::LeaveWhy leave, long long an
     if (!ending) {
         PaceBehind(false);
     }
-    // Its offers given up first: an arriver it serves, or that asked, is told at once (s7-join-edges; DC1 StarJoinsSayGaveUp);
-    // the twin join-giveup-untold says nothing (the arriver waits to its own bound).
-    if (g_link.offers && !g_unsaid && !SwitchOn(TestSwitch::kJoinGiveupUntold)) {
+    // Its offers given up first: an arriver it serves, or that asked, is told at once (s7-join-edges; DC1 StarJoinsSayGaveUp).
+    if (g_link.offers && !g_unsaid) {
         g_link.offers->GiveUp(*g_link.ctl);
     }
     // before anything is torn down (DC1 DCO-952); nothing said by a test's crash (DropForTest)
     const std::optional<session::Tick> left = g_unsaid ? std::nullopt : g_link.lockstep->Leave(leave);
     coop::LogLine("link: leave (%s): %s\n", why,
                   left ? ("this copy's players leave after frame " + std::to_string(*left)).c_str()
-                      : g_unsaid ? "not said (a test's crash)" : "not said (the twin leave-unsaid)");
+                      : "not said (a test's crash)");
     closed.held = !g_unsaid && g_link.lockstep->Flush(kFlushMs, answers_ms);
     closed.last = Status();
     coop::LogLine("link: closed at frame %lld (%s): %s\n", static_cast<long long>(g_link.lockstep->Next()), why,
@@ -376,10 +374,8 @@ Closed Close(const char *why, bool ending, session::LeaveWhy leave, long long an
     SetLockstepInputs(false);
     SetFrameStartHook(nullptr);
     state::HoldReset(); // a hold's acts undone: unlinked, the world holds as the game's own pause and menu do
-    if (!g_link.time_back) { // the platform's clock and this copy's audio as before the open
-        state::StepTimeEnd();
-        SoundOutEnd();
-    }
+    state::StepTimeEnd(); // the platform's clock and this copy's audio as before the open
+    SoundOutEnd();
     g_link.offers.reset();
     g_link.arrival.reset();
     g_link.lockstep.reset();

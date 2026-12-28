@@ -7,7 +7,6 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "coop/core/switches.hpp"
 #include "coop/state/checksum.hpp"
 #include "coop/state/game_api.hpp"
 #include "coop/state/rand_streams.hpp"
@@ -82,8 +81,8 @@ void CharactersPart(Fields &fields) {
     }
     // The villagers' table is the town's alone. A floor's start leaves the last town's in it (CScene::Initialize clears none of it, LoadVillager
     // does), no load of a floor makes it and no anchor carries it, so there it is each copy's own past, and nothing on a floor reads it into the
-    // world (s10-floor-meets-again). Twin villagers-on-floor: summed there too, as before.
-    if (PortLoopNo == LOOP_DUNGEON && !coop::SwitchOn(coop::TestSwitch::kVillagersOnFloor)) {
+    // world (s10-floor-meets-again).
+    if (PortLoopNo == LOOP_DUNGEON) {
         return;
     }
     for (int i = 0; i < scene->villager_mngr.data_num; ++i) { // (a photo's pose: a draw once set it on one copy; its motion told a frame later)

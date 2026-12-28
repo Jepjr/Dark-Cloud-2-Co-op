@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "coop/core/switches.hpp"
 #include "coop/core/log_line.hpp"
 
 namespace coop::session {
@@ -208,7 +207,6 @@ bool TickCommands::Heard(PlayerNo sender, std::span<const Command> commands) {
     }
     list.assign(commands.begin(), commands.end());
     heard_[sender.row()] = true;
-    rank_[sender.row()] = heard_count_++;
     return true;
 }
 
@@ -218,10 +216,6 @@ std::vector<TickCommands::Entry> TickCommands::InOrder() const {
         if (heard_[player.row()]) {
             senders.push_back(player);
         }
-    }
-    // The twin (commands-as-heard): each copy applies them in the order it heard them, so two copies' tables can part.
-    if (SwitchOn(TestSwitch::kCommandsAsHeard)) {
-        std::sort(senders.begin(), senders.end(), [this](PlayerNo a, PlayerNo b) { return rank_[a.row()] < rank_[b.row()]; });
     }
     std::vector<Entry> entries;
     for (PlayerNo sender : senders) {

@@ -6,7 +6,6 @@
 #include <limits>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 
 namespace coop::session {
 namespace {
@@ -15,7 +14,7 @@ bool SameStream(const WorldCommand &a, const WorldCommand &b) {
     return a.player == b.player && a.epoch == b.epoch;
 }
 bool More(const WorldCommand &words) { // (the rest of its look follows)
-    return words.more && !SwitchOn(TestSwitch::kWordsHalfIn);
+    return words.more;
 }
 
 } // namespace
@@ -92,14 +91,12 @@ bool KeptWords::Add(const WorldCommand &words, wire::PlayerSet has) {
     return true;
 }
 
-void KeptWords::Found(const WorldCommand &words, wire::PlayerSet has, bool said_here) {
-    if (said_here || !SwitchOn(TestSwitch::kWordsForgotten)) {
-        Add(words, has);
-    }
+void KeptWords::Found(const WorldCommand &words, wire::PlayerSet has) {
+    Add(words, has);
 }
 
 bool KeptWords::Heard(const WorldCommand &words) {
-    if (kept_.size() >= kMostHeard && !SwitchOn(TestSwitch::kWordsHeardUnbounded)) {
+    if (kept_.size() >= kMostHeard) {
         if (!std::exchange(heard_said_, true)) {
             coop::LogLine("session: %zu of the world's words kept, no frame taken meanwhile: no more heard till some go", kept_.size());
         }
@@ -109,17 +106,12 @@ bool KeptWords::Heard(const WorldCommand &words) {
 }
 
 void KeptWords::Given(const WorldCommand &words) {
-    if (!SwitchOn(TestSwitch::kWordsForgotten)) {
-        Add(words, {});
-    }
+    Add(words, {});
 }
 
 std::vector<WorldCommand> KeptWords::Arrives(const WorldCommand &words, WordsHad &had) {
     if (had.Has(words.player, words.epoch, words.number)) {
         return {};
-    }
-    if (SwitchOn(TestSwitch::kWordsForgotten)) {
-        return {words}; // (the twin keeps none, so it holds none)
     }
     if (words.number != had.HereOf(words.player, words.epoch) + 1) {
         return {};
@@ -231,9 +223,6 @@ std::size_t KeptWords::LetGo(const WordsHad &had, wire::PlayerSet apart) {
 }
 
 void KeptWords::Moved() {
-    if (SwitchOn(TestSwitch::kWordsForgotten)) {
-        kept_.clear(); // (the twin: "what it heard is in the record it takes")
-    }
     for (Kept &kept : kept_) {
         std::fill(std::begin(kept.told), std::end(kept.told), Tick{0});
         kept.lacked = kept.given = -1;
@@ -241,9 +230,6 @@ void KeptWords::Moved() {
 }
 
 std::vector<unsigned char> KeptWords::Bytes() const {
-    if (SwitchOn(TestSwitch::kWordsForgotten)) {
-        return {}; // (the twin: no copy's list went to an arriver)
-    }
     std::vector<unsigned char> bytes(kept_.size() * (1 + 2 + kMaxCommandBytes));
     wire::Writer               w(bytes.data(), bytes.size());
     for (const Kept &kept : kept_) {

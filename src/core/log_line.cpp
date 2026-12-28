@@ -1,8 +1,6 @@
 // log_line.cpp: every log line of ours through one call (log_line.hpp; DCO2-NEW-coop-s7-logq). Jep, 2026-12-14.
 #include "coop/core/log_line.hpp"
 
-#include "coop/core/switches.hpp"
-
 #include <atomic>
 #include <cstdarg>
 #include <cstddef>
@@ -24,28 +22,16 @@ struct Sink {
 };
 Sink g_sink;
 
-// A line on the caller's thread, one write: the way with no sink, and the twin log-direct (every line of ours before this fix,
-// fprintf(stderr) on the thread that said it: a write the disk or the console holds holds that thread's frame).
+// A line on the caller's thread, one write: the way with no sink.
 void Direct(std::string_view line) {
     std::string out(line);
     out.push_back('\n');
     std::fwrite(out.data(), 1, out.size(), stderr);
 }
 
-// The twin log-pieces: the line, then its end, two writes on the caller's thread (bags.cpp, bodies.cpp and loan.cpp wrote theirs
-// so): another thread's line, the game logger's among them, can land between the two and run this one into it.
-void Pieces(std::string_view line) {
-    std::fwrite(line.data(), 1, line.size(), stderr);
-    std::fputc('\n', stderr);
-}
-
 void One(std::string_view line) {
-    if (SwitchOn(TestSwitch::kLogPieces)) {
-        Pieces(line);
-        return;
-    }
     const LineFn sink = g_sink.line.load(std::memory_order_acquire);
-    if (sink == nullptr || SwitchOn(TestSwitch::kLogDirect)) {
+    if (sink == nullptr) {
         Direct(line);
         return;
     }
