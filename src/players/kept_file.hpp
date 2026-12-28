@@ -53,7 +53,6 @@ void Another(const std::filesystem::path &path);
 // written under a name of its own beside its place first ("<save>.new-bags"), and once every one is there they are moved over the old
 // ones. A failure before the first move touches nothing of the older save; at a later one the files moved so far are put back. What a crash left under
 // those names is never read, and the next save writes over it. Not finished at the next read (DC1 wrote that and dropped it, cc4e588f5).
-// The twin save-slot-direct: each file straight into its place, one that fails is a line in the log.
 class Together {
 public:
     explicit Together(const std::filesystem::path &save) : save_(save) {}

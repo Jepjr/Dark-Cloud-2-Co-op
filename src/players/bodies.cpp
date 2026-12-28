@@ -187,17 +187,14 @@ HeroId GameHero() {
 }
 
 // The player whose body the game's own is: the one in who plays what it was loaded as, the badge of a place that players on badges began,
-// else the game's active person (the Roster's hero). The twin hero-by-number: the lowest player in, whoever it plays.
+// else the game's active person (the Roster's hero).
 std::optional<PlayerNo> GameBodyPlayer() {
-    if (SwitchOn(TestSwitch::kHeroByNumber)) {
-        return roster::LowestIn();
-    }
     return roster::PlayerOf(g_place.badge.value_or(Character::Hero(GameHero())));
 }
 
 // Who leads those players now (place_lead.hpp LeadOf).
 template <class Among> std::optional<PlayerNo> LeadOf(Among among) {
-    return lead::LeadOf(among, SwitchOn(TestSwitch::kLentLeads) ? 0u : loan::LentBits());
+    return lead::LeadOf(among, loan::LentBits());
 }
 
 // The player whose body the game loads as a place starts (place_lead.hpp Starts), by the SHARED rows of who comes into it. The persons to lend
@@ -205,10 +202,10 @@ template <class Among> std::optional<PlayerNo> LeadOf(Among among) {
 // before and after PlaceBody.
 std::optional<PlayerNo> StartsPlace() {
     const CUserDataManager *user = GetUserDataMan();
-    if (user == nullptr || SwitchOn(TestSwitch::kHeroByNumber) || SwitchOn(TestSwitch::kPlaceBodyStory)) {
+    if (user == nullptr) {
         return GameBodyPlayer();
     }
-    return lead::Starts(GlobalsNow(), SwitchOn(TestSwitch::kLentLeads) ? 0u : lead::Lends(user->party_member, loan::LentBits()));
+    return lead::Starts(GlobalsNow(), lead::Lends(user->party_member, loan::LentBits()));
 }
 
 // The room of a player's further body, by the two numbers alone, never by who loaded first (DC1 coop_party_gapstandin.ipp:8 BodyBlockPair,
@@ -274,12 +271,6 @@ void NewPlace(Place place, CScene *scene, mgCMemory *arena) {
     g_place.game = -1;
     g_place.badge.reset();
     StartLifetime(Lifetime::kFloor); // every record of the place's lifetime, every player's and the place's own (records.hpp)
-    if (const std::optional<PlayerNo> lowest = roster::LowestIn(); SwitchOn(TestSwitch::kPlaceBodyStory) && lowest && !roster::PlayerOf(Character::Hero(GameHero()))) {
-        roster::Apply(roster::SetCharacter{*lowest, Character::Hero(GameHero())}); // the twin place-body-story: whoever is lowest, as before
-    }
-    if (SwitchOn(TestSwitch::kHeroByNumber)) { // the twin: the persons dealt again by number at every place's start
-        roster::DealByNumber(Character::Hero(GameHero()));
-    }
 }
 
 // Room for kMaxPlayers - 1 further bodies, at the place's start, whoever is joined (a player arriving later finds its room).
@@ -371,7 +362,7 @@ s16 OwnMonster(PlayerNo player, const CUserDataManager &user) {
 void PlaceBody() {
     CUserDataManager             *user = GetUserDataMan();
     const std::optional<PlayerNo> starts = StartsPlace();
-    if (!starts || user == nullptr || SwitchOn(TestSwitch::kPlaceBodyStory) || SwitchOn(TestSwitch::kHeroByNumber)) {
+    if (!starts || user == nullptr) {
         return;
     }
     const s16       form = loan::MonicaForm();
@@ -481,9 +472,7 @@ bool LoadBody(Body &body, const LoadsInto &room, std::span<u8> read, CUserDataMa
     }
     state::BodyTexturesIn(); // (from the pool's far end: the world's textures lie alike whenever a body came)
     const s16 global_form = user->monster_id;
-    if (!SwitchOn(TestSwitch::kFormGlobal)) { // (the twin: whatever number stands there, as before)
-        user->monster_id = form;
-    }
+    user->monster_id = form;
     const int ok = [&] {
         const ViewForLoad view(body.chr);
         return SetupMainUnit(read, room.buffer, room.stacks, room.texb, scene, user, body.chr, town);
@@ -592,7 +581,7 @@ void LoadBodies(std::span<u8> read, CUserDataManager *user, int town) {
     g_place.game = game ? game->row() : -1;
     if (game) {
         const Character plays = *roster::CharacterOf(*game);
-        g_place.badge = plays.badge() && !SwitchOn(TestSwitch::kPlaceBodyStory) ? std::optional<Character>(plays) : std::nullopt;
+        g_place.badge = plays.badge() ? std::optional<Character>(plays) : std::nullopt;
         BodyRow(*game).chr = roster::CharacterOf(*game)->OwnBody().chr_no();
     }
     for (int r = 0; r < kRooms; ++r) {
@@ -652,9 +641,6 @@ void BindSessionFields() {
     if (user == nullptr) {
         Say("players: no user data at the place's start: the swap set is not bound");
         return;
-    }
-    if (SwitchOn(TestSwitch::kWornPartLate)) {
-        WornStart();
     }
     swap::BindAddress(&BattleParamater, sizeof BattleParamater, "BattleParamater");
     swap::Bind(&user->active_chr_no, sizeof user->active_chr_no, "active_chr_no");
@@ -863,14 +849,14 @@ bool TakesGameStorage(PlayerNo player) {
             return false;
         }
     }
-    return g_place.game == player.row() && g_place.game_parts[0] != nullptr && g_place.game_arena != nullptr && !SwitchOn(TestSwitch::kOwnBodyInRoom);
+    return g_place.game == player.row() && g_place.game_parts[0] != nullptr && g_place.game_arena != nullptr;
 }
 
 // Whether the player, coming in beside others, waits for a rod: in a town the fishing's things lie in the game's own body's storage, whoever's
 // rod it is (editloop.cpp:1360; a floor lends none, dng_main.cpp:1091), so no body loads there meanwhile. By whose storage it is, never by where
 // this copy's body lies: one that went into a room here (the storage failed) waits as long as on the copy that has it in the storage.
 bool WaitsForRod(PlayerNo player) {
-    if (g_place.place != Place::kTown || SubGameRunning() == 0 || g_place.game != player.row() || SwitchOn(TestSwitch::kOwnBodyInRoom)) {
+    if (g_place.place != Place::kTown || SubGameRunning() == 0 || g_place.game != player.row()) {
         return false;
     }
     for (PlayerNo each : AllPlayers()) {
@@ -896,7 +882,7 @@ bool LoadJoinersBody(PlayerNo player, int wanted) {
     const std::optional<Character> character = roster::CharacterOf(player);
     CUserDataManager              *user = GetUserDataMan();
     if (body.loaded || body.refused || InPlace(player) || g_place.scene == nullptr || !Resident() || !character || user == nullptr ||
-        !WorldInField() || SwitchOn(TestSwitch::kBodyAtStart)) {
+        !WorldInField()) {
         return false;
     }
     ResetBody(player); // (one whose load failed as the place began still holds that load's entries and its room)
@@ -933,7 +919,7 @@ bool LoadJoinersBody(PlayerNo player, int wanted) {
     for (const int storage : storages) { // (all in this one frame: a player taken in here without a body would be seen by nobody till the next place)
         const bool        game = storage == kGames;
         const MenuStorage games = GameStorage();
-        const LoadsInto   into = game ? LoadsInto{g_place.game_parts.data(), SwitchOn(TestSwitch::kOwnBodyArena) ? g_place.arena : g_place.game_arena, games.buffer,
+        const LoadsInto   into = game ? LoadsInto{g_place.game_parts.data(), g_place.game_arena, games.buffer,
                                                 games.stacks, games.texb, true}
                                       : Into(g_place.rooms[storage]);
         body.mid_place = true;
@@ -1049,7 +1035,7 @@ bool GroundAt(const float *at) {
 // beside who is here then, as one who comes into a running place does. By the place's own ground, so alike on every copy.
 // Whether it stays where it was.
 static bool StandOnGround(PlayerNo player, const float *at, CCharacter2 *beside) {
-    if (beside == nullptr || GroundAt(at) || SwitchOn(TestSwitch::kDoorPlaceStays)) {
+    if (beside == nullptr || GroundAt(at)) {
         return true;
     }
     sceVu0FVECTOR here{}, spot{};
@@ -1150,7 +1136,7 @@ void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
     FloorRow(player).body.reset();
     FloorRow(player).door = door;
     SessionRow(player).away = now;
-    if (!in_place || SwitchOn(TestSwitch::kModPlaceCutLost)) {
+    if (!in_place) {
         swap::ModPlaceValuesOver(player); // (parted in place, it never left: its word of another place ends them then, sync-world PutOwn)
     }
     trade::Moved(); // (a question up between it and who stays, on both sides of the way)
@@ -1171,10 +1157,6 @@ static void FieldsOfBody(PlayerNo player) {
     CUserDataManager *user = GetUserDataMan();
     const s16         chr = static_cast<s16>(body.chr);
     const s16         form = body.chr == USER_CHARA_MONSTER ? static_cast<s16>(body.from.monster) : loan::MonicaForm(); // (what it was loaded by, or left with; a hero's: PlaceBody)
-    if (SwitchOn(TestSwitch::kBagCopy)) { // the twin bag-copy: the bag starts as a copy of the one in the game's record
-        std::memcpy(swap::StagedCopy(player, &user->used_data), static_cast<const void *>(&user->used_data), sizeof user->used_data);
-        std::memcpy(swap::StagedCopy(player, &user->money), &user->money, sizeof user->money);
-    }
     std::memcpy(swap::StagedCopy(player, &user->active_chr_no), &chr, sizeof chr);
     std::memcpy(swap::StagedCopy(player, &user->monster_id), &form, sizeof form);
     for (int i = 0; i < kParts; ++i) {
@@ -1237,16 +1219,15 @@ bool JoinPlace(PlayerNo player) {
         // (nobody held them, the session's first place: the game's own values become the player's, the bag the player's own record
         // in: swap::BindKept's resting player)
         swap::Handover(holder ? std::optional<PlayerNo>(holder->player()) : std::nullopt, player);
-        if (CUserDataManager *user = GetUserDataMan(); !holder && user != nullptr && !SwitchOn(TestSwitch::kFirstHolderTakesGlobals)) {
+        if (CUserDataManager *user = GetUserDataMan(); !holder && user != nullptr) {
             // The battle view and its time statics are no part of the anchor's document: as nobody held them, they are this
             // copy's own leftovers (a joiner's from before the anchor, the host's from its load), so the game's own routines
             // build the player's anew from the shared world, as its constructor does, for the record's active hero or form, as
-            // the game's SetActiveChrNo does (the twin first-holder-takes-globals: this copy's leftovers;
-            // DCO2-NEW-coop-s7-continue-slot).
+            // the game's SetActiveChrNo does (DCO2-NEW-coop-s7-continue-slot).
             BattleParamater.Initialize();
             BattleParamater.SetChrNo(user->active_chr_no);
         }
-        if (CUserDataManager *user = GetUserDataMan(); user != nullptr && (badge || user->active_chr_no != body.chr) && !SwitchOn(TestSwitch::kPlaceBodyStory)) {
+        if (CUserDataManager *user = GetUserDataMan(); user != nullptr && (badge || user->active_chr_no != body.chr)) {
             // (another held the globals as its body was loaded, and its own copy is from before: its fields say the body it has, alike on a
             // copy that arrived, where nobody held them)
             user->monster_id = static_cast<s16>(body.from.monster);
@@ -1257,7 +1238,7 @@ bool JoinPlace(PlayerNo player) {
         ReadBodyFilesAhead(g_place.place == Place::kTown); // (a player may join in this place: LoadJoinersBody)
         return true;
     }
-    if (!body.loaded || (body.mid_place && !WorldInField()) || g_place.comes_in.Waits(player, WaitsForRod(player))) { // (a scene began since it loaded: no body comes into one)
+    if (!body.loaded || (body.mid_place && !WorldInField()) || g_place.comes_in.Waits(player)) { // (a scene began since it loaded: no body comes into one)
         return false;
     }
     FieldsOfBody(player);
@@ -1288,9 +1269,7 @@ bool JoinPlace(PlayerNo player) {
         TakeWayOut(player, resident->player());
     }
     swap::Enter(player, false);
-    if (!SwitchOn(TestSwitch::kHpShared)) { // the twin hp-shared: its battle view stays a copy of the first player's
-        BattleParamater.SetChrNo(body.chr); // the game's own rebuild of the battle view for this hero (census 5.2)
-    }
+    BattleParamater.SetChrNo(body.chr); // the game's own rebuild of the battle view for this hero (census 5.2)
     swap::Leave(player, false);
     AwayNoMore(player, resident);
     FloorRow(player).body = BodySlot::FromSlot(0); // its passes see it in slot 0 (shape a)
@@ -1346,9 +1325,6 @@ bool PlayersValuesFit(const unsigned char *data, std::size_t size) {
 // The session's fields the game's own globals are (BindSessionFields) take their values here, before the place's start, as on the giver: what
 // that start writes in one (InitTakePhoto's CameraTexb) it writes in the holder's on both. Then each player's battle view (views_carried.ipp).
 bool TakePlayersValues(const unsigned char *data, std::size_t size) {
-    if (SwitchOn(TestSwitch::kAnchorNoValues)) { // (the twin: what this copy's session and its place's start gave them)
-        return true;
-    }
     CUserDataManager *user = GetUserDataMan();
     if (user == nullptr || !PlayersValuesFit(data, size)) {
         Say("players: FAULT: the anchor's values of every player (%zu bytes) are not taken: %s", size, user == nullptr ? "no user data here" : "they are not this copy's");
@@ -1375,7 +1351,7 @@ void StartPlayersSession() {
 // The place's members: players whose SHARED floor row holds a body (in this place at this tick). The leader, whose values
 // the game's globals hold between passes, is the lowest member whose person is not lent (loan.hpp): what the game runs
 // outside a pass (a scene the place starts, the story's scripts, the next place's own body) is the story's, and a lent person
-// is not the story's (SD 122: every cutscene keeps the save's party), nor is a badge. With no member the story's the lowest. The twin lent-leads: the lowest member, lent or not. leaving: a member on its way out.
+// is not the story's (SD 122: every cutscene keeps the save's party), nor is a badge. With no member the story's the lowest. leaving: a member on its way out.
 std::optional<PlayerNo> Leader(std::optional<PlayerNo> leaving) {
     return LeadOf([leaving](PlayerNo player) { return player != leaving && FloorRow(player).body.has_value(); });
 }
@@ -1453,16 +1429,14 @@ void LeaveBody(PlayerNo player) {
 // The player's six scene entries let go, each once, whoever holds them: the game, when they are in the scene (the globals hold this
 // player's values: the place's end empties the scene, CScene::Initialize), else co-op, from the player's swap copies or, before it
 // joined, this row's table. The game's own body is no other case: out of the scene, its entries are in its player's copies too.
-// Twin entries-twice: a further body's table is let go though its player joined, the game body's never, as before.
 // The line counts what lay in the scene as it was seen there (EntriesSeen), so entries let go by both, or by none, show.
 static void EndEntries(PlayerNo player, Body &body) {
     if (body.held_by == Body::Entries::kNone) {
         return;
     }
-    const bool twice = SwitchOn(TestSwitch::kEntriesTwice);
     const bool scene = body.held_by == Body::Entries::kSwap && swap::InGlobals(player);
-    const bool row = twice ? !body.game_body : body.held_by == Body::Entries::kRow;
-    const bool copies = !twice && !row && !scene && g_place.scene != nullptr;
+    const bool row = body.held_by == Body::Entries::kRow;
+    const bool copies = !row && !scene && g_place.scene != nullptr;
     const int  seen = body.in_scene >= 0 ? body.in_scene : SeenInScene(body);
     int        ended = 0;
     for (int i = 0; i < kParts; ++i) {
@@ -1651,7 +1625,7 @@ void LoadBank(PlayerNo player, Body &body) {
 }
 
 // The game emptied the character sound port and loaded one body's bank (loaded's): every other member's bank is gone, and is
-// loaded again beside it. The twin chara-port-one: every other body takes loaded's bank, as one port of one bank gives it.
+// loaded again beside it.
 void KeepBanks(const CActionChara *loaded) {
     if (!SessionOpen() || g_place.scene == nullptr || loaded == nullptr) {
         return;
@@ -1660,13 +1634,6 @@ void KeepBanks(const CActionChara *loaded) {
         Body &body = BodyRow(player);
         if (!InPlace(player) || !body.loaded || body.object == nullptr || body.object == loaded || PassingPlayer() == player) {
             continue; // (the passing player's: the bank the game just loaded is its own)
-        }
-        if (SwitchOn(TestSwitch::kCharaPortOne)) {
-            body.object->sound_info.foot_se_bank = loaded->sound_info.foot_se_bank;
-            body.object->sound_info.foot_sound_id = -1;
-            body.object->sound_info.se_bank = loaded->sound_info.se_bank;
-            body.object->sound_info.se_bank_2 = loaded->sound_info.se_bank_2;
-            continue;
         }
         LoadBank(player, body);
     }
@@ -1850,8 +1817,7 @@ void EmptyRoom(Room &room) {
 } // namespace
 
 void GoneBodiesOut() {
-    if (g_place.scene == nullptr || g_place.arena == nullptr || InPass() || Measure() != nullptr || !WorldInField() ||
-        SwitchOn(TestSwitch::kGoneBodyKept)) { // (a scene may hold on to a body's parts: after it)
+    if (g_place.scene == nullptr || g_place.arena == nullptr || InPass() || Measure() != nullptr || !WorldInField()) { // (a scene may hold on to a body's parts: after it)
         return;
     }
     const auto start = std::chrono::steady_clock::now();
@@ -1880,7 +1846,7 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
     while (const std::optional<trade::Change> change = trade::ChangeNow()) { // each player's own change, the lowest first
         const Character now = roster::WhoseBody(change->player, change->to);
         const bool      floors = seal::GivesKept(now); // (the floor's rule, before the body changes)
-        if (!roster::CharacterFree(now, change->player) && !floors && !SwitchOn(TestSwitch::kKeptHeroPicked)) { // (another's since the pick: no body changes that the Roster refuses)
+        if (!roster::CharacterFree(now, change->player) && !floors) { // (another's since the pick: no body changes that the Roster refuses)
             trade::ChangeRefused(change->player);
             Say("players: trade: player %d's change to hero %d refused: it is another's now", change->player.number(), now.number());
             continue;
@@ -1911,14 +1877,12 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
     trade::Ran();
     Say("players: trade: players %d and %d trade heroes %d and %d (refusal %d)", due->first.number(), due->second.number(),
         first->number(), second->number(), static_cast<int>(refusal));
-    if (!SwitchOn(TestSwitch::kTradeLeadLate)) {
-        FollowLeader(); // (the persons changed players: a lent one's player gives the lead to the story's person's, before a pass asks who leads)
-    }
+    FollowLeader(); // (the persons changed players: a lent one's player gives the lead to the story's person's, before a pass asks who leads)
     if (roster::In(due->first)) { // (one named gone since the yes has no body here to change: the Roster's row alone)
         ChangeCharacter(due->first, *second, first->badge().has_value(), monica, game);
         changed.push_back(due->first);
     }
-    if (roster::In(due->second) && !SwitchOn(TestSwitch::kTradeOneSide)) { // the twin: the second of the two keeps its body
+    if (roster::In(due->second)) {
         ChangeCharacter(due->second, *first, second->badge().has_value(), monica, game);
         changed.push_back(due->second);
     }
@@ -1946,10 +1910,9 @@ void CoopSeamActorAddress(void *address, int size, const char *name) {
 
 namespace {
 // A door's arrival runs for every member: a place with members, its resident's values in the globals, outside any pass (the
-// door's routines run from the town loop's event answer, outside the passes; inside one, the passing member's alone). The
-// twin arrival-game-body: the game's own body alone, as before.
+// door's routines run from the town loop's event answer, outside the passes; inside one, the passing member's alone).
 bool ArrivalEachBody() {
-    return !InPass() && Resident() && ResidentHolds() && !SwitchOn(TestSwitch::kArrivalGameBody);
+    return !InPass() && Resident() && ResidentHolds();
 }
 
 void ArrivalPasses(void (*place)(CScene *), CScene *scene) {
@@ -2006,7 +1969,7 @@ void ArrivalStep() {
     const Arrival                   arrival = *std::exchange(g_arrival, std::nullopt);
     const std::optional<ResidentNo> resident = Resident();
     CCharacter2 *const              first = resident ? BodyOf(resident->player()) : nullptr;
-    if (first == nullptr || SwitchOn(TestSwitch::kArrivalRestStays)) {
+    if (first == nullptr) {
         return;
     }
     constexpr float kMoved = 24.0f; // (nearer: the others stand beside it still)
@@ -2197,13 +2160,6 @@ void CoopSeamDngReady() {
     for (PlayerNo player : AllPlayers()) {
         Body &body = BodyRow(player);
         if (body.loaded && !body.game_body) {
-            if (SwitchOn(TestSwitch::kCharaPortOne)) {
-                body.object->sound_info.foot_se_bank = MainChara__2->sound_info.foot_se_bank;
-                body.object->sound_info.foot_sound_id = -1;
-                body.object->sound_info.se_bank = MainChara__2->sound_info.se_bank;
-                body.object->sound_info.se_bank_2 = MainChara__2->sound_info.se_bank_2;
-                continue;
-            }
             LoadBank(player, body);
         }
     }

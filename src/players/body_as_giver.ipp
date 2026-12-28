@@ -81,9 +81,6 @@ GiverBody BodyNow(PlayerNo player) {
     out.in = InPlace(player) ? 1 : 0;
     out.worn = body.from;
     if (out.in != 0) {
-        if (SwitchOn(TestSwitch::kWornMenuLoads)) { // (the twin: what its record says, as before)
-            out.worn = WornNow(*user, body.chr);
-        }
         out.worn.monster = MonsterIdOf(player, user);
     }
     out.room = body.game_body ? kGameRoom : body.room;
@@ -285,11 +282,7 @@ bool LoadAs(PlayerNo player, const Worn &worn, bool keeps, Way way, const Stood 
     // (the battle view with the active body, as the game sets both before a load: a hero's action script asks it for the hero's weapon, and
     // the player's view here may be a monster form's, which has none: the resident's, as it was put in the place to be loaded: InWhile)
     const auto active = [user](int chr) {
-        if (SwitchOn(TestSwitch::kLoadViewLate)) {
-            user->active_chr_no = static_cast<s16>(chr);
-        } else {
-            user->SetActiveChrNo(chr);
-        }
+        user->SetActiveChrNo(chr);
     };
     bool loaded = false;
     if (way == Way::kHeroChange) {
@@ -380,7 +373,7 @@ void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
         return; // (the rest in the next frame)
     }
     const auto                          start = std::chrono::steady_clock::now();
-    const std::array<bool, kMaxPlayers> moved = SwitchOn(TestSwitch::kBodiesInPlaceAlone) ? std::array<bool, kMaxPlayers>{} : RoomsAsGiver(bodies.worn);
+    const std::array<bool, kMaxPlayers> moved = RoomsAsGiver(bodies.worn);
     const bool                          any = std::any_of(moved.begin(), moved.end(), [](bool one) { return one; });
     for (PlayerNo player : AllPlayers()) { // (one's textures may have to go where another's stood)
         if (const std::optional<MenuStorage> storage = StorageOf(player); bodies.due[player.row()] && storage) {
@@ -404,9 +397,6 @@ void LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
         std::string totals = state::RegisterTotals(), unlike;
         bool        loaded = false;
         for (const Way way : ways) {
-            if (out && way == Way::kHeroChange && SwitchOn(TestSwitch::kBodyOutOneWay)) {
-                continue;
-            }
             Stood stood, again;
             loaded = LoadAs(player, worn, keeps, way, nullptr, stood, game);
             ++loads;
@@ -574,7 +564,7 @@ bool BodiesWornWellFormed(const unsigned char *worn) {
 BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place, std::vector<EventLoad> events,
                            std::shared_ptr<const state::GiverArenas> arenas) {
     BodiesToLoad bodies;
-    if (!arenas || SwitchOn(TestSwitch::kBodiesUnloaded)) {
+    if (!arenas) {
         return bodies;
     }
     const std::vector<unsigned char> bytes(worn, worn + kWornBytes); // (BodiesWornWellFormed, asked before)
@@ -584,18 +574,17 @@ BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMa
     bodies.fishing = g_place.place == Place::kTown && (fishing.player != 0 || TownFishes());
     bodies.events = std::move(events);
     bodies.mid_place = mid_place;
-    const bool alone = SwitchOn(TestSwitch::kBodiesInPlaceAlone);
     for (PlayerNo player : AllPlayers()) {
         const GiverBody                  wanted = GiverOf(bodies.worn, player), here = BodyNow(player);
         const std::optional<MenuStorage> storage = StorageOf(player);
-        if (wanted.room != kNoRoom && here.room == kNoRoom && HeroId::FromChrNo(wanted.worn.hero) && !alone && !SwitchOn(TestSwitch::kGiverBodyMissing)) {
+        if (wanted.room != kNoRoom && here.room == kNoRoom && HeroId::FromChrNo(wanted.worn.hero)) {
             bodies.due[player.row()] = true; // (none here at all: MissingBodyComes)
             continue;
         }
-        if (wanted.room == kNoRoom || !HeroId::FromChrNo(wanted.worn.hero) || !storage || storage->buffer == nullptr || (alone && (wanted.in == 0 || here.in == 0))) {
+        if (wanted.room == kNoRoom || !HeroId::FromChrNo(wanted.worn.hero) || !storage || storage->buffer == nullptr) {
             continue; // (a body on one copy alone: the state's check says so)
         }
-        bodies.due[player.row()] = (!alone && wanted.room != here.room) || (wanted.in != 0 && here.in != 0 && !SameFiles(wanted.worn, here.worn)) ||
+        bodies.due[player.row()] = wanted.room != here.room || (wanted.in != 0 && here.in != 0 && !SameFiles(wanted.worn, here.worn)) ||
                                    !Unlike(*storage, *bodies.arenas).empty();
     }
     return bodies;

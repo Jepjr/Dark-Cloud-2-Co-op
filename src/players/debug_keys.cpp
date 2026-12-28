@@ -14,10 +14,9 @@
 // makes them the session's: one press takes everyone to one place, by one copy's decision (DC1: the host's level select moved
 // both players). The debug keys that act in place (the chord's DebugFlag, the floor's and town's debug moves) stay on the
 // step's pads; DebugFlag is summed (state\world_parts.cpp "debug"). Alone in the session, or with nobody in (the plain game),
-// every key is the game's own. The twin debug-leave-own: every key acts as the game ran it.
+// every key is the game's own.
 #include <cstdio>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/core/log_line.hpp"
@@ -51,7 +50,7 @@ int PlayersIn() {
 // The one place the stand-down is checked: more than one player is in the session (the Roster, the same on every copy at the
 // same tick, so the step's two keys stand down on every copy alike).
 bool StandsDown() {
-    return !SwitchOn(TestSwitch::kDebugLeaveOwn) && PlayersIn() > 1;
+    return PlayersIn() > 1;
 }
 
 void SayStoodDown(const char *what) {

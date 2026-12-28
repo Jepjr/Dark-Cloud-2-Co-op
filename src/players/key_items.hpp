@@ -14,7 +14,7 @@
 //   - A floor's own keys (kind 26) stay its group's: no word of them is said, so the game's own clearing as a group leaves a floor
 //     (CheckItemDngKey) takes them from that group alone, and whoever stands on the floor still has them (DC1 RingLostGateKey).
 //   - Each has an id, so one key two groups spend is gone once; those the game counts are a number, and both groups' count goes in.
-// With nobody in (the plain game) the list follows the one board and changes nothing. The twin key-items-own: each player's own, as before.
+// With nobody in (the plain game) the list follows the one board and changes nothing.
 #pragma once
 
 #include <array>
@@ -31,7 +31,7 @@ namespace coop::keys {
 // Whether the item is one everyone shares: the game's kinds 26 (dungeon keys), 27 (story items), 21 (the Badge Box) and 29 (the
 // Aquarium), and the Camera, the Photo Album, the Help Receiver, the Cooking Stove and the Medal Holder.
 bool Shared(int item_no);
-// Whether the world's one list holds it now: shared, someone in, and the list not each player's own (the twin key-items-own).
+// Whether the world's one list holds it now: shared, and someone in.
 bool OneForAll(int item_no);
 
 void Settle(); // first in the world's step (passes.cpp)

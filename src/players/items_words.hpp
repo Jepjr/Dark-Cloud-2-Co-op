@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/items_between.hpp"
 
 namespace coop::between {
@@ -89,7 +88,7 @@ inline std::optional<std::uint32_t> PutIn(Rows &rows, PlayerNo player, int index
     }
     // A new item over one that landed: the old one's id is not its name, and its own comes last. Not for the receiver alone: a seat that changed its
     // profile has the same item, under the same id, go to another, so that id is never told again.
-    if (in != kTo || SwitchOn(TestSwitch::kItemsReseatDrops)) {
+    if (in != kTo) {
         WordAt(rows, player, index - in + kId) = 0;
     }
     return std::nullopt;
@@ -111,7 +110,7 @@ inline std::vector<std::array<std::uint32_t, kCells>> ReseatIn(Rows &rows, Playe
             }
             if (parcel->receipt == End::kNone) {
                 std::copy_n(&WordAt(rows, giver, slot * kParcelWords), kCells, left.emplace_back().begin());
-            } else if (!SwitchOn(TestSwitch::kItemsReseatBack)) { // (it landed: it is of no away bag any more, told before the id, so no group takes the id's end for its way back)
+            } else { // (it landed: it is of no away bag any more, told before the id, so no group takes the id's end for its way back)
                 WordAt(rows, giver, slot * kParcelWords + kFrom) = 0;
             }
             WordAt(rows, giver, slot * kParcelWords + kId) = 0;
@@ -124,7 +123,7 @@ inline std::vector<std::array<std::uint32_t, kCells>> ReseatIn(Rows &rows, Playe
 // where it played on by itself, counts nowhere.
 inline bool MovedFrom(Rows &rows, PlayerNo decider, std::uint32_t id) {
     for (PlayerNo taker : AllPlayers()) {
-        if (id != 0 && WordAt(rows, taker, kMovedAt + decider.row()) == id && !SwitchOn(TestSwitch::kItemsMovedCounts)) {
+        if (id != 0 && WordAt(rows, taker, kMovedAt + decider.row()) == id) {
             return true;
         }
     }
@@ -186,7 +185,7 @@ inline std::optional<Parcel> GivenTwice(Rows &rows, PlayerNo giver, int slot) {
     const std::optional<Parcel> one = ParcelAt(rows, giver, slot);
     const std::uint32_t *const  words = &WordAt(rows, giver, slot * kParcelWords);
     for (PlayerNo also : AllPlayers()) {
-        for (int i = 0; one && words[kFrom] != 0 && also != giver && i < kParcels && !SwitchOn(TestSwitch::kItemsTwiceGiven); ++i) {
+        for (int i = 0; one && words[kFrom] != 0 && also != giver && i < kParcels; ++i) {
             const std::uint32_t *const theirs = &WordAt(rows, also, i * kParcelWords);
             if (const std::optional<Parcel> two = ParcelAt(rows, also, i); two && two->id != one->id && theirs[kFrom] == words[kFrom] && std::equal(words, words + kCells, theirs)) {
                 return also.number() > giver.number() ? two : one;
@@ -211,20 +210,20 @@ inline Ended TakeEndedIn(Rows &rows, PlayerNo taker) {
     }
     return Ended{};
 }
-// Who decides the player's take: the one it named, whoever is the lowest by now (lowest: in the session, as this group knows it). In the
+// Who decides the player's take: the one it named, whoever is the lowest by now. In the
 // few frames its words are on their way a lower player may come in, whose group has not heard what was decided. Nobody: no take, or none named.
-inline std::optional<PlayerNo> DeciderOf(Rows &rows, PlayerNo taker, std::optional<PlayerNo> lowest) {
+inline std::optional<PlayerNo> DeciderOf(Rows &rows, PlayerNo taker) {
     if (WordAt(rows, taker, kTakeId) == 0) {
         return std::nullopt;
     }
-    return SwitchOn(TestSwitch::kItemsTakeByLowest) ? lowest : PlayerIn(WordAt(rows, taker, kTakeBy));
+    return PlayerIn(WordAt(rows, taker, kTakeBy));
 }
 // Whom the player's take names: the lowest in (in: as the taker's group knows it) who was never gone with a take of this player's. So the word at kMovedAt is written
 // once for a taker and a decider, and an old decision is void however late it is heard. There is always one: the taker is in its own group.
 template <class In>
 std::optional<PlayerNo> DeciderFor(Rows &rows, PlayerNo taker, const In &in) {
     for (PlayerNo player : AllPlayers()) {
-        if (in(player) && (WordAt(rows, taker, kMovedAt + player.row()) == 0 || SwitchOn(TestSwitch::kItemsMovedCounts))) {
+        if (in(player) && WordAt(rows, taker, kMovedAt + player.row()) == 0) {
             return player;
         }
     }
@@ -237,7 +236,7 @@ template <class In>
 std::optional<PlayerNo> TakeMoves(Rows &rows, PlayerNo taker, const In &in) {
     const std::uint32_t           id = WordAt(rows, taker, kTakeId);
     const std::optional<PlayerNo> by = PlayerIn(WordAt(rows, taker, kTakeBy));
-    if (id == 0 || !by || in(*by) || TakeEndedIn(rows, taker).id != 0 || SwitchOn(TestSwitch::kItemsTakeWaitsGone)) {
+    if (id == 0 || !by || in(*by) || TakeEndedIn(rows, taker).id != 0) {
         return std::nullopt;
     }
     const std::optional<PlayerNo> now = DeciderFor(rows, taker, in);

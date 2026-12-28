@@ -513,7 +513,6 @@ bool          LoadoutKept(PlayerNo player);
 PlayerLoadout TakeLoadout(PlayerNo player); // (the quick loadout's slot: view\menu.cpp CoopSeamPlayerLoadoutKey)
 bool          TakeEyeEnd(PlayerNo player);  // (its close's eye end: view\camera.cpp, in the player's key pass)
 void          ResetKeptAsks(PlayerNo player);
-void          AsksStart();
 // Each member's kept asks (KeepAsks) that run at the world's step (its menu's refreshes: the game's UserDataRefresh; its
 // menu's close: the game's SetActiveChrNo; its pause's event skip: the game's SkipEventStart), in
 // the member's pass, as the world's frame takes the tick's input (passes.cpp: its first step pass). The quick loadout's slot

@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 
 namespace coop {
 
@@ -21,11 +20,6 @@ inline std::vector<PlayerNo> BankOrder(std::vector<PlayerNo> players, const std:
     };
     std::stable_sort(players.begin(), players.end(), [&](PlayerNo a, PlayerNo b) { return number(a) < number(b); });
     return players;
-}
-
-// As the port is filled anew for a change in the place (the twin: the lowest player first).
-inline std::vector<PlayerNo> BankOrderAnew(const std::vector<PlayerNo> &players, const std::array<std::int32_t, kMaxPlayers> &banks) {
-    return SwitchOn(TestSwitch::kWornBanksByPlayer) ? players : BankOrder(players, banks);
 }
 
 } // namespace coop

@@ -9,7 +9,6 @@
 #include <cstddef>
 
 #include "coop/core/player_types.hpp"
-#include "coop/core/switches.hpp"
 
 namespace coop {
 
@@ -17,9 +16,9 @@ class ComesIn {
 public:
     // At the frame's end, before any body loads.
     void FrameEnd(PlayerNo player, bool waits) { waits_[static_cast<std::size_t>(player.row())] = waits; }
-    // As the player would join, after the next step: the frame's end said it. asked_now: what the same question says at this moment.
-    [[nodiscard]] bool Waits(PlayerNo player, bool asked_now) const {
-        return SwitchOn(TestSwitch::kRodAskedAtJoin) ? asked_now : waits_[static_cast<std::size_t>(player.row())];
+    // As the player would join, after the next step: the frame's end said it.
+    [[nodiscard]] bool Waits(PlayerNo player) const {
+        return waits_[static_cast<std::size_t>(player.row())];
     }
 
 private:

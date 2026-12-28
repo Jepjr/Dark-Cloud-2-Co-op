@@ -67,9 +67,7 @@ GiverFishing FishingNow() {
     // (its music lies in the scene's own memory, and the port's bank of it is this copy's: at other numbers than the state's the bank is dead, its volume
     // read as 0 the next time the fishing starts its music, a fish on the hook or the next start: scenesnd.cpp PlayBGM; job 13084's frame 1153)
     const std::vector<state::LoadCounts> music = state::BegunInside(&g_place.scene->GetActiveBgmInfo()->stack, nullptr);
-    if (!SwitchOn(TestSwitch::kFishingMusicOwn)) {
-        arenas.insert(arenas.end(), music.begin(), music.end());
-    }
+    arenas.insert(arenas.end(), music.begin(), music.end());
     out.player = fisher->number();
     out.rod = info->rod_no;
     out.bait = stage.bait;
@@ -214,10 +212,10 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
 
 } // namespace
 
-// Twin fishing-unserved: none is, as before. A fisher by the unseen lead (fish_body.cpp) is not: that body lies in each process's own memory. Nor is
+// A fisher by the unseen lead (fish_body.cpp) is not served: that body lies in each process's own memory. Nor is
 // a start, or the catch held up (its fish is loaded and shown by one routine that also gives it): both are over by themselves or by a press.
 bool FishingServed() {
-    return !SwitchOn(TestSwitch::kFishingUnserved) && TownFishes() && SubGameTakerNow() && !FishesByLead() && StageNow().loop != 0 && StageNow().mode != FISHING_CHARA_MODE_SUCCESS;
+    return TownFishes() && SubGameTakerNow() && !FishesByLead() && StageNow().loop != 0 && StageNow().mode != FISHING_CHARA_MODE_SUCCESS;
 }
 
 bool FishingHeld() {

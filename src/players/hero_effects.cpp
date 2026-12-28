@@ -13,7 +13,7 @@
 // not in the pass: a Final Bomb's hit stayed for good. CoopSeamEffectEnds gives it back its 0 first.
 // The game ends a hero's effects by that name, all of them (a form taken or left, menuchr.cpp DeleteMonsterEffect) or one by its number (a script's glow,
 // kept in the script after the glow is over; the item in a hand): in a player's pass another player's are left out (Anothers).
-// With no member in the place (the plain game) nothing here runs. The twins: effects-unowned, form-clears-all (switches.inc).
+// With no member in the place (the plain game) nothing here runs.
 #include "coop/players/hero_effects.hpp"
 
 #include <algorithm>
@@ -21,7 +21,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
@@ -68,7 +67,7 @@ bool Steps(const _EFF_SCRIPT &effect) {
 bool Anothers(const _EFF_SCRIPT *effect) {
     const std::optional<PlayerNo> player = effect != nullptr && OnFloor() ? PassingPlayer() : std::nullopt;
     const std::optional<PlayerNo> maker = player ? MakerOf(*effect) : std::nullopt;
-    return maker && maker != player && !SwitchOn(TestSwitch::kFormClearsAll);
+    return maker && maker != player;
 }
 
 // The game's own step of the list, in the player's pass, with all but the player's standing still. While the floor's monsters are paused so are
@@ -94,13 +93,13 @@ void StepEffectsOf(PlayerNo player) {
 } // namespace
 
 void EffectsEnter(PlayerNo) {
-    if (OnFloor() && !SwitchOn(TestSwitch::kEffectsUnowned)) {
+    if (OnFloor()) {
         MarkNew(0);
     }
 }
 
 void EffectsLeave(PlayerNo player) {
-    if (OnFloor() && !SwitchOn(TestSwitch::kEffectsUnowned)) {
+    if (OnFloor()) {
         MarkNew(player.number());
     }
 }

@@ -167,9 +167,6 @@ struct EventSlotIn {
 };
 EventSlotIn g_event_in;
 
-// LOCAL, lifetime: process. A row's: the next floor's load counts as one before any session (FloorBeforeSessionForTest).
-bool g_floor_before_session = false;
-
 bool OnFloor() {
     return CurrentPlace() == Place::kDungeon;
 }
@@ -231,10 +228,6 @@ template <class T> void AddEmpty(Fields &fields, T &value) {
 // those at the windows alone (state own_words.cpp), so one who came in the middle of an event read the giver's at that event's next message.
 // No own event of a floor binds a table: the floor's load does, on every copy for itself.
 void AddWindow(Fields &fields, ClsMes &window) {
-    if (SwitchOn(TestSwitch::kEventTablesAside)) {
-        AddBytes(fields, &window, sizeof window);
-        return;
-    }
     auto *const at = reinterpret_cast<unsigned char *>(&window), *const tables = reinterpret_cast<unsigned char *>(&window.buff);
     auto *const after = reinterpret_cast<unsigned char *>(&window.buff_system + 1); // (the two lie side by side: nd_meswin.hpp)
     AddBytes(fields, at, static_cast<std::size_t>(tables - at));
@@ -271,7 +264,7 @@ Fields Whole() {
         Add(fields, scene.event_data); // (whom the talk is with)
         Add(fields, scene.fade); // (its script and its sequences read it: m06, s02, s04, s09, s30)
     }
-    for (int window = 0; window < Windows() && !SwitchOn(TestSwitch::kEventWindowOne); ++window) {
+    for (int window = 0; window < Windows(); ++window) {
         AddWindow(fields, *scene.GetMessage(window));
     }
     if (g_event_owners.effects != nullptr) {
@@ -436,7 +429,7 @@ void WholeOut() {
 
 // The room the player's own event has here: its row's, or the first where the floor has no texture blocks for more (EventCanStart: one at once).
 int RoomRow(PlayerNo player) {
-    return g_event_blocks > 0 && !SwitchOn(TestSwitch::kEventRoomOne) ? static_cast<int>(player.row()) : 0;
+    return g_event_blocks > 0 ? static_cast<int>(player.row()) : 0;
 }
 
 // The room's memory anew: its row's part of what the floor's stacks leave (event_rooms.hpp), where the game gives one event all of it (scene.cpp
@@ -675,7 +668,7 @@ void PutThingBack(const EventSlot &slot) {
         GeoStone.anime = 1;
         if (NowFloorInfoPtr != nullptr && (NowFloorInfoPtr->flag & kStoneTaken) != 0) {
             GeoStone.SetFlag(0); // (its message is over: taken)
-        } else if (!slot.told && !SwitchOn(TestSwitch::kStoneFlagStays)) {
+        } else if (!slot.told) {
             GetSaveData()->SetBitFlag(kStoneFlag, 0); // (it stands where it stood: nobody has taken it)
         }
     }
@@ -726,7 +719,7 @@ void PutMarks(const SaveMarks &marks) {
 
 bool SavesHere(const CScene &scene) {
     const char *const map = const_cast<CScene &>(scene).GetMapName(scene.active_map);
-    return !SwitchOn(TestSwitch::kSaveHoldsPlace) && map != nullptr && std::ranges::find(kSaveMaps, std::string_view(map)) != std::end(kSaveMaps);
+    return map != nullptr && std::ranges::find(kSaveMaps, std::string_view(map)) != std::end(kSaveMaps);
 }
 
 #include "coop/players/talk_end.ipp"
@@ -768,19 +761,16 @@ bool TalkEnds() {
 }
 
 bool OwnEvents() {
-    return (OwnShots() || OwnTalks()) && !SwitchOn(TestSwitch::kEventHoldsPlace);
+    return OwnShots() || OwnTalks();
 }
 
 bool IsOwnEvent(int event_no) {
-    if (SwitchOn(TestSwitch::kGuideHoldsFloor) && event_no != DNG_EVENT_RANDOM_STONE && std::ranges::find(kGuides, event_no, &Guide::event_no) != std::end(kGuides)) {
-        return false;
-    }
     return std::ranges::find(kOwnEvents, event_no) != std::end(kOwnEvents);
 }
 
 void GuideNotRead(int event_no) {
     const Guide *const guide = std::ranges::find(kGuides, event_no, &Guide::event_no);
-    if (guide != std::end(kGuides) && !SwitchOn(TestSwitch::kGuideCutLost)) {
+    if (guide != std::end(kGuides)) {
         DngSaveData->SetBitFlag(guide->flag, 0);
     }
 }
@@ -855,7 +845,7 @@ bool EventCanStart(PlayerNo player) {
     if (!OnFloor()) { // (one that waits to load another script waits for the talks that run, never for new ones)
         return !HasEvent(player) && std::ranges::none_of(g_event_slots, [](const EventSlot &slot) { return slot.waits != 0; });
     }
-    return !HasEvent(player) && !ShooterNow() && ((g_event_blocks > 0 && !SwitchOn(TestSwitch::kEventOneAtOnce)) || Running() == 0);
+    return !HasEvent(player) && !ShooterNow() && (g_event_blocks > 0 || Running() == 0);
 }
 
 bool EventThingTaken(PlayerNo player, int event_no) {
@@ -921,7 +911,7 @@ bool BeginBox(PlayerNo player) {
     for (PlayerNo has : AllPlayers()) {
         opened = opened || (has != player && HasEvent(has) && OpensChest(SlotOf(has)) && SlotOf(has).thing == thing);
     }
-    if (!EventCanStart(player) || (chest && !SwitchOn(TestSwitch::kBoxForTwo) && (opened || !ChestStands(thing)))) {
+    if (!EventCanStart(player) || (chest && (opened || !ChestStands(thing)))) {
         return false;
     }
     BeginEvent(player, kTownBox);
@@ -1037,7 +1027,7 @@ static SilentNote NoteOf(PlayerNo player) {
 }
 
 std::optional<PlayerAct> SilentEventAct(PlayerNo player) {
-    if (!HasEvent(player) || (OnFloor() && SlotOf(player).gave) || SwitchOn(TestSwitch::kSilentEventStays)) {
+    if (!HasEvent(player) || (OnFloor() && SlotOf(player).gave)) {
         return std::nullopt;
     }
     PlayerAct act;
@@ -1151,7 +1141,7 @@ void TalkAsksMenu(PlayerNo player) {
 
 // Two entries may be open at once, each on its own copy, and the game keeps one question: each event's lies in its slot till its menu opens.
 bool KeepEventKeyword(const char *keyword, const char *topic, int code) {
-    if (!g_event_in.whole || SwitchOn(TestSwitch::kKeywordOne)) {
+    if (!g_event_in.whole) {
         return false;
     }
     EventSlot &slot = SlotOf(*g_event_in.whole);
@@ -1163,14 +1153,14 @@ bool KeepEventKeyword(const char *keyword, const char *topic, int code) {
 
 bool TalkIsHalf(PlayerNo player) {
     const EventSlot &slot = SlotOf(player);
-    // (two may save at once: neither waits; a chest gives its item and is taken in one step, so a save may be made beside its words: twin box-holds-save)
-    return HasEvent(player) && slot.kept && !IsSave(slot) && !(IsBox(slot) && !SwitchOn(TestSwitch::kBoxHoldsSave)) && !(slot.menu && slot.frees);
+    // (two may save at once: neither waits; a chest gives its item and is taken in one step, so a save may be made beside its words)
+    return HasEvent(player) && slot.kept && !IsSave(slot) && !IsBox(slot) && !(slot.menu && slot.frees);
 }
 
 std::optional<PlayerNo> TalkHalfDone(std::optional<PlayerNo> but) {
     for (PlayerNo talks : AllPlayers()) {
         const PlayerAway &away = SessionRow(talks).away;
-        if (talks != but && (TalkIsHalf(talks) || (roster::In(talks) && away.away && away.half != 0 && !SwitchOn(TestSwitch::kTalkHalfUnsaid)))) {
+        if (talks != but && (TalkIsHalf(talks) || (roster::In(talks) && away.away && away.half != 0))) {
             return talks;
         }
     }
@@ -1199,9 +1189,7 @@ bool TalkWaitsForScript(PlayerNo player) {
 
 // The question of an event's name entry, into the game's own.
 static void KeywordIn(EventSlot &slot) {
-    if (!SwitchOn(TestSwitch::kKeywordOne)) {
-        SetEventKeyword(slot.keyword, slot.topic, slot.keyword_code);
-    }
+    SetEventKeyword(slot.keyword, slot.topic, slot.keyword_code);
 }
 
 void EventToPlace(PlayerNo player, bool keeps_fade) {
@@ -1269,9 +1257,6 @@ void TickEvent(PlayerNo player, int (*run)()) {
     }
     WholeIn(player);
     run();
-    if (SwitchOn(TestSwitch::kTakerTwice) && DngStatus.mode == DNG_STATUS_EVENT) {
-        run();
-    }
     if (DngStatus.mode == DNG_STATUS_EVENT_MENU) {
         SlotOf(player).menu_no = SlotOf(player).menu_no % 99 + 1;
         LogLine("players: player %d's own event %d waits for their menu (kind %d)", player.number(), SlotOf(player).event_no, static_cast<int>(MenuArg.open_type));
@@ -1368,7 +1353,7 @@ void CallEventOff(PlayerNo player, const char *why) {
     } else if (IsBox(SlotOf(player))) {
         PutBoxBack(SlotOf(player));
     } else {
-        if (SlotOf(player).kept && !SwitchOn(TestSwitch::kTalkCutHalf)) {
+        if (SlotOf(player).kept) {
             EndTalkByScript(player);
         }
         PutTalkBack(player);
@@ -1421,7 +1406,7 @@ void FloorEntryTaken(const SaveDocument *document) {
     if (state::TakingAnchor()) {
         return; // (a newcomer's document, between a floor's record and its write: the mark stays the record's)
     }
-    const std::optional<PlayerNo> talks = SwitchOn(TestSwitch::kFloorSaveMidTalk) ? std::nullopt : TalkHalfDone();
+    const std::optional<PlayerNo> talks = TalkHalfDone();
     g_half_entry = talks ? document : g_half_entry == document ? nullptr : g_half_entry;
     if (talks) {
         LogLine("players: a save's image is taken while player %d's talk is half done: a floor's record so taken is not written", talks->number());
@@ -1648,9 +1633,7 @@ void DropEventReads(PlayerNo player) {
 }
 
 void EventAreaStarts() {
-    if (!SwitchOn(TestSwitch::kEventBlocksStay)) {
-        g_event_blocks = 0;
-    }
+    g_event_blocks = 0;
     g_change_blocks = 0;
 }
 
@@ -1658,9 +1641,7 @@ int ChangeBlocks() {
     return g_change_blocks > 0 && g_change_blocks + kMenuBlocks <= mgTexManager.block_max ? g_change_blocks : 0; // (a table made since has none)
 }
 
-void FloorBeforeSessionForTest() {
-    g_floor_before_session = true;
-}
+void FloorBeforeSessionForTest() {} // (a floor's memory is made alike with a session open or not: goes with its call in testhooks)
 
 void ResetEventSlot(PlayerNo player) {
     DropEventProgram(g_aside_programs[player.row()]);
@@ -1722,13 +1703,9 @@ void CoopSeamEventOwners(dc2::memory::ArenaBuffer *effects, mgCMemory **heap, dc
 // On every floor, a session open or not: a player may open one while they stand there, and what lies behind the table must lie alike on the copy of
 // who comes, which loads that floor with the session open.
 void CoopSeamDngTextureTable(mgCMemory *memory) {
-    coop::g_event_blocks = coop::g_change_blocks = 0;
-    const bool open = coop::SessionOpen() && !std::exchange(coop::g_floor_before_session, false);
-    if (open || !coop::SwitchOn(coop::TestSwitch::kEventBlocksSession)) {
-        coop::g_event_blocks = mgTexManager.block_max;
-        coop::g_change_blocks = mgTexManager.block_max + coop::rooms::BlocksPast();
-        mgTexManager.SetTableBuffer(mgTexManager.texture_max, coop::g_change_blocks + coop::kMenuBlocks, memory);
-    }
+    coop::g_event_blocks = mgTexManager.block_max;
+    coop::g_change_blocks = mgTexManager.block_max + coop::rooms::BlocksPast();
+    mgTexManager.SetTableBuffer(mgTexManager.texture_max, coop::g_change_blocks + coop::kMenuBlocks, memory);
 }
 
 // EditInit (editloop.cpp), after the town's table has its size: likewise, for a hero change beside a menu alone. The game's table has no
@@ -1745,7 +1722,7 @@ int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int as
     if (asked < 0 && manager == &mgTexManager && coop::MenuAsideHides(block)) {
         return 1; // (a hero change runs beside this copy's open menu, whose pages have pictures of the same names)
     }
-    if (asked >= 0 || manager != &mgTexManager || !coop::SessionOpen() || coop::SwitchOn(coop::TestSwitch::kEventPicturesAny)) {
+    if (asked >= 0 || manager != &mgTexManager || !coop::SessionOpen()) {
         return 0;
     }
     const int whose = coop::rooms::RowOfBlock(coop::g_event_blocks, block);
@@ -1763,7 +1740,7 @@ int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int as
 // A session open or not: who opens the page alone may have it open still as a friend comes, and that one opens a chest.
 void CoopSeamSceneStack(const CScene *scene, int index, unsigned __int128 **source, int *remaining) {
     if (index != coop::kGameMemory + 1 || scene != DngMainScene || scene->stack[coop::kGameMemory] != &BuffStageSubChara || PortLoopNo != LOOP_DUNGEON ||
-        coop::SwitchOn(coop::TestSwitch::kEventStackPlace) || *source == nullptr || *remaining <= 0) {
+        *source == nullptr || *remaining <= 0) {
         return;
     }
     const int ahead = coop::rooms::PlaceAt(*remaining);
@@ -1813,13 +1790,13 @@ void CoopSeamEventPaid() {
 }
 
 // SaveSlotWriteAutosave (memcard.cpp), before a floor's record is written: 1, it has half of a friend's talk, so this floor's autosave is left out,
-// nobody waits, and the next floor makes one. The twin floor-save-mid-talk: written, the paint gone and Parn not there.
+// nobody waits, and the next floor makes one.
 int CoopSeamFloorEntryHalf(const SaveDocument *document) {
     return document != nullptr && document == coop::g_half_entry ? 1 : 0;
 }
 
 // AutosaveTown (mainloop.cpp), before it writes: 1, a talk here, this copy's player's or a friend's, is half done, so it is written on the first
-// frame without one (view menu.cpp CoopSeamSaveYes has why). It asks nobody anything, so nobody waits. The twin save-mid-talk: written at once.
+// frame without one (view menu.cpp CoopSeamSaveYes has why). It asks nobody anything, so nobody waits.
 int CoopSeamAutosaveWaits() {
-    return !coop::SwitchOn(coop::TestSwitch::kSaveMidTalk) && coop::TalkHalfDone() ? 1 : 0;
+    return coop::TalkHalfDone() ? 1 : 0;
 }

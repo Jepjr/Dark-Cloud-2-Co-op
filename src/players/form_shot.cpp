@@ -13,7 +13,6 @@
 //   in the list: those of the form about to act. A new floor takes the monsters' level out of the list (monster.cpp ClearBaseFromLevel(3)); the next
 //     run puts them back. A wild monster's own of the same name serves as well. One a menu loaded (level 2) gives way: it lies in the menus' block,
 //     which the next menu empties.
-// The twins: form-shot-off, form-effects-unloaded (switches.inc).
 #include "coop/players/form_shot.hpp"
 
 #include <algorithm>
@@ -29,7 +28,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/form_buttons.hpp"
 #include "coop/players/form_strikes.hpp"
 #include "coop/players/game_api.hpp"
@@ -86,17 +84,16 @@ const MOS_HENGE_PARAM *Form() {
     return GetMonsterHengeParam(GetUserDataMan()->monster_id);
 }
 
-// What its buttons do; none: its script reads them itself (a mod's form; the twin: every form's, as before).
+// What its buttons do; none: its script reads them itself (a mod's form).
 std::optional<FormButtons> Buttons() {
     const MOS_HENGE_PARAM *const form = Form();
-    return SwitchOn(TestSwitch::kFormShotOff) || form == nullptr || form->script_name == nullptr ? std::nullopt : FormButtonsOf(form->script_name);
+    return form == nullptr || form->script_name == nullptr ? std::nullopt : FormButtonsOf(form->script_name);
 }
 
 // The form's effects are in the floor's list.
 void PutEffects() {
     const MOS_HENGE_PARAM *const form = Form();
-    // (the twin is asked here, not at the load: a row's switches are held off until its moment's tick, after the floor's load)
-    if (SwitchOn(TestSwitch::kFormEffectsUnloaded) || form == nullptr || FxScriptMan == nullptr || g_form_bases.floor != FxScriptMan) {
+    if (form == nullptr || FxScriptMan == nullptr || g_form_bases.floor != FxScriptMan) {
         return;
     }
     for (char *name : form->effect_name) {

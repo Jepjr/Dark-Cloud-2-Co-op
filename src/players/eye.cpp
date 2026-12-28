@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <optional>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/pads.hpp"
 #include "coop/players/player_table.hpp"
@@ -24,9 +23,9 @@ namespace coop {
 namespace {
 
 // The step's input the game's reads of the PC act for now: the passing member's in its pass, between passes that of whose pad is read there (pads.hpp OutsidePlayer);
-// nothing (the device's) with nobody in the place, in the plain game's one pass, or with the twin eye-own-devices.
+// nothing (the device's) with nobody in the place, or in the plain game's one pass.
 const PlayerInput *EyeInputNow() {
-    if (SwitchOn(TestSwitch::kEyeOwnDevices) || CurrentPlace() == Place::kNone) {
+    if (CurrentPlace() == Place::kNone) {
         return nullptr;
     }
     std::optional<PlayerNo> player;
@@ -39,7 +38,7 @@ const PlayerInput *EyeInputNow() {
 }
 
 // Whether the floor's eye step is the key passes' (a member of the place runs it in its own): always while the place has a
-// member, the twin too (it changes only whose input the reads get).
+// member.
 bool EyeStepInPasses() {
     return Resident().has_value();
 }

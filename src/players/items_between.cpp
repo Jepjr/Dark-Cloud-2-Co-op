@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
@@ -150,7 +149,7 @@ class LandingsKept {
 public:
     explicit LandingsKept(PlayerNo player) {
         CUserDataManager *user = GetUserDataMan();
-        for (int i = 0; i < PlayerUserData::kPlaces && !SwitchOn(TestSwitch::kItemsLandOver); ++i) {
+        for (int i = 0; i < PlayerUserData::kPlaces; ++i) {
             if (FlightLandsAt(player, i)) {
                 was_.emplace_back(i, user->used_data[i]);
                 user->used_data[i].Init();
@@ -283,7 +282,7 @@ void Give(PlayerNo giver, const PlayerAct &act, CGameDataUsed &hand) {
         coop::LogLine("items: give player=%d to=%d stays: %s", giver.number(), to->number(), may ? "four are on their way" : "it never goes");
         return;
     }
-    if (!HasRoom(*to, part, act.b.no) && !SwitchOn(TestSwitch::kItemsRoomUnlooked)) {
+    if (!HasRoom(*to, part, act.b.no)) {
         At(giver, kGave) = Mark(note.id, End::kFull);
         coop::LogLine("items: give player=%d to=%d no room", giver.number(), to->number());
         return;
@@ -359,12 +358,10 @@ void Answered(PlayerNo owner, const PlayerAct &act) {
         return;
     }
     Open(owner, *slot, *asker, -1, ask->id, part);
-    if (!SwitchOn(TestSwitch::kItemsYesCopies)) {
-        if (found->count < place->GetNum()) {
-            place->AddNum(-found->count, 1);
-        } else {
-            place->Init();
-        }
+    if (found->count < place->GetNum()) {
+        place->AddNum(-found->count, 1);
+    } else {
+        place->Init();
     }
     Answer(owner, *asker, End::kGiven);
 }
@@ -373,7 +370,7 @@ void Answered(PlayerNo owner, const PlayerAct &act) {
 // no bag once the menu closes. Only the menu knows the place, so the parcel waits till the hand is empty (asked again: ActToAsk).
 // hand: as the acts that run now have it (nullptr: the record's).
 bool HoldsLanding(PlayerNo player, const CGameDataUsed *hand = nullptr) {
-    return (hand != nullptr ? TickRow(player).held.any() && hand->item_no > 0 : MenuHolds(player)) && !SwitchOn(TestSwitch::kItemsLandOver);
+    return hand != nullptr ? TickRow(player).held.any() && hand->item_no > 0 : MenuHolds(player);
 }
 
 void Land(PlayerNo receiver, std::uint32_t id) {
@@ -384,9 +381,7 @@ void Land(PlayerNo receiver, std::uint32_t id) {
     CGameDataUsed item = ItemOf(*parcel);
     const int     item_no = item.item_no;
     if (!Put(receiver, item, PlaceIn(At(parcel->giver, parcel->slot * kParcelWords + kTo)))) {
-        if (SwitchOn(TestSwitch::kItemsRoomUnlooked)) {
-            Receipt(receiver, id, End::kGiven); // (the twin: the item is gone)
-        } else if (!Quit(parcel->giver)) {
+        if (!Quit(parcel->giver)) {
             Receipt(receiver, id, End::kFull);
         } // (its giver quit: it waits here for a free place)
         coop::LogLine("items: no room player=%d item=%d", receiver.number(), item_no);
@@ -419,9 +414,7 @@ void OutRun(void *arg) { // (the bag in the game)
         if (there.item_no == look.item_no && SumOf(&there) == look.sum && MayTake(&there)) {
             look.item = there;
             look.found = true;
-            if (!SwitchOn(TestSwitch::kItemsAwayCopies)) {
-                there.Init();
-            }
+            there.Init();
         }
     }
 }
@@ -491,7 +484,7 @@ void Decide() {
                 coop::LogLine("items: take moved player=%d by=%d now=%d", taker.number(), named->number(), now->number());
             }
         }
-        const std::optional<PlayerNo> by = DeciderOf(g_between, taker, roster::LowestIn());
+        const std::optional<PlayerNo> by = DeciderOf(g_between, taker);
         if (!by || !InPlace(*by) || !SessionRow(*by).user.has) {
             continue;
         }
@@ -520,7 +513,7 @@ void Decide() {
 // Back to its giver: the receiver has no room, or said it quit. One who is only gone may have it already, where its own copy plays on, and brings it
 // along: its parcel waits, is saved with the game as every other, and lands in its bag at that save's load.
 bool GoesBack(const Parcel &parcel) {
-    return parcel.receipt == End::kFull || (parcel.receipt == End::kNone && (SwitchOn(TestSwitch::kItemsGoneTaken) ? !roster::In(parcel.to) : Quit(parcel.to) && !SwitchOn(TestSwitch::kItemsQuitWaits)));
+    return parcel.receipt == End::kFull || (parcel.receipt == End::kNone && Quit(parcel.to));
 }
 void Back(PlayerNo giver, std::uint32_t id) {
     const std::optional<Parcel> parcel = ParcelOf(id, giver);
@@ -586,7 +579,7 @@ void Run(PlayerNo player, const PlayerAct &act, CGameDataUsed *hand) {
     const std::uint32_t id = NoteOf(act).id;
     switch (act.kind) {
         case ActKind::kItemGive:
-            if (hand != nullptr && !SwitchOn(TestSwitch::kItemsGiveUntold)) {
+            if (hand != nullptr) {
                 Give(player, act, *hand);
             }
             break;
@@ -710,7 +703,7 @@ void Step() {
         if (!ask) {
             continue;
         }
-        if (!InPlace(ask->of) || SwitchOn(TestSwitch::kItemsGoneAskedOn)) {
+        if (!InPlace(ask->of)) {
             continue; // (its own group's to say)
         }
         std::int16_t carried = 0; // (in its owner's hand it is not gone: the question waits for the menu's end)

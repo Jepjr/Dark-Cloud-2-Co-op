@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/file_move.hpp"
 #include "coop/players/game_api.hpp"
 
@@ -171,14 +170,12 @@ bool Together::Stage(const std::filesystem::path &path, std::uintmax_t most, boo
     const bool good = found == Found::kRead && whole(file.old);
     const bool another = file.was && marked != g_not_read.end() && marked->second == Why::kAnother && !(found == Found::kRead && !good);
     file.unread = file.was && !another && (!good || marked != g_not_read.end());
-    if (SwitchOn(TestSwitch::kUnreadWrittenOver)) { // (the twin: written over, as before)
-        file.unread = false;
-    } else if (another) { // (a good file: it stays in its place until the new one is there in one step, so a cut leaves one of the two)
+    if (another) { // (a good file: it stays in its place until the new one is there in one step, so a cut leaves one of the two)
         file.copy = found == Found::kRead ? Copy(path, file.old, patience) : std::nullopt;
         if (!file.copy) {
             coop::LogLine("players: %s is another save's and cannot be kept beside now (in use, or a full disk?): left as it is, nothing is written there; the next save tries again\n",
                           NameOf(path).c_str());
-            return SwitchOn(TestSwitch::kSaveSlotDirect);
+            return false;
         }
     }
     bool ready = Replaceable(path);
@@ -191,19 +188,7 @@ bool Together::Stage(const std::filesystem::path &path, std::uintmax_t most, boo
         coop::LogLine("players: %s cannot be %s now (in use, or a full disk?): what is there is left as it is; the next save tries again\n", NameOf(path).c_str(),
                       bytes.empty() ? "removed" : "written");
     }
-    if (!SwitchOn(TestSwitch::kSaveSlotDirect)) {
-        return ready;
-    }
-    File &one = files_.back(); // (the twin: this file alone, and the save goes on whatever came of it)
-    if (ready && Move(one, patience)) {
-        Made(one, true);
-    } else {
-        Patience back = Patience::OfPutBack();
-        Back(one, back);
-        Made(one, false);
-    }
-    files_.pop_back();
-    return true;
+    return ready;
 }
 
 // Only the move is tried again: what is written is on the disk.

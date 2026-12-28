@@ -52,7 +52,7 @@ bool IsIconSheet(std::string_view name) {
 
 // The reader has read a sheet with its document: its own copy of the pixels, to make the six from.
 void IconSheetRead(const texture_catalog::Entry &entry) {
-    if (entry.type != "texture" || !IsIconSheet(entry.name) || SwitchOn(TestSwitch::kIconSheetsInFrame)) {
+    if (entry.type != "texture" || !IsIconSheet(entry.name)) {
         return;
     }
     {
@@ -115,9 +115,6 @@ void MakeIconSheets() {
 
 // Whether the reader is to be asked for them: one is missing that it can make, and it was not asked yet.
 bool IconSheetsWanted() {
-    if (SwitchOn(TestSwitch::kIconSheetsInFrame)) {
-        return false;
-    }
     const std::lock_guard<std::mutex> held(g_icons.lock);
     const bool                        missing = std::ranges::any_of(g_icons.sheets, [](const auto &one) {
         return one.second.source != nullptr && !std::ranges::all_of(one.second.made, [](const auto &made) { return made.has_value(); });

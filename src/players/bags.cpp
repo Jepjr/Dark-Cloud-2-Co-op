@@ -9,14 +9,12 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/beside_save.hpp"
 #include "coop/players/coop_settings.hpp"
@@ -269,7 +267,7 @@ bool ParseBags(const std::vector<unsigned char> &bytes, std::uint64_t &saved_cou
     const bool no_aquarium = numbered || no_keys || std::memcmp(magic, kMagicNoAquarium, sizeof kMagic) == 0;
     const bool no_paid = no_aquarium || std::memcmp(magic, kMagicNoPaid, sizeof kMagic) == 0;
     const bool no_hero = no_paid || std::memcmp(magic, kMagicNoHero, sizeof kMagic) == 0;
-    if ((!no_hero && std::memcmp(magic, kMagic, sizeof kMagic) != 0) || (no_hero && SwitchOn(TestSwitch::kHeroBagsRefused)) || (no_aquarium && SwitchOn(TestSwitch::kAquariumBagsThreeRefused)) ||
+    if ((!no_hero && std::memcmp(magic, kMagic, sizeof kMagic) != 0) ||
         !reader.Value(saved_counter) ||
         !ReadProfile(reader, numbered, image_profile) || !reader.Value(count) || !reader.Value(places) || !reader.Value(place_bytes) ||
         count > kBagsMost || places != PlayerUserData::kPlaces ||
@@ -336,7 +334,7 @@ bool ReadBags(const std::filesystem::path &path, std::uint64_t &saved_counter, P
         return false;
     }
     const bool whole = ParseBags(bytes, saved_counter, image_profile, bags, keys, aquarium, paid, parcels);
-    if (!whole && !SwitchOn(TestSwitch::kKeyItemsEdges)) { // (a file cut short has no list: the save's own board is it)
+    if (!whole) { // (a file cut short has no list: the save's own board is it)
         keys.reset();
     }
     if (!whole) {
@@ -478,13 +476,12 @@ bool AquariumOwnInGame() {
 }
 
 // Inside another player's pass the record holds that player's bag, and the holder's is kept aside by the exchange: the holder named there
-// had a save label the saver's bag as player 1's and leave player 1's out (DCO2-NEW-coop-s10-own-save-bag). The twin bag-by-holder: the
-// holder, whoever's pass runs, as before.
+// had a save label the saver's bag as player 1's and leave player 1's out (DCO2-NEW-coop-s10-own-save-bag).
 std::optional<PlayerNo> BagInGame() {
     const CUserDataManager        *user = GetUserDataMan();
     const std::optional<HolderNo>  holder = swap::Holder();
     const std::optional<PlayerNo>  held = holder ? std::optional<PlayerNo>(holder->player()) : std::nullopt;
-    const std::optional<PlayerNo>  in = user == nullptr || SwitchOn(TestSwitch::kBagByHolder) ? held : swap::ValueIn(&user->used_data);
+    const std::optional<PlayerNo>  in = user == nullptr ? held : swap::ValueIn(&user->used_data);
     return in ? in : swap::Resting();
 }
 
@@ -500,13 +497,7 @@ struct BagPlace {
 };
 BagPlace PlaceOfBag(CUserDataManager &user, PlayerNo player) {
     PlayerUserData &row = SessionRow(player).user;
-    // (the twin bag-pass-stale: in a member's own pass the bag is its row's, which the pass's end writes over)
-    const bool stale = SwitchOn(TestSwitch::kBagPassStale) && swap::Holder();
-    const bool live = stale ? swap::Holder()->player() == player : BagInGame() == player;
-    if (stale || SwitchOn(TestSwitch::kBagByHolder)) {
-        return live ? BagPlace{reinterpret_cast<unsigned char *>(user.used_data), &user.money, &LiveAquarium(user)}
-                    : BagPlace{row.board.data(), &row.gilda, reinterpret_cast<CFishAquarium *>(row.aquarium.data())};
-    }
+    const bool live = BagInGame() == player;
     const auto at = [&](const void *field, unsigned char *own) {
         unsigned char *place = swap::PlaceOf(player, field);
         return place != nullptr ? place : own;
@@ -519,7 +510,7 @@ BagPlace PlaceOfBag(CUserDataManager &user, PlayerNo player) {
 // A seat's bag as it is now, with the hero the seat plays (or played last), as RowBag has it: a save's own hero for each profile.
 SavedBag BagNow(CUserDataManager &user, PlayerNo player, const ProfileName &profile) {
     const BagPlace place = PlaceOfBag(user, player);
-    SavedBag       bag{profile, static_cast<std::int32_t>(*place.gilda), {}, BytesOfAquarium(*place.aquarium), SwitchOn(TestSwitch::kHeroSeatUnsaved) ? kNoHero : PlayedBy(player),
+    SavedBag       bag{profile, static_cast<std::int32_t>(*place.gilda), {}, BytesOfAquarium(*place.aquarium), PlayedBy(player),
                        saved::Seat(player)};
     std::memcpy(bag.board.data(), place.board, bag.board.size());
     return bag;
@@ -537,19 +528,6 @@ ProfileName NamedFor(PlayerNo player) {
     const ProfileChoice  &named = g_profiles[static_cast<std::size_t>(player.row())];
     const PlayerUserData &row = SessionRow(player).user;
     return !named.name.empty() ? NameOf(named.name) : row.has && Named(row.profile) ? row.profile : NameOf(std::to_string(player.number()));
-}
-
-// (the twin bags-seat: a bag is its seat's, as before: at a load each seat in but the one in the game takes the bag saved
-// under the profile its seat was first named; the game's record keeps the save's own bag whoever plays it)
-void GiveBySeat(bool loaded) {
-    const std::optional<PlayerNo> in_game = BagInGame();
-    for (PlayerNo player : AllPlayers()) {
-        PlayerUserData &row = SessionRow(player).user;
-        if (!loaded || !row.has || !roster::In(player) || player == in_game) {
-            continue;
-        }
-        PutRow(player, TakeKept(row.profile).value_or(EmptyBag(row.profile)));
-    }
 }
 
 // The item into the bag kept for the profile, by the game's own routines. false: no such bag, or no room.
@@ -620,10 +598,6 @@ void Give(const ProfileName &record_owner, bool loaded, const char *why, std::op
     if (user == nullptr) {
         return;
     }
-    if (SwitchOn(TestSwitch::kBagsSeat)) {
-        GiveBySeat(loaded);
-        return;
-    }
     if (!loaded) { // (a load's list is the save's already)
         keys::Moved();
     }
@@ -633,7 +607,7 @@ void Give(const ProfileName &record_owner, bool loaded, const char *why, std::op
         const PlayerUserData &row = SessionRow(player).user;
         if (loaded) {
             MenuForget(player);
-        } else if (row.has && player != entering && NamedFor(player) != row.profile && !SwitchOn(TestSwitch::kSeatHandLeft)) {
+        } else if (row.has && player != entering && NamedFor(player) != row.profile) {
             MenuItemsHome(player);
             KeepLeft(player);
         }
@@ -742,7 +716,7 @@ void ForgetProfiles() {
 
 std::string ShownName(PlayerNo player) {
     const std::string &name = g_profiles[static_cast<std::size_t>(player.row())].name;
-    return name.empty() || SwitchOn(TestSwitch::kNamesByNumber) ? "Player " + std::to_string(player.number()) : name;
+    return name.empty() ? "Player " + std::to_string(player.number()) : name;
 }
 
 namespace {
@@ -756,18 +730,6 @@ struct Visit {
 // SHARED, lifetime: tick (set and cleared around one act of WithBagInGame; sum: none). Whose bag the board holds for that act.
 Visit g_visit;
 
-// The act on the bag in the game's record. (The twin bag-upgrade-own: the upgrade is not the bag's, the save's flag off for a bag
-// acted on here, whoever's.)
-void ActOnBag(void (*act)(void *), void *arg) {
-    if (!SwitchOn(TestSwitch::kBagUpgradeOwn)) {
-        act(arg);
-        return;
-    }
-    const int upgraded = GetSaveData()->GetBitFlag(SAVE_FLAG_ITEM_BOARD_EXPANDED);
-    GetSaveData()->SetBitFlag(SAVE_FLAG_ITEM_BOARD_EXPANDED, 0);
-    act(arg);
-    GetSaveData()->SetBitFlag(SAVE_FLAG_ITEM_BOARD_EXPANDED, upgraded);
-}
 } // namespace
 
 namespace {
@@ -777,7 +739,7 @@ void WithBoardInGame(unsigned char *board, void (*act)(void *), void *arg) {
     std::array<unsigned char, sizeof user->used_data> aside{};
     std::memcpy(aside.data(), static_cast<const void *>(user->used_data), aside.size());
     std::memcpy(static_cast<void *>(user->used_data), board, aside.size());
-    ActOnBag(act, arg);
+    act(arg);
     std::memcpy(board, static_cast<const void *>(user->used_data), aside.size());
     std::memcpy(static_cast<void *>(user->used_data), aside.data(), aside.size());
 }
@@ -858,7 +820,7 @@ bool WithAwayBagInGame(std::uint32_t key, void (*act)(void *), void *arg) {
 }
 
 void MenuGoes(PlayerNo player) {
-    if (SessionRow(player).user.has && !SwitchOn(TestSwitch::kMenuHandParted) && !SwitchOn(TestSwitch::kSeatHandLeft) && MenuNoRoom(player)) {
+    if (SessionRow(player).user.has && MenuNoRoom(player)) {
         MenuItemsHome(player);
         KeepLeft(player);
     }
@@ -871,7 +833,7 @@ void WithBagInGame(PlayerNo player, void (*act)(void *), void *arg) {
     CUserDataManager    *user = GetUserDataMan();
     unsigned char *const board = PlaceOfBag(*user, player).board;
     if (board == reinterpret_cast<unsigned char *>(user->used_data)) {
-        ActOnBag(act, arg);
+        act(arg);
         return;
     }
     const Visit before = std::exchange(g_visit, Visit{player});
@@ -995,21 +957,18 @@ struct SavesUnderWay {
 void TakeBags(TakenBags &taken, bool parcels) {
     CUserDataManager *const       user = GetUserDataMan();
     const std::optional<PlayerNo> in_game = BagInGame();
-    const bool                    by_seat = SwitchOn(TestSwitch::kBagsSeat); // (the twin bags-seat: the seats in now alone)
     std::vector<const SavedBag *> kept;
     std::vector<SavedBag>         seats;
     std::vector<saved::OfProfile> &mods = taken.mods.each; // each profile's values, that one's too whose bag the image holds
     taken.profile = RecordOwner();
     for (PlayerNo player : AllPlayers()) {
         const PlayerUserData &row = SessionRow(player).user;
-        if (row.has && player != in_game && row.profile != taken.profile && (!by_seat || roster::In(player))) {
+        if (row.has && player != in_game && row.profile != taken.profile) {
             seats.push_back(user != nullptr ? BagNow(*user, player, row.profile) : RowBag(player));
         }
     }
     for (const SavedBag &bag : g_store.kept) {
-        if (!by_seat) {
-            kept.push_back(&bag);
-        }
+        kept.push_back(&bag);
     }
     taken.count = static_cast<std::uint32_t>(seats.size() + kept.size());
     mods.clear();
@@ -1028,7 +987,7 @@ void TakeBags(TakenBags &taken, bool parcels) {
         }
     }
     // (an aquarium the image does not hold with a fish in it, or the shared one beside the image's own, is kept too: decision 161)
-    taken.any = in_game.has_value() || taken.count > 0 || (!by_seat && Named(taken.profile)) || g_aqua.own || AnyFish(g_aqua.beside);
+    taken.any = in_game.has_value() || taken.count > 0 || Named(taken.profile) || g_aqua.own || AnyFish(g_aqua.beside);
     taken.bytes.assign(std::begin(kMagic), std::end(kMagic));
     Put(taken.bytes, std::uint64_t{0});
     Put(taken.bytes, taken.profile);
@@ -1045,8 +1004,7 @@ void TakeBags(TakenBags &taken, bool parcels) {
         Put(taken.bytes, bag.profile);
         Put(taken.bytes, bag.gilda);
         taken.bytes.insert(taken.bytes.end(), bag.board.begin(), bag.board.end());
-        const AquariumBytes &own = SwitchOn(TestSwitch::kAquariumOwnUnsaved) ? BytesOfAquarium(kNoAquarium) : bag.aquarium; // (the twin)
-        taken.bytes.insert(taken.bytes.end(), own.begin(), own.end());
+        taken.bytes.insert(taken.bytes.end(), bag.aquarium.begin(), bag.aquarium.end());
         Put(taken.bytes, bag.hero);
     };
     for (const SavedBag &bag : seats) {
@@ -1064,7 +1022,7 @@ void TakeBags(TakenBags &taken, bool parcels) {
     Put(taken.bytes, static_cast<std::uint32_t>(paid.size()));
     taken.bytes.insert(taken.bytes.end(), paid.begin(), paid.end());
     std::vector<SavedParcel> on_their_way = g_store.parcels;
-    if (parcels && !SwitchOn(TestSwitch::kItemsWayUnsaved)) {
+    if (parcels) {
         for (const between::OnItsWay &one : between::OnTheirWay()) {
             SavedParcel parcel{SessionRow(one.to).user.profile, one.away != 0 ? ProfileOf(one.away) : SessionRow(one.from).user.profile, {}};
             std::memcpy(parcel.item.data(), one.item, parcel.item.size());
@@ -1101,7 +1059,7 @@ void LandSaved(const std::vector<SavedParcel> &parcels, bool foreign) {
             continue; // (no item of this game's: a file from elsewhere)
         }
         const int item_no = item.item_no;
-        if (foreign && parcel.to == g_store.record && !SwitchOn(TestSwitch::kItemsWayForeign)) {
+        if (foreign && parcel.to == g_store.record) {
             Say("players: bags: item %d was on its way to %s in another save's file: that bag is from later, not laid in", item_no, TextOf(parcel.to).c_str());
             continue;
         }
@@ -1146,22 +1104,6 @@ bool TakeAnnounced(const CoopPathChar *path, const SaveDocument *document) {
     return announced;
 }
 
-// (the twin bags-early: the writer as it was: at the game's call, before its save, the bags as they are then, into the
-// file in place)
-void WriteEarly(const CoopPathChar *path, unsigned long long counter) {
-    TakenBags now;
-    TakeBags(now, true);
-    if (!now.any) {
-        return;
-    }
-    StampCounter(now, counter);
-    std::ofstream out(BagsPath(path), std::ios::binary | std::ios::trunc);
-    out.write(reinterpret_cast<const char *>(now.bytes.data()), static_cast<std::streamsize>(now.bytes.size()));
-    out.flush();
-    Say("players: bags %s early: %u beside the save's own (profile %s), counter %llu", out ? "saved" : "NOT saved", now.count,
-        TextOf(now.profile).c_str(), counter);
-}
-
 } // namespace
 
 // The game built a save's image: every profile's bag is taken at the same moment, for that document.
@@ -1178,11 +1120,7 @@ void CoopSeamSaveImage(const SaveDocument *document) {
 void CoopSeamSaveWrite(const CoopPathChar *path, const SaveDocument *document) {
     g_saves.announced = nullptr;
     g_saves.announced_path = std::filesystem::path();
-    if (path == nullptr || document == nullptr || SwitchOn(TestSwitch::kBagsUnsaved)) { // (the twin bags-unsaved: no bag is saved)
-        return;
-    }
-    if (SwitchOn(TestSwitch::kBagsEarly)) {
-        WriteEarly(path, document->image.unique_counter);
+    if (path == nullptr || document == nullptr) {
         return;
     }
     g_saves.announced = document;
@@ -1230,9 +1168,6 @@ int CoopSeamSaveStage(const CoopPathChar *path, const SaveDocument *document, in
         return 0; // a write nobody announced (a legacy save's conversion) has no bags of this session
     }
     SaveUnderWay &now = g_saves.now.emplace(std::filesystem::path(path));
-    if (SwitchOn(TestSwitch::kSaveSlotDirect)) { // (the twin: each straight into the slot once the game's is there, as before)
-        return 0;
-    }
     const kept::Found found = kept::Look(now.save, kGameFileMost, now.game, now.patience);
     now.there = found != kept::Found::kNone;
     if (now.there && replace == 0) {
@@ -1262,7 +1197,7 @@ void CoopSeamSaveWritten(const CoopPathChar *path, const SaveDocument *document,
     if (written == 0) {
         now->files.PutBack(back);
         Say("players: bags not saved: the save was not written (counter %llu); the bags file there is as it was", counter);
-    } else if ((now->staged || StageOurs(*now, now->save, document)) && (!now->there || now->files.Swap(now->patience))) { // (not staged: the twin; or a name that was free again)
+    } else if ((now->staged || StageOurs(*now, now->save, document)) && (!now->there || now->files.Swap(now->patience))) { // (not staged: a name that was free again)
         now->files.Keep();
     } else {
         now->files.PutBack(back);
@@ -1288,9 +1223,7 @@ int CoopSeamSaveUndone() {
 // parse is put aside before the next save goes there (kept_file.hpp; DC1 writes over it).
 void CoopSeamSaveLoaded(const CoopPathChar *path, unsigned long long counter) {
     loan::SaveLoaded(); // (its records are the story's: loan.hpp)
-    if (!SwitchOn(TestSwitch::kItemsWayUnsaved)) {
-        between::Forget(); // (what was on its way was the world's before: this save has its own)
-    }
+    between::Forget(); // (what was on its way was the world's before: this save has its own)
     if (path == nullptr) {
         return;
     }
@@ -1306,10 +1239,9 @@ void CoopSeamSaveLoaded(const CoopPathChar *path, unsigned long long counter) {
     kept::Patience        patience = kept::Patience::OfLoad(); // (one for the save's files)
     const bool            whole = ReadBags(BagsPath(path), saved_counter, image_profile, bags, saved_keys, saved_aquarium, saved_paid, parcels, patience);
     const bool            foreign = whole && saved_counter != counter;
-    const bool            read = whole && !(foreign && SwitchOn(TestSwitch::kBagsStaleRefused)); // (the twin: another save's refused whole, as before)
     g_store = {};
-    g_aqua.own = read && saved_aquarium.image_own; // (the image's aquarium is in the record now: whose the file says)
-    PutAquarium(g_aqua.beside, read ? saved_aquarium.beside : BytesOfAquarium(kNoAquarium));
+    g_aqua.own = whole && saved_aquarium.image_own; // (the image's aquarium is in the record now: whose the file says)
+    PutAquarium(g_aqua.beside, whole ? saved_aquarium.beside : BytesOfAquarium(kNoAquarium));
     beside::Loaded(save, counter, patience); // (after: what waited beside the save goes into the shared aquarium, wherever it is)
     if (foreign) {
         kept::Another(BagsPath(path)); // (kept beside before the next save goes there; its head has no play time to refuse it by)
@@ -1318,13 +1250,13 @@ void CoopSeamSaveLoaded(const CoopPathChar *path, unsigned long long counter) {
     saved::ModsKept     mods = saved::ReadBeside(save, {counter, GetSaveData()->play_time}, mods_patience);
     // Whose the save's own bag is: the bags file says; with none read, the mods' file, where it is of this very save. Else nobody knows, and each
     // profile's values wait for it by name.
-    const ProfileName   record = read ? image_profile : mods.this_save ? mods.record : ProfileName{};
+    const ProfileName   record = whole ? image_profile : mods.this_save ? mods.record : ProfileName{};
     g_store.left_world = saved::PutWorld(mods.world);
     const saved::Values record_mods = DealMods(std::move(mods.each), record, bags);
     saved::PutRecord(record_mods);
     PutLeft(record, record_mods);
     g_store.record = record;
-    if (read) {
+    if (whole) {
         g_store.hero = saved_aquarium.hero;
         for (const SavedBag &bag : bags) {
             Keep(bag);
@@ -1333,7 +1265,7 @@ void CoopSeamSaveLoaded(const CoopPathChar *path, unsigned long long counter) {
     }
     const std::string file = !whole  ? std::string("no whole bags file")
                              : !foreign ? std::string("this save's file")
-                                      : "another save's file, counter " + std::to_string(saved_counter) + (read ? ", read as the slot's" : ", refused");
+                                      : "another save's file, counter " + std::to_string(saved_counter) + ", read as the slot's";
     Say("players: bags loaded: %zu saved bags, the game's %s (%s), counter %llu", g_store.kept.size(),
         Named(g_store.record) ? TextOf(g_store.record).c_str() : "nobody's known", file.c_str(), counter);
     // The world's key items: this save's own list, or, where the plain port saved since, its board's. A file from before the list
@@ -1540,15 +1472,15 @@ void TakeCarriedBags(const unsigned char *data, std::size_t size) {
 } // namespace coop
 
 // What a hero wears is its player's own: with another player's bag in, neither counted nor spent (a hero nobody holds: as the game). A
-// player who dropped keeps its hero for its return, and what it wears (twin worn-dropped-free: only a player who is in, as before).
+// player who dropped keeps its hero for its return, and what it wears.
 int CoopSeamAnothersHero(int person) {
     // (a bag visited by WithBagInGame, else whose bag the game's record holds now: in a pass or an own menu, that player's)
     const std::optional<PlayerNo> owner = g_visit.player ? g_visit.player : BagInGame();
     const std::optional<HeroId>   hero = HeroId::FromChrNo(person);
-    if (!owner || !hero || SwitchOn(TestSwitch::kWornEveryones)) {
+    if (!owner || !hero) {
         return 0;
     }
     const Character               worn_by = Character::Hero(*hero);
-    const std::optional<PlayerNo> wearer = SwitchOn(TestSwitch::kWornDroppedFree) ? roster::PlayerOf(worn_by) : roster::HolderOf(worn_by);
+    const std::optional<PlayerNo> wearer = roster::HolderOf(worn_by);
     return wearer && wearer != owner ? 1 : 0;
 }

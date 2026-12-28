@@ -7,7 +7,6 @@
 #include <string_view>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/script_host.hpp"
 
@@ -29,9 +28,6 @@ int Answer(int no, dc2::script::RunArguments arguments, int count) {
 } // namespace
 
 void LastEndingCaptions() {
-    if (SwitchOn(TestSwitch::kEndingCaptionsOff)) {
-        return;
-    }
     const std::string          path = dc2::world::MapPath(std::string(kBossMap));
     std::optional<std::string> module = luau_runtime::ModuleForScript(path + "_" + std::to_string(LanguageCode) + ".stb");
     if (!module) {

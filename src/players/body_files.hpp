@@ -45,8 +45,6 @@ bool HeroBanksWanted(bool starts);
 void ReadHeroBanksAhead(std::vector<std::string> bundles);
 // An event begins (RunEvent): the banks are to be read again, the event's own with them (HeroBundles), at the next step that may.
 void EventBankWanted();
-// The twin event-sound-in-frame alone: what is kept goes, as a moment's replay (every switch held off) read the event's bundle too.
-void DropBanksReadAhead();
 // A load's models by path, asked for as it starts (the fishing's); whose names them in the log.
 void ReadModelsAhead(const std::vector<std::string> &models, const char *whose);
 // ... and a load's banks read ahead (the fishing's, a Spheda shot's; whose names them in the log): what the last such read left goes.

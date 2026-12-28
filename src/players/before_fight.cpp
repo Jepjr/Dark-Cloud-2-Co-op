@@ -6,7 +6,6 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/core/story_kept.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
@@ -62,7 +61,7 @@ void Spent(int item_no) {
 }
 
 bool Heard(int flag, bool set) {
-    if (g_story.Heard(flag, set) || SwitchOn(TestSwitch::kBossMarkKept)) {
+    if (g_story.Heard(flag, set)) {
         return true;
     }
     LogLine("players: before the fight: story flag %d is this group's own fight's: another group's defeat does not clear it\n", flag);
@@ -72,7 +71,7 @@ bool Heard(int flag, bool set) {
 void EveryoneFell() {
     CSaveData        *save = GetSaveData();
     CUserDataManager *user = GetUserDataMan();
-    if (save == nullptr || user == nullptr || g_story.known == 0 || !Fighting(*save) || SwitchOn(TestSwitch::kBossMarkKept)) {
+    if (save == nullptr || user == nullptr || g_story.known == 0 || !Fighting(*save)) {
         return;
     }
     keys::Count(); // (what was used up on this very tick is noted too)

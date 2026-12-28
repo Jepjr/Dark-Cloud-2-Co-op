@@ -11,7 +11,7 @@ class CCharacter2;
 
 namespace coop {
 
-bool ChaseForAll();                              // each member plays it (not the plain game, nor the twin chase-one-player)
+bool ChaseForAll();                              // each member plays it (not the plain game)
 void ChaseControlled(PlayerNo player, int status); // after the player's control, in its pass: its bomb state as that left it
 CActionChara *ChaseMover(PlayerNo player);        // whose motions the player's chase is played by: its stand-in, or its own body
 void ChasePosed(CCharacter2 *character);         // (fish_body.cpp CoopSeamCharaPosed: the body takes its stand-in's pose)

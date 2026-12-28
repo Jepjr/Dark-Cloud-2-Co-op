@@ -18,7 +18,6 @@
 // A strike's effect is not known by its base and owner: every form's are made in slot 0's name and share one texture block. The run of the
 // script that makes one marks it as that player's (kStrikeValue): the mark is in the effect, so it goes with it and no later effect in its
 // memory has it.
-// The twins: form-guard-off (R1 does nothing for a form, as before), form-strike-all, form-guard-stays (switches.inc).
 #include "coop/players/form_guard.hpp"
 
 #include <algorithm>
@@ -26,7 +25,6 @@
 #include <iterator>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/form_shot.hpp"
@@ -47,7 +45,6 @@ char          kRaise[] = "\x83\x4B\x81\x5B\x83\x68in", kRaiseToo[] = "\x83\x4B\x
 char          kHold[] = "\x83\x4B\x81\x5B\x83\x68", kHoldToo[] = "\x83\x4B\x81\x5B\x83\x68\x83\x8B\x81\x5B\x83\x76"; // CONST. ... holding it
 constexpr int kStrikeValue = EFF_SPT_VALUE_MAX - 1;   // the value of an effect a strike made that holds its mark (the one there is, himarra_spin_attack, reads value 0 alone)
 constexpr int kStrikeMark = 0x46470000;               // ... with the player's number in it
-char          kSpin[] = "\x83\x71\x83\x7D\x81\x5B\x83\x89\x89\xF1\x93\x5D\x8D\x55\x8C\x82"; // CONST. ... its himarra_spin_attack
 
 struct FormGuard {
     bool interrupted = false; // a program that is not the main one runs (a stagger, a throw, stone, the fall)
@@ -65,29 +62,6 @@ struct FormPass {
 };
 FormPass g_form_pass;
 
-// The base of that name the floor has loaded, or nullptr.
-const EFF_SPT_BASE *BaseOf(char *name) {
-    CEffectScriptMan *const fx = FxScriptMan;
-    const int               number = fx != nullptr ? fx->SearchBaseNo(name) : -1;
-    if (number < 0) {
-        return nullptr;
-    }
-    const auto found = std::ranges::find_if(fx->base, [&](const EFF_SPT_BASE *base) { return base != nullptr && base->base_no == number; });
-    return found != std::end(fx->base) ? *found : nullptr;
-}
-
-// Every effect of that name in slot 0's name, gone: known by its base's own texture block.
-void EndEffects(char *name) {
-    const EFF_SPT_BASE *const base = BaseOf(name);
-    for (_EFF_SCRIPT *effect = base != nullptr ? FxScriptMan->head : nullptr; effect != nullptr;) {
-        _EFF_SCRIPT *const next = effect->next;
-        if (effect->texb == base->texb && effect->user_id == 0) {
-            FxScriptMan->DeleteEffSpt(effect);
-        }
-        effect = next;
-    }
-}
-
 // Whether the player's own strike made the effect.
 bool StrikeOf(const _EFF_SCRIPT &effect, PlayerNo player) {
     return effect.value[kStrikeValue].i == (kStrikeMark | player.number());
@@ -102,12 +76,8 @@ void MarkStrike(PlayerNo player) {
     }
 }
 
-// What the player's strike made, gone. The twin: every form's effect, whoever's and whatever, as before.
+// What the player's strike made, gone.
 void EndStrike(PlayerNo player) {
-    if (SwitchOn(TestSwitch::kFormStrikeAll)) {
-        EndEffects(kSpin);
-        return;
-    }
     for (_EFF_SCRIPT *effect = FxScriptMan != nullptr ? FxScriptMan->head : nullptr; effect != nullptr;) {
         _EFF_SCRIPT *const next = effect->next;
         if (StrikeOf(*effect, player)) {
@@ -172,11 +142,11 @@ void BeforeScript(PlayerNo player, CActionChara &body) {
     const bool             holds = !starts && body.prog == kBlockProg;
     g_form_pass.strikes = strikes;
     g_form_pass.last = FxScriptMan != nullptr ? FxScriptMan->now : nullptr;
-    if (guard.interrupted || SwitchOn(TestSwitch::kFormGuardOff) || PadCtrl.Btn(PAD_BTN_R1_HELD_2) == 0 || !(starts || holds || strikes || body.prog == 0)) {
+    if (guard.interrupted || PadCtrl.Btn(PAD_BTN_R1_HELD_2) == 0 || !(starts || holds || strikes || body.prog == 0)) {
         if (body.prog == kBlockProg) {
             body.prog = 0; // (as 901 does as R1 is let go: the script walks on in this run)
         }
-        if (body.guard_flag != 0 && !SwitchOn(TestSwitch::kFormGuardStays)) {
+        if (body.guard_flag != 0) {
             body.guard_flag = 0;
             LogLine("players: player %d's form blocks no more\n", player.number());
         }

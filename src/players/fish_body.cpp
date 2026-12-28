@@ -13,7 +13,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/chase.hpp"
 #include "coop/players/game_api.hpp"
@@ -552,7 +551,7 @@ bool Bind(PlayerNo player) {
     CCharacter2  *body = scene != nullptr ? scene->GetCharacter(scene->player_chara) : nullptr;
     char          rod_frame[16];
     std::snprintf(rod_frame, sizeof rod_frame, "%s", kRodFrame);
-    if (SwitchOn(TestSwitch::kFishbodyNone) || !roster::In(player) || body == nullptr || body->CObjectFrame::frame == nullptr ||
+    if (!roster::In(player) || body == nullptr || body->CObjectFrame::frame == nullptr ||
         body->CObjectFrame::frame->SearchFrame(rod_frame) != nullptr) {
         return false;
     }

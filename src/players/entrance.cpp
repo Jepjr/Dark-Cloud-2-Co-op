@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
@@ -428,9 +427,6 @@ void StepWalk(PlayerNo player, Walk &walk, CCharacter2 *body) {
 std::optional<PlayerNo> Begins(int stage, int floor) {
     g_trail = Trail{};
     g_walks = {};
-    if (SwitchOn(TestSwitch::kArriveOne)) { // the twin: the script's one body walks in, whoever else comes stands where the floor put it
-        return std::nullopt;
-    }
     const bool                  starts = !Resident(); // (the floor's bodies may not stand here yet: bodies.cpp PlaysHere)
     const std::vector<PlayerNo> order =
         InOrder([&](PlayerNo player) { return starts ? roster::In(player) && !SessionRow(player).away.away : InPlace(player); });

@@ -152,7 +152,6 @@ void PlayersStart() {
     FormGuardStart();
     trade::Start();
     between::Start();
-    AsksStart();
     loan::Start();
     keys::Start();
     before::Start();

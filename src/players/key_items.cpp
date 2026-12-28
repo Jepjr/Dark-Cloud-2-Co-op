@@ -8,7 +8,6 @@
 #include <type_traits>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
@@ -59,10 +58,6 @@ struct KeyList {
     Paid          paid[kPaidKept]; // what was paid for each thing there is one of, by profile (key_items.hpp Made): the first paid_count
 };
 KeyList g_keys;
-
-bool Off() {
-    return SwitchOn(TestSwitch::kKeyItemsOwn);
-}
 
 // How many of it a world can have. The Medal Holder's numbers in the game's data (20, 2000) are its medals' (gamedata.hpp: its count is
 // the number of medals), and there is one of it: a save from before this list has one in every bag.
@@ -280,14 +275,12 @@ void Look() {
     }
 }
 
-// A world begun: named alike wherever it is loaded. (The twin key-items-edges: 256 in all, as before.)
+// A world begun: named alike wherever it is loaded.
 void Begin(const Counts &counts) {
     g_keys = KeyList{};
     g_keys.known = true;
-    int left = SwitchOn(TestSwitch::kKeyItemsEdges) ? 256 : 0x7FFFFFFF;
     for (int item_no = 1; item_no < kItems; ++item_no) {
-        const int count = std::min<int>({counts[static_cast<std::size_t>(item_no)], MostOf(item_no), left});
-        left -= count;
+        const int count = std::min<int>(counts[static_cast<std::size_t>(item_no)], MostOf(item_no));
         Change(item_no, count);
     }
 }
@@ -330,11 +323,7 @@ int RankOf(int item_no) {
 //     back to, and picked a free one for an item frames before the act of it runs here (view acts_view.cpp);
 //   - an item its menu set on its way lands there (FlightLandsAt, asked for an item between players too: a menu its player left may leave one on its way for long: acts.cpp kTake).
 // What is not laid for that is laid on the first step it can be; the list has it meanwhile.
-bool PlaceInUse(PlayerNo player, const CGameDataUsed &place, int no) {
-    const bool holds = place.item_no > 0;
-    if (!holds && SwitchOn(TestSwitch::kKeyItemsEdges)) { // (the twin: any empty place, as before)
-        return false;
-    }
+bool PlaceInUse(PlayerNo player, int no) {
     return TickRow(player).held.any() || ActsWait(player) || FlightLandsAt(player, no);
 }
 
@@ -349,7 +338,7 @@ struct Board {
     int            main, all; // its own places, and with the overflow places after them
 
     bool Free(int i) const {
-        return at[i].item_no <= 0 && !PlaceInUse(player, at[i], i);
+        return at[i].item_no <= 0 && !PlaceInUse(player, i);
     }
     // A free place: the first of the board's own, else of the overflow's, while more than the gifts' are empty there.
     CGameDataUsed *Space(bool over) const {
@@ -358,8 +347,7 @@ struct Board {
                 return &at[i];
             }
         }
-        const int kept = SwitchOn(TestSwitch::kKeyItemsEdges) ? 0 : kForGifts;
-        for (int i = main; over && Empty() > kept && i < all; ++i) {
+        for (int i = main; over && Empty() > kForGifts && i < all; ++i) {
             if (Free(i)) {
                 return &at[i];
             }
@@ -371,7 +359,7 @@ struct Board {
     }
     CGameDataUsed *Stack(int item_no) const {
         for (int i = 0; i < all; ++i) {
-            if (at[i].item_no == item_no && at[i].CheckStackRemain() > 0 && !PlaceInUse(player, at[i], i)) {
+            if (at[i].item_no == item_no && at[i].CheckStackRemain() > 0 && !PlaceInUse(player, i)) {
                 return &at[i];
             }
         }
@@ -382,7 +370,7 @@ struct Board {
     bool GiveWay(int before = kFloorKey) const {
         for (int rank = kRanks - 1; rank > before; --rank) {
             for (int i = all - 1; i >= main; --i) {
-                if (Shared(at[i].item_no) && RankOf(at[i].item_no) == rank && !PlaceInUse(player, at[i], i)) {
+                if (Shared(at[i].item_no) && RankOf(at[i].item_no) == rank && !PlaceInUse(player, i)) {
                     at[i].Init();
                     return true;
                 }
@@ -407,7 +395,7 @@ void LayBoard(void *arg) {
     }
     for (int i = board.main; i < board.all; ++i) { // what stands in the overflow goes to the board's own places first
         CGameDataUsed &from = board.at[i];
-        if (CGameDataUsed *place = Shared(from.item_no) && !PlaceInUse(laying.player, from, i) ? board.Space(false) : nullptr) {
+        if (CGameDataUsed *place = Shared(from.item_no) && !PlaceInUse(laying.player, i) ? board.Space(false) : nullptr) {
             place->CopyGameData(&from); // the game's own (as LeaveMonicaItemCheck moves an item to the board)
             from.Init();
         }
@@ -430,7 +418,7 @@ void LayBoard(void *arg) {
             }
         }
     }
-    while (!SwitchOn(TestSwitch::kKeyItemsEdges) && board.Empty() < kForGifts && board.GiveWay()) { // (a gift took one)
+    while (board.Empty() < kForGifts && board.GiveWay()) { // (a gift took one)
     }
 }
 
@@ -567,11 +555,11 @@ bool Shared(int item_no) {
 }
 
 bool OneForAll(int item_no) {
-    return roster::LowestIn() && !Off() && Shared(item_no);
+    return roster::LowestIn() && Shared(item_no);
 }
 
 void Settle() {
-    if (Off() || GetUserDataMan() == nullptr || GetSaveData() == nullptr) {
+    if (GetUserDataMan() == nullptr || GetSaveData() == nullptr) {
         return;
     }
     if (!g_keys.known) {
@@ -600,7 +588,7 @@ void Settle() {
 }
 
 void Count() {
-    if (Off() || GetUserDataMan() == nullptr) {
+    if (GetUserDataMan() == nullptr) {
         return;
     }
     Look();
@@ -612,7 +600,7 @@ void Count() {
 }
 
 void Moved() {
-    if (!Off() && GetUserDataMan() != nullptr) {
+    if (GetUserDataMan() != nullptr) {
         Look();
         g_keys.looked = 0;
         std::ranges::fill(g_keys.laid, Counts{});
@@ -641,7 +629,7 @@ bool Counted(int item_no) {
 
 // An item there is one of, found by two groups: the lower id stands, in every group alike.
 void PutFound(int item_no, std::uint32_t value) {
-    if (Off() || !WordFits(item_no, value)) {
+    if (!WordFits(item_no, value)) {
         return;
     }
     if (InNumbers(item_no)) {
@@ -661,7 +649,7 @@ void PutFound(int item_no, std::uint32_t value) {
 }
 
 void ComesBack(int item_no) {
-    if (!Off() && Shared(item_no) && CountOf(item_no) == 0) {
+    if (Shared(item_no) && CountOf(item_no) == 0) {
         Change(item_no, 1);
         coop::LogLine("players: key items: item %d is back: %d in the world\n", item_no, CountOf(item_no));
     }
@@ -695,7 +683,7 @@ void Made(PlayerNo player, const MakeNote &make) {
 }
 
 void Refund(std::uint32_t players) {
-    if (Off() || GetUserDataMan() == nullptr || SwitchOn(TestSwitch::kMakerUnrefunded)) {
+    if (GetUserDataMan() == nullptr) {
         return;
     }
     for (PlayerNo player : AllPlayers()) {
@@ -754,7 +742,7 @@ bool PaidFits(int cell, std::uint32_t value) {
 
 void PutPaid(PlayerNo player, int cell, std::uint32_t value) {
     const PlayerUserData &row = SessionRow(player).user;
-    if (Off() || !row.has || !PaidFits(cell, value)) {
+    if (!row.has || !PaidFits(cell, value)) {
         return;
     }
     Paid *const one = PaidOrNew(row.profile);
@@ -773,7 +761,7 @@ void PutPaid(PlayerNo player, int cell, std::uint32_t value) {
 }
 
 void PutSpent(int item_no, std::uint32_t value) {
-    if (Off() || !WordFits(item_no, value)) {
+    if (!WordFits(item_no, value)) {
         return;
     }
     if (InNumbers(item_no)) {
@@ -795,7 +783,7 @@ void PutSpent(int item_no, std::uint32_t value) {
 // What a board has and a hero wears are one thing in the game's one record, which counts both heroes' places and the board
 // together (CheckItemLimmitOver, which holds the item page open): what is past the game's most goes off the board, else off a hero.
 void AsOneRecord() {
-    if (Off() || !g_keys.shared || SwitchOn(TestSwitch::kKeyItemsEdges)) {
+    if (!g_keys.shared) {
         return;
     }
     CUserDataManager *user = GetUserDataMan();
@@ -819,9 +807,6 @@ void AsOneRecord() {
 }
 
 void Loaded(const std::vector<std::int16_t> *from_file, std::span<const unsigned char *const> boards, std::span<const unsigned char> paid) {
-    if (Off()) {
-        return;
-    }
     Counts counts{};
     if (from_file != nullptr) {
         for (const std::int16_t item_no : *from_file) {
@@ -861,7 +846,7 @@ void New() {
 std::vector<std::int16_t> ForSave() {
     std::vector<std::int16_t> items;
     Counts                    gained{};
-    if (Off() || !g_keys.known) {
+    if (!g_keys.known) {
         return items;
     }
     Gained(gained);

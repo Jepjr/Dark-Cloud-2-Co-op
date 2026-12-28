@@ -23,7 +23,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_loads.hpp"
@@ -49,7 +48,6 @@ struct PicturePack {
 };
 struct PictureDocument {
     std::shared_ptr<const texture_catalog::Source> source;
-    std::string                                    pack;
     bool                                           done = false; // its pictures too
 };
 // The three packs, by a name of ours that is asked of the reader as a file's is.
@@ -159,7 +157,7 @@ std::shared_ptr<const texture_catalog::Source> Parse(const std::string &path) {
 // the first look into a directory lists the port's whole archive, some 40 ms once a process). Read with its pictures' sizes, handed over,
 // then its pictures one at a time into the port's own cache of decoded ones, so that one thread reads and not eight. The frame that enters
 // it takes what is there and reads the rest itself.
-void ReadPictureDocument(const std::string &pack, const dc2::io::FileRead &file, const char *name) {
+void ReadPictureDocument(const dc2::io::FileRead &file, const char *name) {
     const std::string path = dc2::assets::ResolveDirectoryMember(file, name).value_or(std::string());
     {
         const std::lock_guard<std::mutex> held(g_files.lock);
@@ -177,7 +175,7 @@ void ReadPictureDocument(const std::string &pack, const dc2::io::FileRead &file,
         if (Late()) {
             return;
         }
-        g_files.documents.insert_or_assign(path, PictureDocument{source, pack, false});
+        g_files.documents.insert_or_assign(path, PictureDocument{source, false});
     }
     std::size_t bytes = 0;
     for (const texture_catalog::Entry &entry : source->entries) {
@@ -207,7 +205,7 @@ void ReadPicturePack(const std::string &name) {
         }
     }
     for (const char *picture : pack.pictures) {
-        ReadPictureDocument(name, pack.file, picture);
+        ReadPictureDocument(pack.file, picture);
     }
 }
 
@@ -284,12 +282,10 @@ void ReadAsked(const std::stop_token &stop) {
             // ends at the read)
             model_assets::EstimateCharacterMemory(file, "(read ahead)", no_profile);
             // (and its memory counted, as the frame that enters it would: kept by CoopSeamModelMemory)
-            if (!SwitchOn(TestSwitch::kWeaponSwitchInFrame) && CountsAlone(file)) {
+            if (CountsAlone(file)) {
                 model_assets::EstimateCharacterMemory(file, "info", no_profile);
             }
-            if (!SwitchOn(TestSwitch::kMenuPicturesInFrame)) {
-                pictures += CoopReadPictures(file);
-            }
+            pictures += CoopReadPictures(file);
         }
         held.lock();
         if (const auto found = g_files.sidecars.find(Key(file)); !Late() && found != g_files.sidecars.end()) {
@@ -394,7 +390,7 @@ void AddCarried(void *arg) { // (the player's bag is in the game's record: WithB
         int row = -1;
         if (PortQuickLoadoutTarget(&item, &chr, &row) && (chr == carried.person.chr_no() || (chr == USER_CHARA_ROBO && carried.person.chr_no() == USER_CHARA_MAX))) {
             AddFile(carried.files, item.item_no);
-            if (chr == carried.person.chr_no() && row == CHARA_EQUIP_MELEE && !SwitchOn(TestSwitch::kMenuPicturesInFrame)) {
+            if (chr == carried.person.chr_no() && row == CHARA_EQUIP_MELEE) {
                 AddBodyFor(carried.files, carried.person, item);
             }
         }
@@ -422,9 +418,7 @@ std::vector<std::string> HeroBundles(CUserDataManager &user) {
     }
     std::erase(bundles, std::string());
     const bool event_runs = AnyEvent() || DngStatus.mode == DNG_STATUS_EVENT || DngStatus.mode == DNG_STATUS_EVENT_MENU;
-    if (event_runs && SwitchOn(TestSwitch::kEventSoundInFrame)) {
-        DropBanksReadAhead(); // (no thread reads now: the caller asked HeroBanksWanted)
-    } else if (event_runs) {
+    if (event_runs) {
         bundles.emplace_back(kEventSoundEffects);
         LogLine("players: the floor events' sound bundle asked for ahead\n");
     }
@@ -444,13 +438,9 @@ bool StillRead(const std::string &path) {
     });
 }
 
-// Whether that menu's pictures are to be asked for now: once a process. Its switch: what a moment's replay (every switch held off) read goes.
-bool PackWanted(const char *name, TestSwitch in_frame) {
+// Whether that menu's pictures are to be asked for now: once a process.
+bool PackWanted(const char *name) {
     const std::lock_guard<std::mutex> held(g_files.lock);
-    if (SwitchOn(in_frame)) {
-        std::erase_if(g_files.documents, [name](const auto &one) { return one.second.pack == name; });
-        return false;
-    }
     return !g_files.packs.contains(name);
 }
 
@@ -473,7 +463,7 @@ void AskPack(const char *name, const char *whose, std::vector<const char *> pict
 
 void ReadPlayedFilesAhead(unsigned long step) {
     CUserDataManager *user = GetUserDataMan();
-    if (user == nullptr || PortLoopNo != LOOP_DUNGEON || SwitchOn(TestSwitch::kWeaponSwitchInFrame)) {
+    if (user == nullptr || PortLoopNo != LOOP_DUNGEON) {
         return;
     }
     // (the place's first step runs before its players join it: the heroes and their banks are asked again as they come, with their files)
@@ -505,7 +495,7 @@ void ReadPlayedFilesAhead(unsigned long step) {
             LogLine("players: %d of %d model files of the heroes played here and their weapons read ahead\n", fresh, static_cast<int>(files.size()));
         }
     }
-    if (HeroBanksWanted(SwitchOn(TestSwitch::kHeroBanksAtStart) ? step == 1 : looked)) {
+    if (HeroBanksWanted(looked)) {
         ReadHeroBanksAhead(HeroBundles(*user));
     }
 }
@@ -520,18 +510,18 @@ void ReadMenuPicturesAhead() {
         return;
     }
     // (the file is the place's own load's: its few hundred bytes read once more, for the reader to keep. The port's index of files is this thread's)
-    if (MenuArg.pack != nullptr && PackWanted(kMenusPack, TestSwitch::kMenuDocumentInFrame)) {
+    if (MenuArg.pack != nullptr && PackWanted(kMenusPack)) {
         AskPack(kMenusPack, "the menus' main", {"frametex.json"}, [] {
             const std::optional<std::string> path = DataReadBufferPath(MenuArg.pack);
             return path ? dc2::io::ReadResourceFile("/" + *path) : dc2::io::FileRead{};
         });
     }
     // (the pages of a player's own menu: menumain.cpp RetainCommonTextures' list, whose allitem and spectre a keeper's page may share)
-    if (PackWanted(kPagesPack, TestSwitch::kPagePicturesInFrame)) {
+    if (PackWanted(kPagesPack)) {
         AskPack(kPagesPack, "the menus' pages'", {"edmenu.json", "allitem.json", "spectre.json"}, [] { return dc2::menu::ReadMenuFile("mb2.pac"); });
     }
     // (a keeper's page, by CShopMenu::InitEnd's list: from a town's first step on, behind the menus' own)
-    if (PortLoopNo == LOOP_EDIT && PackWanted(kKeepersPack, TestSwitch::kShopPicturesInFrame)) {
+    if (PortLoopNo == LOOP_EDIT && PackWanted(kKeepersPack)) {
         AskPack(kKeepersPack, "a keeper's page's", {"allitem.json", "spectre.json", "img.json"}, [] { return dc2::menu::ReadMenuFile("shop.pac"); });
     }
     if (IconSheetsWanted()) {
@@ -625,7 +615,7 @@ void CoopSeamDocumentsCleared() {
 }
 
 bool CoopSeamSelectionKnown(const std::shared_ptr<const void> &source, const std::filesystem::path &gltf, std::optional<std::size_t> index) {
-    if (coop::g_own_selection || gltf.empty() || coop::SwitchOn(coop::TestSwitch::kWeaponSwitchInFrame)) {
+    if (coop::g_own_selection || gltf.empty()) {
         return false;
     }
     const std::lock_guard<std::mutex> held(coop::g_files.lock);
@@ -639,7 +629,7 @@ std::shared_ptr<void> CoopSeamSelection(const std::shared_ptr<const void> &sourc
 }
 
 void CoopSeamSelectionMade(const std::shared_ptr<const void> &source, const std::filesystem::path &gltf, std::optional<std::size_t> index, std::shared_ptr<void> selected) {
-    if (std::exchange(coop::g_own_selection, false) || gltf.empty() || coop::SwitchOn(coop::TestSwitch::kWeaponSwitchInFrame)) {
+    if (std::exchange(coop::g_own_selection, false) || gltf.empty()) {
         return;
     }
     const std::lock_guard<std::mutex> held(coop::g_files.lock);
@@ -701,14 +691,14 @@ texture_catalog::Source CoopSeamTextureDocument(const std::string &path) {
 }
 
 void CoopSeamModelAsked(const char *file) {
-    if (file != nullptr && *file != '\0' && !coop::SwitchOn(coop::TestSwitch::kMenuModelsReread)) {
+    if (file != nullptr && *file != '\0') {
         coop::Ask({std::filesystem::path(file)});
     }
 }
 
 void CoopSeamEventFileAsked(const char *file) {
     coop::NoteEventFileAsked();
-    if (file != nullptr && std::string_view(file).ends_with(".gltf") && !coop::SwitchOn(coop::TestSwitch::kEventFilesInFrame)) {
+    if (file != nullptr && std::string_view(file).ends_with(".gltf")) {
         coop::Ask({std::filesystem::path(file)});
     }
 }
@@ -721,7 +711,7 @@ bool CoopSeamRecoloured(const mgCTexture *sheet, int mode, const std::vector<std
         return false;
     }
     std::optional<coop::SheetPixels> kept;
-    if (now != nullptr && coop::IsIconSheet(sheet->name) && !coop::SwitchOn(coop::TestSwitch::kIconSheetsInFrame)) {
+    if (now != nullptr && coop::IsIconSheet(sheet->name)) {
         kept = coop::TakeIconSheet(*sheet, mode, *now, now_width, now_height);
     }
     if (!kept) {

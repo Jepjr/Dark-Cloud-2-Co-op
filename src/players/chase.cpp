@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
@@ -241,7 +240,7 @@ void SetForChase(PlayerNo player) {
 } // namespace
 
 bool ChaseForAll() {
-    return (InPass() || ResidentHolds()) && !SwitchOn(TestSwitch::kChaseOnePlayer); // (in a pass the globals are that player's, not the resident's)
+    return InPass() || ResidentHolds(); // (in a pass the globals are that player's, not the resident's)
 }
 
 void ChaseControlled(PlayerNo player, int status) {

@@ -23,7 +23,6 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/body_files.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
@@ -239,7 +238,7 @@ void ReadBanksAhead(std::vector<std::string> bundles, const char *whose) {
 // (who is no keeper reads them for the next talk: what a villager is, its script alone says, as it asks for the page)
 void ReadKeeperBanksAhead(PlayerNo player, CScene &scene) {
     constexpr int kMusic = 0x32; // (CShopMenu::InitEnd's, as the sounds)
-    if (g_read == nullptr || !OwnRow(player).PlaysNow() || g_keeper_kept || SwitchOn(TestSwitch::kShopBanksInFrame)) {
+    if (g_read == nullptr || !OwnRow(player).PlaysNow() || g_keeper_kept) {
         return;
     }
     std::vector<std::string> bundles{"snd2/sp/SP_042.sound.json"};
@@ -261,10 +260,8 @@ void ReadKeeperBanksAhead(PlayerNo player, CScene &scene) {
 } // namespace coop
 
 void CoopSeamFishingBanks(CScene *scene) {
-    if (scene != nullptr && !coop::SwitchOn(coop::TestSwitch::kFishingStartLate)) {
+    if (scene != nullptr) {
         coop::ReadBanksAhead(coop::FishingBundles(*scene), "the fishing's");
-    }
-    if (scene != nullptr && !coop::SwitchOn(coop::TestSwitch::kFishingModelsInFrame)) {
         coop::ReadModelsAhead(coop::FishingModels(), "the fishing's");
     }
 }
@@ -303,13 +300,4 @@ bool CoopSeamSoundSequence(std::string_view document, int port, const char *name
 
 void coop::EventBankWanted() {
     g_heroes_wanted = true;
-}
-
-void coop::DropBanksReadAhead() {
-    const std::lock_guard<std::mutex> held(g_files.lock);
-    g_keeper_kept = false;
-    LogLine("players: %d sound banks read ahead dropped\n", static_cast<int>(g_files.banks.size()));
-    g_files.texts.clear();
-    g_files.banks.clear();
-    g_files.sequences.clear();
 }

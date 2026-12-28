@@ -9,7 +9,6 @@
 #include <cstring>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/item_rule.hpp"
 #include "coop/players/key_items.hpp"
@@ -51,7 +50,7 @@ const char *CannotMake(CUserDataManager &user, const MakeNote &make) {
         return "no such item";
     }
     const CDataCommon *common = GetCommonItemData(make.item);
-    if (!SwitchOn(TestSwitch::kMakesPastMost) && make.count > (common != nullptr ? static_cast<int>(common->max_num) : 1) - HasOf(user, make.item)) {
+    if (make.count > (common != nullptr ? static_cast<int>(common->max_num) : 1) - HasOf(user, make.item)) {
         return "the most there may be";
     }
     for (const MakeNote::Material &one : make.material) {

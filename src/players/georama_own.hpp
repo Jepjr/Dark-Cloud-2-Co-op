@@ -12,7 +12,7 @@
 
 namespace coop {
 
-// Whether each builder here has an editor of its own: members in a town. False: the plain game, and the twin georama-one-editor.
+// Whether each builder here has an editor of its own: members in a town. False: the plain game.
 bool OwnEditors();
 // The player builds (its record's mode: the editor, the wait before its parts menu, or that menu).
 bool Builds(PlayerNo player);
@@ -22,7 +22,7 @@ std::optional<float> BuilderYaw(PlayerNo player);
 // The town is being built by anyone (or, with one editor, is in the Georama mode).
 bool AnyoneBuilds();
 // The player's parts menu is its own (s9-georama-parts-menu): its copy alone opens, runs and draws it, the town walks on, and what it
-// does to the world is the player's acts. False: the game's one menu, which holds the town (a lone member; the twin georama-menu-holds).
+// does to the world is the player's acts. False: the game's one menu, which holds the town (a lone member).
 bool OwnPartsMenu(PlayerNo player);
 // The player's own parts menu is open, or about to open on its copy, or its answer is on its way (its record's mode, on every copy).
 bool InPartsMenu(PlayerNo player);

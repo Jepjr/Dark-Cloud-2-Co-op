@@ -53,7 +53,6 @@
 #include <utility>
 #include <vector>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/acts.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/downs.hpp"
@@ -253,7 +252,7 @@ PlayerActs Chosen(const PlayerActs &acts) {
         const bool seen_free = std::exchange(place->hero, 0) == ActPlace::kSeenFree;
         if (!std::exchange(met[no], true)) {
             instead[static_cast<std::size_t>(no)] = no;
-            for (int i = 0; seen_free && user->used_data[no].item_no > 0 && !SwitchOn(TestSwitch::kChosenPlaceTaken) && i < GetNowBagMax(ITEM_BOARD_ALL); ++i) {
+            for (int i = 0; seen_free && user->used_data[no].item_no > 0 && i < GetNowBagMax(ITEM_BOARD_ALL); ++i) {
                 if (user->used_data[i].item_no <= 0 && !taken[i]) {
                     taken[i] = true;
                     instead[static_cast<std::size_t>(no)] = i;
@@ -275,13 +274,13 @@ void Land(PlayerNo player, PlayerUserData::Flight &flight, CGameDataUsed &item, 
     entry.mode = flight.mode;
     entry.dest = PlaceAddress(PlaceOf(flight), own);
     dc2::memory::CopyTrackedBytes(&entry.item, &item, sizeof(CGameDataUsed));
-    if (entry.active != 0 && entry.dest != nullptr && entry.dest->item_no > 0 && entry.mode != MENU_MOVE_ITEM_ONE && !SwitchOn(TestSwitch::kFlightLandsOver)) {
+    if (entry.active != 0 && entry.dest != nullptr && entry.dest->item_no > 0 && entry.mode != MENU_MOVE_ITEM_ONE) {
         if (item.item_no <= 0) {
             flight.active = 0;
             return;
         }
         CGameDataUsed *const chosen = std::exchange(entry.dest, PlaceNow(entry.dest, item.item_no, item.GetNum()));
-        if (entry.dest != nullptr && rod::KeptOf(player) == chosen && !SwitchOn(TestSwitch::kRodPlaceStays)) {
+        if (entry.dest != nullptr && rod::KeptOf(player) == chosen) {
             rod::PutKept(player, entry.dest); // (the weapon its rod took the place of: the game puts it back from where it is)
         }
         entry.mode = MENU_MOVE_ITEM_STACK; // (onto its own kind, or into the free place, whole)
@@ -341,7 +340,7 @@ void PayClassItem(ClassOwed &owed, int count) {
 }
 
 bool OwesClass(const PlayerUserData &user) {
-    return user.class_owed.what != ClassOwed::kNothing && !SwitchOn(TestSwitch::kClassRewardLost);
+    return user.class_owed.what != ClassOwed::kNothing;
 }
 
 // All a class change owes still, at once: its menu is over.
@@ -414,7 +413,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kSwap:
             if (a != nullptr && b != nullptr) {
                 // (A lift takes no more than is there: the game's routine gives the hand the number it is told.)
-                const bool lifts = b->item_no <= 0 && a->item_no > 0 && !SwitchOn(TestSwitch::kPressUnbound);
+                const bool lifts = b->item_no <= 0 && a->item_no > 0;
                 CoopGameMenuDataSwap(a, b, lifts ? std::min(act.quantity, a->GetNum()) : act.quantity); // the game's own (menusys.cpp MenuDataSwap)
             }
             break;
@@ -436,7 +435,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             if (a != nullptr && b != nullptr && act.quantity == 1) {
                 a->CopyGameData(b); // the game's own (the item page's put-back: a Ridepod pack's energy with it)
             } else if (a != nullptr && b != nullptr && act.quantity == 2) {
-                if (b->item_no > 0 && act.a.kind == ActPlaceKind::kBoard && !SwitchOn(TestSwitch::kFlightLandsOver)) {
+                if (b->item_no > 0 && act.a.kind == ActPlaceKind::kBoard) {
                     a = PlaceNow(a, b->item_no, 1); // (the bait that comes off the rod: its place was chosen as the command was given)
                     a = a == nullptr ? PlaceNow(&SpectolTransBefore, b->item_no, 1) : a; // (none free: set aside, it goes home as the menu shuts)
                 }
@@ -484,7 +483,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             break;
         case ActKind::kAside:
             // (One whose spectrum found no place is there still, whole: it goes home first, or, the bag full still, nothing more is broken down.)
-            if (SpectolTransBefore.item_no > 0 && !SwitchOn(TestSwitch::kAsideOverAside) && ToBag(SpectolTransBefore) == nullptr) {
+            if (SpectolTransBefore.item_no > 0 && ToBag(SpectolTransBefore) == nullptr) {
                 coop::LogLine("players: player %d's bag is full: item %d is set aside still, no other is broken down\n", player.number(), static_cast<int>(SpectolTransBefore.item_no));
             } else if (a != nullptr) {
                 TransSpectolDataSave(a, act.quantity); // the game's own (menusys.cpp: the set-aside is the player's, in for the batch)
@@ -492,7 +491,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             break;
         case ActKind::kSpectrum:
             // (Its menu chose the place at the YES, seconds before: PlaceNow. None free: it stays set aside, whole, and goes home as the menu shuts.)
-            if (b != nullptr && !SwitchOn(TestSwitch::kSpectrumLandsOver)) {
+            if (b != nullptr) {
                 b = PlaceNow(b, ITEM_ID_SPECTOL);
                 if (b == nullptr && a != nullptr && a->item_no > 0) {
                     coop::LogLine("players: player %d's bag is full: item %d stays set aside, no spectrum made\n", player.number(), static_cast<int>(a->item_no));
@@ -519,12 +518,9 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
                 const s16         monster_no = monster_progress_tbl[chosen->progress][1 + act.quantity]; // the page's form, as its transform reads it
                 chosen->monster_id = monster_no; // the transform's own two lines (menuchr.cpp MOS_SELECT_ACTION_TRANSFORM),
                 user->monster_id = monster_no;   // the player's values in
-                if (SwitchOn(TestSwitch::kTradeRequestPhase)) { // the twin: decided here, as before
-                    trade::Pick(player, HeroId(HeroId::Kind::MonsterForm), MayChangeHero);
-                } else { // the transform: the player's pick of the form, decided by the trade's step where the game takes
-                         // a change request (never inside a sub game or an event: DCO2-NEW-coop-s7-trade-word-skip)
-                    trade::Heard(player, PlayerTradeInput{TradeSay::kAsk, HeroId(HeroId::Kind::MonsterForm).chr_no()});
-                }
+                // the transform: the player's pick of the form, decided by the trade's step where the game takes
+                // a change request (never inside a sub game or an event: DCO2-NEW-coop-s7-trade-word-skip)
+                trade::Heard(player, PlayerTradeInput{TradeSay::kAsk, HeroId(HeroId::Kind::MonsterForm).chr_no()});
             }
             break;
         case ActKind::kClass:
@@ -822,7 +818,7 @@ void RunActs(PlayerNo player, const PlayerActs &asked) {
     g_running.act = true;
     for (int i = 0, press = 0; i < acts.count && i < PlayerActs::kMost; i += press) {
         press = std::max(1, PressLength(acts, i));
-        const bool runs = SwitchOn(TestSwitch::kPressUnbound) || PressFits(player, acts, i, press);
+        const bool runs = PressFits(player, acts, i, press);
         for (int k = i; runs && k < i + press; ++k) {
             RunAct(player, acts.list[static_cast<std::size_t>(k)], own);
         }
@@ -871,9 +867,6 @@ bool FlightLandsAt(PlayerNo player, int place) {
 // What the player's menu has off the bag goes home: an item on its way lands as the game lands it, then the hand's and the one Spectrumise broke and made no
 // spectrum of go to the bag, and a class change's reward and item not given yet come (its board is the game's here: WithBagInGame). Where the hand's went, or nullptr. One with no place to go to stays.
 static CGameDataUsed *ItemsHome(PlayerNo player, bool said = true) {
-    if (SwitchOn(TestSwitch::kEndingHandLost)) {
-        return nullptr;
-    }
     struct Home {
         PlayerNo       player;
         bool           said = true; // (not where it is put back at once: MenusAsHome)
@@ -903,7 +896,7 @@ static CGameDataUsed *ItemsHome(PlayerNo player, bool said = true) {
                 coop::LogLine("players: player %d's item %d goes back from its menu's hand to its bag\n", number, item_no);
             }
         }
-        if (const int item_no = ItemNoOf(record.aside); item_no > 0 && !SwitchOn(TestSwitch::kMenuAsideStranded)) {
+        if (const int item_no = ItemNoOf(record.aside); item_no > 0) {
             WithItem(record.aside, [](CGameDataUsed &item) { (void)ToBag(item); });
             if (ItemNoOf(record.aside) <= 0 && to.said) {
                 coop::LogLine("players: player %d's item %d, broken by Spectrumise and no spectrum made, goes back to its bag\n", number, item_no);
@@ -921,11 +914,11 @@ void MenuItemsHome(PlayerNo player) {
 // Whether the player's record has something that is in no bag (a class change's reward not given yet too).
 static bool OffItsBag(const PlayerUserData &user) {
     const bool flies = std::ranges::any_of(user.flights, [](const PlayerUserData::Flight &flight) { return flight.active != 0; });
-    return ItemNoOf(user.hand) > 0 || flies || (ItemNoOf(user.aside) > 0 && !SwitchOn(TestSwitch::kMenuAsideStranded)) || OwesClass(user);
+    return ItemNoOf(user.hand) > 0 || flies || ItemNoOf(user.aside) > 0 || OwesClass(user);
 }
 
 bool MenuLeft(PlayerNo player) {
-    return !TickRow(player).held.any() && OffItsBag(SessionRow(player).user) && !SwitchOn(TestSwitch::kItemsHandStranded);
+    return !TickRow(player).held.any() && OffItsBag(SessionRow(player).user);
 }
 
 std::vector<HeldPlace> MenuTakeLeft(PlayerNo player) {
@@ -1035,9 +1028,7 @@ MenusAsHome::~MenusAsHome() {
 }
 
 void MenuParts(PlayerNo player) {
-    if (!SwitchOn(TestSwitch::kMenuHandParted) && !SwitchOn(TestSwitch::kSeatHandLeft)) {
-        MenuItemsHome(player);
-    }
+    MenuItemsHome(player);
 }
 
 void MenuLeftHome(PlayerNo player) {

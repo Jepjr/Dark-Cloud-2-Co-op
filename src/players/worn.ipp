@@ -71,7 +71,7 @@ void BanksAnew(const std::array<s32, kMaxPlayers> &banks) {
             players.push_back(player);
         }
     }
-    FillPort(BankOrderAnew(players, banks));
+    FillPort(BankOrder(players, banks));
 }
 
 BankRoom &BankRoomOf(PlayerNo player) {

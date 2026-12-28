@@ -19,7 +19,6 @@
 #include <cstdio>
 #include <optional>
 
-#include "coop/core/switches.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/player_table.hpp"
@@ -30,7 +29,6 @@
 #include "coop/players/support.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/core/log_line.hpp"
-#include "coop/state/checksum.hpp"
 
 namespace coop {
 
@@ -47,35 +45,6 @@ PlayerAsks g_kept[kMaxPlayers];
 
 PlayerAsks &KeptOf(PlayerNo player) {
     return g_kept[player.row()];
-}
-
-// The part "asks" is the twin's alone (asks-summed: the kept asks summed as world state, as before); read at each sum, since a
-// copy at a saved moment holds its twin off until the moment's tick.
-void AsksPart(PlayerNo player, state::Fields &fields) {
-    if (!SwitchOn(TestSwitch::kAsksSummed)) {
-        return;
-    }
-    const PlayerAsks  &kept = KeptOf(player);
-    const std::int32_t values[] = {kept.refresh, kept.active, kept.skip ? 1 : 0, kept.eye_end ? 1 : 0, kept.loadout.slot,
-                                   kept.fishing.pieces, kept.fishing.fishing ? 1 : 0, kept.fishing.reload ? 1 : 0,
-                                   kept.fishing.rod, kept.fishing.bait, kept.acts.count};
-    fields.Field("asks", values, sizeof values);
-    fields.Field("loadout", kept.loadout.entry.data(), kept.loadout.entry.size());
-    constexpr int kWords = 11; // an act's kind, its three places' kind, number and hero, its quantity (the twin's: no fish's note)
-    std::int32_t  acts[PlayerActs::kMost * kWords] = {};
-    for (int i = 0; i < kept.acts.count; ++i) {
-        const PlayerAct &act = kept.acts.list[static_cast<std::size_t>(i)];
-        const ActPlace   places[3] = {act.a, act.b, act.c};
-        std::int32_t    *at = acts + i * kWords;
-        at[0] = static_cast<std::int32_t>(act.kind);
-        for (int k = 0; k < 3; ++k) {
-            at[1 + 3 * k] = static_cast<std::int32_t>(places[k].kind);
-            at[2 + 3 * k] = places[k].no;
-            at[3 + 3 * k] = places[k].hero;
-        }
-        at[10] = act.quantity;
-    }
-    fields.Field("acts", acts, sizeof acts);
 }
 
 } // namespace
@@ -107,7 +76,7 @@ void RunFishing(PlayerNo player, const PlayerFishing &fishing);
 // A STAND-IN (DCO2-NEW-coop-s10-second-fisher): the game has room for one fishing, and a second start wrote over the one that runs. Till each player has
 // its own, who starts while another fishes gets its weapon back, and a menu closed without the rod ends nobody else's fishing, on a floor too.
 void AskedFishing(PlayerNo player, const PlayerFishing &fishing) {
-    if (!AnothersSubGame(player) || SwitchOn(TestSwitch::kFishingOverAnother)) {
+    if (!AnothersSubGame(player)) {
         RunFishing(player, fishing);
         return;
     }
@@ -129,7 +98,7 @@ void RunFishing(PlayerNo player, const PlayerFishing &fishing) {
                       player.number(), fishing.pieces, static_cast<int>(PortLoopNo));
         return;
     }
-    if (start && FishingHeld() && !SwitchOn(TestSwitch::kOwnStartSwallowed)) {
+    if (start && FishingHeld()) {
         // (the group's state goes in next, with the fishing loaded for it: this copy's one sub game is that one's. An own fishing that ran ends as
         // the state comes, its rod put away (FishingAsGiver); one asked in between ends the same way, before it starts.)
         rod::PutAway(player);
@@ -182,7 +151,7 @@ void RunWorldAsks(bool step) {
     }
     between::Step(); // (asks between players whose item is gone: items_between.cpp)
     PickAquarium(); // (the aquarium the setting in force says in the game's record, before any pass: bags.cpp)
-    if (!roster::LowestIn() && !SwitchOn(TestSwitch::kModActAloneLost)) { // (single player: nobody is in, so no pass is any player's; the variables hold the one value there is)
+    if (!roster::LowestIn()) { // (single player: nobody is in, so no pass is any player's; the variables hold the one value there is)
         for (PlayerNo player : AllPlayers()) {
             mods::RunAll(player, KeptOf(player).mods);
         }
@@ -247,11 +216,6 @@ void RunWorldAsks(bool step) {
 
 void KeepAsks(PlayerNo player, const PlayerAsks &asks) {
     PlayerAsks &kept = KeptOf(player);
-    if (SwitchOn(TestSwitch::kAsksFrameOnly)) { // the twin: the frame's asks in place of the kept ones, as before
-        kept = asks;
-        kept.trade = PlayerTradeInput{};
-        return;
-    }
     if (asks.loadout.slot >= 0) { // (a second slot before the first is equipped: the last one asked, as the panel shows it)
         if (kept.loadout.slot >= 0) {
             coop::LogLine("players: player %d asked loadout slot %d with slot %d not equipped yet: the new one kept\n",
@@ -266,10 +230,10 @@ void KeepAsks(PlayerNo player, const PlayerAsks &asks) {
     for (int i = 0, press = 0; i < asks.acts.count; ++i) {
         press = i == 0 || BeginsPress(asks.acts.list[static_cast<std::size_t>(i)]) ? PressLength(asks.acts, i) : press - 1; // (what is left of its press)
         const int room = PlayerActs::kMost - kept.acts.count;
-        if (SwitchOn(TestSwitch::kPressCut) ? room <= 0 : room < press) { // (a press whole, or none of it: a lift told in part has its item twice, or not at all)
+        if (room < press) { // (a press whole, or none of it: a lift told in part has its item twice, or not at all)
             coop::LogLine("players: player %d: %d acts of its menu with %d not run yet: dropped\n", player.number(),
                           asks.acts.count - i, kept.acts.count);
-            SessionRow(player).user.acts_run += SwitchOn(TestSwitch::kPressCut) ? 0u : static_cast<std::uint32_t>(asks.acts.count - i); // (its menu waits for no act that never runs)
+            SessionRow(player).user.acts_run += static_cast<std::uint32_t>(asks.acts.count - i); // (its menu waits for no act that never runs)
             break;
         }
         kept.acts.list[static_cast<std::size_t>(kept.acts.count++)] = asks.acts.list[static_cast<std::size_t>(i)];
@@ -307,10 +271,6 @@ bool TakeEyeEnd(PlayerNo player) {
 
 void ResetKeptAsks(PlayerNo player) {
     KeptOf(player) = PlayerAsks{};
-}
-
-void AsksStart() {
-    state::AddPlayerPart("asks", AsksPart); // (empty but with its twin)
 }
 
 } // namespace coop

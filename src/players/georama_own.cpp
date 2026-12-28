@@ -11,7 +11,6 @@
 #include <type_traits>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
@@ -101,9 +100,6 @@ bool AnotherBuilds(std::optional<PlayerNo> player) {
 // Another player has the mode open in this town: a builder here, or one only elsewhere (cut off), whose editor is kept for its return. The town
 // kept for the event after a build (KeepEditAnalyze) is theirs too: the end of the last of them tells what changed since.
 bool AnotherEditorOpen(std::optional<PlayerNo> player) {
-    if (SwitchOn(TestSwitch::kBuildUntoldAtLeave)) {
-        return AnotherBuilds(player);
-    }
     for (PlayerNo each : AllPlayers()) {
         const Builder beside = each != player && OwnEditors() ? BuilderOf(each) : Builder{};
         if (beside.mode != 0 && beside.map == GetMainMapNo()) {
@@ -116,7 +112,7 @@ bool AnotherEditorOpen(std::optional<PlayerNo> player) {
 } // namespace
 
 bool OwnEditors() {
-    return CurrentPlace() == Place::kTown && Resident() && ResidentHolds() && !SwitchOn(TestSwitch::kGeoramaOneEditor);
+    return CurrentPlace() == Place::kTown && Resident() && ResidentHolds();
 }
 
 bool Builds(PlayerNo player) {
@@ -125,7 +121,7 @@ bool Builds(PlayerNo player) {
 
 std::optional<float> BuilderYaw(PlayerNo player) {
     const unsigned char *const camera = Builds(player) ? swap::NamedValue(player, "georama camera") : nullptr;
-    if (camera == nullptr || SwitchOn(TestSwitch::kGeoramaCursorCamera)) {
+    if (camera == nullptr) {
         return std::nullopt;
     }
     return reinterpret_cast<const CCameraControl *>(camera)->angle;
@@ -145,7 +141,7 @@ std::optional<PlayerNo> PartsMenuOf() {
 }
 
 bool OwnPartsMenu(PlayerNo player) {
-    return OwnEditors() && !EveryMemberHeld(player) && !SwitchOn(TestSwitch::kGeoramaMenuHolds);
+    return OwnEditors() && !EveryMemberHeld(player);
 }
 
 bool InPartsMenu(PlayerNo player) {
@@ -352,7 +348,7 @@ void ResetBuilder() {
 void LeaveEditor(PlayerNo player) {
     const Builder builder = OwnEditors() ? BuilderOf(player) : Builder{};
     if (g_mode_end == nullptr || builder.mode == 0 || builder.map != GetMainMapNo() || InInterior() != 0 || EditMapOf(PlaceScene()) == nullptr ||
-        SwitchOn(TestSwitch::kBuildUntoldAtLeave) || AnotherEditorOpen(player)) {
+        AnotherEditorOpen(player)) {
         return;
     }
     int event = -1;
@@ -430,8 +426,8 @@ void CoopSeamTownEdit(void (*edit)()) {
             // (the step's angle is the player's, never this copy's camera's: its cursor and a wall part's first direction turn by the view
             // it saw as it moved its stick, which came with it; DC1 DCO-217, SteerAngle. The camera's own is back before its frame)
             mgCCamera *const camera = scene->GetCamera(kEditCamera);
-            auto *const      steer = camera != nullptr && camera->Iam() == CAMERA_KIND_CONTROL && TickRow(*player).pad.read &&
-                                        !SwitchOn(TestSwitch::kGeoramaCursorCamera) ? static_cast<CCameraControl *>(camera) : nullptr;
+            auto *const      steer = camera != nullptr && camera->Iam() == CAMERA_KIND_CONTROL && TickRow(*player).pad.read ?
+                                        static_cast<CCameraControl *>(camera) : nullptr;
             const float angle = steer != nullptr ? steer->angle : 0.0f;
             if (steer != nullptr) {
                 steer->angle = TickRow(*player).pad.yaw;

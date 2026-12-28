@@ -32,7 +32,7 @@ namespace coop {
 struct PlayerAct;
 struct PlayerEye;
 
-// Whether events are their players' own here: on a floor with members (not the plain game, nor the twin event-holds-place).
+// Whether events are their players' own here: on a floor with members (not the plain game).
 bool OwnEvents();
 // The events of a floor that are their player's: each a press or a step of one player's, none of which loads a script or a map
 // (own-event.md; the selftest event_numbers reads every floor's scripts). Any other number is the floor's, and is logged.

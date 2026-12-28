@@ -29,7 +29,6 @@
 // EFF_SPT_STATE_*, CColPrim's owner, BattleAreaScene's pause_flag with DNG_PAUSE_MONSTER_AI.
 // The bags beside the save (bags.cpp; s6-bags-save): SaveDocument's image.unique_counter (save_json.hpp), FilesWrite (the
 // game's own writer of a save: a new file renamed into place; platform\files.hpp).
-// The bag upgrade's twin (bags.cpp WithBagInGame): CSaveData's GetBitFlag and SetBitFlag, SAVE_FLAG_ITEM_BOARD_EXPANDED.
 // Who goes along (leave.cpp AlongAct, CoopSeamDngLeave; s9-come-along): BattleAreaScene's floor_manager (CDngFloorManager::GetDngMapNextFloorID),
 // CSaveDataDungeon::SetFloorID and GetFloorInfoPtr, DNG_FLOOR_SAVE's flag, DNG_EVENT_FLOOR_START (dng_main.hpp).
 // Its own town loaded again (leave.cpp AgainWaits, TownAgain, KeepPlace; s14-friend-meets-host): SAVE_FLAG_HEIM_FIRE_OUT, EDIT_ANALYZE_MAP_HEIM

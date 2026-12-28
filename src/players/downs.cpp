@@ -33,9 +33,6 @@
 //     player's way out by leave.cpp as its menu's); Use an Escape Powder (the item's own: one taken, the same way out); Request help
 //     (CallForHelp: a count view shows on the others' screens). A standing member beside it is asked "Use a Resurrection Powder?":
 //     YES uses one from its own bag on the fallen hero by the Items page's own use (ReviveHero; acts.cpp kRevive), which gets it up.
-// Twins: loss-title (a script's own loss goes to the title, as before), down-off (every fall writes the event, as before), breakdown-event (a breakdown alone does), breakdown-at-once (the hero change with
-// nothing shown first), defeat-title (the everyone-down way out is the game's: the title),
-// down-leave-free (the box's Leave keeps the purse), escape-kept (its Escape Powder stays in the bag), revive-off (the question's YES uses nothing).
 #include "coop/players/downs.hpp"
 
 #include <algorithm>
@@ -46,7 +43,6 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
-#include "coop/core/switches.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
@@ -352,18 +348,12 @@ void DownLeave(PlayerNo player, int pay) {
         return;
     }
     const bool     by_powder = pay == static_cast<int>(DownPay::kEscapePowder);
-    const WayPrice price = SwitchOn(by_powder ? TestSwitch::kEscapeKept : TestSwitch::kDownLeaveFree) ? WayPrice::kNone
-                           : by_powder                                                                 ? WayPrice::kEscapePowder
-                                                                                                       : WayPrice::kHalfPurse;
+    const WayPrice price = by_powder ? WayPrice::kEscapePowder : WayPrice::kHalfPurse;
     // The escape item's way out (menusys.cpp: result 1, 1, 0 on MENU_END_DNG_MOVE), as the player's own menu's close makes it (view menu.cpp
     // CoopSeamMenuMove: loop 0 on a floor, map 1, floor 0): the dungeon's town, arrival event 100 (dng_main.cpp). Paid as it is taken
     // (leave.hpp LeavePays): everyone may be asked first, and the defeat may come before their answer.
-    const bool first = SwitchOn(TestSwitch::kWayPaidFirst);
-    if (!LeaveByMenu(player, 0, 1, 0, first ? WayPrice::kNone : price)) {
+    if (!LeaveByMenu(player, 0, 1, 0, price)) {
         return;
-    }
-    if (first) {
-        PayWay(player, price);
     }
     LogLine("players: player %d asks to leave lying down by %s\n", player.number(), by_powder ? "an Escape Powder" : "Leave");
 }
@@ -375,7 +365,7 @@ std::optional<int> ReviveHero(PlayerNo reviver, int fallen) {
         return std::nullopt;
     }
     const std::optional<HeroId> hero = roster::PersonOf(*beside); // (a badge's life is not its own yet: no powder is used on one)
-    if (!hero || SwitchOn(TestSwitch::kReviveOff)) {
+    if (!hero) {
         return std::nullopt;
     }
     LogLine("players: player %d revives player %d\n", reviver.number(), fallen);
@@ -395,11 +385,8 @@ void ResetDefeat() {
 }
 
 bool SceneLost() {
-    if (!Resident() || g_defeat || SwitchOn(TestSwitch::kLossTitle)) { // (g_defeat: everyone down's own, its way out known)
+    if (!Resident() || g_defeat) { // (g_defeat: everyone down's own, its way out known)
         return false;
-    }
-    if (SwitchOn(TestSwitch::kDownOff) || SwitchOn(TestSwitch::kBreakdownEvent)) {
-        return false; // (those twins' falls run the floor's event as before: its way out is as before too)
     }
     if (CurrentPlace() == Place::kDungeon) {
         g_defeat = true; // (the way out is CoopSeamDefeatExit's, as everyone down's: one defeat, whoever falls meanwhile)
@@ -445,14 +432,11 @@ using namespace coop;
 // RunScript's death (recipe 1890: its event line moved unchanged into ActionDeadEvent), in the falling player's script pass, after the
 // game's own lines started the death program: the floor's event 1200 only when no other member stands.
 void CoopSeamPlayerFalls(void (*event)(CScene *), CScene *scene) {
-    if (Plain() || SwitchOn(TestSwitch::kDownOff) || (FormIn() && SwitchOn(TestSwitch::kBreakdownEvent))) {
+    if (Plain()) {
         event(scene);
         return;
     }
     const PlayerNo player = *PassingPlayer();
-    if (FormIn() && SwitchOn(TestSwitch::kBreakdownAtOnce) && GoesBack(player)) {
-        return;
-    }
     if (const std::optional<HeroId> hero = roster::PersonOf(player); FormIn() && hero && MayChangeHero(player, *hero)) {
         FloorRow(player).broken = 1;
         LogLine("players: player %d's form breaks down\n", player.number());
@@ -469,9 +453,7 @@ void CoopSeamPlayerFalls(void (*event)(CScene *), CScene *scene) {
         return;
     }
     g_defeat = true;
-    if (!SwitchOn(TestSwitch::kWayPaidFirst)) {
-        LeaveEndsInDefeat(); // (its goer's purse is halved once: by the defeat's way out)
-    }
+    LeaveEndsInDefeat(); // (its goer's purse is halved once: by the defeat's way out)
     LogLine("players: player %d falls with everyone down: the defeat runs\n", player.number());
     event(scene);
 }
@@ -483,7 +465,7 @@ void CoopSeamPlayerFalls(void (*event)(CScene *), CScene *scene) {
 // ReviverStands): its RunScript then runs the fall's one rule (CoopSeamPlayerFalls), nobody stands, and the defeat runs. Once it runs,
 // every player lying keeps lying and a later fall lies down: one defeat (DCO-284), whoever was the last to fall or to leave.
 int CoopSeamPlayerLies(CActionChara *body, int script) {
-    if (Plain() || SwitchOn(TestSwitch::kDownOff)) {
+    if (Plain()) {
         return 0;
     }
     const PlayerNo player = *PassingPlayer();
@@ -527,7 +509,7 @@ int CoopSeamPlayerLies(CActionChara *body, int script) {
 // LoopDungeonMain, before its exit flag is acted on (recipe 1891): the defeat of everyone down leaves for the dungeon's town by the
 // floor menu's own lines (DngMenuMove: the town's map, its entry event, the exit), each member's purse halved by the game's AddMoney.
 void CoopSeamDefeatExit(void (*move)(), int exit_flag) {
-    if (!g_defeat || exit_flag == 0 || SwitchOn(TestSwitch::kDefeatTitle)) {
+    if (!g_defeat || exit_flag == 0) {
         return;
     }
     g_defeat = false;
