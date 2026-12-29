@@ -115,6 +115,9 @@ struct TownToJoin {
     JoinWait waits = JoinWait::kNone; // (kNone with a town, and only then)
 };
 TownToJoin JoinTown();
+// Whether the area about to start (its argument in place, before its LoopInit) opens with a story scene: a friend may come into that one
+// by the area's start (link SceneTakes).
+bool SceneOpensArea(int loop_no);
 // Whether any event of this place runs.
 bool EventRuns();
 // The same, or a scene nobody took: one asked for, a town's by who has the control (event_run is over as it starts, editloop.cpp:2112), a

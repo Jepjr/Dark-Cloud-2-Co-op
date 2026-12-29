@@ -160,7 +160,7 @@ void CoopSeamFramePads() {
         link::OffersDone(l);
         link::NewcomersDone(l);
         const std::optional<session::Tick> anchor = l.offers->AnchorFrom();
-        if (!link::AnchorWanted(l) && !(anchor && l.due->frame - *anchor < link::kAnchorKeptFrames)) {
+        if (!link::AnchorWanted(l) && !l.scene_anchor && !(anchor && l.due->frame - *anchor < link::kAnchorKeptFrames)) {
             l.offers->Drop(); // (a young anchor kept: a copy that comes back takes it at once)
         }
     }
@@ -519,6 +519,7 @@ void CoopSeamMovieFrame() {
 void CoopSeamMovieAsked(const char *name, int size, int *captions) {
     const std::string_view movie(name, static_cast<std::size_t>(size));
     if (link::g_link.lockstep) {
+        link::g_link.scene_anchor = false; // (it plays inside one frame, which a friend's replay would stand in as long: who comes waits for the scene's end)
         link::EndingPlays(*link::g_link.lockstep, link::g_link.first,
                           movie.ends_with("/end1.mp4")   ? link::EndingScene::kFirst
                           : movie.ends_with("/end2.mp4") ? link::EndingScene::kLast

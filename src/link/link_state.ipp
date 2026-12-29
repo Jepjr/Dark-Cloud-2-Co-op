@@ -68,6 +68,7 @@ void SceneLook(Link &l) {
         l.scene_with = l.lockstep->members().Now().in;
     }
     l.scene = runs;
+    l.scene_anchor = l.scene_anchor && runs && !OwnEventsAlone();
 }
 
 session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {

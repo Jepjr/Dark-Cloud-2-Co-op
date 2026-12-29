@@ -102,6 +102,12 @@ public:
         const bool taken = outcome.refusal == Refusal::kNone;
         if (const std::optional<InCommand> in = AsIn(outcome.command); in && taken) {
             unsaid_ = unsaid_.Without(wire::PlayerSet::Of(in->player)); // (a seating said beside it stands: it is out again by its coming, OutCommand::hero)
+            if (in->newcomer) { // (it comes into the scene that runs, by its area's start: no town's save is built for it)
+                Row &row = rows_[in->player.row()];
+                row.step = Coming::kNone;
+                row.lobby.reset();
+                row.quiet = frame + kSaidAgain;
+            }
         }
         if (const std::optional<SeatedCommand> who = AsSeated(outcome.command); who && taken) {
             Row &row = rows_[who->player.row()];

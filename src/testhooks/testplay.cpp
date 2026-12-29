@@ -256,7 +256,8 @@ void WriteLooks(Play &play, long long frame) {
 void WriteDoing(Play &play, PlayerNo me, long long frame) {
     const std::optional<PlayerPlace> at = WhereIs(me);
     const std::string doing = std::string("menu=") + (OwnRow(me).menu.open ? "1" : "0") + " map=" + std::to_string(at ? at->map_no : -1) +
-                              " inside=" + (InInterior() != 0 ? "1" : "0") + " event=" + std::to_string(EventRuns() ? EventNumberNow() : -1);
+                              " inside=" + (InInterior() != 0 ? "1" : "0") + " event=" + std::to_string(EventRuns() ? EventNumberNow() : -1) +
+                              " scene=" + (SceneShown() ? "1" : "0"); // (event: a player's; scene: everyone's too)
     if (play.doing != doing) {
         play.doing = doing;
         std::fprintf(play.log, "doing %lld %s\n", frame, doing.c_str());

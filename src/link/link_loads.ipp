@@ -244,6 +244,7 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         if (NewcomerSaid(l, arriver, commands)) {
             continue; // (it comes by a town: link_newcomer.ipp)
         }
+        const bool into_scene = l.newcomers.Of(arriver) == Newcomer::kAsks;
         // Its pick, or the hero its gone row kept for it (a drop keeps it, s7-leave-release's leave step; DC1 DCO-516), else a free one.
         const std::optional<Character> character = HeroToOffer(l, arriver);
         if (!character) {
@@ -257,7 +258,7 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
             continue; // (its out, or the In of an offer it let go, is not taken yet: offered from after it, its player out first)
         }
         const bool in = lockstep.members().Now().in.Has(arriver);
-        const bool back = in || lockstep.DepartureOf(arriver).taken >= 0;
+        const bool back = in || (!into_scene && lockstep.DepartureOf(arriver).taken >= 0); // (its seat's last player's going is not its own)
         const session::Tick               pads_from = lockstep.Next() + lockstep.delay() + 1 + session::kOfferLead;
         const std::uint64_t               place = l.offers->PlaceOf(arriver);
         // (one that comes by a meeting is out as parted until it is in: it is told the world's words, and is served in this place alone)
@@ -321,7 +322,7 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         l.passed_over[arriver.row()] = nullptr; // (its next ask says its reasons anew)
         l.start.heroes[arriver.row()] = character;
         l.comings.Offered(arriver, arrival, l.offers->ArrivalOf(arriver));
-        commands.push_back(session::Make(session::InCommand{arriver, pads_from, character, l.start.names[arriver.row()]}));
+        commands.push_back(session::Make(session::InCommand{arriver, pads_from, character, l.start.names[arriver.row()], into_scene}));
         l.offer_from = head->state ? lockstep.Next() : head->anchor_bytes > 0 ? head->from : -1;
         coop::LogLine("link: offer %u to player %d at frame %lld: its own input from frame %lld, hero %d, %s\n", head->number,
                       arriver.number(), static_cast<long long>(lockstep.Next()), static_cast<long long>(pads_from), character->number(),
@@ -835,7 +836,8 @@ void AreaStart(int loop_no) {
     // Every copy that keeps offers (s7-join-edges: whichever leads next serves at once, B4) makes its area start's anchor while
     // one is wanted, as the leader's does: its log trimmed to it (before, a copy not leading kept the anchor it arrived by and
     // logged every frame after it, unbounded while a seat stayed out, and served that old anchor once it led: the review).
-    if (!AnchorWanted(l) || !l.due || !state::AreaMode(loop_no) || MeetingWith(l)) {
+    l.scene_anchor = false;
+    if (!l.due || !state::AreaMode(loop_no) || MeetingWith(l) || (!AnchorWanted(l) && !KeepsForScene(l, loop_no))) {
         return;
     }
     const std::optional<session::Group> group = l.lockstep->members().At(l.due->frame);
@@ -860,6 +862,7 @@ void AreaStart(int loop_no) {
     l.offers->Anchor(std::move(bytes), session::LogOf(*l.due), *group, before); // (its frame taken before the area began)
     ++l.anchors;
     l.anchor_left = false;
+    l.scene_anchor = true; // (till a look finds no scene: SceneLook)
     l.anchor_from = l.due->frame;
     coop::LogLine("link: anchor of frame %lld: %zu bytes (its document %zu), made in %lld ms\n", static_cast<long long>(l.due->frame), size,
                   anchor->document.size(), transport::Endpoint::NowMs() - began);

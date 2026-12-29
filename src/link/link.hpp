@@ -107,7 +107,10 @@ bool Linked();
 // start's, or that of its seat's earlier copy, gone from the group), its route, its pick. It then arrives by its offer, the host's save
 // as it is then and a town to start in (link_newcomer.ipp); false, why said, when this copy serves no offers, the player is in the group
 // or plays here, or no row is free.
+// `town`: -1, a scene runs that it may come into (SceneTakesFriends).
 bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, const std::string &name, int town, std::string *why);
+// Whether a friend may come into the story scene that runs here, where it is.
+bool SceneTakesFriends();
 // Whether a player whose Start was said is in the session, or its coming in is said already (its out or In on the way, its offer made).
 bool ArriverIn(PlayerNo player);
 // Whether a player is in this copy's group, or an offer is made to it: it plays, whatever the lobby holds of it.

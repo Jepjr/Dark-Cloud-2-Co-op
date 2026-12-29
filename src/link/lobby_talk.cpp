@@ -765,7 +765,7 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
         const bool       looks = !started && facts.ready && (seated.waits == JoinWait::kNone || now % kTownAgain == 0);
         const TownToJoin town = looks ? JoinTown() : TownToJoin{.waits = seated.waits};
         facts.gone = !gone.empty();
-        facts.town = town.map >= 0;
+        facts.town = town.map >= 0 || (looks && town.waits == JoinWait::kScene && SceneTakesFriends()); // (or into the scene that runs, where it is)
         switch (session::SeatPlayFrame(seated, g_talk.played[static_cast<std::size_t>(s - 1)], facts)) { // (the one decision: lobby_seats.hpp)
         case session::SeatFrame::kNothing:
             break;

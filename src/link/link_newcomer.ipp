@@ -31,6 +31,26 @@ void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame)
 // The place its anchor starts at is left (TakeWay): by a door, or from town to town, no area starts, so no other is made till a change of mode.
 void AnchorLeft(Link &l) {
     l.anchor_left = l.anchor_left || l.offers->AnchorFrom().has_value();
+    l.scene_anchor = false;
+}
+
+// A friend comes into the story scene that runs (Jep, 12-28; DC1 holds an arriver till it is over: coop_worlds.cpp CoopWorldsHoldFloorStart): by
+// the start of the area it opened and every frame since, as the friends of the common Start come. Its copy runs the scene itself behind its
+// loading card, so it loads all the scene has, and nobody in it waits. A limit, called that: its rest word speaks for it for kKept frames, so
+// one that would replay more than this many waits for the scene's end (a copy needs some 170 frames a second for them; the test PC ran 730).
+constexpr session::Tick kSceneReplayMost = 4 * session::kKept;
+bool SceneTakes(const Link &l) {
+    const std::optional<session::Tick> from = l.scene_anchor ? l.offers->AnchorFrom() : std::nullopt;
+    return from && l.lockstep->Next() - *from <= kSceneReplayMost;
+}
+
+// Before an area that opens with a story scene: whether its start is kept for a friend, as a seat is free. No other load is made longer.
+bool KeepsForScene(const Link &l, int loop_no) {
+    bool free = false;
+    for (PlayerNo player : AllPlayers()) {
+        free = free || (l.start.session.Has(player) && l.newcomers.Unsaid(player));
+    }
+    return free && l.offers && SceneOpensArea(loop_no);
 }
 
 // The leader's copy: one of the common Start whose first ask is heard only after that comes as any friend who comes later, by the town's save.
@@ -93,6 +113,15 @@ bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &comm
         return true;
     }
     if (l.newcomers.Of(arriver) == Newcomer::kAsks) {
+        if (SceneTakes(l)) {
+            return false; // (it comes into the scene: MakeOffers)
+        }
+        if (l.join_town < 0) { // (seated to come into a scene that is over, or too long by now: a town as soon as the game names one)
+            l.join_town = l.lockstep->Next() % kTownLook == 0 ? JoinTown().map : -1;
+            if (l.join_town < 0) {
+                return true;
+            }
+        }
         const std::optional<Character> character = HeroToOffer(l, arriver);
         if (character) { // (none free: every hero another player's; it waits)
             l.newcomers.Said(arriver);

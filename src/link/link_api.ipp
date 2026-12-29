@@ -201,10 +201,14 @@ bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Ch
         l.start.peers.push_back(Peer{at, one});
     }
     l.ctl->Plays(one); // (a lobby's copy: one player)
-    l.newcomers.Seat(session::SeatedCommand{player, 1, hero, name, std::max(town, 0)}); // (said with this copy's input: SeatedHeard)
+    l.newcomers.Seat(session::SeatedCommand{player, 1, hero, name, std::max(town, -1)}); // (said with this copy's input: SeatedHeard)
     coop::LogLine("link: player %d comes into the game under way from %s by link row %d: it arrives by its offer, the one way in\n",
                   player.number(), at.LogText().c_str(), row->index());
     return true;
+}
+
+bool SceneTakesFriends() {
+    return g_link.lockstep && g_link.offers && SceneTakes(g_link);
 }
 
 bool InGroup(PlayerNo player) {

@@ -749,6 +749,22 @@ TownToJoin JoinTown() {
     return {.map = town == kInParts && save->sub_map_no >= kInParts && save->sub_map_no <= kLastPart ? save->sub_map_no : town};
 }
 
+bool SceneOpensArea(int loop_no) {
+    constexpr int              kArrival = 100, kFloorPicked = 1010; // (as JumpToStory)
+    const INIT_LOOP_ARG *const arg = GetNowInitArg();
+    if (arg == nullptr || GetSaveData() == nullptr || (loop_no != LOOP_EDIT && loop_no != LOOP_DUNGEON)) {
+        return false;
+    }
+    if (loop_no == LOOP_EDIT) {
+        return StorySceneToCome({.map = arg->map_no, .from = GetSaveData()->prev_map_no, .event = arg->event_no > 0 ? arg->event_no : kArrival, .load = arg->mc_load != 0});
+    }
+    PlaceAhead place{.kind = PlaceAhead::Kind::kFloor, .stage = arg->map_no, .floor = arg->floor_no};
+    if (arg->event_no > 0 && arg->event_no != kFloorPicked && arg->event_no != DNG_EVENT_FLOOR_START) {
+        place.event = arg->event_no;
+    }
+    return StorySceneToCome(place);
+}
+
 // A friend's town starts on its copy by the save's load (state MakeTownAnchor) while the others are elsewhere: a story scene its script would
 // play on a load all the same (Sindain's station, s02.luau:1054, asks for the load only after it) is held. Its flag reads as if it had
 // played and stays unset, so everyone sees it at the next way in. A save the players load together is no such start: nobody is elsewhere.

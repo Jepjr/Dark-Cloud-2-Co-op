@@ -36,13 +36,13 @@ constexpr std::size_t CommandWire(std::size_t size) { // a command's bytes in a 
     return 2 + size;
 }
 inline constexpr int         kPadPorts = 2;   // the game's two pad ports (players pads.cpp kPorts)
-inline constexpr std::size_t kInOutBytes = CommandWire(1 + 8 + 1) + CommandWire(1 + 1 + 8 + 1); // one player's in and its out
+inline constexpr std::size_t kInOutBytes = CommandWire(1 + 8 + 1 + 1 + 1) + CommandWire(1 + 1 + 8 + 1); // one player's in, its name empty, and its out
 inline constexpr std::size_t kPlainActBytes = 1 + 3 * 3 + 1 + 2 + 1; // a menu's act with no note, what its menu saw after it (command.cpp Make: under kActNoteFrom)
 static_assert(FrameRoom(kPadPorts) >= CommandWire(kMaxCommandBytes), "any one command goes in a frame of a copy of two players");
 static_assert(FrameRoom(kPadPorts) >= kMaxPlayers * kInOutBytes, "every player's in and out, which never wait, go in one frame");
 // Who comes, as a leader says it: its out, then its in with its profile's name, the longest there is.
 inline constexpr std::size_t kPlainOutBytes = CommandWire(1 + 1 + 8 + 1);
-inline constexpr std::size_t kComingBytes = kPlainOutBytes + CommandWire(1 + 8 + 1 + 1 + kLobbyNameBytes);
+inline constexpr std::size_t kComingBytes = kPlainOutBytes + CommandWire(1 + 8 + 1 + 1 + 1 + kLobbyNameBytes);
 static_assert(FrameRoom(kPadPorts) >= 2 * kMaxPlayers * kPlainOutBytes + kComingBytes, "however many go in one frame, one who comes has room beside them");
 
 inline std::size_t CommandBytes(const std::vector<Command> &commands) { // (their count before them)

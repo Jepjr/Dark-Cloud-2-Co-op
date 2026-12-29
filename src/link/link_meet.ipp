@@ -44,6 +44,8 @@ bool SaidFirst(const Link &l, PlayerNo arriver);                                
 bool AsksAnchors(const Link &l, PlayerNo player);                                                  // (link_newcomer.ipp)
 void AnchorLeft(Link &l);                                                                          // (link_newcomer.ipp)
 bool ComesByTown(Link &l, PlayerNo arriver);                                                       // (link_newcomer.ipp)
+bool SceneTakes(const Link &l);                                                                    // (link_newcomer.ipp)
+bool KeepsForScene(const Link &l, int loop_no);                                                    // (link_newcomer.ipp)
 void NewcomerRows(Link &l);                                                                        // (link_newcomer.ipp)
 void TownRecordTaken(Link &l, const std::vector<unsigned char> &rows);                             // (link_newcomer.ipp)
 void StartInTown(Link &l, const session::OfferHead &head);                                         // (link_newcomer.ipp)

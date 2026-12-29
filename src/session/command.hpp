@@ -119,6 +119,7 @@ struct InCommand {
     std::optional<Character> hero = std::nullopt; // who it plays, the leader's pick: every copy's Roster takes it in as that one (B4: one
                         // copy decides); none named: a copy's own table only, never the Roster's
     std::string name = {}; // the profile it plays, as the leader's room has it (empty: as every copy has it already): each copy names it on this frame
+    bool newcomer = false; // a friend a lobby seated in the game under way, that comes into the scene that runs (link SceneTakes): its seating is done with
     friend bool operator==(const InCommand &, const InCommand &) = default;
 };
 struct OutCommand {
@@ -135,7 +136,7 @@ struct SeatedCommand {
     std::uint32_t            number = 1; // the times that lobby gave this seat, from 1: a word said again is no other friend
     std::optional<Character> hero = std::nullopt; // its pick
     std::string              name = {};           // the profile it plays
-    int                      town = 0;            // the town it starts in, should the leader's game name none by then
+    int                      town = 0;            // the town it starts in, should the leader's game name none by then (-1: none yet, a scene runs)
     friend bool operator==(const SeatedCommand &, const SeatedCommand &) = default;
 };
 struct LeadCommand {
