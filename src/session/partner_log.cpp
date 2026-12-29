@@ -46,13 +46,27 @@ std::string Clock() {
     return std::string(text, std::strftime(text, sizeof text, "%Y-%m-%d %H:%M:%S", &local));
 }
 
-// A catch-up moving by this link (offer.hpp): a piece of its anchor or its frames, or the ask of one. An ask of an offer, or of
+// A catch-up moving by this link (offer.hpp): a piece of its anchor, its pages or its frames, or the ask of one. An ask of an offer, or of
 // a head whose anchor is to come, is a catch-up that waits (minutes, in an area): it holds no log back (DC1 coop-catchupdrop).
+// (every kind named, no default: a new one does not build until it is judged)
 bool CatchUpMoves(const wire::Datagram &datagram) {
     wire::Reader r = datagram.payload("an offer's word (the logs' wait)");
     (void)r.take<std::uint32_t>("offer number");
     const auto what = static_cast<OfferWhat>(r.take<std::uint8_t>("offer what"));
-    return r.ok() && (what == OfferWhat::kAnchor || what == OfferWhat::kFrames);
+    if (!r.ok()) {
+        return false;
+    }
+    switch (what) {
+        case OfferWhat::kAnchor:
+        case OfferWhat::kNeed:
+        case OfferWhat::kPages:
+        case OfferWhat::kFrames: return true;
+        case OfferWhat::kHead:
+        case OfferWhat::kGone:
+        case OfferWhat::kGivenUp:
+        case OfferWhat::kCount: return false;
+    }
+    return false; // (a number that is no kind)
 }
 
 } // namespace

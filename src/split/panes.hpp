@@ -52,8 +52,8 @@ std::vector<PanePad> AssignPads(std::vector<PanePad> panes, const std::vector<st
 // Whether a copy hears its controllers while another program is in front. DC1's launcher turns that on for every copy (DCO-613) and its windows tell
 // their controllers apart by who claimed which; a lone game here opens every controller, so two games started side by side would both play on one
 // press: they hear theirs only in front.
-// The players' copies on this PC, a row each in one small shared table: its process, and the window its picture is in (a lone game's is its
-// own, a split screen's panes have one). A row is free again when its process is gone, however it ended.
+// The players' copies on this PC, a row each in one small shared table: its process, and the game its picture is in (PcClaims::Family: a lobby, its split
+// screens and its Multiwindow windows are one, a controller only ever one copy's there). A row is free again when its process is gone, however it ended.
 class PadCopies {
 public:
     explicit PadCopies(const std::string &name = "dc2coop-pads");
@@ -68,6 +68,33 @@ private:
     void  *mapping_ = nullptr;
     Table *table_ = nullptr;
     int    row_ = -1;
+};
+
+// Who has what on this PC, one owner at a time: a controller by its device path, a save folder by its own (DC1 coop_split_view.ipp PadClaims, SplitPadClaim,
+// SplitPadHand). A small shared table under a name; an owner is a process, and what it has is free again when it is gone, however it ended.
+class PcClaims {
+public:
+    explicit PcClaims(const std::string &name);
+    ~PcClaims();
+    PcClaims(const PcClaims &) = delete;
+    PcClaims &operator=(const PcClaims &) = delete;
+    std::uint32_t OwnerOf(const std::string &what) const;                         // 0: nobody
+    bool          Claim(const std::string &what, std::uint32_t pid);              // false: another's. True too when there is no table to ask
+    void          Hand(const std::string &what, std::uint32_t from, std::uint32_t to); // in one step, never free between
+    void          Free(const std::string &what, std::uint32_t pid);               // (another's stays)
+    // Which window seats a new controller's Start (DC1 SplitNoteFront, SplitMainTakesStart): the game's window in front; with another program in front, the
+    // main one, which made the table, or any once that is gone. A copy that never said whether it is in front (a test's, with no window) always does.
+    void SayFront(std::uint32_t pid, bool front);
+    bool SeatsStarts(std::uint32_t pid) const;
+    std::uint32_t Family() const; // the process that made the table: one number for every copy that reads it, however many windows they have
+
+private:
+    struct Table;
+    class Writing;
+    void *mapping_ = nullptr;
+    void *lock_ = nullptr;
+    Table *table_ = nullptr;
+    bool  said_front_ = false;
 };
 
 // The rule: always in front, and behind another program too unless a copy in another window would play on the same press.

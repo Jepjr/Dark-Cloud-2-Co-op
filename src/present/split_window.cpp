@@ -150,6 +150,10 @@ const char *Env(const char *name) {
 
 // The environment is this process' own, set before each start (the window has no other thread that reads it).
 bool StartCopy(SplitWindow &w, int view) {
+    if (!TakeSeatFolder(view)) {
+        return false;
+    }
+    (void)split::PadClaims(); // (its games read the table this window made)
     wchar_t exe[MAX_PATH * 4] = L"";
     GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(std::size(exe)));
     ViewPane &pane = w.panes[view];
@@ -173,6 +177,7 @@ bool StartCopy(SplitWindow &w, int view) {
     if (row != nullptr) {
         SetEnvironmentVariableA("DC2_ROW_LOG", mine.c_str());
     }
+    SeatFolderGoesTo(ok ? made.hProcess : nullptr);
     if (ok) {
         CloseHandle(made.hThread);
         pane.process = made.hProcess;
@@ -822,7 +827,17 @@ void SayKeys(SplitWindow &w, int test_key) {
     }
 }
 
-// Which controller each pane's game opens: the window opens none itself.
+// Another window's of this PC (a Multiwindow player's): no pane's to have.
+bool HeldOutside(const SplitWindow &w, const std::string &path) {
+    const std::uint32_t owner = path.empty() ? 0 : split::PadClaims().OwnerOf(path);
+    bool                ours = owner == 0;
+    for (int v = 0; v < split::kViews; v++) {
+        ours = ours || w.ring->Pid(v) == owner;
+    }
+    return !ours;
+}
+
+// Which controller each pane's game opens: the window opens none itself. Each is claimed for that game, so no other window seats it.
 void SayPads(SplitWindow &w, std::int64_t now) {
     if (now < w.pads_at || !SDL_WasInit(SDL_INIT_GAMEPAD)) {
         return;
@@ -836,6 +851,7 @@ void SayPads(SplitWindow &w, std::int64_t now) {
         there.emplace_back(path != nullptr ? path : "");
     }
     SDL_free(ids);
+    std::erase_if(there, [&w](const std::string &path) { return HeldOutside(w, path); });
     for (int v = 0; v < split::kViews; v++) {
         split::PanePad &pad = w.pads[static_cast<std::size_t>(v)];
         if (w.handed && w.panes[v].there && !pad.there) { // (the lobby knew whose each one is)
@@ -851,6 +867,13 @@ void SayPads(SplitWindow &w, std::int64_t now) {
     for (int v = 0; v < split::kViews; v++) {
         const auto  at = static_cast<std::size_t>(v);
         const auto &now_has = given[at].has;
+        const auto  pid = w.ring->Pid(v);
+        if (w.pads[at].has != now_has && !w.pads[at].has.empty()) {
+            split::PadClaims().Free(w.pads[at].has, pid);
+        }
+        if (!now_has.empty() && pid != 0) {
+            split::PadClaims().Claim(now_has, pid); // (each look: a game started again is another process)
+        }
         if (w.pads[at].has != now_has) {
             w.ring->SetPad(v, now_has);
             LogLine("split-window: pane %d has %s", v, now_has.empty() ? "no controller" : now_has == w.pads[at].last ? "its own controller back" : "a controller of its own");

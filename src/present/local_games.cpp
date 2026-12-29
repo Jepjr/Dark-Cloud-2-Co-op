@@ -75,6 +75,15 @@ HANDLE Started(const std::wstring &arguments, bool hidden, const std::string &wh
     return made.hProcess;
 }
 
+// The save folders in use on this PC, by the game that runs in each.
+split::PcClaims &Folders() {
+    static split::PcClaims folders("dc2coop-folders"); // LOCAL, lifetime: process.
+    return folders;
+}
+
+// LOCAL, lifetime: process. The folder taken for the game that starts next ("": the first pane's, this copy's).
+std::filesystem::path g_seat_folder;
+
 std::string WhoText(std::uint64_t who) {
     char text[24];
     std::snprintf(text, sizeof text, "%llx", static_cast<unsigned long long>(who));
@@ -133,8 +142,30 @@ std::wstring Quoted(const std::wstring &text) {
     return out + L'"';
 }
 
-std::filesystem::path SeatFolder(int view) {
-    return (PathsSaveRoot() / ".." / ("local-p" + std::to_string(view + 1))).lexically_normal();
+bool TakeSeatFolder(int view) {
+    g_seat_folder.clear();
+    if (view <= 0) {
+        return true;
+    }
+    const std::optional<std::filesystem::path> folder = split::TakeSeatFolder(Folders(), PathsSaveRoot() / "..", view + 1, GetCurrentProcessId());
+    if (!folder) {
+        LogLine("local: no save folder is free for the player in seat %d: its game is not started", view + 1);
+        return false;
+    }
+    g_seat_folder = *folder;
+    LogLine("local: the player in seat %d has the save folder %s", view + 1, folder->filename().string().c_str());
+    return true;
+}
+
+void SeatFolderGoesTo(HANDLE process) {
+    if (!g_seat_folder.empty()) {
+        Folders().Hand(split::FolderKey(g_seat_folder), GetCurrentProcessId(), process != nullptr ? GetProcessId(process) : 0);
+    }
+    g_seat_folder.clear();
+}
+
+void KeepOwnFolder() {
+    Folders().Claim(split::FolderKey(PathsSaveRoot()), GetCurrentProcessId()); // (handed to it already, or its starter's for a moment yet)
 }
 
 std::wstring CopyArguments(int view, int width, int height, bool script) {
@@ -151,12 +182,15 @@ std::wstring CopyArguments(int view, int width, int height, bool script) {
     }
     LocalFree(words);
     if (view > 0) {
-        out += L" --save " + Quoted(SeatFolder(view).wstring());
+        out += L" --save " + Quoted(g_seat_folder.wstring());
     }
     return out + L" --offscreen --window " + std::to_wstring(width) + L"x" + std::to_wstring(height);
 }
 
 HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, const split::LocalPlayer &player, int panes) {
+    if (!TakeSeatFolder(player.seat - 1)) {
+        return nullptr;
+    }
     int width = 0, height = 0;
     SDL_GetWindowSizeInPixels(WindowHandle(), &width, &height);
     const std::vector<split::Rect> places = split::Panes(panes, width, height, split::Layout::kSide);
@@ -165,6 +199,8 @@ HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, c
                                 {"DC2_SPLIT", session},
                                 {"DC2_SPLIT_VIEW", std::to_string(player.seat - 1)},
                                 {"DC2_SPLIT_COPY", std::to_string(split::CopyNumber())},
+                                {"DC2_LOCAL_WINDOW", ""}, // (started from a Multiwindow player's window: neither its seat nor its controller is this player's)
+                                {"DC2_LOCAL_PAD", ""},
                                 {"DC2_LOCAL_JOIN", ask.join},
                                 {"DC2_LOCAL_CODE", ask.by_code ? "1" : ""},
                                 {"DC2_LOCAL_WHO", WhoText(player.who)},
@@ -174,8 +210,10 @@ HANDLE StartPlayerGame(const std::string &session, const split::SplitAsk &ask, c
                                 {"DC2_LOCAL_HERO", std::to_string(player.hero)},
                                 {"DC2_LOCAL_LANGUAGE", std::to_string(ask.language)},
                                 {"DC2_ROW_LOG", RowLogOf(player.seat)}});
-    return Started(CopyArguments(player.seat - 1, std::max(place.w, 320), std::max(place.h, 240), false), false,
-                   "the game of the player in seat " + std::to_string(player.seat));
+    HANDLE game = Started(CopyArguments(player.seat - 1, std::max(place.w, 320), std::max(place.h, 240), false), false,
+                          "the game of the player in seat " + std::to_string(player.seat));
+    SeatFolderGoesTo(game);
+    return game;
 }
 
 HANDLE StartSplitWindow(const std::string &session, unsigned views) {
@@ -192,6 +230,8 @@ HANDLE StartSplitWindow(const std::string &session, unsigned views) {
     const EnvironmentFor words({{"DC2_SPLIT_WINDOW", session},
                                 {"DC2_SPLIT", ""},
                                 {"DC2_SPLIT_VIEW", ""},
+                                {"DC2_LOCAL_WINDOW", ""},
+                                {"DC2_LOCAL_PAD", ""},
                                 {"DC2_SPLIT_PLAYERS", "0"},
                                 {"DC2_SPLIT_HANDED", std::to_string(views)},
                                 {"DC2_SPLIT_AT", full ? "" : std::to_string(x) + "," + std::to_string(y) + (maximized ? ",max" : "")},
@@ -202,6 +242,9 @@ HANDLE StartSplitWindow(const std::string &session, unsigned views) {
 }
 
 HANDLE StartOwnWindow(const split::SplitAsk &ask, const split::LocalPlayer &player) {
+    if (!TakeSeatFolder(player.seat - 1)) {
+        return nullptr;
+    }
     const EnvironmentFor words({{"DC2_SPLIT_WINDOW", ""},
                                 {"DC2_SPLIT", ""},
                                 {"DC2_SPLIT_VIEW", ""},
@@ -212,8 +255,9 @@ HANDLE StartOwnWindow(const split::SplitAsk &ask, const split::LocalPlayer &play
                                 {"DC2_LOCAL_ASKER", AskerText(ask)},
                                 {"DC2_LOCAL_PAD", player.pad},
                                 {"DC2_ROW_LOG", RowLogOf(player.seat)}});
-    return Started(OwnArguments() + L" --save " + Quoted(SeatFolder(player.seat - 1).wstring()), false,
-                   "the own window of the player in seat " + std::to_string(player.seat));
+    HANDLE game = Started(OwnArguments() + L" --save " + Quoted(g_seat_folder.wstring()), false, "the own window of the player in seat " + std::to_string(player.seat));
+    SeatFolderGoesTo(game);
+    return game;
 }
 
 } // namespace coop

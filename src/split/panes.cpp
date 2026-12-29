@@ -21,6 +21,8 @@ namespace {
 constexpr const char *kKeys[static_cast<int>(Layout::kCount)] = {"side", "stacked", "quarters", "wide0", "wide1", "wide2", "tall0", "tall1", "tall2"}; // CONST
 
 constexpr int kPadRows = 32; // CONST. More copies than one PC runs: one past the last has no row, and hears its controllers as if alone
+constexpr int kClaimRows = 64; // CONST. More controllers, or save folders, than one PC has in use: one past the last is nobody's to take
+constexpr std::uint32_t kFrontMs = 2000; // CONST. A window in front says so each tick; one silent this long (a load) keeps no Start from the others (DC1)
 
 // LOCAL, lifetime: process. This copy's pane: presentation only, never read by the step.
 Pane g_pane;
@@ -224,6 +226,146 @@ bool PadCopies::MoreWindows(std::uint32_t pid, std::uint32_t window) {
         }
     }
     return more;
+}
+
+struct PcClaims::Table { // (a new mapping is zeros: nothing claimed)
+    struct Row {
+        std::atomic<std::uint64_t> what;
+        std::atomic<std::uint32_t> pid;
+    } rows[kClaimRows];
+    std::atomic<std::uint32_t> main, front, front_ms;
+};
+
+// One writer at a time over all copies; one that ended while it wrote lets the next in.
+class PcClaims::Writing {
+public:
+    explicit Writing(const PcClaims &claims) : lock_(claims.lock_) {
+        const DWORD got = claims.table_ != nullptr && lock_ != nullptr ? WaitForSingleObject(lock_, 1000) : WAIT_FAILED;
+        ok_ = got == WAIT_OBJECT_0 || got == WAIT_ABANDONED;
+    }
+    ~Writing() {
+        if (ok_) {
+            ReleaseMutex(lock_);
+        }
+    }
+    Writing(const Writing &) = delete;
+    Writing &operator=(const Writing &) = delete;
+    bool ok() const { return ok_; }
+
+private:
+    HANDLE lock_ = nullptr;
+    bool   ok_ = false;
+};
+
+namespace {
+std::uint64_t ClaimKey(const std::string &what) { // (FNV-1a)
+    std::uint64_t key = 0xCBF29CE484222325ull;
+    for (const char c : what) {
+        key = (key ^ static_cast<unsigned char>(c)) * 0x100000001B3ull;
+    }
+    return key;
+}
+} // namespace
+
+PcClaims::PcClaims(const std::string &name) {
+    mapping_ = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Table), ("Local\\" + name).c_str());
+    lock_ = CreateMutexA(nullptr, FALSE, ("Local\\" + name + "-lock").c_str());
+    if (mapping_ != nullptr) {
+        table_ = static_cast<Table *>(MapViewOfFile(mapping_, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Table)));
+    }
+    if (std::uint32_t none = 0; table_ != nullptr) {
+        table_->main.compare_exchange_strong(none, GetCurrentProcessId());
+    }
+}
+
+PcClaims::~PcClaims() {
+    if (table_ != nullptr) {
+        UnmapViewOfFile(table_);
+    }
+    for (void *handle : {mapping_, lock_}) {
+        if (handle != nullptr) {
+            CloseHandle(handle);
+        }
+    }
+}
+
+std::uint32_t PcClaims::OwnerOf(const std::string &what) const {
+    const std::uint64_t key = ClaimKey(what);
+    for (int r = 0; table_ != nullptr && r < kClaimRows; r++) {
+        const std::uint32_t pid = table_->rows[r].pid.load();
+        if (pid != 0 && table_->rows[r].what.load() == key && !Ended(pid)) {
+            return pid;
+        }
+    }
+    return 0;
+}
+
+bool PcClaims::Claim(const std::string &what, std::uint32_t pid) {
+    if (table_ == nullptr) {
+        return true;
+    }
+    const Writing writing(*this);
+    if (!writing.ok()) {
+        return false;
+    }
+    if (const std::uint32_t owner = OwnerOf(what); owner != 0) {
+        return owner == pid;
+    }
+    for (Table::Row &row : table_->rows) {
+        if (const std::uint32_t was = row.pid.load(); was == 0 || Ended(was)) {
+            row.pid.store(0);
+            row.what.store(ClaimKey(what));
+            row.pid.store(pid);
+            return true;
+        }
+    }
+    return false;
+}
+
+void PcClaims::Hand(const std::string &what, std::uint32_t from, std::uint32_t to) {
+    const Writing       writing(*this);
+    const std::uint64_t key = ClaimKey(what);
+    for (int r = 0; writing.ok() && r < kClaimRows; r++) {
+        if (table_->rows[r].what.load() == key && table_->rows[r].pid.load() == from) {
+            table_->rows[r].pid.store(to);
+        }
+    }
+}
+
+void PcClaims::Free(const std::string &what, std::uint32_t pid) {
+    Hand(what, pid, 0);
+}
+
+void PcClaims::SayFront(std::uint32_t pid, bool front) {
+    said_front_ = true;
+    if (table_ == nullptr) {
+        return;
+    }
+    if (front) {
+        table_->front_ms.store(static_cast<std::uint32_t>(GetTickCount()));
+        table_->front.store(pid);
+    } else {
+        std::uint32_t me = pid;
+        table_->front.compare_exchange_strong(me, 0);
+    }
+}
+
+std::uint32_t PcClaims::Family() const {
+    return table_ != nullptr ? table_->main.load() : GetCurrentProcessId();
+}
+
+bool PcClaims::SeatsStarts(std::uint32_t pid) const {
+    if (table_ == nullptr || !said_front_) {
+        return true;
+    }
+    const std::uint32_t front = table_->front.load(), main = table_->main.load();
+    if (front == pid) {
+        return true;
+    }
+    if (front != 0 && static_cast<std::uint32_t>(GetTickCount()) - table_->front_ms.load() < kFrontMs && !Ended(front)) {
+        return false;
+    }
+    return main == pid || main == 0 || Ended(main);
 }
 
 bool HearsPads(bool in_front, bool more_windows) {

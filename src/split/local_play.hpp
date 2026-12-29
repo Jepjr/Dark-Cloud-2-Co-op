@@ -4,9 +4,12 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "coop/split/panes.hpp"
 
 namespace coop::split {
 
@@ -47,6 +50,9 @@ bool OwnSplit();
 // Multiwindow: the player's own window is asked for at once (DC1 PickScreen).
 void                    AskOwnWindow(SplitAsk ask);
 std::optional<SplitAsk> TakeOwnWindowAsk(); // (once)
+// How far the own window of the player with this controller is; nothing: it did not start, or is gone.
+enum class OwnWindow { kAsked, kStarted };
+std::optional<OwnWindow> OwnWindowNow(const std::string &pad);
 
 // The games started here for those players, each from its ask till its process is gone: the one owner of a player's controller past the lobby
 // (DC1 DCO-609: free once its copy is gone). `ends`: its session is over here, so it is closed (hand_over.cpp).
@@ -80,9 +86,22 @@ bool ThisCopyEnds();
 bool EndingPlaysHere();
 
 // The controllers players past the first hold here, in the lobby or by their games: this copy's own player opens none of them (DC1's claims, one controller one seat).
-void HoldPad(const std::string &path);
+bool HoldPad(const std::string &path); // (false: another window of this PC has it)
 void LetPadGo(const std::string &path);
 bool PadHeld(const std::string &path);
+// The same over every window of the game on this PC: the table all copies share that one started (panes.hpp PcClaims), a controller its process'. A game started
+// here has its player's from its start on. OwnPad: this copy's own player's, "" none known; PadElsewhere: another copy's.
+PcClaims &PadClaims();
+std::uint32_t OwnPid();
+void      OwnPad(const std::string &path);
+bool      PadElsewhere(const std::string &path);
+
+// The save folder of a game that starts for a player past the first: "local-p<seat>" in `beside`, or, while another running game has that one (a Multiwindow
+// window, whose seat was given back and is another player's now), the first free one past the seats' own. Claimed for `pid`; nothing when all are in use.
+// No folder is ever moved or emptied: seat_saves.cpp lists the saves of each, 2 to kSeatFolders.
+inline constexpr int kSeatFolders = 2 * kMaxPlayers;
+std::string                          FolderKey(const std::filesystem::path &folder); // one key however the path is spelled
+std::optional<std::filesystem::path> TakeSeatFolder(PcClaims &claims, const std::filesystem::path &beside, int seat, std::uint32_t pid);
 
 // This copy's number among those of its folder (view window_copies.cpp), by which its display settings are kept.
 void SetCopyNumber(int number);

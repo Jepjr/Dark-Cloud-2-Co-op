@@ -110,8 +110,8 @@ void Take(const std::string &profile, const char *whose) {
 // saves are nobody knows: each player of those seats finds them), and the profile's full-named and short one, whichever is not in use.
 std::vector<std::filesystem::path> MoreFolders() {
     std::vector<std::filesystem::path> more{NamedFolder(g_seat_saves.profile), NamedFolder(ShortFolder(g_seat_saves.profile))};
-    for (int view = 1; view < kMaxPlayers; view++) { // (each pane past the first: present split_window.cpp SeatFolder)
-        more.push_back((NamedFolder("") / ".." / ".." / ".." / ("local-p" + std::to_string(view + 1)) / "saves").lexically_normal());
+    for (int n = 2; n <= split::kSeatFolders; n++) { // (each a seat past the first may have had: split TakeSeatFolder)
+        more.push_back((NamedFolder("") / ".." / ".." / ".." / ("local-p" + std::to_string(n)) / "saves").lexically_normal());
     }
     std::erase(more, g_seat_saves.folder);
     return more;

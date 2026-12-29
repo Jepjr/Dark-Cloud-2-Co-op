@@ -39,6 +39,7 @@ struct LocalSeatRow {
     session::LobbySay said;    // at a joining PC: as last said to the host
     bool         came = false; // its game is in its seat
     bool         starts = false; // its game is asked for (the split asked last)
+    bool         opens = false; // its own window is asked for: its seat is given back once that runs
 };
 
 // LOCAL, lifetime: process. The lobby's players on this PC, by seat, and every controller as last read.
@@ -141,10 +142,11 @@ void LeaveSeat(int seat) {
     }
 }
 
-// A controller some player here past the first has: one of the lobby's, of a game started here, or the one another pane has now (one whose game stopped too: it joins again by it).
+// A controller some player here past the first has: one of the lobby's, of a game started here, or the one another pane has now (one whose game stopped too: it joins
+// again by it); or one that another window of this PC has, its own player's or a seat's.
 bool Taken(const std::string &pad) {
     const split::Pane &pane = split::ThisPane();
-    bool               taken = split::PadHeld(pad);
+    bool               taken = split::PadHeld(pad) || split::PadElsewhere(pad);
     for (int v = 0; pane.ring != nullptr && v < split::kViews; ++v) {
         taken = taken || (v != pane.view && pane.ring->Pid(v) != 0 && (!pane.ring->Left(v) || pane.ring->Stopped(v)) && pane.ring->Pad(v) == pad);
     }
@@ -219,14 +221,18 @@ void SeatTaken(int seat, const std::string &pad, std::uint64_t who);
 
 // Start on a controller nobody plays with (DC1 TakeLocalSeat).
 void TakeSeat(const std::string &pad) {
+    if (!split::HoldPad(pad)) {
+        SessionLine("room: a controller's Start: another window on this PC has it, no seat here");
+        return;
+    }
     if (!AtHost() && (SeatOpen() || RoomBegun())) { // (the host gives it: LocalSeatsHeard; in play it alone knows whether one is open)
         g_seats.asks.emplace_back(NewWho(), pad);
-        split::HoldPad(pad);
         SessionLine("room: a controller on this PC asks the host for a seat");
         return;
     }
     const std::optional<int> seat = AtHost() ? RoomSeat() : std::nullopt;
     if (!seat) {
+        split::LetPadGo(pad);
         SayFull();
         return;
     }
@@ -253,14 +259,30 @@ void PickScreen(int seat) {
         split::SplitAsk ask = OwnGame();
         ask.players = {{.seat = seat, .profile = {}, .hero = -1, .pad = row.pad, .who = NewWho()}};
         split::AskOwnWindow(std::move(ask));
-        LeaveSeat(seat);
-        GiveBack(seat); // (its controller is its game's from the ask: local_play.hpp LocalGame)
+        row.opens = true; // (Opening)
         return;
     }
     row.now.stage = LocalStage::kChooses;
     row.now.say.profile = Profiles(seat).empty() ? "" : Profiles(seat).front();
     row.now.say.hero = FirstPick(seat);
     Choose(row, seat, false);
+}
+
+// The players whose own window is asked for: once it runs the seat is given back for that window to take, its controller that game's (local_play.hpp LocalGame);
+// one that did not start leaves its player in the seat, the card up again (DC1 PickScreen).
+void Opening() {
+    for (int seat = 1; seat <= kMaxPlayers; ++seat) {
+        const std::optional<split::OwnWindow> window = Row(seat).opens ? split::OwnWindowNow(Row(seat).pad) : split::OwnWindow::kAsked;
+        if (window == split::OwnWindow::kStarted) {
+            LeaveSeat(seat);
+            GiveBack(seat);
+        } else if (!window) {
+            Row(seat).opens = false;
+            SessionLine(Who(seat) + ": its own window did not start: it keeps its seat");
+            RoomNote("Multiwindow did not start.");
+            g_seats.sound = LocalSound::kRefused;
+        }
+    }
 }
 
 void StepSeat(int seat, int push) {
@@ -390,7 +412,13 @@ void LocalSeatsEnd() {
 }
 
 void LocalSeatsFrame() {
-    LocalSeats &s = g_seats;
+    LocalSeats       &s = g_seats;
+    const char *const given = std::getenv("DC2_LOCAL_PAD"); // (a Multiwindow player's own window: its player is that controller's, whatever another one presses)
+    const bool        own_pad = given != nullptr && *given != '\0';
+    if (own_pad) {
+        s.host_pad = given;
+    }
+    Opening();
     for (int seat = 1; seat <= kMaxPlayers; ++seat) {
         if (!s.starting && Row(seat).came && !split::PaneGameThere(seat)) { // (its player quit, or its game ended: the seat ends with it, the host plays on)
             SessionLine(Who(seat) + " has no game any more: its seat and its controller are free");
@@ -429,13 +457,14 @@ void LocalSeatsFrame() {
         s.open.clear();
         return;
     }
+    split::OwnPad(lobby || own_pad ? s.host_pad : std::string());
     s.start_held = false;
     std::map<std::string, int> held;
     for (const Pressed &pad : PadsNow()) {
         const int before = s.before.contains(pad.pad) ? s.before[pad.pad] : pad.held;
         const int push = pad.held & ~before;
         held[pad.pad] = pad.held;
-        if (page && !s.page_read && (pad.held & kInputCross) && !Taken(pad.pad)) {
+        if (page && !own_pad && !s.page_read && (pad.held & kInputCross) && !Taken(pad.pad)) {
             s.host_pad = pad.pad; // (the press that opened the page)
         }
         int seat = 0;
@@ -446,17 +475,19 @@ void LocalSeatsFrame() {
         if (asked) {
             s.start_held = s.start_held || (pad.held & kInputStart) != 0;
         } else if (!lobby) {
-            s.host_pad = push != 0 ? pad.pad : s.host_pad; // (who chose Host at the title is the host)
+            s.host_pad = push != 0 && !own_pad && !split::PadElsewhere(pad.pad) ? pad.pad : s.host_pad; // (who chose Host at the title is the host)
         } else if (s.starting) {
             continue;
         } else if (seat != 0) {
-            if (!Row(seat).came) { // (one who plays here already: its presses are its game's)
+            if (!Row(seat).came && !Row(seat).opens) { // (one who plays here already: its presses are its game's)
                 StepSeat(seat, push);
             }
         } else if (pad.pad != s.host_pad && !Taken(pad.pad)) {
             s.start_held = s.start_held || ((pad.held | before) & kInputStart) != 0;
             if (push & kInputStart) {
-                TakeSeat(pad.pad);
+                if (split::PadClaims().SeatsStarts(split::OwnPid())) { // (the window in front seats it: DC1 StartTakesSeatHere)
+                    TakeSeat(pad.pad);
+                }
             } else if (push != 0 && s.host_pad.empty()) {
                 s.host_pad = pad.pad; // (a host who began on the keyboard picks up a controller)
             }

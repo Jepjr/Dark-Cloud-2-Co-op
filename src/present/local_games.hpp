@@ -13,8 +13,13 @@ namespace coop {
 
 // The save folder of a pane's seat (DC1's DCO-292): the first pane's is the window's, where its player's saves are already; every other
 // seat's is "local-p<seat>" beside it, so nothing one pane writes there (its log, caches, album and quick loadouts, its saves until a lobby
-// names its profile: lobby\seat_saves.hpp) takes the place of another's. The settings stay one for all: their files are in the folder above, the same one for every seat.
-std::filesystem::path SeatFolder(int view);
+// names its profile: lobby\seat_saves.hpp) takes the place of another's; another one while a running game has that (split TakeSeatFolder).
+// The settings stay one for all: their files are in the folder above, the same one for every seat.
+// Taken before a start, for CopyArguments and StartOwnWindow to name (false: none free, nothing is started); then its game's, or free again (nullptr).
+bool TakeSeatFolder(int view);
+void SeatFolderGoesTo(HANDLE process);
+// This copy's own save folder is its own while it runs (each copy's start).
+void KeepOwnFolder();
 std::wstring          Quoted(const std::wstring &text); // as CommandLineToArgvW reads it back
 // This process' own arguments, less its window's, for an offscreen game of that size: a copy's data folder is the window's, its save folder
 // its seat's (the last --save holds). script: with this process' input script.

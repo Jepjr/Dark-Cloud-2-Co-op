@@ -441,6 +441,10 @@ void TakePane(SplitView &s) {
 // for a lone game and a pane alike (split\panes.hpp has the rule). A player's own SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS stands over it.
 // The keyboard and mouse go by the window in front, as before. A Multiwindow player's copy opens its own player's controller alone: always heard.
 void HearPads(const SplitView &s) {
+    if (SDL_WasInit(SDL_INIT_GAMEPAD) != 0 && !split::HandedSeat() && (s.ring == nullptr || split::OwnSplit())) { // (a copy that seats players: local_seats.cpp)
+        SDL_Window *const own = WindowHandle();
+        split::PadClaims().SayFront(GetCurrentProcessId(), s.on && s.ring != nullptr ? s.focused : own != nullptr && SDL_GetKeyboardFocus() == own);
+    }
     // LOCAL, lifetime: process. This copy's row among the players' copies on this PC, and its last look at the rows.
     static struct { std::unique_ptr<split::PadCopies> copies; std::int64_t looked = 0; bool more_windows = false; } here;
     if (SDL_WasInit(SDL_INIT_GAMEPAD) == 0 || split::OwnWindowSeat()) { // (a test's copy opens no controller)
@@ -453,8 +457,7 @@ void HearPads(const SplitView &s) {
         if (here.copies == nullptr) {
             here.copies = std::make_unique<split::PadCopies>();
         }
-        const std::uint32_t own = GetCurrentProcessId(), window = pane ? s.ring->WindowPid() : 0;
-        here.more_windows = here.copies->MoreWindows(own, window != 0 ? window : own);
+        here.more_windows = here.copies->MoreWindows(GetCurrentProcessId(), split::PadClaims().Family());
     }
     const bool hears = split::HearsPads(pane && s.focused, here.more_windows); // (a lone game's window in front needs no hint)
     if (hears != SDL_GetHintBoolean(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, false) &&
@@ -580,6 +583,7 @@ using coop::g_split;
 void CoopSeamClockSet() {
     coop::Configure();
     ClockAddPumpHook(coop::TickPumped); // (every copy may hand its picture over: hand_over.cpp)
+    coop::KeepOwnFolder();
     if (std::getenv("DC2_LOCAL_PAD") != nullptr) {
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     }
@@ -692,6 +696,9 @@ bool CoopSeamPadOpens(unsigned int joystick) {
     }
     if (const char *own = std::getenv("DC2_LOCAL_PAD"); own != nullptr && *own != '\0') {
         return path == own;
+    }
+    if (s.own_view <= 0 && !coop::split::HandedSeat() && coop::split::PadElsewhere(path)) { // (another window's of this PC: its player's, or one it seated)
+        return false;
     }
     if (s.own_view < 0) {
         return true;
