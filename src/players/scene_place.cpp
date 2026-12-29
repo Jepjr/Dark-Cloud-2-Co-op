@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <optional>
 
 #include "coop/core/log_line.hpp"
@@ -64,7 +65,9 @@ bool PlaceEventRuns() {
     return CurrentPlace() == Place::kDungeon ? DngStatus.mode == DNG_STATUS_EVENT || DngStatus.mode == DNG_STATUS_EVENT_MENU : PlaceHoldsTalks();
 }
 
-void PutBeside(PlayerNo player, CCharacter2 *lead, const Spot &there) {
+// began: the place began with the scene. A town's start stands everyone's camera itself (editctrl.cpp, on its hero from the front in some), and nothing
+// turns the lead's after it: the others keep that view as the lead does. A floor's stands none, and a boss's script turns the lead's alone.
+void PutBeside(PlayerNo player, CCharacter2 *lead, const Spot &there, bool began) {
     CActionChara *const body = BodyOf(player);
     alignas(16) float   at[4] = {there.at[0], there.at[1], there.at[2], 1.0f};
     alignas(16) float   spot[4] = {there.at[0], there.at[1], there.at[2], 1.0f};
@@ -74,9 +77,27 @@ void PutBeside(PlayerNo player, CCharacter2 *lead, const Spot &there) {
     body->SetPosition(spot);
     body->SetRotation(turn);
     body->ResetDAPosition();
-    CameraBehind(player, spot, turn[1]);
+    if (!began || CurrentPlace() != Place::kTown) {
+        CameraBehind(player, spot, turn[1]);
+    }
     LogLine("players: a scene moved player %d: player %d, left behind, stands beside, at %.1f %.1f %.1f", g_scene.lead->number(), player.number(), spot[0], spot[1],
             spot[2]);
+}
+
+// A town's event of everyone's holds the control that gives each body its motion (editctrl.cpp), and its script stands its own player alone: who was
+// walking or running then stands too, or it ran on the spot for as long as a question was up. Any other motion (a ladder's) is held as it is.
+void Halts(PlayerNo player) {
+    constexpr const char *kMoves[] = {"\x95\xE0\x82\xAB", "\x91\x96\x82\xE8", "\x90\x85\x92\x86\x91\x96\x82\xE8"}; // walk, run, wade
+    CActionChara *const   body = InPlace(player) ? BodyOf(player) : nullptr;
+    if (body == nullptr || body->next_key == nullptr || Fishes(player) || Builds(player) || HasEvent(player)) {
+        return;
+    }
+    const char *const plays = body->next_key->name;
+    if (std::any_of(std::begin(kMoves), std::end(kMoves), [&](const char *moves) { return std::strcmp(plays, moves) == 0; })) {
+        char stand[] = "\x97\xA7\x82\xBF";
+        static_cast<CCharacter2 *>(body)->SetMotion(stand, 0); // (as the town's control does for a stick let go)
+        body->SetStep(body->GetDefaultStep());
+    }
 }
 
 void Ends() {
@@ -94,7 +115,7 @@ void Ends() {
         // event of their own are at their own thing, which goes on where they stand)
         if (player != *g_scene.lead && here.known && Far(here, there) && !entrance::WalksOn(player) && !Fishes(player) && !Builds(player) &&
             !HasEvent(player)) {
-            PutBeside(player, lead, there);
+            PutBeside(player, lead, there, !stood.known);
         }
     }
 }
@@ -115,7 +136,13 @@ void Step() {
     }
     if (PlaceEventRuns()) {
         const std::optional<PlayerNo> taker = EventTakerNow();
-        g_scene = {true, taker.has_value(), taker ? taker : ResidentPlayer()};
+        const Scene                   now{true, taker.has_value(), taker ? taker : ResidentPlayer()};
+        for (PlayerNo player : AllPlayers()) {
+            if (!g_scene.runs && CurrentPlace() == Place::kTown && player != now.lead) {
+                Halts(player);
+            }
+        }
+        g_scene = now;
         return;
     }
     if (g_scene.runs) {
