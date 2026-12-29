@@ -233,6 +233,7 @@ Box TitleWordsPlate(float x, float y, const char *words, bool dim, float alpha);
 //                   sheets that do not hold the two words there (another language's, a changed one) CostumeTitle, said once
 //   CostumeTab      a line's tab, stretched to w (the plate of the screen's OK button, the tabs' own wood: its two ends and the
 //                   texels after the first, which no language's lettering covers)
+//   CostumeTabWord  a word on a tab, in the bold lettering of the game's own ("Hat", "Clothes"), in the middle, narrowed where it would reach the ends
 //   CostumeTabLettering  for the rows: how many texels of that plate are a word's (0: plain wood; -1: no texture to read)
 //   CostumeBar      a line's bar, stretched to (w, h)
 //   CostumeArrows   the bar's two arrows at a scale, the left one's left edge at left and the right one's at right, pushed out by wave as
@@ -247,6 +248,7 @@ struct LobbyTitleShown {
 };
 LobbyTitleShown LobbyTitle();
 Box CostumeTab(float x, float y, float w, float h, Lit lit);
+Box CostumeTabWord(const Box &tab, const char *words, PlayerRgb colour, Lit lit);
 int CostumeTabLettering();
 Box CostumeBar(float x, float y, float w, float h, Lit lit);
 Box CostumeArrows(float left, float right, float middle_y, float wave, float scale, Lit lit);
@@ -288,6 +290,8 @@ Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, bool ch
 Box MenuRowLine();
 
 inline constexpr PlayerRgb kWhite{255, 255, 255};
+// The grey of the game's own menu words, in its bars and its lines alike, as its menu font has it (CMenuFont's own colour: 213, 211, 207).
+PlayerRgb MenuGrey();
 // CONST. The grey of a list's row that says nothing yet (mockup 4, frame 05).
 inline constexpr PlayerRgb kGrey{150, 150, 150};
 // CONST. The grey the title draws a shut row's words in (Extras dimmed: 122, measured for mockup 6 frame 06b).

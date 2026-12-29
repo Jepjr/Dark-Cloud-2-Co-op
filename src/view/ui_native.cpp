@@ -13,6 +13,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -524,6 +525,12 @@ Box Text(float x, float y, const char *text, PlayerRgb colour, TextSize size, fl
     font.CalcDrawWH(line, &w, &h);
     font.DrawDirect(line, static_cast<int>(x), static_cast<int>(y));
     return {static_cast<float>(static_cast<int>(x)), static_cast<float>(static_cast<int>(y)), static_cast<float>(w), static_cast<float>(h)};
+}
+
+PlayerRgb MenuGrey() {
+    const CMenuFont font;
+    const auto      shown = [](int part) { return static_cast<unsigned char>(std::clamp(part * 2 - 1, 0, 255)); }; // (Gs, the other way)
+    return {shown(font.color.r), shown(font.color.g), shown(font.color.b)};
 }
 
 float TextWidth(const char *text, TextSize size) {
@@ -1462,6 +1469,53 @@ Box CostumeTab(float x, float y, float w, float h, Lit lit) {
         PrimQuad(&prim, mgRect<float>(x + off + w - kTabEdge, y + off, kTabEdge, h), plate.right);
     });
     return drawn ? Box{x, y, w, h} : Box{};
+}
+
+namespace {
+// CONST. The letters of a tab's word, in texels of its plate's cell (kTabH high). The game's own ("Hat", "Clothes", "Shoes") are pictures of whole
+// words, so ours are the port's Title typeface fitted to its "Clothes" (fukusen 0x38, 0xB6): as tall and as wide, thickened to its stems by a second
+// and a third drawing beside the first (a little room between the letters for it), its hard shadow, its line. Room left at each end of the plate, at least.
+constexpr dc2::text::LetteringStyle kTabWords = {
+    .typeface = dc2::font::Typeface::Title, .rim = 0.0f, .shadow_x = 0.0f, .shadow_y = 0.0f, .shadow_floor = 1.0f, .fill = 218.0f, .dark = {0.0f, 0.0f, 0.0f}};
+constexpr float kTabEmX = 22.5f, kTabEmY = 25.1f, kTabBold = 0.85f, kTabBetween = 0.5f, kTabCast = 0.8f, kTabLine = 19.8f, kTabRoom = 6.0f;
+} // namespace
+
+Box CostumeTabWord(const Box &tab, const char *words, PlayerRgb colour, Lit lit) {
+    if (words == nullptr || *words == 0 || tab.w <= 0.0f || tab.h <= 0.0f) {
+        return {};
+    }
+    const float scale = tab.h / static_cast<float>(kTabH), bold = kTabBold * scale, cast = kTabCast * scale;
+    const std::string_view text = words; // (our own words, plain letters: one character each)
+    const float            between = kTabBetween * scale, apart = between * static_cast<float>(text.size() - 1);
+    const float            advance = dc2::text::LetteringAdvance(dc2::font::Typeface::Title, text), room = tab.w - 2.0f * kTabRoom * scale - bold - apart;
+    if (advance <= 0.0f || room <= 0.0f) {
+        return {};
+    }
+    const float em_x = std::min(kTabEmX * scale, room / advance), em_y = kTabEmY * scale;
+    const float w = advance * em_x + apart + bold, left = tab.x + (tab.w - w) / 2.0f, line = tab.y + kTabLine * scale;
+    mgCDrawPrim prim;
+    SetSpriteEnv(&prim, MENU_SPRITE_ENV_TEXTURE);
+    prim.Begin(MG_PRIM_SPRITE);
+    bool       drawn = true;
+    const auto letters = [&](float off) {
+        float pen = left + off;
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            const std::string_view letter = text.substr(i, 1);
+            for (const float beside : {0.0f, 0.5f, 1.0f}) {
+                drawn = (letter == " " || dc2::text::DrawLettering(prim, kTabWords, letter, pen + beside * bold, line + off, em_x, em_y, 1.0f, 1.0f)) && drawn;
+            }
+            pen += dc2::text::LetteringAdvance(dc2::font::Typeface::Title, letter) * em_x + between;
+        }
+    };
+    prim.Color(0, 0, 0, 0x80);
+    letters(cast);
+    // (the painted letters' grey as the screen's own lights it, never past white, then the colour's share of it)
+    const float tone = std::min(kTabWords.fill * static_cast<float>(GreyOf(lit)) / kOwnGrey, 255.0f) * kOwnGrey / kTabWords.fill;
+    const auto  of = [&](int part) { return static_cast<int>(std::lround(tone * static_cast<float>(part) / 255.0f)); };
+    prim.Color(of(colour.r), of(colour.g), of(colour.b), 0x80);
+    letters(0.0f);
+    prim.End();
+    return drawn ? Box{left, line - em_y, w, em_y} : Box{};
 }
 
 int CostumeTabLettering() {

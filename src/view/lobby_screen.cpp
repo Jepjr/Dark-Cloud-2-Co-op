@@ -399,10 +399,11 @@ void DrawRows(int s, const SeatView &view, const CardPlace &place, bool held) {
         const ui::Lit lit = on ? ui::Lit::kSelected : ui::Lit::kOwn;
         ui::Box       tab;
         if (!view.asks || r == 0) {
-            tab = ui::CostumeTab(place.bar_x - kTabOut, RowY(r), TabW(place), kLineH, view.asks ? ui::Lit::kOwn : lit);
-            ui::Text(tab.x + kInset, tab.y + kTextDown, tabs[r].c_str(), view.asks ? colour : ui::kWhite, ui::TextSize::Name);
+            const ui::Lit of_tab = view.asks ? ui::Lit::kOwn : lit;
+            tab = ui::CostumeTab(place.bar_x - kTabOut, RowY(r), TabW(place), kLineH, of_tab);
+            ui::CostumeTabWord(tab, tabs[r].c_str(), view.asks ? colour : ui::kWhite, of_tab);
         }
-        const PlayerRgb of_row = view.asks ? (on ? ui::kPicked : ui::kWhite) : r == 0 ? colour : held ? ui::kDimWords : ui::kWhite;
+        const PlayerRgb of_row = view.asks ? (on ? ui::kPicked : ui::MenuGrey()) : r == 0 ? colour : held ? ui::kDimWords : ui::MenuGrey();
         const ui::Box   said = CardBar(place, bar_y, words[r], of_row, on);
         if (r == 0 && !view.asks) {
             g_screen.shown.slot[s - 1].name = B(said);
@@ -507,8 +508,8 @@ struct Pair {
 Pair DrawPair(float y, const char *tab, const char *value, bool on) {
     const ui::Lit lit = on ? ui::Lit::kSelected : ui::Lit::kOwn;
     const Pair    drawn{ui::CostumeTab(kPairTabX, y, kPairTabW, kPairH, lit), ui::CostumeBar(kPairBarX, y, kPairBarW, kPairH, lit)};
-    ui::Text(kPairTabX + 6.0f, y + 3.0f, tab, ui::kWhite, ui::TextSize::Name);
-    ui::Text(kPairBarX + 8.0f, y + 3.0f, value, ui::kWhite, ui::TextSize::Name);
+    ui::CostumeTabWord(drawn.tab, tab, ui::kWhite, lit);
+    ui::Text(kPairBarX + 8.0f, y + 3.0f, value, ui::MenuGrey(), ui::TextSize::Name);
     return drawn;
 }
 
@@ -832,11 +833,11 @@ void LobbyScreenDraw() {
         plate = "Joined " + first->name + "'s game";
     }
     std::snprintf(shown.plate, sizeof shown.plate, "%s", plate.c_str());
-    shown.plate_box = B(ui::Text(kPlateX, kPlateY, shown.plate, ui::kWhite, ui::TextSize::Words));
+    shown.plate_box = B(ui::Text(kPlateX, kPlateY, shown.plate, ui::MenuGrey(), ui::TextSize::Words));
     if (ConnectionOffered()) {
         std::snprintf(shown.header, sizeof shown.header, "%s", ConnectionHeader().c_str());
         const float w = ui::TextWidth(shown.header, ui::TextSize::Words);
-        shown.header_box = B(ui::Text(std::min(kPlateX, kHeaderRight - w), kHeaderY, shown.header, ui::kWhite, ui::TextSize::Words));
+        shown.header_box = B(ui::Text(std::min(kPlateX, kHeaderRight - w), kHeaderY, shown.header, ui::MenuGrey(), ui::TextSize::Words));
     }
     const std::string words = ConnectionWords(WithJoin(Words()));
     std::snprintf(shown.window_words, sizeof shown.window_words, "%s", words.c_str());
