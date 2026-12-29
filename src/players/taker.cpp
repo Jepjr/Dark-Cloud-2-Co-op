@@ -237,14 +237,10 @@ std::optional<PlayerNo> NobodysSceneBegins(unsigned persons) {
     return as;
 }
 
-// A floor's own event past its arrival (a door, a boss), never held: a floor waits for nobody. Its scene is its hero's who is here; one whose hero is not
-// has the game's own, as one nobody plays.
-void FloorSceneBegins(int event_no) {
-    // (The valley's scene of a shot is Max's in each of its ends: asked ahead, its script would play the shot.)
-    const auto [persons, story] = WayOnAsked(event_no) ? SceneFor{1u << HeroId(HeroId::Kind::Max).chr_no(), true} : StorySceneFor(event_no);
+// A scene of one of those persons that waits for nobody: it is its hero's who is here; one whose hero is not has the game's own, as one nobody plays.
+void HerosSceneBegins(int event_no, unsigned persons) {
     const std::optional<PlayerNo> taker = EventTakerNow(), as = taker ? taker : ResidentPlayer();
     const std::optional<HeroId>   own = as ? roster::PersonOf(*as) : std::nullopt;
-    g_event_takers.cast.Asked(persons != 0 && story);
     if (persons == 0 || !as || (own && (persons & (1u << own->chr_no())) != 0)) {
         return;
     }
@@ -258,14 +254,25 @@ void FloorSceneBegins(int event_no) {
     g_event_takers.ends.HeroLoaded(SceneHeroIn(*as, *HeroId::FromChrNo(std::countr_zero(persons))));
 }
 
+// A floor's own event past its arrival (a door, a boss), never held: a floor waits for nobody.
+void FloorSceneBegins(int event_no) {
+    // (The valley's scene of a shot is Max's in each of its ends: asked ahead, its script would play the shot.)
+    const SceneFor scene = WayOnAsked(event_no) ? SceneFor{.persons = 1u << HeroId(HeroId::Kind::Max).chr_no(), .story = true} : StorySceneFor(event_no);
+    g_event_takers.cast.Asked(scene.persons != 0 && scene.story);
+    HerosSceneBegins(event_no, scene.persons);
+}
+
 // The story scene the event would start, made its hero's (the taker's slot); true: its hero plays, but not here. Only an event a player
 // asked for (a talk, a spot) is held: it can be asked again. One the place starts by itself (an arrival: after a door, a map jump)
 // is asked once and may place the player and fade the screen in, and one that goes on in another script has begun: each runs, as its
 // hero's if that one is here. One whose hero nobody plays runs with the game's own (SceneHeroIn). A place whose arrival has a scene takes everyone in (StoryDoor).
 bool StoryHeld(int event_no, bool can_wait) {
-    const auto [persons, story] = SceneOf(event_no);
+    const auto [persons, story, any_heros] = SceneOf(event_no);
     g_event_takers.marks = g_event_takers.marks || story;
     if (persons == 0) {
+        if (any_heros) { // (set off by a hero it is that one's; a monster has none of its motions)
+            HerosSceneBegins(event_no, 1u << HeroId(HeroId::Kind::Max).chr_no() | 1u << HeroId(HeroId::Kind::Monica).chr_no());
+        }
         return false;
     }
     const std::optional<PlayerNo> setter = Slot(Taken::kEvent);

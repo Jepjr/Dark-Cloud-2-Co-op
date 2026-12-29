@@ -47,6 +47,7 @@ std::optional<std::vector<int>> ScenesAtLoad(int map, int from);
 struct SceneFor {
     unsigned persons = 0;
     bool     story = false;
+    bool     any_heros = false; // no persons, and it puts a hero's motions on whoever sets it off: they fit every hero, and nobody who is none
 };
 SceneFor StorySceneFor(int event_no);
 

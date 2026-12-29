@@ -2,8 +2,12 @@
 target port/src/object/event/event_func.cpp
 base port/src/object/event/event_func.cpp
 from 622ec7bd20df10d68f28fd798361969b1d32e18b
-to dec1a86983a91ce9cdfef024bf9e830e5bff4296
+to 0bd503e1605b76d6e66c241b942568c8728dd4d5
 @@ -1,0 +2,1
 +#include "mods/monster-badges/hooks.hpp"
-@@ -9506,0 +9508,1
+@@ -4113,0 +4115,1
++    HookBadgesSceneHero(EventScene, chara_no);
+@@ -5176,0 +5179,1
++    HookBadgesTownHero(&user_data);
+@@ -9506,0 +9510,1
 +            if (HookBadgesFell(mes, no)) break;

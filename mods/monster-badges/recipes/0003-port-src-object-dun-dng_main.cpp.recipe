@@ -2,10 +2,12 @@
 target port/src/object/dun/dng_main.cpp
 base port/src/object/dun/dng_main.cpp
 from ba325e0f75db66b621485515656dcb60bbee0814
-to 6579cb4cca9f42e76dee21356d02972490b7f05a
+to e96bb9a69db8e07c1ea0528ad6b5eb43c1b68b6f
 @@ -14,0 +15,1
 +#include "mods/monster-badges/hooks.hpp"
 @@ -713,0 +715,1
 +    HookBadgesFloorEffects(FxScriptMan);
 @@ -1160,0 +1163,1
-+        HookBadgesLeaveDungeon(DngUserData);
++        HookBadgesLeaveDungeon(DngUserData, 1);
+@@ -1163,0 +1167,1
++        HookBadgesLeaveDungeon(DngUserData, 0);

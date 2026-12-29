@@ -169,12 +169,6 @@ int HookBadgesQuickChange(int change) {
     return TakesPlace(change);
 }
 
-void HookBadgesLeaveDungeon(CUserDataManager *user) {
-    if (user->active_chr_no == USER_CHARA_MONSTER && !MonicaIsHere(*user)) {
-        user->SetActiveChrNo(USER_CHARA_MAX);
-    }
-}
-
 // The game says "Monica was incapacitated." of a monster. Only the English words are known here.
 bool HookBadgesFell(ClsMes *mes, int message) {
     constexpr int           kFallen = 60;

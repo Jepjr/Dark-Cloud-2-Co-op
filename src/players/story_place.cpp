@@ -455,7 +455,7 @@ static SceneFor SceneOf(const std::optional<std::string> &module, int event_no) 
         scene.story = scene.story || (g_ahead.fits && g_ahead.story);
         scene.persons |= g_ahead.fits && g_ahead.motions ? 1u << hero.chr_no() : 0u; // (one it has no motions for is not who it is about)
     }
-    return scene.story || !anyones ? scene : SceneFor{};
+    return scene.story || !anyones ? scene : SceneFor{.any_heros = scene.persons != 0};
 }
 
 SceneFor StorySceneFor(int event_no) {

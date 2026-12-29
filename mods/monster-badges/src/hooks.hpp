@@ -12,6 +12,8 @@ class MOS_CHANGE_PARAM;
 class COMMON_GAGE;
 class ClsMes;
 struct CHARA_DATA;
+class CScene;
+class mgCMemory;
 
 // Run (main.cpp), once the log's file is open.
 void HookBadgesStart();
@@ -45,5 +47,14 @@ void HookBadgesNoBoxNeeded(CUserDataManager *user, CGameDataUsed **box_item);
 void HookBadgesMayChange(int party, int allowed, int *mask);
 bool HookBadgesTakesPlace(int change);
 int  HookBadgesQuickChange(int change);
-void HookBadgesLeaveDungeon(CUserDataManager *user);
 bool HookBadgesFell(ClsMes *mes, int message);
+
+// town.cpp. As a place begins, once the game has said who may be changed to there; round the game's change of a badge into Monica at a dungeon's end; a town's load of the body that walks it; who a town's script is told
+// is played; a script about to load motions into a character; a town's control of who plays, which runs while the town is theirs; a town's end.
+void HookBadgesTownAllows(CUserDataManager *user);
+void HookBadgesLeaveDungeon(CUserDataManager *user, int before);
+void HookBadgesTownBegins(mgCMemory *memory, mgCMemory *stacks, int textures);
+void HookBadgesTownHero(CUserDataManager **user);
+void HookBadgesSceneHero(CScene *scene, int chara_no);
+void HookBadgesTownPlays(CScene *scene, CUserDataManager *user);
+void HookBadgesTownEnds(CScene *scene, CUserDataManager *user);

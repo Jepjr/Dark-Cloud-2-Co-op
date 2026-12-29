@@ -1,7 +1,7 @@
 // testplay.cpp: see testplay.hpp. Two copies meet through the lobby's own functions, then play a script of buttons on the session's
 // frames. Each copy's play.log: "frame <n> <sum of the shared state> group=<players> <player>:<body>:<x,y,z>...", "doing <n> ..." and
 // "told <n> ..." when they change, and "looks <n> <player>:<its hero>:<polygons>:<the frames of its model>...". With "fights <frame>" and
-// "until <frame>" both heroes are in the story and the last player stands at one monster after the other, the others beside, and "fight <n> lead=<player>
+// "until <frame>" both heroes are in the story and the last player stands at one monster after the other, the others where they were, and "fight <n> lead=<player>
 // <player>:<life>... heroes=<Max's record's life>,<Monica's> monster=<its place>:<life>" is written as it changes, from there to the end;
 // every "shot <frame>": each copy writes its picture then, play-<frame>.png. Jep.
 #include "coop/testhooks/testplay.hpp"
@@ -338,7 +338,7 @@ CActiveMonster *Alive(int place) {
     return monster != nullptr && monster->state == ACTIVE_MONSTER_LIVE ? monster : nullptr;
 }
 
-// Every kStands frames from the fight on everybody is whole again, and in it the last player is put within reach of a monster and turned to it, the others further off
+// Every kStands frames from the fight on everybody is whole again, and in it the last player is put within reach of a monster and turned to it, the others left where they are
 // (of each on the floor in turn: some take no harm from it; none of a badge's own family, which talks to it: monster.cpp CheckMonsterTolk); at its end all are back where they stood:
 // the same on every copy, between two steps. What it does there is its pad's, what the monster does the game's.
 void StandAtMonster(Play &play, long long frame) {
@@ -411,14 +411,6 @@ void StandAtMonster(Play &play, long long frame) {
     const float dx = best > 0.01f ? (at[0] - to[0]) / best : 1.0f, dz = best > 0.01f ? (at[2] - to[2]) / best : 0.0f;
     last->SetPosition(to[0] + dx * 14.0f, to[1], to[2] + dz * 14.0f);
     last->SetRotation(0.0f, std::atan2(-dx, -dz), 0.0f);
-    float aside = 0.0f;
-    for (PlayerNo player : AllPlayers()) {
-        if (CActionChara *const body = roster::In(player) ? BodyOf(player) : nullptr; body != nullptr && body != last) {
-            aside += 14.0f;
-            body->SetPosition(to[0] + dx * 30.0f - dz * aside, to[1], to[2] + dz * 30.0f + dx * aside);
-            body->SetRotation(0.0f, std::atan2(-dx, -dz), 0.0f);
-        }
-    }
 }
 
 void WriteFight(Play &play, long long frame) {

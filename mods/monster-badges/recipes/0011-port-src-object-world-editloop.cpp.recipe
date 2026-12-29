@@ -1,0 +1,11 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 2b1cc8ed0233cf5e1ba9dc17bc162c27048f298d
+to dd37ed518e67db12f54d5706d4cd4b7dfbf06927
+@@ -185,0 +186,1
++#include "mods/monster-badges/hooks.hpp"
+@@ -861,0 +863,1
++    HookBadgesTownBegins(&character_reload_storage, CharaBufs, 70);
+@@ -974,0 +977,1
++    HookBadgesTownEnds(MainScene, GetUserData());

@@ -1,0 +1,9 @@
+# port/src/object/world/editctrl.cpp from Chronicle's port/src/object/world/editctrl.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editctrl.cpp
+base port/src/object/world/editctrl.cpp
+from a1b2f9068aa6ab228213e57a44483482fac647c6
+to df3f7b8378b15f6540348e6f5023ac1253cce844
+@@ -25,0 +26,1
++#include "mods/monster-badges/hooks.hpp"
+@@ -1737,0 +1739,1
++    HookBadgesTownPlays(scene, GetUserDataMan());
