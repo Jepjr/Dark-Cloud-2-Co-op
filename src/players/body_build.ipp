@@ -192,6 +192,7 @@ bool StandsInBuilt(Building &b) {
         }
         EndOwnPass();
     }
+    HandsAsPlaceHas(player);
     return true;
 }
 

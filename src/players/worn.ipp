@@ -182,6 +182,21 @@ bool WeaponInHand(PlayerNo player) {
     return BodyRow(player).loaded && !HandEmpty(player);
 }
 
+void HandsAsPlaceHas(PlayerNo player) {
+    const bool away = g_place.place == Place::kDungeon && BattleAreaScene != nullptr && (BattleAreaScene->pause_flag & DNG_PAUSE_WEAPON_DRAW) != 0;
+    if (away && BodyRow(player).object != nullptr && BeginOwnPass(player)) {
+        CheckWeaponEnable();
+        EndOwnPass();
+    }
+}
+
+bool WeaponShown(PlayerNo player, int which) {
+    char                name[] = "sword", second[] = "shot"; // (the game's search takes a name it may write)
+    CActionChara *const body = BodyRow(player).object;
+    CActionChara *const part = body != nullptr ? body->SearchChara(which == 0 ? name : second) : nullptr;
+    return part != nullptr && part->CCharacter2::GetShow() != 0;
+}
+
 void HandForRod(PlayerNo player) {
     const Body &body = BodyRow(player);
     if (g_place.place == Place::kDungeon && g_place.scene != nullptr && body.loaded && (body.chr == USER_CHARA_MAX || body.chr == USER_CHARA_MONICA) && !HandEmpty(player)) {

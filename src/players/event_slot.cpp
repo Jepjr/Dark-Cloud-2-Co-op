@@ -71,7 +71,6 @@ constexpr int kStoneFlag = 31; // the save flag its script sets first: s02's sce
 // next talk goes on past that scene.
 constexpr int kCameraFlag = 20;
 constexpr float kMimicNear = 60.0f;
-constexpr int kWeapon = 2; // the body's weapon in the scene, which an event's script may hide
 // A floor's own events load into rooms of their own, one a player's row (EventRoom): every player may have one at once (own-event.md, "Do four fit").
 // A town's talk loads nothing while it is its player's (EventToPlace).
 constexpr int         kGameMemory = 4, kEventStacks = 4; // the scene's stacks 5 to 8 are an event's, on what stack 4 leaves (dng_main.cpp)
@@ -1433,8 +1432,8 @@ void CallEventOff(PlayerNo player, const char *why) {
         body->Show(1);
         scene.SetActive(SCENE_DATA_CHARA, scene.player_chara); // (the found item's scene has another stand in for it)
     }
-    if (CCharacter2 *weapon = OnFloor() ? scene.GetCharacter(kWeapon) : nullptr; weapon != nullptr) {
-        weapon->Show(1);
+    if (OnFloor()) { // (a script may have hidden the weapons: shown again, or put away where the floor has them so, as the game's shot leaves them)
+        CheckWeaponEnable();
     }
     Over(player);
     if (pass) {

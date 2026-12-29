@@ -469,8 +469,9 @@ int CoopSeamPlayerKeyPass(int (*pass)(CBattleCharaInfo *, CCameraControl *), CCa
                 camera->angle = TickRow(*player).pad.yaw;
             }
             // Its own menu's close's end of its eye view (own_part.cpp CoopSeamMenuEyeView), the game's own, as the key pass
-            // itself runs it, before the pass reads the eye view: on every copy at the same tick.
+            // itself runs it, before the pass reads the eye view: on every copy at the same tick. The close's look at the weapons first, as there.
             if (player && TakeEyeEnd(*player)) {
+                CheckWeaponEnable();
                 ResetEyeView(MainChara__2);
             }
             const entrance::ControlWaits waits(player); // (it still walks in on this floor)

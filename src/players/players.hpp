@@ -72,6 +72,11 @@ bool MenuBodyByStep();
 // WearRecords leaves its body alone (worn.ipp). WeaponInHand: a weapon's model is there now (a row's read).
 void HandForRod(PlayerNo player);
 bool WeaponInHand(PlayerNo player);
+// Where the floor's script has the weapons put away (DNG_PAUSE_WEAPON_DRAW: Balance Valley, the sixth dungeon's rooms), the game's own look at the player's:
+// hidden. The game looks as a menu closes, after any load of a body; here a body is loaded by the step, and stands with them shown (worn.ipp).
+void HandsAsPlaceHas(PlayerNo player);
+// WeaponShown: whether its weapon (0) or its second one (1) is drawn (a row's read).
+bool WeaponShown(PlayerNo player, int which);
 // Who waits outside this place, a rod being out: decided here for every player, once a frame, at its end, before any body loads (comes_in.hpp).
 void ComersLook();
 // A body that went while its place goes on (its player quit, was named gone, changed hero or place: every way ends in the body's record

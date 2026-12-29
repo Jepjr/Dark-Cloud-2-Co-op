@@ -406,6 +406,7 @@ bool LoadAs(PlayerNo player, const Worn &worn, bool keeps, Way way, const Stood 
     }
     BattleParamater.SetChrNo(user->active_chr_no); // (as SetActiveChrNo: the HUD reads its items there; a form's has none)
     EndOwnPass();
+    HandsAsPlaceHas(player);
     Say("players: a load for player %d by %s: %.1f ms", player.number(), way == Way::kAreaStart ? "the area's load" : "the hero change",
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
     return loaded;

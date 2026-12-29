@@ -400,6 +400,8 @@ static_assert(PlayerFishing::kDng == 1 << 0 && PlayerFishing::kTownExit == 1 << 
 // the player's ask (PlayerOwnRow.eye_end: its next input takes it to the step, whose key pass runs the game's ResetEyeView
 // for the player on every copy, its own camera in: camera.cpp CoopSeamPlayerKeyPass); anywhere else (the plain game, an
 // event's menu, a menu that holds the world) the game's own line.
+// The close's CheckWeaponEnable is the same ask (recipe 3070: its line moved unchanged into DngMenuWeapons): whether a hero's weapon is
+// drawn is the world's too, and hidden on this copy alone its hands were empty in the next scene here and full on every other copy.
 // 1: asked; 0: the game's line runs.
 int CoopSeamMenuEyeView() {
     const std::optional<PlayerNo> owner = g_own_part.player;

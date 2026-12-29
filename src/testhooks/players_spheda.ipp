@@ -4,7 +4,7 @@
 // cleared and its own clear event sets the course up. From each later one's tick, that event over: the player stands at its ball with the club
 // equipped and three shots of par or more: "row: spheda ready tick=<t> player=<n> ball=<x>,<y>,<z> par=<n>". Then, each tick of the place's step:
 // "row: spheda tick=<t> taker=<n> shooters=<n,n|0> mode=<m> par=<the last one's> view=<shown|left|none> bar=<rate> holed=<n,n|0> best=<hits> boxes=<n> medals=<n>
-// balls=<n>:<x>:<z>:<colour>:<par>:<gauge>;..." (view: what this copy's last draw did with a shot; boxes: the chests on the floor).
+// balls=<n>:<x>:<z>:<colour>:<par>:<gauge>;... hands=<n>:<weapon drawn><second one drawn>;..." (view: what this copy's last draw did with a shot; boxes: the chests on the floor).
 // A copy that stands on no floor at the first tick clears nothing and readies nobody: it comes to the course later, by the world it takes. Between two
 // places this does not run at all, so a copy that comes to it later than kSphedaLate is such a one too (it cleared its own floor as it came, and was in
 // that floor's clear event as the state arrived: job 00639338478452474434-34920).
@@ -213,7 +213,13 @@ void SphedaFrame(long long at, long long tick) {
                 SwingPictures(*swing, tick);
             }
         }
+        std::string hands; // (each player's weapon and second one, drawn or not)
+        for (coop::PlayerNo player : coop::AllPlayers()) {
+            if (coop::BodyOf(player) != nullptr) {
+                hands += (hands.empty() ? "" : ";") + std::to_string(player.number()) + ":" + (coop::WeaponShown(player, 0) ? "1" : "0") + (coop::WeaponShown(player, 1) ? "1" : "0");
+            }
+        }
         Say("row: spheda tick=" + std::to_string(tick) + " taker=" + std::to_string(taker ? taker->number() : 0) + " shooters=" +
-            (shooters.empty() ? "0" : shooters) + line + (balls.empty() ? "none" : balls));
+            (shooters.empty() ? "0" : shooters) + line + (balls.empty() ? "none" : balls) + " hands=" + hands);
     }
 }

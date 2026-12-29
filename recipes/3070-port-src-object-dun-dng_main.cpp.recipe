@@ -1,0 +1,13 @@
+# port/src/object/dun/dng_main.cpp from Chronicle's port/src/object/dun/dng_main.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dng_main.cpp
+base port/src/object/dun/dng_main.cpp
+from e708e0e3d22cbd3f0303655788443b70c00a21f7
+to cbfa98e6f35883f4a37f1c74c39b0d91aca44fa0
+@@ -1181,0 +1182,4
++static void DngMenuWeapons() {
+=1199 906e5244d86218f2
++}
++
+@@ -1199,1 +1203,1
+- 906e5244d86218f2
++    if (!CoopSeamMenuEyeView()) DngMenuWeapons();

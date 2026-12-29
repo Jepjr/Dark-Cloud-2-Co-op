@@ -244,6 +244,11 @@ void AskWayOn(PlayerNo player, valley::Try ended) {
     }
     g_course.way = ended;
     LogLine("players: every try in the valley is over: the way on opens by player %d's (%s)", player.number(), ended == valley::Try::kIn ? "in the hole" : "not in");
+    for (PlayerNo each : AllPlayers()) { // (finish_round's last lines, for every hero of the scene: one who began no try too)
+        if (InPlace(each)) {
+            HandsAsPlaceHas(each);
+        }
+    }
     AskFloorEvent(player, SPHIDA_EVENT_SHOT);
 }
 

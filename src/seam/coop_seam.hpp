@@ -578,8 +578,9 @@ void CoopSeamBreakSeal(CGameDataUsed *scroll);
 // copy's step in the player's pass (players asks.cpp), not here; zero: the game's piece runs here.
 int CoopSeamMenuFishing(int piece);
 // DngMenuClose, at its end of the eye view (recipe 1350: its ResetEyeView line moved unchanged into DngMenuEyeView), co-op
-// first. Non-zero: an own menu's close asked it of the step (the player's key pass runs the game's ResetEyeView on every
-// copy), not here; zero: the game's line runs here.
+// first; and before it at its CheckWeaponEnable (recipe 3070, moved into DngMenuWeapons: a floor that has weapons put away hides
+// them there). Non-zero: an own menu's close asked both of the step (the player's key pass runs the two on every copy), not
+// here; zero: the game's line runs here.
 int CoopSeamMenuEyeView();
 // LoopDungeonMain and EditLoop, each frame: the closes' fishing pieces, which the step runs for an own menu's close (told).
 // once: the close's own piece, once a tick in the asking player's pass; its sub game's start makes that player its taker.
