@@ -31,6 +31,7 @@
 #include "coop/core/crashed.hpp"
 #include "coop/core/stands.hpp"
 #include "coop/core/town_map.hpp"
+#include "coop/players/back_to_build.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/scene_place.hpp"
@@ -379,6 +380,7 @@ struct Link {
     const char                          *passed_over[kMaxPlayers] = {}; // why each one's ask was passed over last (PassedOver: the log's alone)
     std::string                          meet_declined;                 // why this copy's group meets nobody now, said as it changes (MeetDeclined: the log's alone)
     std::array<std::optional<KeptForm>, kMaxPlayers> forms{}; // the forms this copy's players were in as a state's bodies load here (FormsBack)
+    std::array<std::optional<PlayerAct>, kMaxPlayers> editors{}; // their Georama editors, open as a state or a load took them to their friends (EditorsBack)
     bool                                 built = false; // a floor was built in the event that runs: its monsters' load is no arrival (link_floor.ipp)
     bool                                 way_waits = false;
     session::StandsOn                    stands; // (StepOutOrStand; given to a copy that comes back: BesideState)

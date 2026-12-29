@@ -102,6 +102,19 @@ Hand HandOf(PlayerNo player);
 // shovel or hammer in hand and no river being laid.
 bool Points(PlayerNo player);
 
+// The player's editor over a state its copy takes (back_to_build.hpp; town-build-meets). KeptEditorOf: as it is now, as the act that opens it again (nothing: it
+// does not build). EditorMidWork: its last press is under way still (a river's piece going down): no state goes in before its end. EditorIsOfHere: the act is
+// of the town here; EditorMayOpen: the mode may be opened now.
+std::optional<PlayerAct> KeptEditorOf(PlayerNo player);
+bool                     EditorMidWork(PlayerNo player);
+bool                     EditorIsOfHere(const PlayerAct &act);
+bool                     EditorMayOpen();
+// The act in the player's pass: the town's next turn into the mode (view CoopSeamTownEditSwitch) is the player's, by the game's own lines, as if it had pressed
+// (EditorAsked), and after it its editor is as it was kept (EditorTurned, in that turn's BuilderPass).
+void AskEditorBack(PlayerNo player, const PlayerAct &act);
+bool EditorAsked(PlayerNo player);
+void EditorTurned(PlayerNo player);
+
 // The town's map as the Georama has it; nullptr: the scene's is none.
 CEditMap *EditMapOf(CScene *scene);
 // A house's window (town_box.ipp) keeps the town as a build does (CoopSeamTownEditKeep), and its end has told what changed: another still open starts

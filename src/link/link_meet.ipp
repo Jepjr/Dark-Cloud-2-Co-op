@@ -31,8 +31,7 @@ void HasMet(Link &l, PlayerNo player, bool by_state);         // (link_state.ipp
 void HasMetGroup(Link &l, bool by_state);                    // (link_state.ipp)
 void StateOver(Link &l);                                    // (link_state.ipp)
 std::uint64_t StandsHere(const Link &l);                     // (link_state.ipp)
-session::Building BuildingHere(const Link &l);               // (link_state.ipp)
-bool LooksOpen(const Link &l);                               // (link_state.ipp)
+void EditorsKept(Link &l);                                  // (link_state.ipp)
 bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optional<session::OfferHead> *head); // (link_state.ipp)
 bool FarLink(const Link &l, PlayerNo arriver);                                                                  // (link_pages.ipp)
 session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused); // (link_state.ipp)
@@ -58,7 +57,7 @@ void StartInTown(Link &l, const session::OfferHead &head);                      
 std::uint64_t PlaceHere() {
     const std::uint64_t place = Between(g_link) ? 0 : state::PlaceNow();
     const std::uint64_t mixed = place ^ static_cast<std::uint64_t>(DoorBehind()) * 0x9E3779B97F4A7C15ull;
-    return place == 0 ? 0 : std::max<std::uint64_t>(session::kAsksAsItBuilds + 1, mixed);
+    return place == 0 ? 0 : std::max<std::uint64_t>(1, mixed);
 }
 
 // Where it stands, for whom it meets (state PlaceStood: a town's Georama mode is the town): its members' word.
@@ -314,14 +313,6 @@ void OfferRefused(Link &l, const transport::Received &received) {
     if (number && from && l.offers && l.lockstep && l.offers->Refused(*from, *number)) {
         l.lockstep->NotComing(*from, session::OutWhy::kParted);
         coop::LogTold(g_told, "row: link offer refused by=" + std::to_string(from->number()) + " number=" + std::to_string(*number) + " next=" + std::to_string(l.lockstep->Next()));
-    }
-}
-
-// A copy not cut off whose player opened the Georama mode with an offer on its way, a meeting's or its old group's: it would wait for the mode's end with
-// this player at rest there, and in the end hold the group. Given back, the copy there takes it out again; the ask goes on as one who builds (StandsHere).
-void BuilderGivesBack(Link &l) {
-    if (l.arrival && l.rejoin && !l.mode_left && l.arrival->head() && !l.lockstep->CutOff() && BuildingHere(l).here) {
-        StateRefused(l, "its player builds");
     }
 }
 

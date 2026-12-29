@@ -9,8 +9,10 @@
 #include <cstring>
 #include <iterator>
 #include <type_traits>
+#include <utility>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/back_to_build.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
@@ -35,6 +37,8 @@ struct Builder {
     int menu = 0;          // its parts menu is the one the town opens or has open
     int locked = 0;        // the wait for the event after its build locked its control (EditModeChg)
     PartInHand hand;       // the part it has in hand, and since when (parts_held.hpp)
+    EditorNote kept;       // its editor before it met its friends, to be opened again so by the town's next turn (AskEditorBack)
+    int        asked = 0;  // ... non-zero: it is asked
 };
 static_assert(std::is_trivially_copyable_v<Builder>);
 Builder g_builder;
@@ -51,6 +55,11 @@ void (*g_parts_answer)() = nullptr;
 // LOCAL, lifetime: process (EditLoop hands it each frame). The game's own end of the mode, once the walk is back: the town saved, what the
 // build changed compared, its event asked (TownEditEnd). For a builder who leaves with the mode open (LeaveEditor).
 void (*g_mode_end)(int &) = nullptr;
+
+// CONST: the place of a game's own array, handed in by EditLoop each frame, the same on every copy of a build. What it holds is the game's, in the state as
+// its other statics are: the town's requests as they were met when the build under way began (beforeAnalyze: KeepEditAnalyze writes it, the mode's end compares it).
+int          *g_met_before = nullptr;
+constexpr int kRequests = 16; // (editloop.cpp's own count of them)
 
 // CONST: the view's, handed in at the copy's start (ViewStart) and the same on every copy of a build; nothing before it.
 BuilderLooks g_looks;
@@ -102,6 +111,16 @@ void UndoStands(PlayerNo player, CEditMap &map) {
     if (part == nullptr || part->state != EDIT_PARTS_STATE_PLACED || part->GetInfoID() != undo->info_id || at[0] != undo->pos[0] || at[2] != undo->pos[2]) {
         undo->info_id = undo->parts_no = -1;
     }
+}
+
+// The town's requests met now, a bit each.
+unsigned RequestsMet() {
+    CEditData *const edit = GetSaveData()->GetEditData(GetMainMapNo());
+    unsigned         met = 0;
+    for (int i = 0; edit != nullptr && i < kRequests; ++i) {
+        met |= edit->GetAnalyzeFlag(GetMainMapNo(), i) != 0 ? 1u << i : 0u;
+    }
+    return met;
 }
 
 bool AnotherBuilds(std::optional<PlayerNo> player) {
@@ -410,6 +429,121 @@ void LeaveEditor(PlayerNo player) {
     LogLine("players: player %d left with the Georama mode open: its end is told, event %d\n", player.number(), event);
 }
 
+std::optional<PlayerAct> KeptEditorOf(PlayerNo player) {
+    const Builder              builder = Builds(player) ? BuilderOf(player) : Builder{};
+    const std::optional<float> angle = BuilderYaw(player);
+    const auto                 read = [&](const char *name, auto &to) {
+        const unsigned char *const at = swap::NamedValue(player, name);
+        if (at != nullptr) {
+            std::memcpy(&to, at, sizeof to);
+        }
+        return at != nullptr;
+    };
+    float at[4]{}, colour[4]{}, distance = 0.0f;
+    int   part = -1, turn = 0, paint = -1, mode = 0, magnet = 0;
+    if (builder.mode == 0 || builder.map != GetMainMapNo() || !angle || !read("eCurPos", at) || !read("PaintColor", colour) || !read("eCameraDist", distance) ||
+        !read("PartsInfoID", part) || !read("eCurRot", turn) || !read("PaintItemNo", paint) || !read("EditModeNo", mode) || !read("MagnetEnable", magnet)) {
+        return std::nullopt;
+    }
+    EditorNote note;
+    std::copy_n(at, 3, note.at);
+    note.angle = *angle;
+    note.distance = distance;
+    note.part = static_cast<std::int16_t>(part);
+    note.turn = static_cast<std::int16_t>(turn);
+    note.paint = static_cast<std::int16_t>(paint);
+    for (int i = 0; i < 3; ++i) { // (the game keeps a paint's 0 to 255 over 128: editmode.cpp ConvColor)
+        note.colour[i] = static_cast<std::int16_t>(std::clamp(static_cast<int>(colour[i] * 128.0f + 0.5f), 0, 255));
+    }
+    unsigned before = 0;
+    for (int i = 0; g_met_before != nullptr && i < kRequests; ++i) {
+        before |= g_met_before[i] != 0 ? 1u << i : 0u;
+    }
+    note.met = static_cast<std::uint16_t>(g_met_before != nullptr ? RequestsMet() & ~before : 0u);
+    note.mode = static_cast<std::uint8_t>(mode);
+    note.magnet = magnet != 0 ? 1 : 0;
+    note.map = static_cast<std::uint8_t>(builder.map);
+    PlayerAct act;
+    act.kind = ActKind::kEditor;
+    std::memcpy(act.note.data(), &note, sizeof note);
+    return act;
+}
+
+bool EditorMidWork(PlayerNo player) {
+    int                        lock = 0;
+    const unsigned char *const at = Builds(player) ? swap::NamedValue(player, "CursorLockCnt") : nullptr;
+    if (at != nullptr) {
+        std::memcpy(&lock, at, sizeof lock);
+    }
+    return lock > 0;
+}
+
+bool EditorIsOfHere(const PlayerAct &act) {
+    const std::optional<EditorNote> note = ReadEditorNote(act.note);
+    return note && OwnEditors() && InInterior() == 0 && EditMapOf(PlaceScene()) != nullptr && note->map == GetMainMapNo();
+}
+
+bool EditorMayOpen() { // (what bars the game's own turn, TownEditSwitch: seen before the ask, as the ask has one turn. The wait after a build locks the walk too)
+    return PortTownLockChara == 0 && SubGameRunning() == 0 && PortTownControlMode == EDIT_CONTROL_PLAYER;
+}
+
+void AskEditorBack(PlayerNo player, const PlayerAct &act) {
+    if (!EditorIsOfHere(act)) {
+        LogLine("players: acts: player %d's Georama editor is of another town: it stays closed\n", player.number());
+        return;
+    }
+    g_builder.kept = *ReadEditorNote(act.note);
+    g_builder.asked = 1;
+}
+
+bool EditorAsked(PlayerNo player) {
+    return BuilderOf(player).asked != 0;
+}
+
+void EditorTurned(PlayerNo player) {
+    if (std::exchange(g_builder.asked, 0) == 0) {
+        return;
+    }
+    const EditorNote note = std::exchange(g_builder.kept, EditorNote{});
+    CScene *const    scene = PlaceScene();
+    CEditMap *const  map = EditMapOf(scene);
+    if (map == nullptr || !InEditor(PortTownLoopMode)) {
+        LogLine("players: player %d's Georama editor does not open where it stands: it walks\n", player.number());
+        return;
+    }
+    const auto put = [&](const char *name, const auto &value) {
+        if (unsigned char *const at = swap::LiveNamed(player, name); at != nullptr) {
+            std::memcpy(at, &value, sizeof value);
+        }
+    };
+    for (const char *const name : {"eCurPos", "eCurNowPos", "ePartsCurPos", "ePartsCurNowPos"}) { // (as StartEditMode sets them, one place in all four)
+        put(name, note.at);
+    }
+    put("eCameraDist", note.distance);
+    put("eCurRot", static_cast<int>(note.turn));
+    put("MagnetEnable", static_cast<int>(note.magnet));
+    // The tool and the part in hand by the lines a closed parts menu goes by. None of the part left (another took it meanwhile): an empty hand.
+    const bool paints = note.mode == EDIT_MODE_PAINT || note.mode == EDIT_MODE_REPAINT;
+    const int  left = note.part >= 0 ? std::max(FreeOf(*map, note.part), 0) : 0;
+    int        params[4] = {note.colour[0], note.colour[1], note.colour[2], note.paint};
+    if (!paints) {
+        params[0] = left > 0 ? note.part : -1;
+        params[1] = left;
+    }
+    StartEditModeFromMenu(scene, paints || note.mode == EDIT_MODE_REMOVE ? note.mode : static_cast<int>(EDIT_MODE_PLACE), params);
+    PortTownLoopMode = EDIT_LOOP_EDIT;
+    if (mgCCamera *const camera = scene->GetCamera(kEditCamera); camera != nullptr && camera->Iam() == CAMERA_KIND_CONTROL) {
+        static_cast<CCameraControl *>(camera)->SetAngle(note.angle);
+        camera->Step(-1);
+    }
+    if (g_met_before != nullptr && !AnotherEditorOpen(player)) { // (what its own building met is told at this mode's end, as if it had never closed)
+        for (int i = 0; i < kRequests; ++i) {
+            g_met_before[i] = (note.met >> i & 1) != 0 ? 0 : g_met_before[i];
+        }
+    }
+    LogLine("players: player %d's Georama editor is open again as it was: part %d, %d of it, cursor %.0f, %.0f\n", player.number(), paints ? -1 : params[0], left, note.at[0], note.at[2]);
+}
+
 void DrawBuilderProjection(PlayerNo player) {
     if (const float own = g_builder_views.projection[player.row()]; own > 0.0f) {
         mgSetProjection(own);
@@ -535,6 +669,10 @@ void CoopSeamTownEditAnswer(void (*once)()) {
 
 void CoopSeamTownEditEnds(void (*end)(int &)) {
     g_mode_end = end;
+}
+
+void CoopSeamTownEditMet(int *before) {
+    g_met_before = before;
 }
 
 // The control's lock for the wait after a build (EditModeChg), and its end, which comes in no pass: the builder's, both. Asked in no pass it is

@@ -450,6 +450,7 @@ CoopSeamTownEditKeep	EditLoop	first	players	test_georama_own_walks_on
 CoopSeamTownEditMenuClose	TownMenuClose (editloop.cpp)	first	view	test_georama_parts_menu
 CoopSeamTownEditAnswer	EditLoop	told	players	test_georama_parts_menu
 CoopSeamTownEditEnds	EditLoop	told	players	test_georama_builder_quits
+CoopSeamTownEditMet	EditLoop	told	players	test_georama_parts_menu
 CoopSeamPartsMade	the parts menu (editmenu.cpp)	told	view	test_georama_parts_menu
 CoopSeamPartsPaid	the parts menu (editmenu.cpp)	told	view	test_georama_parts_menu
 CoopSeamPartsTold	MakeDownLoadAnaunce (editmenu.cpp)	told	view	test_georama_parts_menu

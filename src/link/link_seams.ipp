@@ -79,6 +79,7 @@ void CoopSeamFramePads() {
     }
     link::StatePacked(l);
     link::FormsBack(l);
+    link::EditorsBack(l);
     if (link::StateReturn(l)) { // (back where it stood, by the group's state: the frame in the tick rows is the group's)
         return;
     }
@@ -215,7 +216,6 @@ void CoopSeamFramePads() {
     link::TownFrame(l);
     link::MeetDeclined(l);
     link::MeetingFrame(l);
-    link::BuilderGivesBack(l);
     if (l.arrival && l.rejoin) {
         link::SetWord(l);
     }
@@ -623,10 +623,11 @@ int CoopSeamModeLeave(int mode) {
     if (!link::WordsAnswered(l)) { // (what changed here while apart is its group's first: it plays on until that is heard)
         return 0;
     }
-    if (l.lockstep && link::LooksOpen(l) && link::Alone(l)) { // (a town being built: what was put since the first look; after the mode's end it is not there to see)
+    if (l.lockstep && !sync::ThingsLooked() && link::Alone(l)) { // (a town being built: what was put since the first look; after the mode's end it is not there to see)
         link::FindThings(l, true);
         link::TellKept(l);
     }
+    link::EditorsKept(l);
     l.mode_left = true;
     EndOwnMenuWithMode();
     coop::LogLine("link: coming back: its offer whole, this copy's mode %d ends (MainLoop's mode exit)\n", mode);

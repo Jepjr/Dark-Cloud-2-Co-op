@@ -326,6 +326,10 @@ bool ThingsLooked() {
     return !ModeOpen();
 }
 
+bool ThingsSettle() {
+    return g_things.waiting_count > 0 && g_things.settle;
+}
+
 namespace {
 bool Alike(const TownPart &a, const TownPart &b) {
     return a.id == b.id && a.state == b.state && a.angle == b.angle && a.pos == b.pos && a.color == b.color && a.house_no == b.house_no;

@@ -99,7 +99,7 @@ void KeepScene(Link &l) {
     const auto        began = std::chrono::steady_clock::now();
     const TownToJoin  town = TownBeforeScene();
     std::string       why = town.map < 0 ? std::string(JoinWaitLineOf(town.waits).log) : EventReadsUnderWay() ? "a file is being read" : "";
-    Link::SceneKept   kept{.from = l.lockstep->Next(), .place = WalkedPlace(state::TownWalked(), session::kAsksAsItBuilds + 1), .stood = WalkedPlace(state::TownWalked(), 1), .town = town.map};
+    Link::SceneKept   kept{.from = l.lockstep->Next(), .place = WalkedPlace(state::TownWalked(), 1), .stood = WalkedPlace(state::TownWalked(), 1), .town = town.map};
     if (why.empty()) {
         std::optional<state::Anchor> save = state::MakeTownAnchor(town.map, &why);
         const double                 save_ms = MsSince(began);

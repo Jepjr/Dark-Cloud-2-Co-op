@@ -125,7 +125,7 @@ public:
     void Moved();
 
     // Whether words of the player's own kept here are not in this copy's group's record yet (a look not whole here goes in nowhere: not waited for).
-    bool Lacks(const WordsHad &had, PlayerNo player) const;
+    bool Lacks(const WordsHad &had, PlayerNo player, bool large = true) const; // (large: larger things, a picture's parts, count too)
 
     std::size_t size() const {
         return kept_.size();

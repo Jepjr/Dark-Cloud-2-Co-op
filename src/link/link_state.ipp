@@ -250,6 +250,37 @@ void FormsBack(Link &l) {
     }
 }
 
+// The Georama editors of this copy's players over a state, or a load, that takes them to their friends (players back_to_build.hpp; DC1 parks the mode there too,
+// netplay_link.cpp:1200): kept as they are just before it, asked open again once the player stands in that town with the group and what it built apart is in.
+void EditorsKept(Link &l) {
+    for (PlayerNo player : AllPlayers()) {
+        if (l.start.own.Has(player)) {
+            l.editors[player.row()] = KeptEditorOf(player);
+        }
+    }
+}
+
+void EditorsBack(Link &l) {
+    for (PlayerNo player : AllPlayers()) {
+        std::optional<PlayerAct> &editor = l.editors[player.row()];
+        if (!editor || l.arrival || l.load || l.loading != 0 || l.behind || !l.lockstep || BodyOf(player) == nullptr || !WorldInField()) {
+            continue;
+        }
+        if (!EditorIsOfHere(*editor)) {
+            editor.reset(); // (its player went elsewhere meanwhile)
+            continue;
+        }
+        if (!EditorMayOpen() || OwnRow(player).menu.open || OwnRow(player).menu.paused ||
+            !MayBuildAgain(AnyoneBuilds(), l.words.kept.Lacks(sync::Had(), player, false), sync::ThingsSettle())) {
+            continue;
+        }
+        if (AskAct(player, *editor)) {
+            coop::LogTold(g_told, "row: link editor back player=" + std::to_string(player.number()) + " next=" + std::to_string(l.lockstep->Next()));
+            editor.reset();
+        }
+    }
+}
+
 std::optional<PlayerNo> AgainGiver(const Link &l); // (link_again.ipp)
 
 // Whether this copy's own players and the state's giver stand in one place built alike: then nothing but the counts of its arenas can differ, and
@@ -343,29 +374,9 @@ Bodies BodiesLoading(Link &l, StateJob &job, const unsigned char *worn, const st
     return ++l.bodies_frames <= kLoadFrames ? Bodies::kLoading : Bodies::kWait;
 }
 
-// Who builds here (session BuildingOf).
-session::Building BuildingHere(const Link &l) {
-    wire::PlayerSet builders;
-    for (PlayerNo player : AllPlayers()) {
-        builders = Builds(player) ? builders.With(wire::PlayerSet::Of(player)) : builders;
-    }
-    return session::BuildingOf(GroupAt(l, l.lockstep->Next()), builders);
-}
-
-// Whether the towns' things are looked at with the Georama mode open: its end is not to come here. On a copy cut off, whose world ends as it goes
-// back, and where only an absent player's editor is left.
-bool LooksOpen(const Link &l) {
-    return l.lockstep->CutOff() || BuildingHere(l).left;
-}
-
 // The place this copy names with its ask: none in a load, none while no body can load here (BodiesWait).
-// While a player of its group builds, another place than any: what is built is found as the
-// mode ends and no state is taken before (WordsAnswered), so neither a state nor an anchor is offered meanwhile (either would hold this player at
-// rest, and in the end the group with it) and the ask is good again as the mode ends. Cut off it names none then, as before: it takes what comes.
+// One whose player builds names its town as any other does: its editor is that player's own, kept over the state (EditorsKept).
 std::uint64_t StandsHere(const Link &l) {
-    if (BuildingHere(l).here && !l.load) {
-        return l.lockstep->CutOff() ? 0 : session::kAsksAsItBuilds;
-    }
     const std::uint64_t place = l.load || l.bodies_wait ? 0 : PlaceHere();
     if (l.again.Held() && place != 0 && HoldPlace() == l.again.HeldPlace()) {
         return 0; // (the hold: no state fits here, NeverHoldLook)
@@ -584,6 +595,9 @@ bool StateReturn(Link &l) {
         StateRefused(l, "the parts " + std::to_string(part) + " of the town are read there, " + std::to_string(PartHere()) + " here", lasting, &*record);
         return false;
     }
+    if (const auto players = AllPlayers(); std::any_of(players.begin(), players.end(), [&](PlayerNo player) { return l.start.own.Has(player) && EditorMidWork(player); })) {
+        return false; // (some steps too: a river's piece is on its way down)
+    }
     if (BodyBuilds()) {
         l.bodies_of = 0; // (the giver's bodies are looked at again after it: one of them may be another here by then)
         return false;    // (some steps, and they are its old group's too: a state goes in between two bodies, never into half of one)
@@ -612,6 +626,7 @@ bool StateReturn(Link &l) {
     std::string why;
     const int prizes_here = state::PrizeTable();
     state::PrizeTableAs(prizes);
+    EditorsKept(l);
     LastWords(l); // (before the put: after it the record is the group's, and its changes are none of this copy's)
     parts.Done("last words");
     EndOwnMenuHere(); // (as a return's mode change ends it: its storage is the place's)
@@ -626,6 +641,7 @@ bool StateReturn(Link &l) {
     if (!put) {
         coop::LogLine("link: coming back: offer %u's state refused after %.1f ms of this frame, by its parts: %s\n", head.number, MsSince(began), parts.Said().c_str());
         state::PrizeTableAs(prizes_here); // (this copy plays on in its own world)
+        l.editors = {};                   // (its editors open still)
         // (snapshot_bytes.cpp: what the giver has, this copy has not, of a load: held; all made in play, "things made in play not here":
         // a later set may have none of them, so asked on, at the leader's pace, StateMayFit). What a load made here (the town's pictures, its
         // records) is set out by this copy's own history, as its counts are: loaded again, once, by the giver's record, which names each

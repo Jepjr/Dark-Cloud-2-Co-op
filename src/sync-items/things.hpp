@@ -38,11 +38,13 @@ void LookThings(ThingsSaid &say);
 
 // Whether LookThings has seen every change: not while the Georama mode is open (with somebody apart it keeps its changes until it ends).
 bool ThingsLooked();
+// Whether something another group told waits to be tried (SettleTown): not what rests on a thing nobody told yet.
+bool ThingsSettle();
 
 // This copy is cut off from its group (s9-drop-kept) while the Georama mode is open: what was made, put and taken up by now is in both
 // worlds, and the look as the mode ends would find it as this group's alone. Its town and the parts held are looked at here, told to nobody.
 void ThingsCut();
-// LookThings on a copy cut off that goes back with the mode open: its world ends there, so what was built is told as it stands.
+// LookThings on a copy that goes to its friends with the mode open: its world ends there, so what was built is told as it stands.
 void LookThingsOpen(ThingsSaid &say);
 
 // One of another group's: it waits in the table, on every copy of the group and in an arriver's, and is in from then on. At the end

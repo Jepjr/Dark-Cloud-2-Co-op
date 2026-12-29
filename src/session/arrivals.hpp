@@ -78,19 +78,6 @@ struct Barred {
         return scene || refused;
     }
 };
-// Who builds a town's Georama, for a copy that asks to come in: a player of its own group, or only one who is not here, whose body stays with its
-// editor open (a cable out, and still there once this copy has taken another in). Nobody here steers such an editor and nobody ends it.
-struct Building {
-    bool here = false, left = false;
-};
-inline Building BuildingOf(wire::PlayerSet group, wire::PlayerSet builders) {
-    const bool here = !builders.Only(group).empty();
-    return {.here = here, .left = !here && !builders.empty()};
-}
-// The place one asks from while a player of its group builds: no place's name. It is offered nothing until the mode ends, neither a state nor an anchor:
-// it would keep either waiting with its player at rest there, and in the end hold the group.
-inline constexpr std::uint64_t kAsksAsItBuilds = 1;
-
 // A way out a group took, as this step finds it: still on its way (a load, the answer not acted on, its own place again); the event it goes by, or its
 // floor's opening; and whether that event stands at the floor list.
 struct WayTaken {

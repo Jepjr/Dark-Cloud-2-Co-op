@@ -649,6 +649,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kBuy:
         case ActKind::kSell: shop::Run(player, act, a); break;
         case ActKind::kHouse: house::Run(player, act); break;
+        case ActKind::kEditor: AskEditorBack(player, act); break;
         case ActKind::kRidepodVoice:
         case ActKind::kPhotosSeen: writes::RunMark(player, act); break;
         case ActKind::kFloorPick: seal::RunPick(player, act); break;

@@ -319,6 +319,7 @@ enum class ActKind : unsigned char {
     kFloorPick, // (a floor only one hero may enter, picked on its world map: quantity one more than the hero's number, a.no + 100 * b.no the floor's record; quantity 0: taken back; seal.hpp)
     kHouse, // (its house window's answer: somebody leaves the house or moves in, its note HouseNote: house_acts.hpp)
     kGoIn, // (in by the door of the house the player of that quantity's number is in: its town was loaded again around the two; asked by the link, link_again.ipp)
+    kEditor, // (its Georama editor opens again as it was before it met its friends, its note EditorNote: back_to_build.hpp; asked by the link, link_state.ipp)
     kCount
 };
 // kTemp: the menu's set-aside (MenuMoveTempGameDataUsed); kLift: the lift's own copy of one of its two items (no 0, 1); kFlight:

@@ -282,9 +282,9 @@ std::vector<WorldCommand> KeptWords::ToGive(PlayerNo giver, std::optional<Player
     return give;
 }
 
-bool KeptWords::Lacks(const WordsHad &had, PlayerNo player) const {
+bool KeptWords::Lacks(const WordsHad &had, PlayerNo player, bool large) const {
     return std::ranges::any_of(kept_, [&](const Kept &kept) {
-        return kept.words.player == player && kept.whole && !had.Has(kept.words.player, kept.words.epoch, kept.words.number);
+        return kept.words.player == player && kept.whole && (large || !Large(kept.words)) && !had.Has(kept.words.player, kept.words.epoch, kept.words.number);
     });
 }
 

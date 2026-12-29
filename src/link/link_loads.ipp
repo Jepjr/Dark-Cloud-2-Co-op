@@ -286,12 +286,6 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
             // (by its own word this copy is the one that asks, or the two may not meet: it went to another place, whence no load of ours takes it)
             continue;
         }
-        if (place == session::kAsksAsItBuilds) { // (it builds: offered nothing till its mode ends, and out if it was still in)
-            if (in) {
-                commands.push_back(session::Make(session::OutCommand{arriver, why_out}));
-            }
-            continue;
-        }
         std::optional<session::OfferHead> head;
         const session::Barred barred = StateMayFit(l, arriver, refused && !elsewhere);
         if (walks_in && barred.scene && !barred.refused && SceneServes(l)) { // (into the scene, by the state it began from and every frame since)

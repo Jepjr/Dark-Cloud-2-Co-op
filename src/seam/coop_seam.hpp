@@ -1210,6 +1210,9 @@ void CoopSeamTownEditAnswer(void (*once)());
 // EditLoop, each frame: the mode's end once the walk is back (its lines moved unchanged into a function), for the leave step, which runs it for a
 // builder who left with the mode open.
 void CoopSeamTownEditEnds(void (*end)(int &));
+// EditLoop, each frame: which of the town's requests were met as the build under way began (beforeAnalyze), which the mode's end compares: for an editor opened
+// again after its player met friends (town-build-meets), whose own building is told at that end still.
+void CoopSeamTownEditMet(int *before);
 // The parts menu's writes of the world (editmenu.cpp), each told before it is made: parts made (count below 0: scrapped), a material paid
 // (back 1: given back), and around what its open tells the player of (done 0, then 1).
 void CoopSeamPartsMade(int part, int count);

@@ -132,6 +132,7 @@ void NumberThings(Link &l, const sync::ThingsSaid &things, std::optional<wire::P
 
 void          KeepLook(Link &l, sync::Changed changed, sync::ThingsSaid things, const WordsHad::Numbers &before); // (link_cut.ipp)
 void          LookTogether(Link &l, bool slow);                                                                  // (link_cut.ipp)
+double        MsSince(std::chrono::steady_clock::time_point from);                                               // (link_pages.ipp)
 bool          Told(const Link &l, session::Tick step);                                                           // (link_cut.ipp)
 void          WithoutDoubles(Link &l, session::Tick step, sync::Changed &changed);                         // (link_cut.ipp)
 void          WithoutDoubles(Link &l, session::Tick step, sync::ThingsSaid &things);                       // (link_cut.ipp)
@@ -753,13 +754,14 @@ bool WordsAnswered(Link &l) {
     if (!l.words.shadow) {
         return true;
     }
-    // The Georama mode is open: with somebody apart, what it changed is found as it ends, and is to be heard too. Not waited for where nobody here ends it (LooksOpen).
-    const bool open = LooksOpen(l);
-    if (!sync::ThingsLooked() && !open) {
-        return false;
-    }
     if (Alone(l)) {
-        FindThings(l, open && !l.words.last);
+        // (the Georama mode is open: with somebody apart, what it changed is found as it ends, or here, once, and what is built from here on by the last look)
+        const bool open = !sync::ThingsLooked() && !l.words.last;
+        const auto began = std::chrono::steady_clock::now();
+        FindThings(l, open);
+        if (open) {
+            coop::LogLine("link: coming back: the town looked at as it is being built, in %.2f ms\n", MsSince(began));
+        }
         if (!std::exchange(l.words.last, true)) {
             LookWords(l, true);
         }
@@ -777,7 +779,12 @@ void LastWords(Link &l) {
         return;
     }
     if (Alone(l)) {
-        FindThings(l, LooksOpen(l));
+        const bool open = !sync::ThingsLooked();
+        const auto began = std::chrono::steady_clock::now();
+        FindThings(l, true);
+        if (open) {
+            coop::LogLine("link: coming back: the town looked at as it is being built, in %.2f ms\n", MsSince(began));
+        }
         LookWordsLast(l);
         TellAside(l);
     } else { // (the towns' things are the group's, and its other copies have them)

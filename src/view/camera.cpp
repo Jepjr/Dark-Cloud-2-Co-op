@@ -649,9 +649,13 @@ void CoopSeamTownEditSwitch(void (*turn)(int &, int &, CCharacter2 *&, CCameraCo
             int        open = player && TickRow(*player).asked_menu ? 1 : 0;
             int        change = change_mode != 0 && player && (event ? *player == *event : IsResident(*player)) ? 1 : 0;
             const bool built = player && Builds(*player);
+            change = player && !built && EditorAsked(*player) ? 1 : change; // (its editor, open before it met its friends: town-build-meets)
             {
                 const BuilderPass in(player);
                 turn(open, change, chara, edit_camera, walk_camera, camera_angle, debug_move, edit_enabled, main_map_no, change_event);
+                if (player) {
+                    EditorTurned(*player);
+                }
             }
             if (!built || Builds(*player)) { // (out of the editor the camera stands as the editor's did: that angle is its own now)
                 if (player && camera != nullptr && !LockstepInputsOn()) {
