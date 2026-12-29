@@ -297,7 +297,7 @@ void StepSeat(int seat, int push) {
         now.row = 1 - now.row;
         g_seats.sound = LocalSound::kCursor;
     } else if (move_x != 0 && now.row == 1) {
-        now.say.hero = NextPlayable(now.say.hero, move_x);
+        now.say.hero = NextPlayable(now.say.hero, move_x, RoomPlaying());
         Choose(row, seat, false); // (the room has the hero it is on: its slot on a friend's copy)
         g_seats.sound = LocalSound::kCursor;
     } else if (move_x != 0) {

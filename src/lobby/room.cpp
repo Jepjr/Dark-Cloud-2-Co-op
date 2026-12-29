@@ -47,11 +47,12 @@ void RoomNote(const std::string &text) {
     Note(text);
 }
 
-void RoomOpenHost(const std::string &profile, const std::vector<std::string> &profiles) {
+void RoomOpenHost(const std::string &profile, const std::vector<std::string> &profiles, bool monica_met) {
     Emptied();
     g_room.role = RoomRole::kHost;
     g_room.room.profiles = profiles;
     g_room.room.yours = 1;
+    g_room.room.monica_met = monica_met;
     g_room.mine.profile = profile; // ("": not named yet; the lobby's New profile names it)
     g_room.mine.new_profile = true;
     for (const std::string &known : profiles) {
@@ -108,13 +109,22 @@ const RoomNow &Room() {
     return g_room;
 }
 
-int RoomSeats() {
-    return std::min(PlayableCount(), kMaxPlayers);
+Playing RoomPlaying() {
+    if (g_room.begun || g_room.room.start) {
+        return {kMaxPlayers, g_room.room.monica_met};
+    }
+    const auto seated = std::ranges::count_if(g_room.room.seats, [](const LobbySeat &seat) { return seat.state != SeatState::kOpen; });
+    return {static_cast<int>(seated), g_room.room.monica_met};
+}
+
+int RoomSeats() { // (as many as could play, were they all here)
+    return std::min(PlayableCount({kMaxPlayers, g_room.room.monica_met}), kMaxPlayers);
 }
 
 int FirstPick(int seat) {
-    const int first = NextPlayable(-1, 1);
-    for (int pick = first, tries = PlayableCount(); tries > 0; --tries, pick = NextPlayable(pick, 1)) {
+    const Playing game = RoomPlaying();
+    const int     first = NextPlayable(-1, 1, game);
+    for (int pick = first, tries = PlayableCount(game); tries > 0; --tries, pick = NextPlayable(pick, 1, game)) {
         if (!HeroHolder(pick, seat)) {
             return pick;
         }
@@ -226,7 +236,7 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
     }
     ++g_room.heard;
     LobbySeat &taken = SeatOf(seat);
-    taken.hover = MayPlay(say.hero) ? say.hero : -1; // (whatever is refused below, its slot shows the hero its player is on)
+    taken.hover = MayPlay(say.hero, RoomPlaying()) ? say.hero : -1; // (whatever is refused below, its slot shows the hero its player is on)
     // A profile is one seat's (DC1 coop_lobby_profiles.ipp Name, NameInUse: one bag per profile), spelt as the host keeps it.
     const std::string name = ProfileSpelling(say.profile);
     if (const std::optional<int> holder = ProfileHolder(name, seat)) {
@@ -247,7 +257,7 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
             listed.push_back(name);
         }
     }
-    if (say.hero >= 0 && !MayPlay(say.hero)) {
+    if (say.hero >= 0 && !MayPlay(say.hero, RoomPlaying())) {
         *why = "nobody may play character " + std::to_string(say.hero);
         taken.state = SeatState::kChoosing;
         taken.hero = -1;
@@ -287,6 +297,13 @@ void RoomLeave(int seat, bool lost) {
     if (seat >= 1 && seat <= kMaxPlayers && seat != g_room.room.yours && SeatOf(seat).state != SeatState::kOpen) {
         Note(SeatName(seat) + (lost ? " lost connection." : " left.")); // (DC1 coop_lobby_seats.ipp Leave; messages.ipp kSilence)
         SeatOf(seat) = LobbySeat{};
+        if (g_room.role == RoomRole::kHost && g_room.mine.hero >= 0 && !MayPlay(g_room.mine.hero, RoomPlaying())) { // (alone again: Monica is not offered)
+            session::LobbySay mine = g_room.mine;
+            mine.hero = NextPlayable(-1, 1, RoomPlaying());
+            mine.ready = false; // (never a Ready on a hero nobody pressed it for)
+            SessionLine("room: the host is alone again: its pick is character " + std::to_string(mine.hero));
+            SetMine(mine);
+        }
     }
 }
 

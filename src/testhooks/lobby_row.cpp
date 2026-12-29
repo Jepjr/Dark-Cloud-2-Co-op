@@ -170,7 +170,7 @@ void SeatRoom(const std::string &list) {
     if (names.empty() || static_cast<int>(names.size()) > coop::kMaxPlayers || copy > static_cast<int>(names.size())) {
         return; // (a copy past the names is in no room: the game menu's Multiplayer row shut)
     }
-    coop::lobby::RoomOpenHost(names[0], {});
+    coop::lobby::RoomOpenHost(names[0], {}, true);
     std::string why;
     for (int seat = 1; seat <= static_cast<int>(names.size()); ++seat) {
         if (seat > 1) {

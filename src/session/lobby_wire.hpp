@@ -79,6 +79,7 @@ struct LobbyRoom {
     bool                               closed = false;
     JoinWait                           waits = JoinWait::kNone; // the reader is ready and cannot start now in the host's game: why (s8-drop-in)
     bool                               unfit = false;
+    bool                               monica_met = false; // the host's story has met Monica (core may_play.hpp)
     std::array<std::uint64_t, kMaxPlayers> asked{}; // by seat: the `who` it was asked for, by a copy beside its player's, till that player's own speaks (0: none)
     friend bool operator==(const LobbyRoom &, const LobbyRoom &) = default;
 };

@@ -3,7 +3,10 @@
 
 namespace coop {
 
-bool MayPlay(Character character) {
+bool MayPlay(Character character, const Playing &game) {
+    if (character == Character::Monica()) {
+        return game.monica_met || game.in > 1; // (alone, the story begins with Max)
+    }
     return character.Person().has_value(); // (the game's two heroes)
 }
 

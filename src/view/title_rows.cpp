@@ -35,6 +35,7 @@
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/profiles.hpp"
 #include "coop/lobby/room.hpp"
+#include "coop/players/loan.hpp"
 #include "coop/lobby/steam.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/game_api.hpp"
@@ -486,7 +487,7 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
             ui::Sound(ui::Se::Decide);
             t.loaded.reset();
             lobby::HostStart(on.act == Act::kHostNew);
-            lobby::RoomOpenHost("", lobby::ProfilesRead());
+            lobby::RoomOpenHost("", lobby::ProfilesRead(), false); // (a new story)
             LobbyScreenNext();
             return 1;
         case Act::kJoinSteam:
@@ -633,7 +634,7 @@ void CoopSeamTitleMenuEnded() {
     MenuArg.end_code = MENU_END_NONE;
     lobby::SessionLine("Host Continue: a save loaded, the lobby");
     lobby::HostStart(false);
-    lobby::RoomOpenHost("", lobby::ProfilesRead());
+    lobby::RoomOpenHost("", lobby::ProfilesRead(), loan::MonicaMet()); // (the save loaded is the game's record now)
     LobbyScreenNext();
 }
 

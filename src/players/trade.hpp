@@ -125,6 +125,9 @@ roster::Refusal Becomes(PlayerNo player, Character now, bool from_gone = false);
 // is so (the same word carries it).
 roster::Refusal          BecomesHere(PlayerNo player, Character now);
 std::optional<Character> GoesBackTo(PlayerNo player);
+roster::Refusal          BecomesAgain(PlayerNo player, Character picked); // ... and it is
+// The character it last took that way, by the word every copy has of it; nothing: it never did, and plays whom it picked or traded for.
+std::optional<Character> BecameUnasked(PlayerNo player);
 bool InTrade(PlayerNo player);
 // Who is in this place changed (bodies.cpp StepOut, JoinPlace): an ask that was up between two who part ends there (DC1
 // coop_prompt.cpp:260 EndQuestionApart), and one made across places between two who are in one now (StepApartTrade).

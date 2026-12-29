@@ -430,7 +430,21 @@ roster::Refusal BecomesHere(PlayerNo player, Character now) {
 
 std::optional<Character> GoesBackTo(PlayerNo player) {
     const Word took = WordIn(RowOf(player).said[kTook]);
-    return took.number != 0 && took.yes && took.gives == NumberOf(player) ? Character::FromNumber(static_cast<int>(took.gets)) : std::nullopt;
+    return took.number != 0 && took.yes && took.gives == NumberOf(player) && took.gets != took.gives ? Character::FromNumber(static_cast<int>(took.gets)) : std::nullopt;
+}
+
+roster::Refusal BecomesAgain(PlayerNo player, Character picked) {
+    const roster::Refusal refusal = roster::Apply(roster::SetCharacter{player, picked});
+    if (refusal == roster::Refusal::kNone) {
+        Took(player, NumberOf(player));
+    }
+    return refusal;
+}
+
+std::optional<Character> BecameUnasked(PlayerNo player) {
+    const Word took = WordIn(RowOf(player).said[kTook]);
+    const bool again = took.yes && took.gets == took.gives; // (whom it picked)
+    return took.number != 0 && !again ? Character::FromNumber(static_cast<int>(took.gives)) : std::nullopt;
 }
 
 bool InTrade(PlayerNo player) {
@@ -441,7 +455,7 @@ bool InTrade(PlayerNo player) {
 bool WordFits(int index, std::uint32_t word) {
     const Word said = WordIn(word);
     if (index == kTook) {
-        return said.number != 0 && IsCharacter(said.gives) && (said.yes ? IsCharacter(said.gets) && said.gets != said.gives : said.gets == 0) && said.whom == 0 && word >> 31 == 0;
+        return said.number != 0 && IsCharacter(said.gives) && (said.yes ? IsCharacter(said.gets) : said.gets == 0) && said.whom == 0 && word >> 31 == 0;
     }
     const bool characters = IsCharacter(said.gives) && IsCharacter(said.gets) && said.gives != said.gets;
     return index >= 0 && index < kWords && said.number != 0 && word >> 31 == 0 && (index == 0 ? characters && said.whom != 0 && said.whom <= static_cast<std::uint32_t>(kMaxPlayers) : !said.yes || characters);

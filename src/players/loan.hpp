@@ -56,6 +56,8 @@ void ResetLoans();
 // Run at the story's own command (CoopSeamMonicaLeaves). ends: the session closes, and no copy does it after. The first ending's command runs once the session is over and its other players are let
 // go, so there it is run as the session closes (link_api.ipp CloseEnded), and the command finds her places empty.
 bool MonicaLeaves(bool ends);
+// Whether the story of the game's record has met Monica: she is in its party, or was (the lobby's offer, core may_play.hpp).
+bool MonicaMet();
 // Around a read of who may be changed to as the story has it (CoopSeamStoryPartyRead, and the defeat's own question: downs.cpp HeroLeft): nothing is
 // lent to the reads inside, and a defeat finds no hero another player plays. Begun and ended in one routine.
 void StoryPartyRead(bool start);

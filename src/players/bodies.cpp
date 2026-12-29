@@ -389,8 +389,8 @@ s16 OwnMonster(PlayerNo player, const CUserDataManager &user) {
 
 // Before the game loads its own body at a place's start: the globals name the body of the player it is (StartsPlace), so a badge player's
 // is loaded as its monster form. A hero's stays as the game has it, its form too.
-// A hold, named: when nobody in the session, or on the way into it, picked the game's active person (one hero, who picked the other, whom the story has not met), the hero who leads takes it
-// by a Roster command, until the pick itself changes the game's hero: the story's scenes need its person. A badge player never does. The
+// A hold, named: when nobody in the session, or on the way into it, picked the game's active person, the hero who leads takes it by a Roster command where the
+// story's scenes need it (place_lead.hpp Takes: the prologue, Monica's, with Max nobody's to be; and back after it). Never one who picked Monica: she is lent. A badge player never does. The
 // groups elsewhere start no place now: they are told (trade::Becomes). One in a trade stays who it is: its other group reckons with that.
 // Every hero's monster number is Monica's own form (loan::MonicaForm): no badge's stays in the globals for a hero, or a save.
 void PlaceBody() {
@@ -398,7 +398,7 @@ void PlaceBody() {
     for (PlayerNo player : AllPlayers()) { // (who was a scene's hero in the place before is who they picked again: scene_hero.ipp)
         const std::optional<Character> picked = roster::In(player) && !SessionRow(player).away.away ? trade::GoesBackTo(player) : std::nullopt;
         if (picked && roster::CharacterFree(*picked, player) && !trade::InTrade(player)) {
-            const roster::Refusal refusal = trade::Becomes(player, *picked);
+            const roster::Refusal refusal = trade::BecomesAgain(player, *picked);
             Say("players: player %d is hero %d again, whom they picked (refusal %d)", player.number(), picked->number(), static_cast<int>(refusal));
         }
     }

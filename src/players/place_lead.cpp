@@ -25,11 +25,9 @@ std::optional<Globals> Read(std::span<const unsigned char> bytes) {
 }
 
 unsigned Lends(unsigned story_party, unsigned lent) {
-    int      in = 0;
     unsigned played = 0;
     unsigned kept = 0; // (by one who dropped, for its return: its own copy, where it is in, has the loan still, and what it changes there is told by the place)
     for (PlayerNo player : AllPlayers()) {
-        in += roster::In(player) || roster::PickOf(player) ? 1 : 0; // (one on its way in counts: the hero who waits for it is lent from the start)
         if (const std::optional<HeroId> hero = roster::PersonOf(player)) { // (a badge has no record of the story's to lend)
             played |= 1u << hero->chr_no();
         }
@@ -38,9 +36,7 @@ unsigned Lends(unsigned story_party, unsigned lent) {
             kept |= 1u << its->chr_no();
         }
     }
-    const unsigned begins = in > 1 ? played : 0u;
-    const unsigned lasts = (played | kept) & lent;
-    return (begins | lasts) & ~story_party;
+    return (played | (kept & lent)) & ~story_party;
 }
 
 bool OfBadge(const Globals &globals) {
@@ -62,7 +58,8 @@ std::optional<Character> Takes(const Globals &globals, PlayerNo starts, unsigned
     const Character                story = Character::Hero(globals.active);
     const std::optional<HeroId>    own = plays ? plays->Person() : std::nullopt;
     const bool                     joined = own && (story_party & (1u << own->chr_no())) != 0; // (it is the story's too: no scene needs the other in its place)
-    const bool                     takes = plays && !plays->badge() && !joined && !OfBadge(globals) && !roster::HolderOf(story) && !roster::PickerOf(story) && !trade::InTrade(starts);
+    const bool                     picked = plays == Character::Monica() && trade::BecameUnasked(starts) != plays;
+    const bool                     takes = plays && !plays->badge() && !joined && !picked && !OfBadge(globals) && !roster::HolderOf(story) && !roster::PickerOf(story) && !trade::InTrade(starts);
     return takes ? std::optional<Character>(story) : std::nullopt;
 }
 

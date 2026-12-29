@@ -114,9 +114,13 @@ std::optional<Character> FreeCharacter(PlayerNo for_player, Character first) {
     if (row.state == Member::kGone && !row.said_quit) {
         return row.character;
     }
+    Playing game{1, first == Character::Monica()}; // (whom the game itself is played as, its story has)
+    for (PlayerNo player : AllPlayers()) {
+        game.in += player != for_player && (In(player) || PickOf(player)) ? 1 : 0;
+    }
     const auto may = [&](Character character) {
         const std::optional<PlayerNo> picker = PickerOf(character);
-        return MayPlay(character) && CharacterFree(character, for_player) && (!picker || picker == for_player);
+        return MayPlay(character, game) && CharacterFree(character, for_player) && (!picker || picker == for_player);
     };
     if (may(first)) {
         return first;

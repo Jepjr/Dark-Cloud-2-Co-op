@@ -27,7 +27,7 @@ constexpr std::size_t kBytes = 2;
 std::array<unsigned char, kBytes> Bytes(const Globals &globals);
 std::optional<Globals>            Read(std::span<const unsigned char> bytes);
 
-// The persons to lend, as party bits: each one played whom the story's party (its bits) does not have, from when more than one player is in, or on its way. A loan
+// The persons to lend, as party bits: each one a player of the session plays whom the story's party (its bits) does not have, by one left alone in it too. A loan
 // under way (`lent`, the same bits) lasts as long as its hero is its player's: though everyone else dropped or left, and while that player is the one
 // who dropped, until it says it quit (roster HolderOf). So it lasts on every copy alike, and a return finds every item in the same place on both sides.
 unsigned Lends(unsigned story_party, unsigned lent);
@@ -71,6 +71,8 @@ bool OfBadge(const Globals &globals);
 std::optional<PlayerNo> Starts(const Globals &globals, unsigned lent);
 // The character that player takes as the place starts, or nothing: bodies.cpp PlaceBody's hold. Never one that a player on its way in picked,
 // and nothing for a hero of the story's own party (`story_party`, its bits): the game itself may be played as either of them then, and it goes on as that one.
+// Nor for a Monica its player picked, whom the story has not met or has out (Jep, 12-28: nobody is made Max who picked her): one the prologue
+// made her, or its own change, goes on as the story does.
 std::optional<Character> Takes(const Globals &globals, PlayerNo starts, unsigned story_party);
 
 } // namespace coop::lead

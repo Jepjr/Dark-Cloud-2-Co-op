@@ -613,7 +613,7 @@ void LobbyScreenOpened() {
     if (in_game) { // the room as it is: this copy's own picks stand
         g_screen.notes = RoomOf().notes; // (what was noted before the page is no news)
         split::TakeForwarded();
-        g_screen.hero = MayPlay(RoomOf().mine.hero) ? RoomOf().mine.hero : NextPlayable(-1, 1);
+        g_screen.hero = MayPlay(RoomOf().mine.hero, lobby::RoomPlaying()) ? RoomOf().mine.hero : NextPlayable(-1, 1, lobby::RoomPlaying());
         return;
     }
     if (RoomOf().role == lobby::RoomRole::kJoiner && RoomOf().mine.ready) { // (back in its seat of this game: lobby RoomHeard)
@@ -676,8 +676,11 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     }
     if (g_screen.refused != RoomOf().refused) { // this copy's Ready refused, its hero another seat's: the window says whose
         g_screen.refused = RoomOf().refused;
-        g_screen.hero = MayPlay(RoomOf().mine.hero) ? RoomOf().mine.hero : NextPlayable(-1, 1);
+        g_screen.hero = MayPlay(RoomOf().mine.hero, lobby::RoomPlaying()) ? RoomOf().mine.hero : NextPlayable(-1, 1, lobby::RoomPlaying());
         ui::Sound(ui::Se::Refused);
+    }
+    if (!g_screen.in_game && !MayPlay(g_screen.hero, lobby::RoomPlaying())) { // (the last friend left: the room took the host's Monica back, room.cpp RoomLeave)
+        g_screen.hero = RoomOf().mine.hero;
     }
     if (ConnectionFrame()) { // what the entry gave is no code
         ui::Sound(ui::Se::Refused);
@@ -720,7 +723,7 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
         ui::Sound(ui::Se::Cursor);
     }
     if (move_x && g_screen.row == 1) {
-        g_screen.hero = NextPlayable(g_screen.hero, move_x);
+        g_screen.hero = NextPlayable(g_screen.hero, move_x, lobby::RoomPlaying());
         session::LobbySay say = RoomOf().mine; // (one another seat has too: every copy's slot shows the hero its player is on)
         say.hero = g_screen.hero;
         lobby::SetMine(say);

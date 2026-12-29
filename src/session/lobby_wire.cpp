@@ -78,6 +78,7 @@ void WriteLobbyRoom(wire::Writer &w, const LobbyRoom &room) {
     w.put(static_cast<std::uint8_t>(room.closed ? 1 : 0));
     w.put(static_cast<std::uint8_t>(room.waits));
     w.put(static_cast<std::uint8_t>(room.unfit ? 1 : 0));
+    w.put(static_cast<std::uint8_t>(room.monica_met ? 1 : 0));
     for (const std::uint64_t who : room.asked) {
         w.put(who);
     }
@@ -111,6 +112,7 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
     room.closed = TakeFlag(r, "lobby room: closed");
     room.waits = static_cast<JoinWait>(r.index(r.take<std::uint8_t>("lobby room: waits"), static_cast<std::size_t>(JoinWait::kCount), "lobby room: waits"));
     room.unfit = TakeFlag(r, "lobby room: unfit");
+    room.monica_met = TakeFlag(r, "lobby room: monica met");
     r.fits(room.waits == JoinWait::kNone || (room.yours != 0 && !room.start), "lobby room: waits with no seat or with a start", room.yours);
     // a closed room, and one that says unfit, is the word alone: no seat of the reader's, no start, nothing listed (lobby_wire.hpp)
     bool any_seat = false;
@@ -119,7 +121,7 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
         room.asked[s] = r.take<std::uint64_t>("lobby room: asked");
         r.fits(room.asked[s] == 0 || (room.seats[s].state != SeatState::kOpen && static_cast<int>(s) + 1 != room.yours), "lobby room: an open seat asked for", 0);
     }
-    const bool alone = room.yours == 0 && !room.start && room.profiles.empty() && !any_seat;
+    const bool alone = room.yours == 0 && !room.start && room.profiles.empty() && !any_seat && !room.monica_met;
     r.fits(!room.closed || alone, "lobby room: closed with a seat or a start", room.yours);
     r.fits(!room.unfit || (alone && !room.closed), "lobby room: unfit with a seat or a start", room.yours);
     // two seats on one hero: each player a different hero (design-principles F2)

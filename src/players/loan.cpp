@@ -259,6 +259,12 @@ static bool InWorld() {
     return PortLoopNo == LOOP_DUNGEON || PortLoopNo == LOOP_EDIT;
 }
 
+bool MonicaMet() {
+    const int               monica = HeroId(HeroId::Kind::Monica).chr_no();
+    const CUserDataManager *user = GetUserDataMan();
+    return StoryHad(monica) || (user != nullptr && (user->party_member >> monica & 1u) != 0);
+}
+
 bool MonicaLeaves(bool ends) {
     const std::optional<PlayerNo> holder = roster::HolderOf(Character::Monica()); // (one who dropped keeps her, and its bag is still the session's)
     if (!holder) {

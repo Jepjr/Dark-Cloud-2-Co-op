@@ -20,9 +20,9 @@ void GuestStep() {
     if (seat == seats.end()) {
         return;
     }
-    int hero = coop::NextPlayable(-1, 1);
+    int hero = coop::NextPlayable(-1, 1, {coop::kMaxPlayers, true});
     for (auto before = seats.begin(); before != seat; ++before) {
-        hero = coop::NextPlayable(hero, 1);
+        hero = coop::NextPlayable(hero, 1, {coop::kMaxPlayers, true});
     }
     *seat = does == '-'   ? coop::session::LobbySeat{}
             : does == '!' ? coop::session::LobbySeat{coop::session::SeatState::kReady, name, hero, hero}

@@ -10,7 +10,8 @@
 // one seat's (DC1 NameInUse), its name matched whatever its case (profiles.hpp). Ready needs a profile and a hero; Start (the
 // host's) needs every seated player ready. A new profile starts with an empty bag (players NewBag: a profile no save holds);
 // the room's list is the profiles the host's save folder keeps (profiles.hpp), a new name listed at once. Monster badges
-// are characters too, offered once core may_play.hpp says they may be played.
+// are characters too, offered once core may_play.hpp says they may be played. Who may be played is asked of the room as it stands (RoomPlaying): alone
+// with a story that has not met Monica the host is offered Max; left alone again before Start, its Monica falls back to Max, not ready, on its card.
 // Seats past what the game can play (RoomSeats: kMaxPlayers, or one a playable character where those are fewer) are never given: a joiner
 // past them hears a room with no seat of its own and its join is answered that the game is full, and why (NoSeatWords); view does not draw them
 // (DC1 coop_lobby.hpp kLinkPlayers, LinkSeats; DC1 dims them "coming later", the owner wants them unseen: DCO2-NEW-coop-s11-seats-shown).
@@ -35,6 +36,8 @@ namespace coop::lobby {
 // The seats a room gives: as many as may play, kMaxPlayers, or as there are characters that may be played (core may_play.hpp), whichever is
 // fewer: nobody is seated with no character left to play.
 int RoomSeats();
+// The room as may_play.hpp asks of it: who sits in it, and the host's story. Once begun nobody's pick is taken back by who leaves.
+Playing RoomPlaying();
 // The pick a seat begins on: the first character no other seat holds.
 int FirstPick(int seat);
 // A joiner's answer to a room the host said with no seat of its own (yours 0): what its title's window says, with the reason where it is
@@ -56,7 +59,8 @@ struct RoomNow {
 };
 
 // The host's room opens with seat 1 its own (on Host New Game or Host Continue); a joiner's when its Hello is the host's.
-void           RoomOpenHost(const std::string &profile, const std::vector<std::string> &profiles);
+// monica_met: whether the story the host begins or goes on with has met Monica.
+void           RoomOpenHost(const std::string &profile, const std::vector<std::string> &profiles, bool monica_met);
 void           RoomOpenJoiner();
 void           RoomEnd();
 // The session the room began ended (link Close, every orderly end of a linked copy): the room ends with it, said once.

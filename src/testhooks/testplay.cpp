@@ -25,6 +25,7 @@
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/room.hpp"
 #include "coop/players/leave.hpp"
+#include "coop/players/loan.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -55,6 +56,7 @@ struct Play {
     bool                     closes = false; // it ends by its window's close, as a player's does
     bool                     dies = false;   // ... or with no word, as a PC that lost its power
     int                      flag = -1; // the host's save flag set as it begins: the story stands past it
+    bool                     unmet = false; // the host's story has not met Monica
     bool                     with_monica = false; // Monica is in the party of the host's story
     long long                tour_at = -1;  // the group's frame at which player 1 leaves for the town `tour`, everyone here
     std::string              tour;
@@ -121,6 +123,8 @@ Play *Playing() {
                 play.late = value != "0";
             } else if (key == "flag") {
                 play.flag = std::stoi(value);
+            } else if (key == "unmet") {
+                play.unmet = value != "0";
             } else if (key == "with_monica") {
                 play.with_monica = value != "0";
             } else if (key == "goes") { // town:<map's number or name> or floor:<dungeon>:<floor>
@@ -193,7 +197,7 @@ session::LobbySay Ready(const Play &play) {
 void HostGame(Play &play) {
     lobby::SetHostLoopbackChoice(true);
     lobby::HostStart(false);
-    lobby::RoomOpenHost(Ready(play).profile, {});
+    lobby::RoomOpenHost(Ready(play).profile, {}, loan::MonicaMet());
     lobby::SetMine(Ready(play));
     Until(play, "the host's game to open", [&] {
         link::HostListenFrame();
@@ -207,6 +211,9 @@ void HostGame(Play &play) {
         int ready = 0;
         for (const session::LobbySeat &seat : lobby::Room().room.seats) {
             ready += seat.state == session::SeatState::kReady ? 1 : 0;
+        }
+        if (ready > 0 && !lobby::Room().mine.ready) { // (a Monica its story has not met: refused while it was alone)
+            lobby::SetMine(Ready(play));
         }
         if (!play.at.empty() && ready > play.waits && !lobby::Room().room.start) {
             lobby::RoomStart();
@@ -427,6 +434,13 @@ void AreaStart(int loop_no) {
     play->hosting = true;
     if (play->flag >= 0) {
         GetSaveData()->SetBitFlag(play->flag, 1);
+    }
+    if (play->unmet) {
+        const int monica = HeroId(HeroId::Kind::Monica).chr_no();
+        GetSaveData()->game_progress = 1;
+        GetUserDataMan()->LeavePartyMember(monica);
+        GetUserDataMan()->DisableCharaChange(monica);
+        GetUserDataMan()->SetActiveChrNo(HeroId(HeroId::Kind::Max).chr_no());
     }
     if (play->with_monica) {
         const int monica = HeroId(HeroId::Kind::Monica).chr_no();
