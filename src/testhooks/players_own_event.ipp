@@ -24,7 +24,9 @@
 //           the counter, so a step from it towards where player 1 came in, each player at a side. Player 1 is put there first
 //   box     in a town: the player stands by the town's closed chest of its own number (the first for player 1, ...); it holds one Bread for player 1's,
 //           one Cheese for player 2's, so whose gift is whose is seen in the bags
-//   samebox in a town: the player stands by the first closed chest, each at a side
+//   samebox in a town: the player stands by the first closed chest that can be opened, each at a side
+//   boxes   in a town: its chests as a save has them whose floors were all visited (a town's load takes away those of a floor nobody was on:
+//           editloop.cpp UpdateTreasureFlagsCore): by the game's own look at the save's flags, so one that was opened stays gone
 //   book    in a town: the player stands by the first book or notice, each at a side
 //   guards  in Palm Brinks: the player stands in the spot of the gate's two guards (event 550), each at a side; the spot is on, and two villagers beside each other in
 //           the scene are the guards if none are about
@@ -339,7 +341,9 @@ std::string StandAtBox(coop::PlayerNo player, CActionChara &body, bool own) {
         char one[80];
         std::snprintf(one, sizeof one, " %d=%dx%d@%.0f,%.0f,%.0f", i, box->item_no, box->item_num, at[0], at[1], at[2]);
         there += one;
-        if (++nth == wanted) {
+        const bool opens = box->flag_no > 0 && box->func_point != nullptr && box->func_point->enable != 0 && box->GetShow() != 0 &&
+                           (box->parts == nullptr || box->parts->GetShow() != 0);
+        if (opens && ++nth == wanted) { // (one without a flag comes back, one off or on a building that is not shown cannot be opened)
             found = i;
             std::copy(std::begin(at), std::end(at), std::begin(stands));
         }
@@ -353,10 +357,20 @@ std::string StandAtBox(coop::PlayerNo player, CActionChara &body, bool own) {
     box->item_num = 1;
     body.GetPosition(g_own_row.home[player.row()]);
     body.SetPosition(stands[0] + (player.row() % 2 == 0 ? 12.0f : -12.0f), stands[1], stands[2]);
-    // (a chest without a flag comes back, one off or on a building that is not shown cannot be opened: a row that stands by such a one says nothing)
     return "box=" + std::to_string(found) + " item=" + std::to_string(box->item_no) + " flag=" + std::to_string(box->flag_no) + " press=" +
            std::to_string(box->func_point != nullptr && box->func_point->enable != 0 ? 1 : 0) + " shown=" +
            std::to_string(box->GetShow() != 0 && (box->parts == nullptr || box->parts->GetShow() != 0) ? 1 : 0) + " there:" + there;
+}
+
+std::string BoxesOfVisitedFloors() {
+    CScene *const scene = GetMainScene();
+    CMap *const   map = scene != nullptr ? scene->GetMap(scene->active_map) : nullptr;
+    if (map == nullptr) {
+        return "nowhere (no map)";
+    }
+    const char *const name = scene->GetMapName(scene->active_map);
+    map->UpdateTrBoxFlag(GetSaveData()->GetMapFlag(SearchMapNo(const_cast<char *>(name))));
+    return "map=" + std::string(name) + " boxes=" + std::to_string(map->tr_box_num);
 }
 
 std::string StandAtBook(coop::PlayerNo player, CActionChara &body) {
@@ -515,6 +529,9 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
     }
     if (set.what == "box" || set.what == "samebox") {
         return StandAtBox(player, body, set.what == "box");
+    }
+    if (set.what == "boxes") {
+        return BoxesOfVisitedFloors();
     }
     if (set.what == "book") {
         return StandAtBook(player, body);

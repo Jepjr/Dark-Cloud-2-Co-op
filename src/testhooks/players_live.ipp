@@ -286,6 +286,9 @@ void LiveCommand(const std::string &line, long long at) {
         return;
     }
     CActionChara *body = coop::BodyOf(*player);
+    if (CScene *const scene = GetMainScene(); body == nullptr && scene != nullptr && *player == coop::PlayerNo::FromNumber(1) && std::getenv("DC2_ROW_ALONE") != nullptr) {
+        body = static_cast<CActionChara *>(scene->GetCharacter(scene->player_chara)); // (the plain game: no player has a body of ours)
+    }
     if (body == nullptr) { // (it plays elsewhere: its own copy does it)
         Say("live: no body here: " + line);
         return;

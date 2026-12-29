@@ -28,6 +28,7 @@
 #include "coop/players/trade.hpp"
 #include "coop/sync-world/floor.hpp"
 #include "coop/sync-world/record.hpp"
+#include "coop/sync-world/town_things.hpp"
 
 namespace coop::sync {
 namespace {
@@ -82,6 +83,7 @@ struct Shadow {
     } keys;
     std::uint32_t              party[USER_CHARA_NUM]; // the story's party (loan.hpp PartyWord)
     FloorSeen                  floor;
+    PickupsSeen                pickups;
     unsigned char              heroes[kHeroBytes * kHeroesKept];
     unsigned char              ridepod[kRidepodBytes];
     unsigned char              monster_box[kBoxBytes];
@@ -526,6 +528,7 @@ void ShadowAgain(Shadow &s) {
     KeysNow(s.keys);
     PartyAgain(s);
     s.floor = FloorNow();
+    s.pickups = PickupsNow();
     Copy(s.heroes, live.heroes);
     Copy(s.ridepod, live.ridepod);
     Copy(s.monster_box, live.monster_box);
@@ -559,6 +562,7 @@ template <typename Part> void EachPart(Shadow &s, Part &&part) {
     whole(s.keys);
     whole(s.party);
     whole(s.floor);
+    whole(s.pickups);
     whole(s.heroes);
     whole(s.ridepod);
     whole(s.monster_box);
@@ -723,6 +727,7 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
     SetChanges(s, changed.world);
     KeyChanges(s, changed.world);
     FloorChanges(s.floor, changed.world);
+    PickupChanges(s.pickups, changed.world);
     for (PlayerNo player : AllPlayers()) {
         BagChanges(s, player, changed.own[player.row()]);
         PaidChanges(s, player, changed.own[player.row()]);

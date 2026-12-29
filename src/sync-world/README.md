@@ -18,6 +18,8 @@ A chest opened while players are apart is open for everyone, and the finder keep
   - an id had: ideas, inventions and photo subjects (packed lists: a place in them means nothing to another group).
   - a floor's own, put only on the same build of the same floor (floor.cpp, s9-drop-kept; DC1 kWhatFloorKeep, kWhatGate): its chests opened, its
     gates, the cells its small map shows, what its Map and Magic Crystal show (DC1 has no word for its two). Not its monsters (each group's own, as DC1's), nor a floor's own key and the chest that held one.
+  - what a friend took of a place that stands loaded here (town_things.cpp, town-seen-same): a town's opened chest goes with its map flag, by the game's own
+    DeleteTrBox; the three things that lie about for one visit (the handy stick, the repair tool, the memo) have a word of their own, kPickup.
   - its one owner's value: a player's gilda and bag, its hero's numbers, weapons and clothes; the Ridepod with Max's player, the
     monster badges with Monica's. A bag goes by its places, not by item: one copy alone writes a bag while its player is away.
   - another mod's values that last the session (kModWorldCell, kModOwnCell; state mod_door.hpp), four bytes a word: the world's as its last change left it,

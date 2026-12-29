@@ -57,6 +57,7 @@ enum class WorldWhat : std::uint8_t {
     kFloorGate,    // a gate opened with its key: which, and the floor's build
     kFloorShown,   // what the floor's Map or Magic Crystal shows of it: which, and the floor's build
     kFloorSeen,    // the small map's cells shown: which sixteen, half the build's number, and a bit a cell
+    kPickup,       // a thing that lay about in a place for one visit, taken: which (sync-world town_things.cpp has the list)
     kTalkHalf,     // whether that row's player has a town's own talk half done (players event_slot.hpp TalkIsHalf): the world's mark of it, among the flags
                    // such a talk sets; kOwnTalkHalf is the one among its player's own words. Each is the first of its stream then, and the last as the talk is
                    // over, so no copy has a part of the half without a mark (s10-own-event-town-menus)
@@ -138,6 +139,7 @@ inline constexpr WorldWhatLine kWorldWhatLines[kWorldWhats] = {
     {"floor gate", 5},
     {"floor shown", 2},
     {"floor map seen", 64},
+    {"thing taken", 3},
     {"talk half done", kMaxPlayers},
     {"gilda", 1},
     {"bag cell", 150 * 27},

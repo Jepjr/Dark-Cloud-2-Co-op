@@ -29,6 +29,7 @@
 #include "coop/players/trade_gear.hpp"
 #include "coop/sync-world/floor.hpp"
 #include "coop/sync-world/record.hpp"
+#include "coop/sync-world/town_things.hpp"
 
 namespace coop::sync {
 namespace {
@@ -109,6 +110,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kOwnTalkHalf:
         case WorldWhat::kTownMet: return v <= 1;
         case WorldWhat::kTownTold:
+        case WorldWhat::kPickup:
         case WorldWhat::kCostume: return v == 1;
         case WorldWhat::kStoryParty: return v <= (word.index < kHeroesKept ? 3u : 1u);
         case WorldWhat::kTownBegun:
@@ -326,7 +328,12 @@ void PutWorld(const Record &record, const WorldWord &word) {
                 Bit(record.story[i / 32], i % 32, word.value != 0);
             }
             break;
-        case WorldWhat::kMapBit: Bit(record.maps[i / kMapBits].flag[i % kMapBits / 32], i % 32, word.value != 0); break;
+        case WorldWhat::kMapBit:
+            Bit(record.maps[i / kMapBits].flag[i % kMapBits / 32], i % 32, word.value != 0);
+            if (word.value != 0) {
+                ChestTaken(i / kMapBits, i % kMapBits);
+            }
+            break;
         case WorldWhat::kFloorBit: {
             u32 marks = record.floors[i / 16].flag;
             Bit(marks, i % 16, word.value != 0);
@@ -418,6 +425,7 @@ void PutWorld(const Record &record, const WorldWord &word) {
         case WorldWhat::kFloorGate:
         case WorldWhat::kFloorShown:
         case WorldWhat::kFloorSeen: PutFloor(word); break;
+        case WorldWhat::kPickup: PutPickup(i); break;
         default: break; // (an owner's: PutOwn)
     }
 }

@@ -8,7 +8,8 @@
 // ITEM_DATA_KEY_ITEM. The plain numbers (Plain, s9-items-plain): CEditData's save_count, culture_point and analyze
 // (EditDataAnalyze, EDIT_ANALYZE_*_MAX), LevelCheck with USER_PICTURE_INFO, AddShutterNum, AddYarikomiMedal, CFishingRecord
 // (FISH_RECORD), party_chara (PARTY_CHARA_INFO) with JoinPartyChara, special_item_bought, esa. An idea's highest number: INVENT_NETA_ID_SCOOP_END. Only the record is read and written, never the
-// place's loaded things, but a floor's (floor.cpp): TreasureBoxMan's boxes (CTreasureBox), AutoMapGen.GridCells (CAutoMapParts' parts_no,
+// place's loaded things, but a town's chests and what lies about (town_things.cpp: CScene's map slots, SearchMapNo, CMap's chests, DeleteTrBox, func_point and
+// GetPlaceParts) and a floor's (floor.cpp): TreasureBoxMan's boxes (CTreasureBox), AutoMapGen.GridCells (CAutoMapParts' parts_no,
 // visible), the floor script's flags (GetLocalFlag, SetLocalFlag: its gates are 0 to 4 in every dungeon), PortLoopNo, LOOP_DUNGEON, DngStatus, DNG_STATUS_FIELD,
 // GetMainScene's battle_area.minimap_reveal (MINIMAP_REVEAL_ROOMS, MINIMAP_REVEAL_SYMBOLS), its event_run, time_step, villager_time and sub_villager_time.
 #pragma once
@@ -20,6 +21,8 @@
 #include "gamedata.hpp"
 #include "inventmn.hpp"
 #include "mainloop.hpp"
+#include "map.hpp"
+#include "mapselect.hpp"
 #include "platform/game_loop_state.hpp"
 #include "quest.hpp"
 #include "savedata.hpp"
