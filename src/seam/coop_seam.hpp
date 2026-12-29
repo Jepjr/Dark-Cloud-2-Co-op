@@ -263,6 +263,11 @@ void CoopSeamLoadFloor();
 // EditMapJump, EditGotoInterior, EditExitInterior (editloop.cpp), right before its CoopSeamLoadStart: the load is of a town's place, the map
 // jumped to (map_no; -1: the town's main map) and the house gone into (interior_no; -1: outdoors). src\link: its record's key (s9-town-record).
 void CoopSeamLoadTown(int map_no, int interior_no);
+// EditStep (editloop.cpp), before it starts an event asked for: one may be put off to the next step. A script's jump to another town asks for the scene there in the step
+// that loads it, and this step would begin it: no moment lies between where who joins in the scene could begin (link KeepScene).
+void CoopSeamTownEventStarts();
+// EditLoop, before the event that runs has its step: non-zero, none does. The script that jumped is over and its things are gone, the next is still to start.
+int CoopSeamTownEventHeld();
 // CScene::GetNowVillagerTime (scenevillager.cpp), before its return: 1 the night's villagers, 0 the day's; in a load into a town where a player
 // of another group stands, those that group has loaded. CScene::LoadSubVillager, around its load: 1, then 0 (src\link; s10-time-of-day).
 void CoopSeamVillagerTime(int *night);

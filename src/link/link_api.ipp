@@ -217,7 +217,7 @@ void ArriverAgain(PlayerNo player) {
 }
 
 bool SceneTakesFriends() {
-    return g_link.lockstep && g_link.offers && SceneTakes(g_link);
+    return g_link.lockstep && g_link.offers && (SceneTakes(g_link) || SceneServes(g_link));
 }
 
 bool InGroup(PlayerNo player) {

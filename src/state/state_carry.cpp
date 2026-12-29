@@ -141,7 +141,22 @@ std::uint64_t PlaceStood() {
         }
         return PlaceNow();
     }
-    return Named({PortLoopNo, TownHere(), HouseHere(), InInterior(), EDIT_CONTROL_PLAYER, -1, -1}); // (as TownNow names it walked)
+    return TownWalked();
+}
+
+std::uint64_t TownWalked() {
+    return PortLoopNo == LOOP_EDIT && GetMainScene() != nullptr ? Named({PortLoopNo, TownHere(), HouseHere(), InInterior(), EDIT_CONTROL_PLAYER, -1, -1}) : 0; // (as TownNow names it walked)
+}
+
+bool StartedByLoad() {
+    const INIT_LOOP_ARG *const arg = GetNowInitArg();
+    return arg != nullptr && arg->mc_load != 0;
+}
+
+void StartedByLoadAs(bool by_load) {
+    if (INIT_LOOP_ARG *const arg = GetNowInitArg(); arg != nullptr) {
+        arg->mc_load = by_load ? 1 : 0;
+    }
 }
 
 bool MenuOpening() {

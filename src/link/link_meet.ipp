@@ -44,6 +44,9 @@ bool SaidFirst(const Link &l, PlayerNo arriver);                                
 bool AsksAnchors(const Link &l, PlayerNo player);                                                  // (link_newcomer.ipp)
 void AnchorLeft(Link &l);                                                                          // (link_newcomer.ipp)
 bool ComesByTown(Link &l, PlayerNo arriver);                                                       // (link_newcomer.ipp)
+void KeptSceneHeard(Link &l, std::uint64_t stood, session::Tick from);                              // (link_newcomer.ipp)
+void SceneKeptOver(Link &l);                                                                        // (link_newcomer.ipp)
+bool SceneServes(const Link &l);                                                                   // (link_newcomer.ipp)
 bool SceneTakes(const Link &l);                                                                    // (link_newcomer.ipp)
 bool KeepsForScene(const Link &l, int loop_no);                                                    // (link_newcomer.ipp)
 void NewcomerRows(Link &l);                                                                        // (link_newcomer.ipp)
@@ -65,6 +68,11 @@ std::uint64_t PlaceStoodHere() {
     return place == 0 ? 0 : std::max<std::uint64_t>(1, mixed);
 }
 
+// The same with the door behind it, of a town's name (state TownWalked) as an ask's place and as a standing's.
+std::uint64_t WalkedPlace(std::uint64_t name, std::uint64_t least) {
+    return name == 0 ? 0 : std::max<std::uint64_t>(least, name ^ static_cast<std::uint64_t>(DoorBehind()) * 0x9E3779B97F4A7C15ull);
+}
+
 // ... as its members' word says it, with their leader.
 std::uint32_t StandsNow(const Link &l) {
     const std::uint64_t           place = PlaceStoodHere();
@@ -79,6 +87,7 @@ std::uint32_t StandsNow(const Link &l) {
 // This copy's group's standing as it is now (session who_serves.hpp): every value but the count the group's own.
 session::StandingWord StandingNow(const Link &l) {
     session::StandingWord now = session::StandingOf(GroupAt(l, l.lockstep->Next()), l.lockstep->members().Now().leader, PlaceStoodHere(), sync::Had().apart, [](PlayerNo player) { return SessionRow(player).away.number; });
+    now.place = l.scene_kept ? l.scene_kept->stood : now.place; // (who walks the town where a kept scene runs is taken into it, so to them it stands there)
     now.left_out = l.standings.LeftOut(now.in, [&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); });
     return now;
 }

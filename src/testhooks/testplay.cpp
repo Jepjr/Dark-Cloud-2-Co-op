@@ -70,6 +70,8 @@ struct Play {
     float                    stood[kMaxPlayers][4]{}; // where each player stood before the fight
     std::string              fight;
     bool                     dies = false;   // ... or with no word, as a PC that lost its power
+    long long                cut_at = -1;    // the frame at which its line goes out,
+    long long                cut_ms = 0;     // ... for this long
     int                      flag = -1; // the host's save flag set as it begins: the story stands past it
     bool                     unmet = false; // the host's story has not met Monica
     bool                     with_monica = false; // Monica is in the party of the host's story
@@ -159,6 +161,10 @@ Play *Playing() {
                 play.tour = name;
             } else if (key == "closes") {
                 play.closes = value != "0";
+            } else if (key == "cut") { // <frame>:<ms>
+                if (std::sscanf(value.c_str(), "%lld:%lld", &play.cut_at, &play.cut_ms) != 2) {
+                    Fail(play, "no such cut: " + value);
+                }
             } else if (key == "dies") {
                 play.dies = value != "0";
             } else if (key == "back") {
@@ -649,6 +655,11 @@ void FrameEnd(int frame) {
         WriteCast(*play, *now.ran);
         GoOn(*play, *me, *now.ran);
         Tour(*play, *now.ran);
+    }
+    if (play->cut_at >= 0 && *now.ran >= play->cut_at) {
+        play->cut_at = -1;
+        link::CutForTest(play->cut_ms, false);
+        std::fprintf(play->log, "cut %lld\n", *now.ran);
     }
     if (!play->opened && !play->at.empty() && *now.ran >= play->opens) {
         OpenDoor(*play, true);

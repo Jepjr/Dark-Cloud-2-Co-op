@@ -737,14 +737,58 @@ static JoinWait PlaceBars() {
 }
 
 // A floor's other ways out are its own events': the floor map's is the one the game has on every floor (kTownOf).
+static TownToJoin TownWhateverRuns();
 TownToJoin JoinTown() {
+    if (PlaceScene() != nullptr && GetSaveData() != nullptr) {
+        if (const JoinWait bars = PlaceBars(); bars != JoinWait::kNone) {
+            return {.waits = bars};
+        }
+    }
+    return TownWhateverRuns();
+}
+
+TownToJoin TownBeforeScene() {
+    constexpr int       kArrival = 100;
+    const CScene *const scene = PlaceScene();
+    if (PortLoopNo != LOOP_EDIT || scene == nullptr || scene->event_run == 0 || InInterior() != 0 || GetSaveData() == nullptr) {
+        return {.waits = JoinWait::kBetween};
+    }
+    if (scene->event_no == kArrival && !StorySceneToCome({.map = GetMainMapNo(), .from = scene->old_map_no})) {
+        return {.waits = JoinWait::kBetween};
+    }
+    return TownWhateverRuns();
+}
+
+bool HoldEventAsked() {
+    CScene *const scene = GetMainScene();
+    if (PortLoopNo != LOOP_EDIT || PortTownControlMode != EDIT_CONTROL_EVENT || scene == nullptr || scene->event_run == 0) {
+        return false;
+    }
+    scene->event_run = 0; // (CScene::RunEvent's mark: EditStep starts what it names)
+    EdEventInfo.command_mode = EVENT_COMMAND_UNK_1;
+    return true;
+}
+
+void AskHeldEvent() {
+    if (CScene *const scene = GetMainScene(); scene != nullptr) {
+        scene->event_run = 1;
+    }
+}
+
+bool TakeHeldEvent() {
+    const CScene *const scene = GetMainScene();
+    if (scene == nullptr || scene->event_run == 0 || EdEventInfo.command_mode != EVENT_COMMAND_UNK_1) {
+        return false;
+    }
+    EdEventInfo.command_mode = EVENT_COMMAND_RUN;
+    return true;
+}
+
+static TownToJoin TownWhateverRuns() {
     CScene *const    scene = PlaceScene();
     CSaveData *const save = GetSaveData();
     if (scene == nullptr || save == nullptr) {
         return {.waits = JoinWait::kBetween};
-    }
-    if (const JoinWait bars = PlaceBars(); bars != JoinWait::kNone) {
-        return {.waits = bars};
     }
     if (CheckStartChapter8(save) != 0) { // (Continue goes to its story scene whatever the save's town)
         return {.waits = JoinWait::kChapter8};
@@ -801,7 +845,13 @@ static bool HeldAtLoad(int flag) {
     if (!elsewhere) {
         return false;
     }
-    const auto scenes = ScenesAtLoad(arg->map_no, GetSaveData()->prev_map_no);
+    const CScene *const scene = GetMainScene();
+    if (scene == nullptr) {
+        return false;
+    }
+    // (from: as the script asks it, event_func.cpp:6221. The save's own is written over by this load, mapjump.cpp:214: by it a scene that asks where
+    // they came from was never found, and the friend's game played it from its start, alone)
+    const auto scenes = ScenesAtLoad(arg->map_no, scene->old_map_no);
     return scenes && std::ranges::find(*scenes, flag) != scenes->end();
 }
 

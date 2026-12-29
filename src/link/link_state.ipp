@@ -9,7 +9,9 @@ constexpr std::size_t kMostPad = 1u << 16;
 // (as in RowsBytes), the words this copy keeps and its last look's place (the table of those in is SHARED: in the set), its load record
 // (s9-record-with-join), what other mods registered (state mod_door.hpp), as their values are in the set by address, and the characters
 // the players' own events loaded (players event_loads.hpp).
-std::vector<unsigned char> BesideState(const Link &l) {
+// place: the one a taker is to stand in, its own (PlaceHere) but for a state kept for a scene's comers (KeepScene).
+// stood: as what the group's standing names its place while a kept scene runs, 0 when none does: the taker's copy says the same (KeptSceneHeard).
+std::vector<unsigned char> BesideState(const Link &l, std::uint64_t place, std::uint64_t stood) {
     const std::string                pad = state::PadText();
     const std::vector<unsigned char> statics = OwnStaticsWorld(), settings = SessionSettingsBytes(), worn = BodiesWorn(), bags = BagsCarried(),
                                      kept = l.words.kept.Bytes(), behind = LookBehind(l),
@@ -17,7 +19,8 @@ std::vector<unsigned char> BesideState(const Link &l) {
     const std::string                listed = mods::Listed();
     const std::vector<unsigned char> mods(listed.begin(), listed.end()), events = EventLoadsNow();
     wire::Growing                    w; // (its size is what is written: no sum beside it to forget a part in)
-    w.put(PlaceHere());
+    w.put(place);
+    w.put(stood);
     w.put(static_cast<std::uint8_t>(PartHere()));
     w.put(static_cast<std::uint32_t>(pad.size()));
     w.bytes(pad.data(), pad.size());
@@ -29,6 +32,7 @@ std::vector<unsigned char> BesideState(const Link &l) {
         w.put(static_cast<std::uint8_t>(mid ? 1 : 0));
     }
     w.put(static_cast<std::int8_t>(state::PrizeTable()));
+    w.put(static_cast<std::uint8_t>(state::StartedByLoad() ? 1 : 0));
     w.put(static_cast<std::uint8_t>(FieldAlone() ? 1 : 0));
     w.put((l.scene ? l.scene_with : wire::PlayerSet()).bits());
     for (const std::vector<unsigned char> *sized : {&bags, &kept, &behind, &record, &mods, &events}) {
@@ -88,6 +92,29 @@ session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {
     return {.refused = there.tries.Bars(now, there.tries.Times() > 0 ? GivesNow() : 0)};
 }
 
+// A giver's set packed with what lies beside it, on a thread of its own.
+bool PackState(StateJob &work) {
+    std::vector<unsigned char> packed;
+    if (work.step == StateJob::Step::kList && !state::SnapshotPageList(work.in, work.list, &work.pages)) {
+        return false;
+    }
+    state::SnapshotPack(work.step == StateJob::Step::kList ? work.list : work.in, packed);
+    std::vector<unsigned char> bytes(4 + work.beside.size() + packed.size());
+    wire::Writer               w(bytes.data(), bytes.size());
+    w.put(static_cast<std::uint32_t>(work.beside.size()));
+    w.bytes(work.beside.data(), work.beside.size());
+    w.bytes(packed.data(), packed.size());
+    work.out = std::move(bytes);
+    return w.ok();
+}
+
+// The inputs of the frame just stepped: those before the next one (an offer's head).
+void InputsBefore(const Link &l, session::FrameInput (&before)[kMaxPlayers]) {
+    for (PlayerNo player : AllPlayers()) {
+        before[player.row()] = l.due ? l.due->players[player.row()].input : session::FrameInput{};
+    }
+}
+
 // The leader's copy, at its frame's input: the state before the next frame taken and offered (head), or nothing yet (the one frame a
 // menu opens in,
 // another arriver's being packed, an event, a player's own or everyone's, reading its files: EventReadsUnderWay); false: this copy's set cannot be given.
@@ -121,30 +148,15 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
     const bool by_pages = PagesOver(l, arriver);
     job->step = by_pages ? StateJob::Step::kList : StateJob::Step::kState;
     session::FrameInput before[kMaxPlayers];
-    for (PlayerNo player : AllPlayers()) {
-        before[player.row()] = l.due ? l.due->players[player.row()].input : session::FrameInput{};
-    }
+    InputsBefore(l, before);
     *head = l.offers->MakeState(arriver, pads_from, l.lockstep->Next(), l.lockstep->members().Now(), before, by_pages, FarLink(l, arriver));
     job->player = arriver;
     job->number = (*head)->number;
-    job->beside = BesideState(l);
+    job->beside = BesideState(l, PlaceHere(), l.scene_kept ? l.scene_kept->stood : 0);
     const double held_ms = MsSince(began);
     coop::LogLine("link: the state before frame %lld taken for player %d: %zu bytes, this thread held %.1f ms%s\n",
                   static_cast<long long>(l.lockstep->Next()), arriver.number(), job->in.size(), held_ms, OwnMenuUp(l) ? ", this copy's own menu up" : "");
-    job->Run([](StateJob &work) {
-        std::vector<unsigned char> packed;
-        if (work.step == StateJob::Step::kList && !state::SnapshotPageList(work.in, work.list, &work.pages)) {
-            return false;
-        }
-        state::SnapshotPack(work.step == StateJob::Step::kList ? work.list : work.in, packed);
-        std::vector<unsigned char> bytes(4 + work.beside.size() + packed.size());
-        wire::Writer               w(bytes.data(), bytes.size());
-        w.put(static_cast<std::uint32_t>(work.beside.size()));
-        w.bytes(work.beside.data(), work.beside.size());
-        w.bytes(packed.data(), packed.size());
-        work.out = std::move(bytes);
-        return w.ok();
-    });
+    job->Run(PackState);
     l.packing = std::move(job);
     return true;
 }
@@ -384,12 +396,16 @@ void NeverHoldLook(Link &l) {
 // copy knew of that one's refusals. Not where every load ends ("with the group again"): a load of its own ends there too, before anyone is met.
 void HasMet(Link &l, PlayerNo player, bool by_state) {
     l.again.Met(player, by_state);
+    if (l.scene) { // (it came through the scene that runs, so its copy loaded what that has: cut off in it, it is offered a state in it, StateMayFit)
+        l.scene_with = l.scene_with.With(wire::PlayerSet::Of(player));
+    }
     l.refused_there[player.row()] = {};
 }
 
 // ... with everyone of the group this copy came to.
 void HasMetGroup(Link &l, bool by_state) {
     const wire::PlayerSet group = GroupAt(l, l.lockstep->Next()).Without(l.start.own);
+    l.scene_with = l.scene ? l.scene_with.With(l.start.own) : l.scene_with; // (as HasMet)
     for (PlayerNo player : AllPlayers()) {
         if (group.Has(player)) {
             HasMet(l, player, by_state);
@@ -503,6 +519,7 @@ bool StateReturn(Link &l) {
     const auto                 most = static_cast<std::int64_t>(job->beside.size());
     wire::Reader               r("state beside", job->beside.data(), job->beside.size());
     const auto                 place = r.take<std::uint64_t>("state place");
+    const auto                 stood = r.take<std::uint64_t>("state stood");
     const int                  part = r.within(r.take<std::uint8_t>("state part"), 0, TownRooms::kRoomCodes, "state part");
     const auto                 pad_size = static_cast<std::size_t>(r.within(r.take<std::uint32_t>("state pad"), 1, static_cast<std::int64_t>(kMostPad), "state pad"));
     const unsigned char *const pad = r.bytes(pad_size, "state pad");
@@ -515,6 +532,7 @@ bool StateReturn(Link &l) {
         one = r.within(r.take<std::uint8_t>("state mid place"), 0, 1, "state mid place") != 0;
     }
     const int                  prizes = r.within(r.take<std::int8_t>("state prizes"), -1, 1, "state prizes");
+    const bool                 by_load = r.within(r.take<std::uint8_t>("state by load"), 0, 1, "state by load") != 0;
     // While an event runs at the giver's its things are in use and go with it: what does not go in now may once it is over, and the giver
     // offers again then (StateMayFit), so such a refusal sets no hold.
     const bool                 lasting = r.within(r.take<std::uint8_t>("state field"), 0, 1, "state field") != 0;
@@ -616,6 +634,7 @@ bool StateReturn(Link &l) {
         StateRefused(l, why, own_things, &*record);
         return false;
     }
+    state::StartedByLoadAs(by_load);
     PutEventAnswer(); // (its script may not have read it yet)
     l.events_ahead.clear(); // (the world's now)
     l.place_record.Over(); // (its place's loads counted from the group's record; the put made its numbers the group's: link_floor.ipp)
@@ -638,6 +657,7 @@ bool StateReturn(Link &l) {
     coop::LogLine("link: coming back: the put's %.1f ms of this frame by its parts: %s\n", put_ms, parts.Said().c_str());
     l.scene = !scene_with->empty();
     l.scene_with = *scene_with;
+    KeptSceneHeard(l, stood, head.from);
     const session::Tick apart = l.lockstep->Next();
     const std::size_t   packed = l.arrival->anchor().size() + l.arrival->pages().size();
     OldGroupOver(l); // (its last frame unsummed still, where the giver's bodies were loaded in it)

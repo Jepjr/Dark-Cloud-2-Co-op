@@ -59,5 +59,11 @@ bool PutStateReady(std::shared_ptr<SnapshotPrep> &zeros);
 // -1 for none loaded; and this copy's made the giver's, before a put.
 int  PrizeTable();
 void PrizeTableAs(int kind);
+// The town this copy is in as PlaceNow names it for one who walks there, whatever runs in it. 0: no town.
+std::uint64_t TownWalked();
+// Whether this place's start was a save's load and no script has taken that yet (INIT_LOOP_ARG::mc_load: an arrival's script asks it, and so does
+// players HeldAtLoad): the mode's argument lies outside the set, so it goes beside a state, and is made the giver's at the put.
+bool StartedByLoad();
+void StartedByLoadAs(bool by_load);
 
 } // namespace coop::state

@@ -70,6 +70,8 @@ CoopSeamPadDevice	InputPoll (Kazarov input.cpp)	first	view	test_own_controllers_
 CoopSeamFramePads	MainLoop, after the main frame's GamePad__2.UpDate and PortQuickLoadoutPad	told	link	test_link_floor
 CoopSeamLoadFloor	LoadDungeonMapFile (dng_event.cpp)	told	link	test_come_along_floor
 CoopSeamLoadTown	EditMapJump, EditGotoInterior, EditExitInterior (editloop.cpp)	told	link	test_town_record
+CoopSeamTownEventStarts	EditStep (editloop.cpp)	told	link	test_together_join_after_jump
+CoopSeamTownEventHeld	EditLoop (editloop.cpp)	first	link	test_together_join_after_jump
 CoopSeamVillagerTime	CScene::GetNowVillagerTime (scenevillager.cpp)	told	link	test_time_of_day_menu_town
 CoopSeamSubVillagers	CScene::LoadSubVillager (scenevillager.cpp)	told	link	test_time_of_day_menu_town
 CoopSeamTownPart	EditMapJump (editloop.cpp)	first	link	test_town_part_from_town

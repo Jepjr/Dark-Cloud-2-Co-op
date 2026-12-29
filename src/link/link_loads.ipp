@@ -271,7 +271,8 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         // One whose copy says no standing yet has no group: a first arrival, brought here wherever it is. Any other is taken in where this group stands alone (MayMeet).
         const session::StandingWord &there = l.standings.Of(arriver), &own = l.standings.own();
         const bool fresh = l.offers->SaidBy(arriver).standing.count == 0;
-        const bool elsewhere = fresh ? place != PlaceHere() : there.place != own.place || (place != 0 && place != PlaceHere());
+        const bool walks_in = l.scene_kept && place != 0 && place == l.scene_kept->place; // (it walks the town where a kept scene runs here)
+        const bool elsewhere = fresh ? place != PlaceHere() : there.place != own.place || (place != 0 && place != PlaceHere() && !walks_in);
         const Apart was = sync::Had().apart.Of(arriver);
         const bool by_load = fresh || was == Apart::kDropped || was == Apart::kComesUntold; // (one that lacks all this group did takes it whole, as a first arrival does)
         // (before its In is in force: kept, then out; refused there, or gone in and that arrival over: either way its offer is done with)
@@ -293,7 +294,10 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         }
         std::optional<session::OfferHead> head;
         const session::Barred barred = StateMayFit(l, arriver, refused && !elsewhere);
-        if (place != 0 && !l.state_off && !barred.any() && place == PlaceHere() && OfferState(l, arriver, pads_from, &head) && !head) {
+        if (walks_in && barred.scene && !barred.refused && SceneServes(l)) { // (into the scene, by the state it began from and every frame since)
+            head = l.offers->MakeKept(arriver, pads_from, lockstep.members().Now().in, FarLink(l, arriver));
+        }
+        if (!head && place != 0 && !l.state_off && !barred.any() && place == PlaceHere() && OfferState(l, arriver, pads_from, &head) && !head) {
             continue; // (soon: a menu opening, another's being packed)
         }
         if (!head && in && (over || meets)) { // (in by that offer, at rest by its word: out until the next one)
@@ -324,10 +328,11 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         l.start.heroes[arriver.row()] = character;
         l.comings.Offered(arriver, arrival, l.offers->ArrivalOf(arriver));
         commands.push_back(session::Make(session::InCommand{arriver, pads_from, character, l.start.names[arriver.row()], into_scene}));
-        l.offer_from = head->state ? lockstep.Next() : head->anchor_bytes > 0 ? head->from : -1;
+        l.offer_from = head->state && head->anchor_bytes == 0 ? lockstep.Next() : head->anchor_bytes > 0 ? head->from : -1;
         coop::LogLine("link: offer %u to player %d at frame %lld: its own input from frame %lld, hero %d, %s\n", head->number,
                       arriver.number(), static_cast<long long>(lockstep.Next()), static_cast<long long>(pads_from), character->number(),
-                      head->state              ? "the state as it is now"
+                      head->state && head->anchor_bytes > 0 ? ("the state kept before frame " + std::to_string(head->from) + ", where the scene here began").c_str()
+                      : head->state            ? "the state as it is now"
                       : head->anchor_bytes > 0 ? ("the anchor of frame " + std::to_string(head->from)).c_str()
                                                : "its anchor to come");
     }
@@ -838,6 +843,7 @@ void AreaStart(int loop_no) {
     // one is wanted, as the leader's does: its log trimmed to it (before, a copy not leading kept the anchor it arrived by and
     // logged every frame after it, unbounded while a seat stayed out, and served that old anchor once it led: the review).
     l.scene_anchor = false;
+    SceneKeptOver(l);
     if (!l.due || !state::AreaMode(loop_no) || MeetingWith(l) || (!AnchorWanted(l) && !KeepsForScene(l, loop_no))) {
         return;
     }

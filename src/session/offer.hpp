@@ -134,6 +134,7 @@ struct OfferHead {
     // A friend new in the session under way (s8-drop-in): its bytes are the leader's save as it is now, before F, with the town it starts in,
     // a group of its own from F. No log, no word: nothing is replayed and nobody waits for it (group: the leader's at F, the arriver not in).
     bool          town = false;
+    bool          early = false; // a town's alone: its save is of an earlier frame than `from`, the start of the scene that runs: that world is behind the group's
     bool          far = false; // the arriver is reached over the internet or Steam: it paces its asks by that link's queue (AskPace::Far)
     std::uint32_t pages_bytes = 0;
     Group         group;                    // the member table in force at F (before F's own commands): the arriver in it when
@@ -218,7 +219,15 @@ public:
                         bool far = false);
     void      StateBytes(PlayerNo arriver, std::uint32_t number, std::vector<unsigned char> bytes);
     // The offer by a town (OfferHead::town): its bytes whole now, the log neither read nor held by it.
-    OfferHead MakeTown(PlayerNo arriver, Tick from, const Group &group, std::vector<unsigned char> bytes, bool far = false);
+    OfferHead MakeTown(PlayerNo arriver, Tick from, const Group &group, std::vector<unsigned char> bytes, bool far = false, bool early = false);
+    // A state kept for whoever comes (join-long-scenes): the one before frame `from`, the lockstep's next, as a scene that a jump leads to is about to
+    // begin; the log kept from there, its bytes given once packed. One at a time, beside any anchor. MakeKept: an offer of it, bound at once (nothing
+    // before its bytes are here). An offer made of it outlives DropKept.
+    void                     KeepState(Tick from, const Group &group, const FrameInput (&before)[kMaxPlayers]);
+    void                     KeptBytes(Tick from, std::vector<unsigned char> bytes);
+    std::optional<Tick>      KeptFrom() const; // (with its bytes here)
+    std::optional<OfferHead> MakeKept(PlayerNo arriver, Tick pads_from, wire::PlayerSet in_now, bool far = false);
+    void                     DropKept();
     std::optional<std::vector<unsigned char>> Need(PlayerNo arriver, std::uint32_t number);
     void      PagesBytes(PlayerNo arriver, std::uint32_t number, std::vector<unsigned char> bytes);
     // The place a waiting player's copy named in its newest ask (0: none), and, once, whether that ask let its offer go, and why.
@@ -295,6 +304,7 @@ private:
     wire::PlayerSet                 session_;
     mutable std::mutex              lock_; // the game thread's writes, the reader thread's reads (taken before the Endpoint's)
     std::shared_ptr<const Anchored> anchor_;
+    std::shared_ptr<Anchored>       kept_; // (KeepState)
     std::deque<LoggedFrame>         log_;
     std::optional<Made>             made_[kMaxPlayers];
     bool                            waiting_[kMaxPlayers] = {};

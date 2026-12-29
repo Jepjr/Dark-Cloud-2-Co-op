@@ -44,6 +44,82 @@ bool SceneTakes(const Link &l) {
     return from && l.lockstep->Next() - *from <= kSceneReplayMost;
 }
 
+// A town's scene that starts with no area's start (join-long-scenes): a script's jump to another town and a way from town to town load the town in one
+// step and only ask for its event there (editloop.cpp EditMapJump, CScene::RunEvent), so at the boundary after that step the scene is still to begin and
+// nothing of it is loaded. The state and the save of that boundary are kept, in the load's own time, and every frame since. A friend's game starts in
+// that town by the save, as every newcomer's; it stands there and meets this group as everyone does, and what it is given is that state and the frames:
+// its copy runs the scene itself, so it loads all the scene has. Nobody in the scene waits. The limit is SceneTakes'.
+void SceneKeptOver(Link &l) {
+    if (l.scene_kept) {
+        coop::LogTold(g_told, "row: link scene kept over from=" + std::to_string(l.scene_kept->from) + (l.lockstep ? " next=" + std::to_string(l.lockstep->Next()) : ""));
+        l.scene_kept.reset();
+        if (l.offers) {
+            l.offers->DropKept(); // (one on its way in by it keeps its frames: session Offers)
+        }
+    }
+}
+
+bool SceneServes(const Link &l) {
+    return l.scene_kept && !l.scene_kept->closed && l.offers && l.offers->KeptFrom() == l.scene_kept->from && l.lockstep->Next() - l.scene_kept->from <= kSceneReplayMost;
+}
+
+// A state put here: the scene that runs in it is the giver's kept one, or none (stood 0). This copy cannot give it to others, but its group stands by the
+// same name: cut off in the scene, it and the group stood in two places by their words, and the way back was refused till the scene was over.
+void KeptSceneHeard(Link &l, std::uint64_t stood, session::Tick from) {
+    SceneKeptOver(l);
+    l.town_loaded = false;
+    if (stood != 0) {
+        l.scene_kept = Link::SceneKept{.from = from, .stood = stood, .closed = true};
+    }
+}
+
+// Before each frame's input: the scene's state kept if one is about to begin, or let go as it is over.
+void KeepScene(Link &l) {
+    const bool loaded = std::exchange(l.town_loaded, false);
+    if (l.scene_kept && !loaded && l.scene) {
+        Link::SceneKept &kept = *l.scene_kept;
+        if (kept.packing && kept.packing->done.load()) {
+            coop::LogTold(g_told, "row: link scene kept bytes=" + std::to_string(kept.packing->out.size()) + " next=" + std::to_string(l.lockstep->Next()));
+            if (l.offers && kept.packing->ok) {
+                l.offers->KeptBytes(kept.from, std::move(kept.packing->out));
+            }
+            kept.packing.reset();
+        }
+        if (!kept.closed && l.lockstep->Next() - kept.from > kSceneReplayMost && l.offers) {
+            kept.closed = true; // (its place stays: who walks the town goes on asking, and is served as the scene ends)
+            l.offers->DropKept();
+        }
+        return;
+    }
+    SceneKeptOver(l); // (it is over, or went on to another place)
+    if (!loaded || !l.scene || !l.offers || !l.due || MeetingWith(l) || l.start.session.Without(l.lockstep->members().Now().in).empty()) {
+        return; // (or nobody is left to come)
+    }
+    const auto        began = std::chrono::steady_clock::now();
+    const TownToJoin  town = TownBeforeScene();
+    std::string       why = town.map < 0 ? std::string(JoinWaitLineOf(town.waits).log) : EventReadsUnderWay() ? "a file is being read" : "";
+    Link::SceneKept   kept{.from = l.lockstep->Next(), .place = WalkedPlace(state::TownWalked(), session::kAsksAsItBuilds + 1), .stood = WalkedPlace(state::TownWalked(), 1), .town = town.map};
+    if (why.empty()) {
+        std::optional<state::Anchor> save = state::MakeTownAnchor(town.map, &why);
+        const double                 save_ms = MsSince(began);
+        kept.packing = std::make_unique<StateJob>();
+        NoteRidepodStreams();
+        if (save && state::TakeState(kept.packing->in, nullptr, &why)) {
+            session::FrameInput before[kMaxPlayers];
+            InputsBefore(l, before);
+            kept.save = std::move(*save);
+            kept.packing->beside = BesideState(l, kept.place, kept.stood);
+            l.offers->KeepState(kept.from, l.lockstep->members().Now(), before);
+            coop::LogTold(g_told, "row: link scene kept from=" + std::to_string(kept.from) + " town=" + std::to_string(town.map) + " save_ms=" + std::to_string(save_ms) +
+                                      " ms=" + std::to_string(MsSince(began)));
+            kept.packing->Run(PackState);
+            l.scene_kept = std::move(kept);
+            return;
+        }
+    }
+    coop::LogTold(g_told, "row: link scene not kept next=" + std::to_string(l.lockstep->Next()) + " why=" + why);
+}
+
 // Before an area that opens with a story scene: whether its start is kept for a friend, as a seat is free. No other load is made longer.
 bool KeepsForScene(const Link &l, int loop_no) {
     bool free = false;
@@ -115,6 +191,9 @@ bool NewcomerSaid(Link &l, PlayerNo arriver, std::vector<session::Command> &comm
     if (l.newcomers.Of(arriver) == Newcomer::kAsks) {
         if (SceneTakes(l)) {
             return false; // (it comes into the scene: MakeOffers)
+        }
+        if (SceneServes(l)) {
+            l.join_town = l.scene_kept->town; // (it comes into the scene from its town: KeepScene)
         }
         if (l.join_town < 0) { // (seated to come into a scene that is over, or too long by now: a town as soon as the game names one)
             l.join_town = l.lockstep->Next() % kTownLook == 0 ? JoinTown().map : -1;
@@ -193,11 +272,12 @@ void NewcomerBytes(Link &l) {
             continue;
         }
         const auto began = std::chrono::steady_clock::now();
-        const int  town = JoinTown().map; // (a scene began since it was taken: the town it was taken for)
+        const bool early = SceneServes(l); // (into the scene that runs: by the save of its start, as the town of that state was built)
+        const int  town = early ? l.scene_kept->town : JoinTown().map; // (a scene began since it was taken: the town it was taken for)
         l.join_town = town >= 0 ? town : l.join_town;
         const auto                   document = std::chrono::steady_clock::now();
         std::string                  why;
-        std::optional<state::Anchor> anchor = state::MakeTownAnchor(l.join_town, &why);
+        std::optional<state::Anchor> anchor = early ? std::optional(l.scene_kept->save) : state::MakeTownAnchor(l.join_town, &why);
         if (!anchor) {
             if (!std::exchange(l.no_save_said, true)) {
                 coop::LogLine("link: frame %lld: no save for player %d yet: %s\n", static_cast<long long>(l.due->frame), player.number(), why.c_str());
@@ -212,7 +292,7 @@ void NewcomerBytes(Link &l) {
         anchor->coop = RowsBytes(l, sync::AwayBytes(rows), &record);
         std::vector<unsigned char> bytes = state::AnchorBytes(*anchor);
         const std::size_t          size = bytes.size();
-        const session::OfferHead   head = l.offers->MakeTown(player, l.due->frame + 1, l.lockstep->members().Now(), std::move(bytes), FarLink(l, player));
+        const session::OfferHead   head = l.offers->MakeTown(player, l.due->frame + 1, l.lockstep->members().Now(), std::move(bytes), FarLink(l, player), early);
         l.comings.Offered(player, SessionRow(player).away.number); // (its first word of where it stands is this arrival's: HeardWhere)
         l.newcomers.Offered(player);
         l.offer_from = head.from;
@@ -282,7 +362,8 @@ void StartInTown(Link &l, const session::OfferHead &head) {
     // a later one than the group has, which the leader reads as gone on and serves no more (HeardWhere).
     l.numbered = true;
     l.offers = std::make_unique<session::Offers>(*l.endpoint, l.start.own, l.start.session);
-    ChangeApart(l, {ApartStep{.kind = ApartStep::Kind::kCut, .players = elsewhere.bits()}}, head.from, [](const ApartRecord &) {});
+    // (by the save of a scene's start its world lacks what the group did since: marked, so that it asks, and never serves its older world to anyone)
+    ChangeApart(l, {ApartStep{.kind = ApartStep::Kind::kCut, .players = elsewhere.bits(), .stale = head.early}}, head.from, [](const ApartRecord &) {});
     LookFrom(l, own.in, head.from);
     coop::LogTold(g_told, "row: link join town from=" + std::to_string(head.from) + " replayed=" + std::to_string(l.replayed) + " asks=" + std::to_string(asked.asks) +
                               " ms=" + std::to_string(transport::Endpoint::NowMs() - l.arrival_began_ms));

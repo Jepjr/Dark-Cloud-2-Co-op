@@ -6,6 +6,9 @@ void CoopSeamFramePads() {
     if (link::g_pads_watch != nullptr) {
         link::g_pads_watch();
     }
+    if (std::exchange(link::g_link.event_held, false)) {
+        AskHeldEvent(); // (before the step is summed or a state taken, and with no link too: the scene is not to be lost)
+    }
     PaceFree(false); // (the frame that gave its clock's wait up is over: link_state.ipp StateReturn)
     link::Link &l = link::g_link;
     link::PartsStart(l); // (a join's frames over 30 ms said by their parts: link_frame_parts.ipp)
@@ -91,6 +94,7 @@ void CoopSeamFramePads() {
     if (l.load && l.loading == 0) {
         l.load->Keep(); // (its replay: its players at rest through its word, their pads' input for those frames not given)
     }
+    link::KeepScene(l); // (between two steps, before anything of the next frame is said)
     link::StandingFrame(l); // (first: who offers and who asks goes by it)
     for (PlayerNo player : AllPlayers()) {
         if (!l.start.own.Has(player)) {
@@ -330,8 +334,20 @@ void CoopSeamLoadFloor() {
 
 // EditMapJump, EditGotoInterior, EditExitInterior, before each load starts: the load is of a town's place (sync PlaceLoading: its record's
 // key, as a floor's; s9-town-record), untold with a floor's at the load's end.
+// (by the group's own frame and world, so every copy of it holds the same event; with every seat taken nobody is to come, and nothing is held)
+void CoopSeamTownEventStarts() {
+    link::Link &l = link::g_link;
+    const bool  to_come = l.town_loaded && l.lockstep && !l.start.session.Without(l.lockstep->members().Now().in).empty();
+    l.event_held = to_come && TownBeforeScene().map >= 0 && HoldEventAsked();
+}
+
+int CoopSeamTownEventHeld() {
+    return TakeHeldEvent() ? 1 : 0;
+}
+
 void CoopSeamLoadTown(int map_no, int interior_no) {
     sync::TownLoadTold(map_no, interior_no);
+    link::g_link.town_loaded = true;
     if (map_no >= 0) {
         state::SceneGoes(); // (a map jump, no house's door: the town's own stay in the pool there)
         ArrivalBegins();
@@ -526,6 +542,9 @@ void CoopSeamMovieFrame() {
 void CoopSeamMovieAsked(const char *name, int size, int *captions) {
     const std::string_view movie(name, static_cast<std::size_t>(size));
     if (link::g_link.lockstep) {
+        if (link::g_link.scene_kept) {
+            link::g_link.scene_kept->closed = true;
+        }
         link::g_link.scene_anchor = false; // (it plays inside one frame, which a friend's replay would stand in as long: who comes waits for the scene's end)
         link::EndingPlays(*link::g_link.lockstep, link::g_link.first,
                           movie.ends_with("/end1.mp4")   ? link::EndingScene::kFirst

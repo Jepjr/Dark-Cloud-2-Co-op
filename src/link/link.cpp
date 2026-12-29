@@ -248,6 +248,20 @@ struct Link {
     session::Tick                        anchor_from = -1;
     bool                                 anchor_left = false; // its anchor's place left by a way that starts no area (AnchorLeft), none made since
     bool                                 scene_anchor = false; // the scene that opened its anchor's area runs still, no movie in it so far (SceneTakes)
+    // The scene that a jump, or a way within the town's mode, led to and that runs here (link_newcomer.ipp KeepScene): the state and the save of the frame
+    // boundary before it began, and the frames since in the offers. None: no such scene, or it could not be kept.
+    struct SceneKept {
+        session::Tick             from = 0;   // the frame its state comes before
+        std::uint64_t             place = 0;  // the town, as one who walks there names it with its ask: who comes stands there
+        std::uint64_t             stood = 0;  // ... and as a group's standing names it
+        int                       town = -1;  // its map number: a friend's game starts there by `save`
+        state::Anchor             save;
+        std::unique_ptr<StateJob> packing;    // (none once its bytes are the offers')
+        bool                      closed = false; // nobody new comes into it: a movie played in it, or its frames are too many
+    };
+    std::optional<SceneKept>             scene_kept;
+    bool                                 event_held = false;  // ... and the event it asked for starts a step later (CoopSeamTownEventStarts): asked again as the step is over
+    bool                                 town_loaded = false; // the step just run loaded a town's place (CoopSeamLoadTown)
     session::Tick                        offer_from = -1; // the newest offer's anchor frame (-1: its anchor to come)
     // The return (s7-drop-hold): a copy apart from its group's leader (cut off, or that leader dropped here) asks its
     // leader's copy for an offer at once, as an arriver, and plays on alone meanwhile; its offer whole, its mode ends (the seam

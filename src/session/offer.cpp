@@ -58,6 +58,7 @@ void WriteHead(wire::Writer &w, const OfferHead &head) {
     w.put(static_cast<std::uint8_t>(head.state ? 1 : 0));
     w.put(static_cast<std::uint8_t>(head.by_pages ? 1 : 0));
     w.put(static_cast<std::uint8_t>(head.town ? 1 : 0));
+    w.put(static_cast<std::uint8_t>(head.early ? 1 : 0));
     w.put(static_cast<std::uint8_t>(head.far ? 1 : 0));
     w.put(head.pages_bytes);
     w.put(head.in_now.bits());
@@ -80,6 +81,7 @@ OfferHead ReadHead(wire::Reader &r, std::uint32_t number) {
     head.state = r.within(r.take<std::uint8_t>("head state"), 0, 1, "head state") != 0;
     head.by_pages = r.within(r.take<std::uint8_t>("head by pages"), 0, 1, "head by pages") != 0;
     head.town = r.within(r.take<std::uint8_t>("head town"), 0, 1, "head town") != 0;
+    head.early = r.within(r.take<std::uint8_t>("head early"), 0, 1, "head early") != 0;
     head.far = r.within(r.take<std::uint8_t>("head far"), 0, 1, "head far") != 0;
     head.pages_bytes = static_cast<std::uint32_t>(r.within(r.take<std::uint32_t>("head pages bytes"), 0, kMaxAnchorBytes, "head pages bytes"));
     const std::optional<wire::PlayerSet> in_now = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("head in now"));
@@ -88,6 +90,7 @@ OfferHead ReadHead(wire::Reader &r, std::uint32_t number) {
     head.standing = ReadStanding(r);
     r.fits(head.state || !head.by_pages, "head by pages", 1);
     r.fits(!head.town || (!head.state && head.anchor_bytes > 0), "head town", 1);
+    r.fits(head.town || !head.early, "head early", 1);
     r.fits((head.by_pages && head.anchor_bytes > 0) || head.pages_bytes == 0, "head pages bytes", head.pages_bytes); // (asked by its list)
     head.group = ReadGroup(r);
     r.fits(!head.town || (arriver && !head.group.in.Has(*arriver)), "head town: its arriver in the group", 0);
@@ -219,6 +222,7 @@ void Offers::Log(const LoggedFrame &frame) {
         coop::LogLine("session: offers: frame %lld logged where %lld was next: no frame is logged until the next anchor\n",
                       static_cast<long long>(frame.frame), static_cast<long long>(want));
         anchor_.reset();
+        kept_.reset();
         log_.clear();
         return;
     }
@@ -313,26 +317,7 @@ void Offers::StateBytes(PlayerNo arriver, std::uint32_t number, std::vector<unsi
     SendHeadLocked(arriver);
 }
 
-OfferHead Offers::MakeTown(PlayerNo arriver, Tick from, const Group &group, std::vector<unsigned char> bytes, bool far) {
-    std::lock_guard<std::mutex> hold(lock_);
-    auto                        anchored = std::make_shared<Anchored>();
-    anchored->bytes = std::move(bytes);
-    anchored->from = from;
-    anchored->group = group;
-    OfferHead head;
-    head.number = ++numbers_;
-    head.arriver = arriver;
-    head.pads_from = from + 1; // (a word of the head's alone: its own group's frames are its own, StartInTown)
-    head.in_now = group.in;
-    head.town = true;
-    head.far = far;
-    Bind(head, *anchored);
-    made_[arriver.row()] = Made{head, std::move(anchored)};
-    waiting_[arriver.row()] = false;
-    ++counts_.made;
-    SendHeadLocked(arriver);
-    return head;
-}
+#include "coop/session/offer_kept.ipp"
 
 std::uint64_t Offers::PlaceOf(PlayerNo arriver) const {
     std::lock_guard<std::mutex> hold(lock_);
@@ -418,6 +403,9 @@ Offers::Counts Offers::counts() const {
 
 std::optional<Tick> Offers::OldestLocked() const {
     std::optional<Tick> oldest = anchor_ ? std::optional<Tick>(anchor_->from) : std::nullopt;
+    if (kept_) {
+        oldest = std::min(oldest.value_or(kept_->from), kept_->from);
+    }
     for (const std::optional<Made> &made : made_) { // (a town's reads no log)
         if (const Anchored *one = !made || made->head.town ? nullptr : made->anchor ? made->anchor.get() : made->coming.get(); one != nullptr) {
             oldest = std::min(oldest.value_or(one->from), one->from);
