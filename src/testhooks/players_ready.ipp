@@ -9,6 +9,7 @@ struct ReadySeen {
     std::string table;
     std::string box;
     std::string rings;
+    int         gave_way = 0;
     std::string along;
     std::string wait;
     std::string list;
@@ -46,6 +47,10 @@ void ReadyLines(long long tick) {
         if (shown.question) {
             Say("row: question letters=" + std::to_string(shown.letters));
         }
+    }
+    if (shown.gave_way != 0 && g_ready_said.gave_way == 0) { // (test_ready_box_door.py)
+        g_ready_said.gave_way = shown.gave_way;
+        Say("row: readybox window gave way tick=" + std::to_string(tick));
     }
     if (shown.rings != g_ready_said.rings) {
         g_ready_said.rings = shown.rings;

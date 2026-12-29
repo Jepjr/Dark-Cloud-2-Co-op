@@ -972,6 +972,16 @@ void EventPassOut(PlayerNo player) {
     g_event_in.loop.reset();
 }
 
+bool IsSceneWindow(const ClsMes *mes) {
+    CScene *const scene = PlaceScene();
+    for (int window = 0; scene != nullptr && mes != nullptr && window < (OnFloor() ? kFloorWindows : kTownWindows); ++window) {
+        if (scene->GetMessage(window) == mes) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Whether the event stands at a menu or at words on a window: its script goes on at its player's answer alone.
 static bool WaitsForAnswer(PlayerNo player) {
     if (EventMenuNo(player) != 0) {

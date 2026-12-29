@@ -13,6 +13,8 @@
 //   near <n> <dist> [side]          player n stands dist from the live monster nearest it, facing it, side degrees round it (0: where it faces)
 //   wound <n> <life>                the live monster nearest player n has that life left, where it is
 //   event <script> <number>         that script's event, a place's own, as DC2_ROW_EVENT's with DC2_ROW_SCRIPT (d05_0 25020: a fight's debug start, both linked)
+//   beat <n>                        the live monster nearest player n is beaten by the game's own ask (its death program next)
+//   var <i> <value>                 the monsters' shared script variable i (MONSTER_VAR_MAX on), as their scripts write it
 //   away                            every live monster far off, where it is out of the way
 //   pad <n> [buttons] [lx ly rx ry] what player n's pad (in the lobby, with no link yet: copy n's) holds until told otherwise (the port's own words; nothing: let go)
 //   tap <n> <buttons>               pressed for 4 ticks, then what the pad held
@@ -192,6 +194,16 @@ void LiveCommand(const std::string &line, long long at) {
         LiveSay(at);
         return;
     }
+    if (op == "var") {
+        int index = 0, value = 0;
+        words >> index >> value;
+        if (!words || index < MONSTER_VAR_MAX || index - MONSTER_VAR_MAX >= static_cast<int>(std::size(ActiveMonster->shared_script_vars))) {
+            Say("live: refused: " + line);
+        } else if (coop::CurrentPlace() == coop::Place::kDungeon) {
+            ActiveMonster->shared_script_vars[index - MONSTER_VAR_MAX].i = value;
+        }
+        return;
+    }
     if (op == "row") {
         LocalRow::Setup setup;
         words >> text >> setup.player >> setup.value;
@@ -275,6 +287,12 @@ void LiveCommand(const std::string &line, long long at) {
         float dist = 20.0f, side = 0.0f;
         words >> dist >> side;
         LiveNear(*player, dist, side);
+        return;
+    }
+    if (op == "beat") {
+        if (CActiveMonster *monster = LiveNearest(*player)) {
+            monster->damage_req = ACTION_DAMAGE_REQ_DEAD; // (link_ship.ipp's flames)
+        }
         return;
     }
     if (op == "wound") {

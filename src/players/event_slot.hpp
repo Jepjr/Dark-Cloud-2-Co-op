@@ -23,6 +23,7 @@ struct SaveDocument;
 struct SYSTEM_SCRIPT_INFO;
 class mgCCamera;
 class mgCMemory;
+class ClsMes;
 namespace dc2::io {
 struct FileReadState;
 }
@@ -54,6 +55,8 @@ std::optional<PlayerNo> EventIn(); // whose slot's values the globals hold now
 // copy's draw shows that event (its slot is in).
 bool EventStands(PlayerNo player);
 bool EventOnScreen(PlayerNo player);
+// Whether the window is one of the place's scene's: an event's words or its question.
+bool IsSceneWindow(const ClsMes *mes);
 int                     EventNumber(PlayerNo player); // -1: none runs
 int                     EventThing(PlayerNo player); // the chest or monster it is about (-1: none, or another kind)
 const PlayerEye        &EventEyeBefore(PlayerNo player); // the camera its player had as it began

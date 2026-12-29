@@ -17,6 +17,7 @@
 
 class CCameraControl;
 class CScene;
+class ClsMes;
 
 class CMenuCostumeSel;
 class CMenuInter;
@@ -104,9 +105,12 @@ struct ReadyShown {
     float       x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
     int         letters = 0;      // the question's words as laid out: how many letters
     std::string text;             // the question's words, or the box's rows: "<player> <name>: <answer>", parted by "/"
+    int         gave_way = 0;     // the game's own windows not drawn, as they would have covered it (counted a frame each)
     std::string rings;            // the box's rows' rings: "<player>@<x>,<y>,<w>,<h>" (w 0: not drawn), parted by "/"
 };
 const ReadyShown &ReadyBoxShown();
+// A window of the place's scene is about to be drawn: whether it gives way to the box or the question this frame drew (talk_words.cpp).
+bool ReadyBoxHides(const ClsMes *mes);
 // A test's word: the box draws each asked player's row so many times, so two copies can show it as it is with more players.
 void SetReadyBoxRows(int each);
 // The floor list's window of a pick held for a floor's call (ready_box.cpp CoopSeamSealPickDrawn; mockup limited-floor frame 01): its words

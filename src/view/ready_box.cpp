@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "coop/players/event_slot.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/free.hpp"
 #include "coop/players/player_table.hpp"
@@ -147,6 +148,16 @@ void SetReadyBoxRows(int each) {
 
 const ReadyShown &ReadyBoxShown() {
     return g_ready_shown;
+}
+
+// The boxes are drawn under the game's windows. A story step can come right after the script's own question ("Proceed to the next floor?"),
+// whose window still stands, answered: it covered YES and NO, so it is not drawn while they are up. Nobody asked is in a talk of their own (sync-story BusyWith), so what stands is that one.
+bool ReadyBoxHides(const ClsMes *mes) {
+    if ((!g_ready_shown.box && !g_ready_shown.question) || !IsSceneWindow(mes)) {
+        return false;
+    }
+    ++g_ready_shown.gave_way;
+    return true;
 }
 
 void ReadyBoxesFrame() {

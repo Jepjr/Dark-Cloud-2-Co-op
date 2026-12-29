@@ -22,6 +22,9 @@ int g_words_said = 0;
 using namespace coop;
 
 int CoopSeamMesHidden(ClsMes *mes) {
+    if (ReadyBoxHides(mes)) {
+        return 1;
+    }
     const std::optional<PlayerNo> picker = support::WordsTo(mes);
     if (!picker) {
         if (support::IsWordsWindow(mes)) {
