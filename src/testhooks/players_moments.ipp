@@ -187,6 +187,66 @@ CEditPartsInfo *HouseInfo(CEditMap *map) {
     return nullptr;
 }
 
+// One house on one spot, by the game's own check and calls: said, the player at its door.
+bool HouseStands(CEditMap &map, CEditPartsInfo &info, float (&at)[4], float angle, const LocalRow::Setup &setup, CActionChara &body, long long tick) {
+    float         turn[4]{0.0f, angle, 0.0f, 0.0f};
+    EP_PLACE_INFO rests{};
+    const int     slot = map.CheckEditParts(&info, at, angle, &rests) != 0 ? map.BuildEditParts(info.id) : -1;
+    CEditParts   *house = slot >= 0 ? map.PlaceEditParts(slot, &rests, at, turn, nullptr) : nullptr;
+    CFuncPoint   *door = house != nullptr ? DoorPoint(*house) : nullptr;
+    if (door == nullptr) {
+        return false;
+    }
+    if (house->house != nullptr && setup.value > 0.0f) {
+        house->house->npc_no[0] = static_cast<s32>(setup.value);
+    }
+    EditDataSave();
+    sceVu0FMATRIX to_world;
+    float         stand[4]{door->position[0], door->position[1], door->position[2], 1.0f};
+    house->GetLWMatrix(to_world);
+    sceVu0ApplyMatrix(stand, to_world, stand);
+    body.SetPosition(stand[0], stand[1], stand[2]);
+    char line[200];
+    std::snprintf(line, sizeof line, "row: house id=%d part=%d at %.0f %.0f door=%.1f %.1f %.1f target=%s player %d tick=%lld", info.id, slot, at[0], at[2],
+                  stand[0], stand[1], stand[2], door->event.target, setup.player, tick);
+    Say(line);
+    return true;
+}
+
+// ... and on the grounds a town's parts make (g02's lie turned and at heights of their own, where no spot of the plain search fits): each part
+// that has a floor, round its middle, at the floor's own height and by its own turn.
+bool HouseOnGround(CEditMap &map, const LocalRow::Setup &setup, CActionChara &body, long long tick) {
+    constexpr float kEighth = 0.78539816f;
+    for (int i = 0; i < map.edit_parts_max; ++i) {
+        CEditParts &ground = map.edit_parts[i];
+        if (ground.name[0] == 0 || ground.info == nullptr || ground.info->col_floor.poly_count == 0) {
+            continue;
+        }
+        float at[4]{}, turned[4]{};
+        ground.GetPosition(at);
+        ground.GetRotation(turned);
+        const mgVu0FBOX &floor = ground.info->col_floor.bbox;
+        char             line[200];
+        std::snprintf(line, sizeof line, "row: house ground=%s at %.1f %.1f %.1f turn=%.2f floor=%.1f,%.1f,%.1f to %.1f,%.1f,%.1f", ground.name, at[0], at[1], at[2],
+                      turned[1], floor.min[0], floor.min[1], floor.min[2], floor.max[0], floor.max[1], floor.max[2]);
+        Say(line);
+        for (int one = 0; one < map.info_mngr.parts_info_num; ++one) {
+            CEditPartsInfo *info = map.info_mngr.GetePartsInfo(one);
+            CMapParts      *model = info != nullptr && info->parts_name != nullptr && info->id != EDIT_GEO_NPC_PARTS_ID ? map.GetParts(info->parts_name) : nullptr;
+            if (model == nullptr || DoorPoint(*model) == nullptr) {
+                continue;
+            }
+            for (int spot = 0; spot < 8 * 81; ++spot) {
+                float spot_at[4]{at[0] + static_cast<float>(spot % 9 - 4) * 20.0f, at[1] + floor.max[1], at[2] + static_cast<float>(spot / 9 % 9 - 4) * 20.0f, 1.0f};
+                if (HouseStands(map, *info, spot_at, turned[1] + kEighth * static_cast<float>(spot / 81), setup, body, tick)) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 // DC2_ROW_HOUSE: a villagers' house stands in the Georama town, built and placed by the game's own calls (as CEditMap::
 // InitialPlaceParts places a town's first parts) on the first spot near its middle that takes one, and the player at its door.
 void PlaceAtHouse(LocalRow::Setup &setup, long long tick) {
@@ -202,31 +262,14 @@ void PlaceAtHouse(LocalRow::Setup &setup, long long tick) {
         return;
     }
     for (int spot = 0; spot < 81; ++spot) {
-        float         at[4]{static_cast<float>(spot % 9 - 4) * 100.0f, 0.0f, static_cast<float>(spot / 9 - 4) * 100.0f, 0.0f};
-        float         turn[4]{};
-        EP_PLACE_INFO rests{};
-        const int     slot = map->CheckEditParts(info, at, 0.0f, &rests) != 0 ? map->BuildEditParts(info->id) : -1;
-        CEditParts   *house = slot >= 0 ? map->PlaceEditParts(slot, &rests, at, turn, nullptr) : nullptr;
-        CFuncPoint   *door = house != nullptr ? DoorPoint(*house) : nullptr;
-        if (door == nullptr) {
-            continue;
+        float at[4]{static_cast<float>(spot % 9 - 4) * 100.0f, 0.0f, static_cast<float>(spot / 9 - 4) * 100.0f, 0.0f};
+        if (HouseStands(*map, *info, at, 0.0f, setup, *body, tick)) {
+            return;
         }
-        if (house->house != nullptr && setup.value > 0.0f) {
-            house->house->npc_no[0] = static_cast<s32>(setup.value);
-        }
-        EditDataSave();
-        sceVu0FMATRIX to_world;
-        float         stand[4]{door->position[0], door->position[1], door->position[2], 1.0f};
-        house->GetLWMatrix(to_world);
-        sceVu0ApplyMatrix(stand, to_world, stand);
-        body->SetPosition(stand[0], stand[1], stand[2]);
-        char line[200];
-        std::snprintf(line, sizeof line, "row: house id=%d part=%d at %.0f %.0f door=%.1f %.1f %.1f target=%s player %d tick=%lld", info->id, slot, at[0], at[2],
-                      stand[0], stand[1], stand[2], door->event.target, setup.player, tick);
-        Say(line);
-        return;
     }
-    Say("row: house nowhere (no spot takes it)");
+    if (!HouseOnGround(*map, setup, *body, tick)) {
+        Say("row: house nowhere (no spot takes it)");
+    }
 }
 
 // DC2_ROW_EDITOR (s9-georama-own): first the player stands where the town has room for a house's part; then, its editor open by its own pad, the
