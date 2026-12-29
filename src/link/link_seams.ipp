@@ -474,6 +474,7 @@ void CoopSeamLoadEnd() {
         // on every copy (an arriver's at its anchor's area too), so that step reads the frame's inputs, never a PC's own pad.
         link::JoinTaken(l);
     }
+    coop::DoorArrives();
     coop::FloorArrives();
     coop::LostChaseArrives();
     if (const std::optional<state::LoadCounted> counted = state::LoadRecordEnds(); counted && l.lockstep) { // (an arriver's, linked in it, too)

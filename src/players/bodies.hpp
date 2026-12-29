@@ -45,7 +45,8 @@ short MonsterToLoad(PlayerNo player, const CUserDataManager &user);
 std::optional<int> MeasuredForm(PlayerNo player);
 // A free spot for the player's body round `at`, from the side of who faces yaw there (beside.hpp), on the ground there, clear of walls and of every body; false: none, spot untouched.
 // from_chests: a chest is no nearer to it than that either (0: not asked).
-bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests = 0.0f);
+// drop: how far below `at` its ground may lie.
+bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests = 0.0f, float drop = 40.0f);
 // Whether another player has that point: its body stands there, or walks there on its way in (beside.hpp SpotHeld).
 bool SpotIsHeld(PlayerNo player, const float *point);
 // Everyone else in the place stands beside the first player, on a free spot, turned as it is; between passes. what: the log's word for it.
@@ -56,6 +57,8 @@ void ArrivalBegins();
 // Once a town's arrival event is over: the others stand beside the first player where the event left it. Every step of a town's walk
 // (CoopSeamTownStep), before the bodies' own.
 void ArrivalStep();
+// A town's load is over: whom one door brought together (the game stands each at the door's one point) stand apart. On every copy, before its first frame.
+void DoorArrives();
 // The place's scene (the dungeon's DngMainScene, the town's MainScene), or nullptr.
 CScene *PlaceScene();
 // The texture block of the game's own body on a floor (dng_main.cpp:635).

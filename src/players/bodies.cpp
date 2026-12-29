@@ -789,9 +789,8 @@ bool SpotIsHeld(PlayerNo player, const float *point) {
 // it from its side by the way it faces (beside.hpp), the nearest first, each on ground at its height or a little below, with no wall on the way there
 // and clear of every body, every spot one walks to, every character the scene holds and every event that starts by touch. The world's own state
 // alone, so every copy finds the same one.
-bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests) {
+bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests, float drop) {
     constexpr float kEye = 12.0f;  // the height the way there is looked along: over a step, under a fence's top
-    constexpr float kDrop = 40.0f; // the ground is sought this far below `at`
     CScene         *scene = g_place.scene;
     const auto      character = [&](const float *point) {
         for (int slot = kParts; slot < kDngFreeSlot; ++slot) {
@@ -822,13 +821,13 @@ bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, fl
         sceVu0FVECTOR hit{};
         mgVu0FBOX     box{};
         for (int axis = 0; axis < 3; ++axis) {
-            box.min[axis] = std::min(from[axis], to[axis]) - (axis == 1 ? kEye + kDrop : 10.0f);
+            box.min[axis] = std::min(from[axis], to[axis]) - (axis == 1 ? kEye + drop : 10.0f);
             box.max[axis] = std::max(from[axis], to[axis]) + 10.0f;
         }
         box.min[3] = box.max[3] = 1.0f;
         const int count = scene->GetColPoly(polys.get(), box, 256);
         if (count <= 0 || CheckHit(polys.get(), count, from, to, hit, 0, 1) >= 0 ||
-            CheckHitVertical(polys.get(), count, to, -(kEye + kDrop), hit, 1) < 0) {
+            CheckHitVertical(polys.get(), count, to, -(kEye + drop), hit, 1) < 0) {
             return false; // a wall on the way, or no ground there
         }
         point[1] = hit[1];
@@ -1003,6 +1002,21 @@ static void TakeWayOut(PlayerNo player, PlayerNo resident) {
     swap::TakeValue(player, resident, "OldRot");
 }
 
+// The game stands whoever comes through a door at the door's one point. Alone it stays there; with somebody on that point it stands on the nearest free
+// spot by it (DC1 coop_town.cpp SpotBesideToan, TownSecondSpot), on the door's own level and with no wall between, so the door is a walk away.
+static void StandByDoor(PlayerNo player) {
+    constexpr float     kStep = 12.0f; // (a doorstep: no further down, for there may be no way up again)
+    CActionChara *const body = BodyRow(player).object;
+    sceVu0FVECTOR       at{}, spot{};
+    body->GetPosition(at);
+    if (!SpotIsHeld(player, at) || !FreeSpotBeside(player, at, body->rotation[1], spot, 0.0f, kStep)) {
+        return;
+    }
+    body->SetPosition(spot);
+    body->ResetDAPosition();
+    Say("players: player %d stands by the door, somebody is at it: %.1f %.1f %.1f", player.number(), spot[0], spot[1], spot[2]);
+}
+
 // ... and it stands inside that door, as the game's own way in puts one (mapjump.cpp SetInteriorDoorPos; the scene's camera left as it
 // is: whoever is in looks on), in its own pass, so it is a member by then.
 static void StandInside(PlayerNo player) {
@@ -1015,6 +1029,7 @@ static void StandInside(PlayerNo player) {
     g_place.scene->active_camera = camera;
     BodyRow(player).object->ResetDAPosition();
     EndOwnPass();
+    StandByDoor(player);
 }
 
 // Where a floor's own way in puts its players (the part "way32" to "way35", beside which the game's script stands them), a free spot by
@@ -1116,6 +1131,7 @@ static bool JoinAtDoor(PlayerNo player) {
         StandAtFloorStart(player, BodyRow(resident->player()).object);
     } else if (inside == 0) {
         part = StandOnGround(player, door.at, BodyRow(resident->player()).object) ? part : 0;
+        StandByDoor(player);
     }
     BattleParamater.SetChrNo(GetUserDataMan()->active_chr_no);
     swap::Leave(player, false);
@@ -2026,6 +2042,17 @@ void ArrivalBegins() {
     g_arrival.reset();
     if (Resident()) { // (bodies stand from the place before; at a place's start there are none, and JoinPlace says where it stood them)
         g_arrival.emplace();
+    }
+}
+
+void DoorArrives() {
+    if (g_place.place != Place::kTown || g_arrival || InPass()) { // (a map jump's: ArrivalStep)
+        return;
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (InPlace(player) && !IsResident(player) && BodyRow(player).object != nullptr) {
+            StandByDoor(player);
+        }
     }
 }
 
