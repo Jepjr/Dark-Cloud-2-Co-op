@@ -1,0 +1,13 @@
+# port/src/object/world/editevent.cpp from Chronicle's port/src/object/world/editevent.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editevent.cpp
+base port/src/object/world/editevent.cpp
+from d3783c9ff01df067dba2a12ec4b808ca71d78a24
+to 93ae5267e7df6bcac62ddb20a9dd6a36d769aa23
+@@ -123,0 +124,4
++static void HouseDoorKeep() {
+=339 5e976e7ba6a3a9df
++}
++
+@@ -339,1 +343,1
+- 5e976e7ba6a3a9df
++                CoopSeamTownEditKeep(HouseDoorKeep);

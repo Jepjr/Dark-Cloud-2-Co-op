@@ -24,6 +24,8 @@
 #include "coop/players/event_program.hpp"
 #include "coop/players/event_rooms.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/georama_own.hpp"
+#include "coop/players/house_acts.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/players.hpp"
@@ -115,14 +117,15 @@ struct EventSlot {
     int        cuts = 0; // how many of the player's events were called off on this floor (view menu.cpp CoopSeamDngFadeStep)
     int        thing = -1; // the chest it opens, the monster it talks to (-1: another kind)
     int        talk[3]{}; // what the press on a monster noted for the script (EdEventInfo.monster_talk)
-    float      stone[2][4]{}; // the geostone's place and turn as it began
+    float      stone[2][4]{}; // the geostone's place and turn as it began; a house's window: where the house stood
     PlayerEye  before; // the camera its player had as it began (_GET_BEFORE_CAMERA_*), the same on every copy
     int        menu_no = 0; // the menu it asked last, counted on through the floor's events (1 to 99)
     LoopValues loop;
     CSceneEventData asked; // whom a town's talk's press found, or a floor's door: what its script asks for as the triggered event
     std::array<std::int8_t, kVillagers> holds{}; // the holds its script has on each villager now (CVillagerData::stay counts everyone's: another may speak to the same one)
     bool            menu = false; // a town's talk waits for its player's own menu
-    CEditEvent      box; // a town's chest or book as the game steps it (town_box.ipp)
+    CEditEvent      box; // a town's chest or book, or a house's window, as the game steps it (town_box.ipp)
+    int             end_code = 0; // ... how its window ended (MenuEndCode), as its player's copy said it
     bool            frees = false; // ... and whom it is with is free for the others meanwhile (a shop's keeper; one who waits for an item or a word is not)
     char            keyword[64]{}, topic[128]{}; // what a name entry its script opens asks for (SetEventKeyword), and the word it is right with
     int             keyword_code = 0;
@@ -492,7 +495,7 @@ void LetThingsGo() {
 void Empty(EventSlot &slot) {
     slot.runs = slot.starting = slot.gave = slot.menu = slot.kept = slot.told = slot.silent = false;
     slot.event_no = slot.thing = -1;
-    slot.waits = slot.keyword_code = 0;
+    slot.waits = slot.keyword_code = slot.end_code = 0;
     slot.holds.fill(0);
     slot.box.Reset();
     slot.frees = false;
@@ -588,19 +591,26 @@ void PutThingBack(const EventSlot &slot) {
         box.lid_open = 0.0f;
         box.flags &= ~kShutBits; // (it stood open: its lock and its trap were paid)
     }
-    if (slot.event_no == DNG_EVENT_GEOSTONE && GeoStone.flag != 0) {
-        if (GeoStone.CObjectFrame::frame != nullptr) {
-            GeoStone.CObjectFrame::frame->DeleteReference();
+    if (slot.event_no == DNG_EVENT_GEOSTONE && ::GeoStone.flag != 0) {
+        if (::GeoStone.CObjectFrame::frame != nullptr) {
+            ::GeoStone.CObjectFrame::frame->DeleteReference();
         }
-        GeoStone.SetPosition(const_cast<float *>(slot.stone[0]));
-        GeoStone.SetRotation(const_cast<float *>(slot.stone[1]));
-        GeoStone.anime = 1;
+        ::GeoStone.SetPosition(const_cast<float *>(slot.stone[0]));
+        ::GeoStone.SetRotation(const_cast<float *>(slot.stone[1]));
+        ::GeoStone.anime = 1;
         if (NowFloorInfoPtr != nullptr && (NowFloorInfoPtr->flag & kStoneTaken) != 0) {
-            GeoStone.SetFlag(0); // (its message is over: taken)
+            ::GeoStone.SetFlag(0); // (its message is over: taken)
         } else if (!slot.told) {
             GetSaveData()->SetBitFlag(kStoneFlag, 0); // (it stands where it stood: nobody has taken it)
         }
     }
+}
+
+constexpr int kTownBox = EDIT_LOOP_EVENT_EDIT_EVENT; // the number the game asks CEditEvent by
+
+// A house's window (town_box.ipp).
+bool IsHouse(const EventSlot &slot) {
+    return slot.event_no == kTownBox && (slot.asked.event.flag & FUNC_EVENT_ED_DOOR) != 0;
 }
 
 void EventPart(PlayerNo player, state::Fields &fields) {
@@ -617,6 +627,8 @@ void EventPart(PlayerNo player, state::Fields &fields) {
     fields.Field("holds", slot.holds.data(), sizeof slot.holds);
     const int marks = slot.marks.no_music << 16 | static_cast<u16>(slot.marks.spot);
     fields.Field("marks", &marks, sizeof marks);
+    const int house = IsHouse(slot) ? slot.box.type << 16 | slot.box.step << 8 | slot.end_code : 0;
+    fields.Field("house", &house, sizeof house);
     fields.Field("menu", &slot.menu_no, sizeof slot.menu_no);
     fields.Field("mode", &slot.loop.mode, sizeof slot.loop.mode);
     fields.Field("pause", &slot.loop.pause, sizeof slot.loop.pause);
@@ -846,13 +858,17 @@ bool AnyTownChest() {
 
 bool BeginBox(PlayerNo player) {
     CScene &scene = *PlaceScene();
-    if (OnFloor() || !OwnEvents() || scene.event_run == 0 || scene.event_no != kTownBox || (scene.event_data.event.flag & FUNC_EVENT_DOOR) != 0 ||
-        (scene.event_data.event.flag & (FUNC_EVENT_TREASURE_BOX | FUNC_EVENT_BOOK)) == 0) {
+    if (OnFloor() || !OwnEvents() || scene.event_run == 0 || scene.event_no != kTownBox) {
+        return false;
+    }
+    const int  flag = scene.event_data.event.flag;
+    const bool house = AsksHouse(scene.event_data);
+    if (!house && ((flag & FUNC_EVENT_DOOR) != 0 || (flag & (FUNC_EVENT_TREASURE_BOX | FUNC_EVENT_BOOK)) == 0)) {
         return false;
     }
     const CSceneEventData asked = scene.event_data;
     const bool            chest = (asked.event.flag & FUNC_EVENT_TREASURE_BOX) != 0;
-    const int             thing = chest ? asked.map_event.point_no : -1;
+    const int             thing = chest ? asked.map_event.point_no : house ? asked.map_event.parts_no : -1;
     scene.event_run = 0; // (its player's own, or a press that asks nothing: another opens that chest)
     bool opened = false;
     for (PlayerNo has : AllPlayers()) {
@@ -865,7 +881,15 @@ bool BeginBox(PlayerNo player) {
     EventSlot &slot = SlotOf(player);
     slot.thing = thing;
     slot.asked = asked;
+    if (house) {
+        house::PartAt(thing)->GetLocalPos(slot.stone[0]);
+    }
     return slot.runs;
+}
+
+bool HouseWindowOpen(PlayerNo player) {
+    const EventSlot &slot = SlotOf(player);
+    return slot.runs && IsHouse(slot) && slot.box.type == EDIT_EVENT_TYPE_HOUSE_DOOR && slot.box.step > EDIT_HOUSE_DOOR_STEP_OPEN_MENU;
 }
 
 bool BeginSpot(PlayerNo player) {
@@ -909,8 +933,8 @@ void BeginEvent(PlayerNo player, int event_no) {
     if (OnFloor()) {
         std::ranges::copy(EdEventInfo.monster_talk, slot.talk);
         slot.asked = DngMainScene->event_data; // (as the press left it: the next player's look may write it)
-        GeoStone.GetPosition(slot.stone[0]);
-        GeoStone.GetRotation(slot.stone[1]);
+        ::GeoStone.GetPosition(slot.stone[0]);
+        ::GeoStone.GetRotation(slot.stone[1]);
     }
     slot.told = GetSaveData()->GetBitFlag(OnFloor() ? kStoneFlag : kCameraFlag) != 0;
     slot.before = TickRow(player).pad.eye;
@@ -1052,6 +1076,10 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
         CallEventOff(player, kNotHeard);
         return;
     }
+    if (IsHouse(SlotOf(player)) && !HouseStands(SlotOf(player))) {
+        CallEventOff(player, "its house is not there any more");
+        return;
+    }
     if (SlotOf(player).menu) { // (its menu is open: the talk waits for the menu's answer)
         return;
     }
@@ -1079,7 +1107,7 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
             start(slot.event_no);
         }
         if (PortTownControlMode == WalkMode()) {
-            LogLine("players: player %d's own %s did not start", player.number(), IsBox(slot) ? "chest or book" : "talk");
+            LogLine("players: player %d's own %s did not start", player.number(), KindOf(slot));
             if (saves) {
                 PutMarks(marks);
             }
@@ -1089,7 +1117,7 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
     } else {
         WholeIn(player);
         if (IsBox(slot)) {
-            StepBox(slot);
+            StepBox(player, slot);
         } else {
             run();
         }
@@ -1113,7 +1141,7 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
     }
     scene.fade.FadeStep();
     if (ModeNow() == WalkMode()) {
-        LogLine("players: player %d's own %s is over", player.number(), IsBox(slot) ? "chest or book" : "talk");
+        LogLine("players: player %d's own %s is over", player.number(), KindOf(slot));
         Over(player);
         return;
     }
@@ -1128,6 +1156,7 @@ void TalkAsksMenu(PlayerNo player) {
     EventSlot &slot = SlotOf(player);
     slot.menu = g_event_in.whole == player;
     slot.frees = MenuArg.open_type == MENU_OPEN_SHOP;
+    slot.end_code = MENU_END_NONE;
 }
 
 // Two entries may be open at once, each on its own copy, and the game keeps one question: each event's lies in its slot till its menu opens.
@@ -1326,6 +1355,9 @@ void AnswerEventMenu(PlayerNo player, int menu_no, int item_no) {
         LogLine("players: player %d's item %d is not there any more: nothing picked", player.number(), item_no);
         item_no = -1;
     }
+    if (IsHouse(SlotOf(player))) {
+        SlotOf(player).end_code = std::max(item_no, 0); // (view menu.cpp EventMenuAnswers: its window's end in the item's place)
+    }
     std::ranges::fill(MenuArg.result, 0);
     MenuArg.result[0] = item_no; // (as the menu's close leaves it: the script may read it, _GET_MENU_PARAM)
     if (use) {
@@ -1364,7 +1396,7 @@ void CallEventOff(PlayerNo player, const char *why) {
             SphedaCut(player);
         }
     } else if (IsBox(SlotOf(player))) {
-        PutBoxBack(SlotOf(player));
+        PutBoxBack(player, SlotOf(player));
     } else {
         if (SlotOf(player).kept) {
             EndByScript(player);

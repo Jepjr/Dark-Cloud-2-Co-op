@@ -564,6 +564,8 @@ CoopSeamMakeBoardDrawn	CommonBoardDraw (menudraw.cpp)	told	view	fast: players
 CoopSeamShopBuy	CShopMenu::KeyStep (menushop.cpp)	told	view	test_own_event_shop_town
 CoopSeamShopSell	CShopMenu::KeyStep (menushop.cpp)	told	view	test_own_event_shop_town
 CoopSeamShopRefused	CShopMenu::KeyStep (menushop.cpp)	first	view	test_own_event_shop_last_town
+CoopSeamHouseMove	CRemovalMenu::KeyStep (editmenu.cpp)	told	view	test_house_window_town
+CoopSeamHousePage	CRemovalMenu::KeyStep (editmenu.cpp)	first	view	test_house_window_town
 CoopSeamShopSongOver	CShopMenu::KeyStep (menushop.cpp)	first	view	test_own_event_shop_town
 CoopSeamWalkSpeed	HumanMoveIF, MonsterMoveIF (actionchara.cpp); CharaControl (editctrl.cpp)	told	players	test_mod_number_walk_town
 CoopSeamDamageTaken	CActionChara::CheckDamage (actionchara.cpp)	told	players	test_mod_number_hit_and_locked_walk_floor

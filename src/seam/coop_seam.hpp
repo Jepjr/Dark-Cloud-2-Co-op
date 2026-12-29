@@ -488,6 +488,12 @@ void CoopSeamShopSell(CGameDataUsed *item, int count, int total, int mode);
 class CShop;
 void CoopSeamShopRefused(int &refuse, int &item_no, const CShop &goods, short &back);
 int  CoopSeamShopSongOver();
+// A house's window (editmenu.cpp CRemovalMenu::KeyStep; view own_house.cpp; house-window-own). HouseMove, told before the page's own two lines: who lives in
+// the house of that part, and who moves in (0: the one there leaves); in a player's own window it is its act. HousePage, before the frame's keys: the page's
+// list and its questions follow the world, where another player moved somebody (remake, reload: the page's own, its list and its person anew).
+void CoopSeamHouseMove(int part, int lives, int moves_in);
+class CRemovalMenu;
+void CoopSeamHousePage(CRemovalMenu &page, int &remake, int &reload);
 // What a player's own menu does to the aquarium's fish (s9-aquarium-acts), each told before its lines run, the fish as its place in the
 // save: put in from the bag (menusys.cpp), taken out, moved to another tank, fed (its food's item), trained by a fight, dead (menuaqua.cpp),
 // bred (both parents; recipe 1770 moves the lines of the last four that a step runs into routines), named (nameregi.cpp), and its health's

@@ -87,11 +87,14 @@ bool TalkIsWithTaken();
 // A town's: the talk, or the save, the player's press asked of the scene (CScene::RunEvent) is that one's own, and nothing is asked of the scene any more. False:
 // none was asked, or a talk waits for the others' to end.
 bool BeginTalk(PlayerNo player);
-// The same for a town's chest or book, asked in the player's walk (town_box.ipp); a chest that another player opens asks nothing. A door stays the town's.
+// The same for a town's chest or book, or a house's window (its door's Building Info), asked in the player's walk (town_box.ipp); a chest that another
+// player opens asks nothing, and a house has room for everyone at its window. Any other door stays the town's, and so does the walk into the house.
 bool BeginBox(PlayerNo player);
 // A spot of the town that is its player's own (town_spots.ipp), just asked by that player's press or walk: begun, or a press that asks nothing (another
 // has it). false: not begun, or no such spot; the ask stands where it is the town's.
 bool BeginSpot(PlayerNo player);
+// Whether the player has a house's window open, the town as it stood kept for its end (georama_own.cpp AnotherEditorOpen).
+bool HouseWindowOpen(PlayerNo player);
 // Whether a player has a town's chest open: the part it stands on keeps its place (link link_words.ipp, sync-items SettleTown).
 bool AnyTownChest();
 // Its tick, in its player's pass (view talk.cpp CoopSeamTownTalks). TalkAsksMenu: inside it, the menu its script asks for is its player's own

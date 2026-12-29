@@ -11,6 +11,9 @@
 #include "coop/players/place_anime.hpp"
 #include "coop/players/player_table.hpp"
 
+class CEditMap;
+class CScene;
+
 namespace coop {
 
 // Whether each builder here has an editor of its own: members in a town. False: the plain game.
@@ -95,6 +98,13 @@ struct Hand {
     float at[4]{};
 };
 Hand HandOf(PlayerNo player);
+
+// The town's map as the Georama has it; nullptr: the scene's is none.
+CEditMap *EditMapOf(CScene *scene);
+// A house's window (town_box.ipp) keeps the town as a build does (CoopSeamTownEditKeep), and its end has told what changed: another still open starts
+// from here. HouseWindowCut: it ends before its end, so the game's own lines of a build's end tell it, as LeaveEditor.
+void HouseWindowTold(PlayerNo player);
+void HouseWindowCut(PlayerNo player);
 
 // In a draw's BuilderPass of the player's: the projection its editor set in its last step (the pass puts the world's back).
 void DrawBuilderProjection(PlayerNo player);

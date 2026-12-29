@@ -255,6 +255,7 @@ void AskInvention(PlayerNo player, int card, int item_no);
 void AskMaking(PlayerNo player, const MakeNote &note);
 void CloseOwnInvent(PlayerNo player);
 void ResetOwnInvent(PlayerNo player);
+void ResetOwnHouse(PlayerNo player); // (own_house.cpp) the record registry's line
 void OwnShopOpens(PlayerNo player); // (own_shop.cpp) its shop's page opens here: what was refused before it is not said on it. Also the record registry's line.
 void ResetRodPage(); // the Bait board on an Item page (rod_page.cpp): the record registry's line
 void ResetActsView(PlayerNo player);

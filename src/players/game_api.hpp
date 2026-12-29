@@ -232,6 +232,10 @@ void CoopGameJumpPay();
 void CoopGameShopRoom(CUserDataManager *user, CDataCommon *common, int item_no, int &room);
 void CoopGameShopBuy(CShop *shop, CUserDataManager *user, int item_no, int num, int total);
 void CoopGameShopSell(CShop *shop, CGameDataUsed *item, int num, int total);
+// recipe 3001: editmenu.cpp's lines of a house's window (CRemovalMenu::KeyStep) for one who leaves the house and one who moves in, each moved whole into a
+// routine, reachable (house_acts.cpp).
+void CoopGameHouseLeave(CUserDataManager *user, CEditHouse *house);
+void CoopGameHouseMoveIn(CUserDataManager *user, CEditHouse *house, int npc);
 // dungeon_eye.cpp: a player's first-person view over, as every change of hero ends it (trade_bodies.ipp).
 void ResetEyeView(CActionChara *chara);
 // menusys.cpp: a second weapon of the rod's holder in the bag, no header declares it (rod.cpp).

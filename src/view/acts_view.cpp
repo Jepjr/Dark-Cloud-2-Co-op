@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "coop/players/house_acts.hpp"
 #include "coop/players/menu_writes.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -57,6 +58,9 @@ std::vector<Span> Region() {
         if (CFuncPoint *const point = map->func_point.Search("e277"); point != nullptr) {
             spans.push_back(Span{reinterpret_cast<unsigned char *>(&point->enable), sizeof point->enable});
         }
+    }
+    if (CEditHouse *const house = PortLoopNo == LOOP_EDIT && MenuArg.open_type == MENU_OPEN_REMOVAL ? house::HouseAt(MenuArg.param[0]) : nullptr; house != nullptr) {
+        spans.push_back(Span{reinterpret_cast<unsigned char *>(&house->npc_no[0]), sizeof house->npc_no[0]}); // (its window's: house_acts.hpp)
     }
     return spans;
 }
@@ -156,7 +160,7 @@ std::string NameOffset(const std::vector<Span> &spans, std::size_t offset) {
                     std::snprintf(text, sizeof text, "save+0x%zx", in_save);
                 }
             } else {
-                std::snprintf(text, sizeof text, "%s", PortLoopNo == LOOP_EDIT ? "the shop's point" : i == 2 ? "practice_actions" : "floor_status");
+                std::snprintf(text, sizeof text, "%s", PortLoopNo == LOOP_EDIT ? "the shop's point or the house" : i == 2 ? "practice_actions" : "floor_status");
             }
             return text;
         }

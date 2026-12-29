@@ -1,0 +1,36 @@
+# port/src/object/world/editmenu.cpp from Chronicle's port/src/object/world/editmenu.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editmenu.cpp
+base port/src/object/world/editmenu.cpp
+from 56d6ca8cb034b48463e019d46aee5065af41c835
+to 95c17f1ddb1f9e8d34f350f0895d58c326ab4b7e
+@@ -5167,0 +5168,18
++static void HouseLeave(CUserDataManager *MenuUserDataManPtr, CEditHouse *house) {
+=5379 a3a4cf82a5d0f1bd
+=5380 7dbf6b0550f30cef
++}
++
++static void HouseMoveIn(CUserDataManager *MenuUserDataManPtr, CEditHouse *house, int select_npc) {
+=5495 d71c61a5f1d9cd9b
+=5496 d8bf07af9b00eddc
++}
++
++void CoopGameHouseLeave(CUserDataManager *user, CEditHouse *house) {
++    HouseLeave(user, house);
++}
++
++void CoopGameHouseMoveIn(CUserDataManager *user, CEditHouse *house, int npc) {
++    HouseMoveIn(user, house, npc);
++}
++
+@@ -5198,0 +5217,1
++    CoopSeamHousePage(*this, remake, reload);
+@@ -5379,2 +5398,2
+- a3a4cf82a5d0f1bd
+- 7dbf6b0550f30cef
++                                CoopSeamHouseMove(place_no, house->npc_no[0], 0);
++                                HouseLeave(MenuUserDataManPtr, house);
+@@ -5495,2 +5514,2
+- d71c61a5f1d9cd9b
+- d8bf07af9b00eddc
++                    CoopSeamHouseMove(place_no, house->npc_no[0], select_npc);
++                    HouseMoveIn(MenuUserDataManPtr, house, select_npc);

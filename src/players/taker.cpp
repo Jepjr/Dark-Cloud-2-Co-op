@@ -840,6 +840,19 @@ ChestEvent ChestEventNow() {
     return ChestEvent{runs, runs && g_chest_openings.givings != g_chest_openings.givings_at_begin, g_chest_openings.opened_before, EventChests()};
 }
 
+void HouseEntered(PlayerNo player) {
+    g_event_takers.lock_gone = false;
+    g_event_takers.begun = WorldSteps();
+    Slot(Taken::kTownEvent) = player;
+    NoteEventBegins();
+    ++PortTownLockChara; // (editloop.cpp EditStepLock)
+    LogLine("players: player %d goes in at a house's door from its window", player.number());
+}
+
+void TownAsksFor(PlayerNo player) {
+    Take(Taken::kEvent, player);
+}
+
 void TakerStart() {
     state::AddPlayerPart("event takes", EventTakesPart);
 }

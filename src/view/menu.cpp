@@ -364,7 +364,8 @@ void EventMenuAnswers() {
     if (EventMenuNo(*g_menu.owner) != g_menu.event_menu) {
         return; // (its event was called off: there is nothing to answer)
     }
-    const int item = std::clamp<int>(MenuArg.result[0], -1, 9998) + 1;
+    const int answer = MenuArg.open_type == MENU_OPEN_REMOVAL ? MenuArg.end_code : MenuArg.result[0]; // (a house's window answers with how it ended)
+    const int item = std::clamp<int>(answer, -1, 9998) + 1;
     g_menu.close_act = PlayerAct{ActKind::kEventMenu, ActPlace{ActPlaceKind::kNone, item % 100, 0}, ActPlace{ActPlaceKind::kNone, item / 100, 0},
                                  ActPlace{ActPlaceKind::kNone, g_menu.event_menu, 0}, 0};
 }

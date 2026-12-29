@@ -71,6 +71,7 @@
 #include "coop/players/own_life.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/seal.hpp"
+#include "coop/players/house_acts.hpp"
 #include "coop/players/shop_acts.hpp"
 #include "coop/players/support.hpp"
 #include "coop/players/swap_set.hpp"
@@ -630,6 +631,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kEventSilent: LetSilentGo(act); break;
         case ActKind::kBuy:
         case ActKind::kSell: shop::Run(player, act, a); break;
+        case ActKind::kHouse: house::Run(player, act); break;
         case ActKind::kRidepodVoice:
         case ActKind::kPhotosSeen: writes::RunMark(player, act); break;
         case ActKind::kFloorPick: seal::RunPick(player, act); break;

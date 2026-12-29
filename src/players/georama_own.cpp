@@ -12,6 +12,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/parts_held.hpp"
 #include "coop/players/players.hpp"
@@ -64,11 +65,6 @@ Builder BuilderOf(PlayerNo player) {
 
 bool InEditor(int loop_mode) {
     return loop_mode == EDIT_LOOP_EDIT || loop_mode == EDIT_LOOP_EDIT_PRE_MENU || loop_mode == EDIT_LOOP_EDIT_MENU;
-}
-
-CEditMap *EditMapOf(CScene *scene) {
-    CMap *map = scene != nullptr ? scene->GetMap(scene->active_map) : nullptr;
-    return map != nullptr && std::strcmp(map->Iam(), "CEditMap") == 0 ? static_cast<CEditMap *>(map) : nullptr;
 }
 
 // An editor's static of the passing player's (a line of the swap set), or nullptr.
@@ -125,11 +121,33 @@ bool AnotherEditorOpen(std::optional<PlayerNo> player) {
         if (beside.mode != 0 && beside.map == GetMainMapNo()) {
             return true;
         }
+        if (each != player && HouseWindowOpen(each)) { // (who lives in a house counts for it too)
+            return true;
+        }
     }
     return false;
 }
 
 } // namespace
+
+CEditMap *EditMapOf(CScene *scene) {
+    CMap *map = scene != nullptr ? scene->GetMap(scene->active_map) : nullptr;
+    return map != nullptr && std::strcmp(map->Iam(), "CEditMap") == 0 ? static_cast<CEditMap *>(map) : nullptr;
+}
+
+void HouseWindowTold(PlayerNo player) {
+    if (AnotherEditorOpen(player)) {
+        KeepEditAnalyze();
+    }
+}
+
+void HouseWindowCut(PlayerNo player) {
+    if (g_mode_end == nullptr || InInterior() != 0 || EditMapOf(PlaceScene()) == nullptr || AnotherEditorOpen(player)) {
+        return;
+    }
+    int event = -1;
+    g_mode_end(event);
+}
 
 void SetBuilderLooks(BuilderLooks looks) {
     g_looks = looks;

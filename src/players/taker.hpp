@@ -123,6 +123,10 @@ bool SceneFilesAsked();
 
 // The record registry's line (start.cpp) and the checksum's part (TakerStart).
 void ResetEventTakers(PlayerNo player);
+// A house's window (town_box.ipp) hands its player's way in to the town, whose event the door is, as if just asked and begun at it; and what it asks of
+// the town at its end is asked by its player. Each in that one's pass.
+void HouseEntered(PlayerNo player);
+void TownAsksFor(PlayerNo player);
 void TakerStart();
 
 } // namespace coop
