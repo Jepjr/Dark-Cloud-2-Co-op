@@ -60,6 +60,9 @@ std::uint32_t HelpCalls(PlayerNo player);
 bool BagHolds(PlayerNo player, int item_no);
 // The fallen player a standing member of the place may revive now: lying down, in the place, within the game's check reach of its body.
 std::optional<PlayerNo> FallenBeside(PlayerNo reviver);
+// The passing player's confirm press in its event check (taker.cpp), where the game's own check found nothing for it: beside a fallen player it is
+// the revive question's and nothing else's, never on to the hero's blow; its own copy brings the question up (view down_box.cpp).
+void TakeRevivePress(PlayerNo player);
 
 // What a fallen player's box pays for its way out (kDownLeave's quantity).
 enum class DownPay : int { kHalf = 1, kEscapePowder = 2 };

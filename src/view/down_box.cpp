@@ -168,14 +168,14 @@ void BoxFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presses) {
     }
 }
 
-// The question beside a fallen player: its opening Cross and its keys.
+// The question beside a fallen player: its keys. The Cross that opens it is the step's to take from the hero (players TakeRevivePress).
 void QuestionFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presses) {
     const bool                    free = InPlace(player) && BoxFree(player, Question::kRevive);
     const std::optional<PlayerNo> beside = free ? FallenBeside(player) : std::nullopt;
     if (!box.fallen) {
         own.up.Down();
         own.over = false;
-        if (beside && (presses & PAD_CROSS) != 0) { // (it comes up, its pointer on NO: a press held from before takes nothing)
+        if (beside && TickRow(player).revive_asks == beside) { // (it comes up, its pointer on NO: a press held from before takes nothing)
             box.fallen = beside;
             box.question_age = 0;
             box.question_choice = kNo;

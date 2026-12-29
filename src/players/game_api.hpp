@@ -96,7 +96,7 @@
 // SearchEquipType, IsItemtypeWhoisEquip, CheckFishingWeapon, SetFishingGamePreEquip (userdata.hpp), MenuUserParam (menusys.hpp), CheckTrushWeapon.
 // A breakdown shown (downs.cpp): FxScriptMan (dng_main.hpp) and CEffectScriptMan's LoadBaseEffSpt, CreateEffSpt, DeleteEffSpt, Step, slot,
 // head, tail, texb_used, texb_num, _EFF_SCRIPT's prev and next (effscript.hpp); CActionChara's SetMotion, muteki_time, damage_req with
-// ACTION_DAMAGE_REQ_*; PadCtrl and PAD_BTN_CONFIRM.
+// ACTION_DAMAGE_REQ_*; PadCtrl (its btn's config and value) and PAD_BTN_CONFIRM; CheckRunEvent, GamePad__2.
 // A monster form's block (form_guard.cpp): CEffectScriptMan's base, SearchBaseNo, EFF_SPT_BASE's base_no and texb,
 // now, DeleteEffSpt; _EFF_SCRIPT's texb, user_id and value; CActionChara's guard_flag, prog, prog_no, menu_flag, AllDeleteDamage; CCharacter2's
 // GetKeyListPtr, now_key, motion_status with CHARA_MOTION_* (character.hpp); GetMonsterHengeParam.

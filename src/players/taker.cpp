@@ -25,6 +25,7 @@
 #include "coop/core/stream_channels.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/entrance.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
@@ -818,6 +819,9 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
             CScene *const scene = DngMainScene;
             const bool    door = scene->event_run != 0 && IsDoor(scene->event_no);
             const int     asked = door ? scene->event_no : BattleAreaScene->script.event_no;
+            if (player && scene->event_run == 0 && asked == before) {
+                TakeRevivePress(*player);
+            }
             if (!player || !OwnEvents() || (!door && asked == before)) {
                 return;
             }

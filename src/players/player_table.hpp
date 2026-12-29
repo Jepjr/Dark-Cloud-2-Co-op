@@ -565,6 +565,7 @@ struct PlayerTickRow {
     PlayerInput pad;
     bool        pad_image = false; // the pad's GamePad__2 and PadCtrl image is in the player's swap copy (BuildPadImages, once a read)
     bool        asked_menu = false; // the player's pad asked for a menu this tick: its key pass is left out (the game's rule for the asker)
+    std::optional<PlayerNo> revive_asks; // the fallen player its press was taken for this tick (downs.hpp TakeRevivePress): its question comes up
     PlayerTradeInput trade;         // what the player said about a hero trade this tick
     // (its own asks of the world are the step's kept asks once handed on: players.hpp KeepAsks)
     PlayerHeld  held;               // its own menu, pause or question, as its tick's input carries it

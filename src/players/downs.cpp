@@ -52,6 +52,7 @@
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/coop_settings.hpp"
+#include "coop/players/free.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/leave.hpp"
@@ -393,6 +394,26 @@ std::optional<PlayerNo> FallenBeside(PlayerNo reviver) {
         }
     }
     return std::nullopt;
+}
+
+// DC1's rule (DCO-280, coop_interact_marks.ipp ReviveTakesCross): offered, the Cross is the revive, no swing; a chest or a door in reach has it
+// first, which here the game's own check has said already. As that check, only when the hero is free for one (CheckRunEvent, no eye view): a press in
+// a blow goes on to the blow's. The step decides, on every copy alike; the button held on is no press of the ticks after (PlayerInput.previous).
+void TakeRevivePress(PlayerNo player) {
+    if (PadCtrl.Btn(PAD_BTN_CONFIRM) == 0 || DngStatus.eye_view || MainChara__2 == nullptr || !MainChara__2->CheckRunEvent() ||
+        NotFree(player, Question::kRevive) != nullptr) {
+        return;
+    }
+    const std::optional<PlayerNo> beside = FallenBeside(player);
+    if (!beside) {
+        return;
+    }
+    const int confirm = PadCtrl.btn[PAD_BTN_CONFIRM].config & PAD_CTRL_BUTTON_MASK; // (the button, as CPadControl::Update reads it)
+    GamePad__2.pad[0].button &= ~confirm;
+    for (auto &entry : PadCtrl.btn) { // (every name the game has for it: the blow's, the charge's)
+        entry.value = (entry.config & PAD_CTRL_BUTTON_MASK) == confirm ? 0 : entry.value;
+    }
+    TickRow(player).revive_asks = beside;
 }
 
 void DownLeave(PlayerNo player, int pay) {
