@@ -1170,6 +1170,9 @@ void CoopSeamTownEditSwitch(void (*turn)(int &, int &, CCharacter2 *&, CCameraCo
 void CoopSeamTownEditPreMenu(void (*pre)(int &, int &), int &open_menu, int &menu_mode);
 void CoopSeamTownEditDraw(void (*draw)());
 void CoopSeamTownEditHands(CScene *scene);
+// EditDrawCore, after the walk's draw of the shadows and bodies (the game's lines, moved unchanged): on a builder's screen the same draw, of everybody
+// here who does not build, and of the townsfolk (geo-see-each-other). Nothing with nobody else here. (The name draw is what steplint knows a draw by.)
+void CoopSeamTownBodiesSeen(void (*draw)(mgCTextureManager *, mgCTexture *&, CCharacter2 *&), mgCTextureManager *tex_manager, mgCTexture *&screen, CCharacter2 *&chara);
 // A placing animation is set going in that place of the game's list; and whether the one there is another builder's than the one whose editor
 // is in (non-zero: it neither hides this builder's part in hand nor ends with this builder's undo, menu, start or end).
 void CoopSeamPlaceAnimeSet(int place);

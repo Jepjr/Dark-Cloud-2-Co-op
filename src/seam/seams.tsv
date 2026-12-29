@@ -434,6 +434,7 @@ CoopSeamTownEditSwitch	EditLoop	first	view	test_georama_own_walks_on
 CoopSeamTownEditPreMenu	EditLoop	first	view	test_georama_own_walks_on
 CoopSeamTownEditDraw	EditLoop	first	view	test_georama_own_walks_on
 CoopSeamTownEditHands	EditDraw (editloop.cpp)	told	view	test_georama_hands_seen
+CoopSeamTownBodiesSeen	EditDrawCore (editloop.cpp), after the walk's draw of the bodies	told	view	fast: builder-view
 CoopSeamPlaceAnimeSet	EditSetPlaceAnime (editeff.cpp)	told	players	place-anime
 CoopSeamPlaceAnimeBeside	EditNowPlaceAnime, EditInitPlaceAnime (editeff.cpp)	first	players	place-anime
 CoopSeamPlaceEffectsKept	EditInitPlaceEffect (editeff.cpp)	first	view	test_georama_own_walks_on

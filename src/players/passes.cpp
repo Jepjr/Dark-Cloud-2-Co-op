@@ -7,6 +7,7 @@
 // nothing else happens: the plain game. Nothing of a rule is copied here.
 #include "coop/seam/coop_seam.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -107,6 +108,7 @@ struct ViewPass {
     std::optional<PlayerNo>   player;
     bool                      exchanged = false;
     std::optional<ViewWrites> guard;
+    bool                      left_out[kMaxPlayers]{}; // whose bodies its draw of them leaves out, by row (BodiesInView; none outside it)
 };
 ViewPass g_view_pass;
 // LOCAL, lifetime: process. The write guard's counts.
@@ -270,7 +272,7 @@ template <class Fn> void WithBodyIn(bool hid, Fn &&block) {
 
 // A draw of the player's body, on a copy whose screen its event is or is not.
 template <class Fn> void DrawBody(std::optional<PlayerNo> player, Fn &&draw) {
-    if (player && AsideInScene(*player)) {
+    if (player && (g_view_pass.left_out[player->row()] || AsideInScene(*player))) {
         return;
     }
     WithBodyIn(player && HidByOwnEvent(*player) && !EventOnScreen(*player), draw);
@@ -437,6 +439,27 @@ bool BesideViewPass(PlayerNo player, const std::function<void(PlayerNo)> &block)
         swap::EnterView(*outer);
     }
     return true;
+}
+
+void BodiesInView(const bool (&shown)[kMaxPlayers], const std::function<void()> &draw) {
+    if (g_passing.in_pass || !g_view_pass.player || !ResidentHolds()) {
+        return;
+    }
+    // (the member out, its values as they are now, as BesideViewPass: its own guard judges them when it ends)
+    const std::optional<PlayerNo> outer = g_view_pass.exchanged ? g_view_pass.player : std::nullopt;
+    if (outer) {
+        swap::Leave(*outer, false);
+    }
+    for (const PlayerNo player : AllPlayers()) {
+        g_view_pass.left_out[player.row()] = !shown[player.row()];
+    }
+    fisher::ViewOut(); // (a walker's screen draws the bodies with nobody's fishing in)
+    draw();
+    fisher::ViewIn(*g_view_pass.player);
+    std::ranges::fill(g_view_pass.left_out, false);
+    if (outer) {
+        swap::EnterView(*outer);
+    }
 }
 
 ViewWrites::ViewWrites() : fields_(swap::ValueFieldCount()), before_(swap::ValueSnapshot()) {

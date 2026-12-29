@@ -428,6 +428,9 @@ std::optional<PlayerNo> ViewPassPlayer();
 // whole copy in and under a write guard of its own; the view pass's member is in again after. False: not run (inside a step pass,
 // the plain game, a player not here, or the view pass's own member).
 bool BesideViewPass(PlayerNo player, const std::function<void(PlayerNo)> &block);
+// Inside the view pass of a builder: a draw of the town's bodies, as a walker's screen runs it (each body in its own draw pass, that view pass's
+// member out meanwhile), with only the players of `shown` (by row) in it. Not run inside a step pass, or with no view pass.
+void BodiesInView(const bool (&shown)[kMaxPlayers], const std::function<void()> &draw);
 // The write guard of code run for a copy's view (design-principles B1, B2; s6-review R2): while one lives the code may read
 // the players' values and may write only view statics. At its end every value field of the swap set (the summed ones) and
 // the party bits are put back as they were at its start, and a field found changed is counted and named: the rows hold the

@@ -6,10 +6,13 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "coop/players/bodies.hpp"
+#include "coop/players/builder_view.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/player_table.hpp"
@@ -268,6 +271,33 @@ void CoopSeamTownEditHands(CScene *scene) {
         if (player != view && Builds(player)) {
             BesideViewPass(player, DrawHandBeside);
         }
+    }
+}
+
+// EditDrawCore, on a builder's screen (its view pass; its own editor in): the walk's own draw of the shadows and the bodies, for the walkers and the
+// townsfolk (DC1's CoopGeoramaDrawWalker, CoopGeoramaDrawVillagers). The town steps them for every copy; the game only leaves them out of the
+// mode's picture. A townsperson is not drawn past 800 from the camera (scenevillager.cpp StepVillager), and the editor's stands 850 away as it
+// opens: for this draw they have no such distance, as the game has it for a character of SCENE_CHARA_NO_DIST.
+void CoopSeamTownBodiesSeen(void (*draw)(mgCTextureManager *, mgCTexture *&, CCharacter2 *&), mgCTextureManager *tex_manager, mgCTexture *&screen, CCharacter2 *&chara) {
+    const std::optional<PlayerNo> view = ViewPassPlayer();
+    CScene *const                 scene = GetMainScene();
+    if (!view || scene == nullptr || IsEditMode() == 0 || !Builds(*view)) {
+        return;
+    }
+    const BuilderSees sees = SeenByBuilder(*view, InPlace, Builds);
+    if (!sees.people) {
+        return;
+    }
+    std::vector<std::pair<CCharacter2 *, float>> far;
+    for (int slot = 0; slot < static_cast<int>(std::size(scene->chara)); ++slot) {
+        if (CCharacter2 *const one = scene->GetCharacter(slot); one != nullptr && one->GetFarDist() > 0.0f) {
+            far.emplace_back(one, one->GetFarDist());
+            one->SetFarDist(-1.0f);
+        }
+    }
+    BodiesInView(sees.walker, [&] { draw(tex_manager, screen, chara); });
+    for (const auto &[one, dist] : far) {
+        one->SetFarDist(dist);
     }
 }
 

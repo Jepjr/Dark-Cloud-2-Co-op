@@ -25,7 +25,8 @@
 //   mark | back                     where every player and monster stands is kept | put back
 //   still <name>                    this tick's picture: still-<name>.png in each copy's folder
 //   film <name> <every> | cut       every n-th tick filmed into <name>\ in each copy's folder | no more (series_row.cpp)
-//   say                             where everybody stands, and the maps loaded
+//   townsfolk <map|-1>              the townsfolk that map has now (-1: the map with the most) are loaded into this town, by the game's own load
+//   say                             where everybody stands, a town's townsfolk with them, and the maps loaded
 constexpr long long kLiveAhead = 12; // (past the most ticks one copy is ahead of the other: script_reads.cpp kLeastAfter)
 constexpr long long kLiveTap = 4;
 
@@ -131,6 +132,16 @@ void LiveSay(long long at) {
                       own.of != nullptr ? own.yaw / kLiveDegree : -999.0f, at);
         Say(line);
     }
+    CScene *const town = coop::CurrentPlace() == coop::Place::kTown ? GetMainScene() : nullptr;
+    for (int i = 0; town != nullptr && i < town->villager_mngr.data_num; ++i) {
+        const CVillagerData *const one = town->villager_mngr.GetData(i);
+        CCharacter2 *const         stood = one != nullptr && one->vlgr_id >= 0 ? town->GetCharacter(one->chara_id) : nullptr;
+        if (float pos[4]{}; stood != nullptr) {
+            stood->GetPosition(pos);
+            std::snprintf(line, sizeof line, "live: townsperson %d at %.1f %.1f %.1f tick=%lld", static_cast<int>(one->vlgr_id), pos[0], pos[1], pos[2], at);
+            Say(line);
+        }
+    }
     if (const CScene *const scene = GetMainScene(); scene != nullptr) { // (the maps that stand loaded: a town's, its parts')
         std::string maps;
         for (const CSceneMap &held : scene->map) {
@@ -218,6 +229,27 @@ void LiveCommand(const std::string &line, long long at) {
     }
     if (op == "say") {
         LiveSay(at);
+        return;
+    }
+    if (op == "townsfolk") {
+        CScene *const town = coop::CurrentPlace() == coop::Place::kTown ? GetMainScene() : nullptr;
+        if (!(words >> number) || town == nullptr) {
+            Say("live: refused: " + line);
+            return;
+        }
+        int ids[64]{};
+        CVillagerPlaceInfo *places[64]{};
+        const auto          many = [&](int map) { return town->villager_mngr.GetAppearVlgr(GetSaveData()->game_progress, town->GetNowVillagerTime(), map, ids, places); };
+        if (number < 0) {
+            int most = -1;
+            for (int map = 0; map < 200; ++map) {
+                if (const int here = many(map); here > most && here <= 32) { // (as many as the game's own load has room for)
+                    most = here;
+                    number = map;
+                }
+            }
+        }
+        Say("live: townsfolk of map " + std::to_string(number) + ": " + std::to_string(town->LoadVillager(number, 0x4E))); // (the game's literal: EditLoop)
         return;
     }
     if (op == "var") {

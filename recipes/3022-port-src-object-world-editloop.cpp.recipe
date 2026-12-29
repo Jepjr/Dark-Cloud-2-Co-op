@@ -1,0 +1,41 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 6bb29de8f1feedaeb3a904d32a8d81aef82f4102
+to 189e7ebc05b2376e4f7a284954afdc0121e89130
+@@ -2978,0 +2979,17
++static void TownBodies(mgCTextureManager *tex_manager, mgCTexture *&screen, CCharacter2 *&chara) {
+~3195 e98185c2033208c2|    |
+~3196 e0b4dd0d0d6a708a|    |
+~3197 19270de4c6b94de7|    |
+~3198 4fd101fc1b25e1ec|    |
+~3199 c15cc6da09262571|    |
+~3200 658e3fd32066d811|    |
+=1115 165b5390fc1d2e16
++
+=1117 7cc246c81266a86c
+~3204 b4c2bc135d0dda4f|        |
+~3205 cca3924f32a59179|        |
++    }
++
+~3208 38c221158ead49be|    |
++}
++
+@@ -3195,14 +3212,1
+- e98185c2033208c2
+- e0b4dd0d0d6a708a
+- 19270de4c6b94de7
+- 4fd101fc1b25e1ec
+- c15cc6da09262571
+- 658e3fd32066d811
+- 2e18bcc12ac7fdc3
+- e3b0c44298fc1c14
+- 7cc8179a3a9aa581
+- b4c2bc135d0dda4f
+- cca3924f32a59179
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 38c221158ead49be
++        TownBodies(tex_manager, screen, chara);
+@@ -3209,0 +3214,1
++    CoopSeamTownBodiesSeen(TownBodies, tex_manager, screen, chara);
