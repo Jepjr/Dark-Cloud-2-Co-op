@@ -8,10 +8,12 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <optional>
 
 #include "coop/core/player_types.hpp"
 
+class CRunScript;
 class CSphida;
 
 namespace coop {
@@ -29,6 +31,7 @@ bool TryEnds(PlayerNo player);    // its tick has run, its slot in: its try is o
 bool RoundWaits(PlayerNo player); // before its tick, its slot in: whether that is so
 void RoundAsks(PlayerNo player);  // its tick has run, its slot in: its par is used up and its screen begins to go out
 bool TryHolds(PlayerNo player, int event_no); // that press would take everyone on, and somebody is in a shot: it asks nothing
+std::shared_ptr<void> AnswersAhead(const CRunScript &script, int event_no); // the same answers for that script as it is asked ahead (story_place.cpp); null: none are due
 bool WayOnAsked(int event_no);    // the floor's event of that number is the scene their tries end in
 void AsAnswered(int event_no, const std::function<void()> &start); // ... begun: the script's shot answered, for it was played
 bool IsSphedaEvent(int event_no);

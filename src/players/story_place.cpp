@@ -24,6 +24,7 @@
 #include "coop/players/players.hpp"
 #include "coop/players/scene_cast.hpp"
 #include "coop/players/script_host.hpp"
+#include "coop/players/shot.hpp"
 
 namespace coop {
 namespace {
@@ -35,14 +36,10 @@ constexpr HeroId kPersons[] = {HeroId(HeroId::Kind::Max), HeroId(HeroId::Kind::M
 
 // SHARED, lifetime: tick. What the event asked ahead would do, filled by its commands while it runs (Ask) and read right after: from
 // the shared save alone, the same on every copy; nothing is kept between two asks.
-struct Ahead {
-    bool story = false;   // a save flag changed
-    bool speaks = false;  // it opens a message window
-    bool jumps = false;   // another map
+struct Ahead : EventAsked {
     int  flag = -1;       // the save flag it would change; -1: another map
     int  hero = -1;       // the person it is asked for (USER_CHARA); -1: the one who plays
-    bool motions = false; // it puts motions on the player
-    std::string pack;     // ... the first such pack's file, and the name it is loaded by
+    std::string pack;     // the first pack of motions it puts on the player: its file, and the name it is loaded by
     std::string pack_name;
     bool fits = true;     // and the person's model holds them
     std::string script;   // the script it goes on in ("<map>/<file>.stb"), and the program there
@@ -225,6 +222,10 @@ int Answer(int no, dc2::script::RunArguments arguments, int count) {
         g_ahead.speaks = true;
     } else if (no == EVENT_EXT_MAP_JUMP) {
         g_ahead.jumps = true;
+    } else if (no == EVENT_EXT_CMRS_SET_POS || no == EVENT_EXT_CTRLC_ROT_BACK) { // (a shot of a scene's; a turn of the players' own camera to a place)
+        g_ahead.shots = true;
+    } else if (no == EVENT_EXT_GOTO_MENU && count >= 1) {
+        g_ahead.menu = dc2::script::RunInteger(arguments);
     } else if (no == EVENT_EXT_GOTO_EDIT && count >= 1 && g_ahead.town < 0) {
         g_ahead.town = dc2::script::RunInteger(arguments++);
         g_ahead.town_event = count > 1 ? dc2::script::RunInteger(arguments) : -1;
@@ -250,7 +251,7 @@ int Answer(int no, dc2::script::RunArguments arguments, int count) {
 
 // One program of a module, until it is over, has nothing left to say (done), or only waits.
 void RunAhead(const std::string &module, int event_no, const std::function<bool()> &done) {
-    script_host::Run<&Answer>(module, event_no, kMostSteps, false, done);
+    script_host::Run<&Answer>(module, event_no, kMostSteps, false, done, [event_no](const CRunScript &script) { return AnswersAhead(script, event_no); });
 }
 
 // The script module a map runs (mapjump.cpp LoadMapScript: the villagers' houses share Georama's, the copy's language first).
@@ -288,7 +289,12 @@ std::optional<std::string> ModuleOfScript(const std::string &script) {
 void Ask(std::optional<std::string> module, int event_no, int hero, const std::function<bool()> &done, const PlaceAhead *floor = nullptr,
          const std::vector<int> &seen = {}) {
     constexpr int kMostScripts = 4;
-    g_ahead = Ahead{.hero = hero, .floor = floor, .seen = seen, .only_plain = g_ahead.only_plain};
+    const bool only_plain = g_ahead.only_plain;
+    g_ahead = Ahead{};
+    g_ahead.hero = hero;
+    g_ahead.floor = floor;
+    g_ahead.seen = seen;
+    g_ahead.only_plain = only_plain;
     g_asking = true;
     for (int scripts = 0; module && event_no >= 0 && scripts < kMostScripts && !done(); ++scripts) {
         g_ahead.script.clear();
@@ -364,10 +370,8 @@ const Told &AskedFloor(int stage, int floor, int from) {
     return told;
 }
 
-// (An arrival that sets a flag and no more is the game's own note, no scene: Palm Brinks and the channel's entrance set and clear flag
-// 40 each time. A scene speaks, or puts motions on the player: s01's first walk in says nothing.)
 bool TownSceneAsked() {
-    return (g_ahead.story && (g_ahead.speaks || g_ahead.motions)) || g_ahead.jumps;
+    return g_ahead.ToCome();
 }
 
 // The place's own arrival event asked; g_ahead holds what it said last.
@@ -444,18 +448,24 @@ std::optional<std::vector<int>> ScenesAtLoad(int map, int from) {
 
 // The scene of that event in that script, and whose it is (story_place.hpp StorySceneFor).
 static SceneFor SceneOf(const std::optional<std::string> &module, int event_no) {
-    SceneFor scene;
-    bool     anyones = true; // (every hero's model holds the motions it would put on them)
+    SceneFor   scene;
+    EventAsked asked;
+    bool       anyones = true; // (every hero's model holds the motions it would put on them)
     for (const HeroId hero : kPersons) {
         Ask(module, event_no, hero.chr_no(), [] { return !g_ahead.fits || (g_ahead.story && g_ahead.motions); });
+        if (g_ahead.fits) {
+            asked = g_ahead;
+        }
         if (g_ahead.fits && !g_ahead.story && !g_ahead.motions) {
-            return {}; // (a talk: no scene, whoever it is asked for)
+            return {.asked = asked}; // (a talk: no hero's scene, whoever it is asked for)
         }
         anyones = anyones && g_ahead.fits;
         scene.story = scene.story || (g_ahead.fits && g_ahead.story);
         scene.persons |= g_ahead.fits && g_ahead.motions ? 1u << hero.chr_no() : 0u; // (one it has no motions for is not who it is about)
     }
-    return scene.story || !anyones ? scene : SceneFor{.any_heros = scene.persons != 0};
+    scene = scene.story || !anyones ? scene : SceneFor{.any_heros = scene.persons != 0};
+    scene.asked = asked;
+    return scene;
 }
 
 SceneFor StorySceneFor(int event_no) {

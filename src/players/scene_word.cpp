@@ -1,9 +1,6 @@
 // scene_word.cpp: scene_word.hpp. Jep, 2026-12-27.
 #include "coop/players/scene_word.hpp"
 
-#include <algorithm>
-#include <iterator>
-
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
@@ -17,11 +14,6 @@
 namespace coop {
 namespace {
 
-// The events that are no scene wherever their camera looks, by number: a town's save point, and a floor's doors opened by a key (d04's 345, the star
-// key's 340, the web's 348: own-event.md). The floor's list, load and walk-in are one event of their own (FloorListEvent).
-constexpr int kSavePoint = 400, kKeyDoors[] = {340, 345, 348};
-constexpr int kTownArrival = 100; // (after every door: editloop.cpp EditLoop)
-
 bool OfGroup(PlayerNo player) {
     return roster::In(player) && InLinkGroup(player);
 }
@@ -30,26 +22,6 @@ bool OfGroup(PlayerNo player) {
 // nobody's, so EventRuns alone does not know it), or a floor not in its field yet. A player's own talk is none of it.
 bool WayGoesOn() {
     return LeaveUnderWay() || EventRuns() || SceneShown() || AskedNow().event || (CurrentPlace() == Place::kDungeon && !WorldInField());
-}
-
-bool NoScene(int event_no) {
-    if (CurrentPlace() == Place::kDungeon) {
-        return FloorListEvent() || std::ranges::find(kKeyDoors, event_no) != std::end(kKeyDoors);
-    }
-    return event_no == kSavePoint || (event_no == kTownArrival && !EventMarks());
-}
-
-// The script shows it by a camera of its own: one that looks at none of the players here.
-bool OwnCamera() {
-    bool any = false;
-    for (PlayerNo player : AllPlayers()) {
-        CActionChara *const body = InPlace(player) ? BodyOf(player) : nullptr;
-        if (body != nullptr && SceneLooksAt(*body)) {
-            return false;
-        }
-        any = any || body != nullptr;
-    }
-    return any;
 }
 
 } // namespace
@@ -69,7 +41,7 @@ bool SceneLooksAt(CActionChara &body) {
 std::optional<SceneWord> SceneWordNow(SceneSeen &seen) {
     const bool here = CurrentPlace() != Place::kNone;
     const bool shown = here && SceneShown();
-    seen.on = (shown && (seen.on || EventIsScene() || (!NoScene(EventNumberNow()) && OwnCamera()))) || (seen.on && here && EventGoesOn());
+    seen.on = (shown && (seen.on || EventIsScene())) || (seen.on && here && EventGoesOn());
     if (seen.on) {
         seen.way = {}; // (the scene's own word from here)
     } else if (seen.way.goer && !(OfGroup(*seen.way.goer) && WayGoesOn())) {

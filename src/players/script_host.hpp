@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -38,7 +39,9 @@ constexpr std::array<dc2::script::RunFunction, sizeof...(kNo)> Commands(std::int
 
 // That program, until it is over, `done` says so, or it waited most_steps times. skip_scene: at its first wait the scene it is in is
 // skipped as the game skips one (CRunScript::skip): its commands dropped to the scene's end, and the program goes on after it.
-template <auto kAnswer> void Run(const std::string &module, int event_no, int most_steps, bool skip_scene, const std::function<bool()> &done) {
+// with: what is to hold of the script while it runs, made once it is loaded (shot.hpp AnswersAhead).
+using With = std::function<std::shared_ptr<void>(const CRunScript &script)>;
+template <auto kAnswer> void Run(const std::string &module, int event_no, int most_steps, bool skip_scene, const std::function<bool()> &done, const With &with = {}) {
     std::string                                               handle = luau_runtime::MakeHandle(module);
     std::array<dc2::script::RunFunction, EVENT_EXT_FUNC_NUM> commands = Commands<kAnswer>(std::make_integer_sequence<int, EVENT_EXT_FUNC_NUM>());
     std::array<RS_STACKDATA, 16>                              values{};
@@ -47,6 +50,7 @@ template <auto kAnswer> void Run(const std::string &module, int event_no, int mo
     const FewInterrupts                                       few;
     script.ext_func(commands.data(), static_cast<int>(commands.size()));
     if (script.load(std::span<u8>(reinterpret_cast<u8 *>(handle.data()), handle.size()), values, calls) && script.check_program(event_no) != 0) {
+        const std::shared_ptr<void> held = with ? with(script) : nullptr;
         const int state = script.run(event_no);
         for (int steps = 0; state == 1 && script.end == 0 && steps < most_steps && !done(); ++steps) {
             if (skip_scene && steps == 0) {

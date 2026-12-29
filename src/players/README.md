@@ -51,6 +51,7 @@ place whose scene is still to come takes everyone (link CoopSeamTownDoorTaken); 
 that hero's player is elsewhere (taker.cpp StoryHeld). A floor's arrival is its dungeon's event 1010, followed to the town's map where
 the floor is one; its answers are kept while the save's flags stay (`AskFloorsAhead`: one floor a frame, asked by the link before any
 "yes"), and its opening runs as its hero's, whether or not a player took the event (taker.cpp `FloorArrives`).
+event_asked.hpp: whether an event is a scene everyone here watches, by what its script does: the one answer of the split window, the takers and the way ahead.
 scene_fails.hpp: a scene whose hero could not be loaded ends for everyone in it, and each player's own hero is loaded again until it is there.
 scene_flags.hpp: the save flags a cut talk had turned for the scene it was about to go on in.
 scene_cast.hpp: a scene that puts a hero's story motions on "the player" has its cast in it: no other player's body is drawn beside it (`AsideInScene`), however it began.

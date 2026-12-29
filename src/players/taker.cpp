@@ -55,6 +55,7 @@ namespace coop {
 namespace {
 
 constexpr int kTaken = 3; // Taken's count
+constexpr int kTownArrival = 100; // (after every door: editloop.cpp EditLoop)
 
 // SHARED, lifetime: floor. The taker of the place's event and of its sub game, by Taken: set by the step when a member's own
 // pass asks one (NoteAsked, the game's RunEvent in a pass), used up when the event or sub game is over, a place starts, or its
@@ -67,7 +68,6 @@ struct EventTakers {
     bool                    scene = false;   // the event that runs is the story's scene from its start (EventIsScene), over all its scripts
     SceneEnds               ends;            // ... and its hero could not be loaded: it ends (EndSceneWithNoHero)
     SceneCast               cast;            // ... and has its heroes in it by itself: the other players' bodies are not in its picture (AsideInScene)
-    bool                    marks = false;   // ... changes a save flag, as asked ahead (EventMarks)
     std::optional<PlayerNo> asker;           // who set off the event that runs, where its scene is another's hero's (StoryHeld)
     std::optional<PlayerNo> jumper;          // whose event just ended on a jump (TakeJumper: the same step)
     std::optional<PlayerNo> editor;          // whose event just ended by opening the Georama mode (TakeEditor: the same step)
@@ -196,7 +196,7 @@ void NoteShown(std::array<signed char, std::extent_v<decltype(CScene::chara)>> &
 // An event begins: no story yet, and the scene's characters as they stand.
 void NoteEventBegins() {
     g_event_takers.story = false;
-    g_event_takers.scene = g_event_takers.marks = false;
+    g_event_takers.scene = false;
     g_event_takers.cast.Begins();
     g_event_takers.ends.Begins();
     g_event_takers.left = false;
@@ -256,8 +256,8 @@ void HerosSceneBegins(int event_no, unsigned persons) {
 
 // A floor's own event past its arrival (a door, a boss), never held: a floor waits for nobody.
 void FloorSceneBegins(int event_no) {
-    // (The valley's scene of a shot is Max's in each of its ends: asked ahead, its script would play the shot.)
-    const SceneFor scene = WayOnAsked(event_no) ? SceneFor{.persons = 1u << HeroId(HeroId::Kind::Max).chr_no(), .story = true} : StorySceneFor(event_no);
+    const SceneFor scene = StorySceneFor(event_no);
+    g_event_takers.scene = SceneFromStart(scene.asked, {.pressed = EventTakerNow().has_value(), .arrival = FloorWayEvent(event_no)});
     g_event_takers.cast.Asked(scene.persons != 0 && scene.story);
     HerosSceneBegins(event_no, scene.persons);
 }
@@ -267,10 +267,13 @@ void FloorSceneBegins(int event_no) {
 // is asked once and may place the player and fade the screen in, and one that goes on in another script has begun: each runs, as its
 // hero's if that one is here. One whose hero nobody plays runs with the game's own (SceneHeroIn). A place whose arrival has a scene takes everyone in (StoryDoor).
 bool StoryHeld(int event_no, bool can_wait) {
-    const auto [persons, story, any_heros] = SceneOf(event_no);
-    g_event_takers.marks = g_event_takers.marks || story;
+    const SceneFor scene = SceneOf(event_no);
+    const unsigned persons = scene.persons;
+    const bool     story = scene.story;
+    const bool     from_start = SceneFromStart(scene.asked, {.pressed = can_wait, .arrival = event_no == kTownArrival});
+    g_event_takers.scene = g_event_takers.scene || (from_start && !can_wait); // (one a player asked for: below, once it is not held)
     if (persons == 0) {
-        if (any_heros) { // (set off by a hero it is that one's; a monster has none of its motions)
+        if (scene.any_heros) { // (set off by a hero it is that one's; a monster has none of its motions)
             HerosSceneBegins(event_no, 1u << HeroId(HeroId::Kind::Max).chr_no() | 1u << HeroId(HeroId::Kind::Monica).chr_no());
         }
         return false;
@@ -284,7 +287,7 @@ bool StoryHeld(int event_no, bool can_wait) {
         return true;
     }
     g_event_takers.story = story;
-    g_event_takers.scene = g_event_takers.scene || story;
+    g_event_takers.scene = g_event_takers.scene || from_start;
     g_event_takers.cast.Asked(story);
     const int  person = std::countr_zero(persons);
     const auto plays = [&](PlayerNo player) {
@@ -607,7 +610,7 @@ std::optional<PlayerNo> EventTakerNow() {
 }
 
 bool EventIsScene() {
-    return g_event_takers.scene;
+    return SceneNow(g_event_takers.scene, EdEventInfo.skip_state != EVENT_SKIP_NONE, FloorListEvent());
 }
 
 bool AsideInScene(PlayerNo player) {
@@ -620,10 +623,6 @@ bool AsideInScene(PlayerNo player) {
 
 bool SceneHasNoHero() {
     return g_event_takers.ends.on && !EventIn();
-}
-
-bool EventMarks() {
-    return g_event_takers.marks;
 }
 
 bool EventGoesOn() {
@@ -1028,6 +1027,7 @@ void CoopSeamDngEventSetup(void (*setup)(SYSTEM_SCRIPT_INFO *), SYSTEM_SCRIPT_IN
     NoteChestsBefore();
     const bool taken = !Plain() && TakerOf(Taken::kEvent);
     g_event_takers.ends.Begins(); // (one that nobody took too)
+    g_event_takers.scene = false;
     if (taken) { // (a floor's event that goes on in another script starts inside its loop, never here)
         NoteEventBegins();
     }

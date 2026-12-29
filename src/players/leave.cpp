@@ -32,8 +32,8 @@
 namespace coop {
 namespace {
 
-// The events whose question leads out of their place, by map and number (port\src\luau\map; a lint of them: the list was made by
-// reading every script that changes the place). rows: how many of the question's first answers lead away (a train's two: board it, or
+// The events whose question leads out of their place, by map and number (port\src\luau\map; held against every script that
+// changes the place, at each new pin: debug\build\lint\scriptlint.py). rows: how many of the question's first answers lead away (a train's two: board it, or
 // the world map). story: the save flag without which the same "yes" starts a story scene, which takes everyone.
 struct WayOut {
     const char *map;
@@ -60,7 +60,7 @@ constexpr WayOut kWaysOut[] = {
     // A dungeon's floors that are a map of their own (s06: the first dungeon's fourth floor).
     {"d01b01", 510}, {"d02b01", 402}, {"d03b01", 510}, {"d05b01", 200}, {"d07b01", 300}, {"s06", 300, nullptr, 1, 8}, {"s06", 600},
     {"s13", 200}, {"s14", 200}, {"s15", 200}, {"s16", 200}, {"s17", 520}, {"s18", 502}, {"s18", 520}, {"s19", 200}, {"s19", 201},
-    {"s20", 550}, {"s20", 551}, {"s50", 200}, {"s50", 210}, {"s52", 300}, {"s54", 300}, {"s56", 510}, {"s61", 300}, {"s62", 300},
+    {"s20", 550}, {"s20", 551}, {"s21", 200}, {"s23", 200}, {"s50", 200}, {"s50", 210}, {"s52", 300}, {"s54", 300}, {"s56", 510}, {"s61", 300}, {"s62", 300},
     {"s63", 300}, {"s69", 300},
 };
 constexpr int kGateFirst = 300, kGateLast = 333; // a floor's exit gates (d0N_*.luau script[300], [320], [330])
@@ -255,10 +255,14 @@ int EventNumberNow() {
 }
 
 // A floor's event that holds the floor list, the floor's load and its opening: an arrival's, or a gate's on a floor.
-bool FloorListEvent() {
+bool FloorWayEvent(int event_no) {
     constexpr int kArrival = 1010; // (go_to_dungeon's: the floor is picked already)
     constexpr int kList = DNG_EVENT_FLOOR_START; // (a dungeon come into with no event named: a town's door; after a special floor)
-    return CurrentPlace() == Place::kDungeon && (g_leave_event == kArrival || g_leave_event == kList || (g_leave_event >= kGateFirst && g_leave_event <= kGateLast));
+    return event_no == kArrival || event_no == kList || (event_no >= kGateFirst && event_no <= kGateLast);
+}
+
+bool FloorListEvent() {
+    return CurrentPlace() == Place::kDungeon && FloorWayEvent(g_leave_event);
 }
 
 bool IsGate(int event_no) {

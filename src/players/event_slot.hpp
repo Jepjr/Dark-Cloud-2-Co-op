@@ -36,7 +36,7 @@ struct PlayerEye;
 // Whether events are their players' own here: on a floor with members (not the plain game).
 bool OwnEvents();
 // The events of a floor that are their player's: each a press or a step of one player's, none of which loads a script or a map
-// (own-event.md; the selftest event_numbers reads every floor's scripts). Any other number is the floor's, and is logged.
+// (own-event.md; debug\build\lint\scriptlint.py reads every floor's scripts at each new pin). Any other number is the floor's, and is logged.
 bool IsOwnEvent(int event_no);
 // The lesson a monster asks after Max's first blow on it (vanguard.luau), once a save: taker.cpp says whose it is.
 inline constexpr int kHitLesson = 2510;

@@ -1,7 +1,7 @@
 // town_spots.ipp: the spots of a town that are their player's own event (event_slot.cpp's, inside its namespace; the design: debug\notes\own-event-chests.md;
 // s10-own-event-town-chests). Jep, 2026-12-26.
 // A number means another thing in each map, so both are named. Here is only what loads nothing, goes nowhere, opens no menu but the full bag's and plays
-// no scene (the selftest town_spots reads each in every language). Any other spot is the town's event, everyone's, as before: so are the pick-ups of s17 (510)
+// no scene (debug\build\lint\scriptlint.py reads each in every language, at each new pin). Any other spot is the town's event, everyone's, as before: so are the pick-ups of s17 (510)
 // and s42 (520, 521), whose only word that they were taken is their point of the map, and no flag of the save.
 
 struct TownSpot {

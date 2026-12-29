@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "coop/core/player_types.hpp"
+#include "coop/players/event_asked.hpp"
 
 namespace coop {
 
@@ -47,6 +48,7 @@ std::optional<std::vector<int>> ScenesAtLoad(int map, int from);
 struct SceneFor {
     unsigned persons = 0;
     bool     story = false;
+    EventAsked asked; // what its script does (event_asked.hpp)
     bool     any_heros = false; // no persons, and it puts a hero's motions on whoever sets it off: they fit every hero, and nobody who is none
 };
 SceneFor StorySceneFor(int event_no);

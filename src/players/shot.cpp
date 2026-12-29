@@ -596,6 +596,10 @@ bool WayOnAsked(int event_no) {
     return event_no == SPHIDA_EVENT_SHOT && g_course.way != valley::Try::kOpen;
 }
 
+std::shared_ptr<void> AnswersAhead(const CRunScript &script, int event_no) {
+    return WayOnAsked(event_no) ? std::make_shared<ShotAnswers>(&script, event_no, g_course.way == valley::Try::kIn ? 1 : 2) : nullptr;
+}
+
 void AsAnswered(int event_no, const std::function<void()> &start) {
     if (!WayOnAsked(event_no)) {
         start();

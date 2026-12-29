@@ -26,7 +26,7 @@ struct SceneSeen {
     bool  on = false;
     WayIn way;
 };
-// The story's scene that runs here, or one its script shows by a camera of its own; nothing: none. Asked once a frame, outside every pass, by the one
+// The scene that runs here (taker.hpp EventIsScene: its script says so); nothing: none. Asked once a frame, outside every pass, by the one
 // who says it (view window_copies.cpp): it goes on until the event is over, whatever its camera looks at meanwhile, and over the step between
 // two scripts of one scene. Not one: a floor's walk-in, the floor list, a save point, a door, Georama, a player's own chest or talk.
 // `seen` is the asker's, as made at first.

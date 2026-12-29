@@ -33,6 +33,7 @@
 #include "coop/players/roster.hpp"
 #include "coop/players/scene_flags.hpp"
 #include "coop/players/shot.hpp"
+#include "coop/players/story_place.hpp"
 #include "coop/players/swing_body.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -77,10 +78,6 @@ constexpr int         kFloorWindows = 2; // the scene's windows on a floor: an e
 constexpr int         kTalk = 1000; // a town's talk (editloop.cpp TownPlayerTalk)
 constexpr int         kVillagers = 32; // the entries of a town's villagers (villagermngr.hpp CVillagerMngr::data)
 constexpr int         kSpot = 400; // a town's event asked at a spot of its map or at its save crystal (editctrl.cpp CheckMapEvent; CScene::GetMapEvent)
-// The towns' and dungeon entries' maps whose event 400 is the save and nothing else (their scripts, src\luau\map: `script[400]` opens menu 7, with a fade or
-// around a value it keeps: SaveMarks). In every other map the 400 is a scene, a way out or a place's own business: the place's.
-constexpr std::string_view kSaveMaps[] = {"d01e01", "d04b01", "d05b01", "d06e01", "g02", "g03", "g04", "g05", "i02h01", "m01", "m06", "s02", "s04",
-                                          "s05", "s08", "s09", "s10", "s11", "s12", "s31", "s34", "s42", "s65", "s68", "s70"};
 constexpr int         kSpotCounter = 4; // the counter that says where a save of Heim Rada's map stands its players again (m01.luau open_menu_at_exit)
 constexpr int         kTownWindows = 4; // the scene's windows in a town (EditInit): an event's own, and the three of the system it borrows
 constexpr std::size_t kWholeBytes = 320 * 1024;
@@ -665,11 +662,6 @@ void PutMarks(const SaveMarks &marks) {
     save.short_flag[kSpotCounter] = marks.spot;
 }
 
-bool SavesHere(const CScene &scene) {
-    const char *const map = const_cast<CScene &>(scene).GetMapName(scene.active_map);
-    return map != nullptr && std::ranges::find(kSaveMaps, std::string_view(map)) != std::end(kSaveMaps);
-}
-
 #include "coop/players/talk_end.ipp"
 #include "coop/players/town_box.ipp"
 
@@ -847,7 +839,7 @@ bool TalkIsWithTaken() {
 bool BeginTalk(PlayerNo player) {
     CScene &scene = *PlaceScene();
     const int event_no = scene.event_no;
-    if (scene.event_run == 0 || !OwnEvents() || (event_no != kTalk && !(event_no == kSpot && SavesHere(scene)))) {
+    if (scene.event_run == 0 || !OwnEvents() || (event_no != kTalk && !(event_no == kSpot && StorySceneFor(event_no).asked.Saves()))) {
         return false;
     }
     const CSceneEventData asked = scene.event_data;
