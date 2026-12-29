@@ -67,7 +67,7 @@ namespace {
 // kQuietMs, so a live link is never quiet enough to be probed but by a loss.
 constexpr long kSayEvery = 8;
 // The lobby's "nothing at all heard" (DC1 coop_lobby_profiles.ipp kSilence, 10 s): a link whose probes went unanswered this
-// long is gone (session LinkWatch; the system's word that no one is at its port comes first, at the next probe).
+// long is gone (session LinkWatch; the system's word that no one is at its port counts once five questions went unanswered, 10 s too).
 constexpr long long kLobbyUnheardMs = 10000;
 constexpr long      kRoomSlow = 30;  // frames without the host's first room after which the title's window says it is busy (a live one says it in a frame or two)
 constexpr long      kTownAgain = 15; // frames between two looks for a town to start in (a look runs that town's arrival script)

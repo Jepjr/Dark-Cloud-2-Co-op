@@ -197,7 +197,7 @@ Due Lockstep::Take() {
         hold_said_[row] = HoldSaid{};
         silence_said_[row] = false;
         asked_back_[row] = false;
-        probe_gap_[row] = 0;
+        watch_[row] = LinkWatch{};
         heard_from_[row] = rests_[row] = false;
         sweep_[row] = FrameSweep{};
         heard_next_[row] = 0;

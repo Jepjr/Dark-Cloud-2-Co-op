@@ -27,9 +27,9 @@
 //     after its drop too (DC1 DCO-952: a late Leave dropped as a word of a link that was down left the others waiting); the
 //     Leave and its outs carry why (LeaveWhy, s7-leave-release: left, ended, gave up, went on), a copy cut off still hears
 //     the Leave of a player it started with (DC1 DCO-142: the host's quit reaches a copy apart);
-//   - a member whose frame is missing and whose link has heard nothing is probed, backing off (kQuietMs), and named gone never
+//   - a member whose frame is missing and whose link has heard nothing is asked, backing off (kQuietMs), and named gone never
 //     from silence alone (DC1's coop-falsedrop and DCO-877: a slow PC, a long load or a frozen process must not drop anyone):
-//     only when its link says it is closed (the system's word that its port has no one, read while it is probed; Steam's
+//     only when it answers none of five questions and its link says it is closed (link_watch.hpp: no one at its port; Steam's
 //     session closed or failed) or nothing at all came from it for settings().unheard_gone_ms (DC1's 30 s), or held past
 //     kHoldMost frames: by the group's leader alone (B4: one copy decides); its out rides the leader's next frame F, and the
 //     silent player's frames are the leader's word to F (at rest after the last one held: kGone), sent to its own copy too,
@@ -63,6 +63,7 @@
 #include "coop/session/cut_frames.hpp"
 #include "coop/session/delay.hpp"
 #include "coop/session/frame_sweep.hpp"
+#include "coop/session/link_watch.hpp"
 #include "coop/session/members.hpp"
 #include "coop/wire/datagram.hpp"
 #include "coop/wire/reader.hpp"
@@ -174,12 +175,10 @@ FrameInput              ReadFrameInput(wire::Reader &r);
 std::size_t             FrameInputBytes();
 
 // The silence rule (C6, s7-leave; s7-drop-hold: DC1's check-in, coop-falsedrop): a member's link that heard nothing (no
-// datagram, no probe's answer) for kQuietMs while its frame is missing is probed at kQuietMs, then twice as far apart each time;
-// it is gone only when its link says it is closed (the system's word that a probe found no one at its port: its own
-// link's resets grown while it is probed; Steam's session closed or failed) or nothing at all came from it for kUnheardGoneMs (UDP
-// cannot tell: DC1's kCheckUnknownSilentMs). A copy never heard from is never named gone by it (it has not arrived: the
+// datagram, no probe's answer) for kQuietMs while its frame is missing is asked five times over 9.5 s (link_watch.hpp, the one rule);
+// it is gone only when none was answered and its link says it is closed (the system's word that no one is at its port, Steam's
+// session closed or failed), or nothing at all came from it for kUnheardGoneMs (UDP cannot tell: DC1's kCheckUnknownSilentMs). A copy never heard from is never named gone by it (it has not arrived: the
 // link's start).
-inline constexpr long long kQuietMs = 500;
 inline constexpr long long kUnansweredMs = 100; // ... and one outside the group that talks and has not answered this copy, for that long (AskQuiet): till it has, neither asks the other
 
 // The silence hold (s7-drop-hold; DC1's, its git e8a3b2c77 netplay_hold.cpp, reuse.md): a member whose frame is missing is held,
@@ -531,8 +530,8 @@ private:
     void        OnLeave(const wire::Datagram &datagram);
     void        OnGone(const wire::Datagram &datagram);
     void        Silence(long long now, long long waited_ms); // the silence rule and the silence hold, from a wait
-    void        Judge(PlayerNo player, long long ms, long long now); // probe a quiet member's link; the leader's gone verdict
-    std::string Closed(PlayerNo player, long long quiet_ms) const; // the gone rule's verdict (empty: none)
+    void        Judge(PlayerNo player, long long ms, long long now); // ask a quiet member's copy; the leader's gone verdict
+    std::string Watch(LinkWatch &watch, PlayerNo player, long long quiet_ms, long long now, long long unheard_ms); // the gone rule's verdict (empty: none)
     void        HeardCutOff(const wire::Datagram &datagram);
     void        SayCut(Tick from);
     bool        Decided(PlayerNo player) const;
@@ -620,10 +619,9 @@ private:
     Departure            departed_[kMaxPlayers];
     wire::PlayerSet      away_;                       // the players in another place (out as parted, or left by this copy's own going)
     long long            stood_at_[kMaxPlayers] = {}; // when a member's game was last seen to stand as this copy waited for it (0: never)
-    long long            probe_at_[kMaxPlayers] = {}; // the next probe of a quiet member's link, and the gap after it
-    long long            probe_gap_[kMaxPlayers] = {};
+    LinkWatch            watch_[kMaxPlayers]; // each member's quiet link, asked (Judge)
+    LinkWatch            host_watch_;         // ... and the host's, by a copy that asks whether the session goes on (HostGone)
     long long            quiet_asked_ms_[kMaxPlayers] = {}; // the last probe of a player in no group with this copy (AskQuiet)
-    long long            check_resets_[kMaxPlayers] = {}; // its link's resets as a member's probes began (Closed)
     long long            host_looked_ms_ = -1, host_asked_ms_ = -1; // HostGone: its last look; from when on this copy asked the host with no stand of its own
     bool                 host_anew_ = false;                        // ... the host's copy was heard under a new session (JudgeRestarts)
     bool                 asked_back_[kMaxPlayers] = {};   // a member's copy asks to come back (AskedBack)

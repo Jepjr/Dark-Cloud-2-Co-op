@@ -104,7 +104,7 @@ void Lockstep::Silence(long long now, long long waited_ms) {
         }
         const std::optional<long long> quiet = Quiet(player, now);
         if (!quiet || *quiet < kQuietMs) {
-            probe_gap_[row] = 0; // (heard again: the next silence starts its probes afresh)
+            watch_[row] = LinkWatch{}; // (heard again: the next silence is asked about afresh)
             silence_said_[row] = false;
             continue;
         }
@@ -208,57 +208,34 @@ void Lockstep::ComersOut() {
     }
 }
 
-// The gone rule's verdict (DC1's check-in, never silence alone): the link says it is closed, or nothing at all came from it for
-// unheard_gone_ms; empty: neither (the hold goes on).
-std::string Lockstep::Closed(PlayerNo player, long long quiet_ms) const {
+// The gone rule's verdict on that player's copy (link_watch.hpp), its questions sent through a relay where it is behind one; empty: not gone.
+std::string Lockstep::Watch(LinkWatch &watch, PlayerNo player, long long quiet_ms, long long now, long long unheard_ms) {
     const std::optional<transport::LinkStatus> link = ctl_.StatusTo(player);
     if (!link) {
         return {};
     }
-    if (link->steam_session == 4 || link->steam_session == 5) { // (Steam's ClosedByPeer, ProblemDetectedLocally: DC1's)
-        return link->steam_session == 4 ? "Steam says its copy closed the session" : "Steam says the session failed";
-    }
-    if (link->steam_session < 0 && link->resets > check_resets_[player.row()]) {
-        return "the system says no one is at its port";
-    }
-    if (quiet_ms >= settings_.unheard_gone_ms) {
-        return "nothing at all heard from it for " + std::to_string(quiet_ms) + " ms";
-    }
-    return {};
+    return watch.Judge(*link, quiet_ms, now, unheard_ms, [&] { counts_.probes += ctl_.ProbeTo(player, ++probe_nonce_) == transport::Sent::kSent ? 1 : 0; });
 }
 
-// A quiet member (its frame missing, or held for its silence): its link probed, backing off; gone by the gone rule (Closed),
-// decided by the group's leader alone.
+// A quiet member (its frame missing, or held for its silence): its copy asked, backing off; gone by the gone rule, decided by the
+// group's leader alone.
 void Lockstep::Judge(PlayerNo player, long long ms, long long now) {
-    const std::optional<Group> group = members_.At(next_);
-    const int                  row = player.row();
-    if (!group) {
+    LinkWatch &watch = watch_[player.row()];
+    if (!members_.At(next_)) {
         return;
     }
-    if (probe_gap_[row] == 0 || now >= probe_at_[row]) { // ask before deciding: its reader thread answers a probe
-        if (probe_gap_[row] == 0) {
-            check_resets_[row] = ctl_.StatusTo(player).value_or(transport::LinkStatus{}).resets; // (the check's start: its port's reset after it is its word)
-        }
-        probe_gap_[row] = probe_gap_[row] == 0 ? kQuietMs : probe_gap_[row] * 2;
-        probe_at_[row] = now + probe_gap_[row];
-        counts_.probes += ctl_.ProbeTo(player, ++probe_nonce_) == transport::Sent::kSent ? 1 : 0;
-        if (probe_gap_[row] == kQuietMs) {
-            coop::LogLine("session: lockstep: frame %lld: player %d's copy heard nothing for %lld ms: its link probed, backing off\n",
-                          static_cast<long long>(next_), player.number(), ms);
-        }
+    const int         asked = watch.asked();
+    const std::string why = Watch(watch, player, ms, now, settings_.unheard_gone_ms);
+    if (watch.asked() == 1 && asked == 0) {
+        coop::LogLine("session: lockstep: frame %lld: player %d's copy heard nothing for %lld ms: its link probed, backing off\n",
+                      static_cast<long long>(next_), player.number(), ms);
     }
-    if (silence_said_[row]) {
+    // (one copy decides: the leader's; a copy whose leader is silent goes apart: Silence. No verdict: the hold goes on)
+    if (silence_said_[player.row()] || !LeadsHere() || why.empty()) {
         return;
     }
-    if (!LeadsHere()) {
-        return; // (one copy decides: the leader's; a copy whose leader is silent goes apart: Silence)
-    }
-    const std::string why = Closed(player, ms);
-    if (why.empty()) {
-        return; // (not from silence alone: the hold goes on)
-    }
-    coop::LogLine("session: lockstep: frame %lld: player %d's copy: %s: the gone rule\n", static_cast<long long>(next_), player.number(),
-                  why.c_str());
+    coop::LogLine("session: lockstep: frame %lld: player %d's copy: %s (%d questions unanswered): the gone rule\n", static_cast<long long>(next_),
+                  player.number(), why.c_str(), watch.asked());
     Drop(player, ms);
 }
 
@@ -337,7 +314,7 @@ bool Lockstep::InTime(PlayerNo player, Tick release, long long now) const {
     return WaitFor(player, release, now, std::min(pace.FrameMs(), frame_ms)) <= 0.0;
 }
 
-// The leader's holds beside play, each frame: at rest through its own input's frame, the gone rule judged (probes; Closed, or
+// The leader's holds beside play, each frame: at rest through its own input's frame, the gone rule judged (Judge, or
 // past kHoldMost frames held), released once its copy plays the held frames and is near the group (Near); a released one kept, its
 // word said with every message, until its copy's own frame after the release comes (DC1 DCO-334).
 void Lockstep::KeepHolds(long long now) {
@@ -377,7 +354,7 @@ void Lockstep::KeepHolds(long long now) {
         if (ms && *ms >= kQuietMs) {
             Judge(player, *ms, now);
         } else {
-            probe_gap_[row] = 0;
+            watch_[row] = LinkWatch{};
             silence_said_[row] = false;
         }
         if (departed_[row].out >= 0) {

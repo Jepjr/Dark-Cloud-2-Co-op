@@ -38,7 +38,7 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   session is over; from any other player it is read as left), gave up, went on (no one gone: its out is parted); a copy cut
   off from its session still hears that session's Leave. A quit is said to every player its copy
   started with, cut off too (s7-landing17-reds); any other why to its group alone. Departure keeps the why and the out's (OutOfLeave). The silence rule (C6) in the wait: a member whose frame
-  is missing and whose link hears nothing is probed from kQuietMs, backing off, and named gone at kSilentMs by one copy (the
+  is missing and whose link hears nothing is asked five times over 9.5 s (link_watch.hpp, the lobby's rule too), and named gone by one copy only where none was answered and the system says no one is at its port, or at kUnheardGoneMs (the
   lowest player in whose copy is heard): its out on that copy's next frame, its frames to there that copy's kGone (GoneWord).
   A copy whose own players went to another place does too, by its own word (Part, Parted: s9-part-house), and waits for nobody (GoOn,
   lockstep_goodbye.ipp: its reader thread says its last frames again to who lacks them; s9-goodbye-no-wait); one that quits there is
@@ -65,7 +65,7 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   The silence hold (s7-drop-hold): the group's leader's copy holds a member whose frame is late once its link is quiet past
   its silence time (SilenceTime: 3 x the longest gap the transport learned in the last 5-10 s, 150 to 750 ms, never under its round trip with room; 750 in a link's
   first 3 s, or a wait of 750 ms while it talks), at rest from its first missing frame, grown each frame (ExtendHold) and said
-  to every copy (kSilenceHold, SilenceWord), which keeps it to show who is waited for, never to act on it (HoldSaid); gone stays kSilentMs, judged beside play (KeepHolds). A copy whose game thread alone stands (a save, a slow frame) says so by its reader thread (transport Endpoint::BeatTo, named in Send; s14-busy-beat, DC1's beat): a game that stands while its program lives is waited for up to 15 s each time (StandMost, DC1's kBusyHoldMs; s12-long-stops), then held (the leader's: left; one in a load, the leader's, past its word's frames as any stop: town-meets); a program or network that stops is held or left at the silence time. A held copy that took no
+  to every copy (kSilenceHold, SilenceWord), which keeps it to show who is waited for, never to act on it (HoldSaid); the gone rule is judged beside play (KeepHolds). A copy whose game thread alone stands (a save, a slow frame) says so by its reader thread (transport Endpoint::BeatTo, named in Send; s14-busy-beat, DC1's beat): a game that stands while its program lives is waited for up to 15 s each time (StandMost, DC1's kBusyHoldMs; s12-long-stops), then held (the leader's: left; one in a load, the leader's, past its word's frames as any stop: town-meets); a program or network that stops is held or left at the silence time. A held copy that took no
   frame past the hold adopts it (its own slots at rest, its commands carried, Behind until with), answers, and once near
   (kHoldCloseFrames, DC1's kHoldCloseTicks; s7-hold-release), and whose own first input would be there by R at the pace it catches
   up (InTime; pace.hpp CatchUpPace, from its words' arrival; s7-slow-catchup), or that was near and came no

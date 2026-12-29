@@ -381,12 +381,11 @@ bool Lockstep::Silent(PlayerNo player) const {
 }
 
 // A copy that stood (a load, a PC asleep) has read nothing meanwhile, so the host's silence counts only once it was asked again for a third of the
-// rule's time with no stand between. What the system or Steam says of its copy needs no such wait. One that said it quits is HeardEnded's (link).
+// rule's time with no stand between. What the system or Steam says of its copy counts by the gone rule, its five questions unanswered. One that said it quits is HeardEnded's (link).
 bool Lockstep::HostGone(PlayerNo host) {
     constexpr long long            kStoodMs = 1000;
-    const int                      row = host.row();
     const long long                now = NowMs();
-    const Departure               &gone = departed_[row];
+    const Departure               &gone = departed_[host.row()];
     const std::optional<long long> quiet = Quiet(host, now);
     const bool                     first = host_looked_ms_ < 0;
     if (first || now - host_looked_ms_ >= kStoodMs) {
@@ -402,10 +401,8 @@ bool Lockstep::HostGone(PlayerNo host) {
     if (gone.leave >= 0 && SaidQuit(OutOfLeave(gone.leave_why))) {
         return false;
     }
-    if (first || *quiet < kQuietMs) {
-        check_resets_[row] = ctl_.StatusTo(host).value_or(transport::LinkStatus{}).resets; // (its port's reset past this is the system's word)
-    }
-    return (*quiet >= kQuietMs && !Closed(host, 0).empty()) || (Silent(host) && now - host_asked_ms_ >= settings_.unheard_gone_ms / 3);
+    const std::string closed = Watch(host_watch_, host, *quiet, now, std::numeric_limits<long long>::max()); // (its silence alone: below)
+    return !closed.empty() || (Silent(host) && now - host_asked_ms_ >= settings_.unheard_gone_ms / 3);
 }
 
 // A cut copy hears a player who quit play again: a frame, or a word of its world, under its copy's new session. It is back with the group this copy is
