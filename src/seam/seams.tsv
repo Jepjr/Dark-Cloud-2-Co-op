@@ -551,6 +551,10 @@ CoopSeamInvent	CMenuInvent's create question (inventmn.cpp)	told	view	test_inven
 CoopSeamMakeBegins	CMenuInvent::IsMakeObject (inventmn.cpp)	told	view	test_inventions_make_cut_floor
 CoopSeamMake	CMenuInvent::IsMakeObject (inventmn.cpp)	told	view	test_inventions_make_floor
 CoopSeamMakeOwned	the make command of CMenuInvent's keys (inventmn.cpp)	first	view	test_inventions_most_page_floor
+CoopSeamMakeBoardItem	CMenuGeorama::CalcMakeBrd (editmenu.cpp), CMenuInvent::CalcMakeBrd (inventmn.cpp)	told	view	fast: players
+CoopSeamMakeBoard	CalcCommonBrdDrawInfo (menudraw.cpp)	told	view	fast: players
+CoopSeamMakeBoardRow	CommonBoardDraw (menudraw.cpp)	told	view	fast: players
+CoopSeamMakeBoardDrawn	CommonBoardDraw (menudraw.cpp)	told	view	fast: players
 CoopSeamShopBuy	CShopMenu::KeyStep (menushop.cpp)	told	view	test_own_event_shop_town
 CoopSeamShopSell	CShopMenu::KeyStep (menushop.cpp)	told	view	test_own_event_shop_town
 CoopSeamShopRefused	CShopMenu::KeyStep (menushop.cpp)	first	view	test_own_event_shop_last_town

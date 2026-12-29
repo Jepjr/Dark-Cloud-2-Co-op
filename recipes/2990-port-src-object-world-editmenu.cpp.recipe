@@ -1,0 +1,7 @@
+# port/src/object/world/editmenu.cpp from Chronicle's port/src/object/world/editmenu.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editmenu.cpp
+base port/src/object/world/editmenu.cpp
+from 20330fe003c320cd7afc0b55c07a8f0ff399fa1b
+to 56d6ca8cb034b48463e019d46aee5065af41c835
+@@ -4164,0 +4165,1
++                CoopSeamMakeBoardItem(i, material->item_no);

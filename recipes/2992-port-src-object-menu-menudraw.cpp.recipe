@@ -1,0 +1,12 @@
+# port/src/object/menu/menudraw.cpp from Chronicle's port/src/object/menu/menudraw.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menudraw.cpp
+base port/src/object/menu/menudraw.cpp
+from 30ea834ff630b249be68cd2b4d90e613d87f3982
+to 5a435c3fea795e5eff120a9dac3513541e47cd99
+@@ -2280,0 +2281,1
++    CoopSeamMakeBoard(info, line_w.width);
+@@ -2404,0 +2406,2
++        CoopSeamMakeBoardRow(pass, number_x, top, times_x - 14 - GetNumberKeta(line->sub_num) * 10);
++
+@@ -2460,0 +2464,1
++    CoopSeamMakeBoardDrawn(pos[0]);

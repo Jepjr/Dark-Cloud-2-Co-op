@@ -76,7 +76,7 @@ constexpr float    kRingOut = 2.35f, kRingIn = 1.75f;
 struct FontSize {
     int w, h, advance;
 };
-constexpr FontSize kFont[] = {{11, 13, 10}, {13, 16, 12}, {16, 20, 15}};
+constexpr FontSize kFont[] = {{11, 13, 10}, {13, 16, 12}, {16, 20, 15}, {17, 22, 17}, {14, 18, 14}};
 
 int Gs(unsigned char c) { // a colour as the GS takes it: 0x80 is the texel as it is
     return (c + 1) / 2;
@@ -512,7 +512,7 @@ Box Text(float x, float y, const char *text, PlayerRgb colour, TextSize size, fl
     char  line[FONT_STR_MAX];
     CFont font;
     std::snprintf(line, sizeof line, "%s", text);
-    font.SetFuchi(FUCHI_SHADOW_BLACK);
+    font.SetFuchi(size == TextSize::Board || size == TextSize::BoardHeading ? FUCHI_OUTLINE_THICK : FUCHI_SHADOW_BLACK);
     font.SetColor(Gs(colour.r), Gs(colour.g), Gs(colour.b), 0x80);
     font.alpha = static_cast<decltype(font.alpha)>(std::clamp(fade, 0.0f, 1.0f) * 0x80); // (its letters and their shadow alike)
     const FontSize &cell = kFont[static_cast<int>(size)];

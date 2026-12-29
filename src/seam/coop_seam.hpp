@@ -469,6 +469,14 @@ void CoopSeamMake(int item_no, int count);
 // How many of the item the page's maker has, for the page's most (its own count, which co-op may set): of an item everyone shares, the
 // world's (s10-inventions: a key item another player made is not laid on a board while its own menu is open, so the page offered a second Aquarium).
 void CoopSeamMakeOwned(int item_no, int *owned);
+struct MENUFORM_MAKEBRD_INFO;
+// The make board, the Georama's and the inventions page's one (menudraw.cpp; view friends_have.cpp): the item a row counts (each page's CalcMakeBrd),
+// the board as it is set, with its names' widths (CalcCommonBrdDrawInfo's end), and as it draws (CommonBoardDraw): each row's place (where its own number ends,
+// its top, where its red number begins), and its end, the board's left. Co-op writes what the friends hold beside the rows its maker is short of.
+void CoopSeamMakeBoardItem(int row, int item_no);
+void CoopSeamMakeBoard(const MENUFORM_MAKEBRD_INFO *info, const int *name_widths);
+void CoopSeamMakeBoardRow(int row, int right, int top, int red);
+void CoopSeamMakeBoardDrawn(float left);
 // A shop's page (menushop.cpp CShopMenu::KeyStep; view own_shop.cpp; s10-own-event-town). Told before the page's own lines: a purchase and a sale, which
 // in a player's own menu are its acts. Refused, after the frame's command and before its refusals: one the step refused, in the game's own numbers
 // (goods: the page's list; back: the mode its words go back to). SongOver: 1, the scene's song never stopped, so the page puts none back.

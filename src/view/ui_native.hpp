@@ -102,7 +102,8 @@ PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no);
 // The frame being drawn, copied into the game's menu backdrop texture as its MenuCapture copies it (half size, smoothed).
 void MenuBackdropFromFrame();
 // The two sizes of a row's text: a name (the game's font at two thirds) and the words under it (at four fifths).
-enum class TextSize { Name, Words, Message }; // (Message: the game's message windows' own)
+// (Message: the game's message windows' own; Board: the make board's rows', with their dark rim; BoardHeading: at four fifths of it)
+enum class TextSize { Name, Words, Message, Board, BoardHeading };
 // A line in the game's font from (x, y), in a colour, at fade of its full strength (1: all of it).
 Box Text(float x, float y, const char *text, PlayerRgb colour, TextSize size, float fade = 1.0f);
 // The width Text draws it at.
