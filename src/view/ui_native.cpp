@@ -1182,6 +1182,19 @@ void MenuHelp(const char *words) {
     }
 }
 
+void SaveNotice(const char *words) {
+    CDC2Mes &mes = *MenuDCMsg[2];
+    mes.MsgPreset(MENU_SCRIPT_MES_DEFAULT, LanguageCode);
+    mes.SetAbsPos(5);
+    mes.push_button = 0;
+    mes.MakeMsg(-1); // (menu_save.cpp Text has why: built once, not with every step)
+    char line[sizeof mes.str];
+    std::snprintf(line, sizeof line, "%s", words);
+    mes.ClsMes::MakeMesWin(line, 1, 1);
+    mes.msg_change = false;
+    MenuMesForm[2]->draw_flag = true;
+}
+
 float MenuHelpWidth(const char *line) {
     if (MenuDCMsg[0] == nullptr || line == nullptr) {
         return 0.0f;

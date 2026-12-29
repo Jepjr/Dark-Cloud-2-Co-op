@@ -957,18 +957,18 @@ int CoopSeamSaveScreenKey(CSaveMenuClass &menu) {
 
 // A save taken while a friend's talk is half done keeps that half for good: Parn paid, and neither the paint nor Parn. DC1 holds a plain talk's
 // flags from the save till the talk is over (DCO-213); here a talk pays in items and members too, which cannot be told from the others' changes
-// since, so the save waits. It waits at the game's own question, with Yes under the cursor: No and the back button leave it, nothing saved. The
-// file is made in the step after the yes, from the world as it stands then (memcard.cpp SaveToMc), so it is looked at in that step.
+// since, so the save waits, and the screen's own window for what it has to tell (menu_save.cpp Notice) says so in the question's place (the owner,
+// 12-29). The back button leaves it, nothing saved; the game's line for it stays. The file is made in the step after the yes, from the world as it
+// stands then (memcard.cpp SaveToMc), so it is looked at in that step.
 // The place's own save screen has no wait: the talks stand still under it (PlaceHoldsTalks), and none would end.
 void CoopSeamSaveYes(CSaveMenuClass &menu, int *pushed) {
     if (!g_part.open || !g_menu.owner || menu.mode != SAVE_MENU_MODE_SAVE) {
         return;
     }
     const std::optional<PlayerNo> talker = TalkHalfDone(*g_menu.owner);
-    if (menu.phase == SAVE_LIST_PHASE_SAVING && talker) { // (what CSaveMenuClass::EnvSetSave set, back to the question)
-        menu.phase = SAVE_LIST_PHASE_CONFIRM_SAVE;
-        MenuMesForm[2]->draw_flag = true;
-        menu.cursor_form->draw_flag = true;
+    if (menu.phase == SAVE_LIST_PHASE_SAVING && talker) { // (what CSaveMenuClass::EnvSetSave set, taken back)
+        menu.phase = SAVE_LIST_PHASE_NOTICE;
+        ui::SaveNotice("Saving when everyone has finished talking.");
         SetMenuReturnMsgCtrl(true);
         SaveSlotNew = false;
         g_save_here.waits = true;
@@ -979,13 +979,17 @@ void CoopSeamSaveYes(CSaveMenuClass &menu, int *pushed) {
     if (!g_save_here.waits) {
         return;
     }
-    const bool asks = menu.phase == SAVE_LIST_PHASE_CONFIRM_SAVE;
-    if (!asks || *pushed == MENU_PUSH_BUTTON_CANCEL || MenuDCMsg[2]->GetMsgCursor() != 0) {
-        g_save_here.waits = false;
-        coop::LogLine("players: own save: player %d's save %s\n", g_menu.owner->number(), asks ? "is left, nothing saved" : "waits no more");
+    const bool stands = menu.phase == SAVE_LIST_PHASE_NOTICE, leaves = stands && *pushed == MENU_PUSH_BUTTON_CANCEL;
+    if (stands && !leaves && talker) {
+        *pushed = 0; // (any other press would shut the window)
         return;
     }
-    *pushed = talker ? 0 : MENU_PUSH_BUTTON_DECIDE;
+    g_save_here.waits = false;
+    coop::LogLine("players: own save: player %d's save %s\n", g_menu.owner->number(), leaves ? "is left, nothing saved" : "waits no more");
+    if (stands && !leaves) {
+        *pushed = 0;
+        menu.EnvSetSave(menu.save_kind); // (as the game's own yes: the window goes, and the file is made in this step)
+    }
 }
 
 bool coop::OwnSaveWaits() {

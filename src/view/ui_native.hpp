@@ -207,6 +207,8 @@ float MenuHelpWidth(const char *line);
 inline constexpr float kMenuHelpRoom = 240.0f; // (menucls1.cpp MsgPreset MENU_SCRIPT_MES_SYSTEM: 272 wide, 16 in at each side)
 // The menu's help window as it stands: "msg:<n>" (the system message it shows) or "words:<its own text>".
 std::string MenuHelpNow();
+// The save screen's own window for what it has to tell, with a line of ours (menu_save.cpp Notice, without its button: no press goes on from it).
+void SaveNotice(const char *words);
 // The game's system sounds a box of ours makes, as its menus make them.
 enum class Se { Cursor, Decide, Cancel, Refused, Window, PutDown };
 void Sound(Se sound);
