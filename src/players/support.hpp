@@ -34,6 +34,7 @@ bool TakenByAnother(int npc);
 void TalkPress(int button, int *pressed);
 std::optional<PlayerNo> WordsTo(const ClsMes *window);
 bool IsWordsWindow(const ClsMes *window);
+void PickMade(int npc); // (the script now running has made its pick, or was refused it: from here the party's bits say whose that one is)
 void ResetTalkPick();
 void TalkPickToPlace(PlayerNo player); // (its own talk is the place's event from here: event_slot.hpp EventToPlace)
 void TalkScriptStarts(); // (an event's script starts: nothing of an earlier talk's pick)

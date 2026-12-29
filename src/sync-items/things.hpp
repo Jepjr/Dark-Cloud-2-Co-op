@@ -70,11 +70,14 @@ void FishPlaceSet(int tank, int place, const unsigned char *fish);
 // 161), handed in at the copy's start (link RecordsStart), as SetTownBuilt is: sync-items includes no players' unit of it. The table, the
 // tells and what waits are the shared one's always; the acts name a fish of a player's own by its place (FishFind).
 void SetSharedAquarium(CFishAquarium *(*shared)());
+// The places of a player's bag as it is now (players LiveBagOf), handed in there too: a fish taken twice goes out of one (fish.cpp GiveBack).
+void SetBagBoard(std::span<unsigned char> (*board)(PlayerNo player));
 // The aquarium's acts' part of the table (players FishTable, where each is said; s9-aquarium-acts), a fish given as its place in the save.
 void         *FishFind(std::uint64_t id);
 std::uint64_t FishIdOf(const void *place);
 void          FishChanged(const void *place);
-void          FishLeft(const void *place);
+void          FishLeft(const void *place, int taker);
+bool          FishTimeBy(const void *place, int player);
 void          FishMoved(const void *from, const void *to);
 
 // A player's own pictures in its own group (photos.cpp; s9-photos-together; players PlayerPictures), said in its own input: its shot's

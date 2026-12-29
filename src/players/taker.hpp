@@ -108,6 +108,15 @@ void SaveScreenTo(SaveScreenStep step, std::optional<PlayerNo> player = std::nul
 void LeaveSaveScreen(PlayerNo player);                                                 // (kSaved)
 void ResetSaveScreen(PlayerNo player);
 
+// The place's event waits for one player's presses: who that is, and who answers in that one's place while its copy is not heard (place_lead.hpp
+// AnswersFor; DC1 DCO-873, a press for whoever is gone, "so retail's own script ends it"). Asked once a frame as its inputs go in (pads.cpp);
+// counts: a new frame, not one put in again. Nothing: no such event, or its player answers.
+struct EventAnswer {
+    PlayerNo owner;
+    PlayerNo by;
+};
+std::optional<EventAnswer> EventAnsweredFor(bool counts);
+
 // The script of the scene that runs, everyone's, asks for files in the background (event_loads.hpp EventReadsUnderWay); its start asks none yet.
 void NoteSceneFileAsked();
 bool SceneFilesAsked();

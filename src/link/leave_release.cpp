@@ -297,7 +297,11 @@ void RecordsStart() {
     state::SetSwingRuns(AnySwingByLead);
     sync::SetTownReloads(TownReloads);
     sync::SetSharedAquarium(SharedAquarium); // (where the shared aquarium is is players'; sync-items includes none of it)
-    SetFishTable(FishTable{sync::FishFind, sync::FishIdOf, sync::FishChanged, sync::FishLeft, sync::FishMoved}); // (the table is sync-items'; an act names a fish by it)
+    sync::SetBagBoard([](PlayerNo player) { // (the bags are players' too)
+        const std::optional<LiveBag> bag = LiveBagOf(player);
+        return bag ? std::span<unsigned char>(bag->board, PlayerUserData::kPlaces * PlayerUserData::kPlaceBytes) : std::span<unsigned char>{};
+    });
+    SetFishTable(FishTable{sync::FishFind, sync::FishIdOf, sync::FishChanged, sync::FishLeft, sync::FishMoved, sync::FishTimeBy}); // (the table is sync-items'; an act names a fish by it)
     lobby::SeatSavesStart(); // (a seat past the first on this PC: its seat's last profile's saves, at the title already)
 }
 

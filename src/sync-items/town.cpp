@@ -734,6 +734,7 @@ static void TownReloadTold(bool begins) {
 
 void SettleTown(ThingsSaid &say, bool album_in_hands, bool chest_open) {
     SettlePictures(album_in_hands);
+    TankTimePasses();
     SettleFish(album_in_hands);
     if (FirstPartsUnnamed(chest_open)) {
         ThingsTownLoaded(say);

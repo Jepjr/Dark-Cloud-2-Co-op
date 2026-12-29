@@ -637,13 +637,15 @@ bool FlightLandsAt(PlayerNo player, int place);
 // The acts on the aquarium's fish (fish_acts.cpp; s9-aquarium-acts). A fish is named by its id in the table everyone's aquarium has
 // (sync-items fish.cpp), whose part this is, handed in at the copy's start (link RecordsStart: players includes none of sync-items), a
 // fish given as its place in the save: where the fish with an id lies now (nullptr: gone, or no place), the id of the fish in a place (0: none
-// the table has), and what an act did to it: changed where it lies, gone for good, moved to another place.
+// the table has), and what an act did to it: changed where it lies, gone for good (taker: the number of the player whose bag has it now, 0:
+// nobody's), moved to another place. time: whether this player's menu is the one its tank's time runs in.
 struct FishTable {
     void *(*find)(std::uint64_t id) = nullptr;
     std::uint64_t (*id_of)(const void *place) = nullptr;
     void (*changed)(const void *place) = nullptr;
-    void (*left)(const void *place) = nullptr;
+    void (*left)(const void *place, int taker) = nullptr;
     void (*moved)(const void *from, const void *to) = nullptr;
+    bool (*time)(const void *place, int player) = nullptr;
 };
 void             SetFishTable(const FishTable &table);
 const FishTable &TheFishTable();

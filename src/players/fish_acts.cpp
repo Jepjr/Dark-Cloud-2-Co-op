@@ -40,18 +40,18 @@ bool Electric(const CGameDataUsed &fish) { // (the menu takes none out nor moves
     return (fish.data.fish.flags & BREEDFISH_FLAG_ELECTRIC) != 0;
 }
 
-void Leaves(CGameDataUsed *fish) { // (as CAquaFish::Initialize empties its place)
+void Leaves(CGameDataUsed *fish, int taker = 0) { // (as CAquaFish::Initialize empties its place)
     fish->Init();
-    g_fish_table.left(fish);
+    g_fish_table.left(fish, taker);
 }
 
-bool TakeOut(CGameDataUsed *fish) {
+bool TakeOut(PlayerNo player, CGameDataUsed *fish) {
     CGameDataUsed *space = Electric(*fish) ? nullptr : GetUserDataMan()->SearchSpaceUsedDataPtr();
     if (space == nullptr) {
         return false;
     }
     space->CopyGameData(fish);
-    Leaves(fish);
+    Leaves(fish, player.number());
     return true;
 }
 
@@ -122,7 +122,7 @@ void RunFishAct(PlayerNo player, const PlayerAct &act, void *item) {
         const FishNote note = FishNoteOf(act);
         if (auto *const fish = static_cast<CGameDataUsed *>(g_fish_table.find(note.id)); fish != nullptr) {
             switch (act.kind) {
-                case ActKind::kFishTaken: done = TakeOut(fish); break;
+                case ActKind::kFishTaken: done = TakeOut(player, fish); break;
                 case ActKind::kFishMoved: done = Move(fish, act.quantity); break;
                 case ActKind::kFishFed:
                     if (user->GetNumSameItem(note.value) > 0) { // (the food still in its bag)
@@ -134,15 +134,17 @@ void RunFishAct(PlayerNo player, const PlayerAct &act, void *item) {
                     }
                     break;
                 case ActKind::kFishTrained:
-                    if (fish->data.fish.param[BREEDFISH_STAT_BATTLE] < 100) {
+                    if (g_fish_table.time(fish, player.number()) && fish->data.fish.param[BREEDFISH_STAT_BATTLE] < 100) {
                         CoopGameAquaFishTrained(fish);
                         g_fish_table.changed(fish);
                     }
                     done = true;
                     break;
                 case ActKind::kFishHp:
-                    fish->AddFishHp(note.value);
-                    g_fish_table.changed(fish);
+                    if (g_fish_table.time(fish, player.number())) { // (else its tank rests and fights in another player's open menu)
+                        fish->AddFishHp(note.value);
+                        g_fish_table.changed(fish);
+                    }
                     done = true;
                     break;
                 case ActKind::kFishDead:

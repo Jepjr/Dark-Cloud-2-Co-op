@@ -11,12 +11,14 @@
 // own) hold the player's own values inside its part and the world's outside it, so a copy's own menu never moves a count the step reads. With no member (the plain game) every call here is the game's own.
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,6 +30,7 @@
 #include "coop/players/roster.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/game_api.hpp" // MENU_ITEM_MOVE_INFO: an item set on its way (CoopSeamMoveTake)
+#include "coop/view/menu_places.hpp"
 #include "coop/view/view.hpp"
 #include "coop/core/log_line.hpp"
 
@@ -73,6 +76,16 @@ struct OwnPartNow {
     OwnFadeSwap                                             fade;  // the screen fade its Begin swapped in (own_effects.cpp)
 };
 OwnPartNow g_own_part;
+
+// LOCAL, lifetime: session. Where each player's own menus were left on this copy (menu_places.hpp).
+MenuPlaces g_menu_places;
+
+// The save's record of it, as far as the menus' own places go: what follows them is the world's (Donny's goods already taken, a purchase's act).
+std::span<unsigned char> MenuPlaceBytes() {
+    CSaveData *const save = GetSaveData();
+    return save == nullptr ? std::span<unsigned char>{}
+                           : std::span(reinterpret_cast<unsigned char *>(&save->menu_system_data), offsetof(CMenuSystemData, unk_6c));
+}
 
 // LOCAL, lifetime: process (the game's queue is the copy's from its start to its end: CoopSeamReadQueue). The copy's one
 // background-read queue (dataread.cpp owned_bg_slots): the slots StartReadBG empties, LoadFileBG fills, ReadBGSync polls and
@@ -257,6 +270,11 @@ void PictureOutForTest(int player, int place) {
     g_picture_out_test = PictureOutTest{player, place};
 }
 
+// The record registry's line for g_menu_places (start.cpp): a player who left begins from the save's places again.
+void ResetMenuPlaces(PlayerNo player) {
+    g_menu_places.Forget(player);
+}
+
 bool BeginOwnPart(PlayerNo player) {
     if (g_own_part.player) {
         return false;
@@ -269,6 +287,7 @@ bool BeginOwnPart(PlayerNo player) {
     g_own_part.player = player;
     BeginActsView(player); // (inside its own pass: its bag is the game's board)
     writes::ShowOwnMarks(player); // (the save's marks that are each player's own, as this one has them: players own_marks.hpp)
+    g_menu_places.In(player, MenuPlaceBytes()); // (where its menus were left, over the save's)
     BeginOwnAqua(player);  // (its shown fish's health over it: own_aqua.cpp)
     BeginOwnRod(player);   // (its rod's points page not kept yet: rod_points.cpp)
     BeginOwnEffects(player); // (the effects its part makes and steps are its own: own_effects.cpp)
@@ -294,6 +313,7 @@ void EndOwnPart() {
     EndOwnRod(*g_own_part.player);
     EndOwnAqua(*g_own_part.player); // (with its own tank still in, and before the acts' view is taken)
     OwnOut();
+    g_menu_places.Out(*g_own_part.player, MenuPlaceBytes()); // (before the acts' view is taken: no act's)
     EndActsView(); // (before its own pass ends: the world's bytes back, its bag the one its pass found)
     EndOwnEffects();
     EndOwnSound();

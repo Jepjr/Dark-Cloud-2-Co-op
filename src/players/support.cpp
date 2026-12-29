@@ -325,6 +325,7 @@ int CoopSeamPartyStatus(int chara, int status) {
         }
         return 0;
     }
+    support::PickMade(chara);
     if (!support::Unique()) {
         return 0;
     }

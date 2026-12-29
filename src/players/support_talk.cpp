@@ -12,6 +12,9 @@
 // either; else the held confirm let the cancel end the talk. The pick's steps are its menu's: they go as that menu closes any
 // other way (its cursor set to -1), and as any event's script starts (taker.cpp CoopSeamEventStart), so no later talk meets them.
 // Every copy's step does this alike; only the copy that draws for the picker draws that window (view talk_words.cpp).
+// From a confirm that stands to the script's pick is a fade of half a second, and a second player's confirm in it was refused by the pick alone,
+// with no word. So the townsperson is the first one's from the confirm (kPicks), and the second's gets the same words
+// (town-small-things). Two confirms in one step: the first talk of the step has it.
 // Lin with the picker: the game's own refusal comes first, as it stands. A story's pick asks no menu, so nothing here meets it.
 #include <algorithm>
 #include <optional>
@@ -19,10 +22,12 @@
 #include <utility>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/coop_settings.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/roster.hpp"
 #include "coop/players/support.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
@@ -34,8 +39,8 @@ constexpr int kMenuWindow = 2, kWordsWindow = 3; // the talk's own: its choices,
 constexpr int kChoicesKind = 4;                  // the script asks a townsperson's own choices: its menu is being made
 constexpr int kWhole = 1;                        // (MakeMesWin: open at once, as the script's show(3, -1) opens Lin's; its fade from the start)
 
-// Where a talk's pick stands: its menu is up; the held press's step down; the press given; our words next; our words on.
-enum class Step : int { kNone, kMenu, kDown, kYes, kWords, kShown };
+// Where a talk's pick stands: its menu is up; its confirm stands and the script goes to make the pick; the held press's step down; the press given; our words next; our words on.
+enum class Step : int { kNone, kMenu, kPicks, kDown, kYes, kWords, kShown };
 
 // SHARED, lifetime: floor. By whose event it is, each player's own (event_slot.hpp) and last the place's. The talk's menu that is up: of which townsperson, and
 // a refused pick's step and picker. Written by the event's script calls, in every copy's step alike. Summed: the
@@ -43,7 +48,7 @@ enum class Step : int { kNone, kMenu, kDown, kYes, kWords, kShown };
 struct TalkPick {
     int  npc = 0;
     Step step = Step::kNone;
-    int  picker = 0; // (its number; 0: nobody)
+    int  picker = 0; // (of a pick on its way, or a refused one: its number; 0: nobody)
 };
 TalkPick g_talk_picks[kMaxPlayers + 1];
 
@@ -69,14 +74,29 @@ std::string Words(int npc) {
     return "[(!)]" + text;
 }
 
-// Who asks along a townsperson another player has, with the menu's pointer on "Add To Party" now; nobody: nothing to refuse.
-std::optional<PlayerNo> RefusedNow() {
-    const TalkPick     &talk = PickNow();
-    const ClsMes *const menu = talk.step == Step::kMenu ? GetEventMessage(kMenuWindow) : nullptr;
-    if (menu == nullptr || menu->select != 0) {
-        return std::nullopt;
+// Who has the menu's pointer on "Add To Party" now; nobody: no such menu is up.
+std::optional<PlayerNo> AsksAlong() {
+    const ClsMes *const menu = PickNow().step == Step::kMenu ? GetEventMessage(kMenuWindow) : nullptr;
+    return menu != nullptr && menu->select == 0 ? EventStarterNow() : std::nullopt;
+}
+
+// Whether another talk that still runs is about to make that pick.
+bool PickedNow(int npc) {
+    for (const TalkPick &talk : g_talk_picks) {
+        const std::optional<PlayerNo> picker = &talk != &PickNow() && talk.step == Step::kPicks && talk.npc == npc ? PlayerNo::FromNumber(talk.picker) : std::nullopt;
+        const bool                    of_place = &talk == &g_talk_picks[kMaxPlayers];
+        if (picker && roster::In(*picker) && (of_place ? SceneShown() : HasEvent(*picker))) {
+            return SupportUnique();
+        }
     }
-    return TakenByAnother(talk.npc) ? EventStarterNow() : std::nullopt;
+    return false;
+}
+
+// Who asks along a townsperson another player has or is getting; nobody: nothing to refuse. (Lin with the asker: the game's own refusal.)
+std::optional<PlayerNo> RefusedNow() {
+    const std::optional<PlayerNo> asker = AsksAlong();
+    const int                     npc = PickNow().npc;
+    return asker && (TakenByAnother(npc) || (PickOf(*asker) != PARTY_NPC_LIN && PickedNow(npc))) ? asker : std::nullopt;
 }
 
 } // namespace
@@ -100,6 +120,10 @@ void TalkPress(int button, int *pressed) {
     }
     const std::optional<PlayerNo> picker = *pressed != 0 ? RefusedNow() : std::nullopt;
     if (!picker) {
+        if (const std::optional<PlayerNo> asker = *pressed != 0 ? AsksAlong() : std::nullopt; asker && PickOf(*asker) != PARTY_NPC_LIN) {
+            talk.step = Step::kPicks;
+            talk.picker = asker->number();
+        }
         return;
     }
     *pressed = 0;
@@ -117,6 +141,12 @@ std::optional<PlayerNo> WordsTo(const ClsMes *window) {
 
 void ResetTalkPick() {
     std::ranges::fill(g_talk_picks, TalkPick{});
+}
+
+void PickMade(int npc) {
+    if (TalkPick &talk = PickNow(); talk.step == Step::kPicks && talk.npc == npc) {
+        talk = {};
+    }
 }
 
 void TalkPickToPlace(PlayerNo player) {

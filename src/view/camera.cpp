@@ -24,6 +24,7 @@
 #include "coop/seam/coop_seam.hpp"
 #include "coop/sync-story/story_ready.hpp"
 #include "coop/view/camera_behind.hpp"
+#include "coop/view/door_fade.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
 
@@ -672,11 +673,7 @@ void CoopSeamTownFadeDraw(void (*once)()) {
         EventViewOut();
         return;
     }
-    if (taker && view) {
-        g_door_fade.hidden = *taker != *view;
-    } else if (scene->event_run != 0 || scene->fade.alpha <= 0.0f) {
-        g_door_fade.hidden = false;
-    }
+    g_door_fade.hidden = DoorFadeHidden(g_door_fade.hidden, taker, view, SceneShown(), scene->fade.alpha <= 0.0f);
     if (!g_door_fade.hidden) {
         once();
     }

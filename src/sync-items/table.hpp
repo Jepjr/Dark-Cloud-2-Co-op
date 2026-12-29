@@ -128,7 +128,20 @@ struct FishEntry {
     std::uint64_t kept = 0; // what the fish is past its clock (fish.cpp KeptSum): a change of it is an act's
     std::uint16_t rev = 0;  // how often an act changed it (moved, fed, bred), in any group
     unsigned char bytes[kFishBytes] = {}; // as the record had it at the last look (or as it was put in)
+    std::uint8_t  taker = 0; // the player whose bag it went to since the last look (0: nobody's), told with its going
+    std::uint64_t like = 0;  // ... and what fish it was (fish.cpp LikeOf)
 };
+// A fish two groups apart each took out: one player keeps it, and this one, of this group, gives it back (fish.cpp TakenTwice).
+struct FishTwice {
+    std::uint64_t like = 0;
+    std::uint8_t  player = 0;
+};
+// Whose open menu a tank's time runs in (fish.cpp FishTimeBy), and for how many frames more with no word of it.
+struct TankTime {
+    std::uint8_t player = 0; // 0: nobody's
+    std::uint8_t frames = 0;
+};
+inline constexpr std::uint8_t kTankTimeFrames = 60; // (a menu tells about once a second: view own_aqua.cpp)
 struct FishComing {
     std::uint64_t id = 0;
     std::uint64_t sum = 0; // its bytes' sum, as its head says
@@ -164,6 +177,9 @@ struct TableFields {
     bool          fish_settle = false;   // a fish is all here or gone since the last settling
     std::int32_t  fish_coming_count = 0;
     FishComing    fish_coming[kFishWait]; // in the order they were told
+    std::int32_t  fish_twice_count = 0;
+    FishTwice     fish_twice[kFishPlaces];
+    TankTime      tank_time[kTanks];
 };
 // About 1 MB with the pictures that wait: never a value on a stack. `g_things = Table{}` made one, and a join overflowed the main
 // thread's stack (DCO2-NEW-coop-s9-photos-apart); it is made anew in its place by ResetTable, and a copy is only TakeFrom, in place.
@@ -227,6 +243,7 @@ void PicturesLoaded(); // a save's load: what it kept goes into the places free
 void LookFish(ThingsSaid &say, bool first = false); // first: what is there as the table begins is every group's alike
 void PutFish(const WorldThing &thing);
 void SettleFish(bool in_hands);
+void TankTimePasses(); // (at each frame's end, a menu open or not)
 void BeginFish();
 void FishBytes(std::vector<unsigned char> &into);
 bool TakeFish(std::span<const unsigned char> &from, Table &into);

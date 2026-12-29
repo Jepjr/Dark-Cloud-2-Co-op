@@ -63,6 +63,19 @@ template <class Here> std::optional<PlayerNo> Outside(std::optional<PlayerNo> ho
     return leads ? leads : holder;
 }
 
+// Who answers the place's one event (a scene, a menu everyone waits under) in the place of `owner`, whose copy is not heard: the lowest who is
+// here and heard, once the owner was at rest for `quiet` frames in a row, as long as a question waits for a silent copy (session ctl.hpp
+// kSilentWordsMs). Nobody: the owner itself, who has it back with its first own input.
+constexpr int kQuietAnswers = 60;
+template <class Heard> std::optional<PlayerNo> AnswersFor(PlayerNo owner, int quiet, Heard heard) {
+    for (PlayerNo player : AllPlayers()) {
+        if (quiet >= kQuietAnswers && player != owner && heard(player)) {
+            return player;
+        }
+    }
+    return std::nullopt;
+}
+
 // Whether they are a badge player's: their active body is then no person of the story's (a floor's exit writes Monica over a monster form,
 // dng_main.cpp:1161).
 bool OfBadge(const Globals &globals);

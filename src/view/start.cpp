@@ -27,6 +27,7 @@ constexpr PlayerRecord kViewRecords[] = {
     {"g_own_reads", Lifetime::kSession, ResetOwnReads},
     {"g_views", Lifetime::kSession, ResetActsView, nullptr, nullptr, nullptr, ActsViewPut},
     {"g_view_part", Lifetime::kTick, ResetViewPart},
+    {"g_menu_places", Lifetime::kSession, ResetMenuPlaces},
     {"g_own_aqua", Lifetime::kSession, ResetOwnAqua},
     {"g_own_rod", Lifetime::kSession, ResetOwnRod},
     {"g_own_invent", Lifetime::kSession, ResetOwnInvent},

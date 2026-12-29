@@ -270,6 +270,7 @@ void PutWayPrice(PlayerNo player, PlayerAct &act);
 void EndWayPrice(PlayerNo player); // (also the record registry's line)
 void ActsViewPut(PlayerNo player); // (another copy's state is in: its count of the acts run is not the one this copy's menus counted on)
 void ResetViewPart(PlayerNo player);
+void ResetMenuPlaces(PlayerNo player); // (own_part.cpp: where the player's own menus were left) the record registry's line
 // MenuDataSwap's run on this copy (its seams at its top and its end): a GameDataSwap inside it is its act's, not one of its own.
 void MenuSwapBegin();
 void MenuSwapEnd();

@@ -32,6 +32,7 @@
 #include "coop/players/georama_own.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/pads.hpp"
+#include "coop/players/place_lead.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/chest_event.hpp"
@@ -80,6 +81,7 @@ struct EventTakers {
     bool                    left = false;    // the event that runs had a taker who left the place (EventTakerLeft)
     bool                    let_go = false;  // its player is cut off: its menu closes and it ends (LetEventMenuGo), and this with it
     bool                    lock_gone = false; // the town event's lock of its player's control is given back already: its end gives none back (TownLockGoes)
+    int                     quiet = 0;       // the frames in a row its player was at rest for a silent copy (EventAnsweredFor)
     bool                    untaken = false; // inside the tick of a floor's arrival event that is nobody's (CoopSeamEventLoop)
     bool                    files_asked = false; // the script that runs, everyone's, has asked for files in the background (SceneFilesAsked)
     // Whose scene the event asked last is, while it is asked again on the very next step with the same save flags (a spot asks each
@@ -1301,6 +1303,25 @@ void coop::PutEventAnswer() {
 // sum: none: no state is put in while an event's menu is open (state_carry.cpp TownUnserved, PlaceNow), and what it steers, the menu's
 // close, is summed as the town's or the floor's own mode.
 static SaveScreen g_save_screen;
+
+std::optional<EventAnswer> coop::EventAnsweredFor(bool counts) {
+    const bool                    menu = EventMenuUp();
+    const std::optional<PlayerNo> taker = menu ? EventMenuTaker() : EventTakerNow();
+    const std::optional<PlayerNo> owner = Plain() || (!menu && !SceneShown()) ? std::nullopt : taker ? taker : OutsidePlayer();
+    if (!owner || !TickRow(*owner).held.away) {
+        g_event_takers.quiet = 0;
+        return std::nullopt;
+    }
+    g_event_takers.quiet += counts && g_event_takers.quiet < lead::kQuietAnswers ? 1 : 0;
+    const std::optional<PlayerNo> by = lead::AnswersFor(*owner, g_event_takers.quiet, [](PlayerNo player) {
+        return roster::In(player) && InPlace(player) && InLinkGroup(player) && !TickRow(player).held.away;
+    });
+    if (by && g_save_screen.step == SaveScreenStep::kOpen) { // (its list is its own PC's: nobody else picks in it, it closes)
+        g_save_screen.step = SaveScreenStep::kLeft;
+        LogLine("players: own save: player %d is not heard: the save screen is left\n", owner->number());
+    }
+    return by && g_save_screen.step == SaveScreenStep::kNone ? std::optional<EventAnswer>(EventAnswer{*owner, *by}) : std::nullopt;
+}
 
 std::optional<PlayerNo> coop::EventMenuPlayer() {
     if (InPass()) {

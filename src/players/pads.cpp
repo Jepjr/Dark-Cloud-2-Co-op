@@ -33,6 +33,7 @@
 #include "coop/players/roster.hpp"
 #include "coop/players/session_settings.hpp"
 #include "coop/players/swap_set.hpp"
+#include "coop/players/taker.hpp"
 #include "coop/players/trade.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/core/log_line.hpp"
@@ -312,6 +313,14 @@ void PutFrameInputs(const FrameInputs &inputs) {
             KeepAsks(player, inputs.asks[player.row()]); // kept until a step takes each, whatever the frames' steps skip
         }
         row.pad_image = false;
+    }
+    if (const std::optional<EventAnswer> answer = EventAnsweredFor(!inputs.again)) { // (the buttons and sticks alone: nobody walks under it)
+        PlayerInput       &owner = TickRow(answer->owner).pad;
+        const PlayerInput &by = TickRow(answer->by).pad;
+        owner.buttons = by.buttons;
+        owner.previous = by.previous;
+        owner.stick = by.stick;
+        owner.stick_before = by.stick_before;
     }
     HolderInputIn(GamePad__2);
 }

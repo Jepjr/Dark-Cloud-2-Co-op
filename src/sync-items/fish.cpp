@@ -16,6 +16,7 @@
 #include <cstring>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -47,6 +48,8 @@ struct FishOnTheWay {
 FishOnTheWay g_fish_on_the_way;
 // CONST: the code's own, set once at the copy's start (SetSharedAquarium), the same on every copy of a build.
 CFishAquarium *(*g_shared_aquarium)() = nullptr;
+// CONST: the code's own, set once at the copy's start (SetBagBoard), the same on every copy of a build.
+std::span<unsigned char> (*g_bag_board)(PlayerNo) = nullptr;
 
 CFishAquarium *Record() { // the game's record's: what its routines see (a player's own while not shared)
     CUserDataManager *user = GetSaveData() != nullptr ? GetUserDataMan() : nullptr;
@@ -102,6 +105,13 @@ bool SameFish(const unsigned char *a, const unsigned char *b) {
            one.data.fish.kind == two.data.fish.kind && one.data.fish.unk_1c == two.data.fish.unk_1c && one.data.fish.color == two.data.fish.color;
 }
 
+// What SameFish compares, as one number: the words between two groups name a fish that left by it.
+std::uint64_t LikeOf(const unsigned char *bytes) {
+    const CGameDataUsed fish = FishOf(bytes);
+    const s16           born[] = {fish.used_type, fish.item_no, fish.data.fish.kind, fish.data.fish.unk_1c, fish.data.fish.color};
+    return Mix(Mix(kHashFrom, born, sizeof born), fish.data.fish.name, sizeof fish.data.fish.name) | 1;
+}
+
 int PlaceOfFish(std::uint64_t id) {
     const auto *const at = std::ranges::find(g_things.fish, id, &FishEntry::id);
     return id != 0 && at != std::end(g_things.fish) ? static_cast<int>(at - std::begin(g_things.fish)) : -1;
@@ -147,6 +157,46 @@ void SayFish(ThingsSaid &say, int place, const FishEntry &entry) {
     }
 }
 
+// A fish is gone, into a player's bag (taker; 0: nobody's). Two groups apart may each have taken it before the word of it came: every group
+// has both words in the end, and by them the same one keeps it (DC1 PutTown's rule for two at one place: the lower number stands). The other
+// gives it back in its own group, whose word of that bag every group follows.
+void TakenBy(std::uint64_t id, int taker, std::uint64_t like) {
+    MarkGone(id, 0);
+    const int at = GoneAt(id);
+    if (at < 0 || taker <= 0 || taker > kMaxPlayers) {
+        return;
+    }
+    std::uint8_t &has = g_things.gone_did[at]; // (a fish's: its taker, nothing of the parts held)
+    const int     was = has;
+    has = static_cast<std::uint8_t>(was == 0 ? taker : std::min(was, taker));
+    const int back = std::max(was, taker);
+    if (was == 0 || was == taker || (g_things.group >> (back - 1) & 1u) == 0) {
+        return;
+    }
+    if (g_things.fish_twice_count == kFishPlaces) {
+        coop::LogLine("sync-items: past %d fish were taken twice: player %d keeps one too\n", kFishPlaces, back);
+        return;
+    }
+    g_things.fish_twice[g_things.fish_twice_count++] = FishTwice{like, static_cast<std::uint8_t>(back)};
+    g_things.fish_settle = true;
+}
+
+void GiveBack(const FishTwice &twice) {
+    const std::optional<PlayerNo>  player = PlayerNo::FromNumber(twice.player);
+    const std::span<unsigned char> board = player && g_bag_board != nullptr ? g_bag_board(*player) : std::span<unsigned char>{};
+    for (std::size_t from = 0; from + kFishBytes <= board.size(); from += kFishBytes) {
+        unsigned char *const at = board.data() + from;
+        if (IsFish(at) && LikeOf(at) == twice.like) {
+            CGameDataUsed none;
+            none.Init();
+            std::memcpy(at, &none, kFishBytes);
+            coop::LogLine("sync-items: a fish of the aquarium was taken twice: player %d's goes back\n", twice.player);
+            return;
+        }
+    }
+    coop::LogLine("sync-items: a fish of the aquarium was taken twice: player %d has it no more\n", twice.player);
+}
+
 // A place for a fish told into a tank: its own place if free; one a higher id took in this parting goes to the tank's first other free
 // place (DC1 PutTown: the lower id stays); else the tank's first free place. -1: none, or the breeding tank has its sex already.
 int PlaceFor(CFishAquarium &aquarium, int tank, int in_tank, std::uint64_t id, const unsigned char *bytes) {
@@ -177,6 +227,10 @@ int PlaceFor(CFishAquarium &aquarium, int tank, int in_tank, std::uint64_t id, c
 
 void SetSharedAquarium(CFishAquarium *(*shared)()) {
     g_shared_aquarium = shared;
+}
+
+void SetBagBoard(std::span<unsigned char> (*board)(PlayerNo player)) {
+    g_bag_board = board;
 }
 
 void FishPlaceSet(int tank, int place, const unsigned char *fish) {
@@ -265,10 +319,35 @@ void FishChanged(const void *address) {
     }
 }
 
-void FishLeft(const void *address) {
+void FishLeft(const void *address, int taker) {
     if (const int place = PlaceOfAddress(address); place >= 0) {
         g_things.fish[place].kept = 0;
+        g_things.fish[place].taker = static_cast<std::uint8_t>(taker);
+        g_things.fish[place].like = LikeOf(g_things.fish[place].bytes);
         std::memset(g_things.fish[place].bytes, 0, kFishBytes);
+    }
+}
+
+// A tank's fish rest, tire and fight in each open menu that shows it, and each tells what they did: the tank's time is what one of them tells,
+// the first to tell, till its word stops coming (closed, another tank, gone). A player's own aquarium has one menu.
+bool FishTimeBy(const void *address, int player) {
+    const int place = OwnInRecord() ? -1 : PlaceOfAddress(address);
+    if (place < 0) {
+        return true;
+    }
+    TankTime &time = g_things.tank_time[TankOf(place)];
+    if (time.player != 0 && time.player != player) {
+        return false;
+    }
+    time = TankTime{static_cast<std::uint8_t>(player), kTankTimeFrames};
+    return true;
+}
+
+void TankTimePasses() {
+    for (TankTime &time : g_things.tank_time) {
+        if (time.player != 0 && --time.frames == 0) {
+            time = TankTime{};
+        }
     }
 }
 
@@ -317,8 +396,11 @@ void LookFish(ThingsSaid &say, bool first) {
     }
     for (const FishEntry &gone : old) {
         if (gone.id != 0 && GoneAt(gone.id) < 0) {
-            MarkGone(gone.id, 0);
-            say.push_back(WorldThing{ThingSay::kFishGone, 0, 0, gone.id, {}});
+            TakenBy(gone.id, gone.taker, gone.like);
+            WorldThing word{ThingSay::kFishGone, 0, 0, gone.id, {}};
+            word.bytes[0] = gone.taker;
+            std::memcpy(word.bytes.data() + 8, &gone.like, sizeof gone.like);
+            say.push_back(word);
         }
     }
     for (int place = 0; place < kFishPlaces; ++place) {
@@ -374,7 +456,9 @@ void FishAfterSave(const FishComing &fish) {
 void PutFish(const WorldThing &thing) {
     FishComing *const coming = ComingOf(thing.id);
     if (thing.say == ThingSay::kFishGone) {
-        MarkGone(thing.id, 0);
+        std::uint64_t like = 0;
+        std::memcpy(&like, thing.bytes.data() + 8, sizeof like);
+        TakenBy(thing.id, thing.bytes[0], like);
         if (coming != nullptr) {
             DropComing(coming);
         }
@@ -434,6 +518,7 @@ void SettleFish(bool in_hands) {
         return;
     }
     g_things.fish_settle = false;
+    std::for_each_n(g_things.fish_twice, std::exchange(g_things.fish_twice_count, 0), GiveBack);
     for (int place = 0; place < kFishPlaces; ++place) {
         if (g_things.fish[place].id != 0 && GoneAt(g_things.fish[place].id) >= 0) {
             FishPlaceSet(TankOf(place), place - kTankFrom[TankOf(place)], nullptr);
@@ -499,7 +584,15 @@ void FishBytes(std::vector<unsigned char> &into) {
         Put(into, ids, std::size(ids));
         Put(into, &entry.rev, 1);
         Put(into, entry.bytes, kFishBytes);
+        Put(into, &entry.taker, 1);
+        Put(into, &entry.like, 1);
     }
+    Put(into, &g_things.fish_twice_count, 1);
+    for (int i = 0; i < g_things.fish_twice_count; ++i) {
+        Put(into, &g_things.fish_twice[i].like, 1);
+        Put(into, &g_things.fish_twice[i].player, 1);
+    }
+    Put(into, g_things.tank_time, kTanks);
     for (int i = 0; i < g_things.fish_coming_count; ++i) {
         const FishComing   &one = g_things.fish_coming[i];
         const std::uint64_t ids[] = {one.id, one.sum};
@@ -519,7 +612,8 @@ bool TakeFish(std::span<const unsigned char> &from, Table &into) {
     into.fish_coming_count = head[1];
     for (FishEntry &entry : into.fish) {
         std::uint64_t ids[2] = {};
-        if (!Take(from, ids, std::size(ids)) || !Take(from, &entry.rev, 1) || !Take(from, entry.bytes, kFishBytes)) {
+        if (!Take(from, ids, std::size(ids)) || !Take(from, &entry.rev, 1) || !Take(from, entry.bytes, kFishBytes) || !Take(from, &entry.taker, 1) ||
+            !Take(from, &entry.like, 1) || entry.taker > kMaxPlayers) {
             return false;
         }
         entry.id = ids[0];
@@ -529,6 +623,17 @@ bool TakeFish(std::span<const unsigned char> &from, Table &into) {
                           FishOf(entry.bytes).item_no);
             return false;
         }
+    }
+    if (!Take(from, &into.fish_twice_count, 1) || into.fish_twice_count < 0 || into.fish_twice_count > kFishPlaces) {
+        return false;
+    }
+    for (int i = 0; i < into.fish_twice_count; ++i) {
+        if (!Take(from, &into.fish_twice[i].like, 1) || !Take(from, &into.fish_twice[i].player, 1)) {
+            return false;
+        }
+    }
+    if (!Take(from, into.tank_time, kTanks) || std::ranges::any_of(into.tank_time, [](const TankTime &one) { return one.player > kMaxPlayers || (one.player != 0) != (one.frames != 0); })) {
+        return false;
     }
     for (int i = 0; i < into.fish_coming_count; ++i) {
         FishComing   &one = into.fish_coming[i];
