@@ -9,6 +9,8 @@
 //   at_eye <n> <m>                  player n stands where player m's own camera is, its middle at that height
 //   row <LIST> <n> <value>          one entry of a row's setup list, now: HP, FACE, PLACE, FIND, DROP_ITEM, ACTIVE_ITEM, PLACE_EXIT, PLACE_CHEST, DOOR,
 //                                   STORY, EDITOR, SPHEDA, FISH, ROD, EVENT, HOUSE, DROP, GEAR (each as DC2_ROW_<LIST>'s "<tick>:<n>:<value>")
+//   tool <n> hammer|shovel|brush [paint [x z]]  player n, whose editor is open, works with that tool, as its parts menu's answer gives it: the shovel with
+//                                   three pieces of a river, the brush with that paint (0 to 7) and enough of it; its cursor at x, z
 //   keep <n> <rate|0>               player n's life put back to that rate every 10 ticks; 0: no more
 //   ball <n> <x> <z>                player n's own Spheda ball lies there, at the height it has
 //   monster <n> <dist> <life>       the live monster nearest player n stands dist before it with that life (it is the row's monster: FACE, PLACE)
@@ -69,6 +71,47 @@ std::vector<std::string> LiveLines(const std::filesystem::path &path, std::strea
         }
     }
     return lines;
+}
+
+// (geo-tools-seen: the game's own StartEditModeFromMenu in the builder's pass, as EditorCase)
+void LiveTool(coop::PlayerNo player, const std::string &tool, int paint, std::optional<std::array<float, 2>> at) {
+    CEditMap *const map = coop::EditMapOf(GetMainScene());
+    if (map == nullptr || !coop::Builds(player) || !coop::BeginOwnPass(player)) {
+        Say("live: tool: player " + std::to_string(player.number()) + " does not build");
+        return;
+    }
+    int answer[4]{-1, 0, 0, 0}, mode = EDIT_MODE_REMOVE;
+    if (tool == "shovel") {
+        mode = EDIT_MODE_PLACE;
+        for (int part = 0; part < 0x100 && answer[0] < 0; ++part) {
+            const CEditPartsInfo *const info = map->GetePartsInfoAtID(part);
+            if (info != nullptr && (info->attr & 0x80) != 0 && info->edit_name != nullptr) { // (the game's literal: a river's piece, PlaceEditParts)
+                coop::sync::RowHold(part, 3);
+                answer[0] = part;
+                answer[1] = coop::sync::RowLeft(part);
+            }
+        }
+    } else if (tool == "brush") {
+        mode = EDIT_MODE_PAINT;
+        float colour[4]{};
+        GetPenkiColor(paint, colour);
+        for (int i = 0; i < 3; ++i) {
+            answer[i] = static_cast<int>(colour[i]);
+        }
+        answer[3] = GetPenkiItemNo(paint);
+        GetUserDataMan()->GetItemNotOver(answer[3], 20);
+    }
+    {
+        const coop::BuilderPass in(player);
+        if (auto *const cursor = reinterpret_cast<float *>(coop::swap::LiveNamed(player, "eCurPos")); at && cursor != nullptr) {
+            cursor[0] = (*at)[0];
+            cursor[2] = (*at)[1];
+        }
+        StartEditModeFromMenu(GetMainScene(), mode, answer);
+    }
+    coop::EndOwnPass();
+    Say("live: tool " + tool + " player " + std::to_string(player.number()) + " answer " + std::to_string(answer[0]) + " " + std::to_string(answer[1]) + " " +
+        std::to_string(answer[2]) + " " + std::to_string(answer[3]));
 }
 
 void LivePad(coop::PlayerNo player, const std::string &what) {
@@ -359,6 +402,14 @@ void LiveCommand(const std::string &line, long long at) {
         if (op == "pad") {
             g_live.held[player->row()] = text;
         }
+        return;
+    }
+    if (op == "tool") {
+        int paint = 0;
+        words >> text >> paint;
+        std::array<float, 2> at{};
+        const bool           there = static_cast<bool>(words >> at[0] >> at[1]);
+        LiveTool(*player, text, std::clamp(paint, 0, 7), there ? std::optional(at) : std::nullopt);
         return;
     }
     if (op == "go") {

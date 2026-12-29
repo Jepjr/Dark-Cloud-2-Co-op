@@ -7,16 +7,22 @@
 #include <array>
 #include <cstring>
 #include <iterator>
+#include <map>
+#include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/builder_tools.hpp"
 #include "coop/players/builder_view.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/swap_set.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
@@ -165,23 +171,209 @@ namespace {
 // LOCAL, lifetime: tick. The hands the town's last draw on this copy drew (HandsDrawn): a copy's own picture.
 std::vector<HandDrawn> g_hands;
 
-// LOCAL, lifetime: process. Where the game keeps its cursor models: a brush's colour, the brush, the shovel, the pick (CoopSeamEditCursor).
-// ... and its pointer, the cone, which no step touches.
-struct EditCursors {
-    std::array<void *, 4> at{};
-    void                 *cone = nullptr;
+struct ToolPaint { // a material of a player's tool: as the game has it, and in that player's colour
+    mgMaterial *at = nullptr;
+    mgMaterial  plain{}, own{};
 };
-EditCursors g_cursors;
+// LOCAL, lifetime: process (made again at each town's start, by CoopSeamEditCursor). Where the game keeps its tools' models, each player's own
+// of them and the block those lie in; and where it keeps its pointer, the cone, which no step touches.
+struct EditCursors {
+    BuilderTools                                    tools;
+    std::array<std::vector<ToolPaint>, kMaxPlayers> paints; // (each player's, by row: all but its brush's bristles)
+    mgCMemory    memory;
+    int          quadwords = 0; // (the block's; 0: none yet)
+    void        *cone = nullptr;
+};
+EditCursors   g_cursors;
+constexpr int kToolQuadwords = 0x800 * kMaxPlayers; // (three models are 1134 for each further player)
 
-// LOCAL, lifetime: tick. What this copy's screen shows, put by for the step pass of a builder it does not draw: the cursor models, which that
-// pass finds missing, as the game allows for each, and the bytes of the town's message window.
+// LOCAL, lifetime: tick. For the step pass of a builder: its tools in, and, when this copy's screen is not its own, the bytes of the town's
+// message window put by.
 struct LooksAside {
-    bool                                            by = false;
-    std::array<void *, 4>                           cursors{};
-    ClsMes                                         *window = nullptr;
-    std::array<unsigned char, sizeof(ClsMes)>       words{};
+    std::optional<ToolsIn>                    tools;
+    bool                                      by = false;
+    ClsMes                                   *window = nullptr;
+    std::array<unsigned char, sizeof(ClsMes)> words{};
 };
 LooksAside g_aside;
+
+template <class Of> Of ToolNow(std::size_t which) {
+    Of tool{};
+    if (g_cursors.tools.at[which] != nullptr) {
+        std::memcpy(&tool, g_cursors.tools.at[which], sizeof tool);
+    }
+    return tool;
+}
+
+// The pictures on the tools in each player's colour, in a table of view's own, never in the game's pool, whose order is the
+// state's on every copy (ui_native.cpp PlayerFrame): each made once, for every town's tools are the same file's.
+struct ToolPictures {
+    static constexpr int kSlots = 32 * kMaxPlayers, kBlocks = 256; // (each in the game's own block's number, by which a draw is put in order)
+    struct One {
+        std::vector<u_long128> pixels;
+        mgCTexture            *texture = nullptr;
+    };
+    mgCMemory                  memory;
+    mgCTextureManager          manager;
+    std::map<std::string, One> made;
+};
+std::unique_ptr<ToolPictures> g_tool_pictures; // LOCAL, lifetime: process. Made at the first town.
+
+ToolPictures &Pictures() {
+    if (g_tool_pictures == nullptr) {
+        g_tool_pictures = std::make_unique<ToolPictures>();
+        constexpr std::size_t bytes = ToolPictures::kBlocks * sizeof(mgCTextureBlock) +
+                                      ToolPictures::kSlots * (sizeof(mgCTexture) + sizeof(mgTEXTURE_HASH) + sizeof(mgCTexture *) + sizeof(mgTEXTURE_HASH *)) + 1024;
+        constexpr std::size_t quadwords = (bytes + sizeof(u_long128) - 1) / sizeof(u_long128);
+        g_tool_pictures->memory.stSetBuffer(reinterpret_cast<u_long128 *>(ArenaBlock(&g_tool_pictures->memory, quadwords * sizeof(u_long128))),
+                                            static_cast<int>(quadwords));
+        g_tool_pictures->manager.SetTableBuffer(ToolPictures::kSlots, ToolPictures::kBlocks, &g_tool_pictures->memory);
+        g_tool_pictures->manager.Initialize(0, -1);
+    }
+    return *g_tool_pictures;
+}
+
+// The picture with its coloured texels in the player's colour (ToolColourOf). One this cannot read (said) stays as it is.
+mgCTexture *PictureOf(PlayerNo player, mgCTexture *game, const std::string &name) {
+    if (game == nullptr || game->image[0] == nullptr || game->bpp != 32 || game->block < 0 || game->block >= ToolPictures::kBlocks) {
+        LogLine("view: georama: the tool picture %s stays as it is (bpp %d)\n", name.c_str(), game != nullptr ? static_cast<int>(game->bpp) : -1);
+        return game;
+    }
+    ToolPictures::One &one = Pictures().made[name];
+    if (one.texture != nullptr) {
+        return one.texture;
+    }
+    const std::size_t bytes = static_cast<std::size_t>(game->width) * static_cast<std::size_t>(game->height) * 4;
+    one.pixels.assign((bytes + sizeof(u_long128) - 1) / sizeof(u_long128), u_long128{});
+    std::memcpy(static_cast<void *>(one.pixels.data()), game->image[0], bytes);
+    auto *const texels = reinterpret_cast<unsigned char *>(one.pixels.data());
+    const auto  colour = [&](std::size_t at) {
+        return ToolColour{static_cast<float>(texels[at]), static_cast<float>(texels[at + 1]), static_cast<float>(texels[at + 2])};
+    };
+    float brightest = 0.0f;
+    for (std::size_t at = 0; at < bytes; at += 4) {
+        brightest = IsColoured(colour(at)) ? std::max(brightest, Strongest(colour(at))) : brightest;
+    }
+    for (std::size_t at = 0; at < bytes; at += 4) {
+        const ToolColour own = ToolColourOf(colour(at), brightest, PlayerColour(player));
+        texels[at] = static_cast<unsigned char>(own.r + 0.5f);
+        texels[at + 1] = static_cast<unsigned char>(own.g + 0.5f);
+        texels[at + 2] = static_cast<unsigned char>(own.b + 0.5f);
+    }
+    std::string entered = "coop_" + name;
+    u_long128  *images[MG_TEXTURE_LEVEL_MAX] = {one.pixels.data()};
+    one.texture = Pictures().manager.EnterTexture(game->block, entered.data(), images, game->width, game->height, 32, nullptr, game->tex1_bits, 0);
+    if (one.texture == nullptr) {
+        return game;
+    }
+    one.texture->clamp_bits = game->clamp_bits;
+    return one.texture;
+}
+
+// A player's tools, each material as it is and in its colour. The brush's bristles (its coloured part and what hangs on it) show the paint.
+void PaintsOf(PlayerNo player) {
+    std::vector<ToolPaint> &paints = g_cursors.paints[static_cast<std::size_t>(player.row())];
+    const ToolSet          &own = g_cursors.tools.own[static_cast<std::size_t>(player.row())];
+    paints.clear();
+    for (std::size_t which = 1; which < kToolPointers; ++which) {
+        mgCFrame *const root = own[which] != nullptr ? static_cast<CCharacter2 *>(own[which])->GetFrame() : nullptr;
+        for (int at = 0; root != nullptr && root->frame_list != nullptr && at < root->frame_num; ++at) {
+            mgCFrame *const frame = root->frame_list[at];
+            bool            bristles = false;
+            for (const mgCFrame *up = frame; up != nullptr; up = up->parent) {
+                bristles = bristles || up == own[0];
+            }
+            if (frame == nullptr || frame->visual == nullptr || bristles) {
+                continue;
+            }
+            mgMaterial *const materials = frame->visual->GetpMaterial();
+            for (int no = 0; materials != nullptr && no < frame->visual->GetMaterialNum(); ++no) {
+                ToolPaint paint{&materials[no], materials[no], materials[no]};
+                const ToolColour flat{materials[no].diffuse[0], materials[no].diffuse[1], materials[no].diffuse[2]};
+                const ToolColour tinted = ToolColourOf(flat, Strongest(flat), PlayerColour(player));
+                if (IsColoured(flat)) { // (at the strength it had: a material's light is 128 as painted)
+                    const float strength = Strongest(flat) / 255.0f;
+                    paint.own.diffuse[0] = tinted.r * strength;
+                    paint.own.diffuse[1] = tinted.g * strength;
+                    paint.own.diffuse[2] = tinted.b * strength;
+                }
+                if (materials[no].texture != nullptr) {
+                    paint.own.texture = PictureOf(player, materials[no].texture,
+                                                  std::to_string(which) + "_" + std::to_string(at) + "_" + std::to_string(no) + "_" + std::to_string(player.number()));
+                }
+                if (player.row() == 0) {
+                    LogLine("view: georama: tool %d part %d material %d: %.0f %.0f %.0f, picture %dx%d\n", static_cast<int>(which), at, no, flat.r, flat.g, flat.b,
+                            materials[no].texture != nullptr ? static_cast<int>(materials[no].texture->width) : 0,
+                            materials[no].texture != nullptr ? static_cast<int>(materials[no].texture->height) : 0);
+                }
+                paints.push_back(paint);
+            }
+        }
+    }
+}
+
+// The player's tools in its colour, or as the game has them: a draw records what the materials hold as it is made.
+void Tint(PlayerNo player, bool own) {
+    for (const ToolPaint &paint : g_cursors.paints[static_cast<std::size_t>(player.row())]) {
+        *paint.at = own ? paint.own : paint.plain;
+    }
+}
+
+// The town's start, the game's own tools loaded: the first player has those, each other one a copy by the game's own Copy, its brush's coloured part
+// found as LoadEditCursor finds it. No room (said): that player has the game's own too.
+void MakeTools() {
+    ToolSet game{};
+    for (std::size_t which = 0; which < kToolPointers; ++which) {
+        game[which] = ToolNow<void *>(which);
+    }
+    if (g_cursors.quadwords == 0) {
+        g_cursors.memory.stSetBuffer(reinterpret_cast<u_long128 *>(ArenaBlock(&g_cursors.memory, static_cast<std::size_t>(kToolQuadwords) * sizeof(u_long128))),
+                                     kToolQuadwords);
+        g_cursors.quadwords = kToolQuadwords;
+    }
+    g_cursors.memory.stReset();
+    bool all = true;
+    for (const PlayerNo player : AllPlayers()) {
+        ToolSet &own = g_cursors.tools.own[static_cast<std::size_t>(player.row())];
+        own = game;
+        for (std::size_t which = 1; which < kToolPointers && player.row() > 0; ++which) {
+            auto *const model = static_cast<CCharacter2 *>(game[which]);
+            if (model == nullptr || model->GetFrame() == nullptr) {
+                continue;
+            }
+            auto *const copy = dc2::memory::NewObject<CCharacter2>(g_cursors.memory);
+            if (copy == nullptr || !model->Copy(*copy, &g_cursors.memory)) {
+                all = false;
+                continue;
+            }
+            own[which] = copy;
+            if (which == 1 && game[0] != nullptr) {
+                char part[] = "hake_1"; // (the game's literal: LoadEditCursor)
+                own[0] = copy->GetFrame()->SearchFrame(part);
+            }
+        }
+    }
+    for (const PlayerNo player : AllPlayers()) {
+        PaintsOf(player);
+    }
+    LogLine("view: georama: tools for %d players%s (%d of %d quadwords)\n", kMaxPlayers, all ? "" : ", NOT all: no room or no copy", g_cursors.memory.stGetUsed(),
+            kToolQuadwords);
+}
+
+// The game's own draw of the cursor of the player whose view pass this is: the cone, the tool or none, its brush in the colour of its paint.
+void DrawCursorOf(PlayerNo player, CScene *scene) {
+    if (const unsigned char *const paint = swap::NamedValue(player, "PaintColor"); paint != nullptr) {
+        if (auto *const brush = ToolNow<mgCFrame *>(0); brush != nullptr && brush->attr != nullptr) {
+            float colour[4]{};
+            std::memcpy(colour, paint, sizeof colour);
+            const BrushLight light = BrushLightOf(colour);
+            std::copy(std::begin(light.rgb), std::end(light.rgb), brush->attr->color);
+        }
+    }
+    if (scene != nullptr) {
+        DrawEditCursor(scene);
+    }
+}
 
 // In a view pass of the builder's: the game's own draw of its part in hand at its cursor, with its editor in.
 void DrawHandBeside(PlayerNo builder) {
@@ -199,22 +391,28 @@ void DrawHandBeside(PlayerNo builder) {
 
 } // namespace
 
-// The game's editor has one brush, one shovel, one pick and one window for its words, and steps, moves, colours and opens them as it builds:
+// The game's editor has one brush, one shovel, one hammer and one window for its words, and steps, moves, colours and opens them as it builds:
 // another builder's step left them on this copy's screen (its paint on your brush, its dig in your shovel, twice the speed, "cannot be put
-// here" for a put that was not yours). They are the drawn player's. (The brush's splash is made at the brush, so another's is not shown.)
+// here" for a put that was not yours). Each builder's tools are its own, on every copy: the game's lines never find them missing, for some do more
+// than draw (StartEditModeFromMenu keeps the paint picked only where there is a brush). The window is the drawn player's.
 void BuilderLooksIn(PlayerNo player) {
-    const std::optional<PlayerNo> view = ViewPlayer();
-    if (g_aside.by || !view || *view == player) {
+    if (g_aside.tools) {
         return;
     }
-    g_aside.by = true;
-    for (std::size_t which = 0; which < g_cursors.at.size(); ++which) {
-        if (void *const at = g_cursors.at[which]; at != nullptr) {
-            void *const none = nullptr;
-            std::memcpy(&g_aside.cursors[which], at, sizeof none);
-            std::memcpy(at, &none, sizeof none);
+    g_aside.tools.emplace(g_cursors.tools, player);
+    const std::optional<PlayerNo> view = ViewPlayer();
+    if (!view || *view == player) {
+        return;
+    }
+    // (the paint's splash is made at the brush, which the builder's own screen put at its cursor as it drew it)
+    if (const unsigned char *const at = swap::NamedValue(player, "eCurNowPos"); at != nullptr) {
+        if (auto *const brush = ToolNow<CCharacter2 *>(1); brush != nullptr) {
+            float place[4]{};
+            std::memcpy(place, at, sizeof place);
+            brush->SetPosition(place);
         }
     }
+    g_aside.by = true;
     CScene *const scene = GetMainScene();
     g_aside.window = scene != nullptr ? scene->GetMessage(1) : nullptr; // (the game's literal: OpenSystemMes)
     if (g_aside.window != nullptr) {
@@ -223,18 +421,11 @@ void BuilderLooksIn(PlayerNo player) {
 }
 
 void BuilderLooksOut() {
-    if (!g_aside.by) {
-        return;
-    }
-    g_aside.by = false;
-    for (std::size_t which = 0; which < g_cursors.at.size(); ++which) {
-        if (void *const at = g_cursors.at[which]; at != nullptr) {
-            std::memcpy(at, &g_aside.cursors[which], sizeof(void *));
-        }
-    }
-    if (g_aside.window != nullptr) {
+    if (g_aside.by && g_aside.window != nullptr) {
         std::memcpy(static_cast<void *>(g_aside.window), g_aside.words.data(), g_aside.words.size());
     }
+    g_aside.by = false;
+    g_aside.tools.reset();
 }
 
 const std::vector<HandDrawn> &HandsDrawn() {
@@ -244,8 +435,11 @@ const std::vector<HandDrawn> &HandsDrawn() {
 } // namespace coop
 
 void CoopSeamEditCursor(int which, void *at, int size) {
-    if (which >= 0 && which < static_cast<int>(g_cursors.at.size()) && size == static_cast<int>(sizeof(void *))) {
-        g_cursors.at[static_cast<std::size_t>(which)] = at;
+    if (which >= 0 && which < static_cast<int>(kToolPointers) && size == static_cast<int>(sizeof(void *))) {
+        g_cursors.tools.at[static_cast<std::size_t>(which)] = at;
+        if (which + 1 == static_cast<int>(kToolPointers)) { // (the last of them)
+            MakeTools();
+        }
     } else if (which == 4 && size == static_cast<int>(sizeof(void *))) {
         g_cursors.cone = at;
     }
@@ -305,9 +499,10 @@ void CoopSeamTownBodiesSeen(void (*draw)(mgCTextureManager *, mgCTexture *&, CCh
     }
 }
 
-// EditDrawCore, on a builder's screen, before the game's draw of its own cursor: the pointer of every other builder here whose hands are empty, the
-// game's cone by the game's own DrawEditCursor in a view pass of that builder's (mockup georama-pointer; DC1's rule: builders' screens only). Each
-// pointer is in its player's colour on every screen, by the light on the model; the drawn player's stays on it, for the game's draw that follows.
+// EditDrawCore, on a builder's screen, before the game's draw of its own cursor: the cursor of every other builder here, by the game's own
+// DrawEditCursor in a view pass of that builder's: its cone, or the tool it works with, in that builder's motion and paint (geo-tools-seen; DC1's rule:
+// builders' screens only). Each cone is in its player's colour on every screen (mockup georama-pointer), by the light on the model, and each tool, by its
+// materials (Tint), but for the brush's bristles, which show the paint. The drawn player's stay so for the game's draw that follows. Alone: the game's own.
 void CoopSeamTownEditPointers(CScene *scene) {
     const std::optional<PlayerNo> view = ViewPassPlayer();
     mgCFrame                     *cone = nullptr;
@@ -325,17 +520,22 @@ void CoopSeamTownEditPointers(CScene *scene) {
         attr.color[3] = 128.0f; // (the game's: LoadEditCursor)
         cone->SetAttrParam(attr, 1, MG_FRAME_ATTR_COLOR);
     };
-    const PointersSeen seen = SeenPointers(*view, InPlace, Builds, Points);
+    const CursorsSeen seen = SeenCursors(*view, InPlace, Builds, EditorOpen);
     for (const PlayerNo player : AllPlayers()) {
         if (seen.shown[player.row()]) {
             light(player);
             BesideViewPass(player, [&](PlayerNo builder) {
                 const EditorIn in(builder);
-                DrawEditCursor(scene);
+                const ToolsIn  tools(g_cursors.tools, builder);
+                Tint(builder, company);
+                DrawCursorOf(builder, scene);
+                Tint(builder, false);
             });
         }
     }
     light(*view);
+    DrawCursorOf(*view, nullptr);
+    Tint(*view, company); // (off again as the draw ends: CoopSeamTownEditDraw)
 }
 
 // EditLoop's draw of the town (EditDraw's call, in a function): while the player this copy draws builds, with its editor in (its
@@ -361,8 +561,10 @@ void CoopSeamTownEditDraw(void (*draw)()) {
     }
     {
         const BuilderPass in(view, true);
+        const ToolsIn     tools(g_cursors.tools, *view);
         DrawBuilderProjection(*view);
         draw();
+        Tint(*view, false);
     }
     MemberViewLeave(*view);
     GameFramePartMark(GameFramePart::kDraw);

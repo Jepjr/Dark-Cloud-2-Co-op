@@ -72,8 +72,8 @@ private:
     std::optional<EditorIn> editor_;
 };
 
-// What this copy's screen has one of and the editor of any builder writes in its step (its cursor models, the town's message window): the
-// view's, round each step pass of a builder's (ViewStart).
+// What the editor of any builder writes in its step beside its record: its tools' models (each builder's own) and the town's message window (this
+// copy's screen has one): the view's, round each step pass of a builder's (ViewStart).
 struct BuilderLooks {
     void (*in)(PlayerNo player) = nullptr;
     void (*out)() = nullptr;
@@ -98,9 +98,8 @@ struct Hand {
     float at[4]{};
 };
 Hand HandOf(PlayerNo player);
-// Its hands are empty and the game shows it its pointer, the blue cone (DrawEditCursor's own rule): its editor open as for HandOf, no part, brush,
-// shovel or hammer in hand and no river being laid.
-bool Points(PlayerNo player);
+// Its editor is open on this town (or waits before its parts menu): the game's IsEditMode in its pass, while the game draws its cursor.
+bool EditorOpen(PlayerNo player);
 
 // The player's editor over a state its copy takes (back_to_build.hpp; town-build-meets). KeptEditorOf: as it is now, as the act that opens it again (nothing: it
 // does not build). EditorMidWork: its last press is under way still (a river's piece going down): no state goes in before its end. EditorIsOfHere: the act is

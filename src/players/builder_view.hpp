@@ -26,15 +26,15 @@ template <class Here, class Builds> BuilderSees SeenByBuilder(PlayerNo builder, 
     return sees;
 }
 
-// Whose pointer (the game's cone where a builder with empty hands points) a player's own screen shows beside its own, by row: every builder's
-// here whose hands are empty, on a builder's screen; none on a walker's. points: builds, with nothing in hand.
-struct PointersSeen {
+// Whose cursor (the cone, or the brush, shovel or hammer in its place: which, the game's own draw decides) a player's own screen shows beside its own,
+// by row: that of everybody here whose editor is open, on a builder's screen; none on a walker's.
+struct CursorsSeen {
     bool shown[kMaxPlayers]{};
 };
-template <class Here, class Builds, class Points> PointersSeen SeenPointers(PlayerNo viewer, Here &&here, Builds &&builds, Points &&points) {
-    PointersSeen seen;
+template <class Here, class Builds, class Open> CursorsSeen SeenCursors(PlayerNo viewer, Here &&here, Builds &&builds, Open &&open) {
+    CursorsSeen seen;
     for (const PlayerNo player : AllPlayers()) {
-        seen.shown[player.row()] = player != viewer && builds(viewer) && here(player) && points(player);
+        seen.shown[player.row()] = player != viewer && builds(viewer) && here(player) && open(player);
     }
     return seen;
 }

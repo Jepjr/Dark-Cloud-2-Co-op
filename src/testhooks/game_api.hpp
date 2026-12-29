@@ -53,6 +53,7 @@
 #include "editloop.hpp"
 #include "editevent.hpp" // EDIT_GEO_NPC_PARTS_ID: the Georama house (players_moments.ipp)
 #include "editmap.hpp"   // CEditMap's placing routines, its parts' door points: the same
+#include "editmenu.hpp" // GetPenkiColor, GetPenkiItemNo: a brush's paint (players_live.ipp LiveTool)
 #include "editmode.hpp"  // StartEditModeFromMenu, EDIT_MODE_PLACE: the own editor (players_moments.ipp EditorCase)
 #include "event.hpp"
 #include "nowload.hpp" // GetPauseFlag: the ending row
