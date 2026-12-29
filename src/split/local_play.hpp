@@ -50,9 +50,11 @@ bool OwnSplit();
 // Multiwindow: the player's own window is asked for at once (DC1 PickScreen).
 void                    AskOwnWindow(SplitAsk ask);
 std::optional<SplitAsk> TakeOwnWindowAsk(); // (once)
-// How far the own window of the player with this controller is; nothing: it did not start, or is gone.
+// How far the own window of the player with this controller is: started once its game runs, as that game says (SayOwnWindowRuns, each frame of its own; the
+// PC's table). Nothing: it did not start, or it ended before it said so.
 enum class OwnWindow { kAsked, kStarted };
 std::optional<OwnWindow> OwnWindowNow(const std::string &pad);
+void                     SayOwnWindowRuns(std::uint32_t pid);
 
 // The games started here for those players, each from its ask till its process is gone: the one owner of a player's controller past the lobby
 // (DC1 DCO-609: free once its copy is gone). `ends`: its session is over here, so it is closed (hand_over.cpp).

@@ -526,7 +526,10 @@ bool BecomeView(const std::string &session) {
     Configure();
     s.session = session;
     s.own_view = 0;
-    s.said = false;
+    s.said = s.size_said = false;
+    int width = 0, height = 0;
+    SDL_GetWindowSizeInPixels(WindowHandle(), &width, &height);
+    split::RoomForWindow(width, height);
     return OpenRing(s);
 }
 

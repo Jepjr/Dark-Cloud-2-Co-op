@@ -59,6 +59,7 @@ struct LocalSeats {
     std::chrono::steady_clock::time_point      looked;         // Starting's last look
     std::vector<std::pair<std::uint64_t, std::string>> asks;  // at a joining PC: players with no seat yet, and their controllers
     std::vector<std::uint64_t>                 byes;  // ... those whose seat is given back, to be said
+    bool                                       runs_said = false; // a Multiwindow player's own window: SayOwnWindowRuns
     split::AgainWords                          again; // AgainAs' last ones: this player's own number stays while the game is the same
 };
 LocalSeats g_seats;
@@ -278,6 +279,8 @@ void Opening() {
             GiveBack(seat);
         } else if (!window) {
             Row(seat).opens = false;
+            split::LetPadGo(Row(seat).pad); // (its claim ended with that window's game)
+            split::HoldPad(Row(seat).pad);
             SessionLine(Who(seat) + ": its own window did not start: it keeps its seat");
             RoomNote("Multiwindow did not start.");
             g_seats.sound = LocalSound::kRefused;
@@ -417,6 +420,9 @@ void LocalSeatsFrame() {
     const bool        own_pad = given != nullptr && *given != '\0';
     if (own_pad) {
         s.host_pad = given;
+    }
+    if (split::OwnWindowSeat() && !std::exchange(s.runs_said, true)) {
+        split::SayOwnWindowRuns(split::OwnPid());
     }
     Opening();
     for (int seat = 1; seat <= kMaxPlayers; ++seat) {

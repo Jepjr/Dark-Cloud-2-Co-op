@@ -318,8 +318,10 @@ void PlayedSeats(transport::Endpoint &endpoint) {
             lobby::RoomBack(s, *played.was);
         } else if (is == session::PlayedFrame::kFree) {
             lobby::SessionLine("room: player " + std::to_string(s) + "'s seat is free again (" + (in ? gone : "its player is in the session no more") + ")");
-            lobby::RoomLeave(s, true);
-            if (const roster::Entry row = roster::Of(player); row.state == roster::Member::kGone && row.said_quit) {
+            const roster::Entry row = roster::Of(player);
+            const bool          quit = row.state == roster::Member::kGone && row.said_quit;
+            lobby::RoomLeave(s, session::FreedAsLost(in, quit));
+            if (quit) {
                 played.who = 0; // (it quit: its seat is nobody's, and it comes by the lobby. DC1 netplay_hold.cpp:130)
             }
         }

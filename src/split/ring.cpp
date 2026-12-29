@@ -5,7 +5,9 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 
 namespace coop::split {
 namespace {
@@ -609,7 +611,23 @@ bool Ring::BeginRead(int view, std::uint32_t after_seq, FrameTag &tag, const std
 void Ring::Taken(int view, std::uint32_t seq) { header_->view[view].taken.store(seq); }
 void Ring::EndRead(int view) { header_->view[view].reading.store(-1); }
 
+namespace {
+constexpr char kSlotPixels[] = "DC2_SPLIT_PIXELS"; // CONST. RoomForWindow's number, in the environment of the games that copy starts
+}
+
+void RoomForWindow(int width, int height) {
+    SetEnvironmentVariableA(kSlotPixels, nullptr); // (an earlier split's)
+    const auto window = static_cast<std::uint64_t>(std::max(width, 0)) * static_cast<std::uint64_t>(std::max(height, 0));
+    SetEnvironmentVariableA(kSlotPixels, std::to_string(std::max(SlotPixelsWanted(), window)).c_str());
+}
+
 std::uint64_t SlotPixelsWanted() {
+    char text[24] = "";
+    if (const DWORD size = GetEnvironmentVariableA(kSlotPixels, text, sizeof text); size > 0 && size < sizeof text) {
+        if (const std::uint64_t told = std::strtoull(text, nullptr, 10); told != 0) {
+            return told;
+        }
+    }
     struct Biggest {
         long long w = 0, h = 0;
     } biggest;

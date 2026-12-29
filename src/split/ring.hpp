@@ -214,5 +214,8 @@ bool Ended(std::uint32_t pid);
 // SlotPixelsWanted held half and showed that pane scaled up; every pane here is drawn sharp (the owner's decision 162). The pages of a
 // slot no picture reached are never touched: the memory is what the panes' own sizes write.
 std::uint64_t SlotPixelsWanted();
+// The copy that begins a split, before its ring: a slot holds its whole window too, which can be larger than any display (one across two of them, or a PC whose
+// display went): its first picture is that size, and until the split window has it no pane gets its own size. The games it starts are told the same number.
+void RoomForWindow(int width, int height);
 
 } // namespace coop::split

@@ -351,6 +351,11 @@ enum class PlayedFrame {
     kFree, // its player is in the session no more, or its copy is gone while it was in another place: the seat is free
 };
 
+// What the host's note says of a seat freed in play: "<Name> lost connection.", or "<Name> left." of one who quit the game by its menu.
+inline bool FreedAsLost(bool in, bool said_quit) {
+    return in || !said_quit;
+}
+
 // A frame of a seat no friend in the lobby holds. `in`: its player is in the session; `here`: in this copy's group; `gone`: the watch on one
 // in another place says its copy is gone.
 inline PlayedFrame PlayedSeatFrame(PlayedSeat &played, const LobbySeat &seat, bool in, bool here, bool gone) {

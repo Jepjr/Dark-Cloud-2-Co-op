@@ -34,6 +34,8 @@ void Settle(const std::string &pad) {
     }
 }
 
+std::string RunsKey(std::uint32_t pid) { return "window " + std::to_string(pid); }
+
 // Games asked for that will not start, out of the list.
 template <class Which> void Drop(const Which &which) {
     std::vector<LocalGame> gone;
@@ -82,10 +84,14 @@ void AskOwnWindow(SplitAsk ask) {
 std::optional<OwnWindow> OwnWindowNow(const std::string &pad) {
     for (const LocalGame &game : g_local.games) {
         if (game.window && game.pad == pad) {
-            return game.pid == 0 ? OwnWindow::kAsked : OwnWindow::kStarted;
+            return game.pid != 0 && PadClaims().OwnerOf(RunsKey(game.pid)) == game.pid ? OwnWindow::kStarted : OwnWindow::kAsked;
         }
     }
     return std::nullopt;
+}
+
+void SayOwnWindowRuns(std::uint32_t pid) {
+    PadClaims().Claim(RunsKey(pid), pid);
 }
 
 void SetOwnSplit(bool own) { g_local.own_split = own; }
