@@ -519,8 +519,19 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
                 act.quantity < MONSTER_PROGRESS_LEVEL_NUM) { // (the page lists the badge's forms to its class)
                 CUserDataManager *user = GetUserDataMan();
                 const s16         monster_no = monster_progress_tbl[chosen->progress][1 + act.quantity]; // the page's form, as its transform reads it
-                chosen->monster_id = monster_no; // the transform's own two lines (menuchr.cpp MOS_SELECT_ACTION_TRANSFORM),
-                user->monster_id = monster_no;   // the player's values in
+                if (trade::PlayedByAnother(player, act.a.no, life::GameLets)) { // (before a line is written: that monster is its player's)
+                    coop::LogLine("players: acts: player %d may not become monster %d: another player's\n", player.number(), static_cast<int>(monster_no));
+                    trade::PickRefused(player);
+                    break;
+                }
+                const s16 chosen_was = std::exchange(chosen->monster_id, monster_no); // the transform's own two lines (menuchr.cpp MOS_SELECT_ACTION_TRANSFORM),
+                const s16 own_was = std::exchange(user->monster_id, monster_no);      // the player's values in
+                if (const std::optional<Character> plays = roster::CharacterOf(player); plays && !plays->Person() && !MayChangeHero(player, plays->OwnBody())) {
+                    chosen->monster_id = chosen_was; // (a monster who may not change now stays who it is; a hero's number names nobody till it changes)
+                    user->monster_id = own_was;
+                    trade::PickRefused(player);
+                    break;
+                }
                 // the transform: the player's pick of the form, decided by the trade's step where the game takes
                 // a change request (never inside a sub game or an event: DCO2-NEW-coop-s7-trade-word-skip)
                 trade::Heard(player, PlayerTradeInput{TradeSay::kAsk, HeroId(HeroId::Kind::MonsterForm).chr_no()});

@@ -173,6 +173,11 @@ std::optional<Change> ChangeToRun(Waits waits);
 bool                  Changing(PlayerNo player); // a change of the player's is pending
 void ChangeRan(PlayerNo player);
 void ChangeRefused(PlayerNo player);
+// A pick refused before it was asked of anybody (counted as refused: the game's refusal sound on the player's own screen).
+void PickRefused(PlayerNo player);
+// Whether the monster at that place in the game's box is a character (`lets`: the game's own rule, own_life.hpp GameLets) whom another player plays, or
+// keeps for its return.
+bool PlayedByAnother(PlayerNo player, int kind, bool (*lets)(Character));
 
 // The copy's start: the checksum's part "trade". The record registry's line (players\start.cpp): a leaving player's asks,
 // the asks to it and a due trade it is one of end.

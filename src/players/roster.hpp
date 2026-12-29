@@ -45,8 +45,8 @@ std::optional<HeroId> PersonOf(PlayerNo player);
 std::optional<PlayerNo> PlayerOf(Character character);
 // Whose the character is, and what it wears: the player in who plays it, or the one gone who keeps it for its return; nobody's: nothing.
 std::optional<PlayerNo> HolderOf(Character character);
-// Whose a body is, on this player: a monster form is a badge player's own, else the character the game has that monster as (GameSaysWhose),
-// else each form is its hero's (HeroId::GamesPerson). So a hero who changes into a monster somebody plays asks for it, as for any character.
+// Whose a body is, on this player: a monster form is the character the game has that monster as (GameSaysWhose: also another badge than the
+// player's own), else a badge player's own, else its hero's (HeroId::GamesPerson). So a change into a monster somebody plays is a change of character.
 Character WhoseBody(PlayerNo player, HeroId body);
 // Players' start alone. `monster`: the character that body is, where it is a monster's a hero's player would change into and may be played as one; nothing in the plain game.
 void GameSaysWhose(std::optional<Character> (*monster)(PlayerNo, HeroId));

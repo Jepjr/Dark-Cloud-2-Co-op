@@ -80,12 +80,11 @@ std::optional<HeroId> PersonOf(PlayerNo player) {
 }
 
 Character WhoseBody(PlayerNo player, HeroId body) {
-    const std::optional<Character> plays = CharacterOf(player);
-    if (plays && plays->badge() && body == plays->OwnBody()) {
-        return *plays;
+    if (const std::optional<Character> monster = g_monster != nullptr ? g_monster(player, body) : std::nullopt) {
+        return *monster; // (first: the monster the player is to be may be another character than the one it plays)
     }
-    const std::optional<Character> monster = g_monster != nullptr ? g_monster(player, body) : std::nullopt;
-    return monster.value_or(Character::Hero(body));
+    const std::optional<Character> plays = CharacterOf(player);
+    return plays && !plays->Person() && body == plays->OwnBody() ? *plays : Character::Hero(body);
 }
 
 void GameSaysWhose(std::optional<Character> (*monster)(PlayerNo, HeroId)) {

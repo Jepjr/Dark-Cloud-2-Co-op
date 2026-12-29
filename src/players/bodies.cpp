@@ -1938,6 +1938,12 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
         const bool      floors = seal::GivesKept(now); // (the floor's rule, before the body changes)
         if (!roster::CharacterFree(now, change->player) && !floors) { // (another's since the pick: no body changes that the Roster refuses)
             trade::ChangeRefused(change->player);
+            if (roster::CharacterOf(change->player) && !roster::PersonOf(change->player) && BeginOwnPass(change->player)) {
+                if (CUserDataManager *user = GetUserDataMan(); user != nullptr) {
+                    user->monster_id = MonsterToLoad(change->player, *user); // (it stays the monster it is)
+                }
+                EndOwnPass();
+            }
             Say("players: trade: player %d's change to hero %d refused: it is another's now", change->player.number(), now.number());
             continue;
         }

@@ -779,6 +779,15 @@ void ChangeRan(PlayerNo player) {
     RowOf(player).change.reset();
 }
 
+bool PlayedByAnother(PlayerNo player, int kind, bool (*lets)(Character)) {
+    const std::optional<Character> character = Character::FromNumber(Character::kHeroes + kind);
+    return character && !roster::CharacterFree(*character, player) && lets(*character);
+}
+
+void PickRefused(PlayerNo player) {
+    ++RowOf(player).counts.refused;
+}
+
 void ChangeRefused(PlayerNo player) {
     RowOf(player).change.reset();
     ++RowOf(player).counts.refused;
