@@ -791,8 +791,5 @@ void CoopSeamFloorSlotMarks(void (*draw)()) {
 // has its first tick in the frame that starts it, as it has in single player. In the first pass, after that question, they were a
 // frame late for it.
 void CoopSeamTownStep() {
-    if (coop::ResidentHolds() && !coop::InPass()) {
-        coop::ArrivalStep(); // (never while an event has the town: the first step here after the arrival's is its end)
-    }
     coop::BeginWorldStep();
 }

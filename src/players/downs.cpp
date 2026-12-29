@@ -92,9 +92,6 @@ char          kSmokeName[] = "\x83\x8D\x83\x7B\x8C\xCC\x8F\xE1"; // CONST. "Ride
 constexpr float kLocomotiveSpot[4] = {38.0f, 36.1f, -100.0f, 1.0f};
 constexpr int   kChaseBegun = 204; // the save flag the chase's opening sets (s03.luau): unset, s08 is as before it, its way out the chase
 
-// SHARED, lifetime: tick. The lost chase's jump to the locomotive is asked, and its load not over yet (the same tick: LostChaseArrives).
-bool g_to_locomotive = false;
-
 // SHARED, lifetime: floor. The defeat of everyone down runs: set by its fall, used up by its way out.
 bool g_defeat = false;
 
@@ -511,7 +508,7 @@ bool SceneLost() {
     }
     // The script's own way to s08 (s03.luau leave_to_s08), its arrival the place's own (event 100). The jump is nobody's event's: everyone goes.
     GetSaveData()->SetBitFlag(kChaseBegun, 0);
-    if (CCharacter2 *const body = BodyOf(Resident()->player()); body != nullptr) { // (as s07.luau's way into s08: before the jump)
+    if (CCharacter2 *const body = BodyOf(Resident()->player()); body != nullptr) { // (as s07.luau's way into s08: before the jump; the others: scene_place.hpp)
         sceVu0FVECTOR at;
         std::copy_n(kLocomotiveSpot, 4, at);
         body->SetPosition(at);
@@ -521,15 +518,8 @@ bool SceneLost() {
     std::snprintf(EdEventInfo.jump_map_name, sizeof EdEventInfo.jump_map_name, "s08");
     EdEventInfo.event_no = 100;
     EdEventInfo.request = EVENT_REQUEST_MAP_JUMP;
-    g_to_locomotive = true;
     LogLine("players: the train is lost and nobody goes to the title: the locomotive before the chase\n");
     return true;
-}
-
-void LostChaseArrives() {
-    if (std::exchange(g_to_locomotive, false)) {
-        StandBesideFirst("the locomotive"); // (the jump loads the map alone: whoever is not the first keeps its body and its spot of the map before)
-    }
 }
 
 void DownsStart() {

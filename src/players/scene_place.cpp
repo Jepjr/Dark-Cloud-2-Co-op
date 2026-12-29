@@ -39,8 +39,9 @@ struct Scene {
     bool                    runs = false;
     bool                    taken = false; // it had a player whose event it is
     std::optional<PlayerNo> lead;          // whom its script means by "the player"
+    bool                    jumped = false; // the place is one the town's loop jumped to, and play has not begun there
 };
-// SHARED, lifetime: floor. The place's event that runs, as the last step saw it. Written by the step alone, the same on every copy. sum: carried.
+// SHARED, lifetime: floor. The place's event that runs, as the last step saw it. Written by the step and a map's load, the same on every copy. sum: carried.
 Scene g_scene;
 
 struct Entry {
@@ -72,23 +73,17 @@ bool PlaceEventRuns() {
     return CurrentPlace() == Place::kDungeon ? DngStatus.mode == DNG_STATUS_EVENT || DngStatus.mode == DNG_STATUS_EVENT_MENU : PlaceHoldsTalks();
 }
 
-// began: the place began with the scene. A town's start stands everyone's camera itself (editctrl.cpp, on its hero from the front in some), and nothing
-// turns the lead's after it: the others keep that view as the lead does. A floor's stands none, and a boss's script turns the lead's alone.
-void PutBeside(PlayerNo player, CCharacter2 *lead, const Spot &there, bool began) {
+// began: play begins in the place. A town's start stands everyone's camera itself (editctrl.cpp, on its hero from the front in some), and nothing
+// turns the lead's after it: the others keep that view as the lead does. A jump in the town's loop stands the lead's alone, a floor's start none, and a
+// boss's script turns the lead's alone.
+void PutBeside(PlayerNo player, CCharacter2 *lead, PlayerNo leads, bool began) {
     CActionChara *const body = BodyOf(player);
-    alignas(16) float   at[4] = {there.at[0], there.at[1], there.at[2], 1.0f};
-    alignas(16) float   spot[4] = {there.at[0], there.at[1], there.at[2], 1.0f};
-    alignas(16) float   turn[4]{};
-    lead->GetRotation(turn);
-    FreeSpotBeside(player, at, turn[1], spot); // (none free: the spot itself, ground at least)
-    body->SetPosition(spot);
-    body->SetRotation(turn);
-    body->ResetDAPosition();
-    if (!began || CurrentPlace() != Place::kTown) {
-        CameraBehind(player, spot, turn[1]);
+    const Spot          was = PlaceOf(player);
+    StandBeside(player, *body, *lead, {.stays = began, .camera = !began || g_scene.jumped || CurrentPlace() != Place::kTown});
+    if (const Spot now = PlaceOf(player); !std::equal(now.at, now.at + 3, was.at)) {
+        LogLine("players: %s player %d: player %d, left behind, stands beside, at %.1f %.1f %.1f", began ? "play begins with" : "a scene moved", leads.number(),
+                player.number(), now.at[0], now.at[1], now.at[2]);
     }
-    LogLine("players: a scene moved player %d: player %d, left behind, stands beside, at %.1f %.1f %.1f", g_scene.lead->number(), player.number(), spot[0], spot[1],
-            spot[2]);
 }
 
 // A town's event of everyone's holds the control that gives each body its motion (editctrl.cpp), and its script stands its own player alone: who was
@@ -107,12 +102,14 @@ void Halts(PlayerNo player) {
     }
 }
 
-void Ends() {
-    CCharacter2 *const lead = g_scene.lead && InPlace(*g_scene.lead) ? BodyOf(*g_scene.lead) : nullptr;
-    if (lead == nullptr || !SceneIsEveryones(g_scene.taken)) {
+// A step of play. leads: whom the scene that ended moved; none ended: the first player here.
+void Plays(std::optional<PlayerNo> leads) {
+    CCharacter2 *const lead = leads ? BodyOf(*leads) : nullptr;
+    const bool         began = std::ranges::none_of(g_stood, &Spot::known);
+    if (lead == nullptr || (!began && (!g_scene.runs || g_scene.lead != leads || !SceneIsEveryones(g_scene.taken)))) {
         return;
     }
-    const Spot there = PlaceOf(*g_scene.lead), &stood = StoodOf(*g_scene.lead);
+    const Spot there = PlaceOf(*leads), &stood = StoodOf(*leads);
     if (stood.known && !Far(stood, there)) {
         return; // (it moved nobody)
     }
@@ -120,9 +117,9 @@ void Ends() {
         const Spot here = PlaceOf(player);
         // (who still walks in goes its own way there: entrance.cpp; a fisher, a builder and who talks or shops by an
         // event of their own are at their own thing, which goes on where they stand)
-        if (player != *g_scene.lead && here.known && Far(here, there) && !entrance::WalksOn(player) && !Fishes(player) && !Builds(player) &&
+        if (player != *leads && here.known && (began || Far(here, there)) && !entrance::WalksOn(player) && !Fishes(player) && !Builds(player) &&
             !HasEvent(player)) {
-            PutBeside(player, lead, there, !stood.known);
+            PutBeside(player, lead, *leads, began);
         }
     }
 }
@@ -130,7 +127,7 @@ void Ends() {
 // The checksum's per-player part "scene place".
 void StoodPart(PlayerNo player, state::Fields &fields) {
     const Spot &spot = StoodOf(player);
-    const int   scene[] = {spot.known, g_scene.runs, g_scene.taken, g_scene.lead == player ? 1 : 0, g_way_in.known};
+    const int   scene[] = {spot.known, g_scene.runs, g_scene.taken, g_scene.lead == player ? 1 : 0, g_scene.jumped, g_way_in.known};
     fields.Field("scene", scene, sizeof scene);
     fields.Field("stood", spot.at, sizeof spot.at);
     fields.Field("way in", g_way_in.in.at.data(), sizeof g_way_in.in.at);
@@ -154,13 +151,57 @@ void KeepsWayIn(std::optional<PlayerNo> lead) {
 
 } // namespace
 
+void StandOn(CActionChara &body, const float *spot, float yaw) {
+    alignas(16) float at[4] = {spot[0], spot[1], spot[2], 1.0f};
+    alignas(16) float turn[4] = {0.0f, yaw, 0.0f, 0.0f};
+    body.SetPosition(at);
+    body.SetRotation(turn);
+    body.ResetDAPosition();
+}
+
+bool StandBeside(PlayerNo player, CActionChara &body, const float *at, float yaw, Stands how) {
+    constexpr float   kBy = kBesideStep + 24.0f; // (by it: the nearest ring, and a step or two that the other has made since)
+    alignas(16) float was[4]{};
+    body.GetPosition(was);
+    const bool        by = how.stays && std::hypot(was[0] - at[0], was[1] - at[1], was[2] - at[2]) < kBy;
+    const float      *from = by ? was : at;
+    alignas(16) float spot[4] = {from[0], from[1], from[2], 1.0f};
+    const bool        found = FreeSpotBeside(player, at, yaw, spot, 0.0f, how.drop, by);
+    if ((!found && how.only_free) || (found && by && std::equal(was, was + 3, spot))) {
+        return found;
+    }
+    const float *const stands = found ? spot : at;
+    StandOn(body, stands, yaw);
+    if (how.camera) {
+        CameraBehind(player, stands, yaw);
+    }
+    return found;
+}
+
+bool StandBeside(PlayerNo player, CActionChara &body, CCharacter2 &whom, Stands how) {
+    alignas(16) float at[4]{}, turn[4]{};
+    whom.GetPosition(at);
+    whom.GetRotation(turn);
+    return StandBeside(player, body, at, turn[1], how);
+}
+
+void MapJumps() {
+    if (!ResidentPlayer()) {
+        return; // (a place's own start: nobody stands in it yet)
+    }
+    for (PlayerNo player : AllPlayers()) {
+        ResetStood(player);
+    }
+    g_scene.jumped = true;
+}
+
 void Step() {
     if (!ResidentHolds() || InPass()) {
         return; // (the plain game)
     }
     if (PlaceEventRuns()) {
         const std::optional<PlayerNo> taker = EventTakerNow();
-        const Scene                   now{true, taker.has_value(), taker ? taker : ResidentPlayer()};
+        const Scene                   now{true, taker.has_value(), taker ? taker : ResidentPlayer(), g_scene.jumped};
         for (PlayerNo player : AllPlayers()) {
             if (!g_scene.runs && CurrentPlace() == Place::kTown && player != now.lead) {
                 Halts(player);
@@ -169,11 +210,10 @@ void Step() {
         g_scene = now;
         return;
     }
-    KeepsWayIn(g_scene.runs && g_scene.lead && InPlace(*g_scene.lead) ? g_scene.lead : ResidentPlayer());
-    if (g_scene.runs) {
-        Ends();
-        g_scene = Scene{};
-    }
+    const std::optional<PlayerNo> leads = g_scene.runs && g_scene.lead && InPlace(*g_scene.lead) ? g_scene.lead : ResidentPlayer();
+    KeepsWayIn(leads);
+    Plays(leads);
+    g_scene = Scene{};
     for (PlayerNo player : AllPlayers()) {
         StoodOf(player) = PlaceOf(player);
     }

@@ -42,7 +42,6 @@
 #include "coop/players/taker.hpp"
 #include "coop/players/town_parts.hpp"
 #include "coop/players/seal.hpp"
-#include "coop/players/ship_battle.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/support.hpp"
 #include "coop/players/trade.hpp"
@@ -71,7 +70,6 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_trail", Lifetime::kFloor, entrance::ResetTrail},
     {"g_walks", Lifetime::kFloor, entrance::ResetWalk},
     {"g_stood", Lifetime::kFloor, scene_place::ResetStood},
-    {"g_astray", Lifetime::kFloor, ship_battle::ResetAstray},
     {"g_downs", Lifetime::kFloor, ResetDown},
     {"g_balls", Lifetime::kFloor, ResetBall, "a ball lies where its player left it: who comes back to the floor plays on from there (one who quit does not: shot.cpp CourseSettles)"},
     {"g_chest_openings", Lifetime::kFloor, ResetChestOpenings},
@@ -123,7 +121,6 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_fisher_rooms", Lifetime::kFloor, fisher::ResetRooms},
     {"g_room_read", Lifetime::kFloor, ResetRoomRead},
     {"g_room_in", Lifetime::kTick, ResetRoomIn},
-    {"g_arrival", Lifetime::kFloor, ResetArrival},
     {"g_building", Lifetime::kFloor, ResetBuilding}, // (body_build.ipp)
     {"g_plain_arrival", Lifetime::kFloor, ResetPlainArrival},
     {"g_talk_picks", Lifetime::kFloor, support::ResetTalkPick},
@@ -164,7 +161,6 @@ void PlayersStart() {
     TakerStart();
     entrance::Start();
     scene_place::Start();
-    ship_battle::Start();
     ShotStart();
     EventSlotStart();
     fisher::Start();

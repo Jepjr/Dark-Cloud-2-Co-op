@@ -4,7 +4,6 @@
 // after 20 more: evil_flame.luau:29). The plain game's one player is at Lin's deck exactly while the phase is ahead of the stage.
 #include "coop/players/ship_battle.hpp"
 
-#include <array>
 #include <cstring>
 #include <optional>
 
@@ -18,8 +17,8 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/scene_place.hpp"
 #include "coop/seam/coop_seam.hpp"
-#include "coop/state/checksum.hpp"
 
 namespace coop::ship_battle {
 namespace {
@@ -38,15 +37,6 @@ struct Deck {
 constexpr Deck  kGaspards{{-2195.0f, 488.0f, -515.0f}};
 constexpr Deck  kLins{{0.0f, 0.0f, 30.0f}};
 constexpr float kBetween = -1100.0f; // x, halfway: neither deck is near it
-
-// How long a player stands on the wrong deck before they are put on theirs: a fall is seen to its end first. None after a scene: it ends in black.
-constexpr int kAstraySteps = 90;
-// SHARED, lifetime: floor. The steps each player has been on the wrong deck. Written by the step alone, the same on every copy. sum: carried.
-std::array<int, kMaxPlayers> g_astray{};
-
-int &AstrayOf(PlayerNo player) {
-    return g_astray[static_cast<std::size_t>(player.row())];
-}
 
 bool OnShip() {
     if (!SessionOpen() || CurrentPlace() != Place::kDungeon) {
@@ -151,15 +141,10 @@ void PutOnDeck(PlayerNo player, bool lins) {
             break;
         }
     }
-    alignas(16) float   spot[4] = {at[0], at[1], at[2], 1.0f};
-    alignas(16) float   turn[4]{};
     CActionChara *const body = BodyOf(player);
-    FreeSpotBeside(player, at, facing[1], spot); // (none free: the spot itself)
-    body->SetPosition(spot);
-    body->SetRotation(turn);
-    body->ResetDAPosition();
-    CameraBehind(player, spot, turn[1]);
-    LogLine("players: ship battle: player %d is put on %s deck, at %.1f %.1f %.1f\n", player.number(), lins ? "Lin's" : "Gaspard's", spot[0], spot[1], spot[2]);
+    scene_place::StandBeside(player, *body, at, facing[1], {.camera = true});
+    body->GetPosition(at);
+    LogLine("players: ship battle: player %d is put on %s deck, at %.1f %.1f %.1f\n", player.number(), lins ? "Lin's" : "Gaspard's", at[0], at[1], at[2]);
 }
 
 int Flames() {
@@ -185,11 +170,15 @@ void LightFlames() {
     }
 }
 
-// The checksum's per-player part "ship battle".
-void AstrayPart(PlayerNo player, state::Fields &fields) {
-    if (AstrayOf(player) != 0) {
-        fields.Field("astray", &AstrayOf(player), sizeof(int));
+// Someone's hero is still falling: the one motion of a fall, played once and then held at its end (lib max.luau on_death).
+bool SomeoneFalls() {
+    for (PlayerNo player : AllPlayers()) {
+        const CCharacter2 *const body = LiesDown(player) ? BodyOf(player) : nullptr;
+        if (body != nullptr && (body->now_key != body->next_key || body->motion_status != CHARA_MOTION_STATUS_END)) {
+            return true;
+        }
     }
+    return false;
 }
 
 } // namespace
@@ -199,24 +188,21 @@ void Step() {
         return;
     }
     if (DngStatus.mode == DNG_STATUS_EVENT || DngStatus.mode == DNG_STATUS_EVENT_MENU) {
-        g_astray.fill(kAstraySteps); // (its last tick is black: nobody is seen to go)
-        return;
+        return; // (whose deck is whose is asked as it ends, 510 or any other: in its last tick, which is black)
     }
     const CActiveMonster *const gaspard = Gaspard();
     if (gaspard == nullptr || gaspard->state != ACTIVE_MONSTER_LIVE || DefeatRuns()) {
         return; // (won, or lost: everyone stays where they are)
     }
-    bool guarded = false;
+    const bool falls = SomeoneFalls(); // (seen to its end where it happens)
+    bool       guarded = false;
     for (PlayerNo player : AllPlayers()) {
         if (!InPlace(player)) {
             continue;
         }
         const bool lins = BelongsAtLins(player);
-        if (IsAtLins(player) == lins) {
-            AstrayOf(player) = 0;
-        } else if (!entrance::WalksOn(player) && !HasEvent(player) && ++AstrayOf(player) > kAstraySteps) {
+        if (IsAtLins(player) != lins && !falls && !entrance::WalksOn(player) && !HasEvent(player)) {
             PutOnDeck(player, lins);
-            AstrayOf(player) = 0;
         }
         guarded = guarded || (GuardsLin(player) && IsAtLins(player));
     }
@@ -250,14 +236,6 @@ bool Opens() {
 
 bool RanksByDeck() {
     return OnShip();
-}
-
-void ResetAstray(PlayerNo player) {
-    AstrayOf(player) = 0;
-}
-
-void Start() {
-    state::AddPlayerPart("ship battle", AstrayPart);
 }
 
 } // namespace coop::ship_battle

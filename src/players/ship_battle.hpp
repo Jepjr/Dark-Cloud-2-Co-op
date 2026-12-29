@@ -9,7 +9,9 @@
 
 namespace coop::ship_battle {
 
-// One step of the world, after scene_place's (passes.cpp): whoever is on the wrong deck is put on theirs, and Lin's flames are lit.
+// Who belongs on which deck, and whoever is not there is put there; Lin's flames are lit. Asked at each step of play, after scene_place's
+// (passes.cpp): so at the end of the scene that moved the game's player (the fight's start, 510), as a fall is over or someone gets up, and as a
+// friend goes; and at once for who comes (bodies.cpp JoinPlace, JoinAtDoor), before they are seen.
 // Max's player belongs at Lin's while another player stands; everyone else at Gaspard's. With one left standing all belong at Gaspard's, who lies
 // down too: so they can be revived, and the fight can be won by whoever is left (downs.cpp says who lies down; this only says where).
 void Step();
@@ -21,9 +23,5 @@ bool Opens();
 // Whether a monster acts by its rank among those near the player it goes after (monster_near.cpp), so each deck has the game's five nearest of its
 // own. This map only: on every floor it would wake more monsters than the game does.
 bool RanksByDeck();
-
-// The record registry's line (start.cpp), and the module's start.
-void ResetAstray(PlayerNo player);
-void Start();
 
 } // namespace coop::ship_battle

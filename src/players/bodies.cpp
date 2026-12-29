@@ -62,6 +62,7 @@
 #include "coop/players/roster.hpp"
 #include "coop/players/scene_place.hpp"
 #include "coop/players/seal.hpp"
+#include "coop/players/ship_battle.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/support.hpp"
 #include "coop/players/swap_set.hpp"
@@ -183,15 +184,6 @@ struct LoadsBlock { // for as long as one lives
     LoadsBlock(const LoadsBlock &) = delete;
     LoadsBlock &operator=(const LoadsBlock &) = delete;
 };
-
-// A town's map was loaded and its arrival event is not over yet. from: where the first player stood as the others were stood beside it (JoinPlace);
-// none: nobody was stood in it (a map jump in the town's loop keeps the bodies where they stood in the place before).
-struct Arrival {
-    std::optional<std::array<float, 3>> from;
-};
-// SHARED, lifetime: floor. From a town's map load until its arrival event is over (ArrivalStep). sum: none: carried with a state (one may be taken
-// in that event); what it decides, where they stand, is summed.
-std::optional<Arrival> g_arrival;
 
 Body &BodyRow(PlayerNo player) {
     return g_place.bodies[static_cast<std::size_t>(player.row())];
@@ -812,7 +804,7 @@ bool SpotIsHeld(PlayerNo player, const float *point) {
 // and clear of every body, every spot one walks to, every character the scene holds and every event that starts by touch. The world's own state
 // alone, so every copy finds the same one.
 // stays: who stands at spot already stays there when it is such a spot.
-static bool SpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests, float drop, bool stays) {
+bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests, float drop, bool stays) {
     constexpr float kEye = 12.0f;  // the height the way there is looked along: over a step, under a fence's top
     CScene         *scene = g_place.scene;
     const auto      character = [&](const float *point) {
@@ -863,10 +855,6 @@ static bool SpotBeside(PlayerNo player, const float *at, float yaw, float *spot,
     };
     const SpotAsks asks{ground, taken, starts_event};
     return stays ? StayOrFindBeside(at, yaw, asks, spot) : FindFreeBeside(at, yaw, asks, spot);
-}
-
-bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests, float drop) {
-    return SpotBeside(player, at, yaw, spot, from_chests, drop, false);
 }
 
 namespace {
@@ -1036,14 +1024,12 @@ static void TakeWayOut(PlayerNo player, PlayerNo resident) {
 static void StandByDoor(PlayerNo player) {
     constexpr float     kStep = 12.0f; // (a doorstep: no further down, for there may be no way up again)
     CActionChara *const body = BodyRow(player).object;
-    sceVu0FVECTOR       at{}, spot{};
+    sceVu0FVECTOR       at{};
     body->GetPosition(at);
-    if (!SpotIsHeld(player, at) || !FreeSpotBeside(player, at, body->rotation[1], spot, 0.0f, kStep)) {
-        return;
+    if (SpotIsHeld(player, at) && scene_place::StandBeside(player, *body, at, body->rotation[1], {.drop = kStep, .only_free = true})) {
+        body->GetPosition(at);
+        Say("players: player %d stands by the door, somebody is at it: %.1f %.1f %.1f", player.number(), at[0], at[1], at[2]);
     }
-    body->SetPosition(spot);
-    body->ResetDAPosition();
-    Say("players: player %d stands by the door, somebody is at it: %.1f %.1f %.1f", player.number(), spot[0], spot[1], spot[2]);
 }
 
 // ... and it stands inside that door, as the game's own way in puts one (mapjump.cpp SetInteriorDoorPos; the scene's camera left as it
@@ -1065,23 +1051,14 @@ static void StandInside(PlayerNo player) {
 // the way in's part itself ("way32" to "way35"): its middle is inside the stairs one comes down by, below the ground beside them.
 static void StandAtFloorStart(PlayerNo player, CCharacter2 *beside) {
     const std::optional<scene_place::WayIn> start = scene_place::FloorsWayIn();
-    sceVu0FVECTOR                           at{}, spot{};
-    CCharacter2                            *body = BodyRow(player).object;
-    if (start) {
-        std::ranges::copy(start->at, at);
+    CActionChara                           &body = *BodyRow(player).object;
+    const bool                              stands = start && scene_place::StandBeside(player, body, start->at.data(), start->yaw, {.only_free = true});
+    if (!stands && beside != nullptr) {
+        scene_place::StandBeside(player, body, *beside, {.only_free = true});
     }
-    const bool stands = start && FreeSpotBeside(player, at, start->yaw, spot);
-    if (stands) {
-        body->SetPosition(spot);
-        body->SetRotation(0.0f, start->yaw, 0.0f);
-    } else if (beside != nullptr) {
-        beside->GetPosition(at);
-        if (FreeSpotBeside(player, at, beside->rotation[1], spot)) {
-            body->SetPosition(spot);
-        }
-    }
-    body->ResetDAPosition();
-    body->GetPosition(at);
+    body.ResetDAPosition();
+    sceVu0FVECTOR at{};
+    body.GetPosition(at);
     Say("players: player %d comes to the floor %s, at %.1f %.1f %.1f", player.number(), stands ? "at its start" : "beside who is there (no start)", at[0], at[1], at[2]);
 }
 
@@ -1101,12 +1078,9 @@ static bool StandOnGround(PlayerNo player, const float *at, CCharacter2 *beside)
     if (beside == nullptr || GroundAt(at)) {
         return true;
     }
-    sceVu0FVECTOR here{}, spot{};
-    beside->GetPosition(here);
-    std::copy_n(here, 4, spot);
-    FreeSpotBeside(player, here, beside->rotation[1], spot); // (none free: the spot itself, ground at least)
-    BodyRow(player).object->SetPosition(spot);
-    BodyRow(player).object->ResetDAPosition();
+    sceVu0FVECTOR spot{};
+    scene_place::StandBeside(player, *BodyRow(player).object, *beside);
+    BodyRow(player).object->GetPosition(spot);
     Say("players: player %d's place has no ground now (%.1f %.1f %.1f): it stands beside who is here, at %.1f %.1f %.1f", player.number(), at[0], at[1], at[2], spot[0], spot[1], spot[2]);
     return false;
 }
@@ -1142,9 +1116,7 @@ static bool JoinAtDoor(PlayerNo player) {
     const PlayerAway &said = SessionRow(player).away;
     int part = said.part != 0 ? PartsWord::From(said.part).own : static_cast<int>(said.last_part); // (its own part of the town, by its word: unchanged, it is not said again)
     swap::Enter(player, false);
-    body.object->SetPosition(door.at);
-    body.object->SetRotation(0.0f, mgAngleLimit(std::numbers::pi_v<float> + door.turn[1]), 0.0f);
-    body.object->ResetDAPosition();
+    scene_place::StandOn(*body.object, door.at, mgAngleLimit(std::numbers::pi_v<float> + door.turn[1]));
     if (floor) {
         StandAtFloorStart(player, BodyRow(resident->player()).object);
     } else if (inside == 0) {
@@ -1164,6 +1136,7 @@ static bool JoinAtDoor(PlayerNo player) {
         StandInside(player);
     }
     LooksAhead(player);
+    ship_battle::Step(); // (as who joins: JoinPlace)
     Say("players: player %d is back in the place, at the door it %s", player.number(), inside != 0 ? "came in by" : floor ? "came to the floor by" : "went by");
     return true;
 }
@@ -1315,26 +1288,11 @@ bool JoinPlace(PlayerNo player) {
         return false;
     }
     FieldsOfBody(player);
-    // Beside the resident, each further member one more step along x (not on another's spot).
-    int before = 0;
-    for (PlayerNo each : AllPlayers()) {
-        before += InPlace(each) ? 1 : 0;
-    }
-    CCharacter2  *beside = BodyRow(resident->player()).object;
-    sceVu0FVECTOR pos{};
+    // Beside the resident: as the place starts too, for its ground is loaded by now, and a town's arrival script has stood its player (editloop.cpp EditInit).
+    CCharacter2 *const beside = BodyRow(resident->player()).object;
     if (beside != nullptr) {
-        beside->GetPosition(pos);
-        body.object->SetRotation(beside->rotation);
-        if (!body.mid_place && g_place.place == Place::kTown && !g_arrival) { // (a jump's own mark stays: the others were stood by nobody)
-            g_arrival = Arrival{std::array<float, 3>{pos[0], pos[1], pos[2]}};
-        }
+        scene_place::StandBeside(player, *body.object, *beside);
     }
-    if (body.mid_place && beside != nullptr) {
-        FreeSpotBeside(player, pos, beside->rotation[1], pos); // (none free: the spot itself, ground at least)
-    } else {
-        pos[0] += 30.0f * static_cast<float>(before); // (at the place's start the game then stands each where the place begins)
-    }
-    body.object->SetPosition(pos);
     const bool comes = SessionRow(player).away.away; // (from another place; one that dropped out here comes back beside the rest)
     if (g_place.place == Place::kDungeon && comes) {
         StandAtFloorStart(player, beside);
@@ -1361,6 +1319,7 @@ bool JoinPlace(PlayerNo player) {
     if (body.mid_place || comes) { // (else the place starts, and the game stands its camera)
         LooksAhead(player);
     }
+    ship_battle::Step(); // (who comes into that fight is on a deck of their own from the first)
     Say("players: player %d joined the place as hero %d (%d fields)", player.number(), body.chr, swap::FieldCount());
     return true;
 }
@@ -2051,51 +2010,15 @@ void ArrivalPasses(void (*place)(CScene *), CScene *scene) {
             placed += player ? 1 : 0;
         },
         [](PlayerNo) { return true; }, false);
-    g_arrival.reset(); // (the game has stood each of them itself)
     Say("players: a door's arrival placed %d members", placed);
 }
 
-// Whoever else is in the place stands beside its first player: at the free spot nearest to that one, turned as that one is.
-// stay: who stands on such a spot already keeps it.
-void StandRestBeside(CCharacter2 *first, bool stay = false) {
-    sceVu0FVECTOR at{};
-    first->GetPosition(at);
-    for (PlayerNo player : AllPlayers()) {
-        CCharacter2 *const body = InPlace(player) && !IsResident(player) ? BodyOf(player) : nullptr;
-        if (body == nullptr) {
-            continue;
-        }
-        sceVu0FVECTOR spot{};
-        sceVu0FVECTOR was{};
-        body->GetPosition(was);
-        std::copy_n(stay ? was : at, 4, spot);
-        if (!SpotBeside(player, at, first->rotation[1], spot, 0.0f, 40.0f, stay)) {
-            std::copy_n(at, 4, spot); // (none free: the spot itself, ground at least)
-        } else if (stay && std::equal(was, was + 3, spot)) {
-            continue;
-        }
-        body->SetPosition(spot);
-        body->SetRotation(first->rotation);
-        body->ResetDAPosition();
-    }
-}
 } // namespace
 
 namespace coop {
 
-void ResetArrival() {
-    g_arrival.reset();
-}
-
-void ArrivalBegins() {
-    g_arrival.reset();
-    if (Resident()) { // (bodies stand from the place before; at a place's start there are none, and JoinPlace says where it stood them)
-        g_arrival.emplace();
-    }
-}
-
 void DoorArrives() {
-    if (g_place.place != Place::kTown || g_arrival || InPass()) { // (a map jump's: ArrivalStep)
+    if (g_place.place != Place::kTown || InPass()) {
         return;
     }
     for (PlayerNo player : AllPlayers()) {
@@ -2103,30 +2026,6 @@ void DoorArrives() {
             StandByDoor(player);
         }
     }
-}
-
-// A town's arrival event moves the body of "the player" alone, after everyone was stood beside it (JoinPlace) or with the others still where they
-// stood in the place before (a map jump, editloop.cpp TownMenuMove): it is over, so the others go where the first one is now (DC1
-// coop_town.cpp SeatPlaceRound, at its load too). Not before: a scene shows whom the game shows, where it has them.
-void ArrivalStep() {
-    if (!g_arrival || !PlaceFree()) {
-        return;
-    }
-    const Arrival                   arrival = *std::exchange(g_arrival, std::nullopt);
-    const std::optional<ResidentNo> resident = Resident();
-    CCharacter2 *const              first = resident ? BodyOf(resident->player()) : nullptr;
-    if (first == nullptr) {
-        return;
-    }
-    constexpr float kMoved = 24.0f; // (nearer: the others stand beside it still)
-    sceVu0FVECTOR   at{};
-    first->GetPosition(at);
-    if (arrival.from && std::hypot(at[0] - (*arrival.from)[0], at[1] - (*arrival.from)[1], at[2] - (*arrival.from)[2]) < kMoved) {
-        StandRestBeside(first, true); // (JoinPlace put them 30 along x from it, whatever is there: a wall, no ground, the way out)
-        return;
-    }
-    StandRestBeside(first);
-    Say("players: the place's arrival is over: the others stand beside player %d at %.1f %.1f %.1f", resident->player().number(), at[0], at[1], at[2]);
 }
 
 } // namespace coop
@@ -2155,22 +2054,19 @@ int CoopSeamEachBodyFirst(void (*place)(CScene *), CScene *scene) {
 // The game put its own player (the resident: its values are in the globals between steps) and this copy's camera at a loaded town autosave's
 // spot, on every copy after the same frame: whoever else is in the place stands beside it, as at the place's start, not left where that was.
 void CoopSeamKeptSpotTaken() {
-    StandBesideFirst("the save's kept spot");
-}
-
-void coop::StandBesideFirst(const char *what) {
     const std::optional<ResidentNo> resident = Resident();
     CCharacter2 *const              first = resident && !InPass() && ResidentHolds() ? BodyOf(resident->player()) : nullptr;
     if (first == nullptr) {
         return; // (the plain game)
     }
-    g_arrival.reset(); // (it is stood by here)
-    StandRestBeside(first);
     for (PlayerNo player : AllPlayers()) {
-        if (const CCharacter2 *body = InPlace(player) ? BodyOf(player) : nullptr; body != nullptr) {
+        if (CActionChara *const body = BodyOf(player); body != nullptr) {
+            if (!IsResident(player)) {
+                scene_place::StandBeside(player, *body, *first);
+            }
             sceVu0FVECTOR stands{};
-            BodyOf(player)->GetPosition(stands);
-            Say("players: %s: player %d at %.1f %.1f %.1f", what, player.number(), stands[0], stands[1], stands[2]);
+            body->GetPosition(stands);
+            Say("players: the save's kept spot: player %d at %.1f %.1f %.1f", player.number(), stands[0], stands[1], stands[2]);
         }
     }
 }

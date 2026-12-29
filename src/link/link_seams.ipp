@@ -353,7 +353,7 @@ void CoopSeamLoadTown(int map_no, int interior_no) {
     link::g_link.town_loaded = true;
     if (map_no >= 0) {
         state::SceneGoes(); // (a map jump, no house's door: the town's own stay in the pool there)
-        ArrivalBegins();
+        scene_place::MapJumps();
     }
     link::g_sub_villagers = false;
     link::g_out_of_house = map_no < 0 && interior_no < 0;
@@ -501,7 +501,6 @@ void CoopSeamLoadEnd() {
     }
     coop::DoorArrives();
     coop::FloorArrives();
-    coop::LostChaseArrives();
     if (const std::optional<state::LoadCounted> counted = state::LoadRecordEnds(); counted && l.lockstep) { // (an arriver's, linked in it, too)
         link::LoadRecordEnd(l, *counted);
     }

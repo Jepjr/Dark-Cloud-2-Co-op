@@ -33,6 +33,7 @@
 #include "coop/core/town_map.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/scene_place.hpp"
 #include "coop/players/chase.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/downs.hpp"
