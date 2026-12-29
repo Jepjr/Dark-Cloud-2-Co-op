@@ -440,6 +440,7 @@ void CoopSeamPlaceLoaded() {
 // (link.hpp).
 void CoopSeamLoadStart() {
     stands::Load(true);
+    GroundLoads(true);
     split::LoadBegins(); // (linked or not: a split screen's window changes its layout in it)
     link::Link &l = link::g_link;
     state::LoadRecordBegins(); // (linked or not: noted, nothing set; a number is set from a group's record alone: LoadRecordStart)
@@ -478,6 +479,7 @@ void CoopSeamFloorBuild() {
 
 void CoopSeamLoadEnd() {
     stands::Load(false);
+    GroundLoads(false);
     split::LoadEnds();
     link::Link &l = link::g_link;
     coop::SoundShareLoads(l.lockstep && l.loading > 1); // (still in the outer one: the end of a load inside a load)

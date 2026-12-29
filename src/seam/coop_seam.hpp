@@ -1162,6 +1162,9 @@ void CoopSeamSoundPart(int part);
 // builder (the turn: each member) with its own editor in. Keep: the analysis the mode's end compares with, kept as it starts. Lock:
 // the control's lock for the event after a build (lock 1), and its end (0).
 void CoopSeamTownEdit(void (*edit)());
+// CEditMap::GroundBalance (editmap2.cpp), before its four pieces of ground go to their new heights (balance_pos): who stands on one goes with it.
+class CEditMap;
+void CoopSeamGroundMoves(CEditMap *map);
 void CoopSeamTownEditSwitch(void (*turn)(int &, int &, CCharacter2 *&, CCameraControl *&, CCameraControl *&, float &, int &, int &, int &, int &), int &open_menu, int &change_mode, CCharacter2 *&chara, CCameraControl *&camera, CCameraControl *&walk_camera, float &camera_angle,
                             int &debug_move, int &edit_enabled, int &main_map_no, int &change_event);
 void CoopSeamTownEditPreMenu(void (*pre)(int &, int &), int &open_menu, int &menu_mode);

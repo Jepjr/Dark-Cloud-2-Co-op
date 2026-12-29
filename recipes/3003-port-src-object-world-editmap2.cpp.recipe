@@ -1,0 +1,10 @@
+# port/src/object/world/editmap2.cpp from Chronicle's port/src/object/world/editmap2.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editmap2.cpp
+base port/src/object/world/editmap2.cpp
+from 46291425b6f48408611ff36136c76f2a650f505d
+to 2a3eba69be6ce5e7a0b01c1dad4ecf8e15093a31
+@@ -20,0 +21,1
++#include "coop/seam/coop_seam.hpp"
+@@ -758,0 +760,2
++    CoopSeamGroundMoves(this);
++
