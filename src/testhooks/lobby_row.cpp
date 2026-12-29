@@ -40,6 +40,9 @@
 //                            n=<k>" as the k-th happens (a copy waiting says nothing: its next anchor is the one after). "row:
 //                            lobby typed frame=<f> read" once DC2_LOBBY_TYPED_FILE is read (a row writes that file when the
 //                            other copy is ready for this one: the anchor "typed read")
+//                            "@title <words>" is an anchor too: the copy goes to the title's row of those words as a player does, by what
+//                            the title shows (Start till its menu opens, Down or Up to the row, Cross), and the frames count from the
+//                            Cross. So the presses are the same on every disc, with a save or none (usa-lobby)
 // Lines (DC2_ROW_LOG): "row: lobby player-host every=<0|1>" once at the start (where a player's copy, not a row's, would
 // host: 1 every address; s7-pt1-crash); then each when what it says changes: "row: lobby title frame=<f> level=<top|multiplayer|join|friends> row=<r>
 // plates=<words|...> boxes=<x,y,w,h;...> entry=<0 none|1 address|2 code|3 profile> start=<the text the entry opened with; - none>" (what the title's last frame drew:
@@ -129,6 +132,7 @@ struct PressPart {
     InputScript               script;
     long long                 last = 0; // its last line's frame
     bool                      for_reach = false; // its anchor is a "reach" one
+    std::string               title_row;         // ... is a "@title" one: the row's words
 };
 
 // LOCAL, lifetime: process. The row's own bookkeeping: what it read of its environment and the lines it said last.
@@ -147,6 +151,7 @@ struct LobbyRow {
     std::vector<PressPart> presses;        // DC2_LOBBY_PADS<c>, split at its anchors
     std::size_t            press_next = 0; // the next part to install
     long long              press_end = 0;  // the frame of the installed part's last line
+    long long              title_next = 0; // "@title": the frame its next press may go at
     std::string guests, guest_file; // DC2_LOBBY_GUESTS: the steps not taken yet
     std::string shot_file;        // DC2_LOBBY_SHOT_FILE, until it is there
     long long   bodies_said = -1; // the linked frame of the last "row: lobby bodies"
@@ -199,6 +204,9 @@ void ReadPresses(const char *text) {
         if (line.rfind("@event ", 0) == 0) {
             anchors.push_back(line.substr(7));
             parts.emplace_back();
+        } else if (line.rfind("@title ", 0) == 0) {
+            anchors.push_back(line);
+            parts.emplace_back("0 cross\n3\n"); // (on its row: the Cross, then its own lines)
         } else {
             parts.back() += line + '\n';
         }
@@ -210,7 +218,9 @@ void ReadPresses(const char *text) {
             std::fprintf(stderr, "row: lobby pads part %zu: %s\n", i, why.c_str());
             std::_Exit(2); // (a row's own mistake: said, never pressed in part)
         }
-        if (i != 0) {
+        if (i != 0 && anchors[i - 1].rfind("@title ", 0) == 0) {
+            part.title_row = anchors[i - 1].substr(7);
+        } else if (i != 0) {
             part.anchor.emplace(anchors[i - 1]);
             part.for_reach = anchors[i - 1].rfind("reach ", 0) == 0;
         }
@@ -237,6 +247,48 @@ bool Shows(const std::regex &anchor) {
     return false;
 }
 
+void PressNow(long long frame, const std::string &lines) {
+    InputScript script;
+    std::string why;
+    InputScriptParse(lines, script, why); // (our own lines)
+    for (InputScriptStep &step : script.steps) {
+        step.frame += frame + 1;
+    }
+    InputScriptInstall(std::move(script));
+    InputScriptApply(frame);
+}
+
+// "@title <words>": one press at a time towards that row, by what the title shows. True once the title is on it, taking keys.
+bool OnTitleRow(const std::string &words, long long frame) {
+    constexpr long long kPressEvery = 14; // (a press held 3 frames, then the title's answer to it)
+    if (frame < g_lobby_row.title_next || PortLoopNo != LOOP_TITLE || TitleInfo == nullptr || TitleInfo->mode != TITLE_MODE_TITLE) {
+        return false;
+    }
+    const auto press = [&](const char *button) {
+        PressNow(frame, std::string("0 ") + button + "\n3\n");
+        g_lobby_row.title_next = frame + kPressEvery;
+    };
+    if (TitlePhase <= TITLE_PHASE_PUSH_START) { // (in its fade-in too: a Start ends that, the next opens the menu)
+        press("start");
+        return false;
+    }
+    if (TitlePhase != TITLE_PHASE_MENU || TitleInfo->menu_alpha < 128.0f) {
+        return false;
+    }
+    const coop::TitleShown &title = coop::TitleRowsShown();
+    for (int r = 0; r < title.rows && r < coop::kTitleRowsMost; ++r) {
+        if (words == title.words[r]) {
+            if (r == title.row) {
+                g_lobby_row.title_next = frame + kPressEvery;
+                return true;
+            }
+            press(r > title.row ? "down" : "up");
+            return false;
+        }
+    }
+    return false; // (the title is not at that row's level yet)
+}
+
 // Once a frame, after the frame's lines: the next stretch of presses, once the one before is pressed and the lobby shows its anchor.
 void PressFrame(long long frame) {
     LobbyRow &r = g_lobby_row;
@@ -247,7 +299,11 @@ void PressFrame(long long frame) {
     if (part.anchor && (frame < r.press_end || !Shows(*part.anchor))) {
         return;
     }
-    const long long from = part.anchor ? frame + 1 : 0;
+    if (!part.title_row.empty() && (frame < r.press_end || !OnTitleRow(part.title_row, frame))) {
+        return;
+    }
+    const bool      waits = part.anchor || !part.title_row.empty();
+    const long long from = waits ? frame + 1 : 0;
     InputScript     script = part.script;
     for (InputScriptStep &step : script.steps) {
         step.frame += from;
