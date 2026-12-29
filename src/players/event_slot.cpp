@@ -31,6 +31,7 @@
 #include "coop/players/players.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/scene_flags.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/swing_body.hpp"
 #include "coop/players/taker.hpp"
@@ -67,9 +68,6 @@ constexpr int kEventCamera = 1; // the scene's camera an event is seen by (dng_m
 constexpr int kLockBit = 2, kShutBits = kLockBit | 4; // a chest's lock and trap, as its script reads its flags (treasure_chest.luau open_nearest)
 constexpr int kStoneTaken = 256; // the floor's flag the geostone's script sets after its message (set_dungeon_floor_info(.., 5, 256))
 constexpr int kStoneFlag = 31; // the save flag its script sets first: s02's scene of the forest asks for it (s02.luau)
-// The save flag the first house's owner sets one tick before the script it asks for, the camera's scene (palm_brinks_house.luau reply_about_invention): set, the
-// next talk goes on past that scene.
-constexpr int kCameraFlag = 20;
 constexpr float kMimicNear = 60.0f;
 // A floor's own events load into rooms of their own, one a player's row (EventRoom): every player may have one at once (own-event.md, "Do four fit").
 // A town's talk loads nothing while it is its player's (EventToPlace).
@@ -102,6 +100,8 @@ struct SaveMarks {
     s16 spot = 0;
 };
 
+using TalkFlags = SceneFlags<SAVE_BIT_FLAG_MAX / 32>;
+
 // SHARED, lifetime: floor. By its player's row: the event that runs, its loop values and, while it is not in, the rest of it as the game's
 // globals hold it. Written by the step's passes alone, the same on every copy. Summed: the player part "own event"; sum: carried.
 struct EventSlot {
@@ -111,7 +111,7 @@ struct EventSlot {
     bool       gave = false; // its script has given an item
     bool       silent = false; // this step's act said its player's copy is not heard (LetSilentGo): its next tick looks, once
     bool       kept = false; // a town's talk, or a door: its script has changed something the save keeps (talk_end.ipp)
-    bool       told = false; // the save flag that goes back with a cut event, as the event began (a floor's: kStoneFlag; a town's: kCameraFlag)
+    bool       told = false; // kStoneFlag as a floor's event began: it goes back with a cut one
     bool       ended = false; // a floor's event of this player ended since the last look for a new one (TakeEventEnded)
     bool       rests = false; // ... and this tick's look took it: written by each look before the ball's step reads it (EventJustEnded)
     int        cuts = 0; // how many of the player's events were called off on this floor (view menu.cpp CoopSeamDngFadeStep)
@@ -123,6 +123,7 @@ struct EventSlot {
     LoopValues loop;
     CSceneEventData asked; // whom a town's talk's press found, or a floor's door: what its script asks for as the triggered event
     std::array<std::int8_t, kVillagers> holds{}; // the holds its script has on each villager now (CVillagerData::stay counts everyone's: another may speak to the same one)
+    TalkFlags       flags; // the save flags a town's talk turned in its last two ticks: for the scene it goes on in (scene_flags.hpp)
     bool            menu = false; // a town's talk waits for its player's own menu
     CEditEvent      box; // a town's chest or book, or a house's window, as the game steps it (town_box.ipp)
     int             end_code = 0; // ... how its window ended (MenuEndCode), as its player's copy said it
@@ -501,6 +502,7 @@ void Empty(EventSlot &slot) {
     slot.event_no = slot.thing = -1;
     slot.waits = slot.keyword_code = slot.end_code = 0;
     slot.holds.fill(0);
+    slot.flags = {};
     slot.box.Reset();
     slot.frees = false;
     std::ranges::fill(slot.keyword, 0);
@@ -629,6 +631,7 @@ void EventPart(PlayerNo player, state::Fields &fields) {
     fields.Field("cuts", &slot.cuts, sizeof slot.cuts);
     fields.Field("waits", &slot.waits, sizeof slot.waits);
     fields.Field("holds", slot.holds.data(), sizeof slot.holds);
+    fields.Field("flags", &slot.flags, sizeof slot.flags);
     const int marks = slot.marks.no_music << 16 | static_cast<u16>(slot.marks.spot);
     fields.Field("marks", &marks, sizeof marks);
     const int house = IsHouse(slot) ? slot.box.type << 16 | slot.box.step << 8 | slot.end_code : 0;
@@ -946,7 +949,7 @@ void BeginEvent(PlayerNo player, int event_no) {
         ::GeoStone.GetPosition(slot.stone[0]);
         ::GeoStone.GetRotation(slot.stone[1]);
     }
-    slot.told = GetSaveData()->GetBitFlag(OnFloor() ? kStoneFlag : kCameraFlag) != 0;
+    slot.told = GetSaveData()->GetBitFlag(kStoneFlag) != 0;
     slot.before = TickRow(player).pad.eye;
     slot.loop = Now();
     slot.loop.mode = EventMode();
@@ -1141,6 +1144,7 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
         PutMarks(ModeNow() == WalkMode() ? SaveMarks{marks.no_music, slot.marks.spot} : marks); // (over: the spot stays, as the game leaves it)
     }
     slot.kept = slot.kept || RecordChanged();
+    NoteFlags(slot);
     NoteHolds(slot, held);
     for (int window = 0; window < kTownWindows; ++window) { // (as EditStep and the end of the town's frame step the place's)
         if (ClsMes *const mes = scene.GetMessage(window); mes != nullptr) {
