@@ -737,6 +737,7 @@ void BindDungeonFields() {
     swap::Bind(&VoiceUnit, sizeof VoiceUnit, "VoiceUnit");
     swap::BindView(&MsgTaskMan, sizeof MsgTaskMan, "MsgTaskMan");
     swap::BindView(&DngStatus.cursor_fade, sizeof DngStatus.cursor_fade, "DngStatus.cursor_fade");
+    swap::BindView(&RedMarkModel->draw_request, sizeof RedMarkModel->draw_request, "RedMarkModel draw_request");
     swap::BindAddress(&BTsubo, sizeof BTsubo, "BTsubo");
     swap::BindAddress(&BTsubo2, sizeof BTsubo2, "BTsubo2");
     swap::BindAddress(&BTsuboCol, sizeof BTsuboCol, "BTsuboCol");

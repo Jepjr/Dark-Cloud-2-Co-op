@@ -168,7 +168,7 @@ void BoxFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presses) {
     }
 }
 
-// The question beside a fallen player: its keys. The Cross that opens it is the step's to take from the hero (players TakeRevivePress).
+// The question beside a fallen player: its keys. The Cross that opens it is the step's to take from the hero (players ReviveCheck).
 void QuestionFrame(PlayerNo player, OwnDown &box, PlayerDownBox &own, int presses) {
     const bool                    free = InPlace(player) && BoxFree(player, Question::kRevive);
     const std::optional<PlayerNo> beside = free ? FallenBeside(player) : std::nullopt;

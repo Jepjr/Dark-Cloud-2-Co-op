@@ -1016,6 +1016,10 @@ struct SYSTEM_SCRIPT_INFO;
 class CCharacter2;
 // MainKeyCore's event check (IsEventRun, moved unchanged into a function): once for each member in its pass, until one asks.
 void CoopSeamPlayerEventCheck(void (*check)());
+// DngHudDraw's two draws of the "!" over a head: the one the event check asks for (place: the game's lines that put it over the player), and the
+// scene's slots' (a bite). Once for each player here.
+void CoopSeamFloorMarks(void (*place)(), void (*draw)());
+void CoopSeamFloorSlotMarks(void (*draw)());
 // A fall while another member stands (players\downs.cpp; death-rule.md rules 1, 2, 5): RunScript's death, after the game's lines started
 // the death program: the floor's event 1200 (ActionDeadEvent, recipe 1890) only when no other member stands, else the player lies down.
 void CoopSeamPlayerFalls(void (*event)(CScene *), CScene *scene);

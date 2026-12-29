@@ -60,9 +60,30 @@ std::uint32_t HelpCalls(PlayerNo player);
 bool BagHolds(PlayerNo player, int item_no);
 // The fallen player a standing member of the place may revive now: lying down, in the place, within the game's check reach of its body.
 std::optional<PlayerNo> FallenBeside(PlayerNo reviver);
-// The passing player's confirm press in its event check (taker.cpp), where the game's own check found nothing for it: beside a fallen player it is
-// the revive question's and nothing else's, never on to the hero's blow; its own copy brings the question up (view down_box.cpp).
-void TakeRevivePress(PlayerNo player);
+// What a revive is offered by: the fallen player beside, and what else would have the press (the eye view, a blow, a talk, a box or menu of the
+// player's own). ReviveOffer: the one answer for the mark over the head and for the press, so the mark is there exactly when a press would revive
+// (DC1 DCO-280, coop_interact_marks.ipp ReviveOffered: the red "!" and the Cross by one rule).
+struct ReviveLook {
+    std::optional<PlayerNo> beside;
+    bool                    eye_view = false;
+    bool                    may_act = false; // the game's own CheckRunEvent
+    bool                    busy = false;    // free.hpp NotFree
+    bool                    held = false;    // its own menu, pause or question has its pad (PlayerHeld)
+};
+struct ReviveOffer {
+    bool                    mark = false;
+    std::optional<PlayerNo> asks; // the press is the revive's, of this one
+};
+constexpr ReviveOffer OfferRevive(const ReviveLook &look, bool press) {
+    if (!look.beside || look.eye_view || !look.may_act || look.busy || look.held) {
+        return {};
+    }
+    return press ? ReviveOffer{false, look.beside} : ReviveOffer{true, std::nullopt};
+}
+// In the passing player's event check (taker.cpp), where the game's own check found nothing for a press: beside a fallen player the game's own mark
+// is asked for, and a confirm press is the revive question's and nothing else's, never on to the hero's blow; its own copy brings the question
+// up (view down_box.cpp).
+void ReviveCheck(PlayerNo player);
 
 // What a fallen player's box pays for its way out (kDownLeave's quantity).
 enum class DownPay : int { kHalf = 1, kEscapePowder = 2 };

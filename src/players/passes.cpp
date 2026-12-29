@@ -413,7 +413,7 @@ std::optional<PlayerNo> ViewPassPlayer() {
     return g_view_pass.player;
 }
 
-bool BesideViewPass(PlayerNo player, void (*block)(PlayerNo)) {
+bool BesideViewPass(PlayerNo player, const std::function<void(PlayerNo)> &block) {
     if (g_passing.in_pass || player == g_view_pass.player || !ResidentHolds() || !InPlace(player)) {
         return false;
     }
@@ -686,6 +686,60 @@ void CoopSeamTownScenePass(void (*pass)(CScene *), CScene *scene, int draw) {
             }
         },
         draw != 0);
+}
+
+// A draw for each player here from inside the HUD's draw, where the globals hold the player this copy draws (view hud.cpp): that one as it is, each
+// other beside it. (Never EachPlayer: a second exchange inside the view's loses what the first kept, and the step goes on with another's body.)
+static void EachBesideView(const std::function<void(coop::PlayerNo)> &draw) {
+    for (coop::PlayerNo player : coop::AllPlayers()) {
+        if (coop::AsideInScene(player)) {
+            continue;
+        }
+        if (player == coop::ViewPassPlayer()) {
+            draw(player);
+        } else {
+            coop::BesideViewPass(player, draw);
+        }
+    }
+}
+
+// DngHudDraw, the "!" of who stands at something to press (the game's draw of its one mark): over each player's own head, on every screen (DC1
+// coop_interact_marks.ipp CoopDrawBodyMarks), asked by that player's own check. place: the game's own lines that put it over "the player".
+void CoopSeamFloorMarks(void (*place)(), void (*draw)()) {
+    if (coop::PlainGame()) { // (placed by the step, as ever)
+        draw();
+        return;
+    }
+    EachBesideView([&](coop::PlayerNo) {
+        place();
+        draw();
+    });
+}
+
+// DngHudDraw, the marks of the scene's own slots (a fisher's "!" at a bite is its slot's): the game's routine for the scene with the player this
+// copy draws, then for each other's body, the scene's slots drawn already left out.
+void CoopSeamFloorSlotMarks(void (*draw)()) {
+    draw();
+    if (coop::PlainGame()) {
+        return;
+    }
+    EachBesideView([&](coop::PlayerNo player) {
+        if (player == coop::ViewPassPlayer()) {
+            return;
+        }
+        CScene          &scene = *DngMainScene;
+        std::vector<int> drawn;
+        for (int slot = 0; slot < SCENE_CHARA_SLOT_NUM; ++slot) {
+            if (slot != scene.player_chara && (scene.chara[slot].status & SCENE_CHARA_EXCLAMATION) != 0) {
+                drawn.push_back(slot);
+                scene.chara[slot].status &= ~SCENE_CHARA_EXCLAMATION;
+            }
+        }
+        draw();
+        for (const int slot : drawn) {
+            scene.chara[slot].status |= SCENE_CHARA_EXCLAMATION;
+        }
+    });
 }
 
 // EditLoop's walk, before it asks whether a sub game runs: the step's asks are run first, so a fishing that a menu's close asked for

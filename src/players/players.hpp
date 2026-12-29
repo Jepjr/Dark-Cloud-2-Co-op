@@ -427,7 +427,7 @@ std::optional<PlayerNo> ViewPassPlayer();
 // Inside a copy's draw (in the view pass of the member it shows, or in none): the block as a view pass of another member here, its
 // whole copy in and under a write guard of its own; the view pass's member is in again after. False: not run (inside a step pass,
 // the plain game, a player not here, or the view pass's own member).
-bool BesideViewPass(PlayerNo player, void (*block)(PlayerNo));
+bool BesideViewPass(PlayerNo player, const std::function<void(PlayerNo)> &block);
 // The write guard of code run for a copy's view (design-principles B1, B2; s6-review R2): while one lives the code may read
 // the players' values and may write only view statics. At its end every value field of the swap set (the summed ones) and
 // the party bits are put back as they were at its start, and a field found changed is counted and named: the rows hold the

@@ -882,7 +882,7 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
             const bool    door = scene->event_run != 0 && IsDoor(scene->event_no);
             const int     asked = door ? scene->event_no : BattleAreaScene->script.event_no;
             if (player && scene->event_run == 0 && asked == before) {
-                TakeRevivePress(*player);
+                ReviveCheck(*player);
             }
             if (!player || !OwnEvents() || (!door && asked == before)) {
                 return;
@@ -903,7 +903,12 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
             }
         },
         only);
-    EachMemberPass([&](std::optional<PlayerNo>) { LessonAside(lesson, [check] { QuietEventCheck(check); }); }, last);
+    EachMemberPass(
+        [&](std::optional<PlayerNo>) {
+            LessonAside(lesson, [check] { QuietEventCheck(check); });
+            RedMarkModel->draw_request = false; // (its press asks nothing now)
+        },
+        last);
     if (lesson != nullptr && lesson->event_no == kHitLesson && lesson->state != ACTIVE_MONSTER_LIVE) {
         lesson->event_no = -1; // (it fell while its hitter was busy: the next one asks again)
         GuideNotRead(kHitLesson);

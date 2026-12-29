@@ -192,6 +192,8 @@ CoopSeamTitleOptions	TitleInit (title.cpp)	told	view	test_lobby_own_options_kept
 CoopSeamOptionsPageClosed	CMenuOption::KeyStep (menuop.cpp)	told	view	test_lobby_own_options_kept
 CoopSeamMapSizeKey	CSphida::Draw (sphida.cpp)	told	view	test_lobby_own_options_kept
 CoopSeamPlayerEventCheck	MainKeyCore (dng_main.cpp)	first	players	test_players_event_taker_floor
+CoopSeamFloorMarks	DngHudDraw (dng_main.cpp)	first	players	test_downs_lie_floor
+CoopSeamFloorSlotMarks	DngHudDraw (dng_main.cpp)	first	players	test_link_return_beside_fisher_floor
 CoopSeamPlayerSphidaStep	MainKeyCore (dng_main.cpp)	first	view	test_spheda_talk_fall_beside
 CoopSeamSphidaAside	CSphida::Step (sphida.cpp)	first	view	test_spheda_talk_fall_beside
 CoopSeamDngShot	DngFieldFrame (dng_main.cpp)	told	view	test_spheda_talk_fall_beside

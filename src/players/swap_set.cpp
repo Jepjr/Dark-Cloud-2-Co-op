@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <span>
@@ -173,6 +174,8 @@ constexpr Line kTable[] = {
     {"VoiceUnit", kFloor, kV, kZero, false, false, kFresh}, // the voice of the Ridepod the player rides (ridepod_voice.hpp); it draws the world's numbers
     {"MsgTaskMan", kFloor, kW, kPlaces},            // the message strip: stepped by the draw of the copy that shows the player
     {"DngStatus.cursor_fade", kFloor, kW, kPlaces}, // the active item cursor's opacity: moved by the status board's draw
+    // the "!" over the head, asked by the player's own event check and taken by the draw (dng_main.cpp; passes.cpp CoopSeamFloorMarks)
+    {"RedMarkModel draw_request", kFloor, kW, kZero, true, false, kFresh},
     {"BTsubo", kFloor, kA, kPlaces},
     {"BTsubo2", kFloor, kA, kPlaces},
     {"BTsuboCol", kFloor, kA, kZero},
@@ -1542,7 +1545,21 @@ void PutBackInput() {
 
 namespace {
 // The player's copy into the globals. step_camera: its camera angle too (a step pass; a draw leaves the camera as the frame has it).
+// One exchange at a time: a second begun inside another loses what the first kept, and this copy goes on with another player's body in the game's
+// globals (two landings red: the floor's marks, drawn by a pass for each player inside the drawn player's view pass). What runs inside a view pass for
+// somebody else goes through BesideViewPass. A test's game stops here; a player's says it and goes on.
+void NotInside(PlayerNo player) {
+    if (!g_swap.entered) {
+        return;
+    }
+    LogLine("players: CHECK player %d's values asked in while player %d's are in\n", player.number(), g_swap.entered->number());
+    if (std::getenv("DC2_ROW_LOG") != nullptr) {
+        std::abort();
+    }
+}
+
 void EnterWith(PlayerNo player, bool draw, bool step_camera) {
+    NotInside(player);
     if (!draw && step_camera) {
         SpreadFound();
     }
@@ -1577,6 +1594,7 @@ void EnterView(PlayerNo player) {
 }
 
 void Hold(PlayerNo player, bool draw) {
+    NotInside(player);
     g_swap.yaw_at = nullptr;
     g_swap.eye_at = nullptr;
     if (draw) {
