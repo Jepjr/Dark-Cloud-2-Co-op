@@ -45,6 +45,7 @@ constexpr WholeRecord kViewWhole[] = {
     {"g_item_page", Lifetime::kSession, ResetItemPage},
     {"g_shot_draw", Lifetime::kTick, ResetShotDraw},
     {"g_save_here", Lifetime::kFloor, ResetSaveHere},
+    {"g_own_list_pick", Lifetime::kFloor, OwnListOver},
 };
 
 } // namespace

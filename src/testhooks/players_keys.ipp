@@ -231,3 +231,15 @@ void SayRods(long long tick) {
         }
     }
 }
+
+// DC2_ROW_SEAL_PICK=<seal>: the floor a floor list's pick names gets that seal in the list's own table (1: only Monica may enter, 2: only Max), before
+// the list asks the floor's seal: "row: seal pick floor=<f> seal=<s>".
+void SealThePick(int floor) {
+    DNG_BATTLE_AREA *const  area = menu_GetBattleAreaScene();
+    DNGMAP_ROOM_INFO *const info = area != nullptr ? area->floor_manager.GetDngMapFloorInfo(floor) : nullptr;
+    const int               seal = std::atoi(std::getenv("DC2_ROW_SEAL_PICK"));
+    if (info != nullptr) {
+        info->seal = static_cast<signed char>(seal);
+        Say("row: seal pick floor=" + std::to_string(floor) + " seal=" + std::to_string(seal));
+    }
+}

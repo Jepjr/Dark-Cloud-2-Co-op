@@ -146,7 +146,7 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_need_asked", Lifetime::kSession, story_call::ResetNeeds},
     {"g_rooms", Lifetime::kSession, mods::ResetSession}, // (every value a mod registered, lent memory or its own: state mod_door.hpp)
     {"other mods' values of a place", Lifetime::kFloor, mods::ResetPlace},
-    {"g_pick", Lifetime::kSession, seal::ResetPick},
+    {"g_picks", Lifetime::kSession, seal::ResetPick},
     {"g_scene", Lifetime::kFloor, scene_place::ResetScene},
     {"g_gear_held", Lifetime::kTick, gear::Reset},
 };

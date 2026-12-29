@@ -341,6 +341,7 @@ void CloseMenu() {
         }
     }
     PartsShownEnd();
+    OwnListOver();
     g_menu.town_mode = EDIT_LOOP_WALK_MENU;
     if (g_menu.owner) {
         ResetOwnFade(*g_menu.owner); // its fade ends with it (own_effects.cpp)

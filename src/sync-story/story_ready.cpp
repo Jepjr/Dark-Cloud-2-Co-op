@@ -297,12 +297,12 @@ void BeginsFrame() {
     }
 }
 
-// The goer in another place whose floor's call the player answers now (seal.hpp: a floor only the player's hero may enter): the lowest one
-// still asking that the player has not answered.
+// The goer whose floor's call the player answers now (seal.hpp: a floor only the player's hero may enter), in another place or at the world map
+// in this one: the lowest one still asking that the player has not answered.
 std::optional<PlayerNo> FloorCallerOf(PlayerNo player) {
     const bool here = roster::In(player) && InPlace(player);
     for (PlayerNo goer : AllPlayers()) {
-        const std::optional<story_call::Call> call = story_call::AsksFromAway(goer);
+        const std::optional<story_call::Call> call = seal::AsksHere(goer) ? story_call::CallOf(goer) : story_call::AsksFromAway(goer);
         if (here && goer != player && call && call->floor_hero && trade::KeeperOf(*call->floor_hero) == player &&
             !story_call::AnswerCodeOf(player, goer, call->number)) {
             return goer;
@@ -351,8 +351,8 @@ void FloorCalls(std::span<const StorySay> said, int frame_ticks) {
             }
         }
     }
-    if (const std::optional<seal::Held> late = seal::GoesFrame(frame_ticks)) {
-        Tell(late->goer, late->keeper, StoryWord::kDidNotCome);
+    for (const seal::Held &late : seal::GoesFrame(frame_ticks)) {
+        Tell(late.goer, late.keeper, StoryWord::kDidNotCome);
     }
 }
 

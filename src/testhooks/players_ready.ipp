@@ -13,6 +13,7 @@ struct ReadySeen {
     std::string wait;
     std::string list;
     long        wait_frames = 0;
+    const void *places = nullptr; // (the world map's table last said)
     std::string down;
 };
 ReadySeen g_ready_said;
@@ -66,17 +67,32 @@ void FloorWaitLines(long long tick) {
     }
 }
 
+// The places of the world map a player's own menu opened, each time it reads them: "row: world map place=<n> area=<a> map=<m> dungeon=<d, -1: a town's>
+// floor=<f> flag=<the save flag that opens it> open=<0|1>".
+void WorldMapLines() {
+    const WMAP_POS_DATA *const  table = coop::MenuOwner() && WorldMapPtr != nullptr ? spi_wmappos_tbl : nullptr;
+    if (table != std::exchange(g_ready_said.places, table) && table != nullptr) {
+        for (int i = 0; i < spi_wmappos_tblnum; ++i) {
+            const WMAP_POS_DATA &place = table[i];
+            Say("row: world map place=" + std::to_string(i) + " area=" + std::to_string(place.area_no) + " map=" + std::to_string(place.map_no) + " dungeon=" +
+                std::to_string(place.loop_no == LOOP_DUNGEON ? place.dng_no : -1) + " floor=" + std::to_string(place.floor) + " flag=" + std::to_string(place.flag_no) +
+                " open=" + std::to_string(place.enable));
+        }
+    }
+}
+
 // The floor list as its player has it, when it changed: "row: floor list tick=<t> at=<column>,<row> asks=<0|1>" (its pointer's cell, and whether its
 // question about the floor stands open).
 void FloorListLines(long long tick) {
     std::string now;
-    if (coop::AtFloorList() && CMenuTreePt != nullptr && CMenuTreePt->select_glid != nullptr) {
-        now = "at=" + std::to_string(CMenuTreePt->select_glid->x) + "," + std::to_string(CMenuTreePt->select_glid->y) + " asks=" + (DngAskMessageDrawFlag != 0 ? "1" : "0");
+    if ((coop::AtFloorList() || coop::MenuOwner()) && CMenuTreePt != nullptr && CMenuTreePt->select_glid != nullptr) {
+        now = "at=" + std::to_string(CMenuTreePt->select_glid->x) + "," + std::to_string(CMenuTreePt->select_glid->y) + " asks=" + (CMenuTreePt->key_arg_no == DNG_TREE_MAP_SCREEN_FLOOR ? "1" : "0");
     }
     if (now != g_ready_said.list && !now.empty()) {
         Say("row: floor list tick=" + std::to_string(tick) + " " + now);
     }
     g_ready_said.list = now;
+    WorldMapLines();
 }
 
 // What this copy drew of "Come along?" (s9-come-along), when it changed: "row: alongbox tick=<t> view=<p> question=<0|1> choice=<n>

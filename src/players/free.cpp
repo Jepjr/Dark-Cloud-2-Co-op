@@ -10,6 +10,7 @@
 #include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/seal.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/taker.hpp"
 
@@ -81,6 +82,9 @@ const char *HoldsChange(PlayerNo player) {
     }
     if (HasEvent(player)) {
         return "a talk or a chest of its own";
+    }
+    if (seal::SwapGoes(player)) {
+        return "its pick on the world map"; // (its own change would shut the list its swap was for)
     }
     return Builds(player) ? "its building" : nullptr;
 }

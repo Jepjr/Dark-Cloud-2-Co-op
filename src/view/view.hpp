@@ -114,6 +114,7 @@ struct FloorWaitShown {
     float       x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
 };
 const FloorWaitShown &FloorWaitDrawn();
+void OwnListOver(); // this copy's own menu ended: its world map's list waits for no pick (menu.cpp CloseMenu)
 // "Come along?" (along_box.cpp; mockup 4, frames 01, 03, 04). AskAlong: between two steps, as the link parts a player who took a floor's way
 // out from those who stay (link_leave.ipp), each of this copy's players on that floor is asked, its YES being that act (players AlongAct;
 // nothing: nobody is asked). AlongBoxesFrame: once a frame, each seated player's keys on its own question. AlongBoxesDraw: the view's

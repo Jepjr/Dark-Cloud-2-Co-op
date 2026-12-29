@@ -9,12 +9,14 @@
 #include <string>
 #include <utility>
 
+#include "coop/players/bodies.hpp"
 #include "coop/players/free.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/seal.hpp"
 #include "coop/players/story_call.hpp"
+#include "coop/seam/coop_seam.hpp"
 #include "coop/sync-story/story_ready.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/ui_native.hpp"
@@ -58,8 +60,17 @@ ReadyShown g_ready_shown;
 int g_ready_rows_each = 1;
 // LOCAL, lifetime: process. What the list's window drew last (its numbers, for the rows).
 FloorWaitShown g_floor_wait_shown;
+// The wait of a pick on the world map's list: how many picks its player had asked with before it (seal.hpp PickNow), and whether its Circle is said.
+struct OwnListPick {
+    std::uint32_t before = 0;
+    bool          back = false;
+};
+// LOCAL, lifetime: floor. The world map's list of this copy's own menu waits for its player's pick.
+std::optional<OwnListPick> g_own_list_pick;
 // Its top: under the list's Floor Info panel, which is up at every pick (dngmenu.cpp TREE_MAP_ACTION_SELECT), and over the list's button line.
-constexpr int kUnderFloorInfo = 298;
+constexpr int   kUnderFloorInfo = 298;
+constexpr float kWaitH = kFloorLineY + 2 * kFloorPitch + kFloorFootH;
+static_assert(kUnderFloorInfo + kWaitH < 410.0f); // (the button line's top on a floor that gives materials: dngmenu.cpp, mgScreenHeight - 0x46)
 
 void Say(PlayerReadyBox &own, ReadySaid what, std::uint32_t number) {
     own.said = what;
@@ -233,6 +244,39 @@ void ReadyBoxesDraw(bool shown) {
     ++g_ready_shown.frames;
 }
 
+void OwnListOver() {
+    g_own_list_pick.reset();
+}
+
+namespace {
+
+// The world map's list, in its player's own menu on this copy alone: the pick and its Circle are the player's acts, and the list does what every copy's
+// step made of them. A Circle that crosses a yes has the yes: the one who said it is on its way.
+void OwnListStep(PlayerNo owner, int *action, int stage, int floor, const seal::ListActions &does) {
+    if (!g_own_list_pick) {
+        const std::optional<seal::SealedFloor> sealed = *action == does.jump ? seal::SealedFloorOf(stage, floor) : std::nullopt;
+        if (!sealed || !LockstepInputsOn() || !seal::AsksFor(owner, *sealed, true)) {
+            return;
+        }
+        if (AskAct(owner, seal::AskAct(*sealed))) { // (no room for it: nothing is picked, the press again does)
+            g_own_list_pick = OwnListPick{seal::PickOf(owner).asks};
+        }
+        *action = does.none;
+        return;
+    }
+    const seal::PickNow now = seal::PickOf(owner);
+    const bool          ran = static_cast<std::int32_t>(OwnRow(owner).acts_until - SessionRow(owner).user.acts_run) <= 0;
+    if (now.waits || (now.asks == g_own_list_pick->before && !ran)) {
+        g_own_list_pick->back = g_own_list_pick->back || (*action == does.cancel && AskAct(owner, seal::BackAct()));
+        *action = does.none;
+        return;
+    }
+    *action = now.asks != g_own_list_pick->before && now.goes ? does.jump : does.cancel;
+    g_own_list_pick.reset();
+}
+
+} // namespace
+
 const FloorWaitShown &FloorWaitDrawn() {
     return g_floor_wait_shown;
 }
@@ -241,23 +285,42 @@ const FloorWaitShown &FloorWaitDrawn() {
 
 using namespace coop;
 
-// The floor list's window of a held pick (mockup limited-floor, frame 01), on its goer's screen: the wait, then for a moment what it came to
-// (DC1 CallAnswered's notes). Its Circle takes the call back (players seal.cpp). The list's own windows stand under it.
+void CoopSeamSealPick(int *action, int stage, int floor, int jump, int cancel, int none) {
+    if (!SessionOpen()) {
+        return;
+    }
+    const seal::ListActions does{jump, cancel, none};
+    if (const std::optional<PlayerNo> owner = MenuOwner()) {
+        OwnListStep(*owner, action, stage, floor, does);
+    } else {
+        seal::ListPick(action, stage, floor, does);
+    }
+}
+
+// The floor list's window of a held pick (mockup 1228, 2), on its goer's screen: the wait, then for a moment what it came to
+// (DC1 CallAnswered's notes); (X) is the game's own tag of the Circle button (buttonlint). Its Circle takes the call back (players seal.cpp). The list's own windows stand under it.
 void CoopSeamSealPickDrawn() {
     const long frames = g_floor_wait_shown.frames;
     g_floor_wait_shown = FloorWaitShown{};
     g_floor_wait_shown.frames = frames;
     const std::optional<PlayerNo>           view = ViewPlayer();
-    const std::optional<seal::Held>         held = seal::HeldNow();
-    const std::optional<seal::Outcome>      last = seal::LastOutcome();
+    const std::optional<seal::Held>         held = view ? seal::HeldOf(*view) : std::nullopt;
+    const std::optional<seal::Outcome>      last = view ? seal::LastOutcome(*view) : std::nullopt;
     std::string                             words;
     if (!view) {
         return;
     }
-    if (held && held->goer == *view) {
-        words = std::string("Only ") + CharacterName(Character::Hero(held->hero)) + " can enter this floor.\n" + ShownName(held->keeper) + " plays " + CharacterName(Character::Hero(held->hero)) +
-                ": waiting for an answer.";
-    } else if (last && last->held.goer == *view && last->answer && *last->answer != story_call::Answer::kYes && *last->answer != story_call::Answer::kSwap) {
+    ui::Box                                 box;
+    if (held) {
+        const std::string  name = CharacterName(Character::Hero(held->hero));
+        const ui::ListLine lines[] = {{"Only " + name + " can enter this floor.", kTextX, kFloorLineY},
+                                      {ShownName(held->keeper) + " plays " + name + ": waiting for an answer.", kTextX, kFloorLineY + kFloorPitch},
+                                      {"(X): Cancel", kTextX, kFloorLineY + 2 * kFloorPitch}};
+        box = ui::ListWindow(0.0f, kWaitH, kUnderFloorInfo, lines, -1, kTextX);
+        for (const ui::ListLine &line : lines) {
+            words += (words.empty() ? "" : "\n") + line.text;
+        }
+    } else if (last && last->answer && *last->answer != story_call::Answer::kYes && *last->answer != story_call::Answer::kSwap) {
         const std::string name = ShownName(last->held.keeper);
         words = *last->answer == story_call::Answer::kBusy     ? name + " is busy right now."
                 : *last->answer == story_call::Answer::kLapsed ? name + " didn't make it."
@@ -266,7 +329,7 @@ void CoopSeamSealPickDrawn() {
     if (words.empty()) {
         return;
     }
-    const ui::Box box = ui::MessageWindow(words.c_str(), kUnderFloorInfo);
+    box = held ? box : ui::MessageWindow(words.c_str(), kUnderFloorInfo);
     g_floor_wait_shown.text = words;
     g_floor_wait_shown.x = box.x;
     g_floor_wait_shown.y = box.y;

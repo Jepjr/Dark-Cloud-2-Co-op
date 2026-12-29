@@ -468,8 +468,8 @@ CoopSeamSceneHeroStacks	_DNG_SETUP_MAIN_UNIT (event_func.cpp)	first	players	test
 CoopSeamSceneHeroBlock	_DNG_SETUP_MAIN_UNIT (event_func.cpp)	first	players	test_scene_hero_back_floor
 CoopSeamSceneHeroLoaded	_DNG_SETUP_MAIN_UNIT (event_func.cpp)	told	players	test_scene_hero_back_floor
 CoopSeamSealChange	GetEnableCharaChangeFlag (userdata.cpp)	first	players	test_sealed_floor_both_heroes
-CoopSeamSealPick	CMenuTreeMap::StepMapCore (dngmenu.cpp), the floor list's action	first	players	test_limited_floor_cancel
-CoopSeamSealPickDrawn	CMenuTreeMap::Draw (dngmenu.cpp)	told	view	test_limited_floor_cancel
+CoopSeamSealPick	CMenuTreeMap::StepMapCore (dngmenu.cpp), the floor list's action	first	view	test_world_map_seal_town
+CoopSeamSealPickDrawn	CMenuTreeMap::Draw (dngmenu.cpp)	told	view	test_world_map_seal_town
 CoopSeamBreakSeal	the item page's Break Seal (menusys.cpp)	told	view	test_sealed_floor_both_heroes
 CoopSeamPresented	NotePresented (present.cpp)	told	present	test_split_ring_killed_copy
 CoopSeamPresentAsked	BetweenTicks (present.cpp)	first	present	test_split_pictures_paced

@@ -191,6 +191,7 @@
 // flags as they are and all set (then every opening is asked to its end), and puts the save back: "row: floors asked dungeon=<n> set=<0|1>
 // floors=<n> first_us=<all the first asks> most_us=<the longest one> again_us=<all the second asks> kept=<n>".
 // Every 10th tick of a row with one of them: "row: story tick=<t> map=<name> event=<n> <flag>=<v>...".
+// DC2_ROW_SEAL_PICK=<seal>: the floor picked on a floor list has that seal (players_keys.ipp SealThePick; test_world_map_seal.py).
 // The read queue row (test_link.py; s7-own-menu-reads): DC2_ROW_PLACE_LOAD="<steps>:<player>:<0|1|2>" (2: on ground that sub map 14 alone has) stands the player on the town's
 // load point of a sub map it has not loaded, where its walk streams that sub map ("row: placed player <n> at load sub=<s>
 // tick=<t> now=<n>"), after the world's step <steps> since the row's start (a count the same on every copy: beside an own menu

@@ -72,6 +72,8 @@
 #include "menuaqua.hpp"     // MenuDCMsg (players_moments.ipp)
 #include "menudraw.hpp"
 #include "menumain.hpp"
+#include "menumap.hpp" // WMAP_POS_DATA: the world map's places (players_ready.ipp)
+#include "stubs/menumap.hpp" // ... spi_wmappos_tbl, WorldMapPtr
 #include "menushop.hpp" // SHOP_SELL_MODE_MONEY: the shop rows (players_own_event.ipp)
 #include "menusys.hpp"
 #include "mg_camera.hpp" // mgCCamera's GetPos / GetRef / SetRef: the floor warm-up row (link_row.cpp)

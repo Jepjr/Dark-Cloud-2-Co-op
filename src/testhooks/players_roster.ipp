@@ -27,6 +27,9 @@ void Configure() {
         g_row.order[number - 1] = number;
     }
     g_row.places = ReadSetups("DC2_ROW_PLACE");
+    if (std::getenv("DC2_ROW_SEAL_PICK") != nullptr) {
+        coop::seal::OnPickForTest(&SealThePick);
+    }
     g_row.drops = ReadSetups("DC2_ROW_DROP");
     g_row.lives = ReadSetups("DC2_ROW_HP");
     g_row.form_lives = ReadSetups("DC2_ROW_FORM_LIFE");

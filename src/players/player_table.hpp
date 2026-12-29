@@ -315,6 +315,7 @@ enum class ActKind : unsigned char {
     kBuy, kSell, // (a shop's page of its own talk: bought, or sold from the place a, its note ShopNote: shop_acts.hpp)
     kRidepodVoice, // (its Ridepod's voice on or off, quantity 1 or 0: own_marks.hpp)
     kPhotosSeen, // (it looked at the album's new photos: at all of them, or, quantity its place and one more, at the one its note's first 8 bytes are: PictureWhole)
+    kFloorPick, // (a floor only one hero may enter, picked on its world map: quantity one more than the hero's number, a.no + 100 * b.no the floor's record; quantity 0: taken back; seal.hpp)
     kCount
 };
 // kTemp: the menu's set-aside (MenuMoveTempGameDataUsed); kLift: the lift's own copy of one of its two items (no 0, 1); kFlight:

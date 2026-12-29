@@ -1256,7 +1256,7 @@ void       CoopSeamSceneHeroLoaded(CActionChara *chara);
 // GetEnableCharaChangeFlag, after it read the floor's status: the seal's bits off where a player here is the floor's hero.
 void CoopSeamSealChange(unsigned short *flags);
 // CMenuTreeMap::StepMapCore (dngmenu.cpp), the floor list's action this frame, before it is acted on: a floor picked whose one hero another
-// player plays elsewhere is held while that player is asked (players seal.hpp Pick); *action becomes none while it waits, jump once it goes,
+// player plays elsewhere is held while that player is asked (players seal.hpp Held; view ready_box.cpp); *action becomes none while it waits, jump once it goes,
 // cancel once it does not. jump, cancel, none: the list's own action numbers. stage, floor: the list's dungeon and the floor the pointer is on.
 void CoopSeamSealPick(int *action, int stage, int floor, int jump, int cancel, int none);
 // CMenuTreeMap::Draw (dngmenu.cpp), after the list and its information drew: a held pick's window over it, on its goer's screen (view).
