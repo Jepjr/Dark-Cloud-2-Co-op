@@ -16,6 +16,7 @@
 #include "coop/players/item_rule.hpp"
 #include "coop/players/items_words.hpp"
 #include "coop/players/key_items.hpp"
+#include "coop/players/menu_user_lent.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -118,10 +119,7 @@ Note NoteOf(const PlayerAct &act) {
 // first, if it can take it): all of it, or the bag is as it was. false: it had no room.
 bool PutInBag(CGameDataUsed &item, int place, bool overflow) {
     CUserDataManager *user = GetUserDataMan();
-    struct MenuUserLent { // (the game's swap reads the menu's pointer to the user data: on a copy that never opened a menu there is none, acts.cpp)
-        CUserDataManager *was = std::exchange(MenuUserDataManPtr, GetUserDataMan());
-        ~MenuUserLent() { MenuUserDataManPtr = was; }
-    } const lent;
+    const MenuUserLent lent; // (the game's swap reads the menu's user data)
     std::vector<unsigned char> was(sizeof user->used_data);
     std::memcpy(was.data(), static_cast<const void *>(user->used_data), was.size());
     const CGameDataUsed before = item;

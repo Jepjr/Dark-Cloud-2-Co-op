@@ -63,6 +63,7 @@
 #include "coop/players/georama_own.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/leave.hpp"
+#include "coop/players/menu_user_lent.hpp"
 #include "coop/players/menu_writes.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -817,9 +818,8 @@ void RunActs(PlayerNo player, const PlayerActs &asked) {
     for (int k = 0; k < PlayerUserData::kFlights; ++k) {
         std::memcpy(static_cast<void *>(&own.flight[k]), record.flights[static_cast<std::size_t>(k)].item.data(), sizeof own.flight[k]);
     }
-    CUserDataManager *const menu_user = MenuUserDataManPtr; // (the routines read the menu's pointer to the user data: on a
-    MenuUserDataManPtr = GetUserDataMan();                   // copy that never opened a menu there is none)
-    CGameDataUsed menu_aside; // (Spectrumise's routines write and read the game's one set-aside: the player's is in for the batch,
+    const MenuUserLent lent; // (the routines read the menu's user data)
+    CGameDataUsed      menu_aside; // (Spectrumise's routines write and read the game's one set-aside: the player's is in for the batch,
     dc2::memory::CopyTrackedBytes(&menu_aside, &SpectolTransBefore, sizeof menu_aside); // the menu's on this copy kept)
     std::memcpy(static_cast<void *>(&SpectolTransBefore), record.aside.data(), sizeof SpectolTransBefore);
     // A rod put on by hand leaves the weapon it took the place of in the hand, and the game keeps that place to put the weapon back from
@@ -843,7 +843,6 @@ void RunActs(PlayerNo player, const PlayerActs &asked) {
     }
     std::memcpy(record.aside.data(), static_cast<const void *>(&SpectolTransBefore), sizeof SpectolTransBefore);
     dc2::memory::CopyTrackedBytes(&SpectolTransBefore, &menu_aside, sizeof menu_aside);
-    MenuUserDataManPtr = menu_user;
     std::memcpy(record.hand.data(), static_cast<const void *>(&own.hand), sizeof own.hand);
     for (int k = 0; k < PlayerUserData::kFlights; ++k) {
         std::memcpy(record.flights[static_cast<std::size_t>(k)].item.data(), static_cast<const void *>(&own.flight[k]), sizeof own.flight[k]);

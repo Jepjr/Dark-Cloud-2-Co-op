@@ -3,6 +3,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/menu_user_lent.hpp"
 #include "coop/players/support.hpp"
 
 namespace coop {
@@ -33,6 +34,7 @@ void PayWay(PlayerNo player, WayPrice price) {
     const int   before = static_cast<int>(user->money);
     const char *what = "half its purse";
     if (price == WayPrice::kHalfPurse) {
+        const MenuUserLent lent; // (the lines pay from the menu's user data)
         CoopGameJumpPay(); // the game's own lines (dngmenu.cpp TREE_MAP_ACTION_JUMP, jump_pay: half the purse to jump)
     } else if (price == WayPrice::kEscapePowder) {
         what = "an Escape Powder";
