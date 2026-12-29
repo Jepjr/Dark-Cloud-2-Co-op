@@ -855,14 +855,20 @@ bool PutInGame(CGameDataUsed &item, bool overflow) {
     return PutInBag(item, -1, overflow);
 }
 
-bool Waits(PlayerNo player, std::span<const unsigned char> item, std::optional<int> alike) {
+namespace {
+// What waits as its row's words, and the id every group names it by: of its bytes, its profile and its number among those alike.
+struct Waiting {
     std::array<std::uint32_t, kCells> cells{};
-    std::memcpy(cells.data(), item.data(), std::min(item.size(), sizeof cells));
+    std::uint32_t                     id = 0;
+};
+Waiting WaitingOf(PlayerNo player, std::span<const unsigned char> item, std::optional<int> alike) {
+    Waiting waiting;
+    std::memcpy(waiting.cells.data(), item.data(), std::min(item.size(), sizeof waiting.cells));
     const auto &profile = SessionRow(player).user.profile;
     const auto  id = [&](int number) {
         state::Sum sum;
         sum.Bytes(profile.data(), profile.size());
-        sum.Bytes(cells.data(), sizeof cells);
+        sum.Bytes(waiting.cells.data(), sizeof waiting.cells);
         sum.Bytes(&number, sizeof number);
         return static_cast<std::uint32_t>(sum.value() % kIdMost) + 1;
     };
@@ -870,7 +876,19 @@ bool Waits(PlayerNo player, std::span<const unsigned char> item, std::optional<i
     while (!alike && ParcelOf(id(number), player)) {
         ++number;
     }
-    return WaitsInBag(g_between, player, cells, id(number));
+    waiting.id = id(number);
+    return waiting;
+}
+} // namespace
+
+bool Waits(PlayerNo player, std::span<const unsigned char> item, std::optional<int> alike) {
+    const Waiting waiting = WaitingOf(player, item, alike);
+    return WaitsInBag(g_between, player, waiting.cells, waiting.id);
+}
+
+void WaitsElse(PlayerNo player, std::span<const unsigned char> item, const std::function<void()> &keep) {
+    const Waiting waiting = WaitingOf(player, item, std::nullopt);
+    WaitsElse(g_between, player, waiting.cells, waiting.id, [&](const auto &) { keep(); });
 }
 
 Returned GiveBack(PlayerNo player, CGameDataUsed &item, std::uint32_t id) {

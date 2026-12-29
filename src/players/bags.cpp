@@ -32,6 +32,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/swap_set.hpp"
+#include "coop/players/trade.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/core/log_line.hpp"
@@ -593,13 +594,20 @@ void SeatsTakeWaiting() {
     g_store.parcels = std::move(rest);
 }
 
+} // namespace
+
+void KeepForRoom(PlayerNo player, const std::array<unsigned char, PlayerUserData::kPlaceBytes> &item) {
+    const ProfileName &profile = SessionRow(player).user.profile;
+    between::WaitsElse(player, item, [&] { g_store.parcels.push_back(SavedParcel{profile, profile, item}); });
+}
+
+namespace {
+
 // What the player's menu held and its bag had no place for: it waits for room there; past the four that may, with the save's items on their way.
 void KeepLeft(PlayerNo player) {
     const ProfileName &profile = SessionRow(player).user.profile;
     for (const auto &item : MenuTakeLeft(player)) {
-        if (!between::Waits(player, item)) {
-            g_store.parcels.push_back(SavedParcel{profile, profile, item});
-        }
+        KeepForRoom(player, item);
         Say("players: bags: %s's bag has no place for what the menu held: kept for them", TextOf(profile).c_str());
     }
 }
@@ -1525,5 +1533,10 @@ int CoopSeamAnothersHero(int person) {
     }
     const Character               worn_by = Character::Hero(*hero);
     const std::optional<PlayerNo> wearer = roster::HolderOf(worn_by);
-    return wearer && wearer != owner ? 1 : 0;
+    return wearer && (wearer != owner || trade::GearStays(*wearer)) ? 1 : 0; // (its own gear too while a trade's answer is on its way)
+}
+
+int CoopSeamActiveItemStays() {
+    const std::optional<PlayerNo> owner = BagInGame();
+    return owner && trade::GearStays(*owner) ? 1 : 0;
 }

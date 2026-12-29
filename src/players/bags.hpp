@@ -26,6 +26,7 @@
 // fails): that save then loads with the bags of the save before it, each profile's as that save kept them.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -33,6 +34,7 @@
 #include <vector>
 
 #include "coop/core/player_types.hpp"
+#include "coop/players/player_table.hpp"
 
 namespace coop {
 
@@ -63,5 +65,8 @@ bool WithAwayBagInGame(std::uint32_t key, void (*act)(void *), void *arg);
 void ResetBagVisit(PlayerNo player); // the player left: no board holds its bag for an act (records.hpp)
 // Tells add the item number of each place of the player's bag, in order (0: an empty place). A player with no bag: nothing.
 void AddBagItems(PlayerNo player, const std::function<void(int)> &add);
+// A thing of the player's that no bag of its has a place for: it waits for room there; past the four that may, with the save's items on their way
+// (saved, and the player's again when a seat is dealt its bag).
+void KeepForRoom(PlayerNo player, const std::array<unsigned char, PlayerUserData::kPlaceBytes> &item);
 
 } // namespace coop

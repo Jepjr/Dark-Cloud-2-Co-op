@@ -38,7 +38,7 @@ struct Row {
     std::uint32_t           said[kWords] = {}; // WordOf
     std::optional<PlayerNo> needs; // whom its last pick refused for being elsewhere was of (Counts::apart)
     std::uint32_t                         bag_of = 0; // the number of the ask its bag was kept for (KeepBag); 0: none
-    std::array<std::uint64_t, kBagPlaces> bag{};
+    GearAsked                             gear{};     // ... and what it and the hero had then
     std::optional<HeroId>                 settles;    // the hero it gave in the yes just put in (TakeSettling)
 };
 Row g_trade[kMaxPlayers];
@@ -101,7 +101,11 @@ void TradePart(PlayerNo player, state::Fields &fields) {
     std::copy(std::begin(row.said), std::end(row.said), across + 6);
     fields.Field("across", across, sizeof across);
     fields.Field("bag of", &row.bag_of, sizeof row.bag_of);
-    fields.Field("bag", row.bag.data(), sizeof row.bag);
+    fields.Field("bag", row.gear.bag.data(), sizeof row.gear.bag);
+    for (const gear::Piece &piece : row.gear.worn) {
+        fields.Field("worn", &piece.no, sizeof piece.no);
+        fields.Field("worn sum", &piece.sum, sizeof piece.sum);
+    }
 }
 
 bool AnyDue() {
@@ -506,7 +510,8 @@ bool YesHere(PlayerNo asked, PlayerNo asker, std::uint32_t number) {
 void PutAnswer(PlayerNo asked, PlayerNo asker, const Word &said) {
     Row       &row = RowOf(asker);
     const bool heard = YesHere(asked, asker, said.number); // (by another's telling)
-    const bool own = row.bound == asked && said.number == WordIn(row.said[0]).number; // (the asker's own group: it alone is bound)
+    // (The asker's own group. Bound no more where the asked was named gone meanwhile: the asker moved its gear freely then.)
+    const bool own = Here(asker) && row.bag_of != 0 && row.bag_of == said.number && said.number == WordIn(row.said[0]).number;
     const auto settle = [&] {
         const std::optional<Character> gave = Character::FromNumber(static_cast<int>(said.gets));
         row.settles = own && gave ? gave->Person() : std::nullopt; // (a hero alone wears gear)
@@ -536,6 +541,9 @@ void PutAnswer(PlayerNo asked, PlayerNo asker, const Word &said) {
         if (const std::optional<Character> got = Character::FromNumber(static_cast<int>(said.gets));
             got && !AnyDue() && !roster::In(asked) && roster::CharacterAnywhere(asked)) {
             Put(asked, *got);
+            if (roster::HolderOf(*got) == asked) {
+                settle(); // (the hero is the asked's as it was at the ask, whatever the asker moved since)
+            }
         }
         return;
     }
@@ -578,12 +586,16 @@ bool BagUnkept(PlayerNo player) {
     const Row &row = RowOf(player);
     return row.bound && Here(player) && row.bag_of != WordIn(row.said[0]).number;
 }
-void KeepBag(PlayerNo player, const std::array<std::uint64_t, kBagPlaces> &sums) {
+void KeepBag(PlayerNo player, const GearAsked &gear) {
     RowOf(player).bag_of = WordIn(RowOf(player).said[0]).number;
-    RowOf(player).bag = sums;
+    RowOf(player).gear = gear;
 }
-const std::array<std::uint64_t, kBagPlaces> &BagKept(PlayerNo player) {
-    return RowOf(player).bag;
+const GearAsked &BagKept(PlayerNo player) {
+    return RowOf(player).gear;
+}
+bool GearStays(PlayerNo player) {
+    const Row &row = RowOf(player);
+    return Here(player) && (row.bound || (row.due && row.heard));
 }
 
 std::optional<PlayerNo> KeeperOf(Character character) {
@@ -611,7 +623,8 @@ void Moved() {
 namespace {
 constexpr std::size_t kRowFixed = 15; // (the words before the kept ones)
 constexpr std::size_t kSaidEnd = kRowFixed + 2 * kKeptWords + kWords; // (then the bag kept: its ask, and two words a place)
-constexpr std::size_t kRowWords = kSaidEnd + 2 + 2 * kBagPlaces;      // (... and last the hand's count)
+constexpr std::size_t kWornAt = kSaidEnd + 1 + 2 * kBagPlaces;       // (what the hero wore then, three words a place)
+constexpr std::size_t kRowWords = kWornAt + 3 * kWornPlaces + 1;      // (... and last the hand's count)
 } // namespace
 
 std::vector<unsigned char> Bytes() {
@@ -632,9 +645,14 @@ std::vector<unsigned char> Bytes() {
         std::copy(std::begin(row.said), std::end(row.said), at + 2 * kKeptWords);
         words[kSaidEnd] = row.bag_of;
         words[kRowWords - 1] = row.counts.hand_home;
-        for (std::size_t i = 0; i < row.bag.size(); ++i) {
-            words[kSaidEnd + 1 + 2 * i] = static_cast<std::uint32_t>(row.bag[i]);
-            words[kSaidEnd + 2 + 2 * i] = static_cast<std::uint32_t>(row.bag[i] >> 32);
+        for (std::size_t i = 0; i < row.gear.bag.size(); ++i) {
+            words[kSaidEnd + 1 + 2 * i] = static_cast<std::uint32_t>(row.gear.bag[i]);
+            words[kSaidEnd + 2 + 2 * i] = static_cast<std::uint32_t>(row.gear.bag[i] >> 32);
+        }
+        for (std::size_t i = 0; i < row.gear.worn.size(); ++i) {
+            words[kWornAt + 3 * i] = static_cast<std::uint32_t>(row.gear.worn[i].no);
+            words[kWornAt + 1 + 3 * i] = static_cast<std::uint32_t>(row.gear.worn[i].sum);
+            words[kWornAt + 2 + 3 * i] = static_cast<std::uint32_t>(row.gear.worn[i].sum >> 32);
         }
         for (const std::uint32_t word : words) {
             for (int shift = 0; shift < 32; shift += 8) {
@@ -695,8 +713,13 @@ bool Take(const unsigned char *bytes, std::size_t size, bool put) {
         }
         row.bag_of = words[kSaidEnd];
         fits = fits && row.bag_of < kNumbers;
-        for (std::size_t i = 0; i < row.bag.size(); ++i) {
-            row.bag[i] = words[kSaidEnd + 1 + 2 * i] | static_cast<std::uint64_t>(words[kSaidEnd + 2 + 2 * i]) << 32;
+        for (std::size_t i = 0; i < row.gear.bag.size(); ++i) {
+            row.gear.bag[i] = words[kSaidEnd + 1 + 2 * i] | static_cast<std::uint64_t>(words[kSaidEnd + 2 + 2 * i]) << 32;
+        }
+        for (std::size_t i = 0; i < row.gear.worn.size(); ++i) {
+            fits = fits && words[kWornAt + 3 * i] <= 0xFFFF;
+            row.gear.worn[i].no = fits ? static_cast<int>(words[kWornAt + 3 * i]) : 0;
+            row.gear.worn[i].sum = words[kWornAt + 1 + 3 * i] | static_cast<std::uint64_t>(words[kWornAt + 2 + 3 * i]) << 32;
         }
     }
     if (fits && put) {

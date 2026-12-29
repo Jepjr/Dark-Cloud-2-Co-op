@@ -32,6 +32,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <vector>
@@ -144,6 +145,8 @@ Returned              GiveBack(PlayerNo player, CGameDataUsed &item, std::uint32
 // it). alike: its number among those of its bytes that wait for this profile, so every group names it by one id, whenever it hears of it; nothing: it is one more.
 // False: four are on their way.
 bool                  Waits(PlayerNo player, std::span<const unsigned char> item, std::optional<int> alike = std::nullopt);
+// The same, one more of the player's: past the four, keep() has it.
+void                  WaitsElse(PlayerNo player, std::span<const unsigned char> item, const std::function<void()> &keep);
 void                  Forget();
 // The seat's profile has another seat now, or none (bags.cpp Give): what is on its way to it goes there; none: those items, on their way no more.
 std::vector<std::array<std::uint32_t, kCells>> Reseat(PlayerNo seat, std::optional<PlayerNo> now);

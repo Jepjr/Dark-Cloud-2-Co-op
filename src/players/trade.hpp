@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "coop/core/player_types.hpp"
+#include "coop/players/gear_settle.hpp"
 #include "coop/players/roster.hpp"
 
 namespace coop {
@@ -98,18 +99,26 @@ bool          SaysYes(int index, std::uint32_t word);
 bool WordFits(int index, std::uint32_t word);
 void PutWord(PlayerNo player, int index, std::uint32_t word);
 // The word just put in is the yes to an ask of this group's own player, and the trade is one here (crossed asks: done already): the hero that
-// player gave, whose numbers come with it. Once; nothing in any other group, for a yes heard again or one that is no trade here, or for a badge.
+// player gave, whose numbers come with it. Also where the asker was free meanwhile (the asked named gone, and back). Once; nothing in any other group, for a yes heard again or one that is no trade here, or for a badge.
 struct Settling {
     PlayerNo asker;
     HeroId   hero;
 };
 std::optional<Settling> TakeSettling();
 void HandHome(PlayerNo player); // (counted: Counts::hand_home)
-// The bag of a player whose ask waits for an answer from another place, as the ask was said: a sum a place, 0 for an empty one.
+// Whether what the player's hero wears stays where it is: its ask across places has no answer here yet, also once taken back (the hero goes, on a yes, as
+// it was at the ask), or the yes is here and the two have not changed yet. Asked by whatever moves or uses up gear (acts.cpp, bags.cpp, view menu.cpp).
+bool GearStays(PlayerNo player);
+// The bag of a player whose ask waits for an answer from another place, and what its hero wears, as the ask was said: a sum a place, 0 for an empty one.
 constexpr int kBagPlaces = 150;
+constexpr int kWornPlaces = 12;
+struct GearAsked {
+    std::array<std::uint64_t, kBagPlaces> bag{};
+    std::array<gear::Piece, kWornPlaces>  worn{};
+};
 bool BagUnkept(PlayerNo player);
-void KeepBag(PlayerNo player, const std::array<std::uint64_t, kBagPlaces> &sums);
-const std::array<std::uint64_t, kBagPlaces> &BagKept(PlayerNo player);
+void KeepBag(PlayerNo player, const GearAsked &gear);
+const GearAsked &BagKept(PlayerNo player);
 // Who has the hero's numbers from here: the Roster's player, or, once another group's yes is in, the one it gave the hero to
 // (the bodies change some frames later).
 std::optional<PlayerNo> KeeperOf(Character character);

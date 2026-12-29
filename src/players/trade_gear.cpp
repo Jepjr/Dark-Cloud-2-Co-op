@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
+#include "coop/players/bags.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/gear_settle.hpp"
 #include "coop/players/items_between.hpp"
@@ -29,6 +30,7 @@ using Bytes = std::array<unsigned char, kPlaceBytes>;
 constexpr std::size_t kEquip = std::extent_v<decltype(CHARA_DATA::equip)>, kActive = std::extent_v<decltype(CHARA_DATA::active_item)>;
 constexpr std::size_t kParts = std::extent_v<decltype(ROBO_DATA::parts)>;
 using Worn = std::array<Bytes, kEquip + kActive + kParts>;
+static_assert(trade::kWornPlaces == kEquip + kActive + kParts, "the trade keeps what a hero wears whole (trade.hpp GearAsked)");
 
 // SHARED, lifetime: tick (from a yes put in to the end of the same frame's words). What the hero given wore as its old player left it.
 struct GearHeld {
@@ -50,7 +52,7 @@ Piece PieceOf(const Bytes &bytes) {
     for (const unsigned char one : bytes) {
         sum = (sum ^ one) * 0x100000001B3ull;
     }
-    return Piece{place.item_no, sum};
+    return place.item_no > 0 ? Piece{place.item_no, sum} : Piece{};
 }
 std::vector<Piece> PiecesOf(std::span<const Bytes> places) {
     std::vector<Piece> pieces;
@@ -94,13 +96,17 @@ void NoteAsks() {
         if (!bag) {
             continue;
         }
-        std::array<std::uint64_t, trade::kBagPlaces> sums{};
-        const std::vector<Bytes>                     places = BagOfPlayer(*bag);
-        for (std::size_t i = 0; i < sums.size(); ++i) {
+        trade::GearAsked         asked;
+        const std::vector<Bytes> places = BagOfPlayer(*bag);
+        for (std::size_t i = 0; i < asked.bag.size(); ++i) {
             const Piece piece = PieceOf(places[i]);
-            sums[i] = piece.no > 0 ? piece.sum : 0;
+            asked.bag[i] = piece.no > 0 ? piece.sum : 0;
         }
-        trade::KeepBag(player, sums);
+        const std::optional<Character> plays = roster::CharacterOf(player);
+        if (const std::optional<HeroId> hero = plays ? plays->Person() : std::nullopt) { // (a hero alone wears gear)
+            std::ranges::copy(PiecesOf(WornBy(*hero)), asked.worn.begin());
+        }
+        trade::KeepBag(player, asked);
     }
 }
 
@@ -122,9 +128,8 @@ void Settle() {
     if (!bag) {
         return;
     }
-    const Worn               told = WornBy(held.of->hero);
     const std::vector<Bytes> places = BagOfPlayer(*bag);
-    const Moves              moves = MovesOf(PiecesOf(held.worn), PiecesOf(told), PiecesOf(places), trade::BagKept(asker));
+    const Moves              moves = MovesOf(PiecesOf(held.worn), trade::BagKept(asker).worn, PiecesOf(places), trade::BagKept(asker).bag);
     for (const int at : moves.out) { // (it is on the hero)
         CGameDataUsed none;
         none.Init();
@@ -141,7 +146,8 @@ void Settle() {
             case between::Returned::kIn: ++in; break;
             case between::Returned::kOwed: ++owed; break;
             case between::Returned::kNo:
-                coop::LogLine("players: trade: player %d's bag, the places past it and its four parcels are full: item %d is lost\n", asker.number(), static_cast<int>(piece.item_no));
+                KeepForRoom(asker, bytes);
+                ++owed;
                 break;
         }
     }

@@ -185,6 +185,14 @@ inline bool WaitsInBag(Rows &rows, PlayerNo player, const std::array<std::uint32
     return true;
 }
 
+// As WaitsInBag, and one that finds four on their way is handed to keep (bags.cpp: with the save's waiting items): never dropped.
+template <class Keep>
+void WaitsElse(Rows &rows, PlayerNo player, const std::array<std::uint32_t, kCells> &item, std::uint32_t id, const Keep &keep) {
+    if (!WaitsInBag(rows, player, item, id)) {
+        keep(item);
+    }
+}
+
 // Whether the take of this id is that player's to decide no more: its taker's group had it gone, and named another (TakeMoves). What it decided all the same,
 // where it played on by itself, counts nowhere.
 inline bool MovedFrom(Rows &rows, PlayerNo decider, std::uint32_t id) {

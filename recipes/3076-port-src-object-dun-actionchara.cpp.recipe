@@ -1,0 +1,8 @@
+# port/src/object/dun/actionchara.cpp from Chronicle's port/src/object/dun/actionchara.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/actionchara.cpp
+base port/src/object/dun/actionchara.cpp
+from ba299177108efc7b5df1b48981e35095bebd5d57
+to 18d9f97438128a111a99ccee7780f5e7ce0b3e7e
+@@ -661,0 +662,2
++    if (CoopSeamActiveItemStays()) return ACTION_ITEM_EMPTY;
++

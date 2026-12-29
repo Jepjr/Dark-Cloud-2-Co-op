@@ -1317,6 +1317,9 @@ void CoopSeamHeroesCured(void (*cure)());
 // than the one whose bag is in the game holds that hero, so what it wears is neither counted, spent nor found (players\\bags.cpp; s10-inventions).
 // CheckItemLimmitOver (the same) and the Items page's full marks (menusys.cpp) the same: nor is it part of the most a player may own (s9-small-losses).
 int CoopSeamAnothersHero(int person);
+// CActionChara::UsedItemAction (actionchara.cpp), before the hero's active item is used or thrown: 1, it stays where it is, as an empty place is, while
+// the answer to its player's trade ask of somebody elsewhere is on its way (players\\bags.cpp; trade.hpp GearStays).
+int CoopSeamActiveItemStays();
 // _ADD_ITEM (event_func.cpp: a script gives an item, as a chest's or a story's), before the game's GetItem: the player whose bag takes it
 // found it, and one the others hear of is said to those apart (players\finds.hpp; s9-notices-apart).
 void CoopSeamScriptGift(int item_no, int count);

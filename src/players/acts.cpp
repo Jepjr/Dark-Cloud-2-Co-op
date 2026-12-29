@@ -59,6 +59,7 @@
 #include "coop/players/downs.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/gear_settle.hpp"
 #include "coop/players/item_rule.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/items_between.hpp"
@@ -277,6 +278,10 @@ void Land(PlayerNo player, PlayerUserData::Flight &flight, CGameDataUsed &item, 
     entry.active = flight.active;
     entry.mode = flight.mode;
     entry.dest = PlaceAddress(PlaceOf(flight), own);
+    if (entry.active != 0 && gear::OnHero(PlaceOf(flight)) && trade::GearStays(player)) { // (lifted before the ask: the hero went without it, so it is the bag's)
+        entry.dest = FreeInBag();
+        entry.mode = MENU_MOVE_ITEM_STACK;
+    }
     dc2::memory::CopyTrackedBytes(&entry.item, &item, sizeof(CGameDataUsed));
     if (entry.active != 0 && entry.dest != nullptr && entry.dest->item_no > 0 && entry.mode != MENU_MOVE_ITEM_ONE) {
         if (item.item_no <= 0) {
@@ -387,6 +392,13 @@ BagSort g_bag_sort;
 bool PressFits(PlayerNo player, const PlayerActs &acts, int from, int count) {
     CUserDataManager *const user = GetUserDataMan();
     bool                    named[kBoardPlaces] = {};
+    const bool              stays = trade::GearStays(player);
+    for (int i = from; stays && i < from + count; ++i) {
+        if (gear::MovesGear(acts.list[static_cast<std::size_t>(i)])) {
+            coop::LogLine("players: player %d's press is refused: its hero's gear stays until its question is answered\n", player.number());
+            return false;
+        }
+    }
     for (int i = from; user != nullptr && i < from + count; ++i) {
         const PlayerAct       &act = acts.list[static_cast<std::size_t>(i)];
         const ActPlace *const  place = ActTakesFrom(act);

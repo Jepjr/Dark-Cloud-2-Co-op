@@ -814,7 +814,7 @@ int CoopSeamPlayerLoadoutKey(int (*key)(), int *request, void *slots, int slot_b
                 TickRow(*player).asked_menu = !TradeRequest(*player, *change); // (the port's rule: the asker's keys wait)
             }
         },
-        [](PlayerNo player) { return LoadoutKept(player); });
+        [](PlayerNo player) { return LoadoutKept(player) && !trade::GearStays(player); }); // (a slot asked while a trade's answer is on its way waits for it)
     return 1;
 }
 

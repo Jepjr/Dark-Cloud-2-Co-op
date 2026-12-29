@@ -1,7 +1,7 @@
 // gear_settle.hpp: what a yes heard late does to the asker's bag (s9-trade-gear; players trade_gear.cpp does it). Jep, 2026-12-26.
-// The hero given comes from the asked player's group as that group knew it: what the asker moved between its bag and the hero after that is in
-// the bag and not on the hero. From three looks (the places worn as the asker left them, the same as told, and the bag now against the bag as
-// the ask was said) comes what the bag gives and takes, so that each piece is once in the world:
+// The hero given goes as it was at the ask: what the asker moved between its bag and the hero after that is in the bag and not on the hero.
+// (Only where the asker was free to: trade_gear.hpp.) From three looks (the places worn as the asker left them, the same as at the ask: told,
+// and the bag now against the bag at the ask) comes what the bag gives and takes, so that each piece is once in the world:
 // - a piece the told hero wears and the asker had taken off goes out of the bag: the very one, else one of its kind come into the bag since the
 //   ask. None there (given away, sold, used): the bag is left alone.
 // - a piece the asker had put on and the told hero does not wear goes back into the bag.
@@ -13,6 +13,8 @@
 #include <cstdint>
 #include <span>
 #include <vector>
+
+#include "coop/players/player_table.hpp"
 
 namespace coop::gear {
 
@@ -70,6 +72,15 @@ inline Moves MovesOf(std::span<const Piece> left, std::span<const Piece> told, s
         }
     }
     return moves;
+}
+
+// Whether an act names a place a hero wears something in: gear moved, spent, sold or built up there (trade.hpp GearStays). A landing names none: it
+// finds the bag instead (acts.cpp Land).
+inline bool OnHero(const ActPlace &place) {
+    return place.kind == ActPlaceKind::kEquip || place.kind == ActPlaceKind::kActiveItem || place.kind == ActPlaceKind::kRoboPart;
+}
+inline bool MovesGear(const PlayerAct &act) {
+    return OnHero(act.a) || OnHero(act.b) || OnHero(act.c);
 }
 
 } // namespace coop::gear
