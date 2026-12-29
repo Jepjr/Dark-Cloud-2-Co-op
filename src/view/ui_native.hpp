@@ -5,6 +5,7 @@
 //   Portrait    the Character page's faces (CMenuChrCngMenu: texture chr0, the layout's parts fc<chr>), each in the gold ring of the
 //               status board's quick-use slots (DrawMainUnitStatusBord's tray)
 //   Text        the game's font (CFont::DrawDirect, the shadow the menus' names have)
+//   BoardNumber the make board's figures (CommonBoardDraw: PrimDrawNumber2 on "makebrd")
 //   SmallMessage  the floor's small message line (ClsMes: Preset 4, window mode 7), one of our own
 //   BoxPicture  the message window (MessageWindow) on a picture of its own, for the split screen's window
 //   MapArrow    the floor map's own arrow (CMiniMapSymbol::DrawSymbol_Chara), in a player's colour
@@ -105,12 +106,16 @@ PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no);
 // The frame being drawn, copied into the game's menu backdrop texture as its MenuCapture copies it (half size, smoothed).
 void MenuBackdropFromFrame();
 // The two sizes of a row's text: a name (the game's font at two thirds) and the words under it (at four fifths).
-// (Message: the game's message windows' own; Board: the make board's rows', with their dark rim; BoardHeading: at four fifths of it)
-enum class TextSize { Name, Words, Message, Board, BoardHeading };
+// (Message: the game's message windows' own; BoardHeading: at four fifths of the make board's rows', with their dark rim)
+enum class TextSize { Name, Words, Message, BoardHeading };
 // A line in the game's font from (x, y), in a colour, at fade of its full strength (1: all of it).
 Box Text(float x, float y, const char *text, PlayerRgb colour, TextSize size, float fade = 1.0f);
 // The width Text draws it at.
 float TextWidth(const char *text, TextSize size);
+// A number in the make board's own grey figures, as the board draws a row's "x4" (menudraw.cpp CommonBoardDraw: PrimDrawNumber2 on its texture
+// "makebrd"), ending at right in the row whose top is row_top; inside the board's draw. Nothing without the board's texture. And how wide it is.
+Box   BoardNumber(float right, float row_top, int number);
+float BoardNumberWidth(int number);
 // The floor map's arrow of a body, in the player's colour. Between PlayerColourIn and PlayerColourOut the game's own arrow
 // and its lock-on's corners draw in that colour too.
 void MapArrow(CActionChara *body, PlayerNo player);

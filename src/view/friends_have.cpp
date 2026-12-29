@@ -20,13 +20,12 @@
 namespace coop {
 namespace {
 
-// CONST. The one heading (Jep, 12-28: no names), and the quieter colour of the mockup.
+// CONST. The one heading (Jep, 12-28: no names), and its quieter colour, the mockup's.
 constexpr char      kHeading[] = "Friends";
 constexpr PlayerRgb kQuiet{206, 190, 164};
-// CONST. From a row's top: the words' line in it (menudraw.cpp CalcCommonBrdDrawInfo's), and the heading over the first; the heading's middle from
-// where the row's number ends.
-constexpr float kWordsY = 5.0f, kHeadingY = -20.0f, kHeadingMiddle = 77.0f;
-// CONST. Where a row's name begins from the board's left (the same routine's).
+// CONST. The heading over the first row, from its top, and the heading's middle from where the row's number ends.
+constexpr float kHeadingY = -20.0f, kHeadingMiddle = 77.0f;
+// CONST. Where a row's name begins from the board's left (menudraw.cpp CalcCommonBrdDrawInfo's).
 constexpr float kNameX = 38.0f;
 
 struct Row {
@@ -102,12 +101,13 @@ void CoopSeamMakeBoardDrawn(float left) {
         }
         const std::string number = std::to_string(row.number);
         const float       name_end = left + kNameX + row.name_w;
-        const auto        x = friends::PlaceOf(ui::TextWidth(number.c_str(), ui::TextSize::Board), name_end, row.red, row.right);
+        const float       width = ui::BoardNumberWidth(row.number);
+        const auto        x = friends::PlaceOf(width, name_end, row.red, row.right);
         if (!x) {
             said += " " + std::to_string(i + 1) + ":" + number + "=no-room";
             continue;
         }
-        const ui::Box box = ui::Text(*x, row.top + kWordsY, number.c_str(), kQuiet, ui::TextSize::Board);
+        const ui::Box box = ui::BoardNumber(*x + width, row.top, row.number); // (the board's own figures: Jep, 12-28)
         said += " " + std::to_string(i + 1) + ":" + number + "=" + std::to_string(static_cast<int>(box.x)) + "+" + std::to_string(static_cast<int>(box.w)) +
                 "(" + std::to_string(static_cast<int>(name_end)) + ".." + std::to_string(static_cast<int>(row.red)) + ")";
     }

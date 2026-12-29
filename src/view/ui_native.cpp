@@ -76,7 +76,9 @@ constexpr float    kRingOut = 2.35f, kRingIn = 1.75f;
 struct FontSize {
     int w, h, advance;
 };
-constexpr FontSize kFont[] = {{11, 13, 10}, {13, 16, 12}, {16, 20, 15}, {17, 22, 17}, {14, 18, 14}};
+constexpr FontSize kFont[] = {{11, 13, 10}, {13, 16, 12}, {16, 20, 15}, {14, 18, 14}};
+// CONST. The make board's grey figures on its texture, 0 to 9 side by side, and their line from a row's top (menudraw.cpp CommonBoardDraw's number_uv[0], number_y).
+constexpr int kBoardDigitV = 116, kBoardDigitW = 10, kBoardDigitH = 13, kBoardDigitsY = 10;
 
 int Gs(unsigned char c) { // a colour as the GS takes it: 0x80 is the texel as it is
     return (c + 1) / 2;
@@ -512,7 +514,7 @@ Box Text(float x, float y, const char *text, PlayerRgb colour, TextSize size, fl
     char  line[FONT_STR_MAX];
     CFont font;
     std::snprintf(line, sizeof line, "%s", text);
-    font.SetFuchi(size == TextSize::Board || size == TextSize::BoardHeading ? FUCHI_OUTLINE_THICK : FUCHI_SHADOW_BLACK);
+    font.SetFuchi(size == TextSize::BoardHeading ? FUCHI_OUTLINE_THICK : FUCHI_SHADOW_BLACK);
     font.SetColor(Gs(colour.r), Gs(colour.g), Gs(colour.b), 0x80);
     font.alpha = static_cast<decltype(font.alpha)>(std::clamp(fade, 0.0f, 1.0f) * 0x80); // (its letters and their shadow alike)
     const FontSize &cell = kFont[static_cast<int>(size)];
@@ -537,6 +539,28 @@ float TextWidth(const char *text, TextSize size) {
     int w = 0, h = 0;
     font.CalcDrawWH(line, &w, &h);
     return static_cast<float>(w);
+}
+
+float BoardNumberWidth(int number) {
+    return static_cast<float>(GetNumberKeta(number) * kBoardDigitW);
+}
+
+Box BoardNumber(float right, float row_top, int number) {
+    mgCTexture *const board = mgTexManager.GetTexture("makebrd", -1);
+    if (board == nullptr) {
+        return {};
+    }
+    const int    end = static_cast<int>(right), y = static_cast<int>(row_top) + kBoardDigitsY;
+    mgCDrawPrim *prim = GetMenuPrim();
+    SetSpriteEnv(prim, MENU_SPRITE_ENV_TEXTURE);
+    prim->Bilinear(1);
+    prim->Begin(MG_PRIM_SPRITE);
+    prim->Texture(board);
+    prim->Color(0x80, 0x80, 0x80, 0x80);
+    PrimDrawNumber2(prim, number, 0, end, y, mgRect<int>(0, kBoardDigitV, kBoardDigitW, kBoardDigitH), 0, 0);
+    prim->End();
+    const float w = BoardNumberWidth(number);
+    return {static_cast<float>(end) - w, static_cast<float>(y), w, static_cast<float>(kBoardDigitH)};
 }
 
 void PlayerColourIn(PlayerNo player) {
