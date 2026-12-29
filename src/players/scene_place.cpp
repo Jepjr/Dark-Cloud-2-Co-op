@@ -43,6 +43,13 @@ struct Scene {
 // SHARED, lifetime: floor. The place's event that runs, as the last step saw it. Written by the step alone, the same on every copy. sum: carried.
 Scene g_scene;
 
+struct Entry {
+    bool  known = false;
+    WayIn in;
+};
+// SHARED, lifetime: floor. Where play began on this floor. Written by the step alone, once a floor, the same on every copy. sum: carried.
+Entry g_way_in;
+
 Spot &StoodOf(PlayerNo player) {
     return g_stood[static_cast<std::size_t>(player.row())];
 }
@@ -123,9 +130,26 @@ void Ends() {
 // The checksum's per-player part "scene place".
 void StoodPart(PlayerNo player, state::Fields &fields) {
     const Spot &spot = StoodOf(player);
-    const int   scene[] = {spot.known, g_scene.runs, g_scene.taken, g_scene.lead == player ? 1 : 0};
+    const int   scene[] = {spot.known, g_scene.runs, g_scene.taken, g_scene.lead == player ? 1 : 0, g_way_in.known};
     fields.Field("scene", scene, sizeof scene);
     fields.Field("stood", spot.at, sizeof spot.at);
+    fields.Field("way in", g_way_in.in.at.data(), sizeof g_way_in.in.at);
+    fields.Field("way in turn", &g_way_in.in.yaw, sizeof g_way_in.in.yaw);
+}
+
+// The first step of play on a floor: lead, whom its opening moved (none ran: the first player there).
+void KeepsWayIn(std::optional<PlayerNo> lead) {
+    if (g_way_in.known || CurrentPlace() != Place::kDungeon || !lead) {
+        return;
+    }
+    const Spot spot = PlaceOf(*lead);
+    if (!spot.known) {
+        return;
+    }
+    alignas(16) float turn[4]{};
+    static_cast<CCharacter2 *>(BodyOf(*lead))->GetRotation(turn);
+    g_way_in = {true, {{spot.at[0], spot.at[1], spot.at[2]}, turn[1]}};
+    LogLine("players: play begins on this floor at %.1f %.1f %.1f: who comes later comes in there", spot.at[0], spot.at[1], spot.at[2]);
 }
 
 } // namespace
@@ -145,6 +169,7 @@ void Step() {
         g_scene = now;
         return;
     }
+    KeepsWayIn(g_scene.runs && g_scene.lead && InPlace(*g_scene.lead) ? g_scene.lead : ResidentPlayer());
     if (g_scene.runs) {
         Ends();
         g_scene = Scene{};
@@ -160,6 +185,14 @@ void ResetStood(PlayerNo player) {
 
 void ResetScene() {
     g_scene = Scene{};
+}
+
+void ResetWayIn() {
+    g_way_in = Entry{};
+}
+
+std::optional<WayIn> FloorsWayIn() {
+    return g_way_in.known ? std::optional(g_way_in.in) : std::nullopt;
 }
 
 void Start() {

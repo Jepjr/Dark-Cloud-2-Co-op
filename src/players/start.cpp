@@ -150,6 +150,7 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"other mods' values of a place", Lifetime::kFloor, mods::ResetPlace},
     {"g_picks", Lifetime::kSession, seal::ResetPick},
     {"g_scene", Lifetime::kFloor, scene_place::ResetScene},
+    {"g_way_in", Lifetime::kFloor, scene_place::ResetWayIn},
     {"g_gear_held", Lifetime::kTick, gear::Reset},
 };
 

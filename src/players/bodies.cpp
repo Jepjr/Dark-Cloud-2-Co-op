@@ -59,6 +59,7 @@
 #include "coop/players/ridepod_voice.hpp"
 #include "coop/players/rod.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/scene_place.hpp"
 #include "coop/players/seal.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/support.hpp"
@@ -1052,22 +1053,19 @@ static void StandInside(PlayerNo player) {
     StandByDoor(player);
 }
 
-// Where a floor's own way in puts its players (the part "way32" to "way35", beside which the game's script stands them), a free spot by
-// it; else beside who is here. No part on a fixed map (a boss's): beside who is here. Nothing of the floor's event data is written
-// (dng_event.cpp GetDungeonEventPoint does).
+// A free spot by where play began on the floor, as its own opening left its player (scene_place.hpp FloorsWayIn); else beside who is here. Never round
+// the way in's part itself ("way32" to "way35"): its middle is inside the stairs one comes down by, below the ground beside them.
 static void StandAtFloorStart(PlayerNo player, CCharacter2 *beside) {
-    CMapParts    *parts[8] = {};
-    float         turn[8] = {};
-    sceVu0FVECTOR at{}, spot{};
-    CCharacter2  *body = BodyRow(player).object;
-    const bool    start = SearchMapEventParts(MAP_EVENT_PARTS_WAY_32, parts, turn, 8) > 0 && parts[0] != nullptr;
+    const std::optional<scene_place::WayIn> start = scene_place::FloorsWayIn();
+    sceVu0FVECTOR                           at{}, spot{};
+    CCharacter2                            *body = BodyRow(player).object;
     if (start) {
-        parts[0]->GetPosition(at);
+        std::ranges::copy(start->at, at);
     }
-    const bool stands = start && FreeSpotBeside(player, at, turn[0], spot);
+    const bool stands = start && FreeSpotBeside(player, at, start->yaw, spot);
     if (stands) {
         body->SetPosition(spot);
-        body->SetRotation(0.0f, turn[0], 0.0f);
+        body->SetRotation(0.0f, start->yaw, 0.0f);
     } else if (beside != nullptr) {
         beside->GetPosition(at);
         if (FreeSpotBeside(player, at, beside->rotation[1], spot)) {
