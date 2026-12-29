@@ -20,6 +20,7 @@
 namespace coop {
 namespace {
 
+static_assert(EDIT_PLACE_ANIME_MAX == kPlaceAnimes); // (place_anime.hpp)
 constexpr int kEditCamera = 3; // (the game's number of it: editloop.cpp, AssignCamera(3, EditCamera))
 
 // PER_ACTOR, lifetime: floor. The passing player's editor, where the game keeps it outside editmode.cpp (the swap line "georama
@@ -49,6 +50,9 @@ void (*g_parts_answer)() = nullptr;
 // LOCAL, lifetime: process (EditLoop hands it each frame). The game's own end of the mode, once the walk is back: the town saved, what the
 // build changed compared, its event asked (TownEditEnd). For a builder who leaves with the mode open (LeaveEditor).
 void (*g_mode_end)(int &) = nullptr;
+
+// CONST: the view's, handed in at the copy's start (ViewStart) and the same on every copy of a build; nothing before it.
+BuilderLooks g_looks;
 
 Builder BuilderOf(PlayerNo player) {
     Builder builder;
@@ -111,6 +115,10 @@ bool AnotherEditorOpen(std::optional<PlayerNo> player) {
 
 } // namespace
 
+void SetBuilderLooks(BuilderLooks looks) {
+    g_looks = looks;
+}
+
 bool OwnEditors() {
     return CurrentPlace() == Place::kTown && Resident() && ResidentHolds();
 }
@@ -166,6 +174,11 @@ BuilderPass::BuilderPass(std::optional<PlayerNo> player, bool draw) : player_(Ow
         player_.reset();
         return;
     }
+    editor_.emplace(player_);
+    if (!draw_ && g_looks.in != nullptr) {
+        g_looks.in(*player_);
+        looks_ = true;
+    }
     CEditMap *map = EditMapOf(scene);
     mode_ = PortTownLoopMode;
     active_ = scene->active_camera;
@@ -194,6 +207,9 @@ BuilderPass::BuilderPass(std::optional<PlayerNo> player, bool draw) : player_(Ow
 }
 
 BuilderPass::~BuilderPass() {
+    if (looks_) {
+        g_looks.out();
+    }
     CScene *scene = PlaceScene();
     if (!player_ || scene == nullptr) {
         return;

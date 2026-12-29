@@ -155,6 +155,7 @@
 #include "memory/tracked_copy.hpp"
 #include "object/world/town_control.hpp"
 #include "editloop.hpp"
+#include "editeff.hpp" // EDIT_PLACE_ANIME_MAX (georama_own.cpp)
 #include "editmap.hpp"
 #include "editmenu.hpp"
 #include "editmode.hpp"

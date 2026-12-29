@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "coop/core/player_types.hpp"
+#include "coop/players/place_anime.hpp"
 #include "coop/players/player_table.hpp"
 
 namespace coop {
@@ -63,7 +64,17 @@ private:
     float                   projection_ = 0.0f;
     int                     part_ = -1; // the part in hand as the pass began, and how many of it the pass may not count
     int                     cut_ = 0;
+    bool                    looks_ = false; // (the looks' in was called)
+    std::optional<EditorIn> editor_;
 };
+
+// What this copy's screen has one of and the editor of any builder writes in its step (its cursor models, the town's message window): the
+// view's, round each step pass of a builder's (ViewStart).
+struct BuilderLooks {
+    void (*in)(PlayerNo player) = nullptr;
+    void (*out)() = nullptr;
+};
+void SetBuilderLooks(BuilderLooks looks);
 
 // The place's start binds the record and the edit camera (bodies.cpp BindPlaceFields); the record registry's lines (start.cpp).
 void BindBuilder();

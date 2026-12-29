@@ -5,6 +5,7 @@
 // the materials, what its open tells) and the part it takes are the player's acts, which every copy's step runs on one tick.
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -161,12 +162,29 @@ namespace {
 // LOCAL, lifetime: tick. The hands the town's last draw on this copy drew (HandsDrawn): a copy's own picture.
 std::vector<HandDrawn> g_hands;
 
+// LOCAL, lifetime: process. Where the game keeps its cursor models: a brush's colour, the brush, the shovel, the pick (CoopSeamEditCursor).
+struct EditCursors {
+    std::array<void *, 4> at{};
+};
+EditCursors g_cursors;
+
+// LOCAL, lifetime: tick. What this copy's screen shows, put by for the step pass of a builder it does not draw: the cursor models, which that
+// pass finds missing, as the game allows for each, and the bytes of the town's message window.
+struct LooksAside {
+    bool                                            by = false;
+    std::array<void *, 4>                           cursors{};
+    ClsMes                                         *window = nullptr;
+    std::array<unsigned char, sizeof(ClsMes)>       words{};
+};
+LooksAside g_aside;
+
 // In a view pass of the builder's: the game's own draw of its part in hand at its cursor, with its editor in.
 void DrawHandBeside(PlayerNo builder) {
     const Hand hand = HandOf(builder);
     if (hand.part < 0) {
         return;
     }
+    const EditorIn in(builder);
     DrawEditCursorParts(GetMainScene());
     if (HandOf(builder).pulse == hand.pulse) {
         return; // (the game drew none: its part is being put down, or its cursor takes parts up)
@@ -176,11 +194,59 @@ void DrawHandBeside(PlayerNo builder) {
 
 } // namespace
 
+// The game's editor has one brush, one shovel, one pick and one window for its words, and steps, moves, colours and opens them as it builds:
+// another builder's step left them on this copy's screen (its paint on your brush, its dig in your shovel, twice the speed, "cannot be put
+// here" for a put that was not yours). They are the drawn player's. (The brush's splash is made at the brush, so another's is not shown.)
+void BuilderLooksIn(PlayerNo player) {
+    const std::optional<PlayerNo> view = ViewPlayer();
+    if (g_aside.by || !view || *view == player) {
+        return;
+    }
+    g_aside.by = true;
+    for (std::size_t which = 0; which < g_cursors.at.size(); ++which) {
+        if (void *const at = g_cursors.at[which]; at != nullptr) {
+            void *const none = nullptr;
+            std::memcpy(&g_aside.cursors[which], at, sizeof none);
+            std::memcpy(at, &none, sizeof none);
+        }
+    }
+    CScene *const scene = GetMainScene();
+    g_aside.window = scene != nullptr ? scene->GetMessage(1) : nullptr; // (the game's literal: OpenSystemMes)
+    if (g_aside.window != nullptr) {
+        std::memcpy(g_aside.words.data(), static_cast<const void *>(g_aside.window), g_aside.words.size());
+    }
+}
+
+void BuilderLooksOut() {
+    if (!g_aside.by) {
+        return;
+    }
+    g_aside.by = false;
+    for (std::size_t which = 0; which < g_cursors.at.size(); ++which) {
+        if (void *const at = g_cursors.at[which]; at != nullptr) {
+            std::memcpy(at, &g_aside.cursors[which], sizeof(void *));
+        }
+    }
+    if (g_aside.window != nullptr) {
+        std::memcpy(static_cast<void *>(g_aside.window), g_aside.words.data(), g_aside.words.size());
+    }
+}
+
 const std::vector<HandDrawn> &HandsDrawn() {
     return g_hands;
 }
 
 } // namespace coop
+
+void CoopSeamEditCursor(int which, void *at, int size) {
+    if (which >= 0 && which < static_cast<int>(g_cursors.at.size()) && size == static_cast<int>(sizeof(void *))) {
+        g_cursors.at[static_cast<std::size_t>(which)] = at;
+    }
+}
+
+int CoopSeamPlaceEffectsKept() {
+    return g_aside.by ? 1 : 0;
+}
 
 // EditLoop's draw, after its own part in hand (the drawn player's, when it builds): every other builder's part in hand in this town, at
 // its cursor, by the game's own DrawEditCursorParts in a view pass of that builder's (DCO-374/641, DC1's DrawOneHand). A scene shows
@@ -194,6 +260,9 @@ void CoopSeamTownEditHands(CScene *scene) {
         if (const Hand own = HandOf(*view); own.part >= 0) {
             g_hands.push_back(HandDrawn{*view, own.part, own.at[0], own.at[2], true});
         }
+    }
+    if (IsEditMode() == 0 && AnyoneBuilds()) {
+        EditPEffectStep(); // (the game steps the sparkles with its editor open alone: a walker's copy kept each one as it began, to go off later)
     }
     for (PlayerNo player : AllPlayers()) {
         if (player != view && Builds(player)) {

@@ -2,6 +2,7 @@
 // statelint holds every static of view that names a player to a line here.
 #include <iterator>
 
+#include "coop/players/georama_own.hpp"
 #include "coop/players/downs.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/records.hpp"
@@ -64,6 +65,7 @@ void ViewStart() {
     AddPlayerRecords(kViewRecords, static_cast<int>(std::size(kViewRecords)));
     AddWholeRecords(kViewWhole, static_cast<int>(std::size(kViewWhole)));
     SetPassStatics(PassStatics{ViewStaticsIn, ViewStaticsOut, ViewCameraBehind}); // (every step pass of a player with its own view statics in)
+    SetBuilderLooks(BuilderLooks{BuilderLooksIn, BuilderLooksOut});
     SetFloorLeft(EndOwnMenuWithFloor);
     SetDefeatWord([] { ShowNotice("Defeated: back in town with half your gilda."); }); // (seen in the town, once its HUD is up)
     OwnMenuStart();

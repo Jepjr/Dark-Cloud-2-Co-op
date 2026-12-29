@@ -1149,6 +1149,14 @@ void CoopSeamTownEditSwitch(void (*turn)(int &, int &, CCharacter2 *&, CCameraCo
 void CoopSeamTownEditPreMenu(void (*pre)(int &, int &), int &open_menu, int &menu_mode);
 void CoopSeamTownEditDraw(void (*draw)());
 void CoopSeamTownEditHands(CScene *scene);
+// A placing animation is set going in that place of the game's list; and whether the one there is another builder's than the one whose editor
+// is in (non-zero: it neither hides this builder's part in hand nor ends with this builder's undo, menu, start or end).
+void CoopSeamPlaceAnimeSet(int place);
+int  CoopSeamPlaceAnimeBeside(int place);
+// The sparkles of a put and of paint, about to be ended: non-zero, they stay (the editor that ends them is not the one this copy draws).
+int  CoopSeamPlaceEffectsKept();
+// The town's start: where the game keeps one of its cursor models that the editor steps, moves and colours (which: 0 to 3).
+void CoopSeamEditCursor(int which, void *at, int size);
 void CoopSeamTownEditKeep(void (*once)());
 void CoopSeamTownEditLock(void (*once)(), int lock);
 // TownMenuClose's parts menu branch (moved unchanged into a function): the menu's answer goes to the builder whose menu it was.

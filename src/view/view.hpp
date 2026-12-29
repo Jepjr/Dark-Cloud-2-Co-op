@@ -36,6 +36,9 @@ void ViewStart();
 // Their functions: a leaving player's menu and pause on this copy are nobody's, and at a place's start no player's are open
 // (menu.cpp); the town's HUD part holds no player in (hud.cpp).
 void LeaveOwnMenu(PlayerNo player);
+// Round each step pass of a builder's (players SetBuilderLooks, given at ViewStart; georama.cpp).
+void BuilderLooksIn(PlayerNo player);
+void BuilderLooksOut();
 void ResetOwnMenu(PlayerNo player);
 void OwnMenuPut(PlayerNo player); // (another copy's state is in: which event's menu was left here is of the world before)
 void ResetSaveHere(); // (this copy's side of an event's save screen: the record registry's line)

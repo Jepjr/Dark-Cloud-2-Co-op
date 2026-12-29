@@ -54,6 +54,7 @@ namespace coop {
 namespace {
 
 constexpr PlayerRecord kPlayersRecords[] = {
+    {"g_place_animes", Lifetime::kFloor, ResetPlaceAnimes},
     {"g_builder_views", Lifetime::kFloor, ResetBuilderView, nullptr, LeaveEditor}, // (first: its editor is the swap set's, its town the place's)
     {"g_place", Lifetime::kFloor, ResetBody, nullptr, LeaveBody},
     {"g_takers", Lifetime::kFloor, ResetTakes},

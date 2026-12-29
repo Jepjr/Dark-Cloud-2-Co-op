@@ -1,0 +1,15 @@
+# port/src/object/world/editeff.cpp from Chronicle's port/src/object/world/editeff.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editeff.cpp
+base port/src/object/world/editeff.cpp
+from b269dbba9b0859e688dc7373a03e121078d173ef
+to 07e974c2bec8642b458beb6ea099f8f24829be5a
+@@ -1,0 +2,1
++#include "coop/seam/coop_seam.hpp"
+@@ -93,0 +95,1
++    if (CoopSeamPlaceEffectsKept()) return;
+@@ -501,0 +504,1
++        if (CoopSeamPlaceAnimeBeside(i)) continue;
+@@ -511,0 +515,1
++        if (CoopSeamPlaceAnimeBeside(i)) continue;
+@@ -596,0 +601,1
++    CoopSeamPlaceAnimeSet(static_cast<int>(slot - PlaceAnime));

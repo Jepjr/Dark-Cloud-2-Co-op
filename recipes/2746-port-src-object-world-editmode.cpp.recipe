@@ -1,0 +1,22 @@
+# port/src/object/world/editmode.cpp from Chronicle's port/src/object/world/editmode.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editmode.cpp
+base port/src/object/world/editmode.cpp
+from 4106eda7397f75789a070cd789be8c226f8388fa
+to ba4a4bfd5618a84de5078a79f1a4fe3d25d7cf0c
+@@ -619,0 +620,1
++    CoopSeamRandLocal(2);
+@@ -620,0 +622,1
++    CoopSeamRandLocalEnd(2);
+@@ -800,0 +803,4
++    CoopSeamEditCursor(0, &PaintCursor2, static_cast<int>(sizeof(PaintCursor2)));
++    CoopSeamEditCursor(1, &PaintCurChr, static_cast<int>(sizeof(PaintCurChr)));
++    CoopSeamEditCursor(2, &ShovelCurChr, static_cast<int>(sizeof(ShovelCurChr)));
++    CoopSeamEditCursor(3, &RemoveCurChr, static_cast<int>(sizeof(RemoveCurChr)));
+@@ -1140,0 +1147,1
++            CoopSeamRandLocal(2);
+@@ -1141,0 +1149,1
++            CoopSeamRandLocalEnd(2);
+@@ -1318,0 +1327,1
++        CoopSeamRandLocal(2);
+@@ -1319,0 +1329,1
++        CoopSeamRandLocalEnd(2);

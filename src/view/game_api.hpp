@@ -55,6 +55,7 @@ void ResetEyeView(CActionChara *chara);
 // georama.cpp (a builder's own parts menu): CMapParts' place, turn and scale, GetPenkiItemNo, EDIT_MODE_*, the save's Georama records.
 // ... and every builder's part in hand (CoopSeamTownEditHands): IsEditMode, DrawEditCursorParts.
 #include "editloop.hpp"
+#include "editeff.hpp" // EditPEffectStep (georama.cpp)
 #include "editmap.hpp"
 #include "editmenu.hpp"
 #include "editmode.hpp"

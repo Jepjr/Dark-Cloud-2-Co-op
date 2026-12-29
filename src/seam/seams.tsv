@@ -427,6 +427,10 @@ CoopSeamTownEditSwitch	EditLoop	first	view	test_georama_own_walks_on
 CoopSeamTownEditPreMenu	EditLoop	first	view	test_georama_own_walks_on
 CoopSeamTownEditDraw	EditLoop	first	view	test_georama_own_walks_on
 CoopSeamTownEditHands	EditDraw (editloop.cpp)	told	view	test_georama_hands_seen
+CoopSeamPlaceAnimeSet	EditSetPlaceAnime (editeff.cpp)	told	players	place-anime
+CoopSeamPlaceAnimeBeside	EditNowPlaceAnime, EditInitPlaceAnime (editeff.cpp)	first	players	place-anime
+CoopSeamPlaceEffectsKept	EditInitPlaceEffect (editeff.cpp)	first	view	test_georama_own_walks_on
+CoopSeamEditCursor	InitEditFlag (editmode.cpp)	told	view	test_georama_own_walks_on
 CoopSeamTownEditKeep	EditLoop	first	players	test_georama_own_walks_on
 CoopSeamTownEditMenuClose	TownMenuClose (editloop.cpp)	first	view	test_georama_parts_menu
 CoopSeamTownEditAnswer	EditLoop	told	players	test_georama_parts_menu
