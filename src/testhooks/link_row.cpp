@@ -17,6 +17,7 @@
 //                           meet: its arriver waits at its boot for go.txt, which the row writes once copy 1 is open. Line:
 //                           "row: link met copy=<c> waited_ms=<w>"
 //   DC2_ROW_GAP_SAY=<ms>    a frame gap is said past this many ms (50: a row that names the worst one of a stretch asks for less)
+//   DC2_ROW_ALONE=1         (no DC2_LINK_ROW) one copy of the plain game, no session and no link: its frame gaps' lines alone
 //   DC2_ROW_PACED=1         from the row's tick 0 the copy runs on the real-time clock, as a player's game (headless runs flat out):
 //                           its frame gaps are a player's
 //   DC2_ROW_HEROES="<number> ..." each player's character, player 1's first, as the lobby's picks give them (0 Max, 1 Monica): without it
@@ -205,6 +206,7 @@ struct LinkRow {
     long long   frame_said = -1;
     std::uint64_t total_said = 0; // (with frame_said: a frame played again after a state was put has a line of its own)
     bool        paced = false;      // DC2_ROW_PACED
+    bool        alone = false;      // DC2_ROW_ALONE
     long long   gap_say = 50;       // DC2_ROW_GAP_SAY
     long long   moves_said = 0;
     bool        started = false;    // the row's tick 0 reached

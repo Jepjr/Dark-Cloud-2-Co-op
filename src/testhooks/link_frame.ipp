@@ -91,6 +91,13 @@ void coop::testhooks::LinkRowFrameOver() {
 
 void coop::testhooks::LinkRowFrame(long long row_tick) {
     Configure();
+    if (g_link_row.alone && row_tick >= 0) {
+        if (!std::exchange(g_link_row.started, true) && g_link_row.paced) {
+            ClockSetUnbounded(false);
+        }
+        LoadLines(row_tick, coop::link::Status());
+        return;
+    }
     if (!coop::testhooks::LinkRow()) {
         return;
     }

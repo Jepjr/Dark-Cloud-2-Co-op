@@ -22,7 +22,11 @@ void Configure() {
     g_link_row.copies = row != nullptr ? std::atoi(row) : 0;
     if (g_link_row.copies < 1 || g_link_row.copies > coop::kMaxPlayers) {
         g_link_row.copies = 0;
-        return;
+        const char *alone = std::getenv("DC2_ROW_ALONE");
+        g_link_row.alone = row == nullptr && alone != nullptr && std::strcmp(alone, "1") == 0;
+        if (!g_link_row.alone) {
+            return;
+        }
     }
     if (const char *join = std::getenv("DC2_LINK_JOIN"); join != nullptr) {
         g_link_row.join_copy = std::atoi(join);
