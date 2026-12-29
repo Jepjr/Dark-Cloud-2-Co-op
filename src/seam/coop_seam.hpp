@@ -264,7 +264,7 @@ void CoopSeamLoadFloor();
 // jumped to (map_no; -1: the town's main map) and the house gone into (interior_no; -1: outdoors). src\link: its record's key (s9-town-record).
 void CoopSeamLoadTown(int map_no, int interior_no);
 // EditStep (editloop.cpp), before it starts an event asked for: one may be put off to the next step. A script's jump to another town asks for the scene there in the step
-// that loads it, and this step would begin it: no moment lies between where who joins in the scene could begin (link KeepScene).
+// that loads it, and a player on a spot asks for one in the step that would begin it: no moment lies between where who joins in the scene could begin (link KeepScene).
 void CoopSeamTownEventStarts();
 // EditLoop, before the event that runs has its step: non-zero, none does. The script that jumped is over and its things are gone, the next is still to start.
 int CoopSeamTownEventHeld();

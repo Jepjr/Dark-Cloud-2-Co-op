@@ -127,6 +127,14 @@ void ResetEventTakers(PlayerNo player);
 // the town at its end is asked by its player. Each in that one's pass.
 void HouseEntered(PlayerNo player);
 void TownAsksFor(PlayerNo player);
+// Asked in each step of the town, before it starts the event asked for (EditStep): whether that is a story scene that a player set off where they walk (a spot,
+// a door's own script), with everyone of the session's game here, and no talk. An ask that is made again in the very next step is none: its scene did not start.
+// keeps: a friend may still come; without it nothing is asked of the script. The same on every copy.
+bool SpotSceneAsked(bool keeps);
+// ... put off to the next step (leave.hpp HoldEventAsked): the town is in its event's mode till then, so nobody walks, asks or opens a menu in between.
+bool HoldSpotScene();
+// The next step's, before the scene starts: the walk's mode again, as the game has it where a spot's event starts.
+void SpotSceneGoes();
 void TakerStart();
 
 } // namespace coop

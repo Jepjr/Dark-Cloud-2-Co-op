@@ -337,8 +337,11 @@ void CoopSeamLoadFloor() {
 // (by the group's own frame and world, so every copy of it holds the same event; with every seat taken nobody is to come, and nothing is held)
 void CoopSeamTownEventStarts() {
     link::Link &l = link::g_link;
-    const bool  to_come = l.town_loaded && l.lockstep && !l.start.session.Without(l.lockstep->members().Now().in).empty();
-    l.event_held = to_come && TownBeforeScene().map >= 0 && HoldEventAsked();
+    const bool  to_come = l.lockstep && !l.start.session.Without(l.lockstep->members().Now().in).empty();
+    const bool  spot = SpotSceneAsked(to_come); // (asked in every step: it knows the last one's)
+    l.event_held = to_come && (l.town_loaded || spot) && TownBeforeScene().map >= 0 && (l.town_loaded ? HoldEventAsked() : HoldSpotScene());
+    l.spot_held = l.event_held && !l.town_loaded;
+    l.frame_parts.join_frames = l.spot_held ? link::kJoinFrames : l.frame_parts.join_frames; // (its slow frames are said, as a join's: the state is taken in play)
 }
 
 int CoopSeamTownEventHeld() {

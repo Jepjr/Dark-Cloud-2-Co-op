@@ -85,6 +85,11 @@ struct EventTakers {
     int                     quiet = 0;       // the frames in a row its player was at rest for a silent copy (EventAnsweredFor)
     bool                    untaken = false; // inside the tick of a floor's arrival event that is nobody's (CoopSeamEventLoop)
     bool                    files_asked = false; // the script that runs, everyone's, has asked for files in the background (SceneFilesAsked)
+    // A spot's scene put off for one step (HoldSpotScene): the event asked for in the last step (-1: none), and whether it is put off now.
+    struct {
+        int  asked = -1;
+        bool held = false;
+    } spot;
     // Whose scene the event asked last is, while it is asked again on the very next step with the same save flags (a spot asks each
     // step a player stands in it, and an event can take 14 ms to ask ahead).
     struct {
@@ -855,6 +860,32 @@ void HouseEntered(PlayerNo player) {
 
 void TownAsksFor(PlayerNo player) {
     Take(Taken::kEvent, player);
+}
+
+bool SpotSceneAsked(bool keeps) {
+    constexpr int       kTalk = 1000; // (editloop.cpp EditLoop: whoever is talked to)
+    const CScene *const scene = PlaceScene();
+    const int           asked = scene != nullptr && scene->event_run != 0 ? scene->event_no : -1;
+    const int           before = std::exchange(g_event_takers.spot.asked, asked);
+    return keeps && asked >= 0 && asked != before && asked != kTalk && asked != EDIT_LOOP_EVENT_EDIT_EVENT && !Plain() && CurrentPlace() == Place::kTown &&
+           PortTownControlMode == EDIT_CONTROL_PLAYER && !story_call::AnyApart() && SceneOf(asked).story; // (players apart: StoryHeld refuses it)
+}
+
+bool HoldSpotScene() {
+    PortTownControlMode = EDIT_CONTROL_EVENT;
+    g_event_takers.spot.held = HoldEventAsked();
+    if (!g_event_takers.spot.held) {
+        PortTownControlMode = EDIT_CONTROL_PLAYER;
+        return false;
+    }
+    g_event_takers.cast.Begins(); // (the last scene's cast is not this one's: nobody is out of the picture of the step between)
+    return true;
+}
+
+void SpotSceneGoes() {
+    if (std::exchange(g_event_takers.spot.held, false)) {
+        PortTownControlMode = EDIT_CONTROL_PLAYER;
+    }
 }
 
 void TakerStart() {

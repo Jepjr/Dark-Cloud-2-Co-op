@@ -84,6 +84,8 @@ struct Play {
     bool                     with_monica = false; // Monica is in the party of the host's story
     long long                tour_at = -1;  // the group's frame at which player 1 leaves for the town `tour`, everyone here
     std::string              tour;
+    long long                spot_at = -1;  // the group's frame at which player 1 asks for the town's event `spot`, as from its spot
+    int                      spot = 0;
     std::vector<std::string> goes;          // where it goes, one after another, once nobody else is in the game
     long long                goes_from = 0; // ... not before this frame
     bool                     met = false;   // somebody else has been in the game
@@ -173,6 +175,10 @@ Play *Playing() {
                     Fail(play, "no such tour: " + value);
                 }
                 play.tour = name;
+            } else if (key == "spot") { // <frame>:<event>, said to every copy alike
+                if (std::sscanf(value.c_str(), "%lld:%d", &play.spot_at, &play.spot) != 2) {
+                    Fail(play, "no such spot: " + value);
+                }
             } else if (key == "closes") {
                 play.closes = value != "0";
             } else if (key == "cut") { // <frame>:<ms>
@@ -543,6 +549,18 @@ void Tour(Play &play, long long frame) {
     const bool goes = LeaveByMenu(*PlayerNo::FromNumber(1), LOOP_EDIT, MapNamed(play, play.tour), 0);
     std::fprintf(play.log, "tour %lld %s\n", frame, goes ? "goes" : "asks");
 }
+// Player 1 stands on a spot of the town with everyone here: its event is asked for as the walk asks (CScene::RunEvent), so the next step begins it.
+void StandOnSpot(Play &play, long long frame) {
+    CScene *const scene = GetMainScene();
+    if (play.spot_at < 0 || frame < play.spot_at || scene == nullptr) {
+        return;
+    }
+    play.spot_at = -1;
+    TownAsksFor(*PlayerNo::FromNumber(1));
+    scene->event_no = play.spot;
+    scene->event_run = 1;
+    std::fprintf(play.log, "spot %lld\n", frame);
+}
 // Left alone in the game by those who were in it, it goes on to the next of its places by the way out a call gives, two seconds after it came to the last.
 void GoOn(Play &play, PlayerNo me, long long frame) {
     bool alone = roster::In(me);
@@ -693,6 +711,7 @@ void FrameEnd(int frame) {
         WriteCast(*play, *now.ran);
         GoOn(*play, *me, *now.ran);
         Tour(*play, *now.ran);
+        StandOnSpot(*play, *now.ran);
     }
     if (play->cut_at >= 0 && *now.ran >= play->cut_at) {
         play->cut_at = -1;

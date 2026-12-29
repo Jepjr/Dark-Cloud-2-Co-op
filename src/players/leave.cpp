@@ -781,6 +781,7 @@ bool TakeHeldEvent() {
         return false;
     }
     EdEventInfo.command_mode = EVENT_COMMAND_RUN;
+    SpotSceneGoes();
     return true;
 }
 

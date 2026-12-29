@@ -49,6 +49,7 @@ bool SceneTakes(const Link &l) {
 // nothing of it is loaded. The state and the save of that boundary are kept, in the load's own time, and every frame since. A friend's game starts in
 // that town by the save, as every newcomer's; it stands there and meets this group as everyone does, and what it is given is that state and the frames:
 // its copy runs the scene itself, so it loads all the scene has. Nobody in the scene waits. The limit is SceneTakes'.
+// A scene that a player walks into on a spot is the same (join-spot-scenes): it is put off for one step (CoopSeamTownEventStarts), and that boundary is this one.
 void SceneKeptOver(Link &l) {
     if (l.scene_kept) {
         coop::LogTold(g_told, "row: link scene kept over from=" + std::to_string(l.scene_kept->from) + (l.lockstep ? " next=" + std::to_string(l.lockstep->Next()) : ""));
@@ -67,7 +68,7 @@ bool SceneServes(const Link &l) {
 // same name: cut off in the scene, it and the group stood in two places by their words, and the way back was refused till the scene was over.
 void KeptSceneHeard(Link &l, std::uint64_t stood, session::Tick from) {
     SceneKeptOver(l);
-    l.town_loaded = false;
+    l.town_loaded = l.spot_held = false;
     if (stood != 0) {
         l.scene_kept = Link::SceneKept{.from = from, .stood = stood, .closed = true};
     }
@@ -75,7 +76,7 @@ void KeptSceneHeard(Link &l, std::uint64_t stood, session::Tick from) {
 
 // Before each frame's input: the scene's state kept if one is about to begin, or let go as it is over.
 void KeepScene(Link &l) {
-    const bool loaded = std::exchange(l.town_loaded, false);
+    const bool jumped = std::exchange(l.town_loaded, false), spot = std::exchange(l.spot_held, false), loaded = jumped || spot;
     if (l.scene_kept && !loaded && l.scene) {
         Link::SceneKept &kept = *l.scene_kept;
         if (kept.packing && kept.packing->done.load()) {
@@ -110,7 +111,7 @@ void KeepScene(Link &l) {
             kept.save = std::move(*save);
             kept.packing->beside = BesideState(l, kept.place, kept.stood);
             l.offers->KeepState(kept.from, l.lockstep->members().Now(), before);
-            coop::LogTold(g_told, "row: link scene kept from=" + std::to_string(kept.from) + " town=" + std::to_string(town.map) + " save_ms=" + std::to_string(save_ms) +
+            coop::LogTold(g_told, "row: link scene kept from=" + std::to_string(kept.from) + " town=" + std::to_string(town.map) + (spot ? " spot" : "") + " save_ms=" + std::to_string(save_ms) +
                                       " ms=" + std::to_string(MsSince(began)));
             kept.packing->Run(PackState);
             l.scene_kept = std::move(kept);

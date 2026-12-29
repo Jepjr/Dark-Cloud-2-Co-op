@@ -263,6 +263,7 @@ struct Link {
     };
     std::optional<SceneKept>             scene_kept;
     bool                                 event_held = false;  // ... and the event it asked for starts a step later (CoopSeamTownEventStarts): asked again as the step is over
+    bool                                 spot_held = false;   // ... a spot's, no jump's: its state is to be kept as a jump's (KeepScene)
     bool                                 town_loaded = false; // the step just run loaded a town's place (CoopSeamLoadTown)
     session::Tick                        offer_from = -1; // the newest offer's anchor frame (-1: its anchor to come)
     // The return (s7-drop-hold): a copy apart from its group's leader (cut off, or that leader dropped here) asks its
