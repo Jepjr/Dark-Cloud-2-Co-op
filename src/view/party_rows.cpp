@@ -185,7 +185,7 @@ void SetPartyPlaceChoice(PlayerNo player, std::optional<PlayerPlace> place) {
 using namespace coop;
 
 void CoopSeamViewPartyRows(int shown) {
-    ReadyBoxesDraw(shown != 0);
+    ReadyBoxesDraw();
     TradeBoxesDraw(shown != 0);
     AlongBoxesDraw(shown != 0); // (the questions' boxes are drawn where the rows are: over the HUD, under the game's windows)
     DownBoxesDraw(shown != 0);

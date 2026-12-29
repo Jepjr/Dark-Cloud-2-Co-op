@@ -210,13 +210,14 @@ void ReadyBoxesFrame() {
     }
 }
 
-void ReadyBoxesDraw(bool shown) {
+// Whatever the HUD does: it stands over the place's event too (free.cpp kOwnWord), and a town's event has the HUD off. One up is always drawn: it takes presses.
+void ReadyBoxesDraw() {
     const long frames = g_ready_shown.frames;
     g_ready_shown = ReadyShown{};
     g_ready_shown.frames = frames;
     const std::optional<PlayerNo> view = ViewPlayer();
     const std::optional<PlayerNo> goer = view ? sync::FloorAskerOf(*view) : std::nullopt;
-    if (!view || !shown || !OwnRow(*view).ready.up || (!sync::StoryAsks(*view) && !goer)) {
+    if (!view || !OwnRow(*view).ready.up || (!sync::StoryAsks(*view) && !goer)) {
         return;
     }
     const session::ReadyTable &table = sync::StoryTable();

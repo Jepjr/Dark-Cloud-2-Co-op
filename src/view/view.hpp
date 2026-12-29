@@ -94,7 +94,7 @@ inline constexpr int kAnswerGrace = 30;
 // a frame, each seated player's keys on its own box. ReadyBoxesDraw: the view's player's, where the trade's are drawn.
 void ResetReadyBox(PlayerNo player);
 void ReadyBoxesFrame();
-void ReadyBoxesDraw(bool shown);
+void ReadyBoxesDraw();
 // What this copy's last frame drew of them, for the rows' numbers.
 struct ReadyShown {
     long        frames = 0;       // frames that drew one
