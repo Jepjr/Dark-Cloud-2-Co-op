@@ -317,12 +317,23 @@ mgCTexture *PlayerFrame(PlayerNo player) {
 // LOCAL, lifetime: tick. The anchors to go back to, one for each piece of the screen's foot begun and not ended (empty between frames).
 std::vector<gfx::UiAnchor> g_low_before;
 
-// The one rule (low_edge.hpp): from which line of the frame a draw goes to the pane's bottom edge.
-void LowBegin(float from) {
+// The one rule (low_edge.hpp): from which line of the frame a draw goes to the pane's bottom edge, and whether it goes to a side: each draw to the one it
+// is on, or all to one (a line of text is a draw a letter).
+enum class LowSide { kNone, kOwn, kLeft, kRight };
+void LowBegin(float from, LowSide side = LowSide::kNone) {
     g_low_before.push_back(gfx::CurrentUiAnchor());
+    gfx::UiAnchor anchor = g_low_before.back();
     if (LowMoves(gfx::VisibleLogicalRect(gfx::kMainTarget).h, gfx::LogicalHeight())) {
-        gfx::SetUiAnchor({.bottom_from = std::min(from, g_low_before.back().bottom_from), .scissor = true}); // (a line in a whole piece goes with it)
+        anchor.bottom_from = std::min(from, anchor.bottom_from); // (a line in a whole piece goes with it)
+        anchor.scissor = true;
     }
+    if (side != LowSide::kNone && PaneAside() > 0.0f) {
+        const float middle = gfx::LogicalWidth() * 0.5f;
+        anchor.left_until = side == LowSide::kLeft ? INFINITY : side == LowSide::kRight ? -INFINITY : middle - kCentred;
+        anchor.right_from = side == LowSide::kLeft ? INFINITY : side == LowSide::kRight ? -INFINITY : middle + kCentred;
+        anchor.scissor = true;
+    }
+    gfx::SetUiAnchor(anchor);
 }
 
 void LowEnd() {
@@ -330,6 +341,11 @@ void LowEnd() {
         gfx::SetUiAnchor(g_low_before.back());
         g_low_before.pop_back();
     }
+}
+
+float PaneAside() {
+    const float shown = gfx::VisibleLogicalRect(gfx::kMainTarget).w, frame = gfx::LogicalWidth();
+    return SidesMove(shown, frame) ? (shown - frame) * 0.5f : 0.0f;
 }
 
 LowScope::LowScope() {
@@ -1051,7 +1067,8 @@ Box ListWindow(float w, float h, int y, std::span<const ListLine> lines, int poi
     return {static_cast<float>(left), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height)};
 }
 
-Box SmallMessage(const char *text, int up, float fade, SmallUse use) {
+// The line with its words laid out.
+static ClsMes &SmallLaid(const char *text, SmallUse use) {
     SmallLine &line = g_small_lines[static_cast<int>(use)];
     if (!line.mes) { // (as InitDungeonMain makes DngMess, MsgTaskMan's)
         line.mes = std::make_unique<ClsMes>();
@@ -1067,6 +1084,15 @@ Box SmallMessage(const char *text, int up, float fade, SmallUse use) {
         line.text = text;
         mes.MakeMesWin(text, 1, 1);
     }
+    return mes;
+}
+
+float SmallMessageWidth(const char *text, SmallUse use) {
+    return static_cast<float>(SmallLaid(text, use).text_w);
+}
+
+Box SmallMessage(const char *text, int up, float fade, SmallUse use) {
+    ClsMes &mes = SmallLaid(text, use);
     mes.texture_block = MenuArg.mes_tex_block;
     mes.alpha = static_cast<u8>(std::clamp(fade, 0.0f, 1.0f) * 0x80);
     mes.draw_off_y = static_cast<float>(-up);
@@ -2265,7 +2291,7 @@ void CoopSeamLowEdge(int begins) {
     if (begins == 0) {
         LowEnd();
     } else {
-        LowBegin(begins == 1 ? coop::LowFrom(gfx::LogicalHeight()) : INFINITY);
+        LowBegin(begins == 2 ? INFINITY : coop::LowFrom(gfx::LogicalHeight()), begins < 3 ? LowSide::kNone : static_cast<LowSide>(begins - 2));
     }
 }
 

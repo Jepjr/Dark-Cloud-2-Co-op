@@ -2,8 +2,8 @@
 target port/src/object/dun/monster.cpp
 base port/src/object/dun/monster.cpp
 from 79353bab2e3d95d8c9b7f2bbdff2fba4a0232c92
-to 4895566e555e3a7b89f589cc4b8e4184a764113a
+to ddf380c7535380ed39299cad9e271de04272bfb6
 @@ -1329,0 +1330,1
-+        CoopSeamLowEdge(1);
++        CoopSeamLowEdge(3);
 @@ -1330,0 +1332,1
 +        CoopSeamLowEdge(0);

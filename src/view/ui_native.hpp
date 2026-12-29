@@ -176,7 +176,10 @@ void BoxPictureRest(); // between frames, each: what it was drawn on goes a whil
 // centred at the foot of the screen), in an object of ours, up higher than the game's own line, at fade. Answers the line's box.
 // Two may stand in one frame, each laid out once: our notice, and a fallen player's prompt.
 enum class SmallUse : int { kNotice, kPrompt, kCount };
-Box SmallMessage(const char *text, int up, float fade, SmallUse use = SmallUse::kNotice);
+Box   SmallMessage(const char *text, int up, float fade, SmallUse use = SmallUse::kNotice);
+float SmallMessageWidth(const char *text, SmallUse use = SmallUse::kNotice);
+// How many units past the frame's side this copy's picture shows, where what belongs to a side then stands (low_edge.hpp SidesMove); else 0.
+float PaneAside();
 // The game's defeat message (message.luau show_defeat_message: the system message 60 + the fallen hero's chr_no, "<hero> was
 // incapacitated.", in the event window's preset 4 and window mode 4), centred, its frame's top at y.
 Box DefeatMessage(int chr_no, int y, const char *name = nullptr); // (name: who is no hero, in the hero's place in those words; English alone, else the hero's)

@@ -187,10 +187,15 @@ void NoticesDraw(bool shown) {
     }
     const DownShown            &down = DownBoxShown(); // (this frame's: drawn before)
     std::optional<ui::LowScope> with_box;
+    std::optional<float>        over; // (what stands where the notice would)
     if (down.box) {
         with_box.emplace();
+        over = down.y;
+    } else if (EdEventInfo.stopwatch_start != 0 && EdEventInfo.stopwatch_style == EVENT_STOPWATCH_STYLE_COUNTDOWN) {
+        over = ClockMet(ui::SmallMessageWidth(g_notices.text.c_str()), static_cast<float>(mgScreenWidth), ClockLeft(EdEventInfo.stopwatch_x, ui::PaneAside()),
+                        ClockTop(EdEventInfo.stopwatch_y));
     }
-    if (const ui::Box box = ui::SmallMessage(g_notices.text.c_str(), NoticeUp(down.box, down.y), Fade()); box.drawn()) {
+    if (const ui::Box box = ui::SmallMessage(g_notices.text.c_str(), NoticeUp(over), Fade()); box.drawn()) {
         Drawn(g_notices.text.c_str(), std::nullopt, false, box, Fade());
     }
 }

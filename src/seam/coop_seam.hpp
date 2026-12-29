@@ -1080,7 +1080,8 @@ void CoopSeamDngStatusBar(void (*once)(DNG_BATTLE_AREA *), DNG_BATTLE_AREA *area
 // values go in (a parameter named start would tell steplint they do, and hide the whole draw's reads from it).
 void CoopSeamShotDraw(int begins);
 // Around each piece the game draws at the foot of the screen (view ui_native.cpp LowBegin, low_edge.hpp): begins 1, its end 0; 2 begins one that is not at
-// the foot (a message window of another mode), which stays as it is. In a pane taller than 4:3 the piece stands at the pane's bottom edge; else nothing.
+// the foot (a message window of another mode), which stays as it is; 3 one that belongs to
+// the side it is on, 4 to the left one whole and 5 to the right one (text, drawn letter by letter). In a pane taller than 4:3 the piece stands at the pane's bottom edge; in a wider one, or a wide screen, one of a side stands there; else nothing.
 void CoopSeamLowEdge(int begins);
 // DngHudDraw's event window: the one of the event this copy shows.
 void CoopSeamShotWindow(void (*draw)());

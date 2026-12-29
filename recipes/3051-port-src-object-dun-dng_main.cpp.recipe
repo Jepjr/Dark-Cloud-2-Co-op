@@ -2,9 +2,9 @@
 target port/src/object/dun/dng_main.cpp
 base port/src/object/dun/dng_main.cpp
 from ec469fc15bfd55027e5727929a7bbcd216bb228e
-to e708e0e3d22cbd3f0303655788443b70c00a21f7
+to f747d4b18faa829674540f696718015b2f145026
 @@ -1647,0 +1648,1
-+    CoopSeamLowEdge(1);
++    CoopSeamLowEdge(3);
 @@ -1648,0 +1650,1
 +    CoopSeamLowEdge(0);
 @@ -1651,0 +1654,1
