@@ -113,6 +113,29 @@ void SwingPictures(const coop::SwingSays &swing, long long tick) {
     }
 }
 
+// Each player's weapon and second one, drawn or not: "<n>:<0|1><0|1>;...".
+std::string HandsSeen() {
+    std::string hands;
+    for (coop::PlayerNo player : coop::AllPlayers()) {
+        if (coop::BodyOf(player) != nullptr) {
+            hands += (hands.empty() ? "" : ";") + std::to_string(player.number()) + ":" + (coop::WeaponShown(player, 0) ? "1" : "0") + (coop::WeaponShown(player, 1) ? "1" : "0");
+        }
+    }
+    return hands;
+}
+
+// DC2_ROW_HANDS=1, on a floor, as it changes: "row: hands tick=<t> away=<the floor has weapons put away> hands=<as above>".
+void HandsFrame(long long at) {
+    if (std::getenv("DC2_ROW_HANDS") == nullptr || PortLoopNo != LOOP_DUNGEON || BattleAreaScene == nullptr) {
+        return;
+    }
+    const std::string now = std::string(" away=") + ((BattleAreaScene->pause_flag & DNG_PAUSE_WEAPON_DRAW) != 0 ? "1" : "0") + " hands=" + HandsSeen();
+    if (now != g_row.drawn_said) {
+        g_row.drawn_said = now;
+        Say("row: hands tick=" + std::to_string(at) + now);
+    }
+}
+
 void SphedaFrame(long long at, long long tick) {
     if (g_row.sphedas.empty()) {
         return;
@@ -213,13 +236,7 @@ void SphedaFrame(long long at, long long tick) {
                 SwingPictures(*swing, tick);
             }
         }
-        std::string hands; // (each player's weapon and second one, drawn or not)
-        for (coop::PlayerNo player : coop::AllPlayers()) {
-            if (coop::BodyOf(player) != nullptr) {
-                hands += (hands.empty() ? "" : ";") + std::to_string(player.number()) + ":" + (coop::WeaponShown(player, 0) ? "1" : "0") + (coop::WeaponShown(player, 1) ? "1" : "0");
-            }
-        }
         Say("row: spheda tick=" + std::to_string(tick) + " taker=" + std::to_string(taker ? taker->number() : 0) + " shooters=" +
-            (shooters.empty() ? "0" : shooters) + line + (balls.empty() ? "none" : balls) + " hands=" + hands);
+            (shooters.empty() ? "0" : shooters) + line + (balls.empty() ? "none" : balls) + " hands=" + HandsSeen());
     }
 }

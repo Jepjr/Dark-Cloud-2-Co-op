@@ -459,6 +459,7 @@ struct LocalRow {
     std::vector<Setup> levels;    // DC2_ROW_LEVEL (value: none)
     std::vector<Setup> gears;     // DC2_ROW_GEAR (value: what is moved): players_gear.ipp
     std::string        gear_said; // "row: gear" last said
+    std::string        drawn_said; // DC2_ROW_HANDS (players_spheda.ipp)
     std::string        support_said[coop::kMaxPlayers]; // each player's "row: support" last said
     int                order[coop::kMaxPlayers]{}; // DC2_LOCAL_ORDER: the numbers of the seated players, in the order they come in
     unsigned long      took_steps = 0;                // the world's steps at the last frame's end

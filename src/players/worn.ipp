@@ -182,11 +182,38 @@ bool WeaponInHand(PlayerNo player) {
     return BodyRow(player).loaded && !HandEmpty(player);
 }
 
-void HandsAsPlaceHas(PlayerNo player) {
-    const bool away = g_place.place == Place::kDungeon && BattleAreaScene != nullptr && (BattleAreaScene->pause_flag & DNG_PAUSE_WEAPON_DRAW) != 0;
-    if (away && BodyRow(player).object != nullptr && BeginOwnPass(player)) {
+bool WeaponsAway() {
+    return g_place.place == Place::kDungeon && BattleAreaScene != nullptr && (BattleAreaScene->pause_flag & DNG_PAUSE_WEAPON_DRAW) != 0;
+}
+
+namespace {
+void LookAtHands(PlayerNo player) {
+    if (BodyRow(player).object != nullptr && BeginOwnPass(player)) {
         CheckWeaponEnable();
         EndOwnPass();
+    }
+}
+} // namespace
+
+void HandsAsPlaceHas(PlayerNo player) {
+    if (WeaponsAway()) {
+        LookAtHands(player);
+    }
+}
+
+void HandsFollowScript(bool was, std::optional<PlayerNo> own) {
+    const bool away = WeaponsAway();
+    if (away == was || g_place.place != Place::kDungeon || InPass()) {
+        return;
+    }
+    if (away && own && (WeaponShown(*own, 0) || WeaponShown(*own, 1))) {
+        return; // (Balance Valley says so and leaves them drawn till a menu closes: everyone's then, as its own player's)
+    }
+    for (PlayerNo player : AllPlayers()) {
+        CActionChara *const body = InPlace(player) && player != own ? BodyRow(player).object : nullptr;
+        if (body != nullptr && (away || body->CCharacter2::GetShow() != 0)) { // (one a scene has hidden whole is that scene's to show)
+            LookAtHands(player);
+        }
     }
 }
 

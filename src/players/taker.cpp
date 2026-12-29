@@ -989,10 +989,28 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
     }
 }
 
+namespace {
+// Over a stretch of the place's event: as its script has the weapons put away or shown again, everyone's follow its own player's (HandsFollowScript).
+class HandsFollow {
+public:
+    HandsFollow() : was_(WeaponsAway()), own_(EventTakerNow()) {}
+    ~HandsFollow() {
+        HandsFollowScript(was_, own_ ? own_ : EventTakerNow());
+    }
+    HandsFollow(const HandsFollow &) = delete;
+    HandsFollow &operator=(const HandsFollow &) = delete;
+
+private:
+    bool                    was_;
+    std::optional<PlayerNo> own_;
+};
+} // namespace
+
 // MainKeyCore's event start (the game's EventScriptSetup, moved into a function): in the taker's pass, so its eye view reset,
 // its carried item and its footsteps are the taker's body's. An event that did not start is nobody's. The game's RunEvent in it finds
 // the event's taker there already (CoopSeamEventStart, in a pass): what is noted as an event begins is noted here.
 void CoopSeamDngEventSetup(void (*setup)(SYSTEM_SCRIPT_INFO *), SYSTEM_SCRIPT_INFO *script) {
+    const HandsFollow hands; // (a script runs to its first wait as it starts)
     if (OwnEvents()) {
         const std::optional<PlayerNo> asker = EventTakerNow();
         if (asker && IsOwnEvent(script->event_no) && EventCanStart(*asker)) {
@@ -1107,6 +1125,7 @@ void CoopSeamEventMotionFile(int chara_no, const char *pack) {
 // EventLoop (event.cpp), first: the event's tick in its taker's pass (its keys, its script's "player"); the taker is used up
 // when the loop says the event is over (anything but going on or a sub mode).
 int CoopSeamEventLoop(int (*loop)(), int *request) {
+    const HandsFollow hands;
     if (!Plain() && !InPass() && !TakerOf(Taken::kEvent) && FloorListEvent() && !g_event_takers.untaken) {
         // A floor's arrival nobody took: its tick as the game runs it, until the load of the floor in it finds the opening's hero
         // (FloorArrives), whose pass the rest of the tick is (the scene may load its motions there); the next ticks are its taker's.

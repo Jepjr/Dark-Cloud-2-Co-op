@@ -1325,6 +1325,7 @@ bool JoinPlace(PlayerNo player) {
     if (body.mid_place || comes) { // (else the place starts, and the game stands its camera)
         LooksAhead(player);
     }
+    HandsAsPlaceHas(player); // (its body was loaded with its weapons shown)
     ship_battle::Step(); // (who comes into that fight is on a deck of their own from the first)
     Say("players: player %d joined the place as hero %d (%d fields)", player.number(), body.chr, swap::FieldCount());
     return true;

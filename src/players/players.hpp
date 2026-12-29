@@ -75,6 +75,10 @@ bool WeaponInHand(PlayerNo player);
 // Where the floor's script has the weapons put away (DNG_PAUSE_WEAPON_DRAW: Balance Valley, the sixth dungeon's rooms), the game's own look at the player's:
 // hidden. The game looks as a menu closes, after any load of a body; here a body is loaded by the step, and stands with them shown (worn.ipp).
 void HandsAsPlaceHas(PlayerNo player);
+// Whether the floor has them put away; and, from the event's tick (taker.cpp), the look for everyone else as its script changed that since `was`: the script puts
+// away, or shows again, the weapons of its own player alone (`own`), as the game has one.
+bool WeaponsAway();
+void HandsFollowScript(bool was, std::optional<PlayerNo> own);
 // WeaponShown: whether its weapon (0) or its second one (1) is drawn (a row's read).
 bool WeaponShown(PlayerNo player, int which);
 // Who waits outside this place, a rod being out: decided here for every player, once a frame, at its end, before any body loads (comes_in.hpp).

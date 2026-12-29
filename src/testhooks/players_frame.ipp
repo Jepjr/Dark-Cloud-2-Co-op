@@ -275,6 +275,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
             }
         }
         SphedaFrame(at, tick);
+        HandsFrame(at);
         OwnEventFrame(at, tick);
         RideOnTheFloor(at);
         for (LocalRow::Setup &setup : g_row.drops) {
