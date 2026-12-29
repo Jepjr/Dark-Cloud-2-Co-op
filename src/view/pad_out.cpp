@@ -12,7 +12,7 @@
 //   pads merged, pads.cpp) by the port's own send (every open pad, the haptics), more than one by each one's seat's pad.
 //   Each copy's own Vibration option (the game's VibrationEnable from its save, mainloop.cpp:1828) still decides.
 // - Light. The port lights no controller of its own (no InputSetLightbar call in port\src). While a session runs a copy's
-//   pads show their player's colour (player_types.hpp kPlayerColours: pink, teal, yellow, green), the merged pads of a lone
+//   pads show their player's colour (player_types.hpp kPlayerColours: red, teal, yellow, green), the merged pads of a lone
 //   player all of them; at the session's end each pad is given back what it showed before: SDL's own colour for its player
 //   number (Kazarov sets the pad's player index to its slot, input.cpp:678; SDL keeps a colour once set, and Kazarov has no
 //   way to unset one, so the colour is set: a hold, named in the ledger). DC1's low-life pulse and idle blue are not ported:

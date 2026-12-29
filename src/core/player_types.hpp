@@ -265,23 +265,23 @@ private:
 };
 
 // Each player's one colour on every screen, by player number (the map arrows, lock-on corners, where-is lines, a pad's light
-// bar). DC1's, read from DC1's code: C:\Projects\Dark Cloud Co-op\mods\Dark Cloud Co-op\src\coop\coop_actor.cpp:232-249 at DC1
-// 9418a550: 1 pink (DC1's retail arrow), 2 teal, 3 yellow, 4 green, 5 orange, 6 violet. Players 1-4 (kMaxPlayers 4) take DC1's
-// first four. Past six each colour is worked out from its number: the bright colour least like every one before it (ColoursOf), so none comes
-// twice, and a player's is the same whatever the count is.
+// bar). Player 1 is red (Jep, 2026-12-29): the lit red of the game's own lock-on corners. The others are DC1's, read from DC1's code:
+// C:\Projects\Dark Cloud Co-op\mods\Dark Cloud Co-op\src\coop\coop_actor.cpp:232-249 at DC1 9418a550: 2 teal, 3 yellow, 4 green,
+// 5 orange, 6 violet. Past six each colour is worked out from its number: the bright colour least like every one before it
+// (ColoursOf), so none comes twice, and a player's is the same whatever the count is.
 struct PlayerRgb {
     unsigned char r, g, b;
     friend constexpr bool operator==(PlayerRgb, PlayerRgb) = default;
 };
 inline constexpr PlayerRgb kNamedColours[] = {
-    {244, 142, 226}, // pink
+    {248, 22, 0},    // red (the game's lock-on corners on TEX_SystenFrame)
     {16, 255, 192},  // teal (DC1: 0x10, 0xFF, 0xC0)
     {255, 220, 60},  // yellow
     {90, 220, 90},   // green
     {255, 150, 40},  // orange
     {170, 120, 255}, // violet
 };
-inline constexpr const char *kColourNames[] = {"pink", "teal", "yellow", "green", "orange", "violet"};
+inline constexpr const char *kColourNames[] = {"red", "teal", "yellow", "green", "orange", "violet"};
 static_assert(std::size(kNamedColours) == std::size(kColourNames));
 
 // How unlike two colours are to the eye: red, green and blue weighed by how red the two are ("redmean"), squared.
