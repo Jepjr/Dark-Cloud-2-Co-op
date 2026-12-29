@@ -624,7 +624,7 @@ bool Load::End() {
     if (!answering_) {
         return true;
     }
-    if (Behind()) {
+    if (Behind() || pictures_-- > 0) {
         return false;
     }
     endpoint_.SetAnswer(transport::Endpoint::Duty::kRest, nullptr); // (returns after any call running: no word after it)

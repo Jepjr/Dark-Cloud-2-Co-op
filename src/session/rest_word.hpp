@@ -96,6 +96,9 @@ private:
 // counts (its replay's own inputs gave every frame to Next() + delay - 1, past a word stopped at its cap too). The replay
 // is part of the load, to the group's own frame (not to within the delay, which would leave the group's next frames waiting on
 // this copy's first inputs): the group never waits for it. A copy closed in a load: the word taken back.
+// The word is taken back only kFirstPictures frames after that: the replay draws nothing, so the place's pictures are made in the first frames drawn with
+// the group, one of them 46 to 96 ms long (join-first-picture), and with no word the group waited for it. Its player's own input counts meanwhile
+// (LoadWord::Claim); where such a frame falls behind the group, the word speaks for it again, as in the load.
 // `held`: the group's frames this copy can hold to replay (kKept; past them the word stops and the group waits, said). The
 // selftest's load past it gives a smaller one, so that path runs in a second, not after half a minute of load.
 class Load {
@@ -110,7 +113,8 @@ public:
     ~Load();
     void Keep();
     bool Behind() const;
-    bool End(); // whether it ended (this copy with its group again)
+    bool End(); // asked once a frame: whether it ended (this copy with its group again, its first pictures made)
+    static constexpr int kFirstPictures = 8; // (the long one was the third)
     // The word taken back now, behind the group or not (a copy that leaves in a load or its replay, s7-leave): its players at
     // rest through what the word said, so the frame its Leave gives comes after every frame the word gave.
     void Stop();
@@ -127,6 +131,7 @@ private:
     std::shared_ptr<LoadWord> word_;
     Tick                      from_ = -1;
     bool                      answering_ = false;
+    int                       pictures_ = kFirstPictures; // frames with the group still to come before its word ends
 };
 
 // The word for a stop that may come (s12-stops-play-on; better than DC1's 15 s wait, its ledger): set as this copy's Endpoint's answer at a frame's
