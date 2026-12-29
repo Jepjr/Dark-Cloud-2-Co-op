@@ -20,6 +20,7 @@
 #include <optional>
 #include <vector>
 
+#include "coop/players/bags.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/items_between.hpp"
 #include "coop/players/player_table.hpp"
@@ -157,6 +158,7 @@ void RunWorldAsks(bool step) {
     for (PlayerNo player : AllPlayers()) { // the leader's session settings, in force before any pass (session_settings.cpp)
         HearSettings(player, KeptOf(player).settings);
     }
+    WaitingStep();   // (what waits for room past the four on their way: bags.cpp)
     between::Step(); // (asks between players whose item is gone: items_between.cpp)
     PickAquarium(); // (the aquarium the setting in force says in the game's record, before any pass: bags.cpp)
     if (!roster::LowestIn()) { // (single player: nobody is in, so no pass is any player's; the variables hold the one value there is)

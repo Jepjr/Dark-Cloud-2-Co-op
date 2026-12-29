@@ -8,11 +8,15 @@
 // game's own request block (a quick-change key whose hero another player plays: Asked). A yes makes the trade due; the place's frame then runs it between two ticks
 // (RunDue, bodies.cpp): the Roster's one command for both and the game's own hero change for each of the two.
 // Two players who ask each other have both said yes.
-// Across places (s9-trade-apart; DC1 coop_prompt.cpp:718): the asked player's group decides, and tells its word of every ask, once
-// (AnswerWord): yes, or no, also to one taken back meanwhile. From its ask to that word the asker is bound: it asks, gives and changes
-// character no more, so a yes always finds it as it was and counts even where it crossed the asker's taking back. Whether the game lets the
-// asker change is its own group's to ask, each tick the ask stands (Step): one it does not let is taken back. The words go as the players'
-// own among the world's (core world_word.hpp kTrade). An ask between two who part or meet ends (Moved).
+// Across places (s9-trade-apart; DC1 coop_prompt.cpp:718): the asked player's group makes the trade first, and the line may be cut at any word. So
+// its yes is said in two: the player's yes says it is willing, and nothing is traded; the asker's group, if the ask still stands there, says go; on
+// that the asked's group trades and says yes, and the asker's trades as it hears it. The last two are the copies' own, with no player waited for.
+// Before the go nothing is traded anywhere, however long the line was cut: either may be named gone, take the ask back and do as it likes. From the go
+// to its answer the asker cannot know, so it asks, gives and changes character no more and its gear stays (GearStays), also while the asked is gone:
+// a yes always finds it as the asked's group took it, and nothing is put right afterwards. (No order of words does without that wait on one side.)
+// From an ask to its answer the asker asks nobody else elsewhere. Whether the game lets the asker change is its own group's to ask, each tick the ask
+// stands (Step): one it does not let is taken back. The words go as the players' own among the world's (core world_word.hpp kTrade). An ask between
+// two who part or meet ends (Moved).
 // Game-free: built into the selftest.
 #pragma once
 
@@ -23,7 +27,6 @@
 #include <vector>
 
 #include "coop/core/player_types.hpp"
-#include "coop/players/gear_settle.hpp"
 #include "coop/players/roster.hpp"
 
 namespace coop {
@@ -61,7 +64,7 @@ struct Counts {
     unsigned cancelled = 0; // ... that the player took back
     unsigned traded = 0;    // trades the player was one of the two of
     unsigned apart = 0;     // ... of the refused: picks of a character whose player is in another place, the host's Trade only together on
-    unsigned hand_home = 0; // times what its open menu held went to its bag as a yes came in (trade_gear.cpp Hold): the menu reads its hand anew
+    unsigned hand_home = 0; // times what its open menu held went to its bag as a yes came in (TakeYesPutIn): the menu reads its hand anew
     friend constexpr bool operator==(const Counts &, const Counts &) = default;
 };
 Counts CountsOf(PlayerNo player);
@@ -99,27 +102,13 @@ bool          HeroWhole(int index, std::uint32_t word); // the player has anothe
 // Another group's word put in, on every copy of this one at one tick. WordFits: one a player can have said.
 bool WordFits(int index, std::uint32_t word);
 void PutWord(PlayerNo player, int index, std::uint32_t word);
-// The word just put in is the yes to an ask of this group's own player, and the trade is one here (crossed asks: done already): the hero that
-// player gave, whose numbers come with it. Also where the asker was free meanwhile (the asked named gone, and back). Once; nothing in any other group, for a yes heard again or one that is no trade here, or for a badge.
-struct Settling {
-    PlayerNo asker;
-    HeroId   hero;
-};
-std::optional<Settling> TakeSettling();
+// The asker of this group's own whose ask had its yes put in just now, once: what its open menu holds goes to its bag before the heroes change
+// (sync-world words.cpp).
+std::optional<PlayerNo> TakeYesPutIn();
 void HandHome(PlayerNo player); // (counted: Counts::hand_home)
-// Whether what the player's hero wears stays where it is: its ask across places has no answer here yet, also once taken back (the hero goes, on a yes, as
-// it was at the ask), or the yes is here and the two have not changed yet. Asked by whatever moves or uses up gear (acts.cpp, bags.cpp, view menu.cpp).
+// Whether what the player's hero wears stays where it is: its group said go and has no answer yet, or the yes is here and the two have not changed yet.
+// Asked by whatever moves or uses up gear (acts.cpp, bags.cpp, view menu.cpp).
 bool GearStays(PlayerNo player);
-// The bag of a player whose ask waits for an answer from another place, and what its hero wears, as the ask was said: a sum a place, 0 for an empty one.
-constexpr int kBagPlaces = 150;
-constexpr int kWornPlaces = 12;
-struct GearAsked {
-    std::array<std::uint64_t, kBagPlaces> bag{};
-    std::array<gear::Piece, kWornPlaces>  worn{};
-};
-bool BagUnkept(PlayerNo player);
-void KeepBag(PlayerNo player, const GearAsked &gear);
-const GearAsked &BagKept(PlayerNo player);
 // Who has the hero's numbers from here: the Roster's player, or, once another group's yes is in, the one it gave the hero to
 // (the bodies change some frames later).
 std::optional<PlayerNo> KeeperOf(Character character);
@@ -193,7 +182,7 @@ bool PlayedByAnother(PlayerNo player, int kind, bool (*lets)(Character));
 // the asks to it and a due trade it is one of end.
 void Start();
 // A player named gone while elsewhere: every ask of its, and of it, ends as one taken back or answered no, and who was bound to it is free (its
-// group may never answer). The words' numbers go on, and a trade that is due runs: a yes was said, and its copy has or will have the same.
+// group may never answer), but one whose group said go. The words' numbers go on, and a trade that is due runs: a yes was said, and its copy has or will have the same.
 void AsksOver(PlayerNo player);
 void ResetPlayer(PlayerNo player);
 

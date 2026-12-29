@@ -2248,3 +2248,11 @@ void CoopSeamTownReady(CScene *scene, mgCMemory *arena, int step) {
         LoadBodies(ReadBufferBytes(), GetUserDataMan(), 1);
     }
 }
+
+int CoopSeamThrowItemStays(CActionChara *chara) {
+    if (chara == nullptr || CoopSeamActiveItemStays() == 0) {
+        return 0;
+    }
+    chara->RemoveThrowItem();
+    return 1;
+}

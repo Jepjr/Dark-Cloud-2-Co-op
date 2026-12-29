@@ -209,7 +209,7 @@ CGameDataUsed *MenuHand() {
 void ViewCaughtUp(PlayerNo player, const std::vector<Span> &spans, const std::vector<unsigned char> &world) {
     ActsView &view = g_views.rows[player.row()];
     if (const unsigned home = trade::CountsOf(player).hand_home; std::exchange(view.hand_home, home) != home && view.hand.empty() && OwnRow(player).menu.open) {
-        if (CGameDataUsed *hand = MenuHand()) { // (a yes to its ask put what it held in its bag, no act of its own: trade_gear.cpp)
+        if (CGameDataUsed *hand = MenuHand()) { // (a yes to its ask put what it held in its bag, no act of its own: sync-world words.cpp)
             std::memcpy(static_cast<void *>(hand), SessionRow(player).user.hand.data(), sizeof *hand);
         }
     }

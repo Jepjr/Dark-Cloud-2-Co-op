@@ -1324,6 +1324,9 @@ int CoopSeamAnothersHero(int person);
 // CActionChara::UsedItemAction (actionchara.cpp), before the hero's active item is used or thrown: 1, it stays where it is, as an empty place is, while
 // the answer to its player's trade ask of somebody elsewhere is on its way (players\\bags.cpp; trade.hpp GearStays).
 int CoopSeamActiveItemStays();
+// CActionChara::ThrowItemObject (actionchara.cpp), before the item in the hand flies and is counted off: 1, the same holds, and it went back by the
+// game's own RemoveThrowItem (players\\bodies.cpp).
+int CoopSeamThrowItemStays(CActionChara *chara);
 // _ADD_ITEM (event_func.cpp: a script gives an item, as a chest's or a story's), before the game's GetItem: the player whose bag takes it
 // found it, and one the others hear of is said to those apart (players\finds.hpp; s9-notices-apart).
 void CoopSeamScriptGift(int item_no, int count);

@@ -27,9 +27,11 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -66,7 +68,11 @@ void ResetBagVisit(PlayerNo player); // the player left: no board holds its bag 
 // Tells add the item number of each place of the player's bag, in order (0: an empty place). A player with no bag: nothing.
 void AddBagItems(PlayerNo player, const std::function<void(int)> &add);
 // A thing of the player's that no bag of its has a place for: it waits for room there; past the four that may, with the save's items on their way
-// (saved, and the player's again when a seat is dealt its bag).
+// (saved, and the player's again as one of the four has landed: WaitingStep).
 void KeepForRoom(PlayerNo player, const std::array<unsigned char, PlayerUserData::kPlaceBytes> &item);
+// Each step, on every copy of a group alike: what waits past the four of a player here goes on its way as soon as there is a place among them.
+void WaitingStep();
+// The player's group, elsewhere, says that this thing is on its way to it: it waits on this group's list no more (items_between.cpp PutWord).
+void WaitsThere(PlayerNo player, std::span<const std::byte> item);
 
 } // namespace coop

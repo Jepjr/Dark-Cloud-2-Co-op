@@ -37,9 +37,7 @@ struct Row {
     std::uint32_t           answers_crossed = 0; // ... and the number of the asked's own ask of the player that had no answer here then (0: none)
     std::uint32_t           said[kWords] = {}; // WordOf
     std::optional<PlayerNo> needs; // whom its last pick refused for being elsewhere was of (Counts::apart)
-    std::uint32_t                         bag_of = 0; // the number of the ask its bag was kept for (KeepBag); 0: none
-    GearAsked                             gear{};     // ... and what it and the hero had then
-    std::optional<HeroId>                 settles;    // the hero it gave in the yes just put in (TakeSettling)
+    bool                                  yes_put_in = false; // its yes was put in just now (TakeYesPutIn)
     // One yes of another group's that came while a trade was due here (one runs at a time), the oldest in the first row, whoever that row's player is:
     // made due once that one ran (MakeLate), as `became` keeps a character said meanwhile. Forgotten, two groups differed on who plays whom.
     struct Late {
@@ -55,7 +53,8 @@ Row &RowOf(PlayerNo player) {
 }
 
 // A word's bits. An ask: its number (11), up (1), the character wanted (4), the one offered (4), whom it is of (11). An answer: the ask's number (11), yes
-// (1), the character the asked gives (4), the one it gets (4), the ask of the asked's own that it crossed (11).
+// (1), the character the asked gives (4), the one it gets (4), the ask of the asked's own that it crossed (11). The last bit, ready (trade.hpp, Across
+// places): of an answer, the asked is willing and nothing is traded yet; of an ask, its asker is bound to it: go.
 // Two players who ask each other may both be answered yes, each by the other's group before it heard the other yes: that is one trade, and
 // each yes names the ask of the other way it crossed. So a yes heard is that same trade where the yes to the ask it names is here already, and a
 // new trade everywhere else: no count of trades is compared, which each group has its own of (a trade inside a group is told to no other).
@@ -67,12 +66,13 @@ struct Word {
     bool          yes = false; // an ask: up
     std::uint32_t gives = 0, gets = 0; // an ask's: wanted, offered. Characters by number
     std::uint32_t whom = 0; // an ask's: the number of the player asked; an answer's: the crossed ask's number (0: none)
+    bool          ready = false;
 };
 std::uint32_t Bits(const Word &word) {
-    return word.number | (word.yes ? 1u << 11 : 0u) | word.gives << 12 | word.gets << 16 | word.whom << 20;
+    return word.number | (word.yes ? 1u << 11 : 0u) | word.gives << 12 | word.gets << 16 | word.whom << 20 | (word.ready ? 1u << 31 : 0u);
 }
 Word WordIn(std::uint32_t bits) {
-    return Word{bits % kNumbers, (bits >> 11 & 1u) != 0, (bits >> 12) % kCharacters, (bits >> 16) % kCharacters, bits >> 20 & (kNumbers - 1)};
+    return Word{bits % kNumbers, (bits >> 11 & 1u) != 0, (bits >> 12) % kCharacters, (bits >> 16) % kCharacters, bits >> 20 & (kNumbers - 1), bits >> 31 != 0};
 }
 bool IsCharacter(std::uint32_t number) {
     return Character::FromNumber(static_cast<int>(number)).has_value();
@@ -110,12 +110,6 @@ void TradePart(PlayerNo player, state::Fields &fields) {
                                         row.was ? static_cast<std::uint32_t>(row.was->number() + 1) : 0u};
     std::copy(std::begin(row.said), std::end(row.said), across + 10);
     fields.Field("across", across, sizeof across);
-    fields.Field("bag of", &row.bag_of, sizeof row.bag_of);
-    fields.Field("bag", row.gear.bag.data(), sizeof row.gear.bag);
-    for (const gear::Piece &piece : row.gear.worn) {
-        fields.Field("worn", &piece.no, sizeof piece.no);
-        fields.Field("worn sum", &piece.sum, sizeof piece.sum);
-    }
 }
 
 bool AnyDue() {
@@ -135,6 +129,17 @@ bool InLate(PlayerNo player) {
 // This group's answer to the asker's ask of the asked, who is here.
 void Answer(PlayerNo asked, PlayerNo asker, const Word &word) {
     RowOf(asked).said[1 + asker.row()] = Bits(word);
+}
+
+// Whether the asked has said yes to the ask that is up, and its group waits for the asker's go.
+bool Willing(PlayerNo asker) {
+    const Row &row = RowOf(asker);
+    const Word said = row.asked && row.across ? WordIn(RowOf(*row.asked).said[1 + asker.row()]) : Word{};
+    return said.ready && said.number == WordIn(row.said[0]).number;
+}
+// Whether the asker's group said go and has no answer yet: the trade may be made where the asked is, so till that is heard nothing that goes with it moves.
+bool Sworn(const Row &row) {
+    return row.bound && WordIn(row.said[0]).ready;
 }
 
 // The asker's ask is over, for whatever reason but a yes. Across places its other group is to know: the asked's here answers no, the
@@ -224,7 +229,8 @@ void MakeDue(PlayerNo one, PlayerNo two) {
     }
 }
 
-// The asked's yes to the lowest asker's ask: due when the game lets both change, else refused as a no.
+// The asked's yes to the lowest asker's ask: due when the game lets both change, else refused as a no. Across places it says first that it is willing,
+// and this is asked again once the asker's go is here.
 void Yes(const Ask &ask, MayChange may) {
     const std::optional<Character> gives = roster::CharacterOf(ask.asker);
     const Row                  &row = RowOf(ask.asker);
@@ -234,6 +240,10 @@ void Yes(const Ask &ask, MayChange may) {
     const auto free = [](PlayerNo player, PlayerNo with) { return !RowOf(player).bound || *RowOf(player).bound == with; };
     if (gives && !(across && Here(ask.asker)) && (across || free(ask.asker, ask.asked)) && free(ask.asked, ask.asker) &&
         (!across || WordIn(row.said[0]).gets == NumberOf(ask.asker)) && may(ask.asker, ask.wants.OwnBody()) && may(ask.asked, gives->OwnBody())) {
+        if (across && !WordIn(row.said[0]).ready) {
+            Answer(ask.asked, ask.asker, Word{.number = number, .ready = true});
+            return;
+        }
         if (across) { // (the yes is said as it runs: Ran)
             Row &asker = RowOf(ask.asker);
             asker.asked.reset();
@@ -274,7 +284,7 @@ bool EndByWord(PlayerNo player, PlayerTradeBox &box, PlayerHeld &held) {
 
 std::optional<Ask> AskTo(PlayerNo asked) {
     for (PlayerNo asker : AllPlayers()) {
-        if (RowOf(asker).asked == asked) {
+        if (RowOf(asker).asked == asked && !Willing(asker)) {
             return AskOf(asker);
         }
     }
@@ -394,7 +404,12 @@ void Step(MayChange may) {
     }
     for (PlayerNo player : AllPlayers()) { // two players who ask each other have both said yes
         const std::optional<Ask> ask = AskOf(player);
-        if (ask && !AnyDue() && Here(ask->asked) && RowOf(ask->asked).asked == player) {
+        if (ask && !AnyDue() && Here(ask->asked) && RowOf(ask->asked).asked == player && !Willing(player)) {
+            Yes(*ask, may);
+        }
+    }
+    for (PlayerNo asker : AllPlayers()) { // the go to a yes said here
+        if (const std::optional<Ask> ask = AskOf(asker); ask && !AnyDue() && Here(ask->asked) && Willing(asker) && WordIn(RowOf(asker).said[0]).ready) {
             Yes(*ask, may);
         }
     }
@@ -406,6 +421,10 @@ void Step(MayChange may) {
         if (ask && RowOf(player).across && Here(player) && !Here(ask->asked) && !may(player, ask->wants.OwnBody())) {
             End(player);
             ++RowOf(player).counts.refused;
+        } else if (ask && RowOf(player).across && Here(player) && Willing(player)) {
+            Word go = WordIn(RowOf(player).said[0]);
+            go.ready = true;
+            RowOf(player).said[0] = Bits(go);
         }
     }
 }
@@ -467,6 +486,14 @@ void Ran() {
         row.due = row.heard = false;
         row.answers.reset();
         row.answers_number = row.answers_crossed = 0;
+        if (Sworn(row)) { // (the two asked each other: the trade its go was for is this one)
+            Word ask = WordIn(row.said[0]);
+            ask.ready = false;
+            row.said[0] = Bits(ask);
+            if (!roster::In(*row.bound)) {
+                row.bound.reset();
+            }
+        }
         ++row.counts.traded;
     }
     MakeLate();
@@ -523,7 +550,7 @@ std::optional<Character> BecameUnasked(PlayerNo player) {
 
 bool InTrade(PlayerNo player) {
     const Row &row = RowOf(player);
-    return row.due || row.bound || row.asked || AskTo(player) || InLate(player);
+    return row.due || row.bound || row.asked || InLate(player) || std::ranges::any_of(g_trade, [&](const Row &one) { return one.asked == player; });
 }
 
 bool WordFits(int index, std::uint32_t word) {
@@ -533,7 +560,7 @@ bool WordFits(int index, std::uint32_t word) {
                (said.whom == 0 || (said.yes && said.gets == said.gives && said.whom <= static_cast<std::uint32_t>(kMaxPlayers))) && word >> 31 == 0;
     }
     const bool characters = IsCharacter(said.gives) && IsCharacter(said.gets) && said.gives != said.gets;
-    return index >= 0 && index < kWords && said.number != 0 && word >> 31 == 0 && (index == 0 ? characters && said.whom != 0 && said.whom <= static_cast<std::uint32_t>(kMaxPlayers) : !said.yes || characters);
+    return index >= 0 && index < kWords && said.number != 0 && !(index != 0 && said.ready && said.yes) && (index == 0 ? characters && said.whom != 0 && said.whom <= static_cast<std::uint32_t>(kMaxPlayers) : !said.yes || characters);
 }
 
 namespace {
@@ -553,13 +580,16 @@ void PutAsk(PlayerNo asker, const Word &said) {
         return; // (one answered already: its answer is on its way)
     }
     if (WordIn(row.said[0]).number == said.number) {
-        return; // (heard before, by another's telling)
+        if (said.ready && row.asked) {
+            row.said[0] = Bits(said); // (go: Step has the asked's yes)
+        }
+        return; // (heard before, by another's telling; or a go to an ask that is over here: its no is said)
     }
     End(asker); // (its last one, should its end never have been heard)
     RowOf(asked).said[1 + asker.row()] = 0; // (as in Asked)
     row.said[0] = Bits(said);
-    if (Here(asker) || roster::PlayerOf(wants) != asked || NumberOf(asker) != said.gets) {
-        if (Here(asked) && !Here(asker)) { // (a trade of one of the two crossed this ask)
+    if (said.ready || Here(asker) || roster::PlayerOf(wants) != asked || NumberOf(asker) != said.gets) {
+        if (Here(asked) && !Here(asker)) { // (a trade of one of the two crossed this ask; or a go to a yes this group knows nothing of)
             Answer(asked, asker, Word{said.number});
         }
         return; // (or the two met before the ask was heard: it is over)
@@ -608,12 +638,13 @@ void MakeLate() {
 void PutAnswer(PlayerNo asked, PlayerNo asker, const Word &said) {
     Row       &row = RowOf(asker);
     const bool heard = YesHere(asked, asker, said.number); // (by another's telling)
-    // (The asker's own group. Bound no more where the asked was named gone meanwhile: the asker moved its gear freely then.)
-    const bool own = Here(asker) && row.bag_of != 0 && row.bag_of == said.number && said.number == WordIn(row.said[0]).number;
-    const auto settle = [&] {
-        const std::optional<Character> gave = Character::FromNumber(static_cast<int>(said.gets));
-        row.settles = own && gave ? gave->Person() : std::nullopt; // (a hero alone wears gear)
-    };
+    if (said.ready) { // (willing: nothing is traded till the asker's go, Step; an answer that is here already stands)
+        const Word last = WordIn(RowOf(asked).said[1 + asker.row()]);
+        if (last.number != said.number) {
+            RowOf(asked).said[1 + asker.row()] = Bits(said);
+        }
+        return;
+    }
     RowOf(asked).said[1 + asker.row()] = Bits(said);
     if (said.number == WordIn(row.said[0]).number) {
         if (row.bound == asked) {
@@ -625,12 +656,10 @@ void PutAnswer(PlayerNo asked, PlayerNo asker, const Word &said) {
             row.counts.refused += said.yes ? 0 : 1;
         }
     }
-    if (said.yes && !heard && YesHere(asker, asked, said.whom)) {
-        settle(); // (crossed: that yes brings the hero as its group knew it all the same)
-    }
     if (!said.yes || heard || YesHere(asker, asked, said.whom)) {
         return; // (a no; or each group said yes to the other's ask: the same trade, done already)
     }
+    row.yes_put_in = Here(asker);
     if (AnyDue()) {
         const auto free = std::ranges::find_if(g_trade, [](const Row &one) { return !one.late.asker; });
         if (free == std::end(g_trade)) {
@@ -638,14 +667,9 @@ void PutAnswer(PlayerNo asked, PlayerNo asker, const Word &said) {
             return;
         }
         free->late = Row::Late{asker, asked, Bits(said)};
-        settle();
         return;
     }
-    const bool as_said = !row.bound && NumberOf(asked) == said.gives && NumberOf(asker) == said.gets;
     MakeHeard(asker, asked, said);
-    if (const std::optional<Character> got = Character::FromNumber(static_cast<int>(said.gets)); as_said || (got && !roster::In(asked) && roster::HolderOf(*got) == asked)) {
-        settle(); // (the hero is the asked's as it was at the ask, whatever the asker moved since)
-    }
 }
 } // namespace
 
@@ -666,10 +690,10 @@ void PutWord(PlayerNo player, int index, std::uint32_t word) {
     }
 }
 
-std::optional<Settling> TakeSettling() {
+std::optional<PlayerNo> TakeYesPutIn() {
     for (PlayerNo asker : AllPlayers()) {
-        if (const std::optional<HeroId> hero = std::exchange(RowOf(asker).settles, std::nullopt)) {
-            return Settling{asker, *hero};
+        if (std::exchange(RowOf(asker).yes_put_in, false)) {
+            return asker;
         }
     }
     return std::nullopt;
@@ -679,20 +703,9 @@ void HandHome(PlayerNo player) {
     ++RowOf(player).counts.hand_home;
 }
 
-bool BagUnkept(PlayerNo player) {
-    const Row &row = RowOf(player);
-    return row.bound && Here(player) && row.bag_of != WordIn(row.said[0]).number;
-}
-void KeepBag(PlayerNo player, const GearAsked &gear) {
-    RowOf(player).bag_of = WordIn(RowOf(player).said[0]).number;
-    RowOf(player).gear = gear;
-}
-const GearAsked &BagKept(PlayerNo player) {
-    return RowOf(player).gear;
-}
 bool GearStays(PlayerNo player) {
     const Row &row = RowOf(player);
-    return Here(player) && (row.bound || (row.due && row.heard) || InLate(player));
+    return Here(player) && (Sworn(row) || (row.due && row.heard) || InLate(player));
 }
 
 std::optional<PlayerNo> KeeperOf(Character character) {
@@ -729,9 +742,7 @@ void Moved() {
 
 namespace {
 constexpr std::size_t kRowFixed = 19; // (the words before the kept ones)
-constexpr std::size_t kSaidEnd = kRowFixed + 2 * kKeptWords + kWords; // (then the bag kept: its ask, and two words a place)
-constexpr std::size_t kWornAt = kSaidEnd + 1 + 2 * kBagPlaces;       // (what the hero wore then, three words a place)
-constexpr std::size_t kRowWords = kWornAt + 3 * kWornPlaces + 1;      // (... and last the hand's count)
+constexpr std::size_t kRowWords = kRowFixed + 2 * kKeptWords + kWords + 1; // (... and last the hand's count)
 } // namespace
 
 std::vector<unsigned char> Bytes() {
@@ -752,17 +763,7 @@ std::vector<unsigned char> Bytes() {
             at[2 * i + 1] = static_cast<std::uint32_t>(row.kept[i].chr_no + 1);
         }
         std::copy(std::begin(row.said), std::end(row.said), at + 2 * kKeptWords);
-        words[kSaidEnd] = row.bag_of;
         words[kRowWords - 1] = row.counts.hand_home;
-        for (std::size_t i = 0; i < row.gear.bag.size(); ++i) {
-            words[kSaidEnd + 1 + 2 * i] = static_cast<std::uint32_t>(row.gear.bag[i]);
-            words[kSaidEnd + 2 + 2 * i] = static_cast<std::uint32_t>(row.gear.bag[i] >> 32);
-        }
-        for (std::size_t i = 0; i < row.gear.worn.size(); ++i) {
-            words[kWornAt + 3 * i] = static_cast<std::uint32_t>(row.gear.worn[i].no);
-            words[kWornAt + 1 + 3 * i] = static_cast<std::uint32_t>(row.gear.worn[i].sum);
-            words[kWornAt + 2 + 3 * i] = static_cast<std::uint32_t>(row.gear.worn[i].sum >> 32);
-        }
         for (const std::uint32_t word : words) {
             for (int shift = 0; shift < 32; shift += 8) {
                 bytes.push_back(static_cast<unsigned char>(word >> shift));
@@ -823,16 +824,6 @@ bool Take(const unsigned char *bytes, std::size_t size, bool put) {
         std::copy_n(words + kRowFixed + 2 * kKeptWords, kWords, row.said);
         for (int i = 0; i < kWords; ++i) {
             fits = fits && (row.said[i] == 0 || WordFits(i, row.said[i]));
-        }
-        row.bag_of = words[kSaidEnd];
-        fits = fits && row.bag_of < kNumbers;
-        for (std::size_t i = 0; i < row.gear.bag.size(); ++i) {
-            row.gear.bag[i] = words[kSaidEnd + 1 + 2 * i] | static_cast<std::uint64_t>(words[kSaidEnd + 2 + 2 * i]) << 32;
-        }
-        for (std::size_t i = 0; i < row.gear.worn.size(); ++i) {
-            fits = fits && words[kWornAt + 3 * i] <= 0xFFFF;
-            row.gear.worn[i].no = fits ? static_cast<int>(words[kWornAt + 3 * i]) : 0;
-            row.gear.worn[i].sum = words[kWornAt + 1 + 3 * i] | static_cast<std::uint64_t>(words[kWornAt + 2 + 3 * i]) << 32;
         }
     }
     if (fits && put) {
@@ -939,8 +930,8 @@ void AsksOver(PlayerNo player) {
         if (asker == player || row.asked == player) {
             End(asker);
         }
-        if (row.bound == player) {
-            row.bound.reset(); // (a yes that comes after all is judged by who the two are then: PutAnswer)
+        if (row.bound == player && !Sworn(row)) { // (one that said go stays bound: the trade may be made there, and is heard as the two are in touch again)
+            row.bound.reset(); // (nothing is traded without a go)
         }
     }
 }

@@ -133,16 +133,10 @@ struct OnItsWay {
 };
 std::vector<OnItsWay> OnTheirWay();
 bool                  PutInGame(CGameDataUsed &item, bool overflow);
-// A thing of the player's own back into its bag, the places past it too (s9-trade-gear). No room, or an item in its open menu's hand: it is a
-// parcel of the player's to itself, on its way back (GoesBack) till there is room, saved and told as every parcel. False: neither, four are on
-// their way. id: alike on every copy, never used before.
-enum class Returned : std::uint8_t { kIn, kOwed, kNo };
-Returned              GiveBack(PlayerNo player, CGameDataUsed &item, std::uint32_t id);
 // A thing the player's bag had no place for is the player's own from here, a parcel owed till there is room (items_words.hpp WaitsInBag, with the rule of who lands
-// it). alike: its number among those of its bytes that wait for this profile, so every group names it by one id, whenever it hears of it; nothing: it is one more.
-// False: four are on their way.
-bool                  Waits(PlayerNo player, std::span<const unsigned char> item, std::optional<int> alike = std::nullopt);
-// The same, one more of the player's: past the four, keep() has it.
+// it). False: four are on their way.
+bool                  Waits(PlayerNo player, std::span<const unsigned char> item);
+// The same: past the four, keep() has it.
 void                  WaitsElse(PlayerNo player, std::span<const unsigned char> item, const std::function<void()> &keep);
 void                  Forget();
 // The seat's profile has another seat now, or none (bags.cpp Give): what is on its way to it goes there; none: those items, on their way no more.

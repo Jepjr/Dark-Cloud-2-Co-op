@@ -194,7 +194,7 @@ struct ProfileStore {
     std::vector<saved::OfProfile> left;
     saved::Values                 left_world; // and the world's values of mods not registered here
     std::int8_t           hero = kNoHero; // the hero `record` played last, as its save had it
-    std::vector<SavedParcel> parcels; // of the save's items on their way, those neither of their two bags had room for, and what a full bag's menu held (KeepLeft), while their profile has no seat, or four wait there already (SeatsTakeWaiting)
+    std::vector<SavedParcel> parcels; // of the save's items on their way, those neither of their two bags had room for, and what a full bag's menu held (KeepLeft), while their profile has no seat, or four wait there already (WaitingStep)
 } g_store;
 
 saved::Values LeftOf(const ProfileName &profile) {
@@ -573,28 +573,40 @@ void ItemsFollow(CUserDataManager &user, const std::array<ProfileName, kMaxPlaye
     }
 }
 
-// What waits for the profile of a seat with a bag is that player's own now, and lands as soon as a place is free (items_words.hpp WaitsInBag: who lands it).
-void SeatsTakeWaiting() {
-    const std::vector<SavedParcel> all = g_store.parcels;
-    std::vector<SavedParcel>       rest;
-    for (std::size_t i = 0; i < all.size(); ++i) {
-        std::optional<PlayerNo> of;
+// What waits for the profile of a seat with a bag is that player's own, and lands as soon as a place is free (items_words.hpp WaitsInBag: who lands it).
+// gives: the group whose step this is may say so of that player: of one in another place its own group does, and its words tell (WaitsThere).
+template <class Gives>
+void SeatsTakeWaiting(const Gives &gives) {
+    std::erase_if(g_store.parcels, [&](const SavedParcel &one) {
         for (PlayerNo player : AllPlayers()) {
             const PlayerUserData &row = SessionRow(player).user;
-            of = !of && row.has && Named(row.profile) && row.profile == all[i].to ? std::optional<PlayerNo>(player) : of;
+            if (row.has && Named(row.profile) && row.profile == one.to) {
+                if (!gives(player) || !between::Waits(player, one.item)) {
+                    return false;
+                }
+                Say("players: bags: an item waits for room in player %d's bag (%s)", player.number(), TextOf(one.to).c_str());
+                return true;
+            }
         }
-        const auto alike = std::count_if(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(i),
-                                         [&](const SavedParcel &one) { return one.to == all[i].to && one.item == all[i].item; });
-        if (!of || !between::Waits(*of, all[i].item, static_cast<int>(alike))) {
-            rest.push_back(all[i]);
-            continue;
-        }
-        Say("players: bags: an item waits for room in player %d's bag (%s)", of->number(), TextOf(all[i].to).c_str());
-    }
-    g_store.parcels = std::move(rest);
+        return false;
+    });
 }
 
 } // namespace
+
+void WaitingStep() {
+    SeatsTakeWaiting([](PlayerNo player) { return !SessionRow(player).away.away; });
+}
+
+void WaitsThere(PlayerNo player, std::span<const std::byte> item) {
+    const ProfileName &profile = SessionRow(player).user.profile;
+    const auto         same = std::ranges::find_if(g_store.parcels, [&](const SavedParcel &one) {
+        return one.to == profile && std::memcmp(one.item.data(), item.data(), std::min(one.item.size(), item.size())) == 0;
+    });
+    if (same != g_store.parcels.end()) {
+        g_store.parcels.erase(same);
+    }
+}
 
 void KeepForRoom(PlayerNo player, const std::array<unsigned char, PlayerUserData::kPlaceBytes> &item) {
     const ProfileName &profile = SessionRow(player).user.profile;
@@ -706,7 +718,7 @@ void Give(const ProfileName &record_owner, bool loaded, const char *why, std::op
     g_store.record = in_game ? SessionRow(*in_game).user.profile : record_owner;
     LaidFor(in_game);
     ItemsFollow(*user, was);
-    SeatsTakeWaiting();
+    SeatsTakeWaiting([&](PlayerNo player) { return loaded || player == entering || !SessionRow(player).away.away; }); // (a load, a coming: every group's step)
     Say("players: bags given (%s): %s; %zu kept, the game's %s", why, said.empty() ? "no seat" : said.c_str(), g_store.kept.size(),
         Named(g_store.record) ? TextOf(g_store.record).c_str() : "nobody's known");
 }

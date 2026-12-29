@@ -753,6 +753,9 @@ void PutWord(PlayerNo player, int index, std::uint32_t word) {
     }
     // A parcel from a bag that is away: this group's copy of that bag follows (its id is the last word of it told).
     const std::uint32_t from = At(player, index - kId + kFrom);
+    if (word != 0 && from == 0 && PlayerIn(At(player, index - kId + kTo)) == player) { // (its own thing, that waited for room: on this group's list no more)
+        WaitsThere(player, std::as_bytes(std::span<const std::uint32_t>(&At(player, index - kId), kCells)));
+    }
     const int           slot = index / kParcelWords;
     CGameDataUsed       item;
     std::memcpy(static_cast<void *>(&item), &At(player, index - kId), sizeof item);
@@ -821,12 +824,13 @@ bool PutInGame(CGameDataUsed &item, bool overflow) {
 }
 
 namespace {
-// What waits as its row's words, and the id every group names it by: of its bytes, its profile and its number among those alike.
+// What waits as its row's words, and the id every group names it by: of its bytes, its profile and the first number no parcel or receipt of the player's has
+// (one alike that landed a while ago left its receipt: under that id this one would count as landed too).
 struct Waiting {
     std::array<std::uint32_t, kCells> cells{};
     std::uint32_t                     id = 0;
 };
-Waiting WaitingOf(PlayerNo player, std::span<const unsigned char> item, std::optional<int> alike) {
+Waiting WaitingOf(PlayerNo player, std::span<const unsigned char> item) {
     Waiting waiting;
     std::memcpy(waiting.cells.data(), item.data(), std::min(item.size(), sizeof waiting.cells));
     const auto &profile = SessionRow(player).user.profile;
@@ -837,8 +841,8 @@ Waiting WaitingOf(PlayerNo player, std::span<const unsigned char> item, std::opt
         sum.Bytes(&number, sizeof number);
         return static_cast<std::uint32_t>(sum.value() % kIdMost) + 1;
     };
-    int number = alike.value_or(0);
-    while (!alike && ParcelOf(id(number), player)) {
+    int number = 0;
+    while (ParcelOf(id(number), player) || ReceiptOf(g_between, player, id(number)) != End::kNone) {
         ++number;
     }
     waiting.id = id(number);
@@ -846,27 +850,14 @@ Waiting WaitingOf(PlayerNo player, std::span<const unsigned char> item, std::opt
 }
 } // namespace
 
-bool Waits(PlayerNo player, std::span<const unsigned char> item, std::optional<int> alike) {
-    const Waiting waiting = WaitingOf(player, item, alike);
+bool Waits(PlayerNo player, std::span<const unsigned char> item) {
+    const Waiting waiting = WaitingOf(player, item);
     return WaitsInBag(g_between, player, waiting.cells, waiting.id);
 }
 
 void WaitsElse(PlayerNo player, std::span<const unsigned char> item, const std::function<void()> &keep) {
-    const Waiting waiting = WaitingOf(player, item, std::nullopt);
+    const Waiting waiting = WaitingOf(player, item);
     WaitsElse(g_between, player, waiting.cells, waiting.id, [&](const auto &) { keep(); });
-}
-
-Returned GiveBack(PlayerNo player, CGameDataUsed &item, std::uint32_t id) {
-    if (!HoldsLanding(player) && Put(player, item, -1, true)) {
-        return Returned::kIn;
-    }
-    const std::optional<int> slot = FreeSlot(player);
-    if (!slot) {
-        return Returned::kNo;
-    }
-    Open(player, *slot, player, 0, id, item);
-    Receipt(player, id, End::kFull);
-    return Returned::kOwed;
 }
 
 std::vector<std::array<std::uint32_t, kCells>> Reseat(PlayerNo seat, std::optional<PlayerNo> now) {

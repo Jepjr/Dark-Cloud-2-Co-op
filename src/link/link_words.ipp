@@ -522,10 +522,8 @@ void FollowWords(Link &l, const session::Due &due, bool anchored = false) {
     if (told && (l.words.shadow || l.words.beside)) {
         sync::ShadowAgain(l.words.shadow ? *l.words.shadow : *l.words.beside);
     }
-    gear::Settle(); // (after it: what the bag gives and takes is this group's own change, and told)
     sync::ThingsSaid settled;
     if (!anchored) {
-        gear::NoteAsks();
         sync::SettleClock(); // (another group's clock, where it is further than this one's)
         keys::Refund(BagsFree(due)); // (a thing made apart that gave way to another group's: its maker's materials)
         bool menu = false; // (a player of this group with a menu open, by the frame's input: the tick rows have it only from PutDue, after this)

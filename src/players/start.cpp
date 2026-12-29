@@ -46,7 +46,6 @@
 #include "coop/players/support.hpp"
 #include "coop/players/trade.hpp"
 #include "coop/players/transitions.hpp"
-#include "coop/players/trade_gear.hpp"
 #include "coop/players/world.hpp"
 
 namespace coop {
@@ -148,7 +147,6 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_picks", Lifetime::kSession, seal::ResetPick},
     {"g_scene", Lifetime::kFloor, scene_place::ResetScene},
     {"g_way_in", Lifetime::kFloor, scene_place::ResetWayIn},
-    {"g_gear_held", Lifetime::kTick, gear::Reset},
 };
 
 } // namespace

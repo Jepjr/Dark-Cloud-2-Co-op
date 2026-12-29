@@ -26,7 +26,6 @@
 #include "coop/players/story_call.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/trade.hpp"
-#include "coop/players/trade_gear.hpp"
 #include "coop/sync-world/floor.hpp"
 #include "coop/sync-world/record.hpp"
 #include "coop/sync-world/town_things.hpp"
@@ -261,7 +260,10 @@ bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
     }
     if (word.what == WorldWhat::kTrade) {
         trade::PutWord(owner, word.index, word.value);
-        gear::Hold(); // (a yes: before the hero's numbers that follow it)
+        if (const std::optional<PlayerNo> asker = trade::TakeYesPutIn(); asker && GetUserDataMan() != nullptr) {
+            MenuItemsHome(*asker); // (while the hero it may be from is still its player's)
+            trade::HandHome(*asker);
+        }
         return true;
     }
     if (word.what == WorldWhat::kStory) {

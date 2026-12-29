@@ -2,7 +2,10 @@
 target port/src/object/dun/actionchara.cpp
 base port/src/object/dun/actionchara.cpp
 from ba299177108efc7b5df1b48981e35095bebd5d57
-to 18d9f97438128a111a99ccee7780f5e7ce0b3e7e
-@@ -661,0 +662,2
+to 02c0e5fb753a0f8da728fcdd77dc10ca53069f6b
+@@ -630,0 +631,2
++    if (CoopSeamThrowItemStays(this)) return;
++
+@@ -661,0 +664,2
 +    if (CoopSeamActiveItemStays()) return ACTION_ITEM_EMPTY;
 +
