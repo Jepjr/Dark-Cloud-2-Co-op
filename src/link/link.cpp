@@ -319,6 +319,7 @@ struct Link {
         wire::PlayerSet                 tellers; // the players of the copies that told this one words: answered too
         bool                            last = false; // a return's last look at the slow numbers said
         session::KeptWords              kept;
+        std::vector<session::WorldCommand> stood; // how the counts stood in the epoch this copy was cut off in, said by the group it was cut from (ThingSay::kStood): for its own input
         std::vector<session::WordsMark> in;      // went in, or told again with them in: to be said (kWorldHad)
         std::optional<std::uint64_t>    apart_given; // who is apart, as this copy's leading player last gave it (sync-items ApartToSay)
         int                             large_credit = 0; // bytes of a frame's message free for a large thing's parts, not used yet (LargeNow)

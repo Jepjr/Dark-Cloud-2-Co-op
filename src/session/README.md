@@ -18,7 +18,8 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   last, for every copy; numbered anew where a copy comes back. Selftest case words.
 - kept_words.hpp (s9-words-kept, DC1's coop_items_tell.cpp g_known): KeptWords, the world's words this copy keeps until each player
   has them in: whom to tell, what to give this copy's group, when to let go, the most it holds; WordsMark, "these are in here"
-  (wire kWorldHad). The link drives it; no step reads it. Selftest case words.
+  (wire kWorldHad). The link drives it; no step reads it. With three seats or more (MoreThanTwo) every find is named as it is made, and one cut off is told
+  the group's words from its first lacked frame under those names (LackedBy, StoodAt; rejoin-numbers). Selftest case words.
 - lockstep.hpp: session::Lockstep, one group's lockstep on the world's frame (plan.md K10): an own player's input read before
   frame F is its input for F + delay (a setting, kDefaultDelay 2 frames); a frame is taken only with every counted member's
   input, its commands applied to the member table; each copy's frame sums in named parts, the totals told, a differing total
@@ -30,7 +31,7 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   kPartsAsk and kPartsSay; every byte read through the checked reader. The link (src\link) holds it and feeds the game.
   Leaving (s7-leave): Leave(why) puts each own player's out on its next frame and says kLeave (LeaveWord, on the channel; Flush
   waits for its answer, kAnswersMs at most; a held player's quit: the leader names it left at once; one that went on, through a door: out as parted
-  by the leader's word, from the first of the group's frames its copy lacks, LeaveWord::lacks, or as dropped where those were told another already, ToldAlready: s7-went-on-while-held, DC1 DCO-877) before anything
+  by the leader's word, from the first of the group's frames its copy lacks, LeaveWord::lacks, or as dropped where, with two seats, those were told another already, ToldAlready: s7-went-on-while-held, DC1 DCO-877) before anything
   is torn down, taken whenever it comes (after a drop too: named left). The Leave carries DC1's why (s7-leave-release,
   LeaveWhy; DCO-142, DCO-961: read by its why, never as a plain leave): left, ended (the session's first player quit: the
   session is over; from any other player it is read as left), gave up, went on (no one gone: its out is parted); a copy cut

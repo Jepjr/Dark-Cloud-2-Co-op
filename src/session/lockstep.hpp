@@ -289,6 +289,16 @@ struct Desync {
     PlayerNo      from; // the player whose copy said them
 };
 
+// Whether a third player may be told what one cut off asks for later: every find has its name from the start then (kept_words.hpp ForMore). By the session's
+// seats, the same on every copy, never by a count of who is in.
+inline bool MoreThanTwo(wire::PlayerSet session) {
+    int many = 0;
+    for (PlayerNo player : AllPlayers()) {
+        many += session.Has(player) ? 1 : 0;
+    }
+    return many > 2;
+}
+
 struct FrameMessage;
 class Lockstep {
 public:

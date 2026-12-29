@@ -68,6 +68,30 @@ public:
     static constexpr std::size_t kMostHeard = 2 * (kMost + kMostLarge);
     static constexpr int         kLargeAhead = 128;  // of those, told a player and not said to be in: less than goes in in kTellAgain
 
+    // Three or more may play (s14-named-gone's bound; DC1 coop_items_tell.cpp g_known: a change has one id for good, and a list of who has it): the group
+    // names every find as it makes it, and a player cut off is told the group's own words from its first missed frame on, under their first names. So what
+    // went in here is kept as long as a cut to come may ask for it, though everybody has it. With two, nobody could have been told those words, and nothing
+    // is kept for it (kept_looks.hpp).
+    void ForMore(bool more) {
+        more_ = more;
+    }
+    // The frame whose step or commands the next words come of.
+    void At(Tick frame) {
+        at_ = more_ ? frame : -1;
+    }
+    // The group's epoch from that frame on.
+    void Epoch(std::uint32_t epoch, Tick from);
+    // The player lacks what went in here from that frame on: its copy was cut off before it (OutCommand::lacks).
+    void LackedBy(PlayerNo player, Tick from);
+    // Where every player's count stood in the epoch of that frame, as it began: for the copy cut off, whose own finds took those numbers since. Nothing: this
+    // copy was not here then.
+    struct Counts {
+        std::uint32_t epoch = 0;
+        std::uint32_t number[kMaxPlayers] = {}, large[kMaxPlayers] = {};
+    };
+    std::optional<Counts>          StoodAt(const WordsHad &had, Tick from) const;
+    static std::vector<WorldCommand> Said(const Counts &counts, wire::PlayerSet session); // as they are said, a word a player, in order
+    static bool PutStood(const WorldCommand &words, WordsHad &had); // ... and put in, by the cut group's own command; false: no such word
     // This copy's group found it (in its record and its table already). has: the players in the group.
     void Found(const WorldCommand &words, wire::PlayerSet has);
     // Another group's copy told it. False: kept already, or no room (kMostHeard).
@@ -93,6 +117,10 @@ public:
 
     // Lets go of what is in here and in with every player apart. Answers how many went past kMost (a bug of nobody answering: said).
     std::size_t LetGo(const WordsHad &had, wire::PlayerSet apart);
+    // The newest frame whose words went past kMost: who lacks from there or before can no longer be told all (Lockstep::ToldThrough).
+    Tick Gone() const {
+        return gone_;
+    }
     // This copy is in another group from here (a return): what it told and gave is to be told and given anew.
     void Moved();
 
@@ -105,7 +133,9 @@ public:
     std::size_t TakeMost() { // the most kept at one time since the last ask
         return std::exchange(most_, kept_.size());
     }
-    std::vector<unsigned char> Bytes() const;                  // the whole list, for an arriver
+    // The whole list, for an arriver. It knows no frame of before it came, so a player dropped by then has none of these: told what it had too, that one
+    // finds it in.
+    std::vector<unsigned char> Bytes() const;
     // ... put beside this copy's own; false: malformed, or a player's who is not in the session: none taken.
     bool Take(const unsigned char *bytes, std::size_t size, wire::PlayerSet session);
 
@@ -117,11 +147,16 @@ private:
         Tick            lacked = -1;                // the frame this copy first saw its group lack it
         Tick            given = -1;                 // ... and last gave it
         bool            whole = false;              // its look's words from here to the last are all kept
+        Tick            in_at = -1;                 // the frame it went in here (-1: not yet, or in another group)
     };
-    bool  Add(const WorldCommand &words, wire::PlayerSet has); // in its stream's order
+    bool  Add(const WorldCommand &words, wire::PlayerSet has, Tick in_at = -1); // in its stream's order
 
     std::deque<Kept> kept_;
     std::size_t      most_ = 0;
+    std::deque<std::pair<Tick, std::uint32_t>> epochs_; // the group's, each from its frame, as far back as a cut may ask
+    Tick             at_ = -1, gone_ = -1;
+    wire::PlayerSet  dropped_; // who is, as LetGo last saw (three or more)
+    bool             more_ = false;
     bool             heard_said_ = false, streams_said_ = false; // each bound said once
 };
 

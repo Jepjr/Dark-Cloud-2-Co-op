@@ -92,6 +92,8 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   a copy that comes back takes the parting's frame again and numbers alike (s14-return-looks; row test_drop_kept_list_long).
   One cut off past the gone rule is named gone there, and parts in place all the same once it is heard again and says it was cut (session Lockstep::PartsAfter):
   while somebody is named gone every look is kept, up to kDroppedMost (s14-named-gone; row test_drop_kept_named_gone).
+  With three seats or more nothing is named again for it: the group says how its counts stood at the first frame that copy lacks (TellCut, ThingSay::kStood), and its
+  words of that epoch wait for that (core WordsHad::closed; rejoin-numbers). With two: TellKeptFrom.
   Nobody is offered a state while an out or an In of its own is decided and not taken (MakeOffers, Lockstep::Serves). Row test_world_words_hearer_gone_town.
   A town's buildings and the parts held go the same way, each by its id (sync-items; FindThings, NumberThings): in once they are in the
   shared table, where they wait while an event, the Georama mode or a house has the town in hand.

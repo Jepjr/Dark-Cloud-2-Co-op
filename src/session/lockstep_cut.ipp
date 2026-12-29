@@ -181,6 +181,9 @@ void Lockstep::SayCut(Tick from) {
 // Whether what this group did from `lacks` on cannot be told one player alone any more: PartsAfter says why.
 bool Lockstep::ToldAlready(Tick lacks) const {
     bool told = lacks <= told_through_;
+    if (MoreThanTwo(settings_.session)) {
+        return told; // (each find has one name, and who came since has the list of them: only words let go for want of room are gone)
+    }
     for (PlayerNo came : AllPlayers()) {
         told = told || (InNow().Has(came) && members_.Now().pads_from[came.row()] > lacks);
     }
@@ -198,7 +201,8 @@ void Lockstep::PartsAfter(PlayerNo player, Tick lacks) {
     }
     // Not where those frames cannot be told it alone: what was found in them was told another player already, under numbers of its own, or a copy came
     // since that has none of them. Told anew, a kill counted twice for the third (measured: 9 or 12 for 6), and this one waited for a number that
-    // never comes. It stays gone then, as before, its way back a rejoin: a bound, no mend (ledger).
+    // never comes. It stays gone then, its way back a rejoin. With three or more every find has one name and that is over (link TellCut): only what was let go for
+    // want of room is not to be told.
     // (nor one put out again before it stood here: this group's looks from its first cut on were not all kept while it was in)
     if (ToldAlready(lacks) || lacks < gone.counted) {
         Tell("row: link gone stays player=" + std::to_string(player.number()) + " lacks=" + std::to_string(lacks) + " told=" + std::to_string(told_through_) + " next=" + std::to_string(next_));

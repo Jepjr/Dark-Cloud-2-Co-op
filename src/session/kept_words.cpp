@@ -6,6 +6,7 @@
 #include <limits>
 
 #include "coop/core/log_line.hpp"
+#include "coop/session/kept_looks.hpp"
 
 namespace coop::session {
 namespace {
@@ -55,7 +56,7 @@ bool Large(const WorldCommand &words) {
 }
 } // namespace
 
-bool KeptWords::Add(const WorldCommand &words, wire::PlayerSet has) {
+bool KeptWords::Add(const WorldCommand &words, wire::PlayerSet has, Tick in_at) {
     auto before = kept_.end(); // (its stream lies in order, so from the end it is found, or known not to be there, at the first not after it)
     for (auto at = kept_.end(); at != kept_.begin();) {
         --at;
@@ -64,6 +65,7 @@ bool KeptWords::Add(const WorldCommand &words, wire::PlayerSet has) {
         }
         if (at->words.number == words.number) {
             at->has = at->has.With(has);
+            at->in_at = std::max(at->in_at, in_at);
             return false;
         }
         if (at->words.number < words.number) {
@@ -73,6 +75,7 @@ bool KeptWords::Add(const WorldCommand &words, wire::PlayerSet has) {
     }
     const bool next = before != kept_.end() && before->words.number == words.number + 1;
     Kept       one{words, has};
+    one.in_at = in_at;
     one.whole = !More(words) || (next && before->whole);
     auto          at = kept_.insert(before, one);
     std::uint32_t number = words.number;
@@ -92,7 +95,7 @@ bool KeptWords::Add(const WorldCommand &words, wire::PlayerSet has) {
 }
 
 void KeptWords::Found(const WorldCommand &words, wire::PlayerSet has) {
-    Add(words, has);
+    Add(words, has, at_);
 }
 
 bool KeptWords::Heard(const WorldCommand &words) {
@@ -106,11 +109,91 @@ bool KeptWords::Heard(const WorldCommand &words) {
 }
 
 void KeptWords::Given(const WorldCommand &words) {
-    Add(words, {});
+    Add(words, {}, at_);
+}
+
+void KeptWords::Epoch(std::uint32_t epoch, Tick from) {
+    if (!more_ || (!epochs_.empty() && epochs_.back().second == epoch)) {
+        return;
+    }
+    epochs_.emplace_back(from, epoch);
+    while (epochs_.size() > 64) { // (a cut asks for one of the last hold's length, or of a drop's: a few)
+        epochs_.pop_front();
+    }
+}
+
+void KeptWords::LackedBy(PlayerNo player, Tick from) {
+    for (Kept &kept : kept_) {
+        if (kept.in_at >= from) {
+            kept.has = kept.has.Without(wire::PlayerSet::Of(player));
+            kept.told[player.row()] = 0;
+        }
+    }
+}
+
+std::optional<KeptWords::Counts> KeptWords::StoodAt(const WordsHad &had, Tick from) const {
+    std::optional<Counts> stood;
+    for (const auto &[since, epoch] : epochs_) {
+        if (since < from) { // (one that began on that very frame is one that copy never was in)
+            stood = Counts{epoch, {}, {}};
+        }
+    }
+    if (!stood) {
+        return std::nullopt;
+    }
+    for (PlayerNo player : AllPlayers()) {
+        for (const bool large : {false, true}) {
+            const std::uint32_t of = large ? WordsHad::LargeEpoch(stood->epoch) : stood->epoch;
+            std::uint32_t       number = had.NumberOf(player, of);
+            for (const Kept &kept : kept_) {
+                if (kept.words.player == player && kept.words.epoch == of && kept.in_at >= from) {
+                    number = std::min(number, kept.words.number - 1);
+                }
+            }
+            (large ? stood->large : stood->number)[player.row()] = number;
+        }
+    }
+    return stood;
+}
+
+std::vector<WorldCommand> KeptWords::Said(const Counts &counts, wire::PlayerSet session) {
+    std::vector<WorldCommand> said;
+    for (PlayerNo player : AllPlayers()) {
+        if (!session.Has(player)) {
+            continue;
+        }
+        WorldThing thing{ThingSay::kStood, 0, 1, counts.epoch, {}}; // (rev: more follow)
+        for (int i = 0; i < 4; ++i) {
+            thing.bytes[static_cast<std::size_t>(i)] = static_cast<unsigned char>(counts.number[player.row()] >> i * 8);
+            thing.bytes[static_cast<std::size_t>(4 + i)] = static_cast<unsigned char>(counts.large[player.row()] >> i * 8);
+        }
+        said.push_back(WorldCommand{player, 1, 1, 0, {}, thing});
+    }
+    if (!said.empty()) {
+        said.back().thing->rev = 0;
+    }
+    return said;
+}
+
+bool KeptWords::PutStood(const WorldCommand &words, WordsHad &had) {
+    if (!words.thing || words.thing->say != ThingSay::kStood) {
+        return false;
+    }
+    const auto at = [&](std::size_t from) {
+        std::uint32_t value = 0;
+        for (std::size_t i = 0; i < 4; ++i) {
+            value |= static_cast<std::uint32_t>(words.thing->bytes[from + i]) << i * 8;
+        }
+        return value;
+    };
+    if (words.thing->id <= std::numeric_limits<std::uint32_t>::max()) {
+        had.Stood(words.player, static_cast<std::uint32_t>(words.thing->id), at(0), at(4), words.thing->rev == 0);
+    }
+    return true;
 }
 
 std::vector<WorldCommand> KeptWords::Arrives(const WorldCommand &words, WordsHad &had) {
-    if (had.Has(words.player, words.epoch, words.number)) {
+    if (had.Closed(words.epoch) || had.Has(words.player, words.epoch, words.number)) {
         return {};
     }
     if (words.number != had.HereOf(words.player, words.epoch) + 1) {
@@ -168,7 +251,7 @@ std::vector<WorldCommand> KeptWords::ToGive(PlayerNo giver, std::optional<Player
     std::vector<WordsMark>    next; // each stream's number to come, what is on its way counted
     for (Kept &kept : kept_) {
         const WorldCommand &words = kept.words;
-        if (words.number <= had.HereOf(words.player, words.epoch)) {
+        if (had.Closed(words.epoch) || words.number <= had.HereOf(words.player, words.epoch)) {
             continue;
         }
         const bool big = Large(words);
@@ -206,8 +289,11 @@ bool KeptWords::Lacks(const WordsHad &had, PlayerNo player) const {
 }
 
 std::size_t KeptWords::LetGo(const WordsHad &had, wire::PlayerSet apart) {
+    dropped_ = more_ ? wire::PlayerSet::FromBits(had.apart.Dropped()).value_or(wire::PlayerSet()) : wire::PlayerSet();
+    const bool dropped = !dropped_.empty(); // (its copy may live and part after all, however late: KeptLooks::Keep)
     std::erase_if(kept_, [&](const Kept &kept) {
-        return had.Has(kept.words.player, kept.words.epoch, kept.words.number) && apart.Without(kept.has).empty();
+        const bool a_cut_may_ask = more_ && kept.in_at >= 0 && (dropped || kept.in_at >= at_ - kLooksKept);
+        return !a_cut_may_ask && had.In(kept.words.player, kept.words.epoch, kept.words.number) && apart.Without(kept.has).empty();
     });
     std::size_t over = 0;
     for (const bool large : {false, true}) { // (the oldest of each past its most)
@@ -216,7 +302,9 @@ std::size_t KeptWords::LetGo(const WordsHad &had, wire::PlayerSet apart) {
                                                   kept.words.number > had.HereOf(kept.words.player, kept.words.epoch));
         };
         for (auto many = static_cast<std::size_t>(std::ranges::count_if(kept_, of)); many > (large ? kMostLarge : kMost); --many, ++over) {
-            kept_.erase(std::ranges::find_if(kept_, of));
+            const auto goes = std::ranges::find_if(kept_, of);
+            gone_ = std::max(gone_, goes->in_at);
+            kept_.erase(goes);
         }
     }
     return over;
@@ -225,15 +313,17 @@ std::size_t KeptWords::LetGo(const WordsHad &had, wire::PlayerSet apart) {
 void KeptWords::Moved() {
     for (Kept &kept : kept_) {
         std::fill(std::begin(kept.told), std::end(kept.told), Tick{0});
-        kept.lacked = kept.given = -1;
+        kept.lacked = kept.given = kept.in_at = -1;
     }
+    epochs_.clear(); // (that group's frames are other ones)
+    gone_ = -1;
 }
 
 std::vector<unsigned char> KeptWords::Bytes() const {
     std::vector<unsigned char> bytes(kept_.size() * (1 + 2 + kMaxCommandBytes));
     wire::Writer               w(bytes.data(), bytes.size());
     for (const Kept &kept : kept_) {
-        w.put(kept.has.bits());
+        w.put(kept.has.Without(dropped_).bits());
         WriteCommand(w, Make(kept.words));
     }
     bytes.resize(w.size());
@@ -255,7 +345,7 @@ bool KeptWords::Take(const unsigned char *bytes, std::size_t size, wire::PlayerS
         read.emplace_back(*words, *has);
     }
     for (const auto &[words, has] : read) {
-        Add(words, has);
+        Add(words, has, 0); // (in before any frame of this copy's: kept as long as a cut to come may ask, LetGo)
     }
     return r.ok();
 }

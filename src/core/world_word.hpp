@@ -237,6 +237,7 @@ enum class ThingSay : std::uint8_t {
     kFishPart,
     kFishGone,
     kTalkSilent, // a player apart whose copy answers nothing any more (id: its row): its half-done talk holds no save (its leader's copy to its own group alone)
+    kStood, // to a copy cut off, by the group it was cut from: a player's counts in the epoch (id) as that copy's first missed frame began (session KeptWords::Stood); to its own group it is that copy's own word
     kCount
 };
 // Said in a stream of their own beside the plain words' (words_had.hpp LargeEpoch), so no word waits behind some hundreds of them.
@@ -250,7 +251,7 @@ constexpr bool FishThing(ThingSay say) {
 }
 // A player's own word to its own group (its input), never told between groups.
 constexpr bool OwnThing(ThingSay say) {
-    return say == ThingSay::kApart || say == ThingSay::kTalkSilent || (say >= ThingSay::kOwnShot && say <= ThingSay::kOwnPictureSort);
+    return say == ThingSay::kApart || say == ThingSay::kTalkSilent || say == ThingSay::kStood || (say >= ThingSay::kOwnShot && say <= ThingSay::kOwnPictureSort);
 }
 inline constexpr std::size_t kThingBytes = 40;
 struct WorldThing {

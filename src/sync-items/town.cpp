@@ -466,6 +466,7 @@ bool PutIn(Going &going, const WorldThing &thing) {
         case ThingSay::kFishPart:
         case ThingSay::kFishGone:
         case ThingSay::kTalkSilent:
+        case ThingSay::kStood:
         case ThingSay::kCount: break;
     }
     return true;

@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 #include <iterator>
+#include <utility>
 #include <vector>
 
 #include "coop/core/apart.hpp"
@@ -42,6 +43,9 @@ struct WordsHad {
     // build itself, so the count is never known without it (DC1 coop_worlds.cpp FloorCountsNow, its build's number beside its rand).
     static constexpr int kFloors = WorldWhatPlaces(WorldWhat::kVisits) + 1;
     std::uint16_t        builds[kFloors] = {};
+    // The epoch this group was cut off in (0: none, or its counts are said): its last numbers were given to other finds by the group it was cut from. No word
+    // of it goes in till that group says where each count stood at the first frame this one lacks (Stood), or till nobody is apart who could (Opens).
+    std::uint32_t        closed = 0;
     std::uint32_t        clock = 0; // the furthest clock of another group heard and not in the record yet (a scene runs here: sync-world SettleClock; 0: none)
 
     std::uint32_t NumberOf(PlayerNo player, std::uint32_t of) const {
@@ -56,19 +60,42 @@ struct WordsHad {
     bool Has(PlayerNo player, std::uint32_t of, std::uint32_t number) const {
         return number <= NumberOf(player, of);
     }
+    // Whether the epoch's words wait: one closed, or the stream for large things beside it.
+    bool Closed(std::uint32_t of) const {
+        return closed != 0 && (of == closed || of == LargeEpoch(closed));
+    }
+    // In here, and known to be the word the other groups mean.
+    bool In(PlayerNo player, std::uint32_t of, std::uint32_t number) const {
+        return !Closed(of) && Has(player, of, number);
+    }
+    // A player's counts of the closed epoch, as the group it was cut from says them. last: with them all are said.
+    void Stood(PlayerNo player, std::uint32_t of, std::uint32_t number, std::uint32_t large, bool last) {
+        if (closed == 0 || of != closed) {
+            return; // (said by each copy of that group: the first is taken)
+        }
+        for (const auto &[stream, count_] : {std::pair{of, number}, std::pair{LargeEpoch(of), large}}) {
+            if (Stream *at = const_cast<Stream *>(Find(player, stream)); at != nullptr) {
+                at->number = at->here = count_;
+            } else if (count_ != 0) {
+                Line(Stream{stream, count_, static_cast<std::uint32_t>(player.number()), count_});
+            }
+        }
+        closed = last ? 0 : closed;
+    }
+    void Opens() { // (at this group's own counts)
+        closed = 0;
+    }
     // The word goes in now: false when it is in already, or when one before it is not.
     bool Put(PlayerNo player, std::uint32_t of, std::uint32_t number) {
-        if (Has(player, of, number) || number != NumberOf(player, of) + 1) {
+        if (Closed(of) || Has(player, of, number) || number != NumberOf(player, of) + 1) {
             return false;
         }
-        Stream *stream = const_cast<Stream *>(Find(player, of));
-        if (stream == nullptr) {
-            if (count == kMost) {
-                MakeRoom();
-            }
-            stream = &streams[count++];
+        const Stream now{of, number, static_cast<std::uint32_t>(player.number()), std::max(number, HereOf(player, of))};
+        if (Stream *stream = const_cast<Stream *>(Find(player, of)); stream != nullptr) {
+            *stream = now;
+        } else {
+            Line(now);
         }
-        *stream = Stream{of, number, static_cast<std::uint32_t>(player.number()), std::max(number, HereOf(player, of))};
         return true;
     }
     // The next word of a look whose last is still to come: here on every copy of the group, in on none.
@@ -142,7 +169,7 @@ struct WordsHad {
         for (std::size_t word = 0; word < kApartWords; ++word) { // (the low one first)
             put(static_cast<std::uint32_t>(static_cast<std::uint64_t>(apart.Packed()) >> 32 * word));
         }
-        for (const std::uint32_t value : {parted, static_cast<std::uint32_t>(count), clock}) {
+        for (const std::uint32_t value : {parted, static_cast<std::uint32_t>(count), clock, closed}) {
             put(value);
         }
         for (int i = 0; i < count; ++i) {
@@ -164,7 +191,7 @@ struct WordsHad {
         };
         constexpr std::uint32_t kAll = (1u << kMaxPlayers) - 1u;
         constexpr std::size_t kBuilds = static_cast<std::size_t>(kFloors) * 4;
-        constexpr std::size_t kParted = 2 + kApartWords, kCount = kParted + 1, kClock = kCount + 1, kHead = kClock + 1;
+        constexpr std::size_t kParted = 2 + kApartWords, kCount = kParted + 1, kClock = kCount + 1, kClosed = kClock + 1, kHead = kClosed + 1;
         if (size < kHead * 4 || at(kCount) > static_cast<std::uint32_t>(kMost) || size != kHead * 4 + static_cast<std::size_t>(at(kCount)) * 16 + kBuilds || at(1) > kAll) {
             return false;
         }
@@ -181,6 +208,7 @@ struct WordsHad {
         read.parted = at(kParted);
         read.count = static_cast<std::int32_t>(at(kCount));
         read.clock = at(kClock);
+        read.closed = at(kClosed);
         for (int i = 0; i < read.count; ++i) {
             const std::size_t from = kHead + static_cast<std::size_t>(i) * 4;
             read.streams[i] = Stream{at(from), at(from + 1), at(from + 2), at(from + 3)};
@@ -200,6 +228,12 @@ struct WordsHad {
     }
 
 private:
+    void Line(const Stream &stream) {
+        if (count == kMost) {
+            MakeRoom();
+        }
+        streams[count++] = stream;
+    }
     // The oldest stream of the player with the most goes, never one this group numbers its own finds in: a copy that makes epochs up pushes out
     // its own first, and this group's count never begins again (its words would be taken for ones already in). The same on every copy.
     void MakeRoom() {

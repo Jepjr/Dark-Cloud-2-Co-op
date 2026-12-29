@@ -35,7 +35,7 @@ void KeepLook(Link &l, sync::Changed changed, sync::ThingsSaid things, const Wor
     if (CutBefore(l) || (changed.empty() && things.empty())) {
         return;
     }
-    if (sync::Had().apart.Any()) {
+    if (sync::Had().apart.Any() && !session::MoreThanTwo(l.start.session)) {
         l.lockstep->ToldThrough(l.words.kept_looks.step()); // (numbered as it is found, for who is apart: PartsAfter)
     }
     l.words.kept_looks.Keep(Link::Words::Look{std::move(changed), std::move(things), sync::Had().epoch, before, NumbersNow(true)}, SomebodyDropped());
@@ -170,6 +170,23 @@ void TellSinceCut(Link &l) {
     l.words.beside.reset();
 }
 
+// Three or more: a player cut off parts in place, its copy lacking this group's frames from `from` on. It is told what went in here since by the names all
+// those words have, whoever else was told them (DC1 coop_items_tell.cpp g_known: who has it changes, never its id). And how the counts of that frame's epoch
+// stood then, as that copy named finds of its own in it: said by every copy of this group that was here, before any word of it.
+void TellCut(Link &l, PlayerNo player, session::Tick from) {
+    l.words.kept.LackedBy(player, from);
+    const std::optional<session::KeptWords::Counts> stood = l.words.kept.StoodAt(sync::Had(), from);
+    if (stood && !Replays(l, l.lockstep->Next() - 1)) {
+        for (const session::WorldCommand &one : session::KeptWords::Said(*stood, l.start.session)) {
+            unsigned char bytes[session::kCtlWordMost];
+            wire::Writer  out(bytes);
+            session::WriteCommand(out, session::Make(one));
+            l.ctl->Say(wire::PlayerSet::Of(player), wire::Kind::kWorldWords, out);
+        }
+    }
+    coop::LogTold(g_told, "row: world words lacked player=" + std::to_string(player.number()) + " from=" + std::to_string(from) + " epoch=" + std::to_string(stood ? stood->epoch : 0));
+}
+
 // What the kept looks found from `from` on, told under `group`'s numbers: a cut copy's (TellSinceCut), and on the side it was cut from, what that
 // group did from the first of its frames the cut copy lacks, as it parts that copy's players in place (FollowApart; DC1 coop_worlds.cpp DropApart:
 // what each does from the drop goes to the other). That side knows the frame from the cut copy's own word (Lockstep::SayCut): nothing waits aside.
@@ -184,7 +201,9 @@ void TellKeptFrom(Link &l, session::Tick from, wire::PlayerSet group) {
         coop::LogLine("link: a parting tells from frame %lld, and this copy has no look of the frames through %lld: %zu kept\n", static_cast<long long>(from),
                       static_cast<long long>(gone), looks);
     }
-    l.lockstep->ToldThrough(l.words.kept_looks.step());
+    if (!session::MoreThanTwo(l.start.session)) {
+        l.lockstep->ToldThrough(l.words.kept_looks.step());
+    }
     bool        first = true;
     std::size_t bytes = 0; // (of the looks told, for the row's line)
     for (auto &[frame, look] : l.words.kept_looks.Take(from)) {
