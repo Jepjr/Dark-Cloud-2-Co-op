@@ -27,6 +27,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
     if (g_row.seated == 0) {
         LiveFrame(frame); // (no link yet, the lobby's: each copy by its own frames)
         EndFishing(); // (a host who fishes alone before a friend comes: DC2_ROW_FISH_END)
+        CatchAlone(row_tick);
         return;
     }
     EndingLines(row_tick); // (the title too, where nobody has a place)

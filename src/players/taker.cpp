@@ -708,6 +708,19 @@ void CatchWindowIn(PlayerNo view) {
 void CatchWindowOut() {
     fisher::WindowOut();
 }
+void StepCatchWindow() {
+    if (CurrentPlace() == Place::kTown) {
+        fisher::StepWindow();
+    }
+}
+void StepCatchesBeside() {
+    const std::optional<PlayerNo> drawn = fisher::WindowOwner();
+    for (const PlayerNo player : Fishers()) {
+        if (player != drawn) {
+            fisher::With(player, fisher::StepWindow);
+        }
+    }
+}
 std::optional<PlayerNo> CatchWindowOwner() {
     return fisher::WindowOwner();
 }

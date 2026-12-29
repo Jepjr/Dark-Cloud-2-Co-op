@@ -124,6 +124,7 @@ void CoopSeamShotDraw(int begins) {
     if (!EventViewIn(*view)) { // (the whole screen is its player's event's: the camera, the windows, the characters)
         CatchWindowIn(*view);
     }
+    StepCatchesBeside(); // (the floor's draw steps the window that is in)
 }
 
 // (An event's sprites and windows lie in its slot: those that are in are this view's.)

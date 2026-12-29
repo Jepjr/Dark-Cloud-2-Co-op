@@ -758,6 +758,10 @@ bool                    AsFisher(PlayerNo player, const std::function<void()> &b
 // Around a copy's draw of the place: the window its player's catch is shown in, its own; and whose the scene's window 1 is now (nothing: the place's).
 void                    CatchWindowIn(PlayerNo view);
 void                    CatchWindowOut();
+// The scene's windows open and close by a step the town (EditStep) and a floor (its draw) give the ones that are in: a fisher's lies in its slot then. StepCatchWindow:
+// the fisher's whose pass runs, in a town, once a tick on every copy. StepCatchesBeside: on a floor, after CatchWindowIn: every fisher's this copy's draw does not step.
+void                    StepCatchWindow();
+void                    StepCatchesBeside();
 std::optional<PlayerNo> CatchWindowOwner();
 int  AsSubGameTaker(const std::function<int()> &block);
 bool ForEachFisher(const std::function<void()> &block); // the block with each fisher's fishing in (a draw's); false: nobody fishes

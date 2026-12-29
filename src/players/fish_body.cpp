@@ -548,6 +548,9 @@ int CoopSeamSubGameBody(int (*once)(int, SubGameInfo *), int type, SubGameInfo *
                 *answer = got;
             }
         }
+        if (second) {
+            StepCatchWindow(); // (EditStep stepped the place's just before this)
+        }
         g_fish_routing = false;
     };
     if (InPass()) {

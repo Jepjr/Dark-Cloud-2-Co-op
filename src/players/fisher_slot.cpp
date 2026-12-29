@@ -274,6 +274,12 @@ void WindowOut() {
     }
 }
 
+void StepWindow() {
+    if (ClsMes *const mes = g_fisher_in && PlaceScene() != nullptr ? PlaceScene()->GetMessage(1) : nullptr; mes != nullptr) {
+        mes->Step();
+    }
+}
+
 std::optional<PlayerNo> WindowOwner() {
     return g_fisher_in && SlotOf(*g_fisher_in).fishes ? g_fisher_in : g_window_shown;
 }

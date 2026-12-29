@@ -110,6 +110,28 @@ void FishShot(const char *what, coop::PlayerNo player, long long tick) {
     SayFish("shot", player, tick, name + " ok=" + (ok ? "1" : "0"));
 }
 
+// The scene's window a catch is told in, as the globals hold it: its message, how far it is open (0 to 1), its letters and its width.
+std::string CatchWindowNow() {
+    const ClsMes *const mes = GetMainScene() != nullptr ? GetMainScene()->GetMessage(1) : nullptr;
+    return mes == nullptr ? "none" : "message=" + std::to_string(mes->mes_no) + " open=" + std::to_string(mes->fade) + " letters=" + std::to_string(mes->char_num) + " width=" + std::to_string(mes->fukidashi_w);
+}
+
+// DC2_ROW_CATCH=<tick>: the plain game, one copy (DC2_ROW_ALONE=1): the fishing its own menu started catches the game's first fish then, by the game's own
+// InitSuccess, and 180 ticks later "row: fish window alone ..." and a picture say how the game alone tells it.
+void CatchAlone(long long tick) {
+    static const char *const at = std::getenv("DC2_ROW_CATCH"); // CONST: the row's own setup
+    if (at == nullptr || GetMainScene() == nullptr || SubGameRunning() == 0 || GetSubGameNo() != SUBGAME_FISHING) {
+        return;
+    }
+    const long long since = tick - std::atoll(at);
+    if (since == 0 && InitSuccess(GetMainScene()) != 0) {
+        SetNextMode(FISHING_CHARA_MODE_SUCCESS);
+    } else if (since == 180) {
+        Say("row: fish window alone tick=" + std::to_string(tick) + " " + CatchWindowNow());
+        FishShot("alone", *coop::PlayerNo::FromNumber(1), tick);
+    }
+}
+
 // Every fish in the player's own bag.
 std::string FishInBag(coop::PlayerNo player) {
     std::string fish = "fish:";
@@ -284,6 +306,11 @@ void FishRow(const LocalRow::Setup &setup, long long at, long long tick) {
         case FishPhase::kCatch:
             if (frame == 60 || frame == 180) {
                 FishShot(frame == 60 ? "lift" : "catch", *player, tick);
+                if (coop::BeginOwnPass(*player)) {
+                    const std::string window = CatchWindowNow();
+                    coop::EndOwnPass();
+                    SayFish("window", *player, tick, window);
+                }
             } else if (frame == 200) { // (the game's own way out, as DC2_ROW_FISH_END's)
                 SayFish("bag", *player, tick, FishInBag(*player));
                 SayFish("holds", *player, tick, "fish=" + std::to_string(seen.fish) + " struck=" + std::to_string(fisher.fish) + " rod=" + std::to_string(seen.rod) + " bait=" + std::to_string(seen.bait));

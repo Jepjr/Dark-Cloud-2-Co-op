@@ -35,6 +35,7 @@ bool AnyHeld();
 void WindowIn(PlayerNo player);
 void WindowOut();
 std::optional<PlayerNo> WindowOwner();
+void StepWindow(); // the game's own step of it, with its fisher in: it opens, tells its words and shuts by that alone
 void RoomsReserved(mgCMemory *arena); // (as a town or a dungeon is ready, a session open or not: alike on every copy)
 void ResetRooms();
 void ResetWindowShown();
