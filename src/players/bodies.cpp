@@ -170,6 +170,7 @@ struct PlaceState {
         int        texb = -1;
     } game_storage;
     std::array<CActionChara *, kParts> game_parts{}; // the game's own body's six objects (JoinPlace): the storage's, whoever's body lies in it
+    bool       game_had = false; // ... and whether one lay in it at the last look (GoneBodiesOut)
     mgCMemory *game_arena = nullptr; // ... and where the game made them: in a town another arena than the rooms' (editloop.cpp:793)
     ComesIn    comes_in; // who waits outside the place, as the last frame's end said (ComersLook)
 };
@@ -316,6 +317,7 @@ void NewPlace(Place place, CScene *scene, mgCMemory *arena) {
     g_place.game_storage = {};
     g_place.game_parts = {};
     g_place.game_arena = nullptr;
+    g_place.game_had = false;
     g_place.comes_in = {};
     g_place.game = -1;
     g_place.badge.reset();
@@ -1844,16 +1846,14 @@ namespace {
 // PrepareUnitReload, the texture block, GetCharaMemAllocPtr's resets): the storage is then as one never used. The six objects stay, the
 // place's own, with no model. A room alone can be named here, never the game's own body's storage: the game lends the rest of that one's first
 // stack to whoever fishes in a town (editloop.cpp:1360 FishingBuff), and a stack with no memory there ends the program.
-void EmptyRoom(Room &room) {
+void EmptyRoom(const LoadsInto &into) {
     CScene *scene = g_place.scene;
-    room.trail.stSetBuffer(nullptr, 0); // (its bytes are a workspace's of the room's)
-    room.trail.stReset();
     alignas(16) unsigned char aside[kParts][sizeof(CSceneCharacter)];
     for (int i = 0; i < kParts; ++i) {
         std::memcpy(aside[i], static_cast<void *>(&scene->chara[i]), sizeof(CSceneCharacter));
         ::new (static_cast<void *>(&scene->chara[i])) CSceneCharacter();
-        if (room.parts[i] != nullptr) {
-            scene->AssignChara(i, dc2::scene::CharacterResource::FromArena(*g_place.arena, *static_cast<CActionChara *>(room.parts[i])));
+        if (into.parts[i] != nullptr) {
+            scene->AssignChara(i, dc2::scene::CharacterResource::FromArena(*into.arena, *into.parts[i]));
         }
     }
     dc2::character::PrepareUnitReload(*scene);
@@ -1861,13 +1861,12 @@ void EmptyRoom(Room &room) {
         std::destroy_at(&scene->chara[i]);
         std::memcpy(static_cast<void *>(&scene->chara[i]), aside[i], sizeof(CSceneCharacter));
     }
-    mgTexManager.DeleteBlock(room.texb);
-    room.buffer.stReset();
+    mgTexManager.DeleteBlock(into.texb);
+    into.buffer->stReset();
     for (int i = 0; i < kStacks; ++i) {
-        room.stacks[i].stSetBuffer(nullptr, 0);
-        room.stacks[i].stReset();
+        into.stacks[i].stSetBuffer(nullptr, 0);
+        into.stacks[i].stReset();
     }
-    room.used = false;
 }
 
 } // namespace
@@ -1881,8 +1880,17 @@ void GoneBodiesOut() {
         if (!room.ready || !room.used || room.user >= 0) {
             continue;
         }
-        EmptyRoom(room);
+        room.trail.stSetBuffer(nullptr, 0); // (its bytes are a workspace's of the room's)
+        room.trail.stReset();
+        EmptyRoom(Into(room));
+        room.used = false;
         Say("players: room %d emptied: nobody's body is in it (%.1f ms)", static_cast<int>(&room - g_place.rooms), MsSince(start));
+    }
+    // (in a town whoever fishes has that memory lent: after it)
+    if (rooms::GameRoomToEmpty(g_place.game_had, RoomsHere(), RoomFree(kGameRoom) && !BodyBuilds() && (g_place.place == Place::kDungeon || SubGameRunning() == 0))) {
+        const MenuStorage games = GameStorage();
+        EmptyRoom({g_place.game_parts.data(), g_place.game_arena, games.buffer, games.stacks, games.texb, true});
+        Say("players: the game's own room emptied: nobody's body is in it (%.1f ms)", MsSince(start));
     }
 }
 

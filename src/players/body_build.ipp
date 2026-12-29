@@ -146,8 +146,8 @@ bool BuildPart(Building &b) {
     b.at.whole = over.has_value();
     const double ms = MsSince(start);
     b.longest = std::max(b.longest, ms);
-    Say("players: build: player %d's hero %d part %d (files %d to %d) in room %d at place step %lu: %.1f ms", b.player.number(), b.worn.hero, b.at.parts, file, b.file - 1, b.room,
-        PlaceSteps(), ms);
+    Say("players: build: player %d's hero %d part %d (files %d to %d) in room %d at place step %lu: %.1f ms, the picture's cover %.0f", b.player.number(), b.worn.hero, b.at.parts,
+        file, b.file - 1, b.room, PlaceSteps(), ms, g_place.scene->fade.alpha);
     return !over || *over != 0;
 }
 

@@ -41,6 +41,7 @@ void WorldTexturesInOrder();
 // own pool is full. They nest.
 void BodyTexturesIn();
 void BodyTexturesOut();
+bool BodyLoads(); // (between the two)
 
 // Whether the pool's slot holds an own part's texture now.
 bool OwnTexture(const mgCTexture *texture);

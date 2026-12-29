@@ -426,4 +426,10 @@ inline void PlaceRecord::Over() {
     frame_ = 0;
 }
 
+// Whether a thing stored now is one play made, which a state brings by its fields, and not a load's, which the copy that takes the state loads itself.
+// A body's load is one whenever it runs: a hero changed in play had its model taken for play's, so who came back loaded none and was refused each time.
+constexpr bool MadeInPlay(bool place_loads, bool body_loads) {
+    return !place_loads && !body_loads;
+}
+
 } // namespace coop::state

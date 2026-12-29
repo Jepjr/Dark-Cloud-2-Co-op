@@ -283,6 +283,10 @@ void coop::state::BodyTexturesIn() {
     }
 }
 
+bool coop::state::BodyLoads() {
+    return g_body.depth > 0;
+}
+
 void coop::state::BodyTexturesOut() {
     BodyHanding       &body = g_body;
     mgCTextureManager &pool = mgTexManager;

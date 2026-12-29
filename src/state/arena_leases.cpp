@@ -1723,7 +1723,7 @@ void CoopSeamValueStored(const dc2::memory::ArenaResource &handle, CoopValueWalk
     {
         const std::lock_guard lock(g_values.lock);
         g_values.kinds.try_emplace(type, ValueKind{walk, kind});
-        if (!in_load) {
+        if (coop::state::MadeInPlay(in_load, coop::state::BodyLoads())) {
             g_values.in_play.emplace(At(words.owner), words.resource);
             prune = g_values.in_play.size() > g_values.prune_at;
         }

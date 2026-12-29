@@ -9,6 +9,7 @@
 #include <array>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "coop/core/player_types.hpp"
@@ -36,6 +37,16 @@ inline std::optional<PlayerNo> WhoIn(const Rooms &rooms, int room) {
         }
     }
     return std::nullopt;
+}
+
+// The game's own room, looked at each step: whether what lies there is to go, as from any other room. A body was in it (`had`, kept from step to step) and
+// none is now, whichever way it went; it goes once `may`: nothing else has that memory. Left there, whoever joined was refused for good.
+inline bool GameRoomToEmpty(bool &had, const Rooms &rooms, bool may) {
+    if (WhoIn(rooms, kGameRoom)) {
+        had = true;
+        return false;
+    }
+    return had && may && std::exchange(had, false);
 }
 
 // The room of a player's further body, by the two numbers alone (DC1 coop_party_gapstandin.ipp:8 BodyBlockPair): player k's is the k-th but one, and
