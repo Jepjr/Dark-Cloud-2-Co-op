@@ -14,6 +14,8 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "coop/core/join_wait.hpp"
 #include "coop/core/player_types.hpp"
@@ -124,12 +126,15 @@ TownToJoin JoinTown();
 // The same between the load of a town that a jump or a way within the town's mode led to and the step that starts the event it asked for there
 // (editloop.cpp EditMapJump, then CScene::RunEvent): that event is a scene, one a script's jump names or a story scene of the arrival, and nothing of it
 // has run or loaded. No town: no such moment, or no friend's game starts here (waits says why).
-TownToJoin TownBeforeScene();
+// spot: it is a spot's (taker.hpp HoldSpotScene), which may be in a house: the house's town then, and the friend goes in by its door (link StartInTown).
+TownToJoin TownBeforeScene(bool spot);
 // A step of the town between such a load and its event, for the state to be taken at: the event asked for by a script's jump, or by a spot (taker.hpp HoldSpotScene), starts a step later. The mark
 // is the game's own mode that resumes no script (EVENT_COMMAND_UNK_1), so it is in the state. false: none asked for, or the walk's step: nothing held.
 bool HoldEventAsked();
 // ... and the ask put back, as that step is over.
 void AskHeldEvent();
+// In by the door here that leads to the house of that map's name (the test hook's). Empty: it does; else which houses the doors here lead to.
+std::string OpenDoorOf(PlayerNo player, std::string_view house);
 // The next step's: whether one is held, and held no more.
 bool TakeHeldEvent();
 // Whether the area about to start (its argument in place, before its LoopInit) opens with a story scene: a friend may come into that one

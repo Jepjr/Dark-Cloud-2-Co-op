@@ -84,6 +84,8 @@ struct Play {
     bool                     with_monica = false; // Monica is in the party of the host's story
     long long                tour_at = -1;  // the group's frame at which player 1 leaves for the town `tour`, everyone here
     std::string              tour;
+    long long                enter_at = -1; // the group's frame at which player 1 opens the door of the house `enter`
+    std::string              enter;
     long long                spot_at = -1;  // the group's frame at which player 1 asks for the town's event `spot`, as from its spot
     int                      spot = 0;
     std::vector<std::string> goes;          // where it goes, one after another, once nobody else is in the game
@@ -175,6 +177,12 @@ Play *Playing() {
                     Fail(play, "no such tour: " + value);
                 }
                 play.tour = name;
+            } else if (key == "enter") { // <frame>:<house map's name>, said to every copy alike
+                char name[32]{};
+                if (std::sscanf(value.c_str(), "%lld:%31s", &play.enter_at, name) != 2) {
+                    Fail(play, "no such house: " + value);
+                }
+                play.enter = name;
             } else if (key == "spot") { // <frame>:<event>, said to every copy alike
                 if (std::sscanf(value.c_str(), "%lld:%d", &play.spot_at, &play.spot) != 2) {
                     Fail(play, "no such spot: " + value);
@@ -541,6 +549,17 @@ void Tour(Play &play, long long frame) {
     const bool goes = LeaveByMenu(*PlayerNo::FromNumber(1), LOOP_EDIT, MapNamed(play, play.tour), 0);
     std::fprintf(play.log, "tour %lld %s\n", frame, goes ? "goes" : "asks");
 }
+// Player 1 opens a house's door with everyone here, as by its press.
+void EnterHouse(Play &play, long long frame) {
+    if (play.enter_at < 0 || frame < play.enter_at) {
+        return;
+    }
+    play.enter_at = -1;
+    if (const std::string why = OpenDoorOf(*PlayerNo::FromNumber(1), play.enter); !why.empty()) {
+        Fail(play, play.enter + ": " + why);
+    }
+    std::fprintf(play.log, "enter %lld\n", frame);
+}
 // Player 1 stands on a spot of the town with everyone here: its event is asked for as the walk asks (CScene::RunEvent), so the next step begins it.
 void StandOnSpot(Play &play, long long frame) {
     CScene *const scene = GetMainScene();
@@ -703,6 +722,7 @@ void FrameEnd(int frame) {
         WriteCast(*play, *now.ran);
         GoOn(*play, *me, *now.ran);
         Tour(*play, *now.ran);
+        EnterHouse(*play, *now.ran);
         StandOnSpot(*play, *now.ran);
     }
     if (play->cut_at >= 0 && *now.ran >= play->cut_at) {

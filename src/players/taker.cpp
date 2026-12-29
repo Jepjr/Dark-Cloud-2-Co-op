@@ -883,13 +883,23 @@ void TownAsksFor(PlayerNo player) {
     Take(Taken::kEvent, player);
 }
 
+// (its things are looked for in the bag of who set it off)
+static bool SceneBehindItemOf(std::optional<PlayerNo> asker, int event_no) {
+    const bool pass = asker && BeginOwnPass(*asker);
+    const bool scene = SceneBehindItem(event_no);
+    if (pass) {
+        EndOwnPass();
+    }
+    return scene;
+}
+
 bool SpotSceneAsked(bool keeps) {
     constexpr int       kTalk = 1000; // (editloop.cpp EditLoop: whoever is talked to)
     const CScene *const scene = PlaceScene();
     const int           asked = scene != nullptr && scene->event_run != 0 ? scene->event_no : -1;
     const int           before = std::exchange(g_event_takers.spot.asked, asked);
     return keeps && asked >= 0 && asked != before && asked != kTalk && asked != EDIT_LOOP_EVENT_EDIT_EVENT && !Plain() && CurrentPlace() == Place::kTown &&
-           PortTownControlMode == EDIT_CONTROL_PLAYER && !story_call::AnyApart() && SceneOf(asked).story; // (players apart: StoryHeld refuses it)
+           PortTownControlMode == EDIT_CONTROL_PLAYER && !story_call::AnyApart() && (SceneOf(asked).story || SceneBehindItemOf(EventTakerNow(), asked)); // (players apart: StoryHeld refuses it)
 }
 
 bool HoldSpotScene() {

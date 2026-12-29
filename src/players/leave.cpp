@@ -462,11 +462,20 @@ template <class Asks, class Wanted> static std::optional<PointFound> FindPoint(c
     return std::nullopt;
 }
 
-// The door that leads to that house (DoorName), or out of this one; its event asked in the player's own pass, as by its press.
+// A house whose door is a script's (Palm Brinks'): the script jumps to it by its map's name (JumpAsked), so that is the name of the place, not the door's own (DoorName).
+static std::uint32_t HouseByMap(const char *map) {
+    std::uint32_t name = 0x811C9DC5u;
+    for (; *map != 0; ++map) {
+        name = (name ^ static_cast<unsigned char>(*map)) * 0x01000193u;
+    }
+    return (name | 1) & ~kWayBehind;
+}
+
+// The door that leads to that house, by either name of it, or out of this one; its event asked in the player's own pass, as by its press.
 static std::optional<PointFound> FindDoor(std::uint32_t house, bool out) {
     return FindPoint([](const CFuncPoint::EventData &point) { return (point.flag & FUNC_EVENT_DOOR) != 0 && (point.flag & FUNC_EVENT_CLOSE_DOOR) == 0; },
                      [&](const CSceneEventData &event) {
-                         return (event.event.flag & FUNC_EVENT_DOOR) != 0 && (std::strcmp(event.event.target, "exit") == 0) == out && (out || DoorName(event) == house);
+                         return (event.event.flag & FUNC_EVENT_DOOR) != 0 && (std::strcmp(event.event.target, "exit") == 0) == out && (out || DoorName(event) == house || HouseByMap(event.event.target) == house);
                      });
 }
 
@@ -486,7 +495,22 @@ static void OpenDoor(PlayerNo player, std::uint32_t house) {
         body->SetPosition(door->at.data());
         AskEvent(player, EDIT_LOOP_EVENT_EDIT_EVENT, &door->event);
         LogLine("players: player %d goes in by the door of house %u, where it was called\n", player.number(), static_cast<unsigned>(house));
+    } else {
+        LogLine("players: player %d stays outdoors: no door of house %u is loaded here\n", player.number(), static_cast<unsigned>(house));
     }
+}
+
+std::string OpenDoorOf(PlayerNo player, std::string_view house) {
+    const std::optional<PointFound> door = FindPoint([](const CFuncPoint::EventData &point) { return (point.flag & FUNC_EVENT_DOOR) != 0; },
+                                                     [&](const CSceneEventData &event) { return house == event.event.target; });
+    if (door) {
+        OpenDoor(player, DoorName(door->event));
+        return {};
+    }
+    std::string doors = "no door here leads there, but to:";
+    (void)FindPoint([](const CFuncPoint::EventData &point) { return (point.flag & FUNC_EVENT_DOOR) != 0; },
+                    [&](const CSceneEventData &event) { doors += std::string(" ") + event.event.target; return false; });
+    return doors;
 }
 
 std::uint32_t PlaceHere(PlayerNo player) {
@@ -656,11 +680,7 @@ std::optional<Jump> JumpAsked(int request) {
     if (request != EVENT_REQUEST_INTERIOR) {
         return Jump{*goer, kWayBehind};
     }
-    std::uint32_t name = 0x811C9DC5u;
-    for (const char *at = EdEventInfo.jump_map_name; *at != 0; ++at) {
-        name = (name ^ static_cast<unsigned char>(*at)) * 0x01000193u;
-    }
-    return Jump{*goer, (name | 1) & ~kWayBehind};
+    return Jump{*goer, HouseByMap(EdEventInfo.jump_map_name)};
 }
 
 bool JumpToStory(const Jump &jump, int request) {
@@ -754,16 +774,21 @@ TownToJoin JoinTown() {
     return TownWhateverRuns();
 }
 
-TownToJoin TownBeforeScene() {
+TownToJoin TownBeforeScene(bool spot) {
     constexpr int       kArrival = 100;
     const CScene *const scene = PlaceScene();
-    if (PortLoopNo != LOOP_EDIT || scene == nullptr || scene->event_run == 0 || InInterior() != 0 || GetSaveData() == nullptr) {
+    if (PortLoopNo != LOOP_EDIT || scene == nullptr || scene->event_run == 0 || (InInterior() != 0 && !spot) || GetSaveData() == nullptr) {
         return {.waits = JoinWait::kBetween};
     }
     if (scene->event_no == kArrival && !StorySceneToCome({.map = GetMainMapNo(), .from = scene->old_map_no})) {
         return {.waits = JoinWait::kBetween};
     }
-    return TownWhateverRuns();
+    TownToJoin town = TownWhateverRuns();
+    if (town.map == kInParts && InInterior() != 0) { // (the save names the house as the part read there: the friend needs the part its door stands in)
+        const int part = TownAgain();
+        town = part >= 0 ? TownToJoin{.map = part} : TownToJoin{.waits = JoinWait::kBetween};
+    }
+    return town;
 }
 
 bool HoldEventAsked() {

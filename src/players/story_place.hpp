@@ -52,6 +52,9 @@ struct SceneFor {
     bool     any_heros = false; // no persons, and it puts a hero's motions on whoever sets it off: they fit every hero, and nobody who is none
 };
 SceneFor StorySceneFor(int event_no);
+// Whether that event opens a menu for one thing, the player whose pass this is has it, and giving it starts a story scene (the dish at Starlight
+// Temple, the medicine in Lin's house): no scene to StorySceneFor, which gives nothing. For who may still join alone (taker.cpp SpotSceneAsked).
+bool SceneBehindItem(int event_no);
 
 // Whether the answer on that line of that event's question (as its window counts: ClsMes::select) leads out of the place, by the script that runs (way_answer.hpp).
 bool AnswerLeadsOut(int event_no, int line);

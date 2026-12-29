@@ -50,6 +50,7 @@ bool SceneTakes(const Link &l) {
 // that town by the save, as every newcomer's; it stands there and meets this group as everyone does, and what it is given is that state and the frames:
 // its copy runs the scene itself, so it loads all the scene has. Nobody in the scene waits. The limit is SceneTakes'.
 // A scene that a player walks into on a spot is the same (join-spot-scenes): it is put off for one step (CoopSeamTownEventStarts), and that boundary is this one.
+// In a house too (house-scenes): the friend's game starts before the door in the house's town, as every game, and its player goes in by itself (StartInTown).
 void SceneKeptOver(Link &l) {
     if (l.scene_kept) {
         coop::LogTold(g_told, "row: link scene kept over from=" + std::to_string(l.scene_kept->from) + (l.lockstep ? " next=" + std::to_string(l.lockstep->Next()) : ""));
@@ -97,7 +98,7 @@ void KeepScene(Link &l) {
         return; // (or nobody is left to come)
     }
     const auto        began = std::chrono::steady_clock::now();
-    const TownToJoin  town = TownBeforeScene();
+    const TownToJoin  town = TownBeforeScene(spot);
     std::string       why = town.map < 0 ? std::string(JoinWaitLineOf(town.waits).log) : EventReadsUnderWay() ? "a file is being read" : "";
     Link::SceneKept   kept{.from = l.lockstep->Next(), .place = WalkedPlace(state::TownWalked(), 1), .stood = WalkedPlace(state::TownWalked(), 1), .town = town.map};
     if (why.empty()) {
@@ -365,6 +366,11 @@ void StartInTown(Link &l, const session::OfferHead &head) {
     l.offers = std::make_unique<session::Offers>(*l.endpoint, l.start.own, l.start.session);
     // (by the save of a scene's start its world lacks what the group did since: marked, so that it asks, and never serves its older world to anyone)
     ChangeApart(l, {ApartStep{.kind = ApartStep::Kind::kCut, .players = elsewhere.bits(), .stale = head.early}}, head.from, [](const ApartRecord &) {});
+    // (into a scene in a house: in by its door, once, as after a town loaded again from inside one; link_again.ipp AgainFrame. No other friend is taken into a house)
+    if (const std::optional<PlayerNo> giver = head.early ? head.group.leader : std::nullopt) {
+        l.back_inside.Asked(*giver, SessionRow(*giver).away.house);
+        l.back_inside.Loads();
+    }
     LookFrom(l, own.in, head.from);
     coop::LogTold(g_told, "row: link join town from=" + std::to_string(head.from) + " replayed=" + std::to_string(l.replayed) + " asks=" + std::to_string(asked.asks) +
                               " ms=" + std::to_string(transport::Endpoint::NowMs() - l.arrival_began_ms));

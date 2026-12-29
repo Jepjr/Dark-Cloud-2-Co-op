@@ -53,6 +53,8 @@ struct Ahead : EventAsked {
     int  left = -1;       // and the map its script says it left
     bool plain = true;    // it asked nothing a Told does not hold (FloorsTold)
     int  unplain = -1;    // the first command that did
+    bool gives = false;   // the player says yes to what it asks, and gives the thing its menu is opened for (SceneBehindItem)
+    bool given = false;   // ... and has it
     std::optional<way::AnswerAhead> answer; // the answer its question is given (AnswerLeadsOut)
     bool only_plain = false; // it is to ask nothing else (AskFloorsAhead, outside the step: the game's other answers write memory of its own)
 };
@@ -246,6 +248,18 @@ int Answer(int no, dc2::script::RunArguments arguments, int count) {
         }
         return 1;
     }
+    if (g_ahead.gives && no == EVENT_EXT_GET_MES_STATUS && count == 2) {
+        constexpr int kAllSaid = 3; // (message.luau step: a press answers it)
+        return Give(arguments + 1, kAllSaid);
+    }
+    if (g_ahead.gives && no == EVENT_EXT_CHECK_BUTTON && count == 2) {
+        return Give(arguments + 1, 1);
+    }
+    if (g_ahead.gives && no == EVENT_EXT_GOTO_USE_ITEM && count >= 2) { // (its first value is where the menu writes the thing: event_func.cpp)
+        const int item = dc2::script::RunInteger(arguments + 1);
+        g_ahead.given = GetUserItemHaveNum(item) > 0;
+        return g_ahead.given ? Give(arguments, item) : 1;
+    }
     if (no == EVENT_EXT_SET_FLAG && count >= 2) {
         const int flag = dc2::script::RunInteger(arguments++);
         if (!g_ahead.story && !Seen(flag) && (GetSaveData()->GetBitFlag(flag) != 0) != (dc2::script::RunInteger(arguments) != 0)) {
@@ -321,13 +335,14 @@ std::optional<std::string> ModuleOfScript(const std::string &script) {
 
 // The event asked ahead for that person, through the scripts it goes on in.
 void Ask(std::optional<std::string> module, int event_no, int hero, const std::function<bool()> &done, const PlaceAhead *floor = nullptr,
-         const std::vector<int> &seen = {}, std::optional<way::AnswerAhead> answer = {}) {
+         const std::vector<int> &seen = {}, std::optional<way::AnswerAhead> answer = {}, bool gives = false) {
     constexpr int kMostScripts = 4;
     const bool only_plain = g_ahead.only_plain;
     g_ahead = Ahead{};
     g_ahead.hero = hero;
     g_ahead.floor = floor;
     g_ahead.seen = seen;
+    g_ahead.gives = gives;
     g_ahead.answer = answer;
     g_ahead.only_plain = only_plain;
     g_asking = true;
@@ -510,6 +525,11 @@ static std::optional<std::string> ModuleNow() {
 
 SceneFor StorySceneFor(int event_no) {
     return SceneOf(ModuleNow(), event_no);
+}
+
+bool SceneBehindItem(int event_no) {
+    Ask(ModuleNow(), event_no, -1, [] { return g_ahead.given && g_ahead.story; }, nullptr, {}, {}, true);
+    return g_ahead.given && g_ahead.story;
 }
 
 bool AnswerLeadsOut(int event_no, int line) {
