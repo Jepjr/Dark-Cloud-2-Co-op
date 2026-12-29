@@ -42,6 +42,7 @@ struct WayOut {
     int         rows = 1;
     int         story = -1;
     int         dungeon = -1; // the dungeon whose floor list the "yes" opens
+    int         into = -1; // ... or the event of that dungeon's own it starts in place of its list
 };
 constexpr WayOut kWaysOut[] = {
     // A town's edges, and its way into its dungeon.
@@ -51,9 +52,10 @@ constexpr WayOut kWaysOut[] = {
     {"g05", 200, "s34"}, {"g05", 210, "d06e01"}, {"m01", 201, "s45"}, {"m01", 290, nullptr, 1, -1, 6}, {"m01", 510, "d01e01"},
     {"s01", 600, "d01e01", 1, -1, 0}, {"s02", 209, "g01"}, {"s02", 210, "s05", 1, -1, 1}, {"s04", 500, "g02"},
     {"s05", 551, nullptr, 1, -1, 1}, {"s05", 600, "s02"}, {"s09", 201, "g03"}, {"s10", 550, "g04", 1, 504}, {"s12", 200, "g05", 1, 700},
-    {"s27", 201, "g03"}, {"s31", 200, "s33"}, {"s33", 210, "s31"}, {"s34", 200, "g05"}, {"s45", 202, "m01"}, {"s45", 203, "i03h03"},
+    {"s27", 201, "g03"}, {"s31", 200, "s33"}, {"s33", 200, nullptr, 1, -1, 5, 500}, {"s33", 210, "s31"}, {"s34", 200, "g05"}, {"s45", 202, "m01"}, {"s45", 203, "i03h03"},
     {"i03h03", 202, "s45"}, {"i03h04", 202, "s45"}, {"f04", 560, "s30"}, {"f04", 561, "s30"}, {"f04", 562, "s30"}, {"f04", 563, "s30"},
     {"f04", 564, "s30"}, {"f04", 565, "s30"}, {"f04", 566, "s30"}, {"f04", 567, "s30"},
+    {"s30", 560, "f04", 4}, // (the gate back, any of its four)
     // The train at a station: board it, or the world map.
     {"s02", 250, nullptr, 2}, {"s04", 250, nullptr, 2}, {"s09", 250, nullptr, 2}, {"s10", 250, nullptr, 2}, {"s11", 250, nullptr, 2},
     {"s12", 250, nullptr, 2}, {"s31", 250, nullptr, 2}, {"s34", 250, nullptr, 2}, {"i02h01", 250},
@@ -141,8 +143,9 @@ RowsOut RowsOutNow() {
     }
     for (const WayOut &way : kWaysOut) {
         if (way.event == g_leave_event && std::strcmp(way.map, map) == 0) {
-            const int  list = CurrentPlace() == Place::kDungeon ? dungeon : way.dungeon;
+            const int  list = CurrentPlace() == Place::kDungeon ? dungeon : way.into < 0 ? way.dungeon : -1;
             const bool behind = (list >= 0 && AnyFloorSceneToCome(list, -1)) ||
+                                (way.into >= 0 && StorySceneToCome({.kind = PlaceAhead::Kind::kFloor, .stage = way.dungeon, .from = PlaceScene()->GetMainMapNo(), .event = way.into})) ||
                                 (way.to != nullptr && StorySceneToCome({.map = MapNumber(way.to), .from = PlaceScene()->GetMainMapNo()}));
             return StoryFirst(way.story) ? RowsOut{way.rows, false, true} : RowsOut{way.rows, behind};
         }
@@ -964,7 +967,7 @@ void AskWaysAhead() {
     }
     const char *const map = MapName();
     for (const WayOut &way : kWaysOut) {
-        if (way.dungeon >= 0 && std::strcmp(way.map, map) == 0 && AskFloorsAhead(way.dungeon)) {
+        if (way.dungeon >= 0 && way.into < 0 && std::strcmp(way.map, map) == 0 && AskFloorsAhead(way.dungeon)) {
             return;
         }
     }
