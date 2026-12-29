@@ -74,10 +74,6 @@ void BanksAnew(const std::array<s32, kMaxPlayers> &banks) {
     FillPort(BankOrder(players, banks));
 }
 
-BankRoom &BankRoomOf(PlayerNo player) {
-    return g_place.banks[static_cast<std::size_t>(player.row())];
-}
-
 // The file of a hero's sounds with those things on (Max's by his gun, the Ridepod's by its arm), as the game names it. A form's is its monster's,
 // which nothing worn changes.
 std::string SoundsOf(PlayerNo player, const Worn &worn) {
@@ -171,7 +167,7 @@ void WearRecords() {
         const bool weapon = hero && now.equip[body.chr][CHARA_EQUIP_MELEE].item_no != body.from.equip[body.chr][CHARA_EQUIP_MELEE].item_no;
         Stood      stood;
         // (no room's bank: the one the game loaded itself, whose tables lie in the storage this load fills again. Once a place for that player at most)
-        const bool banks = BankRoomOf(player).bank == -1 || SoundsOf(player, body.from) != SoundsOf(player, now);
+        const bool banks = BankRoomOf(body).bank == -1 || SoundsOf(player, body.from) != SoundsOf(player, now);
         const std::array<s32, kMaxPlayers> port = BanksNow();
         const bool loaded = LoadAs(player, now, true, Way::kAreaStart, nullptr, stood, HeroChange{});
         if (loaded && weapon && body.chr == USER_CHARA_MONICA && BeginOwnPass(player)) {

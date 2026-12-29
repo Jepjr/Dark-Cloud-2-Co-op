@@ -132,7 +132,7 @@ struct Room {
     int          texb = -1;
     int          tex_first = 0, tex_last = -1; // where its texture block comes from (the town picks it at the load)
 };
-// PER_ACTOR, lifetime: floor. A player's own room for its hero's sound bank (the bank's tables) when co-op loads it again
+// PER_ACTOR, lifetime: floor. Room for the sound bank of the hero whose body lies in one storage (BankRoomOf: two bodies that change places take theirs along) (the bank's tables) when co-op loads it again
 // beside another member's (KeepBanks): the game's part workspaces as MenuCharaSoundEnter indexes them (MorattaStack), every
 // one on the same block, so whichever the hero's kind picks is the room's.
 struct BankRoom {
@@ -151,7 +151,7 @@ struct PlaceState {
     mgCMemory                    *arena = nullptr;
     std::array<Body, kMaxPlayers> bodies{};
     Room                          rooms[kRooms];
-    BankRoom                      banks[kMaxPlayers]; // by player row
+    BankRoom                      banks[kRooms + 1];  // by the body's room, the game's own body's last (BankRoomOf)
     int                           game = -1;          // the row of the player whose body the game's own is (StartsPlace as the place began)
     std::optional<Character>      badge;              // the badge the game's own body was loaded as; none: a hero's (GameBodyPlayer)
     // The game's own body's storage as the game hands it to its menu (MENU_INIT_ARG: the character buffer, the part
@@ -189,6 +189,11 @@ std::optional<Arrival> g_arrival;
 
 Body &BodyRow(PlayerNo player) {
     return g_place.bodies[static_cast<std::size_t>(player.row())];
+}
+
+// The bank room of the storage the body lies in: the port keeps a bank's address, so it stays with the body when two change places.
+BankRoom &BankRoomOf(const Body &body) {
+    return g_place.banks[static_cast<std::size_t>(body.game_body || body.room < 0 ? kRooms : body.room)];
 }
 
 template <class... Args> void Say(const char *format, Args... args) {
@@ -591,7 +596,7 @@ void LoadMeasuredForm(PlayerNo player, int form, std::span<u8> read, CUserDataMa
             Say("players: measure: form %d workspace %d: %d of %d quadwords", form, i, room.stacks[i].stGetUsed(), room.stacks[i].stGetSize());
         }
     }
-    BankRoom &bank = g_place.banks[static_cast<std::size_t>(player.row())];
+    BankRoom &bank = BankRoomOf(body);
     auto     *memory = g_place.arena->stAlloc64(kBigBank);
     if (!body.loaded || memory == nullptr) {
         Say("players: measure: form %d: no bank loaded (body %d, arena %d)", form, body.loaded ? 1 : 0, memory != nullptr ? 1 : 0);
@@ -1652,7 +1657,7 @@ namespace {
 // none back till it is emptied, so a player who comes back as the hero its room's bank is of takes that one, as the game does
 // for a robot it left (menusys.cpp:6275: no file, MenuCharaSoundEnter, the bank kept).
 void LoadBank(PlayerNo player, Body &body) {
-    BankRoom         &room = g_place.banks[static_cast<std::size_t>(player.row())];
+    BankRoom         &room = BankRoomOf(body);
     CUserDataManager *user = GetUserDataMan();
     if (!room.ready || user == nullptr || body.object == nullptr || body.chr < 0) {
         Say("players: bank: player %d's bank not loaded (room %d)", player.number(), room.ready ? 1 : 0);
@@ -1918,6 +1923,7 @@ void GoneBodiesOut() {
 #include "coop/players/body_as_giver.ipp"
 #include "coop/players/scene_hero.ipp"
 #include "coop/players/worn.ipp"
+#include "coop/players/trade_bodies.ipp"
 
 static bool ChangeWaits(PlayerNo player) {
     return HoldsChange(player) != nullptr;
@@ -1972,6 +1978,9 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
     Say("players: trade: players %d and %d trade heroes %d and %d (refusal %d)", due->first.number(), due->second.number(),
         first->number(), second->number(), static_cast<int>(refusal));
     FollowLeader(); // (the persons changed players: a lent one's player gives the lead to the story's person's, before a pass asks who leads)
+    if (BodiesTrade(due->first, *first, due->second, *second)) { // (both stand here as what they are: no body is built)
+        return {due->first, due->second};
+    }
     if (roster::In(due->first)) { // (one named gone since the yes has no body here to change: the Roster's row alone)
         ChangeCharacter(due->first, *second, first->badge().has_value(), monica, game);
         changed.push_back(due->first);

@@ -180,6 +180,7 @@ void StandsInRoom(PlayerNo player, StoodAt stood) { // (a copy: the game takes t
 // Two players' bodies change places: the six entries (which hold a storage's own objects), and with them the room, what was loaded in it
 // and the body's address in the player's fields. Each stands on where it stood; its own hero is loaded there next (LoadBodiesAsGiver:
 // as the giver has it, or as it was here where the giver has no body for that player), in the same call, so no frame shows the one as the other.
+// In a trade of heroes nothing is loaded after it: each body is what the other player is now (trade_bodies.ipp).
 bool ExchangeRooms(PlayerNo a, PlayerNo b) {
     Body &x = BodyRow(a), &y = BodyRow(b);
     for (int i = 0; i < kParts; ++i) {
@@ -197,6 +198,7 @@ bool ExchangeRooms(PlayerNo a, PlayerNo b) {
     std::swap(x.object, y.object);
     std::swap(x.chr, y.chr);
     std::swap(x.from, y.from);
+    std::swap(x.no_hand, y.no_hand);
     StandsInRoom(a, xs);
     StandsInRoom(b, ys);
     Say("players: players %d and %d change rooms", a.number(), b.number());

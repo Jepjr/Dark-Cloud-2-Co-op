@@ -236,6 +236,8 @@ void CoopGameJumpPay();
 void CoopGameShopRoom(CUserDataManager *user, CDataCommon *common, int item_no, int &room);
 void CoopGameShopBuy(CShop *shop, CUserDataManager *user, int item_no, int num, int total);
 void CoopGameShopSell(CShop *shop, CGameDataUsed *item, int num, int total);
+// dungeon_eye.cpp: a player's first-person view over, as every change of hero ends it (trade_bodies.ipp).
+void ResetEyeView(CActionChara *chara);
 // menusys.cpp: a second weapon of the rod's holder in the bag, no header declares it (rod.cpp).
 CGameDataUsed *CheckTrushWeapon(CGameDataUsed *item);
 // A fishing's words and arenas (fisher_slot.cpp; s10-fishers-own), which the last lines of fishing.cpp, fishingobj.cpp and subgame.cpp name (recipes 2701 to 2703).
