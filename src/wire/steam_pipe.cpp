@@ -164,7 +164,7 @@ std::optional<std::vector<unsigned char>> BuildArrived(const Arrived &m) {
 std::optional<std::vector<unsigned char>> BuildState(const State &m) {
     Builder b(PipeKind::kState, 1 + 8 + TextRoom(m.status) + 1 + 8 + 1 + 8 + 8 + TextRoom(m.join_name) + TextRoom(m.join_code) +
                                     TextRoom(m.refused));
-    b.fits = m.listen <= 2 && m.join <= 3;
+    b.fits = m.listen <= 3 && m.join <= 3;
     b.w().put(static_cast<std::uint8_t>(m.up ? 1 : 0));
     b.w().put(m.self);
     b.Text(m.status);
@@ -266,7 +266,7 @@ std::optional<State> ReadState(const Frame &f) {
     m.up = Flag(r, "up");
     m.self = r.take<std::uint64_t>("self");
     m.status = TakeText(r, "status");
-    m.listen = r.within(r.take<std::uint8_t>("listen"), 0, 2, "listen");
+    m.listen = r.within(r.take<std::uint8_t>("listen"), 0, 3, "listen");
     m.lobby = r.take<std::uint64_t>("lobby");
     m.join = r.within(r.take<std::uint8_t>("join"), 0, 3, "join");
     m.join_lobby = r.take<std::uint64_t>("join_lobby");

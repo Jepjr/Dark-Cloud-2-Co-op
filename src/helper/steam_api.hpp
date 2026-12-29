@@ -9,7 +9,8 @@
 //   The codes: a join code to and from a SteamID through Valve's relays, so no one types one; play itself never goes there. A session from someone new is taken only from a friend while this copy hosts, or from the host it joined.
 // Everything here is the helper's own (LOCAL, lifetime: process): one object in its main, no static state.
 // DC1's netplay_steam_core.* (reuse.md: take); left out: Steam Input (Steam ignores its manifest for app 480), the lobby
-// for two (one lobby of kMaxPlayers), the rate settings of DC1's join pacing (Steam's buffers and its send ceiling kept).
+// for two (one lobby of kMaxPlayers), the buffers and send rate of DC1's play over Steam.
+// Not in DC1: a lobby Steam refused, or lost, asked for again (DC1's helper has the same gap).
 #pragma once
 
 #include <chrono>
@@ -26,14 +27,15 @@ namespace coop::helper {
 
 class SteamApi {
 public:
+    using Clock = std::chrono::steady_clock;
     explicit SteamApi(std::wstring dll_path);
     ~SteamApi(); // Stop
     SteamApi(const SteamApi &) = delete;
     SteamApi &operator=(const SteamApi &) = delete;
 
     // Steam started (the library loaded on the first try); not up, tried again every kRetryStart by Tick, so a Steam
-    // started or signed in after the helper is taken up. Stop leaves every lobby, clears the presence and shuts Steam down.
-    void Tick();
+    // started or signed in after the helper is taken up; a Steam that says it closes is let go of, and tried again so. Stop leaves every lobby, clears the presence and shuts Steam down.
+    void Tick(Clock::time_point now);
     void Stop(const char *why);
 
     // The door (wire::pipe's kinds of the same names).
@@ -67,12 +69,12 @@ private:
     void Pump();
     void Handle(int callback, const void *param, int size);
     void OpenLobby();
+    void NoLobby(const std::string &why);
     void CloseLobby(const char *why);
     void JoinLobby(std::uint64_t lobby, const std::string &name);
     void AddHost(std::uint64_t lobby, std::uint64_t host, bool invited);
     void FinishList(const char *how);
     void Gather();
-    void SetBuffers();
     std::string LobbyData(std::uint64_t lobby, const char *key);
 
     std::wstring dll_path_;
@@ -80,15 +82,19 @@ private:
     Api         *api_ = nullptr;
     bool         tried_ = false;
     bool         up_ = false;
-    std::chrono::steady_clock::time_point tried_at_{};
+    bool         closes_ = false; // Steam said it closes: stopped after the pump
+    Clock::time_point now_{}; // the last Tick's
+    Clock::time_point tried_at_{};
     std::int32_t pipe_ = 0;
     void        *user_ = nullptr, *match_ = nullptr, *friends_api_ = nullptr, *messages_ = nullptr;
 
     wire::pipe::State   state_;
     wire::pipe::Friends friends_;
 
-    // Hosting: wanted, the lobby (0 until Steam made it), the call making it, calls of lobbies no longer wanted.
+    // Hosting: wanted (the game's word alone sets it; whether there is a lobby is state_'s), the call making a lobby (0: none out), when
+    // last asked for, calls of lobbies no longer wanted.
     bool                               listen_ = false;
+    Clock::time_point                  asked_at_{};
     bool                               hosted_ = false; // this Steam session hosted: its friends' sessions are still taken
     std::string                        tag_;
     std::uint64_t                      create_call_ = 0;
@@ -105,7 +111,7 @@ private:
     bool                                  listing_ = false;
     int                                   list_ = 0; // 0 not gathered, 1 the lobby search out, 2 gathered
     std::vector<wire::pipe::FriendHost>   scan_;
-    std::chrono::steady_clock::time_point list_at_{};
+    Clock::time_point                     list_at_{};
     std::string                           list_said_;
 };
 

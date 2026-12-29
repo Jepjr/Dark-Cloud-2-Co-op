@@ -243,7 +243,7 @@ int main(int argc, char **argv) {
             if (!why.empty()) {
                 break;
             }
-            steam.Tick();
+            steam.Tick(std::chrono::steady_clock::now());
             std::uint64_t from = 0;
             for (int i = 0; i < 512 && steam.Receive(bytes, from); ++i) {
                 if (!bytes.empty()) {

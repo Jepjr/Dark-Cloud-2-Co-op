@@ -96,7 +96,7 @@ void SteamDoor::Host(const SteamWants &wants, bool on) {
         now_.invites = SteamInvites::kOpening;
     } else {
         const wire::pipe::State state = helper_->state();
-        now_.invites = !state.up ? SteamInvites::kWaiting : state.listen == 2 ? SteamInvites::kOn : SteamInvites::kOpening;
+        now_.invites = !state.up || state.listen == 3 ? SteamInvites::kWaiting : state.listen == 2 ? SteamInvites::kOn : SteamInvites::kOpening;
     }
 }
 

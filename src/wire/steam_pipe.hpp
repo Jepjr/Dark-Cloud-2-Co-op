@@ -81,7 +81,7 @@ struct State {
     bool          up = false;    // Steam up in the helper
     std::uint64_t self = 0;      // this user's SteamID (0 while not up)
     std::string   status;        // in plain words, for the screen
-    std::uint8_t  listen = 0;    // 0 not listening, 1 the lobby opening, 2 open
+    std::uint8_t  listen = 0;    // 0 not listening, 1 the lobby opening, 2 open, 3 Steam refused or lost it: asked again
     std::uint64_t lobby = 0;     // the lobby open while listen is 2
     std::uint8_t  join = 0;      // 0 none, 1 joining the lobby picked, 2 in it, 3 it refused this copy
     std::uint64_t join_lobby = 0;

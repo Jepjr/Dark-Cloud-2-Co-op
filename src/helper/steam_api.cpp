@@ -19,15 +19,12 @@ namespace {
 using u64 = std::uint64_t;
 
 constexpr int kLobbyCreated = 513, kLobbyEnter = 504, kLobbyMatchList = 510, kCallCompleted = 703, kSessionRequest = 1251, kLobbyJoinRequested = 333;
+constexpr int kServersLost = 103, kSteamCloses = 704; // SteamServersDisconnected_t, SteamShutdown_t
 constexpr int kSendUnreliableNoNagle = 1, kSendAutoRestart = 32;
 constexpr int kLimitExceeded = 25;      // EResult
 constexpr int kFriendsOnly = 1;         // ELobbyType
 constexpr int kImmediateFriends = 4;    // EFriendFlags
 constexpr unsigned kSpacewar = 480;
-// Steam's buffers (its defaults: a 512 KB send buffer, a receive queue of 1 MB or 1,000 messages a session, some 25 ms of a
-// join's state set) and its send rate (its default 256 KB/s paced a join's 8 MB for two minutes in DC1): a ceiling, not a pace.
-constexpr int kSendBufferSize = 9, kRecvBufferSize = 47, kRecvBufferMessages = 48, kSendRateMin = 10, kSendRateMax = 11;
-constexpr int kSteamBuffer = 32 * 1024 * 1024, kSteamBufferMessages = 32768, kSteamSendRate = 40 * 1024 * 1024;
 
 #pragma pack(push, 8)
 struct CallbackMsg {
@@ -112,8 +109,6 @@ struct SteamApi::Api {
     void (*Release)(void *);
     void (*Shutdown)();
     // (optional: a library without them still starts)
-    void *(*Utils)();
-    bool (*SetGlobalInt)(void *, int, std::int32_t);
     int (*SessionInfo)(void *, const Identity *, void *, void *);
     bool (*RequestLobbyData)(void *, u64);
 };
@@ -130,7 +125,7 @@ SteamApi::~SteamApi() {
 
 bool SteamApi::Start() {
     tried_ = true;
-    tried_at_ = std::chrono::steady_clock::now();
+    tried_at_ = now_;
     const auto said = [&](const std::string &status, const std::string &log) {
         if (status != state_.status) {
             std::fprintf(stderr, "steam: %s\n", log.c_str());
@@ -178,8 +173,6 @@ bool SteamApi::Start() {
                     Bind(dll_, a.SetId, "SteamAPI_SteamNetworkingIdentity_SetSteamID64") &&
                     Bind(dll_, a.GetId, "SteamAPI_SteamNetworkingIdentity_GetSteamID64") &&
                     Bind(dll_, a.Release, "SteamAPI_SteamNetworkingMessage_t_Release") && Bind(dll_, a.Shutdown, "SteamAPI_Shutdown");
-    Bind(dll_, a.Utils, "SteamAPI_SteamNetworkingUtils_SteamAPI_v004");
-    Bind(dll_, a.SetGlobalInt, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32");
     Bind(dll_, a.SessionInfo, "SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo");
     Bind(dll_, a.RequestLobbyData, "SteamAPI_ISteamMatchmaking_RequestLobbyData");
     if (!ok) {
@@ -204,9 +197,6 @@ bool SteamApi::Start() {
     up_ = match_ != nullptr && friends_api_ != nullptr && messages_ != nullptr && state_.self != 0;
     state_.up = up_;
     state_.status = up_ ? "Steam: ready" : "Steam: started without its interfaces";
-    if (up_) {
-        SetBuffers();
-    }
     std::fprintf(stderr, "steam: %s (AppID %u, SteamID %llu)\n", state_.status.c_str(), kSpacewar, static_cast<unsigned long long>(state_.self));
     if (up_ && listen_) {
         OpenLobby();
@@ -215,19 +205,6 @@ bool SteamApi::Start() {
         JoinLobby(pick_, "a friend");
     }
     return up_;
-}
-
-void SteamApi::SetBuffers() {
-    void *utils = api_->Utils != nullptr ? api_->Utils() : nullptr;
-    if (utils == nullptr || api_->SetGlobalInt == nullptr) {
-        std::fprintf(stderr, "steam: buffers and send rate left at Steam's own (no SteamNetworkingUtils in this steam_api64.dll)\n");
-        return;
-    }
-    const bool send = api_->SetGlobalInt(utils, kSendBufferSize, kSteamBuffer);
-    const bool recv = api_->SetGlobalInt(utils, kRecvBufferSize, kSteamBuffer) && api_->SetGlobalInt(utils, kRecvBufferMessages, kSteamBufferMessages);
-    const bool rate = api_->SetGlobalInt(utils, kSendRateMin, kSteamSendRate) && api_->SetGlobalInt(utils, kSendRateMax, kSteamSendRate);
-    std::fprintf(stderr, "steam: buffers %d KB send%s, %d KB / %d messages receive%s; send rate up to %d KB/s%s\n", kSteamBuffer / 1024,
-                 send ? "" : " NOT taken", kSteamBuffer / 1024, kSteamBufferMessages, recv ? "" : " NOT taken", kSteamSendRate / 1024, rate ? "" : " NOT taken");
 }
 
 void SteamApi::Stop(const char *why) {
@@ -257,8 +234,9 @@ void SteamApi::Stop(const char *why) {
     std::fprintf(stderr, "steam: stopped (%s): lobbies left, presence cleared, Steam shut down\n", why);
 }
 
-void SteamApi::Tick() {
-    if (!tried_ || (!up_ && std::chrono::steady_clock::now() - tried_at_ >= kRetryStart)) {
+void SteamApi::Tick(Clock::time_point now) {
+    now_ = now;
+    if (!tried_ || (!up_ && now_ - tried_at_ >= kRetryStart)) {
         Start();
     }
     if (!up_) {
@@ -266,6 +244,17 @@ void SteamApi::Tick() {
         return;
     }
     Pump();
+    if (closes_) { // (after the pump: its pipe goes with Steam)
+        closes_ = false;
+        Stop("Steam closes");
+        state_.status = "Steam: closed (open Steam and sign in)";
+        tried_ = true; // (tried again at the start's pace: this Steam is still on its way out)
+        tried_at_ = now_;
+        return;
+    }
+    if (listen_ && state_.lobby == 0 && create_call_ == 0 && now_ - asked_at_ >= kRetryStart) {
+        OpenLobby();
+    }
     if (state_.join == 2) { // (the host's code: its lobby's key, there on entering or set once the host knows its address)
         state_.join_code = wire::pipe::CutText(LobbyData(state_.join_lobby, "nat"));
     }
@@ -296,6 +285,8 @@ void SteamApi::Pump() {
                 result_call_ = done.call;
                 Handle(done.callback, result, static_cast<int>(done.param_size));
                 result_call_ = 0;
+            } else if (create_call_ != 0 && done.call == create_call_) {
+                NoLobby("Steam: would not open a lobby (the call failed)");
             }
         } else {
             Handle(msg.callback, msg.param, msg.param_size);
@@ -311,11 +302,26 @@ std::string SteamApi::LobbyData(std::uint64_t lobby, const char *key) {
 
 void SteamApi::OpenLobby() {
     hosted_ = true;
+    asked_at_ = now_;
     create_call_ = api_->CreateLobby(match_, kFriendsOnly, kMaxPlayers);
+    if (state_.listen == 3) {
+        return; // (asked again: what it said last stands until Steam opens one)
+    }
     state_.listen = 1;
     state_.status = "Steam: opening a lobby...";
     std::fprintf(stderr, "steam: hosting: opening a friends-only lobby for %d (a friend who hides their game activity joins by this host's invite)\n",
                  kMaxPlayers);
+}
+
+// No lobby, though one is wanted (listen_ stands): said, and Tick asks again kRetryStart after the last asking.
+void SteamApi::NoLobby(const std::string &why) {
+    create_call_ = 0;
+    state_.lobby = 0;
+    state_.listen = 3;
+    if (state_.status != why) {
+        std::fprintf(stderr, "%s; asked again every %d s\n", why.c_str(), static_cast<int>(kRetryStart.count()));
+    }
+    state_.status = why;
 }
 
 void SteamApi::CloseLobby(const char *why) {
@@ -401,7 +407,7 @@ void SteamApi::ListFriends(bool on, const std::string &tag) {
     if (on) {
         tag_ = tag;
         if (list_ == 2) {
-            list_at_ = std::chrono::steady_clock::now() - kListAgain; // (looked at again now)
+            list_at_ = now_ - kListAgain; // (looked at again now)
         }
     }
 }
@@ -447,7 +453,7 @@ void SteamApi::FinishList(const char *how) {
     friends_.hosts = scan_;
     friends_.stands = 1;
     list_ = 2;
-    list_at_ = std::chrono::steady_clock::now();
+    list_at_ = now_;
     std::string said;
     for (const wire::pipe::FriendHost &h : friends_.hosts) {
         said += (said.empty() ? "" : ", ") + h.name + ((h.flags & wire::pipe::kInvited) != 0 ? " (invited)" : "") +
@@ -463,14 +469,13 @@ void SteamApi::FinishList(const char *how) {
 // The friends hosting: their games in Steam (the sample app with a lobby), an accepted invite, and the lobby search by the
 // tag (a friend hiding their game activity shows no game); again every kListAgain while asked for.
 void SteamApi::Gather() {
-    const auto now = std::chrono::steady_clock::now();
     if (list_ == 0) {
         friends_.stands = 0;
     }
-    if (list_ == 1 && now - list_at_ > kListGiveUp) {
+    if (list_ == 1 && now_ - list_at_ > kListGiveUp) {
         FinishList("the lobby search went unanswered: the friends' games alone");
     }
-    if (list_ != 0 && !(list_ == 2 && now - list_at_ >= kListAgain)) {
+    if (list_ != 0 && !(list_ == 2 && now_ - list_at_ >= kListAgain)) {
         return;
     }
     scan_.clear();
@@ -483,7 +488,7 @@ void SteamApi::Gather() {
             AddHost(game.lobby, id, false);
         }
     }
-    list_at_ = now;
+    list_at_ = now_;
     api_->StringFilter(match_, "dc2coop", tag_.c_str(), 0); // (equal)
     api_->DistanceFilter(match_, 3);                         // (worldwide)
     api_->RequestLobbies(match_);
@@ -503,6 +508,7 @@ void SteamApi::Handle(int callback, const void *param, int size) {
         } else if (!listen_ || state_.lobby != 0 || result_call_ == 0 || result_call_ != create_call_) {
             // (the broadcast, or a second word of the lobby open)
         } else if (made.result == 1) {
+            create_call_ = 0;
             state_.lobby = made.lobby;
             state_.listen = 2;
             api_->SetLobbyData(match_, made.lobby, "dc2coop", tag_.c_str());
@@ -520,11 +526,17 @@ void SteamApi::Handle(int callback, const void *param, int size) {
             std::fprintf(stderr, "steam: lobby %llu open as %llu for %d (%zu keys set again)\n", static_cast<unsigned long long>(made.lobby),
                          static_cast<unsigned long long>(state_.self), kMaxPlayers, lobby_keys_.size());
         } else {
-            listen_ = false;
-            state_.listen = 0;
-            state_.status = "Steam: would not open a lobby (result " + std::to_string(made.result) + ")";
-            std::fprintf(stderr, "%s\n", state_.status.c_str());
+            NoLobby("Steam: would not open a lobby (result " + std::to_string(made.result) + ")");
         }
+    } else if (callback == kServersLost) {
+        if (listen_ && state_.lobby != 0) { // (friends no longer find it: another once Steam is back)
+            api_->LeaveLobby(match_, state_.lobby);
+            api_->ClearPresence(friends_api_);
+            asked_at_ = now_;
+            NoLobby("Steam: lost its servers, the lobby with them");
+        }
+    } else if (callback == kSteamCloses) {
+        closes_ = true;
     } else if (callback == kLobbyEnter && size >= static_cast<int>(sizeof(LobbyEnter)) && state_.join == 1) {
         LobbyEnter entered;
         std::memcpy(&entered, param, sizeof entered);
