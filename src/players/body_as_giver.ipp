@@ -808,7 +808,7 @@ BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMa
     const std::vector<unsigned char> bytes(worn, worn + kWornBytes); // (BodiesWornWellFormed, asked before)
     bodies.worn = bytes;
     bodies.arenas = std::move(arenas);
-    bodies.fishing = g_place.place == Place::kTown && (FishingsOf(bytes).front().player != 0 || TownFishes());
+    bodies.fishing = g_place.place != Place::kNone && (FishingsOf(bytes).front().player != 0 || PlaceFishes());
     bodies.events = EventLoadsDue(std::move(events), *bodies.arenas);
     bodies.mid_place = mid_place;
     bodies.comers = std::move(comers);

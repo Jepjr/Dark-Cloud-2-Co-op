@@ -54,19 +54,24 @@ FishingStage StageNow() {
     return {*at.loop, *at.mode, *at.moves, *at.fish_read != 0 ? at.fish->fish_no : -1, *at.bait >= 0 ? at.baits[*at.bait] : GetNowSubGameInfo()->esa_no};
 }
 
-bool TownFishes() {
-    return g_place.place == Place::kTown && SubGameRunning() != 0 && GetSubGameNo() == SUBGAME_FISHING;
+bool PlaceFishes() { // (a town or a floor)
+    return g_place.place != Place::kNone && SubGameRunning() != 0 && GetSubGameNo() == SUBGAME_FISHING;
 }
 
 // (the fisher's words in)
 GiverFishing FishingOf(PlayerNo fisher) {
     GiverFishing                  out;
     const SubGameInfo *const      info = GetNowSubGameInfo();
-    if (!TownFishes() || info == nullptr || info->load_buff == nullptr || info->menu_buff == nullptr) {
+    const bool room = info != nullptr && info->load_buff != nullptr && info->menu_buff != nullptr; // (none: the first row's on a floor, in the scene's stack 5)
+    if (!PlaceFishes() || info == nullptr || (!room && info->dungeon == 0)) {
         return out;
     }
     const FishingStage             stage = StageNow();
-    std::vector<state::LoadCounts> arenas = state::BegunInside(info->load_buff, info->menu_buff);
+    std::vector<state::LoadCounts> arenas = room ? state::BegunInside(info->load_buff, info->menu_buff) : state::BegunInside(g_place.scene->GetStack(5), nullptr);
+    if (!room) { // (its moves' memory is a block of its own there: fishing.cpp sgInitFishing)
+        const std::vector<state::LoadCounts> moves = state::BegunInside(words::FishingArenasOfGame().moves, nullptr);
+        arenas.insert(arenas.end(), moves.begin(), moves.end());
+    }
     // (its music lies in the scene's own memory, and the port's bank of it is this copy's: at other numbers than the state's the bank is dead, its volume
     // read as 0 the next time the fishing starts its music, a fish on the hook or the next start: scenesnd.cpp PlayBGM; job 13084's frame 1153)
     const std::vector<state::LoadCounts> music = state::BegunInside(&g_place.scene->GetActiveBgmInfo()->stack, nullptr);
@@ -181,7 +186,7 @@ bool FishingLoads(PlayerNo player, const GiverFishing &as) {
         }
     };
     bool whole = true;
-    if (as.moves != CastMoves::kNone) {
+    if (as.moves != CastMoves::kNone && GetNowSubGameInfo()->dungeon == 0) { // (a floor's came with the start)
         whole = LoadExMotionBG(GetNowSubGameInfo()) != 0;
         read();
     }
@@ -208,7 +213,7 @@ void OwnFishingEnds() {
         Say("players: player %d's own fishing ends here: its group's state comes", fisher.number());
         rod::Leaves(fisher);
     }
-    if (TownFishes()) { // (the plain game's, nobody's own)
+    if (PlaceFishes()) { // (the plain game's, nobody's own)
         sgBreakSubGame();
     }
 }
@@ -265,7 +270,7 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
 // A start is not served, nor the catch held up (its fish is loaded and shown by one routine that also gives it): both are over by themselves or by a press.
 bool FishingServed() {
     const std::vector<PlayerNo> fishers = Fishers();
-    return !fishers.empty() && TownFishes() && std::ranges::all_of(fishers, [](PlayerNo fisher) {
+    return !fishers.empty() && PlaceFishes() && std::ranges::all_of(fishers, [](PlayerNo fisher) {
         FishingStage stage;
         fisher::With(fisher, [&] { stage = StageNow(); });
         return stage.loop != 0 && stage.mode != FISHING_CHARA_MODE_SUCCESS;

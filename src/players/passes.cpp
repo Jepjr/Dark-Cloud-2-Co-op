@@ -151,6 +151,7 @@ void BeginWorldStep() {
     g_world_steps.stepped = true;
     ++g_world_steps.steps;
     if (!g_passing.in_pass) {
+        HeldFishingStep(); // (a fishing loaded for a state that no longer comes ends first)
         keys::Settle(); // the world's key items: what the last step found and spent, on every board (key_items.hpp)
         before::Step(); // a boss's fight: which of the story's flags are its marks (before_fight.hpp)
         ReadPlayedFilesAhead(PlaceSteps());
@@ -691,6 +692,5 @@ void CoopSeamTownStep() {
     if (coop::ResidentHolds() && !coop::InPass()) {
         coop::ArrivalStep(); // (never while an event has the town: the first step here after the arrival's is its end)
     }
-    coop::HeldFishingStep();
     coop::BeginWorldStep();
 }

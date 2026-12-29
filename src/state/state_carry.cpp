@@ -113,6 +113,10 @@ std::uint64_t PlaceNow() {
         DngStatus.mode == DNG_STATUS_EVENT_MENU) {
         return 0;
     }
+    // (a fishing no other copy can load as it stands: its start, its catch, as in a town)
+    if (SubGameRunning() != 0 && GetSubGameNo() == SUBGAME_FISHING && (g_fishing_served == nullptr || !g_fishing_served())) {
+        return 0;
+    }
     // (the floor by its record in the save, one address on every copy of a build)
     return Named({PortLoopNo, DngStatus.dungeon_no, static_cast<long long>(reinterpret_cast<std::uintptr_t>(NowFloorInfoPtr)), scene->now_map_no});
 }

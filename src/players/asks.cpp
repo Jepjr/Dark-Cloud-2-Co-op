@@ -103,7 +103,7 @@ void RunFishing(PlayerNo player, const PlayerFishing &fishing) {
                       player.number(), fishing.pieces, static_cast<int>(PortLoopNo));
         return;
     }
-    if (start && FishingHeld()) {
+    if ((start || dng) && FishingHeld()) {
         // (the group's state goes in next, with the fishing loaded for it: this copy's one sub game is that one's. An own fishing that ran ends as
         // the state comes, its rod put away (FishingAsGiver); one asked in between ends the same way, before it starts.)
         rod::PutAway(player);
@@ -138,7 +138,7 @@ void RunFishing(PlayerNo player, const PlayerFishing &fishing) {
 
 void StartFishing(PlayerNo player, int rod, int bait) {
     PlayerFishing fishing;
-    fishing.pieces = PlayerFishing::kTownStart;
+    fishing.pieces = PortLoopNo == LOOP_DUNGEON ? PlayerFishing::kDng : PlayerFishing::kTownStart;
     fishing.fishing = true;
     fishing.rod = rod;
     fishing.bait = bait;

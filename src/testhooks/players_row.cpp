@@ -391,6 +391,7 @@ struct LocalRow {
     std::vector<Setup> townsfolk; // DC2_ROW_TOWNSFOLK (value: none)
     const CList<mgCTexAnimeData> *eyes_said[coop::kMaxPlayers][MG_TEX_ANIME_GROUP_MAX]{}; // DC2_ROW_EYES: the record last said of each player's groups
     std::vector<Setup> fishers;   // DC2_ROW_FISH (value: none; each its own fisher)
+    bool               floors_said = false; // DC2_ROW_FLOOR_TABLE
     std::string        hands_said; // ... and the hands the town's draw drew (SayHands)
     std::string        parts_said; // DC2_ROW_TOWN_PARTS: what was last said, and when
     long long          parts_tick = -1;

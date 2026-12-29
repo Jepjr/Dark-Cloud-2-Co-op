@@ -128,6 +128,30 @@ void AskWithRod(coop::PlayerNo player, long long tick) {
     SayFish("asked", player, tick);
 }
 
+// DC2_ROW_FLOOR_TABLE=1, once, as the first fisher's row begins: "row: floor table dungeon=<n> floor=<id> fishing=<way> record=<size> spheda=<n>" for every
+// floor of every dungeon, as the game reads them (dngfloor.cpp LoadDataTable) into a manager of the row's own.
+void SayFloorTable() {
+    if (g_row.floors_said || std::getenv("DC2_ROW_FLOOR_TABLE") == nullptr) {
+        return;
+    }
+    g_row.floors_said = true;
+    constexpr int kQuadwords = 0x10000;
+    for (int dungeon = 0; dungeon < DNGMAP_DUNGEON_NUM; ++dungeon) {
+        const auto       block = std::make_unique<u_long128[]>(kQuadwords);
+        mgCMemory        memory;
+        CDngFloorManager floors{};
+        memory.stSetBuffer(block.get(), kQuadwords);
+        floors.LoadDataTable(dungeon, &memory);
+        for (int i = 0; floors.glid_info != nullptr && i < floors.glid_num; ++i) {
+            if (const GLID_INFO &cell = floors.glid_info[i]; cell.type == GLID_TYPE_ROOM) {
+                Say("row: floor table dungeon=" + std::to_string(dungeon) + " floor=" + std::to_string(cell.room.floor_id) + " fishing=" + std::to_string(cell.room.fishing) +
+                    " record=" + std::to_string(cell.room.fishing_record) + " spheda=" + std::to_string(cell.room.spheda));
+            }
+        }
+        memory.stSetBuffer(nullptr, 0);
+    }
+}
+
 void FishRow(const LocalRow::Setup &setup, long long at, long long tick) {
     const auto    player = coop::PlayerNo::FromNumber(setup.player);
     CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
@@ -135,6 +159,7 @@ void FishRow(const LocalRow::Setup &setup, long long at, long long tick) {
     if (at < setup.tick || body == nullptr || scene == nullptr) {
         return;
     }
+    SayFloorTable();
     RowFisher         &fisher = g_row_fishers[player->row()];
     const int          frame = fisher.frames;
     coop::PlayerInput &pad = coop::TickRow(*player).pad; // the next step's, the same on every copy
