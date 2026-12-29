@@ -51,6 +51,7 @@ place whose scene is still to come takes everyone (link CoopSeamTownDoorTaken); 
 that hero's player is elsewhere (taker.cpp StoryHeld). A floor's arrival is its dungeon's event 1010, followed to the town's map where
 the floor is one; its answers are kept while the save's flags stay (`AskFloorsAhead`: one floor a frame, asked by the link before any
 "yes"), and its opening runs as its hero's, whether or not a player took the event (taker.cpp `FloorArrives`).
+scene_cast.hpp: a scene that puts a hero's story motions on "the player" has its cast in it: no other player's body is drawn beside it (`AsideInScene`), however it began.
 script_host.hpp: the script instance of ours both run in, and the last ending's captions (ending_captions.hpp: the boss's own script, up to its movie).
 seal.hpp: a floor sealed for one hero, with more players (s10-sealed-floors): who stands on it as whom, and the Seal-Breaking Scroll as an act every copy runs.
 

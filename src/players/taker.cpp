@@ -40,6 +40,7 @@
 #include "coop/players/fish_body.hpp"
 #include "coop/players/fisher_slot.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/scene_cast.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/story_place.hpp"
@@ -63,7 +64,7 @@ struct EventTakers {
     bool                    goes_on = false; // the event that runs goes on in another script: its next start is no new event
     bool                    story = false;   // the event that runs is a story scene, or wrote a save flag: its jump is everyone's
     bool                    scene = false;   // the event that runs is the story's scene from its start (EventIsScene), over all its scripts
-    bool                    cast = false;    // ... and made for one hero: the other players' bodies are not in its picture (AsideInScene)
+    SceneCast               cast;            // ... and has its heroes in it by itself: the other players' bodies are not in its picture (AsideInScene)
     bool                    marks = false;   // ... changes a save flag, as asked ahead (EventMarks)
     std::optional<PlayerNo> asker;           // who set off the event that runs, where its scene is another's hero's (StoryHeld)
     std::optional<PlayerNo> jumper;          // whose event just ended on a jump (TakeJumper: the same step)
@@ -188,7 +189,8 @@ void NoteShown(std::array<signed char, std::extent_v<decltype(CScene::chara)>> &
 // An event begins: no story yet, and the scene's characters as they stand.
 void NoteEventBegins() {
     g_event_takers.story = false;
-    g_event_takers.scene = g_event_takers.cast = g_event_takers.marks = false;
+    g_event_takers.scene = g_event_takers.marks = false;
+    g_event_takers.cast.Begins();
     g_event_takers.left = false;
     g_event_takers.asker.reset();
     NoteShown(g_event_takers.shown);
@@ -233,7 +235,7 @@ void FloorSceneBegins(int event_no) {
     const auto [persons, story] = StorySceneFor(event_no);
     const std::optional<PlayerNo> taker = EventTakerNow(), as = taker ? taker : ResidentPlayer();
     const std::optional<HeroId>   own = as ? roster::PersonOf(*as) : std::nullopt;
-    g_event_takers.cast = persons != 0 && story;
+    g_event_takers.cast.Asked(persons != 0 && story);
     if (persons == 0 || !as || (own && (persons & (1u << own->chr_no())) != 0)) {
         return;
     }
@@ -267,7 +269,7 @@ bool StoryHeld(int event_no, bool can_wait) {
     }
     g_event_takers.story = story;
     g_event_takers.scene = g_event_takers.scene || story;
-    g_event_takers.cast = g_event_takers.cast || story;
+    g_event_takers.cast.Asked(story);
     const int  person = std::countr_zero(persons);
     const auto plays = [&](PlayerNo player) {
         const std::optional<HeroId> hero = roster::PersonOf(player);
@@ -589,7 +591,7 @@ bool AsideInScene(PlayerNo player) {
         return false;
     }
     const std::optional<PlayerNo> taker = EventTakerNow(), as = taker ? taker : ResidentPlayer();
-    return as && as != player && (g_event_takers.cast || !BodyShown(*as)); // (one that hides "the player" loads each hero it shows itself)
+    return as && as != player && (g_event_takers.cast.on || !BodyShown(*as)); // (one that hides "the player" loads each hero it shows itself)
 }
 
 bool EventMarks() {
@@ -807,7 +809,8 @@ void FloorArrives() {
     if (!hero && !scenes.empty()) {
         hero = NobodysSceneBegins(scenes.front().persons);
     }
-    g_event_takers.cast = hero && !scenes.empty() && scenes.front().persons != 0;
+    g_event_takers.cast.Begins();
+    g_event_takers.cast.Asked(hero && !scenes.empty() && scenes.front().persons != 0);
     UseUp(Taken::kEvent);
     if (hero) {
         Take(Taken::kEvent, *hero);
@@ -978,6 +981,7 @@ int CoopSeamEventStart(int (*run)(int, CScene *), int *event_no, CScene *scene) 
         NoteArrival(*event_no);
     }
     if (Plain()) {
+        g_event_takers.cast.Begins(); // (a place's first event begins in its load, before any player is in it: what it loads says its cast)
         return 0;
     }
     if (EventIn()) {
@@ -1031,6 +1035,14 @@ int CoopSeamEventStart(int (*run)(int, CScene *), int *event_no, CScene *scene) 
         UseUp(Taken::kEvent);
     }
     return 1;
+}
+
+// _LOAD_MOTION (event_func.cpp), before the read of its file: a script puts motions on a character of the scene. A story's on "the player": the scene has its
+// heroes in it by itself, however it began (scene_cast.hpp). A player's own event is no scene of the place's.
+void CoopSeamEventMotionFile(int chara_no, const char *pack) {
+    if (!EventIn() && pack != nullptr) {
+        g_event_takers.cast.Loads(chara_no, pack);
+    }
 }
 
 // EventLoop (event.cpp), first: the event's tick in its taker's pass (its keys, its script's "player"); the taker is used up

@@ -22,6 +22,7 @@
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/scene_cast.hpp"
 #include "coop/players/script_host.hpp"
 
 namespace coop {
@@ -126,12 +127,6 @@ constexpr bool ReadsSave(int no) {
 // no ending), read once: the disc's, the same on every copy. One that could not be read is not kept: the next ask reads it again.
 std::map<int, std::set<std::string>> g_motions_of;
 
-std::string FileStem(std::string_view path) {
-    path = path.substr(0, path.find('#'));
-    path = path.substr(path.find_last_of('/') + 1);
-    return std::string(path.substr(0, path.find_last_of('.')));
-}
-
 const std::set<std::string> &MotionsOf(int person) {
     static const std::set<std::string> kNone;
     if (const auto known = g_motions_of.find(person); known != g_motions_of.end()) {
@@ -149,20 +144,11 @@ const std::set<std::string> &MotionsOf(int person) {
     const auto            &resources = document->contains("resources") ? document->at("resources") : *document; // (model_assets.cpp Resources)
     for (const auto &motion : resources.value("animations", nlohmann::json::array())) {
         if (const std::string key = motion.value("external", std::string{}); !key.empty() && motion.contains("variants")) {
-            motions.insert(FileStem(key));
+            motions.insert(std::string(FileStem(key)));
         }
     }
     LogLine("players: hero %d's model holds %d motions of scenes", person, static_cast<int>(motions.size()));
     return motions;
-}
-
-// Whose a motion is by its file's name, as the game's scripts have it (e201_mints, e708_monica): every scene's own that they put on the
-// player says it. A hero's model may hold the other's too, where the bones are alike (e201_mints is in both): the scene is no less that one's.
-std::optional<HeroId> NamedFor(const std::string &motion) {
-    if (motion.find("mints") != std::string::npos) {
-        return HeroId(HeroId::Kind::Max);
-    }
-    return motion.find("monica") != std::string::npos ? std::optional<HeroId>(HeroId::Kind::Monica) : std::nullopt;
 }
 
 // A motion made for one hero: its name says so, or another's model holds it and this one's does not (one that neither names is anybody's).
@@ -248,7 +234,7 @@ int Answer(int no, dc2::script::RunArguments arguments, int count) {
         g_ahead.script = dc2::script::RunText(arguments++);
         g_ahead.program = dc2::script::RunInteger(arguments);
     } else if (no == EVENT_EXT_LOAD_MOTION && count == 4) {
-        const std::string motion = FileStem(std::string_view(dc2::script::RunText(arguments + 1)));
+        const std::string motion(FileStem(dc2::script::RunText(arguments + 1)));
         if (dc2::script::RunInteger(arguments + 3) == 0) { // (scene slot 0: the player)
             if (!std::exchange(g_ahead.motions, true)) {
                 g_ahead.pack = dc2::script::RunText(arguments + 1);

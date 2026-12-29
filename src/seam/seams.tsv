@@ -425,6 +425,7 @@ CoopSeamCardFailed	Check (Kazarov renderer.cpp)	first	lobby	test_card_lost_boot
 CoopSeamScriptGift	_ADD_ITEM (event_func.cpp)	told	players	test_notices_apart_find_floor
 CoopSeamEventMotion	CEohMother::SetMotion (event_func.cpp)	told	players	test_arrive_together_floor
 CoopSeamEventMotionPack	_LOAD_MOTION_sub (event_func.cpp)	told	players	test_arrive_together_floor
+CoopSeamEventMotionFile	_LOAD_MOTION (event_func.cpp)	told	players	fast: scene-cast
 CoopSeamTownEdit	EditLoop	first	players	test_georama_own_walks_on
 CoopSeamTownEditSwitch	EditLoop	first	view	test_georama_own_walks_on
 CoopSeamTownEditPreMenu	EditLoop	first	view	test_georama_own_walks_on

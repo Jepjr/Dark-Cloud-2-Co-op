@@ -1307,6 +1307,9 @@ void CoopSeamScriptGift(int item_no, int count);
 // floor's entrance is played by everyone who comes in, each a moment after the one before (players\entrance.cpp; s10-arrive-together).
 void CoopSeamEventMotion(int slot, const char *name, int type, float blend);
 void CoopSeamEventMotionPack(int stack_no, int chara_no);
+// _LOAD_MOTION (event_func.cpp), before the read of its file: a story's motions for "the player" say that the scene has its heroes in it by itself, so
+// no other player's body is drawn beside them (players\scene_cast.hpp).
+void CoopSeamEventMotionFile(int chara_no, const char *pack);
 
 // Each player's own support character (players\support.hpp; setup-decisions 156-160).
 // RefreshNPCStatus (userdata.cpp), the townsfolk's refresh on the world's clock: the whole hours it counted (owed to the players whose
