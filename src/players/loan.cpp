@@ -527,6 +527,25 @@ void ResetBracket(PlayerNo player) {
     g_bracket.boards[player.row()] = {};
 }
 
+void StoryPartyRead(bool start) {
+    Bracket &bracket = g_bracket;
+    bracket.story_reads += start ? 1 : -1;
+    // The defeat asks whether the other hero can go on (dungeon.luau run_defeat_sequence). One another player plays, in whatever place, cannot:
+    // the fallen player was offered it in the hero menu, and its defeat never ended.
+    CUserDataManager *const       user = GetUserDataMan();
+    const std::optional<PlayerNo> fallen = PassingPlayer();
+    if (start && user != nullptr && fallen && DefeatRuns() && !bracket.change) {
+        bracket.change = static_cast<u16>(user->chara_change);
+        for (PlayerNo player : AllPlayers()) {
+            if (const std::optional<HeroId> hero = roster::PersonOf(player); player != *fallen && roster::In(player) && hero) {
+                user->chara_change = static_cast<u16>(user->chara_change & ~(1u << hero->chr_no()));
+            }
+        }
+    } else if (!start && user != nullptr && bracket.change) {
+        user->chara_change = *std::exchange(bracket.change, std::nullopt);
+    }
+}
+
 } // namespace coop::loan
 
 using namespace coop;
@@ -566,22 +585,7 @@ bool CoopSeamMonicaLeaves() {
 }
 
 void CoopSeamStoryPartyRead(int start) {
-    loan::Bracket &bracket = loan::g_bracket;
-    bracket.story_reads += start != 0 ? 1 : -1;
-    // The defeat asks whether the other hero can go on (dungeon.luau run_defeat_sequence). One another player plays, in whatever place, cannot:
-    // the fallen player was offered it in the hero menu, and its defeat never ended.
-    CUserDataManager *const       user = GetUserDataMan();
-    const std::optional<PlayerNo> fallen = PassingPlayer();
-    if (start != 0 && user != nullptr && fallen && DefeatRuns() && !bracket.change) {
-        bracket.change = static_cast<u16>(user->chara_change);
-        for (PlayerNo player : AllPlayers()) {
-            if (const std::optional<HeroId> hero = roster::PersonOf(player); player != *fallen && roster::In(player) && hero) {
-                user->chara_change = static_cast<u16>(user->chara_change & ~(1u << hero->chr_no()));
-            }
-        }
-    } else if (start == 0 && user != nullptr && bracket.change) {
-        user->chara_change = *std::exchange(bracket.change, std::nullopt);
-    }
+    loan::StoryPartyRead(start != 0);
 }
 
 // The save's image and the bags taken with it: each lent person's items that came from a bag back in their bags and its kept

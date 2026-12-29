@@ -56,6 +56,9 @@ void ResetLoans();
 // Run at the story's own command (CoopSeamMonicaLeaves). ends: the session closes, and no copy does it after. The first ending's command runs once the session is over and its other players are let
 // go, so there it is run as the session closes (link_api.ipp CloseEnded), and the command finds her places empty.
 bool MonicaLeaves(bool ends);
+// Around a read of who may be changed to as the story has it (CoopSeamStoryPartyRead, and the defeat's own question: downs.cpp HeroLeft): nothing is
+// lent to the reads inside, and a defeat finds no hero another player plays. Begun and ended in one routine.
+void StoryPartyRead(bool start);
 // The monster form Monica was last in or is to be in (the game's monster_id), whoever holds the globals and whoever plays her: hers as her player
 // has it while that player is in this place, else as it was last. Every save image has it: with a badge player leading, the globals hold that badge's.
 std::int16_t MonicaForm();

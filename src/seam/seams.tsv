@@ -54,6 +54,7 @@ CoopSeamLogicalPixelsMade	MakeLogicalPixels (mg_texture.cpp)	first	players	test_
 CoopSeamDocumentEntered	EnterSource (mg_texture.cpp)	told	players	test_menu_page_pictures
 CoopSeamModelAsked	MenuItemCharaDataLoad, MenuItemRoboDataLoad, MenuItemChrLoad, MenuMonsterLoadBG (menuchr.cpp)	told	players	test_menu_hitches_floor
 CoopSeamEventFileAsked	_SET_LOADBG_FILE (event_background.cpp)	told	players	test_spheda_talk_fall_beside
+CoopSeamEventFilesRead	_CHECK_LOADBG_FILE (event_func.cpp)	told	players	test_downs_hat_town
 CoopSeamDngBody	LoadDungeonMain	told	players	test_badge_pair_floor
 CoopSeamDngReady	LoadDungeonMain	told	players	players_two_pads_floor
 CoopSeamBodyTexturesIn	LoadDungeonMain, the town loop's init (editloop.cpp), ManualPartyBack (menuop.cpp), the event's hero change (event_func.cpp)	told	state	test_return_joined_floor_taken

@@ -124,7 +124,8 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_arrival", Lifetime::kFloor, ResetArrival},
     {"g_plain_arrival", Lifetime::kFloor, ResetPlainArrival},
     {"g_talk_picks", Lifetime::kFloor, support::ResetTalkPick},
-    {"g_defeat", Lifetime::kFloor, ResetDefeat},
+    {"g_defeat", Lifetime::kFloor, ResetDefeat}, // (one reset for the two)
+    {"g_defeat_end", Lifetime::kFloor, ResetDefeat},
     {"g_form_kept", Lifetime::kFloor, ResetFormShot}, // (the live value; each player's is its swap copy, g_swap's)
     {"g_text", Lifetime::kFloor, ResetTextWindows}, // (one reset for the three: the windows' words, their serials, this copy's side)
     {"g_ids", Lifetime::kFloor, ResetTextWindows},

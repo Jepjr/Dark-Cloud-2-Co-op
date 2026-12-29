@@ -532,6 +532,9 @@ void CoopSeamMovieAsked(const char *name, int size, int *captions) {
 
 // _LOAD_IMG and _SPRITE_SET_TEXTURE (event_func.cpp), the picture's name: the last ending's own for a player taken there (state ending_save.hpp).
 void CoopSeamEventPicture(char **name) {
+    if (std::string_view(*name).contains("gameover")) {
+        coop::LogLine("link: the GAME OVER picture is up: %s\n", *name); // (never in a session: players downs.hpp DefeatPictureAsked)
+    }
     if (link::EndingSentTo() == link::EndingScene::kLast) {
         *name = state::LastEndingPicture(*name);
     }

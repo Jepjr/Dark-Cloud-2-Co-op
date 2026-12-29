@@ -27,6 +27,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/downs.hpp"
 #include "coop/players/event_loads.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
@@ -748,6 +749,9 @@ void CoopSeamModelAsked(const char *file) {
 
 void CoopSeamEventFileAsked(const char *file) {
     coop::NoteEventFileAsked();
+    if (file != nullptr && std::string_view(file).contains("dungeon/image/gameover")) { // (gameover.json, gameover/gameover_1.json)
+        coop::DefeatPictureAsked();
+    }
     if (file != nullptr && std::string_view(file).ends_with(".gltf")) {
         coop::Ask({std::filesystem::path(file)});
     }

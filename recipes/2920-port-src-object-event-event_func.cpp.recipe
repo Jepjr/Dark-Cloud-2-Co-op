@@ -1,0 +1,7 @@
+# port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/event_func.cpp
+base port/src/object/event/event_func.cpp
+from 7536eda9a2b92df5ff7e661a9c81638121c88421
+to 3745ee939cc9b83e7929d45f668a2be839406794
+@@ -4493,0 +4494,1
++    CoopSeamEventFilesRead(&argc);

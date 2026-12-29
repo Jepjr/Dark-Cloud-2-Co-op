@@ -13,10 +13,12 @@
 //     the hero's own life) gets the player up, by the game's own back-to-normal program (ACTION_PROG_RESET, max.luau reset) in its
 //     next pass: one rule for every way life comes back (DC1 DCO-513).
 //   everyone down: the last fall writes the event, which runs once in its taker's pass on every copy at one tick (DCO-284): the game's
-//     defeat sequence, GAME OVER, its press. Its way out goes to the dungeon's town by the floor menu's own lines (DngMenuMove), the
+//     defeat sequence as far as its fall. No GAME OVER and no press in a session (the owner, 12-28): every script that shows the picture first asks
+//     for its file in the background and waits for it, so there its script stands (CoopSeamEventFilesRead), the screen fades as the script's own
+//     way out does, and the floor ends. The way out goes to the dungeon's town by the floor menu's own lines (DngMenuMove), the
 //     exit's own cure heals the heroes (PlayerPartyCure), and each member's purse is halved by the game's AddMoney (decision 117).
 //   a loss of the script's own (a flame at the ship's gunner, the moon down, the fish fight lost: DCO2-NEW-coop-s11-boss-game-over): its
-//     event shows its GAME OVER and sets the scene's exit flag with nobody down. SceneLost, told of the flag, makes it that same defeat. The
+//     event asks for the same picture with nobody down, and is that same defeat from there (SceneLost: one that sets the exit flag without it). The
 //     train's chase has no dungeon: its question's "return to the title" puts everyone in the locomotive before the chase (map s08), no money taken.
 //   a breakdown (death-rule.md rule 4): the Ridepod or the monster form at its end is no down while its player's own hero can take over
 //     (the game's own answer, CheckQuickChange): no event. The game's own breakdown first (DCO2-NEW-coop-s10-breakdown-show), at its own pace: the form
@@ -53,6 +55,7 @@
 #include "coop/players/game_api.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/leave.hpp"
+#include "coop/players/loan.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/own_life.hpp"
 #include "coop/players/roster.hpp"
@@ -94,6 +97,15 @@ bool g_to_locomotive = false;
 // SHARED, lifetime: floor. The defeat of everyone down runs: set by its fall, used up by its way out.
 bool g_defeat = false;
 
+// SHARED, lifetime: floor. The defeat's own end, in ticks its script has stood waiting for GAME OVER's file: 0 it has not asked for it.
+int g_defeat_end = 0;
+
+// The script's own fade before its exit flag (dungeon.luau run_defeat_sequence: fade_out_screen(30), 30 frames).
+constexpr int kDefeatFade = 30;
+
+// CONST: the view's word about a defeat (SetDefeatWord), handed in at the copy's start and the same on every copy of a build.
+void (*g_defeat_word)() = nullptr;
+
 bool Plain() {
     return !Resident() || !ResidentHolds() || !InPass() || !PassingPlayer();
 }
@@ -107,6 +119,15 @@ bool FormIn() {
 // Whether the one in is at its end, as IsRunDeadEvent asks it (a monster form also with its badge's life gone, its hero's left).
 bool AtItsEnd(CBattleCharaInfo &info) {
     return info.GetNowHp_i() <= 0 || (info.chr_no == USER_CHARA_MONSTER && info.GetWhpNowVol(0) <= 0);
+}
+
+// Whether a hero nobody plays can go on for the fallen player (one alone in its session): the defeat's script asks the same and offers it.
+bool HeroLeft() {
+    CUserDataManager *const user = GetUserDataMan();
+    loan::StoryPartyRead(true); // (the heroes the others play are not free: as the script's own question is asked)
+    const bool left = user != nullptr && (user->CheckEnableCharaChange(USER_CHARA_MAX, nullptr) != 0 || user->CheckEnableCharaChange(USER_CHARA_MONICA, nullptr) != 0);
+    loan::StoryPartyRead(false);
+    return left;
 }
 
 // The passing player's broken form gives way to the player's own hero, never another's: its own change, run between two ticks as
@@ -424,7 +445,29 @@ void CallForHelp(PlayerNo player) {
 
 void ResetDefeat() {
     g_defeat = false;
+    g_defeat_end = 0;
     g_downs.smoke = {}; // (the floor's effects are the new floor's)
+}
+
+void SetDefeatWord(void (*word)()) {
+    g_defeat_word = word;
+}
+
+void DefeatPictureAsked() {
+    if (!Resident() || CurrentPlace() != Place::kDungeon || g_defeat_end != 0) { // (the plain game shows it)
+        return;
+    }
+    if (g_defeat && HeroLeft()) {
+        g_defeat = false; // (no defeat: the script offers that hero, and the floor goes on)
+        LogLine("players: a hero nobody plays can go on: no defeat\n");
+        return;
+    }
+    if (!g_defeat) {
+        g_defeat = true;
+        LeaveEndsInDefeat();
+        LogLine("players: the floor's own game over: the defeat's way out\n");
+    }
+    g_defeat_end = 1;
 }
 
 bool SceneLost() {
@@ -559,6 +602,7 @@ void CoopSeamDefeatExit(void (*move)(), int exit_flag) {
         return;
     }
     g_defeat = false;
+    g_defeat_end = 0;
     CUserDataManager *user = GetUserDataMan();
     for (PlayerNo player : AllPlayers()) {
         if (user == nullptr || !InPlace(player)) {
@@ -573,7 +617,27 @@ void CoopSeamDefeatExit(void (*move)(), int exit_flag) {
     before::EveryoneFell(); // (before the move: the town is entered in the story as it was)
     move();
     FloorLeft();
+    if (g_defeat_word != nullptr) {
+        g_defeat_word();
+    }
     LogLine("players: everyone down: the way out is the dungeon's town\n");
+}
+
+// _CHECK_LOADBG_FILE (event_func.cpp), told: how many files the event's script still waits for. A session's defeat goes no further in its script:
+// the screen fades here, and the scene's exit flag, which that script sets after its picture and its press, is set at the fade's end.
+void CoopSeamEventFilesRead(int *left) {
+    if (g_defeat_end == 0 || EventScene == nullptr) {
+        return;
+    }
+    *left = 1;
+    if (g_defeat_end == 1) {
+        EventScene->fade.FadeOut(kDefeatFade, 0.0f, 0.0f, 0.0f);
+    } else if (g_defeat_end == kDefeatFade + 1) {
+        LogLine("players: the defeat's fade is over: the floor ends\n");
+        EventScene->exit_flag = 1;
+        EdEventFinish();
+    }
+    ++g_defeat_end;
 }
 
 // From CoopSeamFloorEffects (form_guard.cpp), once the game has loaded the floor's own effects and before its stage takes the memory left: the

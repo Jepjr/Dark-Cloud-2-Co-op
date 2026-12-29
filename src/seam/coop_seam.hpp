@@ -216,6 +216,8 @@ bool CoopSeamRecoloured(const mgCTexture *sheet, int mode, const std::vector<std
 bool CoopSeamLogicalPixelsMade(const std::vector<std::vector<std::uint8_t>> &logical);
 // _SET_LOADBG_FILE (event_background.cpp): an event's script asked for this file in the background, and enters it in a later tick.
 void CoopSeamEventFileAsked(const char *file);
+// _CHECK_LOADBG_FILE (event_func.cpp), told: how many files the script still waits for (co-op may keep a defeat's script waiting: players downs.cpp).
+void CoopSeamEventFilesRead(int *left);
 // The town: step 0 once the hero's storage is bound (co-op takes its bodies' storage from the same arena), step 1 once it is loaded.
 void CoopSeamTownReady(CScene *scene, mgCMemory *arena, int step);
 // A door's arrival (mapjump.cpp): the game's placement of its body (SaveBeforeInterior's and ExitInterior's lines moved

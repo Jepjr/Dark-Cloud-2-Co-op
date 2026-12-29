@@ -44,6 +44,10 @@ bool GetsUp(PlayerNo player);
 bool LiesForNobody(PlayerNo player);
 // Whether the defeat of everyone down runs (its event written, its way out not taken yet): nobody's box is up then.
 bool DefeatRuns();
+// An event's script asked for GAME OVER's picture (CoopSeamEventFileAsked): on a floor of a session it is the defeat, whoever is down, and nobody sees
+// it: CoopSeamEventFilesRead ends the floor. SetDefeatWord: what the view says of it, run as the floor ends (players includes no view).
+void DefeatPictureAsked();
+void SetDefeatWord(void (*word)());
 // A script set the place's exit flag, with no ending playing (link CoopSeamSceneExit): a loss of its own (debug\test\selftest\test_scene_exits.py names every
 // such script). On a floor it is the defeat, its way out decision 117's. In the train's chase (map s03) everyone goes to the locomotive before it (map
 // s08): true, the flag is taken back.
