@@ -327,7 +327,7 @@ CoopSeamNameTyping	NameRegistKey (nameregi.cpp)	told	view	test_friend_code_scree
 CoopSeamMenuPageEnd	MenuMainKey (menumain.cpp)	told	view	test_friend_code_screens
 CoopSeamCostumeKey	CMenuCostumeSel::KeyStep (menuchr.cpp)	first	view	test_lobby_join_by_code
 CoopSeamCostumeDraw	CMenuCostumeSel::Draw (menuchr.cpp)	first	view	test_lobby_join_by_code
-CoopSeamMenuCharaMemory	MenuItemCharaDataLoadEndCheck (menuchr.cpp)	told	view	test_lobby_cards
+CoopSeamMenuCharaMemory	MenuItemCharaDataLoadEndCheck, MenuMonsterLoadBGCheck (menuchr.cpp)	told	view	test_lobby_cards
 CoopSeamMenuRowKey	MenuInternSelectKey (menumain.cpp)	first	view	test_lobby_menu_row_town
 CoopSeamMenuRowPlace	MenuInternSelectKey (menumain.cpp)	first	view	test_lobby_menu_row_town
 CoopSeamMenuRowDraw	MenuInternSelectDraw (menumain.cpp)	told	view	test_lobby_menu_row_town

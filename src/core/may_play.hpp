@@ -23,6 +23,10 @@ struct Playing {
 // changed to has it (players own_life.cpp GameLets): nobody more in the plain game, more where a mod changed that rule.
 bool MayPlay(Character character, const Playing &game);
 void GameAnswersMayPlay(bool (*lets)(Character)); // (players' start alone)
+// The monster, by the game's number, that a character stands in this copy's game as: the one it was last played as, its first in a new game (players
+// own_life.cpp MonsterNow). kNoMonster: a hero, or nobody to be played.
+int  GamesMonster(Character character);
+void GameAnswersMonster(int (*monster)(Character)); // (players' start alone)
 
 // The same of a pick's number, as the lobby and the wire have it; -1 (none yet) may not.
 inline bool MayPlay(int number, const Playing &game) {

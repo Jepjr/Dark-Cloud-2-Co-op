@@ -117,7 +117,7 @@ ui::Box DrawBox(const session::ReadyTable &table, int choice) {
         const char *const answer = AnswerOf(status);
         const float       at = box.x + kAnswerRight - ui::TextWidth(answer, ui::TextSize::Name);
         const std::string name = CutName(ShownName(player), at - kNameGap - (box.x + kNameX));
-        const ui::Box ring = ui::Portrait(box.x + kFaceX, y + kFaceY, ui::PortraitSize::Box, FaceOf(player)).ring;
+        const ui::Box ring = ui::Portrait(box.x + kFaceX, y + kFaceY, ui::PortraitSize::Box, FaceNow(player)).ring;
         char          ring_text[64];
         std::snprintf(ring_text, sizeof ring_text, "%s%d@%.1f,%.1f,%.1f,%.1f", g_ready_shown.rings.empty() ? "" : "/", player.number(), ring.x, ring.y,
                       ring.w, ring.h);

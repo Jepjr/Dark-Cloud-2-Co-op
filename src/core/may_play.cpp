@@ -5,7 +5,16 @@ namespace coop {
 namespace {
 // LOCAL, lifetime: process. Set once at the copy's start (GameAnswersMayPlay, from PlayersStart), the same on every copy.
 bool (*g_game_lets)(Character) = nullptr;
+int (*g_game_monster)(Character) = nullptr; // LOCAL, lifetime: process. As g_game_lets (GameAnswersMonster).
 } // namespace
+
+void GameAnswersMonster(int (*monster)(Character)) {
+    g_game_monster = monster;
+}
+
+int GamesMonster(Character character) {
+    return character.Person() || g_game_monster == nullptr ? kNoMonster : g_game_monster(character);
+}
 
 void GameAnswersMayPlay(bool (*lets)(Character)) {
     g_game_lets = lets;

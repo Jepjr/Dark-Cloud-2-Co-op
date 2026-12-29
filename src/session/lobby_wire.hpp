@@ -29,6 +29,13 @@ namespace coop::session {
 inline constexpr std::size_t kLobbyNameBytes = 40;   // a profile's name: the name entry's 20 letters, each up to two bytes
 inline constexpr int         kLobbyHeroes = Character::kCount; // characters a message may name, by number (0 Max, 1 Monica, the badges)
 inline constexpr std::size_t kLobbyProfilesMost = 16; // profiles a room lists (a save's bags: kMaxPlayers and those away)
+inline constexpr int         kLobbyMonsterMost = 4095; // a monster's number (the game's table has 330, none near it)
+// By a character's number: nobody stands as a monster.
+constexpr std::array<std::int16_t, static_cast<std::size_t>(kLobbyHeroes)> NoMonsters() {
+    std::array<std::int16_t, static_cast<std::size_t>(kLobbyHeroes)> none{};
+    none.fill(kNoMonster);
+    return none;
+}
 
 enum class SeatState : std::uint8_t {
     kOpen,     // nobody
@@ -80,6 +87,7 @@ struct LobbyRoom {
     JoinWait                           waits = JoinWait::kNone; // the reader is ready and cannot start now in the host's game: why (s8-drop-in)
     bool                               unfit = false;
     std::uint32_t                      may = 0; // who may be played in the host's game, a bit a character's number (0: not said)
+    std::array<std::int16_t, static_cast<std::size_t>(kLobbyHeroes)> monsters = NoMonsters(); // the monster each stands in the host's game as, by its number (kNoMonster: a hero, or nobody to play)
     bool                               monica_met = false; // the host's story has met Monica (core may_play.hpp)
     std::array<std::uint64_t, kMaxPlayers> asked{}; // by seat: the `who` it was asked for, by a copy beside its player's, till that player's own speaks (0: none)
     friend bool operator==(const LobbyRoom &, const LobbyRoom &) = default;

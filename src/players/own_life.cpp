@@ -76,6 +76,10 @@ bool life::GameLets(Character character) {
     return lets;
 }
 
+int life::MonsterNow(Character character) {
+    return GameLets(character) ? GetUserDataMan()->monster_box.GetMonsterBajjiData(character.number() - Character::kHeroes + 1)->monster_id : kNoMonster;
+}
+
 std::optional<Character> life::MonsterOf(PlayerNo player, HeroId body) {
     CUserDataManager *const user = GetUserDataMan();
     if (user == nullptr || body.chr_no() != USER_CHARA_MONSTER) {

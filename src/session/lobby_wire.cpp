@@ -79,6 +79,9 @@ void WriteLobbyRoom(wire::Writer &w, const LobbyRoom &room) {
     w.put(static_cast<std::uint8_t>(room.waits));
     w.put(static_cast<std::uint8_t>(room.unfit ? 1 : 0));
     w.put(room.may);
+    for (const std::int16_t monster : room.monsters) {
+        w.put(monster);
+    }
     w.put(static_cast<std::uint8_t>(room.monica_met ? 1 : 0));
     for (const std::uint64_t who : room.asked) {
         w.put(who);
@@ -115,6 +118,10 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
     room.unfit = TakeFlag(r, "lobby room: unfit");
     room.may = r.take<std::uint32_t>("lobby room: may");
     r.fits(room.may >> kLobbyHeroes == 0, "lobby room: may", room.may);
+    for (std::size_t number = 0; number < room.monsters.size(); ++number) {
+        room.monsters[number] = static_cast<std::int16_t>(r.within(static_cast<int>(r.take<std::int16_t>("lobby room: monster")), kNoMonster, kLobbyMonsterMost, "lobby room: monster"));
+        r.fits(room.monsters[number] == kNoMonster || (room.may >> number & 1) != 0, "lobby room: a monster nobody may play", room.monsters[number]);
+    }
     room.monica_met = TakeFlag(r, "lobby room: monica met");
     r.fits(room.waits == JoinWait::kNone || (room.yours != 0 && !room.start), "lobby room: waits with no seat or with a start", room.yours);
     // a closed room, and one that says unfit, is the word alone: no seat of the reader's, no start, nothing listed (lobby_wire.hpp)

@@ -7,4 +7,6 @@ Play a monster badge as a character of its own, beside Max and Monica.
 - It needs neither the badge box nor Monica: while she is away or fallen, a badge takes her place in the quick change.
 - It blocks with R1, shoots with L1 and Cross, and strikes with Cross, as the heroes do.
 
-In the making: names, faces and towns come next.
+In co-op a badge has its own name, face and model, in the lobby and in play.
+
+In the making: towns come next.

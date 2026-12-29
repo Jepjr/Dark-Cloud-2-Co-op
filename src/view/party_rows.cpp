@@ -23,6 +23,7 @@
 #include "coop/players/roster.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/view/game_api.hpp"
 #include "coop/view/notices.hpp"
 #include "coop/view/ui_native.hpp"
 #include "coop/view/view.hpp"
@@ -56,7 +57,7 @@ constexpr float kBoardSlide = 80.0f; // how far the status board slides in (Draw
 struct PartyState {
     PartyShown                 shown;
     std::optional<PlayerPlace> choice[kMaxPlayers];
-    int                        kept_face[kMaxPlayers]{}; // each player's while in, for its row's last word once it left (its hero is free then)
+    PlayerFace                 kept_face[kMaxPlayers]{}; // each player's while in, for its row's last word once it left (its hero is free then)
 };
 PartyState g_party;
 
@@ -108,8 +109,9 @@ void DrawRows(PlayerNo view) {
         const std::optional<PlayerPlace>  place = in ? PlaceOf(player) : std::nullopt;
         const std::optional<PlayerVitals> vitals = in && place == here ? VitalsOf(player) : std::nullopt;
         row.drawn = true;
-        row.face_chr = in ? FaceOf(player) : g_party.kept_face[static_cast<std::size_t>(player.row())];
-        const ui::PortraitShown portrait = ui::Portrait(kLeft + kFaceX, top + kFaceY, ui::PortraitSize::Row, row.face_chr);
+        const PlayerFace face = in ? FaceNow(player) : g_party.kept_face[static_cast<std::size_t>(player.row())];
+        row.face_chr = face.chr_no;
+        const ui::PortraitShown portrait = ui::Portrait(kLeft + kFaceX, top + kFaceY, ui::PortraitSize::Row, face);
         row.face = Kept(portrait.face);
         row.ring = Kept(portrait.ring);
         // (with the life bar alone, and none on a player who is down, as in DC1; while a word stands in the name's place they wait)
@@ -152,11 +154,16 @@ void DrawRows(PlayerNo view) {
 
 } // namespace
 
-// The face a player's row shows: the hero it plays; a badge has the Character page's Monster Transform picture (mockup 5's open
-// point, settled until stage 14: SD 113).
+// The face a player's row shows: the hero it plays; who is no hero has the Character page's Monster Transform picture until its monster's own face is there.
 int FaceOf(PlayerNo player) {
     const std::optional<Character> character = roster::CharacterOf(player);
     return character ? character->OwnBody().chr_no() : -1;
+}
+
+PlayerFace FaceNow(PlayerNo player) {
+    const CUserDataManager *const  user = GetUserDataMan();
+    const std::optional<Character> character = roster::CharacterOf(player);
+    return {FaceOf(player), user != nullptr && character && !character->Person() ? MonsterToLoad(player, *user) : kNoMonster};
 }
 
 bool NotAlone(PlayerNo view) {
@@ -198,7 +205,7 @@ void CoopSeamViewPartyRows(int shown) {
     ++g_party.shown.asked;
     for (PlayerNo player : AllPlayers()) {
         if (roster::In(player)) {
-            g_party.kept_face[static_cast<std::size_t>(player.row())] = FaceOf(player);
+            g_party.kept_face[static_cast<std::size_t>(player.row())] = FaceNow(player);
         }
     }
     if (shown == 0) {

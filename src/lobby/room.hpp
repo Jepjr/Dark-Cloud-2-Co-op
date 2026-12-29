@@ -40,6 +40,8 @@ int RoomSeats();
 Playing RoomPlaying();
 // The pick a seat begins on: the first character no other seat holds.
 int FirstPick(int seat);
+// The monster a character stands in this room's game as, by its number (core may_play.hpp GamesMonster): a joiner's as the host says it. kNoMonster: none.
+int RoomMonster(int number);
 // A joiner's answer to a room the host said with no seat of its own (yours 0): what its title's window says, with the reason where it is
 // the characters that ran out; nothing for a room with its seat. One rule for the joiner's room (RoomHeard) and a test's third ask (testhooks lobby_row.cpp).
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room);

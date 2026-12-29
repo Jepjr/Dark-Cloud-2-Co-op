@@ -133,6 +133,11 @@ int FirstPick(int seat) {
     return first;
 }
 
+int RoomMonster(int number) {
+    const std::optional<Character> character = Character::FromNumber(number);
+    return !character ? kNoMonster : g_room.role == RoomRole::kJoiner ? g_room.room.monsters[static_cast<std::size_t>(number)] : GamesMonster(*character);
+}
+
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room) {
     if (room.yours >= 1 && room.yours <= kMaxPlayers) {
         return std::nullopt;
@@ -287,7 +292,10 @@ session::LobbyRoom RoomFor(int seat) {
     session::LobbyRoom room = g_room.room;
     room.yours = seat;
     for (int number = 0; number < Character::kCount; ++number) {
-        room.may |= MayPlay(number, {kMaxPlayers, room.monica_met}) ? 1u << number : 0u;
+        if (MayPlay(number, {kMaxPlayers, room.monica_met})) {
+            room.may |= 1u << number;
+            room.monsters[static_cast<std::size_t>(number)] = static_cast<std::int16_t>(RoomMonster(number));
+        }
     }
     if (g_room.begun && seat != g_room.room.yours) { // a game under way: start is each seat's own, once it is ready (s8-drop-in;
         const bool ready = seat >= 1 && seat <= kMaxPlayers && SeatOf(seat).state == SeatState::kReady; // DC1 FEATURES.md:66)

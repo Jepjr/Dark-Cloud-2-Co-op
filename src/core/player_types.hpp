@@ -207,6 +207,9 @@ private:
     Kind kind_;
 };
 
+// No monster, where one is said by the game's number: those begin at 0, a rat.
+inline constexpr int kNoMonster = -1;
+
 // Who a player plays (design-principles F2: each player a different one): Max, Monica, or one of the game's monster badges, a
 // player's full time. A form a character changes into is no character: Monica in a monster form is Monica. None is made from
 // a HeroId but by Hero, and which of the two heroes it is, Person, answers nothing for a badge: every reader that needs Max or

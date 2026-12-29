@@ -263,9 +263,9 @@ void DownBoxesDraw(bool shown) {
         ++g_down_shown.frames;
     } else if (OwnRow(*view).down.up) {
         const std::optional<Character> character = roster::CharacterOf(*view);
-        // (whom the game's message names: dungeon.luau run_defeat_sequence, a monster form's that lies down is Monica's: a badge's too)
+        // (whom the game's message names: dungeon.luau run_defeat_sequence, a monster form's that lies down is Monica's; who is no hero is named by its own name)
         const int     fallen = !character ? 0 : character->OwnBody().GamesPerson().chr_no();
-        const ui::Box defeat = ui::DefeatMessage(fallen, kDefeatTop);
+        const ui::Box defeat = ui::DefeatMessage(fallen, kDefeatTop, character && !character->Person() ? CharacterName(*character) : nullptr);
         const bool    escape = BagHolds(*view, ITEM_ID_ESCAPE_POWDER);
         const ui::ListLine lines[] = {{kLeaveWords, kChoiceX, kChoiceY},
                                       {kEscapeWords, kChoiceX, kChoiceY + kChoicePitch, !escape},

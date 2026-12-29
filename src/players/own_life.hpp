@@ -23,6 +23,8 @@ std::optional<int> RecordOf(PlayerNo player);
 // Whether the game lets a character that is no hero be played (core may_play.hpp asks): its own rule of who may be changed to, asked for the one
 // monster of the box the character is, on a floor with nobody else there; all it reads and sets is as before after.
 bool GameLets(Character character);
+// The monster such a character stands in the world as now, its number: the one it was last played as. kNoMonster: nobody the game lets be played.
+int MonsterNow(Character character);
 // The character the monster is that this player's change to that body would make it, where the game lets it be played as one (roster.hpp GameSaysWhose).
 std::optional<Character> MonsterOf(PlayerNo player, HeroId body);
 

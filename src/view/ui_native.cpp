@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -20,6 +21,7 @@
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/body_files.hpp"
+#include "coop/view/faces/face_files.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/picture_files.hpp"
 #include "coop/view/view.hpp"
@@ -148,7 +150,7 @@ Box Ring(float x, float y, float across, float thick, mgCTexture *frame) {
 
 // The Character page's faces: the page's own texture and where its layout says each face is on it.
 struct Faces {
-    static constexpr int kSlots = 128, kBlocks = 2, kBlock = 0;
+    static constexpr int kSlots = 128, kBlocks = 3, kBlock = 0;
     int                language = -1;    // whose files are entered here (-1: none yet)
     bool               sheet = false;    // the faces' sheet is entered, or there is none
     mgCMemory          memory;
@@ -166,6 +168,8 @@ struct Faces {
         mgCTexture            *texture = nullptr;
     };
     Arrow arrow[kMaxPlayers];
+    static constexpr int kMonsterBlock = 2;
+    std::map<int, Arrow> monster; // the monsters' own faces, by the game's number (faces\face_files.hpp)
 };
 // LOCAL, lifetime: process. The last one is in use: made piece by piece as its files are there (PicturesStep); this copy's own pictures, nothing of
 // the step reads them. Another language's before it stays: a frame still to be shown may have it.
@@ -427,6 +431,30 @@ Box Ailments(float right, float y, unsigned ailments) {
 
 namespace {
 
+// The monster's face into view's table, once the thread has it; false: it is there already, or not yet.
+bool EnterMonster(Faces &faces, int monster) {
+    if (faces.monster.contains(monster)) {
+        return false;
+    }
+    const std::optional<std::string>   file = GetMonsterModelFile(monster, MONSTER_FILE_MODEL);
+    const std::optional<faces::Image>  face = file ? faces::Of(file->substr(0, file->rfind('.'))) : std::nullopt;
+    if (!face) {
+        return false;
+    }
+    Faces::Arrow made;
+    made.pixels.assign((face->rgba.size() + sizeof(u_long128) - 1) / sizeof(u_long128), u_long128{});
+    std::memcpy(static_cast<void *>(made.pixels.data()), face->rgba.data(), face->rgba.size());
+    std::string name = "coop_monster" + std::to_string(monster);
+    u_long128  *images[MG_TEXTURE_LEVEL_MAX] = {made.pixels.data()};
+    made.texture = faces.manager.EnterTexture(Faces::kMonsterBlock, name.data(), images, static_cast<int>(face->width), static_cast<int>(face->height), 32, nullptr, 0, 0);
+    if (made.texture == nullptr) {
+        return false;
+    }
+    faces.monster.emplace(monster, std::move(made)); // (its texels stay where they are)
+    coop::LogLine("view: monster %d's face taken in\n", monster);
+    return true;
+}
+
 // The next piece whose files are there, entered now, and what it is; nothing when there is none. One a frame, so none is late for all of them.
 const char *EnterNextPiece(bool linked) {
     Faces *faces = &TheFaces();
@@ -461,6 +489,11 @@ const char *EnterNextPiece(bool linked) {
             }
         }
     }
+    for (PlayerNo player : AllPlayers()) {
+        if (const int monster = linked ? FaceNow(player).monster : kNoMonster; monster != kNoMonster && EnterMonster(*faces, monster)) {
+            return "a monster's face";
+        }
+    }
     return nullptr;
 }
 
@@ -489,12 +522,29 @@ bool LettersReady() {
     return g_letters;
 }
 
+namespace {
+PortraitShown InRing(float x, float y, PortraitSize size, const Faces::Face &face);
+} // namespace
+
+PortraitShown Portrait(float x, float y, PortraitSize size, const PlayerFace &who) {
+    const auto &own = TheFaces().monster;
+    if (const auto at = own.find(who.monster); at != own.end()) {
+        mgCTexture *const texture = at->second.texture;
+        return InRing(x, y, size, {texture, 0, 0, texture->width, texture->height});
+    }
+    return Portrait(x, y, size, who.chr_no);
+}
+
 PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no) {
     const Faces &faces = TheFaces();
     if (chr_no < 0 || chr_no >= HeroId::kCount || faces.face[chr_no].texture == nullptr || faces.face[chr_no].w <= 0) {
         return {};
     }
-    const Faces::Face    &face = faces.face[chr_no];
+    return InRing(x, y, size, faces.face[chr_no]);
+}
+
+namespace {
+PortraitShown InRing(float x, float y, PortraitSize size, const Faces::Face &face) {
     const PortraitPixels &pixels = kPortraits[static_cast<int>(size)];
     PortraitShown         shown{RoundBox(x, y, pixels.face), {}};
     CPreSprite            sprite;
@@ -507,6 +557,7 @@ PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no) {
     }
     return shown;
 }
+} // namespace
 
 Box Text(float x, float y, const char *text, PlayerRgb colour, TextSize size, float fade) {
     if (text == nullptr || *text == 0) {
@@ -693,6 +744,7 @@ SmallLine g_small_line;
 struct DefeatLine {
     std::unique_ptr<ClsMes> mes;
     int                     chr_no = -1;
+    std::string             words; // (a name of ours in it; "": the game's message)
 };
 DefeatLine g_defeat_line;
 
@@ -998,7 +1050,7 @@ Box SmallMessage(const char *text, int up, float fade) {
     return {static_cast<float>(mes.text_x), static_cast<float>(mes.text_y - up), static_cast<float>(mes.text_w), static_cast<float>(mes.text_h)};
 }
 
-Box DefeatMessage(int chr_no, int y) {
+Box DefeatMessage(int chr_no, int y, const char *name) {
     constexpr int kDefeatMessage = 60, kDefeatPreset = 4, kDefeatMode = 4; // (message.luau show_defeat_message)
     DefeatLine   &line = g_defeat_line;
     if (!line.mes) { // (as the event's window 1 is set up for it: its preset, its mode, the system messages: _MES_SET_BUFF kind 0)
@@ -1011,11 +1063,17 @@ Box DefeatMessage(int chr_no, int y) {
         line.mes->fade_speed = 0.0f;
     }
     ClsMes &mes = *line.mes;
-    if (line.chr_no != chr_no) {
+    const std::string words = name != nullptr && LanguageCode == LANG_ENGLISH ? std::string(name) + " was incapacitated." : std::string(); // (the message's own words)
+    if (line.chr_no != chr_no || line.words != words) {
         line.chr_no = chr_no;
+        line.words = words;
         mes.SetBuff(GetSysMesBuffer());
         mes.mes_no = -1;
-        mes.MakeMesWin(kDefeatMessage + chr_no);
+        if (words.empty()) {
+            mes.MakeMesWin(kDefeatMessage + chr_no);
+        } else {
+            mes.MakeMesWin(words.c_str(), 1, 1);
+        }
     }
     mes.open = 1;
     RECT frame{};
@@ -1564,7 +1622,11 @@ CostumeState CostumeNow() {
 
 namespace {
 constexpr int   kModelHeroes = 2;             // Maximilian and Monica, as core may_play.hpp (the game's USER_CHARA_MAX, _MONICA)
-constexpr int   kModelBlock = 3;              // the screen's texture block of its model; each further hero's is the next (free: MenuCostumeInit)
+constexpr int   kModels = Character::kCount;  // ... and who is no hero, a monster's model each
+constexpr int   kModelBlock = 3;              // the screen's texture block of its model; each further one's is the next (free: MenuCostumeInit; it has 16)
+static_assert(kModelBlock + kModels <= 16);
+constexpr int   kMonsterBlocks = 0x6400;      // CONST. The memory the game's menus give a monster's model (menuchr.cpp monster_body_blocks; copies.tsv)
+constexpr float kMonsterTall = 18.3f;         // CONST. The Badge Box's monsters all have a body of 5.8 (MonsterScaleCheck): the box's height in that (mockup 1228\6)
 constexpr float kTallPerBodyHeight = 1.664f;  // CONST. A hero's height to the top of the hat in its body_height (the port's menu_world.cpp)
 constexpr float kTallUnknown = 34.0f;         // ... for a model that has no body_height
 
@@ -1578,8 +1640,10 @@ struct HeroRoom {
     }
 };
 struct HeroModels {
-    HeroRoom     *room[kModelHeroes]{}; // (0: the screen's own, never made)
-    bool          ready[kModelHeroes]{};
+    HeroRoom     *room[kModels]{}; // (0: the screen's own, never made)
+    bool          ready[kModels]{};
+    int           monster[kModels]{};   // the monster in the room of one who is no hero (ready), or that would not load; kNoMonster: none (HeroModelsForget, at each opening)
+    int           reads = 0;            // the one of those whose file is being read, beside the screen's own load (0: none)
     int           loading = 0;          // the hero whose load runs into its room (0: none)
     CActionChara *own[MENU_CHARA_LOAD_MAX]{}; // the screen's bodies while it does
     int           own_block = 0;
@@ -1607,27 +1671,97 @@ void HeroModelsFrame(CMenuCostumeSel &screen, int load_phase) {
     if (g_heroes.loading != 0 && load_phase >= 4) {
         HeroLoaded(screen);
     }
-    for (int hero = 1; hero < kModelHeroes; ++hero) {
+    for (int hero = 1; hero < kModels; ++hero) {
         if (g_heroes.ready[hero]) {
             g_heroes.room[hero]->body().Step();
         }
     }
+}
+
+// The memory of a room's part, at least so many blocks.
+void RoomFor(HeroRoom &room, int part, int blocks) {
+    mgCMemory &memory = room.memory[part];
+    if (memory.stack_size < blocks) {
+        memory.stSetBuffer(nullptr, 0);
+        memory.stSetBuffer(reinterpret_cast<u_long128 *>(ArenaBlock(&memory, static_cast<std::size_t>(blocks) * sizeof(u_long128))), blocks);
+    }
+}
+
+// The next monster to read: one on a card first; none (0) when each there is has its model, or could not be loaded.
+int NextMonster(std::span<const int, kModels> monsters, std::span<const int> on_cards) {
+    const auto wants = [&](int number) { return number >= kModelHeroes && number < kModels && monsters[number] != kNoMonster && g_heroes.monster[number] != monsters[number]; };
+    if (const auto card = std::ranges::find_if(on_cards, wants); card != on_cards.end()) {
+        return *card;
+    }
+    for (int number = kModelHeroes; number < kModels; ++number) {
+        if (wants(number)) {
+            return number;
+        }
+    }
+    return 0;
+}
+
+// The Badge Box's load (CMenuMosSelect::CheckLoadBGMonster), into a room of ours: the screen, its own model and its keys go on meanwhile.
+void MonsterBegin(CMenuCostumeSel &screen, int number, int monster) {
+    g_heroes.monster[number] = monster;
+    g_heroes.ready[number] = false;
+    if (screen.tex_block[kModelBlock + number] <= 0) {
+        return;
+    }
+    if (g_heroes.room[number] == nullptr) {
+        g_heroes.room[number] = new HeroRoom;
+    }
+    RoomFor(*g_heroes.room[number], 0, kMonsterBlocks);
+    MenuLoadInfo.mode = MENU_LOAD_MODE_MENU;
+    MenuCharaLoadStack.stReset();
+    MenuMonsterLoadBG(&MenuCharaLoadStack, MenuCharaBuild2, monster, 1);
+    g_heroes.reads = MenuCharaBuild2[0]->reading != 0 ? number : 0;
+}
+
+void MonsterReads(CMenuCostumeSel &screen) {
+    if (ReadBGSync() != 0) { // (still reading)
+        return;
+    }
+    const int     number = std::exchange(g_heroes.reads, 0);
+    CActionChara &body = g_heroes.room[number]->body();
+    CActionChara *parts[MENU_CHARA_LOAD_MAX]{&body};
+    const auto    began = std::chrono::steady_clock::now();
+    MenuMonsterLoadBGCheck(MenuCharaBuild2, parts, screen.tex_block[kModelBlock + number], -1);
+    char stands[] = "\x97\xA7\x82\xBF"; // (CONST: the motion every body stands in)
+    const float raw = body.GetBodyHeight();
+    body.SetPosition(screen.chara_pos);
+    body.SetMotion(stands, 0, 1);
+    MonsterScaleCheck(&body);
+    body.Show(1, 1);
+    body.Step();
+    g_heroes.ready[number] = true;
+    coop::LogLine("view: the lobby's model of character %d: monster %d, body %.2f, %.1f ms of a frame\n", number, g_heroes.monster[number], raw,
+                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
 }
 } // namespace
 
 void HeroModelsForget() {
     // (the bodies the pointers had are the last screen's: the new one has made its own)
     std::fill(std::begin(g_heroes.ready), std::end(g_heroes.ready), false);
-    g_heroes.loading = 0;
+    std::fill(std::begin(g_heroes.monster), std::end(g_heroes.monster), kNoMonster);
+    g_heroes.loading = g_heroes.reads = 0;
 }
 
-void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase) {
+void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const int, Character::kCount> monsters, std::span<const int> on_cards) {
     if (*load_phase < 4 || g_heroes.loading != 0) {
         return;
     }
     g_heroes.ready[0] = true; // (the screen takes keys once its own model is there)
-    const int hero = static_cast<int>(std::find(std::begin(g_heroes.ready), std::end(g_heroes.ready), false) - std::begin(g_heroes.ready));
+    if (g_heroes.reads != 0) {
+        MonsterReads(screen);
+        return;
+    }
+    const auto heroes = std::span(g_heroes.ready).first<kModelHeroes>();
+    const int  hero = static_cast<int>(std::ranges::find(heroes, false) - heroes.begin());
     if (hero == kModelHeroes) {
+        if (const int number = NextMonster(monsters, on_cards); number != 0) {
+            MonsterBegin(screen, number, monsters[number]);
+        }
         return;
     }
     if (g_heroes.room[hero] == nullptr) {
@@ -1638,11 +1772,7 @@ void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase) {
         g_heroes.own[i] = std::exchange(MenuActionChara[i], &g_heroes.room[hero]->parts[i]);
         // As much as the game's own menu gives the part: the port counts a skin's memory a little short (Monica's boots did not load:
         // "model arena exhausted"), which its menu never meets, its parts having their fixed sizes (menuchr.cpp MenuMemoryAdjust).
-        mgCMemory &memory = g_heroes.room[hero]->memory[i];
-        if (const int blocks = MenuActionCharaBuffer[i].stack_size; memory.stack_size < blocks) {
-            memory.stSetBuffer(nullptr, 0);
-            memory.stSetBuffer(reinterpret_cast<u_long128 *>(ArenaBlock(&memory, static_cast<std::size_t>(blocks) * sizeof(u_long128))), blocks);
-        }
+        RoomFor(*g_heroes.room[hero], i, MenuActionCharaBuffer[i].stack_size);
     }
     g_heroes.own_block = std::exchange(screen.tex_block[kModelBlock], screen.tex_block[kModelBlock + hero]);
     g_heroes.loading = hero;
@@ -1658,7 +1788,7 @@ void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase) {
 }
 
 bool HeroModelReady(int hero) {
-    return hero >= 0 && hero < kModelHeroes && g_heroes.ready[hero];
+    return hero >= 0 && hero < kModels && g_heroes.ready[hero];
 }
 
 void HeroModelsCut() {
@@ -1684,7 +1814,7 @@ Box HeroModel(int hero, const Box &box, float light) {
     body->GetPosition(at);
     const float projection = mgGetProjection(), aspect_y = mgRenderInfo.aspect[1][1];
     const float right = box.x + box.w / 2.0f - static_cast<float>(mgScreenWidth) / 2.0f, down = box.y + box.h - static_cast<float>(mgScreenHeight) / 2.0f;
-    const float tall = body->body_height >= 1.0f ? body->body_height * kTallPerBodyHeight : kTallUnknown;
+    const float tall = hero >= kModelHeroes ? kMonsterTall : body->body_height >= 1.0f ? body->body_height * kTallPerBodyHeight : kTallUnknown;
     const float depth = tall * projection * aspect_y / box.h;
     const float ahead = at[0] * view[0][2] + at[1] * view[1][2] + at[2] * view[2][2] + view[3][2] < 0.0f ? -1.0f : 1.0f;
     const float angle = std::atan2(right, projection) * ahead, c = std::cos(angle), s = std::sin(angle);

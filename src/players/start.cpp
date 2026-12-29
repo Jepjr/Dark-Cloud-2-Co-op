@@ -170,6 +170,7 @@ void PlayersStart() {
     fisher::Start();
     DownsStart();
     GameAnswersMayPlay(life::GameLets);
+    GameAnswersMonster(life::MonsterNow);
     roster::GameSaysWhose(life::MonsterOf);
     trade::Start();
     between::Start();

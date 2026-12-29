@@ -173,6 +173,12 @@ struct DownShown {
 const DownShown &DownBoxShown();
 // The face a player's row shows (party_rows.cpp): the person it plays, or the picture for a second player of one person.
 int FaceOf(PlayerNo player);
+// ... and the monster it stands in the world as, whose own face is shown once it is there (kNoMonster: a hero, by its face above).
+struct PlayerFace {
+    int chr_no = -1;
+    int monster = kNoMonster;
+};
+PlayerFace FaceNow(PlayerNo player);
 // A copy's own part (own_part.cpp): a pass of one member for a routine of that player's own on this copy alone (its menu's
 // open, keys, draw and close, its quick-loadout panel), begun as players' BeginOwnPass: inside it the game's own statics the
 // part keeps for itself (CoopSeamOwnStatic) hold the player's own values, and what it asks of the world (the menu's refresh)

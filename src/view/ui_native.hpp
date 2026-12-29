@@ -29,6 +29,10 @@
 
 #include "coop/core/player_types.hpp"
 
+namespace coop {
+struct PlayerFace; // (view.hpp)
+}
+
 class CActionChara;
 class CMenuCostumeSel;
 class mgCTexture;
@@ -103,6 +107,8 @@ struct PortraitShown {
     Box face, ring;
 };
 PortraitShown Portrait(float x, float y, PortraitSize size, int chr_no);
+// The same of a player: its monster's own face once that is there (PicturesStep), else the page's.
+PortraitShown Portrait(float x, float y, PortraitSize size, const PlayerFace &who);
 // The frame being drawn, copied into the game's menu backdrop texture as its MenuCapture copies it (half size, smoothed).
 void MenuBackdropFromFrame();
 // The two sizes of a row's text: a name (the game's font at two thirds) and the words under it (at four fifths).
@@ -162,7 +168,7 @@ void BoxPictureRest(); // between frames, each: what it was drawn on goes a whil
 Box SmallMessage(const char *text, int up, float fade);
 // The game's defeat message (message.luau show_defeat_message: the system message 60 + the fallen hero's chr_no, "<hero> was
 // incapacitated.", in the event window's preset 4 and window mode 4), centred, its frame's top at y.
-Box DefeatMessage(int chr_no, int y);
+Box DefeatMessage(int chr_no, int y, const char *name = nullptr); // (name: who is no hero, in the hero's place in those words; English alone, else the hero's)
 // The same window with a frame of a size of our own (a list's: the ready question's box), centred, its top at y: each line at its own place
 // from the frame's corner, dim ones in the grey of what cannot be taken; the game's pointer before line `pointer` (below 0: none).
 struct ListLine {
@@ -256,11 +262,13 @@ Box CostumeArrows(float left, float right, float middle_y, float wave, float sca
 // The screen loads Maximilian as it opens; each further hero is then loaded by the screen's own load into bodies and memory of ours.
 //   HeroModelsForget  the screen opened again: its load made its own model anew, and ours are loaded again
 //   HeroModelsLoad    once a key step: begins the next load when the screen's is done
+//                      monsters: by character number, the monster one who is no hero stands as (kNoMonster: none), loaded after the heroes, first those in
+//                      on_cards (character numbers), as the game's Badge Box loads one; the screen's own load is not in it, so it opens no later
 //   HeroModelReady    whether a hero's model can be drawn
 //   HeroModel         draws the hero standing in the box, its feet at the box's foot, facing the player, in `light` of its
 //                      own light (nothing until it is ready)
 void HeroModelsForget();
-void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase);
+void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const int, Character::kCount> monsters, std::span<const int> on_cards);
 bool HeroModelReady(int hero);
 Box  HeroModel(int hero, const Box &box, float light);
 // A slot changed hero: no frame is drawn between the last one's place and this one's.

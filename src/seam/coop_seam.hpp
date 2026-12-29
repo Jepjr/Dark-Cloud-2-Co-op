@@ -1405,7 +1405,7 @@ void CoopSeamMenuPageEnd(int *result, mgCMemory *menu, mgCMemory *page);
 class CMenuCostumeSel;
 int CoopSeamCostumeKey(CMenuCostumeSel *screen, short *load_phase);
 int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_phase);
-// MenuItemCharaDataLoadEndCheck, a part's file read (told): the memory a menu's model part is built in, *memory the game's own for that part;
+// MenuItemCharaDataLoadEndCheck and MenuMonsterLoadBGCheck, a part's file read (told): the memory a menu's model part is built in, *memory the game's own for that part;
 // a body of the lobby's (its slots' further heroes) has memory of its own.
 class CActionChara;
 void CoopSeamMenuCharaMemory(const CActionChara *body, int part, mgCMemory **memory);

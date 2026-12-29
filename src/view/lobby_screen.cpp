@@ -29,6 +29,7 @@
 // there is held under it and works it (split window_lobby.hpp; DC1 DCO-308, DCO-625). The row is dim, its Cross refused as the game refuses a shut row, while
 // this copy is in no begun room (hosting from a game already running is the join of a game in progress: Left).
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -90,7 +91,11 @@ SettingsBox B(const ui::Box &box) {
 
 const char *HeroName(int hero) {
     constexpr const char *kNames[Character::kHeroes] = {"Maximilian", "Monica"}; // (the mockup's; the game's message data: Left)
-    return hero >= 0 && hero < Character::kHeroes ? kNames[hero] : "-";
+    if (hero >= 0 && hero < Character::kHeroes) {
+        return kNames[hero];
+    }
+    const std::optional<Character> character = Character::FromNumber(hero);
+    return character ? CharacterName(*character) : "-";
 }
 
 // A seat's card as it was last drawn: it glides to a new place as players come and go, and a new one appears in its own.
@@ -671,7 +676,15 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     screen->loading = 0;
     screen->cursor_show = 1;
     g_screen.row = std::min(g_screen.row, Rows() - 1); // (the Layout row gone with the last pane beside this one)
-    ui::HeroModelsLoad(*screen, load_phase);
+    std::array<int, Character::kCount> monsters{}; // (who may be played and is no hero: the ones on the cards first)
+    for (int number = Character::kHeroes; number < Character::kCount; ++number) {
+        monsters[static_cast<std::size_t>(number)] = MayPlay(number, lobby::RoomPlaying()) ? lobby::RoomMonster(number) : kNoMonster;
+    }
+    std::array<int, kMaxPlayers> on_cards{};
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        on_cards[static_cast<std::size_t>(s - 1)] = ViewOf(s).hero;
+    }
+    ui::HeroModelsLoad(*screen, load_phase, monsters, on_cards);
     if (!OnNewProfile() || g_screen.profile >= Choices()) {
         Anchor(); // (the list as it stands: a profile another seat took is out of it)
     }

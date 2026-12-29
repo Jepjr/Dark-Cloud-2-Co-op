@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include "coop/players/free.hpp"
 #include "coop/players/player_table.hpp"
@@ -79,8 +80,24 @@ void Say(PlayerNo player, TradeSay what) {
 
 } // namespace
 
-const char *CharacterName(Character character) { // (a badge's own name waits for its mockup: no player can hold one yet)
-    return character == Character::Max() ? "Max" : character == Character::Monica() ? "Monica" : "the monster";
+// CONST. The game's own words for the characters of its monster box, by their place there (dng_object.cpp mons_attr_tbl2, static: copies.tsv; what it
+// says as one is found). It has no routine that names a character by its number: GetMonsterName is the monster's, which changes.
+constexpr const char *kKinds[] = {
+    "Beast",
+    "Windup",
+    "Aquatic",
+    "Flora",
+    "Magical Creature",
+    "Darkling",
+    "Reptile Family",
+    "Spirit",
+    "Undead",
+    "Card",
+};
+static_assert(std::size(kKinds) == Character::kCount - Character::kHeroes);
+
+const char *CharacterName(Character character) {
+    return character == Character::Max() ? "Max" : character == Character::Monica() ? "Monica" : kKinds[character.number() - Character::kHeroes];
 }
 
 // view's line of the record registry for g_boxes (start.cpp).
