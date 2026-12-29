@@ -191,7 +191,7 @@ inline constexpr long long kUnansweredMs = 100; // ... and one outside the group
 // counts within its wait, so a stall of its own (its reader's backlog unread) is never its leader's silence. A copy whose game thread alone
 // stands (a save, a menu's pictures, a slow frame) is not silent: its reader thread says it lives (Endpoint::BeatTo, s14-busy-beat). It is waited for,
 // kStandMostMs at most (s12-long-stops): then its member's copy is held, and its leader's left by the time its game last said a
-// word, one in a load at load_gone_ms. From `from`, the
+// word, in a load as in any stop: its friends play on and it comes back by the one way in (town-meets). From `from`, the
 // first frame of the member's the leader lacks, its input is at rest (AtRest of its last) in every copy's step: the leader's
 // silence word (kSilenceHold) says so with every frame message, through the frame the leader's own input reaches, and the gone
 // rule goes on beside play. Its copy, back (a frozen process: its own clock stood too), hears the word: if it took no frame from

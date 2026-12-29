@@ -135,7 +135,7 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
 - A return after a long cut (s10-return-other-floor, `link_town.ipp`; Jep, 12-26): cut off past the gone rule and heard again, a copy whose old group left its floor sends its player to the
   dungeon's town by the floor map's own way; with that group on the floor still they meet there. Judged once a cut (row test_drop_kept_other_floor).
 - A place loaded again (s14-friend-meets-host, `link_again.ipp`, state load_again.hpp; DC1 netplay_catchup.cpp:1705 LeaveForState): a copy whose own load counts are why a state was refused loads its
-  town once more by the giver's record, by its player's act (kAgain, players AgainWaits, AgainWay), alone, when nothing of its player's or its group's is on, and asks again; once for each giver, then the hold.
+  town once more by the giver's record, by its player's act (kAgain, players AgainWaits, AgainWay), alone, when nothing of its player's or its group's is on, and asks again; once for as long as that record says the same of the town, then it asks on (town-meets).
   Its player stands where it stood. A floor, and Sindain while it burns, hold. Row test_second_session_common_start_after_unlike_loads.
 - The state over a far link (s8-page-diff, `link_pages.ipp`; DC1 PageDiffLink, PageStep): over Steam or to an address on no home network the
   leader offers the list of its state's pages; the copy that comes back takes a state of its own where it stands and says which pages it

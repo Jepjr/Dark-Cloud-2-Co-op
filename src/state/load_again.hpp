@@ -3,16 +3,21 @@
 // checkpoint's place leaves for it and loads it there. Here it stands in the place already, but by a load that did not count from the giver's.
 // What it is for: a place's counts can be set at a load's begins alone (load_record.hpp), so a load that began with nobody's record in reach
 // (the host in a house of the town, two who load one town at once, a common Start after unlike amounts) can be put right by a load alone.
-// The bound: once for each giver. Refused by it again after that load, no load of ours helps, whatever that player loads since: the hold, as
-// before, until this copy and that player met or this copy loaded another town or a floor (a house's door begins none of its town's arenas, so it
+// The bound: once for each giver and each town of its: a load of ours comes out the same as long as that player's record says the same of the arenas
+// it began, whichever houses that player goes in and out of. Its record says another there (its town settled anew under it): one more load (town-meets).
+// A load that did not count from that record (its giver went on first) was none. So over as this copy and that player met, or this copy loaded another
+// town or a floor (a house's door begins none of its town's arenas, so it
 // changes nothing). Met: with it alone. Another's meeting says nothing of the one that refused: with a third player there, one that fits and one
 // that never does, a mark cleared by either could make this copy load again at each meeting, a load its player sees every time.
+// Refused again where no load of ours helps now: it asks on, with nothing to see, and the giver gives a state as something changed (StateTries).
 // The hold (s9-same-floor): a state no frame here can make fit is not asked for again until this copy's place or where its giver stands changes, or
-// it met. Beside the marks, so one word ends both (Met), by whichever way they came together: a state put here, an anchor, or as the one who gave it.
+// it met: other mods, a floor, and while the load above is due. Beside the marks, so one word ends both (Met), by whichever way they came together: a state put here, an anchor, or as the one who gave it.
 // Game-free and header-only (no unit of its own: no module's closure grows). link_again.ipp runs it.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <vector>
 
 #include "coop/core/max_players.hpp"
 #include "coop/core/player_types.hpp"
@@ -25,7 +30,7 @@ public:
     enum class Refusal : std::uint8_t { kLoads, kSpent, kNoRecord };
     // A state of that giver's was refused for the counts, with the record that came beside it.
     Refusal Refused(PlayerNo giver, const LoadRecord &record) {
-        if (record.load == 0 || loaded_[giver.row()]) {
+        if (record.load == 0 || (loaded_[giver.row()] && !Another(giver, record))) {
             Over();
             return record.load == 0 ? Refusal::kNoRecord : Refusal::kSpent;
         }
@@ -64,6 +69,25 @@ public:
         }
         step_ = Step::kLoads;
         loaded_[PlayerNo::FromNumber(giver_)->row()] = true;
+        town_[PlayerNo::FromNumber(giver_)->row()].clear();
+        counts_ = Counts::kUntold;
+    }
+    // Each load call of that load: whether it counts from the record (one arrival may be several: any will do).
+    void CountsBy(bool record) {
+        counts_ = record || counts_ == Counts::kRecord ? Counts::kRecord : Counts::kUnrecorded;
+    }
+    // ... and as each ends the arenas it began: what the record said of them is what a next one has to say otherwise.
+    void Began(const std::vector<LoadCounts> &arenas) {
+        if (step_ != Step::kLoads) {
+            return;
+        }
+        std::vector<LoadCounts> &town = town_[PlayerNo::FromNumber(giver_)->row()];
+        for (const LoadCounts &one : arenas) {
+            const LoadCounts *const said = Of(record_.arenas, one.arena);
+            if (said != nullptr && Of(town, one.arena) == nullptr) {
+                town.push_back(*said);
+            }
+        }
     }
     // This copy and that player are in one group. by_state: a state went in here just now; else it came by an anchor, or that player came here. An
     // anchor's way in may overtake a load asked for, whose mark its own load then took: nothing was loaded by that record (AgainStarts, no place known).
@@ -113,12 +137,27 @@ public:
     }
     // The load is over, or its reason is. Whose record was loaded by stays so.
     void Over() {
+        if (step_ == Step::kLoads && counts_ == Counts::kUnrecorded) {
+            loaded_[PlayerNo::FromNumber(giver_)->row()] = false;
+        }
         step_ = Step::kNone;
         giver_ = 0;
         record_ = {};
     }
 
 private:
+    static const LoadCounts *Of(const std::vector<LoadCounts> &arenas, std::uint64_t arena) {
+        const auto at = std::find_if(arenas.begin(), arenas.end(), [&](const LoadCounts &one) { return one.arena == arena; });
+        return at != arenas.end() ? &*at : nullptr;
+    }
+    // Whether a load by this record would come out otherwise than the one made by that giver's record before.
+    bool Another(PlayerNo giver, const LoadRecord &record) const {
+        const std::vector<LoadCounts> &town = town_[giver.row()];
+        return std::any_of(town.begin(), town.end(), [&](const LoadCounts &one) {
+            const LoadCounts *const now = Of(record.arenas, one.arena);
+            return now != nullptr && (now->counts.generation != one.counts.generation || now->counts.lease != one.counts.lease || now->counts.text != one.counts.text);
+        });
+    }
     void Anew() { // (another town or a floor: every count here is another)
         for (bool &loaded : loaded_) {
             loaded = false;
@@ -131,7 +170,51 @@ private:
     std::uint64_t held_place_ = 0; // where the hold stands
     std::uint32_t held_stands_ = 0; // ... and where that state's giver stood
     int           part_[kMaxPlayers] = {}; // the part of the town each giver had as its state was refused for that last (0: never)
+    enum class Counts : std::uint8_t { kUntold, kRecord, kUnrecorded };
+    Counts        counts_ = Counts::kUntold; // the load under way (CountsBy)
+    std::vector<LoadCounts> town_[kMaxPlayers]; // ... by each giver's record: what that said of the arenas the load began
     bool          loaded_[kMaxPlayers] = {}; // by whose record this copy loaded its place since it met that player or came to that town
+};
+
+// The giver's side: how often one arriver is made a state that did not go in there. Each is a take here and some 6 MB on this copy's line, so after
+// kAtOnce in one place only once what this copy has loaded is another than at the refused one's take, looked at kAgainMs apart. Another place, or
+// the arriver's own things loaded anew since (its record's number): anew. Before, only this copy's side counted: a friend who went away and came back
+// with a world that fits now was offered nothing, for good (town-meets).
+class StateTries {
+public:
+    static constexpr int       kAtOnce = 3;
+    static constexpr long long kAgainMs = 5000;
+    void At(std::uint64_t place, std::uint32_t arriver_load) {
+        if (place != place_ || arriver_load != arriver_load_) {
+            *this = {};
+            place_ = place;
+            arriver_load_ = arriver_load;
+        }
+    }
+    void Refused(long long now, std::uint64_t loaded) {
+        ++times_;
+        ms_ = now;
+        loaded_ = loaded;
+    }
+    bool Bars(long long now, std::uint64_t loaded) {
+        if (times_ < kAtOnce) {
+            return false;
+        }
+        if (now - ms_ < kAgainMs) {
+            return true;
+        }
+        ms_ = now; // (looked at again as late: not each frame)
+        return loaded == loaded_;
+    }
+    int Times() const {
+        return times_;
+    }
+
+private:
+    std::uint64_t place_ = 0, loaded_ = 0; // loaded_: what this copy had loaded as the state refused was taken
+    std::uint32_t arriver_load_ = 0;
+    int           times_ = 0;
+    long long     ms_ = 0;
 };
 
 } // namespace coop::state

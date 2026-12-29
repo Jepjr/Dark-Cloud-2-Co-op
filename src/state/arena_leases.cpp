@@ -1616,6 +1616,7 @@ std::optional<coop::state::LoadCounted> coop::state::LoadRecordEnds(bool merges)
         MergeLoadRecord(g_record, g_load.noting); // (one place is several load calls: the record is all of them, job 61876)
     }
     LoadCounted counted = std::move(g_load.counted);
+    counted.arenas = std::move(g_load.noting.arenas);
     g_load = {};
     return counted;
 }

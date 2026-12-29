@@ -18,7 +18,7 @@ bool FarLink(const Link &l, PlayerNo arriver) {
 
 // Whether its state goes by pages: far, and no set was refused there (a whole one follows: DC1 coop-reds2).
 bool PagesOver(const Link &l, PlayerNo arriver) {
-    return FarLink(l, arriver) && l.refused_there[arriver.row()].times == 0;
+    return FarLink(l, arriver) && l.refused_there[arriver.row()].tries.Times() == 0;
 }
 
 // The leader's, each frame: a need heard whole, its pages packed; a set whose offer is over let go.

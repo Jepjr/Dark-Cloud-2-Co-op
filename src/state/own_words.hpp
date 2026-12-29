@@ -197,6 +197,7 @@ struct LoadCounted {
     std::size_t unbegun = 0;                     // arenas of the record the load did not begin
     std::size_t ended = 0;                       // dead bindings inside its set arenas ended at their begins (load_record.hpp)
     std::string first_refused;
+    std::vector<LoadCounts> arenas;              // those it began, as it left them
 };
 bool                       LoadRecordBegins(); // (false: inside a load that runs already)
 void                       LoadRecordCounts(const LoadRecord *from);

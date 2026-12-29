@@ -160,6 +160,9 @@ void LoadRecordStart(Link &l) {
     } else if (sync::Had().apart.Any()) {
         coop::LogLine("link: load %lld: no load record: %s\n", l.loads, why.c_str());
     }
+    if (const std::optional<PlaceKey> place = sync::PlaceLoading(); l.again.UnderWay()) { // (a place not known: an anchor's own load, taken for it: AgainStarts)
+        l.again.CountsBy(!place || AgainRecord(l, place) != nullptr);
+    }
     l.counted_from = from != nullptr ? std::pair(l.place_record.Player(), from->load) : std::pair(0u, 0u);
     state::LoadRecordCounts(from);
 }
@@ -207,6 +210,9 @@ void RecordToArriver(Link &l, PlayerNo player, session::Tick frame) {
 // ... and its end: what it did, and its record to every copy it may meet. reload: a town's loaded again where its players stand (TownReloads), which is no
 // load of this copy's by number: its lines say so.
 void LoadRecordEnd(Link &l, const state::LoadCounted &counted, bool reload = false) {
+    if (!reload) {
+        l.again.Began(counted.arenas);
+    }
     const std::string load = (reload ? "reload after load=" : "load=") + std::to_string(l.loads);
     coop::LogTold(g_told, "row: link load record " + load + " begun=" + std::to_string(counted.begun) + " set=" + std::to_string(counted.set) +
                               " refused=" + std::to_string(counted.refused) + " unbegun=" + std::to_string(counted.unbegun) + " ended=" + std::to_string(counted.ended) +

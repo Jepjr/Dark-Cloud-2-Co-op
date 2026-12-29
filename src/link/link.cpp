@@ -158,11 +158,8 @@ struct StateJob {
 
 // States that did not go in at one arriver's copy: in which place, how often, when last looked at, what this copy had loaded then.
 struct RefusedThere {
-    std::uint64_t place = 0;
-    int           times = 0;
-    long long     ms = 0;
-    std::uint64_t loaded = 0; // what this copy had loaded as the state refused was taken (link_state.ipp GivesNow)
-    std::uint64_t taken = 0;  // ... and at the last take for that arriver
+    state::StateTries tries;
+    std::uint64_t taken = 0;  // what this copy had loaded at the last take for that arriver (link_state.ipp GivesNow)
     bool          taken_in_scene = false; // ... and whether a scene ran here at that take
     bool          in_scene = false;       // a state taken in the scene that runs here was refused
 };

@@ -25,8 +25,11 @@ void AgainRefused(Link &l, const state::LoadRecord &record) {
     const char *what = "";
     switch (l.again.Refused(*giver, record)) {
         case state::LoadAgain::Refusal::kLoads: what = "loads"; break;
-        case state::LoadAgain::Refusal::kSpent: what = "spent"; break; // (loaded by that player's record already: the hold stands)
+        case state::LoadAgain::Refusal::kSpent: what = "spent"; break; // (loaded by that player's record already, and it says no other)
         case state::LoadAgain::Refusal::kNoRecord: what = "none"; break; // (the giver has none: a process that loaded nothing linked)
+    }
+    if (!l.again.Due()) { // (no load here helps now: asked on, and the giver gives as something changed there or here: StateMayFit. Before, a hold till a place changed)
+        l.again.HoldOver();
     }
     coop::LogTold(g_told, std::string("row: link load again ") + what + " giver=" + std::to_string(giver->number()) + " load=" + std::to_string(record.load));
 }

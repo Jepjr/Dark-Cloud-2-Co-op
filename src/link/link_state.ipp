@@ -47,11 +47,7 @@ bool OwnMenuUp(const Link &l) {
 
 // The leader's copy: whether a state is made for this arriver. One that did not go in there is followed by another at once, as the
 // world then is (DC1's refused state: its kept log from its start, netplay_stateset.cpp:2330; none is kept here past an anchor, and
-// the next anchor is the next area start's, which a floor may not reach for minutes). After kRefusalsAtOnce in one place only once
-// what this copy has loaded is another than at the refused state's take, kRefusedAgainMs after it at the soonest: each state is a take here
-// and some 6 MB on the leader's line. Another place: anew.
-constexpr int       kRefusalsAtOnce = 3;
-constexpr long long kRefusedAgainMs = 5000;
+// the next anchor is the next area start's, which a floor may not reach for minutes). How often: state StateTries (load_again.hpp).
 
 // What this copy has loaded, and whether an event or a scene runs here: what one made is in no use once it is over, and nothing loads then.
 std::uint64_t GivesNow() {
@@ -74,11 +70,10 @@ void SceneLook(Link &l) {
 session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {
     RefusedThere   &there = l.refused_there[arriver.row()];
     const long long now = transport::Endpoint::NowMs();
-    if (there.place != PlaceHere()) {
-        there = {PlaceHere(), 0, 0, 0, there.taken, there.taken_in_scene, there.in_scene};
-    }
+    there.tries.At(PlaceHere(), RecordHeardOf(l, arriver).Newest());
     if (refused) { // (session CountsAsRefused: not a return that a cut ended)
-        there = {there.place, there.times + 1, now, there.taken, there.taken, there.taken_in_scene, there.taken_in_scene}; // (an event may have ended since the take)
+        there.tries.Refused(now, there.taken); // (an event may have ended since the take)
+        there.in_scene = there.taken_in_scene;
     }
     // A scene here has its things in use: who was not here as it began has none of them, so it waits for the scene's end and no take is made
     // for nothing on this frame. Who was, and was cut off since, has them, and may stand in that scene still, where no press of the player
@@ -88,16 +83,9 @@ session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {
     const bool was_here = l.scene_with.Has(arriver);
     there.in_scene = there.in_scene && SceneRuns();
     if (SceneRuns() && (there.in_scene || (ComesByMeeting(l, arriver) && !was_here && !OwnEventsAlone()))) {
-        return {.scene = true, .refused = there.times >= kRefusalsAtOnce};
+        return {.scene = true, .refused = there.tries.Times() >= state::StateTries::kAtOnce};
     }
-    if (there.times < kRefusalsAtOnce) {
-        return {};
-    }
-    if (now - there.ms < kRefusedAgainMs) {
-        return {.refused = true};
-    }
-    there.ms = now; // (looked at again as late: not each frame)
-    return {.refused = GivesNow() == there.loaded};
+    return {.refused = there.tries.Bars(now, there.tries.Times() > 0 ? GivesNow() : 0)};
 }
 
 // The leader's copy, at its frame's input: the state before the next frame taken and offered (head), or nothing yet (the one frame a
@@ -413,6 +401,7 @@ void HasMetGroup(Link &l, bool by_state) {
 }
 
 // An offer's state did not go in here: said; its offer let go and another asked for, its word said until that one's head.
+// by: what its giver has loaded, where a load here by that could mend it (link_again.ipp); none of those left: asked on at the giver's pace.
 void StateRefused(Link &l, const std::string &why, bool never, const state::LoadRecord *by) {
     StateOver(l);
     const std::uint32_t number = l.arrival->head()->number;

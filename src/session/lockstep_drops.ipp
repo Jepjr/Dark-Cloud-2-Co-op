@@ -69,7 +69,7 @@ void Lockstep::Silence(long long now, long long waited_ms) {
         if (const std::optional<transport::LinkStatus> link = ctl_.StatusTo(leader); ms && link) {
             const long long silence = SilenceTime(*link, delay_.RoundTrip(leader), now);
             const long long game_ms = link->last_game_ms < 0 ? 0 : std::min(now - link->last_game_ms, waited_ms); // (a hung game's reader thread talks on)
-            const long long most = link->loads ? settings_.load_gone_ms : StandMost(*link, now); // (a load past its rest word's frames, as Silent)
+            const long long most = StandMost(*link, now); // (a load past its rest word's frames too: before, this game stood for it up to load_gone_ms, no menu to leave by)
             if (*ms >= silence || game_ms >= most) {
                 GoApart(leader, std::max(*ms, game_ms), *ms >= silence ? silence : most);
                 return;
