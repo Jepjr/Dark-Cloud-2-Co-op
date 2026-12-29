@@ -1244,7 +1244,7 @@ void EventToPlace(PlayerNo player, bool keeps_fade) {
     g_event_in.loop.reset(); // (the globals hold the event's loop values: the place's now)
 }
 
-// The number noted of the event that runs is this one's in its tick alone (a "yes" in it is judged by it: leave.cpp RowsOutNow), and the place's
+// The number noted of the event that runs is this one's in its tick alone (a "yes" in it is judged by it: leave.cpp WayOutNow), and the place's
 // again after it: a locked gate's stands for the floor list there (FloorListEvent).
 struct PlaceEventNumber {
     int place = EventNumberNow();

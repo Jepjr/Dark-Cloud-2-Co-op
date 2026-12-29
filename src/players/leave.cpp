@@ -33,34 +33,33 @@ namespace coop {
 namespace {
 
 // The events whose question leads out of their place, by map and number (port\src\luau\map; held against every script that
-// changes the place, at each new pin: debug\build\lint\scriptlint.py). rows: how many of the question's first answers lead away (a train's two: board it, or
-// the world map). story: the save flag without which the same "yes" starts a story scene, which takes everyone.
+// changes the place, at each new pin: debug\build\lint\scriptlint.py). Which of its answers lead out its script says (story_place.hpp
+// AnswerLeadsOut): a train's two, to board it or the world map; of a jump gate's five only the one to the bridge. story: the save flag without which the same "yes" starts a story scene, which takes everyone.
 struct WayOut {
     const char *map;
     int         event;
     const char *to = nullptr; // the town or house it leads to (a train: the train itself, its station picked there)
-    int         rows = 1;
     int         story = -1;
     int         dungeon = -1; // the dungeon whose floor list the "yes" opens
     int         into = -1; // ... or the event of that dungeon's own it starts in place of its list
 };
 constexpr WayOut kWaysOut[] = {
     // A town's edges, and its way into its dungeon.
-    {"d01e01", 500, "m01"}, {"d01e01", 530, nullptr, 1, -1, 0}, {"d04b01", 200, "g03", 1, -1, 3}, {"d06e01", 200, "g05"},
-    {"d06e01", 210, nullptr, 1, -1, 5}, {"g01", 201, "s02"}, {"g02", 500, "s04"}, {"g02", 501, nullptr, 1, -1, 2},
-    {"g03", 201, nullptr, 1, -1, 3}, {"g03", 202, "s27"}, {"g03", 203, "s09"}, {"g04", 551, "s10"}, {"g04", 552, nullptr, 1, -1, 4},
-    {"g05", 200, "s34"}, {"g05", 210, "d06e01"}, {"m01", 201, "s45"}, {"m01", 290, nullptr, 1, -1, 6}, {"m01", 510, "d01e01"},
-    {"s01", 600, "d01e01", 1, -1, 0}, {"s02", 209, "g01"}, {"s02", 210, "s05", 1, -1, 1}, {"s04", 500, "g02"},
-    {"s05", 551, nullptr, 1, -1, 1}, {"s05", 600, "s02"}, {"s09", 201, "g03"}, {"s10", 550, "g04", 1, 504}, {"s12", 200, "g05", 1, 700},
-    {"s27", 201, "g03"}, {"s31", 200, "s33"}, {"s33", 200, nullptr, 1, -1, 5, 500}, {"s33", 210, "s31"}, {"s34", 200, "g05"}, {"s45", 202, "m01"}, {"s45", 203, "i03h03"},
+    {"d01e01", 500, "m01"}, {"d01e01", 530, nullptr, -1, 0}, {"d04b01", 200, "g03", -1, 3}, {"d06e01", 200, "g05"},
+    {"d06e01", 210, nullptr, -1, 5}, {"g01", 201, "s02"}, {"g02", 500, "s04"}, {"g02", 501, nullptr, -1, 2},
+    {"g03", 201, nullptr, -1, 3}, {"g03", 202, "s27"}, {"g03", 203, "s09"}, {"g04", 551, "s10"}, {"g04", 552, nullptr, -1, 4},
+    {"g05", 200, "s34"}, {"g05", 210, "d06e01"}, {"m01", 201, "s45"}, {"m01", 290, nullptr, -1, 6}, {"m01", 510, "d01e01"},
+    {"s01", 600, "d01e01", -1, 0}, {"s02", 209, "g01"}, {"s02", 210, "s05", -1, 1}, {"s04", 500, "g02"},
+    {"s05", 551, nullptr, -1, 1}, {"s05", 600, "s02"}, {"s09", 201, "g03"}, {"s10", 550, "g04", 504}, {"s12", 200, "g05", 700},
+    {"s27", 201, "g03"}, {"s31", 200, "s33"}, {"s33", 200, nullptr, -1, 5, 500}, {"s33", 210, "s31"}, {"s34", 200, "g05"}, {"s45", 202, "m01"}, {"s45", 203, "i03h03"},
     {"i03h03", 202, "s45"}, {"i03h04", 202, "s45"}, {"f04", 560, "s30"}, {"f04", 561, "s30"}, {"f04", 562, "s30"}, {"f04", 563, "s30"},
     {"f04", 564, "s30"}, {"f04", 565, "s30"}, {"f04", 566, "s30"}, {"f04", 567, "s30"},
-    {"s30", 560, "f04", 4}, // (the gate back, any of its four)
+    {"s30", 560, "f04"},
     // The train at a station: board it, or the world map.
-    {"s02", 250, nullptr, 2}, {"s04", 250, nullptr, 2}, {"s09", 250, nullptr, 2}, {"s10", 250, nullptr, 2}, {"s11", 250, nullptr, 2},
-    {"s12", 250, nullptr, 2}, {"s31", 250, nullptr, 2}, {"s34", 250, nullptr, 2}, {"i02h01", 250},
+    {"s02", 250}, {"s04", 250}, {"s09", 250}, {"s10", 250}, {"s11", 250},
+    {"s12", 250}, {"s31", 250}, {"s34", 250}, {"i02h01", 250},
     // A dungeon's floors that are a map of their own (s06: the first dungeon's fourth floor).
-    {"d01b01", 510}, {"d02b01", 402}, {"d03b01", 510}, {"d05b01", 200}, {"d07b01", 300}, {"s06", 300, nullptr, 1, 8}, {"s06", 600},
+    {"d01b01", 510}, {"d02b01", 402}, {"d03b01", 510}, {"d05b01", 200}, {"d07b01", 300}, {"s06", 300, nullptr, 8}, {"s06", 600},
     {"s13", 200}, {"s14", 200}, {"s15", 200}, {"s16", 200}, {"s17", 520}, {"s18", 502}, {"s18", 520}, {"s19", 200}, {"s19", 201},
     {"s20", 550}, {"s20", 551}, {"s21", 200}, {"s23", 200}, {"s50", 200}, {"s50", 210}, {"s52", 300}, {"s54", 300}, {"s56", 510}, {"s61", 300}, {"s62", 300},
     {"s63", 300}, {"s69", 300},
@@ -119,47 +118,48 @@ bool StoryFirst(int flag) {
     return flag >= 0 && CheckBitFlagMenu(flag) == 0;
 }
 
-// How many of the running event's first answers lead out of the place (0: none), and whether a story scene is still to come behind them
-// (everyone is asked first: s9-story-apart). here: they lead nowhere, their "yes" starts a story scene of this place (a gate's, a way's
+// Whether that answer of the running event's question leads out of the place (line, top: as its window counts them), and whether a story scene is still to come behind them
+// (everyone is asked first: s9-story-apart). here: its "yes" starts a story scene of this place first (a gate's, a way's
 // own: refused while players are apart, CoopSeamEventButton).
-struct RowsOut {
-    int  rows = 0;
+struct WayTold {
+    bool out = false;
     bool story = false;
     bool here = false;
 };
-RowsOut RowsOutNow() {
+WayTold WayOutNow(int line, int top) {
     const char *map = MapName();
     const int   dungeon = GetSaveData()->save_dungeon.stage_id;
     if (OnGateFloor()) {
-        if (g_leave_event < kGateFirst || g_leave_event > kGateLast) {
+        if (g_leave_event < kGateFirst || g_leave_event > kGateLast || line != top) {
             return {};
         }
         for (const auto &scene : kGateScenes) {
             if (dungeon == 0 && GetSaveData()->save_dungeon.floor_id[0] == scene.floor && StoryFirst(scene.flag)) {
-                return {1, false, true};
+                return {true, false, true};
             }
         }
-        return {1, AnyFloorSceneToCome(dungeon, (g_leave_event - kGateFirst) / 10)};
+        return {true, AnyFloorSceneToCome(dungeon, (g_leave_event - kGateFirst) / 10)};
     }
     for (const WayOut &way : kWaysOut) {
         if (way.event == g_leave_event && std::strcmp(way.map, map) == 0) {
+            if (!AnswerLeadsOut(way.event, line)) {
+                return {};
+            }
             const int  list = CurrentPlace() == Place::kDungeon ? dungeon : way.into < 0 ? way.dungeon : -1;
             const bool behind = (list >= 0 && AnyFloorSceneToCome(list, -1)) ||
                                 (way.into >= 0 && StorySceneToCome({.kind = PlaceAhead::Kind::kFloor, .stage = way.dungeon, .from = PlaceScene()->GetMainMapNo(), .event = way.into})) ||
                                 (way.to != nullptr && StorySceneToCome({.map = MapNumber(way.to), .from = PlaceScene()->GetMainMapNo()}));
-            return StoryFirst(way.story) ? RowsOut{way.rows, false, true} : RowsOut{way.rows, behind};
+            return StoryFirst(way.story) ? WayTold{true, false, true} : WayTold{true, behind};
         }
     }
     return {};
 }
 
-constexpr int kAnyRow = 1 << 16;
-// The event's window whose list of answers stands open, its cursor on one that leads away; -1: none.
-int QuestionWindow(int rows) {
+// The event's window whose list of answers stands open, its cursor on one; -1: none.
+int QuestionWindow() {
     for (int i = 0; i < 2; ++i) {
         const ClsMes *const window = GetEventMessage(i);
-        if (window != nullptr && window->open != 0 && window->window_mode != 1 && window->select >= window->select_top &&
-            window->select < window->select_top + rows) {
+        if (window != nullptr && window->open != 0 && window->window_mode != 1 && window->select >= window->select_top) {
             return i;
         }
     }
@@ -542,7 +542,7 @@ static int RowAnswered() {
 }
 
 void QuestionPad(int *down) {
-    const int row = RowAnswered(), window = row >= 0 ? QuestionWindow(kAnyRow) : -1;
+    const int row = RowAnswered(), window = row >= 0 ? QuestionWindow() : -1;
     if (window < 0) {
         return;
     }
@@ -997,7 +997,7 @@ void CoopSeamEventButton(int button, int *pressed) {
     }
     support::TalkPress(button, pressed);
     if (const int row = RowAnswered(); row >= 0 && button == EVENT_BUTTON_CONFIRM) { // (its words turn, and the row answered is taken: QuestionPad)
-        const int window = QuestionWindow(kAnyRow);
+        const int window = QuestionWindow();
         *pressed = window < 0 || GetEventMessage(window)->select == row ? 1 : 0;
     }
     if (button != EVENT_BUTTON_CANCEL && button != EVENT_BUTTON_CONFIRM) {
@@ -1015,9 +1015,9 @@ void CoopSeamEventButton(int button, int *pressed) {
         return;
     }
     const std::optional<PlayerNo> taker = EventTakerNow();
-    const RowsOut                 out = taker ? RowsOutNow() : RowsOut{};
-    const int                     window = out.rows > 0 ? QuestionWindow(out.rows) : -1;
-    if (window < 0) {
+    const int                     window = taker ? QuestionWindow() : -1;
+    const WayTold                 out = window >= 0 ? WayOutNow(GetEventMessage(window)->select, GetEventMessage(window)->select_top) : WayTold{};
+    if (!out.out) {
         return;
     }
     if (out.here) { // (its "yes" starts a story scene here: with players apart it does not take, and they are called; DC1 W:11974)

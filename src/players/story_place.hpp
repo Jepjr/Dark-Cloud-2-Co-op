@@ -53,6 +53,9 @@ struct SceneFor {
 };
 SceneFor StorySceneFor(int event_no);
 
+// Whether the answer on that line of that event's question (as its window counts: ClsMes::select) leads out of the place, by the script that runs (way_answer.hpp).
+bool AnswerLeadsOut(int event_no, int line);
+
 // The story scenes that floor's opening still holds, in their order (a scene seen, another may follow): the save flag each marks
 // itself seen by, and the persons it is made for (as StorySceneFor).
 struct FloorScene {

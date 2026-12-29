@@ -39,7 +39,7 @@ bool WayGoesHeld();
 void SetFloorLeft(void (*end)());
 void FloorLeft();
 // Whether the way out that is asked leads to a place whose story scene is still to come (a menu's pick, an edge's or a gate's question,
-// leave.cpp RowsOutNow): everyone in the session is asked before anyone goes (sync-story StoryWay; DC1 PickRefuseApart, GatherRefuseApart).
+// leave.cpp WayOutNow): everyone in the session is asked before anyone goes (sync-story StoryWay; DC1 PickRefuseApart, GatherRefuseApart).
 bool LeaveToStory();
 // A player goes to a place they were called to (a yes to a story's call or a floor's): the one call for it, for any player and any place (DC1
 // netplay_loads.ipp:26 NetplayGoToFloor, :38 NetplayGoToTown). In the step, every copy of its group alike; the link parts them as by any way out, and

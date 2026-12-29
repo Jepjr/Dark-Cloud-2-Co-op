@@ -25,6 +25,7 @@
 #include "coop/players/scene_cast.hpp"
 #include "coop/players/script_host.hpp"
 #include "coop/players/shot.hpp"
+#include "coop/players/way_answer.hpp"
 
 namespace coop {
 namespace {
@@ -52,6 +53,7 @@ struct Ahead : EventAsked {
     int  left = -1;       // and the map its script says it left
     bool plain = true;    // it asked nothing a Told does not hold (FloorsTold)
     int  unplain = -1;    // the first command that did
+    std::optional<way::AnswerAhead> answer; // the answer its question is given (AnswerLeadsOut)
     bool only_plain = false; // it is to ask nothing else (AskFloorsAhead, outside the step: the game's other answers write memory of its own)
 };
 Ahead g_ahead;
@@ -168,7 +170,39 @@ bool Seen(int flag) {
     return std::ranges::find(g_ahead.seen, flag) != g_ahead.seen.end();
 }
 
+// ... of its question: what the script is told of it, and what only reads and a question's event asks before it (the contest that is on, a fight's bit).
+std::optional<int> AnswerPicked(int no, dc2::script::RunArguments arguments, int count) {
+    switch (no) {
+        case way::kPads:
+            return count == 1 ? g_ahead.answer->Says(no, 0, 0) : std::nullopt;
+        case way::kCursor:
+        case way::kWindowState:
+        case way::kSetTop:
+        case way::kGetTop:
+        case way::kButton:
+            return count == 2 ? g_ahead.answer->Says(no, dc2::script::RunInteger(arguments), no == way::kCursor || no == way::kSetTop ? dc2::script::RunInteger(arguments + 1) : 0) : std::nullopt;
+        case way::kMenu:
+            return g_ahead.answer->Says(no, dc2::script::RunInteger(arguments), 0);
+        case way::kScript:
+            return g_ahead.answer->Says(no, 0, count > 1 ? dc2::script::RunInteger(arguments + 1) : 0);
+        default:
+            return g_ahead.answer->Says(no, 0, 0);
+    }
+}
+
+bool AskedBeforeAnswer(int no, dc2::script::RunArguments arguments, int count) {
+    return no == EVENT_EXT_GET_BIT_CTRL || (no == EVENT_EXT_GET_MENU_ETC && count > 0 && dc2::script::RunInteger(arguments) == EVENT_GET_MENU_SQUARE_EVENT);
+}
+
 int Answer(int no, dc2::script::RunArguments arguments, int count) {
+    if (g_ahead.answer) {
+        if (const std::optional<int> value = AnswerPicked(no, arguments, count)) {
+            return Give(no == way::kPads ? arguments : arguments + 1, *value);
+        }
+        if (AskedBeforeAnswer(no, arguments, count)) {
+            return EventScript.ext_func_table != nullptr ? dc2::script::InvokeRunFunction(EventScript.ext_func_table[no], arguments, count, no) : 1;
+        }
+    }
     // (A floor asked for nobody's hero is asked for Max, whoever takes the gate: one answer for every player. Its opening asks who is played
     // to choose that one's motions, and what spot was touched for a part of a floor not loaded here: that one is not answered.)
     if (no == EVENT_EXT_GET_ACTIVE_CHR_NO && count == 1 && (g_ahead.hero >= 0 || g_ahead.floor != nullptr)) {
@@ -287,13 +321,14 @@ std::optional<std::string> ModuleOfScript(const std::string &script) {
 
 // The event asked ahead for that person, through the scripts it goes on in.
 void Ask(std::optional<std::string> module, int event_no, int hero, const std::function<bool()> &done, const PlaceAhead *floor = nullptr,
-         const std::vector<int> &seen = {}) {
+         const std::vector<int> &seen = {}, std::optional<way::AnswerAhead> answer = {}) {
     constexpr int kMostScripts = 4;
     const bool only_plain = g_ahead.only_plain;
     g_ahead = Ahead{};
     g_ahead.hero = hero;
     g_ahead.floor = floor;
     g_ahead.seen = seen;
+    g_ahead.answer = answer;
     g_ahead.only_plain = only_plain;
     g_asking = true;
     for (int scripts = 0; module && event_no >= 0 && scripts < kMostScripts && !done(); ++scripts) {
@@ -468,9 +503,28 @@ static SceneFor SceneOf(const std::optional<std::string> &module, int event_no) 
     return scene;
 }
 
+// The script that runs in the place.
+static std::optional<std::string> ModuleNow() {
+    return luau_runtime::HandleModule(std::span<const char>(reinterpret_cast<const char *>(EventScript.program_view.data()), EventScript.program_view.size()));
+}
+
 SceneFor StorySceneFor(int event_no) {
-    return SceneOf(luau_runtime::HandleModule(std::span<const char>(reinterpret_cast<const char *>(EventScript.program_view.data()), EventScript.program_view.size())),
-                   event_no);
+    return SceneOf(ModuleNow(), event_no);
+}
+
+bool AnswerLeadsOut(int event_no, int line) {
+    static_assert(way::kPads == EVENT_EXT_GET_PADDOWN && way::kInterior == EVENT_EXT_GOTO_INTERIOR && way::kOutside == EVENT_EXT_GOTO_OUTSIDE && way::kMapJump == EVENT_EXT_MAP_JUMP);
+    static_assert(way::kFloorList == EVENT_EXT_GOTO_DNG_MAP && way::kDungeon == EVENT_EXT_GOTO_DNG && way::kEdit == EVENT_EXT_GOTO_EDIT && way::kInteriorAgain == EVENT_EXT_MOVE_INTERIOR);
+    static_assert(way::kDungeonMap == EVENT_EXT_LOAD_DUNGEON_MAP_FILE && way::kScript == EVENT_EXT_LOAD_SCRIPT && way::kMenu == EVENT_EXT_GOTO_MENU && way::kButton == EVENT_EXT_CHECK_BUTTON);
+    static_assert(way::kCursor == EVENT_EXT_SET_MES_CURSOR && way::kWindowState == EVENT_EXT_GET_MES_STATUS && way::kSetTop == EVENT_EXT_SET_MES_QUESTION_GYOU);
+    static_assert(way::kGetTop == EVENT_EXT_GET_MES_QUESTION_GYOU && way::kConfirm == EVENT_BUTTON_CONFIRM && way::kFloorStart == DNG_EVENT_FLOOR_START);
+    static_assert(way::kFloorListMenu == MENU_OPEN_DNG_TREE_MAP && way::kWorldMenu == MENU_OPEN_WORLD_MOVE && way::kWorldMenuB == MENU_OPEN_WORLD_MOVE_B);
+    static_assert(way::kDown == (PAD_DOWN | PAD_RIGHT) && way::kUp == (PAD_UP | PAD_LEFT));
+    Ask(ModuleNow(), event_no, -1, [] { return g_ahead.answer->out; }, nullptr, {}, way::AnswerAhead{.line = line});
+    if (!g_ahead.answer->given) { // (its jump, if it makes one, is judged as any event's: JumpAsked)
+        LogLine("players: event %d's question was not come to as its script was asked ahead: answer %d is not held", event_no, line);
+    }
+    return g_ahead.answer->out;
 }
 
 std::vector<FloorScene> FloorScenes(int stage, int floor) {
