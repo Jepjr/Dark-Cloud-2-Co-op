@@ -206,12 +206,14 @@ void RoomStart() {
     }
 }
 
-std::optional<int> RoomSeat() {
-    for (int s = 1; s <= RoomSeats(); ++s) { // (seats past RoomSeats are never given, nor drawn)
-        if (SeatOf(s).state == SeatState::kOpen) {
-            SeatOf(s) = LobbySeat{SeatState::kChoosing, "", -1, -1};
-            Note(SeatName(s) + " joined."); // (DC1 coop_lobby_messages.ipp: its seat taken, then again as it is named)
-            return s;
+std::optional<int> RoomSeat(const std::array<bool, kMaxPlayers> &kept) {
+    for (const bool last : {false, true}) {
+        for (int s = 1; s <= RoomSeats(); ++s) { // (seats past RoomSeats are never given, nor drawn)
+            if (SeatOf(s).state == SeatState::kOpen && kept[static_cast<std::size_t>(s - 1)] == last) {
+                SeatOf(s) = LobbySeat{SeatState::kChoosing, "", -1, -1};
+                Note(SeatName(s) + " joined."); // (DC1 coop_lobby_messages.ipp: its seat taken, then again as it is named)
+                return s;
+            }
         }
     }
     return std::nullopt;
@@ -297,7 +299,13 @@ void RoomWaits(int seat, JoinWait waits) {
 void RoomBack(int seat, const session::LobbySeat &was) {
     if (seat >= 1 && seat <= kMaxPlayers) {
         SeatOf(seat) = was;
-        SessionLine("room: player " + std::to_string(seat) + " came back by itself: its seat its own again");
+        SessionLine("room: player " + std::to_string(seat) + " is back: its seat its own again");
+    }
+}
+
+void RoomPlays(int seat, int character) {
+    if (seat >= 1 && seat <= kMaxPlayers && SeatOf(seat).state == SeatState::kReady) {
+        SeatOf(seat).hero = SeatOf(seat).hover = character;
     }
 }
 
@@ -318,6 +326,15 @@ void RoomHeard(const session::LobbyRoom &room) {
     ++g_room.heard;
     LocalSeatsHeard();
     const int yours = room.yours;
+    // The first room this copy hears has its seat ready: it played in this game, and its game was started anew. Its choice is that one; the
+    // start comes with it, or the lobby says why it waits (DC1: a returning player's seat as it was, no card).
+    if (g_room.heard == 1 && !g_room.mine.ready && SeatOf(yours).state == SeatState::kReady) {
+        g_room.mine.profile = SeatOf(yours).name;
+        g_room.mine.new_profile = false;
+        g_room.mine.hero = SeatOf(yours).hero;
+        g_room.mine.ready = true;
+        SessionLine("room: this copy's player is back in seat " + std::to_string(yours) + " as " + SeatOf(yours).name);
+    }
     if (yours >= 1 && yours <= kMaxPlayers && SeatOf(yours).state == SeatState::kChoosing && g_room.mine.ready) {
         if (const std::optional<int> holder = HeroHolder(g_room.mine.hero, yours)) { // (the host took another seat's Ready first)
             WantRefused("hero held by seat " + std::to_string(*holder));

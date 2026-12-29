@@ -20,6 +20,7 @@
 // and again as it is named, "<Name> left." on its Bye, "<Name> lost connection." when its copy is gone (link LinkWatch).
 #pragma once
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -82,14 +83,17 @@ void RoomStart();
 
 // Link's host side: a joiner's seat (the lowest open one of RoomSeats; nothing when all are taken), its say taken (false: refused, said in
 // the log by link), the room as that seat reads it, and a seat left (its joiner's Bye; `lost`: its copy gone), each noted.
-std::optional<int> RoomSeat();
+// `kept`: seats a dropped player may come back to: given last (DC1 coop_lobby_messages.ipp JoinSeat).
+std::optional<int> RoomSeat(const std::array<bool, kMaxPlayers> &kept = {});
 bool               RoomTake(int seat, const session::LobbySay &say, std::string *why);
 session::LobbyRoom RoomFor(int seat); // (once begun, a game under way: start for a seat once it is ready, s8-drop-in)
 void               RoomLeave(int seat, bool lost);
 // In a game under way (s8-drop-in): why a ready friend's start waits (kNone: no more), view's line of the friend's lobby; and the seat of
-// a player whose copy came back by itself after its seat was freed, its own again.
+// a player whose copy came back after its seat was freed, its own again.
 void RoomWaits(int seat, JoinWait waits);
 void RoomBack(int seat, const session::LobbySeat &was);
+// In play: the character that seat's player has now (they trade): the seat's pick.
+void RoomPlays(int seat, int character);
 // A seat's name as the room says it: its profile, or "Player <n>" before it is named (DC1 SeatName).
 std::string SeatName(int seat);
 // A note of the lobby's own players (local_seats.cpp).

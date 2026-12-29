@@ -109,6 +109,7 @@ void JoinTaken(Link &l) {
         for (PlayerNo player : AllPlayers()) {
             if (l.took[player.row()] && roster::In(player) && JoinPlace(player)) {
                 joined = true;
+                ChaseJoined(player);
                 lobby::SessionLine("player " + std::to_string(player.number()) + " in the game at frame " + std::to_string(l.ran.value_or(-1)));
             }
         }

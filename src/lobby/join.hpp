@@ -8,7 +8,7 @@
 // text: link reads it as an address or a code (session::ReadJoinTyped), so lobby and view never reach transport.
 // The last address and code a host was asked by are kept across runs (DC1 netplay_title.cpp: the config's netplay_peer and
 // netplay_last_code): coop_join.json beside the port's config.json in this copy's --save folder (as coop_profiles.json),
-// {"address": <text>, "code": <text>, "friend": <the friend's code a host took last: internet.hpp>}, written when link read the text as one, read when an entry opens; the first address
+// {"address": <text>, "code": <text>, "player": <KeptWho>, "friend": <the friend's code a host took last: internet.hpp>}, written when link read the text as one, read when an entry opens; the first address
 // entry starts at this PC's network ("192.168.1.", DC1's subnet start; link says this PC's address, JoinHere).
 // DCO2-NEW-coop-s7-lobby-seats-title.
 // A join through a Steam friend (steam.hpp, s7-steam-join) is the same ask: the friend's lobby is entered first (kFinding), its code
@@ -16,6 +16,7 @@
 // after kSteamDirectFrames with DC1's words (NatSteamTick's 15 s).
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -82,6 +83,9 @@ void        KeepFriendCode(const std::string &code);
 // Whether the host's panel shows its address (internet.hpp AddressShown), kept beside them.
 bool        KeptAddressShown();
 void        KeepAddressShown(bool shown);
+// This copy's player as every host knows it: a random number made once and kept beside them (DC1 netplay_title.cpp NetplayPlayerId), so a
+// player whose game closed is the same one to the host.
+std::uint64_t KeptWho();
 // Link's word, once: this PC's address on its network ("a.b.c.d:port"), for the first address entry's start.
 void JoinHere(const std::string &address);
 

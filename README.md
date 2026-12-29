@@ -71,14 +71,14 @@ In the game, L3 asks to swap heroes. On the Items page, R1 turns to your friend'
 If you go down in a dungeon, press Triangle to call for help; your friend revives you by pressing Cross beside you. A door with
 a story scene still to come asks your friend first, and leaving a dungeon floor asks them whether to come along.
 
-If the connection drops or the two games stop agreeing, the friend can join again from the title and finds their character
-and bag as the host's game has them.
+If your game closes or crashes, join your friend again from the title: you skip the lobby and are back as the same character,
+with your bag as the host's game has it.
 
 ## Known issues
 
 - There is no way to quit from the game's menus: close the window. In split screen that ends the game for both players.
 - In split screen, when everyone falls, GAME OVER shows in both halves.
-- If your connection drops during the buggy chase, you wait outside until the chase is over.
+- If your game closes during the buggy chase, you wait in the lobby until the chase is over.
 
 To report a problem, open an [issue](https://github.com/Jepjr/Dark-Cloud-2-Co-op/issues) and attach `log.txt` and the `logs`
 folder from both players, and `saves\crashes` if the game closed.

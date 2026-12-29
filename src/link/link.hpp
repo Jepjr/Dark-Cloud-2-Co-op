@@ -120,6 +120,8 @@ bool PlaysOrOffered(PlayerNo player);
 void ArriverGone(PlayerNo player);
 // Whether a player is in this copy's group now; whether a link row is a session's copy's (Start::peers).
 bool InGroup(PlayerNo player);
+bool HeardLately(PlayerNo player); // the copy that plays this player is heard as any that is there
+void ArriverAgain(PlayerNo player); // its player asks the lobby for a seat with a new copy: the one that played is out, as one that dropped
 bool SessionLink(PeerIx row);
 // This copy's game can be played: with its group in a town or on a floor, no load, arrival or frames of the group's to catch up on (DC1 FirstLoadPump's
 // `playing`).

@@ -113,7 +113,7 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
         }
         return true;
     }
-    if (EventReadsUnderWay()) {
+    if (EventReadsUnderWay() || ChaseBombBusy()) {
         return true; // (before the take is made ready: made ready then, it would grow old meanwhile)
     }
     if (l.packing || state::MenuOpening() || !state::TakeStateReady(l.ready)) { // (the take made ready beside the game first)

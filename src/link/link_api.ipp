@@ -208,6 +208,18 @@ bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Ch
     return true;
 }
 
+bool HeardLately(PlayerNo player) {
+    const Link &l = g_link;
+    const auto  status = l.ctl && l.endpoint ? l.ctl->StatusTo(player) : std::nullopt;
+    return status && l.endpoint->Now() - status->last_heard_ms < session::kQuietMs;
+}
+
+void ArriverAgain(PlayerNo player) {
+    if (InGroup(player) && !g_link.start.own.Has(player)) {
+        g_link.lockstep->NotComing(player, session::OutWhy::kDropped); // (the leader's copy takes it out; another's gone rule does as before)
+    }
+}
+
 bool SceneTakesFriends() {
     return g_link.lockstep && g_link.offers && SceneTakes(g_link);
 }

@@ -681,6 +681,8 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
                 std::fflush(g_lobby_row.log);
                 (void)link::Quit();
             }
+        } else if (word == "die") { // (its game closes with no word, as a crash)
+            std::_Exit(0);
         } else if (word == "outvoted" && link::OutvotedForTest()) {
             g_lobby_row.quit_file.clear();
             std::fprintf(g_lobby_row.log, "row: lobby outvoted frame=%lld\n", frame);

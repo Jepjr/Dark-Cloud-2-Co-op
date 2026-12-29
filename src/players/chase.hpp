@@ -29,6 +29,12 @@ private:
     bool     in_ = false;
 };
 
+// No state is taken while somebody lifts, holds or throws the bomb (a moment): that player's unseen body, whose motion times it, is each copy's own.
+bool ChaseBombBusy();
+void ChasePut(PlayerNo player);                  // a state was put in here: the player's unseen body made for the body that came with it
+// A player's body joined the place, on every copy at one frame: one back in the chase after a cut stands where its start puts everyone, and every
+// unseen body begins its motion anew, alike on the copy the state went into and on the one that gave it.
+void ChaseJoined(PlayerNo player);
 void ResetChase(PlayerNo player);                // (the registry's line: start.cpp)
 
 } // namespace coop

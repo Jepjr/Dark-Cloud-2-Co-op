@@ -532,7 +532,7 @@ void LocalSeatCame(int seat) {
 std::uint64_t OwnWho() {
     const char *given = std::getenv("DC2_LOCAL_WHO");
     const auto  who = given != nullptr ? std::strtoull(given, nullptr, 16) : 0ull;
-    return who != 0 ? who : NewWho();
+    return who != 0 ? who : KeptWho();
 }
 
 void AskerPortIs(int port) {

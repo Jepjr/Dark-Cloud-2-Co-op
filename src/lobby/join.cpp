@@ -3,10 +3,15 @@
 #include "coop/lobby/lobby.hpp"
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <initializer_list>
 #include <iterator>
 #include <optional>
+#include <random>
+#include <string>
 #include <system_error>
 
 #include "coop/lobby/game_api.hpp"
@@ -18,25 +23,26 @@
 namespace coop::lobby {
 namespace {
 
+enum KeptRow { kAddressRow, kCodeRow, kFriendRow, kShownRow, kWhoRow, kKeptRows }; // (the kept file's: kKeys)
 // LOCAL, lifetime: process. This copy's ask, the text last typed on each Join row, the text kept in the save folder as last
 // written (a write only when it changes), and this PC's network (link's word: JoinHere).
 struct Joining {
     JoinNow     now;
     std::string last[2];
-    std::string written[4];
+    std::string written[kKeptRows];
     std::optional<bool> shown; // the host's address shown, once read
+    std::uint64_t who = 0; // KeptWho, once read or made
     std::string here; // "a.b.c." (empty: not said, or no network)
 };
 Joining g_join;
 
 // CONST. The kept file's key of each Join row, of the friend's code and of the host's address shown ("yes", "no"), and its size past which it is not ours.
-constexpr const char *kKeys[4] = {"address", "code", "friend", "show_address"};
-constexpr int         kCodeRow = 1, kFriendRow = 2, kShownRow = 3;
+constexpr const char *kKeys[kKeptRows] = {"address", "code", "friend", "show_address", "player"};
 constexpr std::uintmax_t kFileMost = 1u << 12;
 constexpr std::size_t    kTypedMost = 64; // (an address with its port or a code is far shorter: longer is not ours)
 
 int Row(session::JoinBy by) {
-    return by == session::JoinBy::kCode ? kCodeRow : 0;
+    return by == session::JoinBy::kCode ? kCodeRow : kAddressRow;
 }
 
 std::filesystem::path KeptPath() {
@@ -177,6 +183,22 @@ bool KeptAddressShown() {
 void KeepAddressShown(bool shown) {
     g_join.shown = shown;
     KeptWrite({kShownRow}, shown ? "yes" : "no");
+}
+
+std::uint64_t KeptWho() {
+    if (g_join.who == 0) {
+        const std::string kept = KeptRead(kWhoRow);
+        g_join.who = kept.size() == 16 ? std::strtoull(kept.c_str(), nullptr, 16) : 0;
+    }
+    if (g_join.who == 0) {
+        std::random_device random;
+        g_join.who = static_cast<std::uint64_t>(random()) << 32 | random();
+        g_join.who = g_join.who != 0 ? g_join.who : 1;
+        char text[17];
+        std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(g_join.who));
+        KeptWrite({kWhoRow}, text);
+    }
+    return g_join.who;
 }
 
 void JoinHere(const std::string &address) {

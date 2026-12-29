@@ -78,7 +78,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_fish_body", Lifetime::kFloor, ResetFishBody},
     {"g_lead_arenas", Lifetime::kFloor, ResetFishBody},
     {"g_bomb_taker", Lifetime::kFloor, ResetChase},
-    {"g_chase_bodies", Lifetime::kFloor, ResetChase},
+    {"g_chase_bodies", Lifetime::kFloor, ResetChase, nullptr, nullptr, nullptr, ChasePut},
     {"g_chase_set", Lifetime::kFloor, ResetChase},
     {"g_leave", Lifetime::kFloor, ResetLeave},
     {"g_hidden", Lifetime::kTick, ResetHiddenPrims},

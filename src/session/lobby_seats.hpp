@@ -41,6 +41,8 @@ struct HostSeat {
     // Its choice as it was at its Start, on a seat handed back to the lobby after it (SeatSay::kBack) and on no other: the one reason to let
     // the seat go as its player plays after all. What the session holds of the player is none: an offer outlives a friend whose game died.
     std::optional<LobbySeat> handed_back;
+    // The choice it had in this game, given back as its player came again (GivenBack): its own till that player's copy says Ready itself.
+    std::optional<LobbySeat> given;
 };
 using HostSeats = std::array<HostSeat, kMaxPlayers>;
 
@@ -52,6 +54,7 @@ struct PlayedSeat {
     // Its player and their copy's address as they went from the lobby into the session: that copy may ask for a player beside it in play too.
     std::uint64_t                     who = 0;
     std::optional<transport::Address> at;
+    bool                              again = false; // that player asks the lobby for a seat: the copy that played is over, whatever its link says
 };
 using PlayedSeats = std::array<PlayedSeat, kMaxPlayers>;
 
@@ -74,6 +77,39 @@ inline int SeatHeldFor(const HostSeats &seats, std::uint64_t who) {
         seat = who != 0 && one.who == who && !one.at ? s : seat;
     }
     return seat;
+}
+
+// The seat a player had in this game, by its number: free since its copy was gone (kFree), or its earlier copy's still, not found gone yet
+// (kHeld); 0 for none. DC1 coop_lobby_messages.ipp HostReceive (g_gone_seats, by the player's id: its seat as it was, no card).
+enum class HadIs { kNone, kFree, kHeld };
+inline HadIs SeatHad(const HostSeats &seats, const PlayedSeats &played, const LobbyRoom &room, std::uint64_t who, int &seat) {
+    HadIs is = HadIs::kNone;
+    for (int s = 1; s <= kMaxPlayers && who != 0 && is != HadIs::kFree; ++s) {
+        const auto        i = static_cast<std::size_t>(s - 1);
+        const PlayedSeat &one = played[i];
+        if (one.who != who || !one.was || seats[i].at || seats[i].asker != 0) {
+            continue; // (another's by now, or never played in)
+        }
+        seat = s;
+        is = room.seats[i].state == SeatState::kOpen ? HadIs::kFree : HadIs::kHeld;
+    }
+    return is;
+}
+
+// What the host takes of a say: the choice given back stands for that player's own, which its new copy has not heard of yet, till it says Ready.
+inline LobbySay GivenBack(HostSeat &seat, LobbySay say) {
+    if (!seat.given || say.bye) {
+        return say;
+    }
+    if (say.ready) {
+        seat.given.reset();
+        return say;
+    }
+    say.profile = seat.given->name;
+    say.new_profile = false;
+    say.hero = seat.given->hero;
+    say.ready = true;
+    return say;
 }
 
 // The seat of a player whose own copy is there, in the lobby or in the session, 0 for none; and whether that copy is at `from`.
@@ -263,6 +299,7 @@ struct SeatFacts {
 inline void SeatPlays(HostSeat &seat, PlayedSeat &played) {
     played.who = seat.who;
     played.at = seat.at;
+    played.again = false;
     seat = HostSeat{};
 }
 
@@ -299,6 +336,7 @@ inline void SeatComes(HostSeat &seat, std::optional<PeerIx> row) {
 inline bool SeatFreed(const HostSeat &seat, PlayedSeat &played, const LobbySeat &taken) {
     if (seat.start_says >= 0) {
         played.was = taken;
+        played.who = seat.who; // (on its way in as its copy went: its seat all the same)
         return true;
     }
     if (seat.handed_back) { // (the session let go of it as it was handed back)

@@ -610,6 +610,10 @@ void LobbyScreenOpened() {
         g_screen.hero = MayPlay(RoomOf().mine.hero) ? RoomOf().mine.hero : NextPlayable(-1, 1);
         return;
     }
+    if (RoomOf().role == lobby::RoomRole::kJoiner && RoomOf().mine.ready) { // (back in its seat of this game: lobby RoomHeard)
+        g_screen.hero = RoomOf().mine.hero;
+        return;
+    }
     // the lowest hero no other seat holds
     g_screen.hero = lobby::FirstPick(MySeat());
     session::LobbySay say = RoomOf().mine;

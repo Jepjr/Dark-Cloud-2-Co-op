@@ -252,7 +252,7 @@ Due Lockstep::Take() {
                 ctl_.Settle(out->player); // (its copy ends: what was said to it and not answered goes with it)
             }
             asked_back_[out->player.row()] = false;
-            if (not_coming_[out->player.row()] == OutWhy::kParted) {
+            if (const auto why = not_coming_[out->player.row()]; why == OutWhy::kParted || why == OutWhy::kDropped) {
                 not_coming_[out->player.row()].reset(); // (out: it may come again, by its next ask)
             }
             if (group && group->leader == out->player) {

@@ -27,7 +27,7 @@ constexpr int kBombChara = 0x43;                      // (pbuggy.cpp BUGGY_CHARA
 constexpr unsigned int kBombReloads = 1, kBombCarried = 4;     // (BUGGY_BOMB_RELOAD_START, BUGGY_BOMB_CARRIED)
 
 // SHARED, lifetime: floor. Who has the bomb, from the press of the lift to the end of the throw: the game asks for the bomb at the press and
-// takes it fifteen frames later, one player's thought. No state is taken while a sub game runs (state_carry.cpp TownUnserved).
+// takes it fifteen frames later, one player's thought. No state is taken meanwhile (ChaseBombBusy).
 std::optional<PlayerNo> g_bomb_taker;
 
 // The chase's motions come in its pack (sg/pb/pb.pak mints_bomb), which goes onto Max's town body alone, and only onto the one its start ran as. Every
@@ -196,7 +196,7 @@ void StandsNoMore(PlayerNo player) {
 }
 
 // A body with the pack plays by itself, as the game has it; any other by its stand-in.
-void BodyForChase(PlayerNo player, CActionChara &body) {
+void BodyForChase(PlayerNo player, CActionChara &body, bool stands = true) { // (stands: as the chase starts; else the body moves on as it does)
     StandsNoMore(player);
     const std::optional<HeroId> hero = HeroId::FromChrNo(BodyChrOf(player));
     if (!hero || (hero->chr_no() == USER_CHARA_MAX && AnyMotion(body, kSame[0].chase))) {
@@ -219,7 +219,9 @@ void BodyForChase(PlayerNo player, CActionChara &body) {
     by->root = body.CObjectFrame::frame;
     float off = 0.0f, turned = 0.0f;
     PairBones(*by, off, turned);
-    Play(body, kStand, 0);
+    if (stands) {
+        Play(body, kStand, 0);
+    }
     const std::chrono::duration<double, std::milli> took = std::chrono::steady_clock::now() - began;
     LogLine("players: chase: player %d plays it by its own floor body %s, loaded in %.1f ms: %d bones of %d, off %.3f, axes %.4f\n", player.number(), file.c_str(),
             took.count(), static_cast<int>(by->bones.size()), by->root->frame_num, off, turned);
@@ -236,6 +238,10 @@ void SetForChase(PlayerNo player) {
     Play(by != nullptr ? *by->in.body : *body, kReady, CHARA_MOTION_RESTART);
     body->SetPosition(0.0f, 134.0f, -340.0f);
     body->SetRotation(0.0f, 0.0f, 0.0f);
+}
+
+bool ChaseRuns() {
+    return SubGameRunning() != 0 && GetSubGameNo() == SUBGAME_BUGGY;
 }
 
 } // namespace
@@ -299,6 +305,34 @@ void ChasePosed(CCharacter2 *character) {
             WriteFrame(bone.to, local, bone.kept);
         }
     }
+}
+
+bool ChaseBombBusy() {
+    return g_bomb_taker.has_value();
+}
+
+void ChasePut(PlayerNo player) {
+    if (ChaseBody *const by = g_chase_bodies[static_cast<std::size_t>(player.row())].get(); by != nullptr) { // (the old world's bones are gone: nothing is put back)
+        by->bones.clear();
+        by->body = nullptr;
+        by->seated = false;
+    }
+    if (CActionChara *const body = ChaseRuns() && InPlace(player) ? BodyOf(player) : nullptr; body != nullptr) {
+        BodyForChase(player, *body, false);
+    }
+}
+
+void ChaseJoined(PlayerNo player) {
+    if (!ChaseRuns()) {
+        return;
+    }
+    SetForChase(player);
+    for (PlayerNo each : AllPlayers()) {
+        if (ChaseBody *const by = Stands(each); by != nullptr && each != g_bomb_taker) {
+            Play(*by->in.body, kReady, CHARA_MOTION_RESTART);
+        }
+    }
+    LogLine("players: chase: player %d is back in it\n", player.number());
 }
 
 void ResetChase(PlayerNo player) {

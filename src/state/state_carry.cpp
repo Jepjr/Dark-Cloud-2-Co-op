@@ -40,7 +40,7 @@ const char *g_unserved = nullptr; // LOCAL, lifetime: process. The town's part n
 
 // What the town does that no state is put in, or null: each uses files, or a pool's textures, this copy alone has loaded.
 const char *TownUnserved(const CScene &scene) {
-    if (SubGameRunning() != 0 && (g_fishing_served == nullptr || !g_fishing_served())) {
+    if (SubGameRunning() != 0 && GetSubGameNo() != SUBGAME_BUGGY && (g_fishing_served == nullptr || !g_fishing_served())) {
         return "a sub game runs that no other copy can load as it stands";
     }
     // (each builder's editor is that player's record and the town's mode stays the walk's: s9-georama-own; the game's one editor is the town's mode)
@@ -75,7 +75,10 @@ std::uint64_t TownNow(const CScene &scene) {
         coop::LogLine("state: the town, main map %d, sub map %d: %s%s\n", GetMainMapNo(), GetSubMapNo(),
                       unserved != nullptr ? unserved : "a state is put here again", unserved != nullptr ? ": no state is put here" : "");
     }
-    return unserved != nullptr ? 0 : Named({PortLoopNo, TownHere(), HouseHere(), InInterior(), PortTownControlMode, scene.event_run != 0 ? scene.event_no : -1});
+    // (the buggy chase is a place of its own: its start alone loads its things, pbuggy.cpp:386 sgInitBuggy, so a state with it goes only where it runs too: to
+    // one who was cut off in it. One whose game was started anew waits in the lobby, which says so: core join_wait.hpp kRide)
+    const int chase = SubGameRunning() != 0 && GetSubGameNo() == SUBGAME_BUGGY ? SUBGAME_BUGGY : -1;
+    return unserved != nullptr ? 0 : Named({PortLoopNo, TownHere(), HouseHere(), InInterior(), PortTownControlMode, scene.event_run != 0 ? scene.event_no : -1, chase});
 }
 
 } // namespace
@@ -124,7 +127,7 @@ std::uint64_t PlaceStood() {
         }
         return PlaceNow();
     }
-    return Named({PortLoopNo, TownHere(), HouseHere(), InInterior(), EDIT_CONTROL_PLAYER, -1}); // (as TownNow names it walked)
+    return Named({PortLoopNo, TownHere(), HouseHere(), InInterior(), EDIT_CONTROL_PLAYER, -1, -1}); // (as TownNow names it walked)
 }
 
 bool MenuOpening() {

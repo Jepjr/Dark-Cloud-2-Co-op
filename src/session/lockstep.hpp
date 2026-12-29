@@ -440,7 +440,7 @@ public:
     }
     // A player taken in that will not come (s9-meet-leave): it went on to another place before its offer reached it (`why` parted, the
     // link's to say), or its copy said it quits before its In was taken (known here). The leader's copy takes it out again as soon as it
-    // is in, unless its own Leave does; a wait for its frame ends there.
+    // is in, unless its own Leave does; a wait for its frame ends there. `why` dropped: its copy is over, by its player's own new one (link ArriverAgain).
     void NotComing(PlayerNo player, OutWhy why) {
         not_coming_[player.row()] = why;
     }
