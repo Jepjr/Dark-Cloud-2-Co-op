@@ -50,6 +50,12 @@ struct DoorFade {
 };
 DoorFade g_door_fade;
 
+// LOCAL, lifetime: process. Whose mark the town's last draw put over them, a bit by row (TownMarksDrawn).
+struct MarksDrawn {
+    unsigned rows = 0;
+};
+MarksDrawn g_marks_drawn;
+
 // LOCAL, lifetime: process. The game's view statics (CoopSeamViewStatic): where each is, and its bytes as they were when it
 // was registered (what a player who never ran with it holds). The list only grows; a player's values are in its
 // PlayerViewStatics in this order. Never summed or carried: a copy's own view.
@@ -694,6 +700,64 @@ void CoopSeamDrawWalker(float *at) {
     if (body != nullptr) {
         body->GetPosition(at);
     }
+}
+
+// The game's own lines for each body here: this copy's player's fades within the 25 the game gives "the player", anybody else's within what it gives
+// the town's own people (scenevillager.cpp a villager's near distance). Each copy fades by its own camera; the step asks none of it (state step_live.cpp).
+void CoopSeamTownBodyFade(void (*draw)(CCharacter2 *&), CCharacter2 *&chara) {
+    constexpr float kTownsfolkNear = 15.0f;
+    EachMemberDraw(
+        [&](std::optional<PlayerNo> player) {
+            draw(chara);
+            if (player && !IsView(*player) && chara != nullptr) {
+                chara->SetNearDist(kTownsfolkNear);
+            }
+        },
+        [](PlayerNo) { return true; });
+}
+
+// A fisher's "!" at a bite is a mark of the scene's slot, and the scene's own draw of those sees the place's first player in it: here each other's,
+// by the same routine, the scene's own characters' (drawn already) left out.
+static void DrawBite(CScene &scene) {
+    std::vector<int> drawn;
+    for (int slot = 0; slot < SCENE_CHARA_SLOT_NUM; ++slot) {
+        if (slot != scene.player_chara && (scene.chara[slot].status & SCENE_CHARA_EXCLAMATION) != 0) {
+            drawn.push_back(slot);
+            scene.chara[slot].status &= ~SCENE_CHARA_EXCLAMATION;
+        }
+    }
+    scene.DrawExclamationMark(RedBicMark);
+    for (const int slot : drawn) {
+        scene.chara[slot].status |= SCENE_CHARA_EXCLAMATION;
+    }
+}
+
+// Everybody's mark over their own head on every screen (DC1 coop_town.cpp CoopTownDrawPartnerMark), by what their own walk found there. This copy's
+// player's last: the picture behind its menu leaves out the last one drawn (menu_world.cpp). While a scene everyone sees is shown: whose scene it is,
+// as the game does with its one player.
+void CoopSeamTownMarks(void (*draw)(CCharacter2 *&, int &), CCharacter2 *&chara, int &event_no) {
+    g_marks_drawn = MarksDrawn{};
+    if (PlainGame()) {
+        draw(chara, event_no);
+        return;
+    }
+    const bool scene = SceneShown() && !EventIn();
+    const auto over = [&](std::optional<PlayerNo> player) {
+        event_no = 0;
+        if (player && !IsResident(*player)) {
+            DrawBite(*GetMainScene());
+        }
+        draw(chara, event_no);
+        g_marks_drawn.rows |= player && (event_no & 3) != 0 ? 1u << player->row() : 0u;
+    };
+    const std::optional<PlayerNo> whose = EventTakerNow();
+    const auto shown = [&](PlayerNo player) { return !AsideInScene(player) && (!scene || (whose ? player == *whose : IsResident(player))); };
+    EachMemberDraw(over, [&](PlayerNo player) { return shown(player) && !IsView(player); });
+    EachMemberDraw(over, [&](PlayerNo player) { return shown(player) && IsView(player); });
+}
+
+unsigned coop::TownMarksDrawn() {
+    return g_marks_drawn.rows;
 }
 
 void CoopSeamTownEventStep(void (*once)(int &), int &event_result) {

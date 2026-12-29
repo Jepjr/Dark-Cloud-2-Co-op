@@ -187,6 +187,8 @@ constexpr Line kTable[] = {
     {"floor scene slot 5", kFloor, kA, kBodys, true},
     // a town
     {"town player_chara", kTown, kV, kBodys, true},
+    // what the walk's event check found where the player stands (sceneevent.cpp CScene::GetMapEvent), for the mark the draw puts over it
+    {"town map_event_no", kTown, kV, kZero, true, false, kFresh},
     {"town scene slot 0", kTown, kA, kBodys, true},
     {"town scene slot 1", kTown, kA, kBodys, true},
     {"town scene slot 2", kTown, kA, kBodys, true},

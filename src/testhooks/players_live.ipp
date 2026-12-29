@@ -6,6 +6,7 @@
 // from now, so lines written in one go keep their distances. Said: "live: tick=<t> <line>", " late=<n>" when it came after its tick.
 //   place <n> <x> <y|-> <z> [deg]   player n stands there (-: at the height it has), facing deg (0 is +z, 90 is +x)
 //   turn <n> <deg>                  faces that way             look <n> <m>   faces player m
+//   at_eye <n> <m>                  player n stands where player m's own camera is, its middle at that height
 //   row <LIST> <n> <value>          one entry of a row's setup list, now: HP, FACE, PLACE, FIND, DROP_ITEM, ACTIVE_ITEM, PLACE_EXIT, PLACE_CHEST, DOOR,
 //                                   STORY, EDITOR, SPHEDA, FISH, ROD, EVENT, HOUSE, DROP (each as DC2_ROW_<LIST>'s "<tick>:<n>:<value>")
 //   keep <n> <rate|0>               player n's life put back to that rate every 10 ticks; 0: no more
@@ -122,6 +123,9 @@ void LiveSay(long long at) {
         if (!coop::roster::In(player) || body == nullptr) {
             continue;
         }
+        std::snprintf(line, sizeof line, "live: seen %d mark=%d dist=%.1f near=%.0f alpha=%.2f tick=%lld", player.number(), (coop::TownMarksDrawn() >> player.row()) & 1u ? 1 : 0,
+                      body->GetCameraDist(), body->near_dist, body->fade_alpha, at);
+        Say(line);
         float pos[4]{}, turn[4]{};
         body->GetPosition(pos);
         body->GetRotation(turn);
@@ -427,6 +431,15 @@ void LiveCommand(const std::string &line, long long at) {
         if (float there[4]{}; seen != nullptr) {
             seen->GetPosition(there);
             body->SetRotation(0.0f, std::atan2(there[0] - pos[0], there[2] - pos[2]), 0.0f);
+        }
+    } else if (op == "at_eye" && words >> number) {
+        const auto    whom = coop::PlayerNo::FromNumber(number);
+        CActionChara *seen = whom ? coop::BodyOf(*whom) : nullptr;
+        if (seen != nullptr) {
+            const coop::PlayerEye &eye = coop::TickRow(*whom).pad.eye; // (as every copy has it)
+            seen->GetPosition(pos);
+            body->SetPosition(eye.pos[0], std::max(pos[1], eye.pos[1] - 20.0f), eye.pos[2]); // (its middle at the camera; it falls from there)
+            body->ResetDAPosition();
         }
     } else {
         Say("live: refused: " + line);

@@ -13,6 +13,7 @@
 #include "mg_math.hpp" // camera.cpp ViewCameraBehind: mgAngleLimit
 #include "scene.hpp"
 #include "scenesnd.hpp"
+#include "scenevillager.hpp" // camera.cpp DrawBite: SCENE_CHARA_EXCLAMATION
 #include "sphida.hpp" // GetSphidaPtr, CSphida: a shot beside the floor (shot.cpp)
 // hud.cpp (what the HUD draw showed): CUserDataManager::active_chr_no, CBattleCharaInfo::GetNowHp_i / GetMaxHp_i, MsgTaskMan's
 // head line (dng_main.hpp, dng_event.hpp).
@@ -58,6 +59,7 @@ void ResetEyeView(CActionChara *chara);
 #include "editeff.hpp" // EditPEffectStep (georama.cpp)
 #include "editmap.hpp"
 #include "editmenu.hpp"
+#include "stubs/editloop.hpp" // camera.cpp CoopSeamTownMarks: RedBicMark
 #include "editmode.hpp"
 #include "mapjump.hpp" // GetMainMapNo
 #include "object/world/town_control.hpp"

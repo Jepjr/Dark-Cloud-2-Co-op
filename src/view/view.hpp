@@ -32,6 +32,7 @@ namespace coop {
 std::optional<ViewNo>   View();
 std::optional<PlayerNo> ViewPlayer(); // the same, as a player to draw for
 bool                    IsView(PlayerNo player);
+unsigned                TownMarksDrawn(); // whose mark the town's last draw put over them, a bit by row (a test's)
 // The copy's start, after players': view's lines of the record registry (players\records.hpp), in their one order.
 void ViewStart();
 // Their functions: a leaving player's menu and pause on this copy are nobody's, and at a place's start no player's are open

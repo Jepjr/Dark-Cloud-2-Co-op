@@ -1,0 +1,81 @@
+# port/src/object/world/editloop.cpp from Chronicle's port/src/object/world/editloop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/world/editloop.cpp
+base port/src/object/world/editloop.cpp
+from 189e7ebc05b2376e4f7a284954afdc0121e89130
+to 1893b7a8fe8999af183d740c37805665ae38afcc
+@@ -2938,0 +2939,29
++static void TownMarks(CCharacter2 *&chara, int &exit_flag) {
+=1115 165b5390fc1d2e16
++
+=1117 7cc246c81266a86c
+=3244 05a208ad29528ffa
+=3245 9f3d3e54038ed79c
++
+=3247 a0a87549702c6bb8
+=3248 ae030d890c1e1173
++        }
++
+=3251 a65781247b0522d2
++
+=3253 7cae1537466a9149
+=3254 25612e9b3f817176
+=3255 f5ae13af80255d68
+=3256 3b84d513848d947d
+=3257 709beafa4620ec40
++            }
++
+=3260 da7e47bb74d43f68
++        }
++
+=3263 af790f4d557f3105
+=3264 524b4a6e59668c95
++        }
++    }
++}
++
+@@ -2942,0 +2972,9
++static void TownBodyFade(CCharacter2 *&chara) {
+=1115 165b5390fc1d2e16
++
+=1117 7cc246c81266a86c
+=2989 bc4f278218a9e17b
+=2990 efc120a6675f745e
++    }
++}
++
+@@ -2986,6 +3024,1
+- 165b5390fc1d2e16
+- e3b0c44298fc1c14
+- 7cc246c81266a86c
+- bc4f278218a9e17b
+- efc120a6675f745e
+- 28d86778615f6af4
++    CoopSeamTownBodyFade(TownBodyFade, chara);
+@@ -3241,26 +3274,1
+- 165b5390fc1d2e16
+- e3b0c44298fc1c14
+- 7cc246c81266a86c
+- 05a208ad29528ffa
+- 9f3d3e54038ed79c
+- e3b0c44298fc1c14
+- a0a87549702c6bb8
+- ae030d890c1e1173
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- a65781247b0522d2
+- e3b0c44298fc1c14
+- 7cae1537466a9149
+- 25612e9b3f817176
+- f5ae13af80255d68
+- 3b84d513848d947d
+- 709beafa4620ec40
+- 86afdf70a95436e8
+- e3b0c44298fc1c14
+- da7e47bb74d43f68
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- af790f4d557f3105
+- 524b4a6e59668c95
+- 2a44168318e224e1
+- 28d86778615f6af4
++    CoopSeamTownMarks(TownMarks, chara, exit_flag);

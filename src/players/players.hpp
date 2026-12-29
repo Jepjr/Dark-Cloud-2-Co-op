@@ -395,6 +395,9 @@ int BodyChrOf(PlayerNo player);
 // as the three cuts run theirs: the place's first player in the game's own globals with its pad in, each other with its actor
 // exchanged in and out. The block is handed its player; with no member it runs once with nothing (the plain game).
 void EachMemberPass(const std::function<void(std::optional<PlayerNo>)> &block, const std::function<bool(PlayerNo)> &only, bool world_step = true);
+// The same for a draw of what each member has over or on its body: no step, and only a draw's lines are exchanged.
+// Inside a view pass its member's block runs as it is, and each other's as BesideViewPass.
+void EachMemberDraw(const std::function<void(std::optional<PlayerNo>)> &block, const std::function<bool(PlayerNo)> &only);
 // A pass of one member that the game's own code sits inside between two seam calls (a menu's routine): Begin puts the member
 // in as EachMemberPass does and says whether it did (false: not a member, or a pass runs already); End takes it out.
 bool BeginOwnPass(PlayerNo player);

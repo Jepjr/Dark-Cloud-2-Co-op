@@ -79,4 +79,11 @@ bool FindFreeBeside(const float *at, float yaw, SpotAsks<Ground, Taken, StartsEv
     return FindBeside(at, yaw, [&](float *point) { return asks.ground(point) && !asks.taken(point) && !asks.starts_event(point); }, spot);
 }
 
+// Whoever stands at `spot` stays there when that is a spot to stand on; else the first free one round `at` (false: none).
+template <class Ground, class Taken, class StartsEvent>
+bool StayOrFindBeside(const float *at, float yaw, SpotAsks<Ground, Taken, StartsEvent> asks, float *spot) {
+    float stands[3] = {spot[0], spot[1], spot[2]};
+    return (asks.ground(stands) && !asks.taken(stands) && !asks.starts_event(stands)) || FindFreeBeside(at, yaw, asks, spot);
+}
+
 } // namespace coop

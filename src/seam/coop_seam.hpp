@@ -1252,6 +1252,9 @@ void CoopSeamTownFadeDraw(void (*once)());
 // Where the player stands by whom a frame's draw hides what is far (the town's and the floor's map pieces, the floor's circles and its Geostone):
 // at is the game's own player's, put to the place of the player this copy draws, or, while a scene everyone sees is shown, of whose it is (s14-draw-own-walker).
 void CoopSeamDrawWalker(float *at);
+// The town's draw of what is over and on "the player": the body fades close to the camera; the mark at a thing to press. Once for each player here.
+void CoopSeamTownBodyFade(void (*draw)(CCharacter2 *&), CCharacter2 *&chara);
+void CoopSeamTownMarks(void (*draw)(CCharacter2 *&, int &), CCharacter2 *&chara, int &event_no);
 void CoopSeamTownEventStep(void (*once)(int &), int &event_result);
 // IsEventRun's support-character count, a per-actor field (the static made reachable: `int& npc_heal_cnt = CoopSeamNpcHealCnt();`).
 int &CoopSeamNpcHealCnt();

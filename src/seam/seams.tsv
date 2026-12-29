@@ -580,6 +580,8 @@ CoopSeamEffectEnds	CEffectScriptMan::UnlinkEffectScript (effscript.cpp), before 
 CoopSeamEffectsPast	CEffectScriptMan::ClearEffectFromChrid (effscript.cpp), for each effect of its walk	first	players	test_hero_effects_form_change_floor
 CoopSeamEffectAnothers	CEffectScriptMan::DeleteEffSpt(group, slot) (effscript.cpp)	first	players	test_hero_effects_old_glow_floor
 CoopSeamDrawWalker	EditDrawCore (editloop.cpp), DngMainDraw (dng_main.cpp), before what they hide by where the player stands	first	view	test_draw_walker_town
+CoopSeamTownBodyFade	EditDrawCore (editloop.cpp), before the walk's characters are drawn	first	view	test_together_menus
+CoopSeamTownMarks	EditDrawCore (editloop.cpp), after the marks of the scene's own characters	first	view	test_together_menus
 CoopSeamChaseStatus	sgLoopBuggy (pbuggy.cpp)	told	players	test_buggy_chase_both_play
 CoopSeamChaseWords	sgLoopBuggy (pbuggy.cpp), its first words' close	first	players	test_buggy_chase_both_play
 CoopSeamChaseControl	CharaControl (pbuggy.cpp)	first	view	test_buggy_chase_both_play

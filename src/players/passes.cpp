@@ -109,6 +109,7 @@ struct ViewPass {
     bool                      exchanged = false;
     std::optional<ViewWrites> guard;
     bool                      left_out[kMaxPlayers]{}; // whose bodies its draw of them leaves out, by row (BodiesInView; none outside it)
+    bool                      out = false; // ... and meanwhile its player is out: the globals hold the place's first, as outside a view pass
 };
 ViewPass g_view_pass;
 // LOCAL, lifetime: process. The write guard's counts.
@@ -292,6 +293,7 @@ void ResetPassing(PlayerNo player) {
 void ResetViewPass(PlayerNo) {
     g_view_pass.guard = std::nullopt;
     g_view_pass.player = std::nullopt;
+    g_view_pass.out = false;
     g_view_pass.exchanged = false;
 }
 
@@ -304,6 +306,24 @@ SwapStats GetSwapStats() {
 
 void EachMemberPass(const std::function<void(std::optional<PlayerNo>)> &block, const std::function<bool(PlayerNo)> &only, bool world_step) {
     EachPlayer(block, false, &only, world_step);
+}
+
+void EachMemberDraw(const std::function<void(std::optional<PlayerNo>)> &block, const std::function<bool(PlayerNo)> &only) {
+    if (!g_view_pass.player || g_view_pass.out) {
+        EachPlayer(block, true, &only);
+        return;
+    }
+    // (a builder's screen is drawn whole in its view pass, CoopSeamTownEditDraw: an exchange inside that one would lose what it kept)
+    for (PlayerNo player : AllPlayers()) {
+        if (!InPlace(player) || !only(player)) {
+            continue;
+        }
+        if (player == g_view_pass.player) {
+            block(player);
+        } else {
+            BesideViewPass(player, block);
+        }
+    }
 }
 
 bool BeginOwnPass(PlayerNo player) {
@@ -420,7 +440,7 @@ bool BesideViewPass(PlayerNo player, const std::function<void(PlayerNo)> &block)
         return false;
     }
     // (the outer pass's member out, its values as they are now: its own guard judges them when it ends)
-    const std::optional<PlayerNo> outer = g_view_pass.exchanged ? g_view_pass.player : std::nullopt;
+    const std::optional<PlayerNo> outer = g_view_pass.exchanged && !g_view_pass.out ? g_view_pass.player : std::nullopt;
     if (outer) {
         swap::Leave(*outer, false);
     }
@@ -454,7 +474,9 @@ void BodiesInView(const bool (&shown)[kMaxPlayers], const std::function<void()> 
         g_view_pass.left_out[player.row()] = !shown[player.row()];
     }
     fisher::ViewOut(); // (a walker's screen draws the bodies with nobody's fishing in)
+    g_view_pass.out = true;
     draw();
+    g_view_pass.out = false;
     fisher::ViewIn(*g_view_pass.player);
     std::ranges::fill(g_view_pass.left_out, false);
     if (outer) {

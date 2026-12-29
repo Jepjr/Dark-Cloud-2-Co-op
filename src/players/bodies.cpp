@@ -759,6 +759,7 @@ void BindPlaceFields(CScene *scene) {
         BindDungeonFields();
     } else {
         swap::Bind(&scene->player_chara, sizeof scene->player_chara, "town player_chara");
+        swap::Bind(&scene->map_event_no, sizeof scene->map_event_no, "town map_event_no");
         BindBuilder(); // (its own Georama editor: georama_own.cpp)
     }
     for (int i = 0; i < kParts; ++i) {
@@ -809,7 +810,8 @@ bool SpotIsHeld(PlayerNo player, const float *point) {
 // it from its side by the way it faces (beside.hpp), the nearest first, each on ground at its height or a little below, with no wall on the way there
 // and clear of every body, every spot one walks to, every character the scene holds and every event that starts by touch. The world's own state
 // alone, so every copy finds the same one.
-bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests, float drop) {
+// stays: who stands at spot already stays there when it is such a spot.
+static bool SpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests, float drop, bool stays) {
     constexpr float kEye = 12.0f;  // the height the way there is looked along: over a step, under a fence's top
     CScene         *scene = g_place.scene;
     const auto      character = [&](const float *point) {
@@ -858,7 +860,12 @@ bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, fl
         const bool chest = from_chests > 0.0f && TreasureBoxMan != nullptr && TreasureBoxMan->CheckArea(here, from_chests) == 0;
         return SpotIsHeld(player, point) || character(point) || chest;
     };
-    return FindFreeBeside(at, yaw, SpotAsks{ground, taken, starts_event}, spot);
+    const SpotAsks asks{ground, taken, starts_event};
+    return stays ? StayOrFindBeside(at, yaw, asks, spot) : FindFreeBeside(at, yaw, asks, spot);
+}
+
+bool FreeSpotBeside(PlayerNo player, const float *at, float yaw, float *spot, float from_chests, float drop) {
+    return SpotBeside(player, at, yaw, spot, from_chests, drop, false);
 }
 
 namespace {
@@ -1329,7 +1336,9 @@ bool JoinPlace(PlayerNo player) {
             g_arrival = Arrival{std::array<float, 3>{pos[0], pos[1], pos[2]}};
         }
     }
-    if (!body.mid_place || beside == nullptr || !FreeSpotBeside(player, pos, beside->rotation[1], pos)) {
+    if (body.mid_place && beside != nullptr) {
+        FreeSpotBeside(player, pos, beside->rotation[1], pos); // (none free: the spot itself, ground at least)
+    } else {
         pos[0] += 30.0f * static_cast<float>(before); // (at the place's start the game then stands each where the place begins)
     }
     body.object->SetPosition(pos);
@@ -2054,7 +2063,8 @@ void ArrivalPasses(void (*place)(CScene *), CScene *scene) {
 }
 
 // Whoever else is in the place stands beside its first player: at the free spot nearest to that one, turned as that one is.
-void StandRestBeside(CCharacter2 *first) {
+// stay: who stands on such a spot already keeps it.
+void StandRestBeside(CCharacter2 *first, bool stay = false) {
     sceVu0FVECTOR at{};
     first->GetPosition(at);
     for (PlayerNo player : AllPlayers()) {
@@ -2063,8 +2073,14 @@ void StandRestBeside(CCharacter2 *first) {
             continue;
         }
         sceVu0FVECTOR spot{};
-        std::copy_n(at, 4, spot);
-        FreeSpotBeside(player, at, first->rotation[1], spot); // (none free: the spot itself, ground at least)
+        sceVu0FVECTOR was{};
+        body->GetPosition(was);
+        std::copy_n(stay ? was : at, 4, spot);
+        if (!SpotBeside(player, at, first->rotation[1], spot, 0.0f, 40.0f, stay)) {
+            std::copy_n(at, 4, spot); // (none free: the spot itself, ground at least)
+        } else if (stay && std::equal(was, was + 3, spot)) {
+            continue;
+        }
         body->SetPosition(spot);
         body->SetRotation(first->rotation);
         body->ResetDAPosition();
@@ -2113,6 +2129,7 @@ void ArrivalStep() {
     sceVu0FVECTOR   at{};
     first->GetPosition(at);
     if (arrival.from && std::hypot(at[0] - (*arrival.from)[0], at[1] - (*arrival.from)[1], at[2] - (*arrival.from)[2]) < kMoved) {
+        StandRestBeside(first, true); // (JoinPlace put them 30 along x from it, whatever is there: a wall, no ground, the way out)
         return;
     }
     StandRestBeside(first);

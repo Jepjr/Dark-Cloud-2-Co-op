@@ -50,6 +50,12 @@ namespace fs = std::filesystem;
 constexpr int  kFailed = 3;
 constexpr auto kPatience = std::chrono::seconds(60);
 
+struct Stand {
+    long long frame = 0;
+    int       player = 0;
+    float     at[3]{};
+};
+
 // DC2_PLAY<copy> holds "word value" lines, DC2_PLAY_PADS<copy> an input script whose frames are the session's; the copy's number is
 // its folder's name.
 struct Play {
@@ -66,6 +72,7 @@ struct Play {
     long long                fights = 0; // the frames it stands at a monster from and to (0: never)
     long long                until = 0;
     std::vector<long long>   shots; // the frames of its pictures
+    std::vector<Stand>       stands;
     int                      monster = -1; // the one stood at
     float                    stood[kMaxPlayers][4]{}; // where each player stood before the fight
     std::string              fight;
@@ -87,6 +94,7 @@ struct Play {
     std::string              doing;
     std::string              told;
     std::string              looks;
+    std::string              sees;
     std::string              cast;
     bool                     opened = false;
     bool                     hosting = false;
@@ -147,6 +155,12 @@ Play *Playing() {
                 play.until = std::stoll(value);
             } else if (key == "shot") {
                 play.shots.push_back(std::stoll(value));
+            } else if (key == "stands") { // <frame>:<player>:<x>,<y>,<z>, said to every copy alike: the player is put there
+                Stand stand;
+                if (std::sscanf(value.c_str(), "%lld:%d:%f,%f,%f", &stand.frame, &stand.player, &stand.at[0], &stand.at[1], &stand.at[2]) != 5) {
+                    Fail(play, "no such stand: " + value);
+                }
+                play.stands.push_back(stand);
             } else if (key == "unmet") {
                 play.unmet = value != "0";
             } else if (key == "with_monica") {
@@ -485,6 +499,22 @@ void WriteDoing(Play &play, PlayerNo me, long long frame) {
         std::fprintf(play.log, "told %lld%s\n", frame, told.c_str());
     }
 }
+// What the town's last draw put over and on the players: "sees <n> marks=<whose mark> near=<player>:<how near this copy's camera their body fades>".
+void WriteSees(Play &play, long long frame) {
+    std::string marks, near;
+    for (PlayerNo player : AllPlayers()) {
+        const CActionChara *const body = CurrentPlace() == Place::kTown && roster::In(player) ? BodyOf(player) : nullptr;
+        if (body != nullptr) {
+            marks += (TownMarksDrawn() & (1u << player.row())) != 0 ? std::to_string(player.number()) : "";
+            near += (near.empty() ? "" : ",") + std::to_string(player.number()) + ":" + std::to_string(static_cast<int>(body->near_dist));
+        }
+    }
+    const std::string sees = "marks=" + marks + " near=" + near;
+    if (std::exchange(play.sees, sees) != sees) {
+        std::fprintf(play.log, "sees %lld %s\n", frame, sees.c_str());
+    }
+}
+
 int MapNamed(Play &play, std::string name) {
     const bool number = name.find_first_not_of("0123456789") == std::string::npos;
     const int  map = number ? std::stoi(name) : SearchMapNo(name.data());
@@ -645,8 +675,16 @@ void FrameEnd(int frame) {
     play->written = *now.ran;
     WriteFrame(*play, *now.ran, now.total);
     WriteLooks(*play, *now.ran);
+    WriteSees(*play, *now.ran);
     WriteFight(*play, *now.ran);
     Shot(*play, *now.ran);
+    for (const Stand &stand : play->stands) {
+        const std::optional<PlayerNo> player = PlayerNo::FromNumber(stand.player);
+        CActionChara *const           body = player && stand.frame == *now.ran ? BodyOf(*player) : nullptr;
+        if (body != nullptr) {
+            body->SetPosition(stand.at[0], stand.at[1], stand.at[2]);
+        }
+    }
     if (play->fights > 0) {
         StandAtMonster(*play, *now.ran);
     }
