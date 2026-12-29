@@ -262,7 +262,7 @@ bool TradeSaid(const Shadow &s) {
     }
     return false;
 }
-// The players' words of a trade across places, after the last of what each had of its hero until then. With a yes the hero the asked got
+// The players' words of a trade across places, after the last of what each had of its hero until then. With a yes (or a trade in its place told) the hero the player got
 // is said whole: what its player before did last there is not put in over it any more (PutOwn), so nothing else makes it one on both sides.
 void TradeChanges(Shadow &s, const Record &live, Changed &changed) {
     for (PlayerNo player : AllPlayers()) {
@@ -273,9 +273,9 @@ void TradeChanges(Shadow &s, const Record &live, Changed &changed) {
             }
             std::vector<WorldWord> &into = changed.own[player.row()];
             into.push_back(WorldWord{WorldWhat::kTrade, static_cast<std::uint16_t>(i), word});
-            const std::optional<HeroId> got = trade::SaysYes(i, word) ? roster::PersonOf(player) : std::nullopt; // (a badge got: no hero's numbers)
+            const std::optional<HeroId> got = trade::HeroWhole(i, word) ? roster::PersonOf(player) : std::nullopt; // (a badge got: no hero's numbers)
             const int                   chr_no = got ? got->chr_no() : kHeroesKept;
-            const int                   record = trade::SaysYes(i, word) && !got && roster::CharacterOf(player) ? roster::CharacterOf(player)->number() - Character::kHeroes : -1;
+            const int                   record = trade::HeroWhole(i, word) && !got && roster::CharacterOf(player) ? roster::CharacterOf(player)->number() - Character::kHeroes : -1;
             for (int cell = 0; record >= 0 && cell < box::kRecordCells; ++cell) { // (its record of the box, its owner's now)
                 const auto at = static_cast<std::uint16_t>(record * box::kRecordCells + cell);
                 into.push_back(WorldWord{WorldWhat::kBoxCell, at, ValueAt(live, WorldWhat::kBoxCell, at)});

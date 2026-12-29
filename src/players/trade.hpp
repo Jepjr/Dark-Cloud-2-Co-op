@@ -89,12 +89,13 @@ constexpr int kKeptWords = 4;
 void Heard(PlayerNo player, const PlayerTradeInput &word);
 
 // A player's words to the other groups, as the look finds them (sync-world tell.cpp): 0 its last ask across places (kTrade's value;
-// up, or taken back), 1 and up its group's answer to that row's player's last, and last the character it took unasked (Becomes). 0: none said.
+// up, or taken back), 1 and up its group's answer to that row's player's last, and last the character it took unasked (Becomes) or by a trade in its own place, told where a third player is in the session (DC1 coop_worlds.cpp:2177 MemberWordsTick). 0: none said.
 // Whether an answer is a yes.
 constexpr int kTook = 1 + kMaxPlayers;
 constexpr int kWords = 2 + kMaxPlayers;
 std::uint32_t WordOf(PlayerNo player, int index);
 bool          SaysYes(int index, std::uint32_t word);
+bool          HeroWhole(int index, std::uint32_t word); // the player has another's hero by it: a yes, or a trade in its own place (kTook); the hero is said whole beside it
 // Another group's word put in, on every copy of this one at one tick. WordFits: one a player can have said.
 bool WordFits(int index, std::uint32_t word);
 void PutWord(PlayerNo player, int index, std::uint32_t word);
