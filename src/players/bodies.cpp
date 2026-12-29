@@ -107,7 +107,7 @@ struct Body {
     bool          game_body = false; // the game's own (the first member's): its entries are the scene's
     bool          mid_place = false; // loaded while the place went on: it stands where it is put, not where the place begins
     bool          no_hand = false;   // its weapon did not load by the step, and its record is as it was then (worn.ipp)
-    bool          for_state = false; // loaded as another copy has it, for a state that is not in yet: its record is not what it wears (body_as_giver.ipp)
+    bool          for_state = false; // loaded as another copy has it, or its fishing is, for a state that is not in yet: its record is not what it wears (body_as_giver.ipp)
     std::string_view waits_for;      // what holds its load by the step back, for the log alone
     bool          refused = false;   // it had no room here, or did not load: the place's next start loads it
     int           chr = -1;

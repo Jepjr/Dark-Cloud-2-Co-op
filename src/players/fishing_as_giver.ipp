@@ -207,10 +207,13 @@ bool FishingLoads(PlayerNo player, const GiverFishing &as) {
 
 // The fishing that runs here ended by the game's own way out, or the one held for an earlier state: first of all a load does, for it lies in the
 // game's own body's storage, and a body that is to come there would wait for the rod (bodies.cpp WaitsForRod).
+// On a floor a fisher's hand is empty (HandForRod) and its record names the weapon again as its fishing ends, or before the giver's is in: its body is as the
+// giver has it, so the step loads it from no record till the state is in or let go (for_state), or none of its numbers would be the giver's.
 void OwnFishingEnds() {
     EndHeldFishing();
     for (const PlayerNo fisher : Fishers()) {
         Say("players: player %d's own fishing ends here: its group's state comes", fisher.number());
+        BodyRow(fisher).for_state = true;
         rod::Leaves(fisher);
     }
     if (PlaceFishes()) { // (the plain game's, nobody's own)
@@ -235,6 +238,7 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
     record.arenas.assign(as.arenas, as.arenas + as.begun);
     state::SlotsAsGiver(bodies.arenas->textures(), record);
     bool       loaded = false;
+    BodyRow(*player).for_state = true;
     g_fishing_comes = true;
     const auto counted = state::LoadCountedFrom(record, [&] {
         InPassHere(*player, [&] {

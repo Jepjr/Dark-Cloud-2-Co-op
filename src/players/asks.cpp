@@ -120,6 +120,9 @@ void RunFishing(PlayerNo player, const PlayerFishing &fishing) {
     InitMenuEtcSpecialFlag();
     SetMenuEtcFlag((etc & ~MENU_ETC_FLAG_CHARA_RELOAD) | (fishing.reload ? MENU_ETC_FLAG_CHARA_RELOAD : 0));
     if (dng) {
+        if (fishing.fishing) {
+            HandForRod(player); // (here, so a copy that loads a friend's fishing for a state does it too: fishing_as_giver.ipp)
+        }
         g_fishing_pieces.dng();
     }
     if (exit) {

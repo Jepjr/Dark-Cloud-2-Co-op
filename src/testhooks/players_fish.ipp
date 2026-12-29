@@ -116,10 +116,41 @@ std::string CatchWindowNow() {
     return mes == nullptr ? "none" : "message=" + std::to_string(mes->mes_no) + " open=" + std::to_string(mes->fade) + " letters=" + std::to_string(mes->char_num) + " width=" + std::to_string(mes->fukidashi_w);
 }
 
+// The rod in the hero's own record, its own weapon in the bag, as the menu's equip leaves them.
+void RodOn() {
+    CUserDataManager *const user = GetUserDataMan();
+    CGameDataUsed *const    end = user->used_data + GetNowBagMax(ITEM_BOARD_ALL);
+    CGameDataUsed *const    place = std::find_if(user->used_data, end, [](const CGameDataUsed &one) { return one.item_no <= 0; });
+    if (place != end) {
+        place->CopyGameData(coop::rod::Slot());
+        SetFishingGamePreEquip(place);
+    }
+    user->SetChrEquipDirect(coop::rod::Holder().chr_no(), ITEM_ID_FISHING_ROD);
+}
+
+int MonstersGone(); // (players_spheda.ipp)
+
 // DC2_ROW_CATCH=<tick>: the plain game, one copy (DC2_ROW_ALONE=1): the fishing its own menu started catches the game's first fish then, by the game's own
-// InitSuccess, and 180 ticks later "row: fish window alone ..." and a picture say how the game alone tells it.
+// InitSuccess, and 180 ticks later "row: fish window alone ..." and a picture say how the game alone tells it. On a floor, with DC2_ROW_CATCH_FLOOR=1: 1520
+// ticks before it the monsters are gone, and 260 before it, the row's menu open, the rod is on: the menu's own close does the rest.
 void CatchAlone(long long tick) {
     static const char *const at = std::getenv("DC2_ROW_CATCH"); // CONST: the row's own setup
+    if (at != nullptr && GetMainScene() != nullptr && std::getenv("DC2_ROW_CATCH_FLOOR") != nullptr) {
+        if (tick == std::atoll(at) - 1520) {
+            Say("row: fish alone tick=" + std::to_string(tick) + " monsters=" + std::to_string(MonstersGone()));
+        } else if (tick == std::atoll(at) - 400) { // (by the water the two-player row finds, so the picture has the hero in it)
+            CScene *const scene = GetMainScene();
+            auto *const   body = static_cast<CActionChara *>(scene->GetCharacter(scene->player_chara));
+            RowFisher     fisher;
+            if (body != nullptr && FindWater(scene, body, fisher)) {
+                body->SetPosition(fisher.spot[0], fisher.spot[1], fisher.spot[2]);
+                body->SetRotation(0.0f, fisher.yaw, 0.0f);
+                body->ResetDAPosition();
+            }
+        } else if (tick == std::atoll(at) - 260) {
+            RodOn();
+        }
+    }
     if (at == nullptr || GetMainScene() == nullptr || SubGameRunning() == 0 || GetSubGameNo() != SUBGAME_FISHING) {
         return;
     }
@@ -130,6 +161,23 @@ void CatchAlone(long long tick) {
         Say("row: fish window alone tick=" + std::to_string(tick) + " " + CatchWindowNow());
         FishShot("alone", *coop::PlayerNo::FromNumber(1), tick);
     }
+}
+
+// DC2_ROW_FISH_TOLD=1: past the catch's words with a press, to what the game says after a first fish, or on a floor after its record, which any fish makes here.
+bool Told() {
+    return std::getenv("DC2_ROW_FISH_TOLD") != nullptr;
+}
+void AnyFishIsTheRecord() {
+    DNG_BATTLE_AREA *const   area = PortLoopNo == LOOP_DUNGEON ? menu_GetBattleAreaScene() : nullptr;
+    CSaveDataDungeon *const  save = menu_GetSaveDataDungeon();
+    DNGMAP_ROOM_INFO *const  info = area != nullptr && save != nullptr ? area->floor_manager.GetDngMapFloorInfo(save->floor_id[save->stage_id]) : nullptr;
+    if (info != nullptr && info->fishing != 0) {
+        info->fishing_record = info->fishing > 0 ? 1 : 30000;
+    }
+}
+
+void SayHand(coop::PlayerNo player, long long tick) {
+    SayFish("hand", player, tick, std::string("weapon=") + (coop::WeaponInHand(player) ? "1" : "0"));
 }
 
 // Every fish in the player's own bag.
@@ -145,17 +193,10 @@ std::string FishInBag(coop::PlayerNo player) {
     return fish;
 }
 
-// The rod in the hero's own record, its own weapon in the bag as the menu's equip leaves it, and the fishing asked as a menu's close asks it.
+// The rod on, and the fishing asked as a menu's close asks it.
 void AskWithRod(coop::PlayerNo player, long long tick) {
     if (coop::BeginOwnPass(player)) {
-        CUserDataManager *const user = GetUserDataMan();
-        CGameDataUsed *const    end = user->used_data + GetNowBagMax(ITEM_BOARD_ALL);
-        CGameDataUsed *const    place = std::find_if(user->used_data, end, [](const CGameDataUsed &one) { return one.item_no <= 0; });
-        if (place != end) {
-            place->CopyGameData(coop::rod::Slot());
-            SetFishingGamePreEquip(place);
-        }
-        user->SetChrEquipDirect(coop::rod::Holder().chr_no(), ITEM_ID_FISHING_ROD);
+        RodOn();
         coop::EndOwnPass();
     }
     coop::PlayerAsks asks;
@@ -311,7 +352,18 @@ void FishRow(const LocalRow::Setup &setup, long long at, long long tick) {
                     coop::EndOwnPass();
                     SayFish("window", *player, tick, window);
                 }
-            } else if (frame == 200) { // (the game's own way out, as DC2_ROW_FISH_END's)
+                SayHand(*player, tick);
+            } else if (frame == 185 && Told()) {
+                AnyFishIsTheRecord();
+                press(PAD_BTN_FISH_ACTION);
+            } else if (frame == 300) {
+                FishShot("told", *player, tick);
+                if (coop::BeginOwnPass(*player)) {
+                    const std::string window = CatchWindowNow();
+                    coop::EndOwnPass();
+                    SayFish("told", *player, tick, window);
+                }
+            } else if (frame == (Told() ? 320 : 200)) { // (the game's own way out, as DC2_ROW_FISH_END's)
                 SayFish("bag", *player, tick, FishInBag(*player));
                 SayFish("holds", *player, tick, "fish=" + std::to_string(seen.fish) + " struck=" + std::to_string(fisher.fish) + " rod=" + std::to_string(seen.rod) + " bait=" + std::to_string(seen.bait));
                 coop::rod::StopFishing(*player);
@@ -321,6 +373,8 @@ void FishRow(const LocalRow::Setup &setup, long long at, long long tick) {
         case FishPhase::kOver:
             if (frame == 0) {
                 SayFish("over", *player, tick);
+            } else if (frame == 60) {
+                SayHand(*player, tick);
             }
             break;
     }

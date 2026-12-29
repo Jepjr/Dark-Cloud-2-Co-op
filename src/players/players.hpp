@@ -68,6 +68,10 @@ bool LoadJoinersBody(PlayerNo player, std::optional<int> wanted = std::nullopt);
 // every copy at that step, once its hero stands (worn.ipp). MenuBodyByStep: so no menu loads the world's body; false: the plain game.
 void WearRecords();
 bool MenuBodyByStep();
+// On a floor the weapon is out of the player's hand before its fishing starts, in its pass, as the game's menu does it at its close: once it fishes,
+// WearRecords leaves its body alone (worn.ipp). WeaponInHand: a weapon's model is there now (a row's read).
+void HandForRod(PlayerNo player);
+bool WeaponInHand(PlayerNo player);
 // Who waits outside this place, a rod being out: decided here for every player, once a frame, at its end, before any body loads (comes_in.hpp).
 void ComersLook();
 // A body that went while its place goes on (its player quit, was named gone, changed hero or place: every way ends in the body's record

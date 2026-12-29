@@ -90,17 +90,19 @@ std::string SoundsOf(PlayerNo player, const Worn &worn) {
 }
 
 // The game's own lines at the close of a menu with a rod on (menumain.cpp MenuExitCore): the hand is emptied.
-void EmptyHand(PlayerNo player) {
-    if (!BeginOwnPass(player)) {
-        return;
-    }
+void EmptyHandInPass(PlayerNo player) {
     if (auto *const weapon = static_cast<CActionChara *>(g_place.scene->GetCharacter(1)); weapon != nullptr) {
         weapon->DeleteImage();
         weapon->Initialize(nullptr);
     }
     SetupUnitMan(g_place.scene, GetUserDataMan(), BodyRow(player).chr, nullptr);
-    EndOwnPass();
     Say("players: worn: player %d has a rod on: its hand is empty", player.number());
+}
+void EmptyHand(PlayerNo player) {
+    if (BeginOwnPass(player)) {
+        EmptyHandInPass(player);
+        EndOwnPass();
+    }
 }
 
 // Each player's worn files, for a desync to name: what its body here was loaded from.
@@ -117,6 +119,17 @@ void WornPart(PlayerNo player, state::Fields &fields) {
 
 void WornStart() {
     state::AddPlayerPart("worn", WornPart);
+}
+
+bool WeaponInHand(PlayerNo player) {
+    return BodyRow(player).loaded && !HandEmpty(player);
+}
+
+void HandForRod(PlayerNo player) {
+    const Body &body = BodyRow(player);
+    if (g_place.place == Place::kDungeon && g_place.scene != nullptr && body.loaded && (body.chr == USER_CHARA_MAX || body.chr == USER_CHARA_MONICA) && !HandEmpty(player)) {
+        EmptyHandInPass(player);
+    }
 }
 
 bool MenuBodyByStep() {
