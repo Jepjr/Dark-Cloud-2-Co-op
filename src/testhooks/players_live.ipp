@@ -8,7 +8,7 @@
 //   turn <n> <deg>                  faces that way             look <n> <m>   faces player m
 //   at_eye <n> <m>                  player n stands where player m's own camera is, its middle at that height
 //   row <LIST> <n> <value>          one entry of a row's setup list, now: HP, FACE, PLACE, FIND, DROP_ITEM, ACTIVE_ITEM, PLACE_EXIT, PLACE_CHEST, DOOR,
-//                                   STORY, EDITOR, SPHEDA, FISH, ROD, EVENT, HOUSE, DROP (each as DC2_ROW_<LIST>'s "<tick>:<n>:<value>")
+//                                   STORY, EDITOR, SPHEDA, FISH, ROD, EVENT, HOUSE, DROP, GEAR (each as DC2_ROW_<LIST>'s "<tick>:<n>:<value>")
 //   keep <n> <rate|0>               player n's life put back to that rate every 10 ticks; 0: no more
 //   ball <n> <x> <z>                player n's own Spheda ball lies there, at the height it has
 //   monster <n> <dist> <life>       the live monster nearest player n stands dist before it with that life (it is the row's monster: FACE, PLACE)
@@ -26,6 +26,10 @@
 //   mark | back                     where every player and monster stands is kept | put back
 //   still <name>                    this tick's picture: still-<name>.png in each copy's folder
 //   film <name> <every> | cut       every n-th tick filmed into <name>\ in each copy's folder | no more (series_row.cpp)
+//   go <n> <map|name> [floor]       player n's own world map closes on that map (with a floor: on that floor of the dungeon of that number, from 0), on the
+//                                   copies it stands on (as DC2_ROW_WORLD_MAP; meet-sweep)
+//   hour [h]                        the hour is h on every copy; said with the day
+//   outfits                         each hero has the next outfit of its kind on
 //   townsfolk <map|-1>              the townsfolk that map has now (-1: the map with the most) are loaded into this town, by the game's own load
 //   say                             where everybody stands, a town's townsfolk with them, and the maps loaded
 constexpr long long kLiveAhead = 12; // (past the most ticks one copy is ahead of the other: script_reads.cpp kLeastAfter)
@@ -90,7 +94,7 @@ std::vector<LocalRow::Setup> *LiveList(const std::string &name) {
         {"DROP_ITEM", &g_row.items}, {"ACTIVE_ITEM", &g_row.actives}, {"PLACE_EXIT", &g_row.exits},  {"PLACE_CHEST", &g_row.chests},
         {"DOOR", &g_row.doors},     {"STORY", &g_row.story},          {"EDITOR", &g_row.editors},    {"SPHEDA", &g_row.sphedas},
         {"FISH", &g_row.fishers},   {"ROD", &g_row.rods},             {"EVENT", &g_row.events},      {"HOUSE", &g_row.houses},
-        {"DROP", &g_row.drops}};
+        {"DROP", &g_row.drops},     {"GEAR", &g_row.gears}};
     for (const auto &[known, list] : lists) {
         if (name == known) {
             return list;
@@ -235,6 +239,18 @@ void LiveCommand(const std::string &line, long long at) {
         LiveSay(at);
         return;
     }
+    if (op == "hour") {
+        CSaveData *const save = GetSaveData();
+        if (float hour = 0.0f; words >> hour) {
+            save->now_time = hour;
+        }
+        Say("live: hour " + std::to_string(save->now_time) + " day " + std::to_string(static_cast<int>(save->day)));
+        return;
+    }
+    if (op == "outfits") {
+        OutfitsOn(at);
+        return;
+    }
     if (op == "townsfolk") {
         CScene *const town = coop::CurrentPlace() == coop::Place::kTown ? GetMainScene() : nullptr;
         if (!(words >> number) || town == nullptr) {
@@ -343,6 +359,22 @@ void LiveCommand(const std::string &line, long long at) {
         if (op == "pad") {
             g_live.held[player->row()] = text;
         }
+        return;
+    }
+    if (op == "go") {
+        int floor = 0;
+        words >> text;
+        words >> floor;
+        char      *end = nullptr;
+        const long given = std::strtol(text.c_str(), &end, 10);
+        const int  map = text.empty() ? -1 : *end != '\0' ? SearchMapNo(text.data()) : static_cast<int>(given);
+        if (map < 0 || coop::BodyOf(*player) == nullptr) { // (it plays elsewhere: its own copy does it)
+            Say("live: refused, no such map or no body here: " + line);
+            return;
+        }
+        coop::link::TakenForTest(); // (as WorldMapFrame: everyone here has joined, as in play)
+        Say("live: go " + std::to_string(player->number()) + " map=" + std::to_string(map) + " floor=" + std::to_string(floor) + " asked=" +
+            std::to_string(coop::LeaveByMenu(*player, floor > 0 ? LOOP_DUNGEON : LOOP_EDIT, map, floor) ? 1 : 0));
         return;
     }
     if (op == "keep") {

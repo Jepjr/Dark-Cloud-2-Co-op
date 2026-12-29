@@ -15,12 +15,8 @@ bool ChangeFlashOn(const CActionChara *body) {
 }
 TradeSaid g_trade_said;
 
-// Each hero's record has the next outfit of its kind on at that tick (DC2_ROW_OUTFITS=<tick>; test_trade_colours.py): the step loads the body from it.
-void NextOutfits(long long tick) {
-    const char *const at = std::getenv("DC2_ROW_OUTFITS");
-    if (at == nullptr || std::atoll(at) != tick) {
-        return;
-    }
+// Each hero's record has the next outfit of its kind on: the step loads the body from it.
+void OutfitsOn(long long tick) {
     for (const int hero : {USER_CHARA_MAX, USER_CHARA_MONICA}) {
         CGameDataUsed &worn = GetUserDataMan()->chara_data[hero].equip[CHARA_EQUIP_CLOTHES];
         const int      was = worn.item_no, kind = GetItemDataType(was);
@@ -31,6 +27,13 @@ void NextOutfits(long long tick) {
             }
         }
         Say("row: outfit hero=" + std::to_string(hero) + " tick=" + std::to_string(tick) + " was=" + std::to_string(was) + " now=" + std::to_string(static_cast<int>(worn.item_no)));
+    }
+}
+
+// ... at that tick (DC2_ROW_OUTFITS=<tick>; test_trade_colours.py).
+void NextOutfits(long long tick) {
+    if (const char *const at = std::getenv("DC2_ROW_OUTFITS"); at != nullptr && std::atoll(at) == tick) {
+        OutfitsOn(tick);
     }
 }
 
