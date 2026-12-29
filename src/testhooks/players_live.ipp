@@ -9,6 +9,7 @@
 //   row <LIST> <n> <value>          one entry of a row's setup list, now: HP, FACE, PLACE, FIND, DROP_ITEM, ACTIVE_ITEM, PLACE_EXIT, PLACE_CHEST, DOOR,
 //                                   STORY, EDITOR, SPHEDA, FISH, ROD, EVENT, HOUSE, DROP (each as DC2_ROW_<LIST>'s "<tick>:<n>:<value>")
 //   keep <n> <rate|0>               player n's life put back to that rate every 10 ticks; 0: no more
+//   ball <n> <x> <z>                player n's own Spheda ball lies there, at the height it has
 //   monster <n> <dist> <life>       the live monster nearest player n stands dist before it with that life (it is the row's monster: FACE, PLACE)
 //   near <n> <dist> [side]          player n stands dist from the live monster nearest it, facing it, side degrees round it (0: where it faces)
 //   wound <n> <life>                the live monster nearest player n has that life left, where it is
@@ -274,6 +275,18 @@ void LiveCommand(const std::string &line, long long at) {
     }
     if (op == "keep") {
         words >> g_live.keep[player->row()];
+        return;
+    }
+    if (op == "ball") {
+        float          x = 0.0f, z = 0.0f;
+        CSphida *const  sphida = GetSphidaPtr();
+        const auto     lay = [&] {
+            sphida->ball_pos[0] = x;
+            sphida->ball_pos[2] = z;
+        };
+        if (!(words >> x >> z) || sphida == nullptr || !coop::AsBallOf(*player, lay)) {
+            Say("live: refused: " + line);
+        }
         return;
     }
     if (op == "monster") {
