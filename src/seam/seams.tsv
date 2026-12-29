@@ -302,6 +302,7 @@ CoopSeamFuse	CBaseMenuClass::IsSpectolFusion (menusys.cpp)	told	view	test_menu_f
 CoopSeamBoil	the Boil command (menusys.cpp)	told	view	test_menu_boil_town
 CoopSeamItemNamed	NameRegistKey (nameregi.cpp)	told	view	test_menu_name_town
 CoopSeamEscape	the item page's Escape question (menusys.cpp)	told	view	test_menu_escape_floor
+CoopSeamWayPicked	the YES to a way out in the support page, the world map and the floor map (menuchr.cpp, menumap.cpp, dngmenu.cpp)	told	view	players-selftest
 CoopSeamJumpPays	the floor map's jump, its half purse (dngmenu.cpp)	told	view	test_way_price_jump_floor
 CoopSeamMenuSoundQuiet	MenuSePlay (menucommon.cpp)	first	view	test_link_own_item_floor
 CoopSeamMenuActSound	MenuUseItemCheckFunc (menucls1.cpp)	first	view	test_link_own_item_floor

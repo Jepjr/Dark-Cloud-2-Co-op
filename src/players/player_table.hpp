@@ -291,7 +291,7 @@ struct PlayerLoadout {
 // its page found no free place and said so); kClassItem: the last class's item got (quantity: the item's number; c: kNone, its count).
 // kLeave: the menu closed on a way out of the place (leave.hpp; s9-floors-apart), its result's three numbers: the next loop
 // (quantity), the map (a's slot and b's, the least 100 in a) and the floor plus one (c's slot); b's slot has ten times its price too
-// (way_price.hpp WayPrice; view own_writes.cpp puts it in as the menu closes).
+// (way_price.hpp WayPrice; view own_writes.cpp puts it in as it is asked), and c's hero is 1 where the menu only begins to fade (way_ahead.hpp).
 // kDownLeave: a fallen player's own box took its way out to the dungeon's town (quantity: what it pays, downs.hpp DownPay);
 // kRevive: a standing player's YES to "Use a Resurrection Powder?" beside a fallen one (quantity: the fallen player's number);
 // kHelp: a fallen player's call for help (its box's Triangle). Both downs.hpp.

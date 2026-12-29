@@ -37,6 +37,7 @@
 #include "coop/players/georama_own.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
+#include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
@@ -77,6 +78,7 @@ struct OwnMenu {
     bool close_asked = false;          // the menu's own page asked its close (CoopSeamChrPageChange): the loop's close ends it
     std::optional<PlayerTradeInput> close_said; // the Character page's pick, said with the close (CloseMenu)
     std::optional<PlayerAct>        close_act;  // the Monster Transform's form, the player's act with the close (CloseMenu)
+    std::optional<std::array<int, 3>> way_ahead; // the way out asked at the YES (AskWayAhead): the close asks none
     bool world_drew = false;           // the floor: the world's frame ran and drew in this loop, beside the menu
     void (*manual_movie_end)() = nullptr; // the movie's own end (menuop.cpp ManualMovieTerm) while the manual's movie plays
 };
@@ -348,6 +350,7 @@ void CloseMenu() {
     }
     g_menu.close_said.reset();
     g_menu.close_act.reset();
+    g_menu.way_ahead.reset();
     g_menu.owner.reset();
     g_menu.opening = false;
     g_menu.opened_now = false;
@@ -1312,6 +1315,14 @@ int CoopSeamMonsterTransform(int badge, int form) {
     return 1;
 }
 
+namespace {
+// That way out as its player's act (players player_table.hpp kLeave): the next loop, the map, the floor. fades: said at the menu's YES.
+PlayerAct MenuWay(const std::array<int, 3> &way, bool fades) {
+    return PlayerAct{ActKind::kLeave, ActPlace{ActPlaceKind::kNone, way[1] % 100, 0}, ActPlace{ActPlaceKind::kNone, way[1] / 100, 0},
+                     ActPlace{ActPlaceKind::kNone, way[2] + 1, fades ? 1 : 0}, way[0]};
+}
+} // namespace
+
 // A player's own menu closed on a way out of the place (the world map, the floor map's way to town, the escape item, the support
 // character's return; s9-floors-apart): the close's own lines would take this copy alone to its next loop, unsaid to the others. It is
 // the player's act (players leave.hpp): every copy's step hears it, the link parts the players, and the goer's copy runs those lines.
@@ -1319,12 +1330,57 @@ int CoopSeamMenuMove() {
     if (!g_part.open || !g_menu.owner) {
         return 0; // (the plain game, or an event's menu: the close's own lines)
     }
-    const int map = std::max(0, MenuArg.result[1]), floor = std::clamp(MenuArg.result[2] + 1, 0, 99);
-    const int loop = CurrentPlace() == Place::kTown ? MenuArg.result[0] : 0;
-    g_menu.close_act = PlayerAct{ActKind::kLeave, ActPlace{ActPlaceKind::kNone, map % 100, 0}, ActPlace{ActPlaceKind::kNone, map / 100, 0},
-                                 ActPlace{ActPlaceKind::kNone, floor, 0}, loop};
-    coop::LogLine("players: own menu: player %d's menu closes on a way out (loop %d, map %d, floor %d)\n", g_menu.owner->number(), loop, map, floor - 1);
+    const std::array<int, 3> way = {CurrentPlace() == Place::kTown ? MenuArg.result[0] : 0, std::max(0, MenuArg.result[1]), std::clamp(MenuArg.result[2], -1, 98)};
+    if (!g_menu.way_ahead) {
+        g_menu.close_act = MenuWay(way, false);
+    } else if (*g_menu.way_ahead != way) {
+        coop::LogLine("players: own menu: the way asked at the YES was another (loop %d, map %d, floor %d): that one stands\n", (*g_menu.way_ahead)[0], (*g_menu.way_ahead)[1],
+                      (*g_menu.way_ahead)[2]);
+    }
+    coop::LogLine("players: own menu: player %d's menu closes on a way out (loop %d, map %d, floor %d)%s\n", g_menu.owner->number(), way[0], way[1], way[2],
+                  g_menu.way_ahead ? ", asked at its YES" : "");
     return 1;
+}
+
+void coop::AskWayAhead(int loop, int map, int floor) {
+    const std::array<int, 3> way = {loop, std::max(0, map), std::clamp(floor, -1, 98)};
+    if (!g_menu.owner || g_menu.event_menu != 0 || g_menu.way_ahead || !AskAct(*g_menu.owner, MenuWay(way, true))) {
+        return; // (no room among its acts: the close asks)
+    }
+    g_menu.way_ahead = way;
+    coop::LogLine("players: own menu: player %d's way out is asked as its menu fades (loop %d, map %d, floor %d)\n", g_menu.owner->number(), way[0], way[1], way[2]);
+}
+
+bool coop::WayFades(PlayerNo player) {
+    return g_menu.menu_only || (g_menu.owner == player && g_menu.way_ahead.has_value());
+}
+
+// The menu's pages at the YES that closes the menu for good on a way out, its fade begun (recipes 2930 to 2932): the support character's, the world map's (dungeon
+// -1: the result stands already), and the floor map's, whose close still makes its floor a loop and a map by the game's own routine where a town's
+// menu opened it (called 1: by the world map; 2: by itself). A YES that only opens the floor list is none: the list can be closed again.
+void CoopSeamWayPicked(int dungeon, int called) {
+    if (!g_part.open || !g_menu.owner) {
+        return;
+    }
+    int loop = MenuArg.result[0], map = MenuArg.result[1];
+    if (CurrentPlace() == Place::kDungeon) {
+        if (MenuArg.end_code == MENU_END_DNG_MOVE && MenuArg.result[2] == 0 && called == 0) { // (the close's own question: dng_main.cpp:1079)
+            AskWayAhead(0, map, 0);
+        }
+        return;
+    }
+    if (dungeon < 0 ? MenuArg.end_code != MENU_END_WORLD_MOVE : called == 0) {
+        return;
+    }
+    if (dungeon >= 0) {
+        loop = called == 1 ? LOOP_DUNGEON : LOOP_EDIT;
+        map = called == 1 ? dungeon : map;
+        CScene *const scene = GetMainScene();
+        const auto    now = scene->now_map_no; // (the routine writes it for one dungeon's town: the close's to do)
+        MakeDngTreeMapJumpNo(dungeon, MenuArg.result[2], &loop, &map);
+        scene->now_map_no = now;
+    }
+    AskWayAhead(loop, map, MenuArg.result[2]);
 }
 
 bool coop::OpenPartsMenu() {
@@ -1683,7 +1739,7 @@ void CoopSeamDngFadeStep(void (*once)()) {
 // EditLoop's start: non-zero when the town's frame is left out, and this copy's own menu or pause runs alone: a frame of the
 // menu's own pace, or a held frame (players.hpp WorldHeld: the world's frame left out on every copy, a frame of the link's).
 int CoopSeamTownMenuOnly(void (*own)(int &, CCharacter2 *, SubGameInfo *)) {
-    const bool held = CurrentPlace() == Place::kTown && WorldHeld();
+    const bool held = CurrentPlace() == Place::kTown && WorldHeld() && !WayGoesHeld();
     if (!OwnMenuFrame() || g_menu.loop_ends || CurrentPlace() != Place::kTown) {
         if (!held) {
             return 0;
@@ -1721,7 +1777,7 @@ int CoopSeamTownMenuOnly(void (*own)(int &, CCharacter2 *, SubGameInfo *)) {
 // with its menu open runs the menu's frame, whose world frame is left out (CoopSeamDngMenuWorld). (A menu opens only at a frame the
 // world runs: its asker is not held until its input after the request says so.)
 int CoopSeamDngHeldFrame() {
-    if (!WorldHeld() || g_menu.owner || CurrentPlace() != Place::kDungeon) {
+    if (!WorldHeld() || WayGoesHeld() || g_menu.owner || CurrentPlace() != Place::kDungeon) {
         return 0;
     }
     HeldFrame();

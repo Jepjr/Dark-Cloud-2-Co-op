@@ -64,6 +64,11 @@ bool AnyBody(wire::PlayerSet set) {
     return any;
 }
 
+// Whether no other copy steps this place with this one: nobody of another copy is in its group.
+bool AloneHere(Link &l) {
+    return !l.lockstep || GroupAt(l, l.lockstep->Next()).Only(l.start.own) == GroupAt(l, l.lockstep->Next());
+}
+
 bool EveryCopyGoes(Link &l, wire::PlayerSet goes) {
     return Sides(l, goes, false).second.empty();
 }
@@ -220,12 +225,12 @@ void LeaveFrame(Link &l) {
         return;
     }
     if (!LeavePayable()) {
-        LeaveAnswered(false);
+        LeaveAnswered(false, AloneHere(l));
         sync::StoryWayTaken();
         return;
     }
     if (!l.lockstep || l.doors_for_all) {
-        LeaveAnswered(true); // (the plain game's, one PC's players: everyone in the place)
+        LeaveAnswered(true, AloneHere(l)); // (the plain game's, one PC's players: everyone in the place)
         return;
     }
     if (AgainStopped(l, *goer)) {
@@ -238,7 +243,7 @@ void LeaveFrame(Link &l) {
             return;
         }
         if (ask == sync::WayAsk::kEnds || EveryCopyGoes(l, goes)) {
-            LeaveAnswered(ask == sync::WayAsk::kGoes); // (cancelled: nobody goes; everyone here said yes: the game's own way, nobody parts)
+            LeaveAnswered(ask == sync::WayAsk::kGoes, AloneHere(l)); // (cancelled: nobody goes; everyone here said yes: the game's own way, nobody parts)
             sync::StoryWayTaken();
             return;
         }
@@ -253,7 +258,7 @@ void LeaveFrame(Link &l) {
         if (way != Way::kStays && (l.again.UnderWay() || LeaveCalled())) {
             EndOwnMenuWithMode(); // (one its player opened since the way out was asked: a town's end of mode ends none)
         }
-        LeaveAnswered(way != Way::kStays);
+        LeaveAnswered(way != Way::kStays, way == Way::kGoes || AloneHere(l)); // (kGoes: it has parted)
         sync::StoryWayTaken();
     }
 }

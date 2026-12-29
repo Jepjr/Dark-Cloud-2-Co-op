@@ -254,9 +254,13 @@ void ResetOwnInvent(PlayerNo player);
 void OwnShopOpens(PlayerNo player); // (own_shop.cpp) its shop's page opens here: what was refused before it is not said on it. Also the record registry's line.
 void ResetRodPage(); // the Bait board on an Item page (rod_page.cpp): the record registry's line
 void ResetActsView(PlayerNo player);
-// The price of the way out a player's own menu closes on (own_writes.cpp; players way_price.hpp): held from the menu's YES, put into the
-// close's act (AskAct), dropped as the menu ends any other way (ResetOwnFade). While it is held the menu shows it as paid.
+// The price of the way out picked in a player's own menu (own_writes.cpp; players way_price.hpp): held from the menu's YES, put into the
+// act that asks the way (AskAct), dropped as the menu ends any other way (ResetOwnFade). While it is held the menu shows it as paid.
 void HoldWayPrice(PlayerNo player, WayPrice price);
+// A way out picked in this copy's own menu, asked as its fade begins (menu.cpp; players way_ahead.hpp): the numbers its close will have. One not asked so
+// is asked by the close. WayFades: that menu is open still, or the loop just run was its frame alone.
+void AskWayAhead(int loop, int map, int floor);
+bool WayFades(PlayerNo player);
 bool WayPriceHeld(PlayerNo player);
 void PutWayPrice(PlayerNo player, PlayerAct &act);
 void EndWayPrice(PlayerNo player); // (also the record registry's line)

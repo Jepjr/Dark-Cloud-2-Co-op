@@ -66,6 +66,7 @@ void ResetEyeView(CActionChara *chara);
 #include "subgame.hpp"
 #include "actionchara.hpp"
 #include "dng_main.hpp"
+#include "dngmenu.hpp" // MakeDngTreeMapJumpNo: the loop and map of a floor picked on the floor map (menu.cpp CoopSeamWayPicked)
 #include "gamepad.hpp"
 #include "mainloop.hpp"
 #include "platform/game_loop_state.hpp" // PortLoopNo: the acts' view takes the floor's practice record (acts_view.cpp)

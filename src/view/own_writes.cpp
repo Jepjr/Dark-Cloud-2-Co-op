@@ -120,6 +120,7 @@ void CoopSeamEscape(CGameDataUsed *powder) {
         return;
     }
     HoldWayPrice(*owner, WayPrice::kEscapePowder);
+    AskWayAhead(0, 1, 0); // (what its close says: menusys.cpp MENU_ASK_MODE_CLOSE, item_consumed)
 }
 
 void CoopSeamJumpPays() {

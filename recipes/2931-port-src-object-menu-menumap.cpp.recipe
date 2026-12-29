@@ -1,0 +1,7 @@
+# port/src/object/menu/menumap.cpp from Chronicle's port/src/object/menu/menumap.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menumap.cpp
+base port/src/object/menu/menumap.cpp
+from 821b74be2644e5131d44b9410f1d29460d070537
+to 353f247ca128625b492b34e1811429aebe19ab2d
+@@ -828,0 +829,1
++        CoopSeamWayPicked(-1, 0);

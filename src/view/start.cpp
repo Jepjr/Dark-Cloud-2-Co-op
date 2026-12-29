@@ -67,6 +67,7 @@ void ViewStart() {
     SetPassStatics(PassStatics{ViewStaticsIn, ViewStaticsOut, ViewCameraBehind}); // (every step pass of a player with its own view statics in)
     SetBuilderLooks(BuilderLooks{BuilderLooksIn, BuilderLooksOut});
     SetFloorLeft(EndOwnMenuWithFloor);
+    SetWayFades(WayFades);
     SetDefeatWord([] { ShowNotice("Defeated: back in town with half your gilda."); }); // (seen in the town, once its HUD is up)
     OwnMenuStart();
     CoopSettingsStart();

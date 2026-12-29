@@ -84,11 +84,15 @@ struct Leave {
     bool                    story = false; // kQuestion: a story scene lies behind its "yes" (asked before anyone goes: LeaveToStory)
     WayPrice                price = WayPrice::kNone; // kMenu: what it costs, not paid yet (LeavePays)
     Called                  called = Called::kNo; // kMenu
+    bool                    shuts = false; // kMenu: asked at the YES, its menu open still by the group's frames (way_ahead.hpp)
+    bool                    alone = false; // (with said, of the one copy left here)
 };
 Leave g_leave;
 
 // CONST: the view's end of its own menu as a floor ends (SetFloorLeft), handed in at the copy's start and the same on every copy of a build.
 void (*g_floor_left)() = nullptr;
+// CONST: the same of a menu that fades after its YES to a way out (SetWayFades).
+bool (*g_way_fades)(PlayerNo) = nullptr;
 // SHARED, lifetime: floor. The number of the event that runs, as the game started it.
 int g_leave_event = -1;
 
@@ -274,6 +278,20 @@ void SetFloorLeft(void (*end)()) {
     g_floor_left = end;
 }
 
+void SetWayFades(bool (*fades)(PlayerNo)) {
+    g_way_fades = fades;
+}
+
+// The menu way out answered with "goes", to be gone by in this loop.
+static bool MenuWayGoes(bool (*rule)(const MenuShut &) = GoesNow) {
+    return g_leave.kind == LeaveKind::kMenu && g_leave.said == Said::kGoes &&
+           rule({.ahead = g_leave.shuts, .alone = g_leave.alone, .fades = g_leave.who && g_way_fades != nullptr && g_way_fades(*g_leave.who)});
+}
+
+bool WayGoesHeld() {
+    return MenuWayGoes(GoesHeld);
+}
+
 void FloorLeft() {
     if (g_floor_left != nullptr) {
         g_floor_left();
@@ -281,6 +299,7 @@ void FloorLeft() {
 }
 
 std::optional<PlayerNo> LeaveAsked() {
+    g_leave.shuts = g_leave.shuts && g_leave.who && TickRow(*g_leave.who).held.menu; // (between two steps, on every copy of the group alike)
     if (g_leave.kind == LeaveKind::kQuestion && !EventRuns()) {
         g_leave = Leave{}; // (its event ended before the answer was read: skipped, or its player gone)
     }
@@ -322,11 +341,12 @@ void LeaveEndsInDefeat() {
     }
 }
 
-void LeaveAnswered(bool goes) {
+void LeaveAnswered(bool goes, bool alone) {
     if (goes && g_leave.who) {
         LeavePays(*g_leave.who); // (everyone goes, nobody parts; paid already where the link parted them)
     }
     g_leave.said = goes ? Said::kGoes : Said::kStays;
+    g_leave.alone = alone;
     if (g_leave.kind == LeaveKind::kMenu && !goes) {
         g_leave = Leave{}; // (nothing runs here)
     }
@@ -821,7 +841,7 @@ bool InItsEvent(PlayerNo player) {
     return EventTakerNow() == player || TownEventTakerNow() == player; // (a town's door: until TownEventIdle, the step after its END)
 }
 
-bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price) {
+bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price, bool shuts) {
     if (g_leave.kind != LeaveKind::kNone) { // (another's question is being answered: this one is asked again by its player)
         LogLine("players: player %d's way out is refused: player %d's is being answered\n", player.number(), g_leave.who ? g_leave.who->number() : 0);
         if (g_leave.who && *g_leave.who != player) {
@@ -835,6 +855,7 @@ bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price) 
     }
     g_leave = Leave{player, LeaveKind::kMenu, 0, 0, {loop, map, floor}, Said::kNot};
     g_leave.price = price;
+    g_leave.shuts = shuts;
     return true;
 }
 
@@ -989,7 +1010,7 @@ void CoopSeamEventFlag(int flag, int *value) {
 // The end of the place's loop: the goer's copy runs the game's own lines of its menu's close, the menu's result in (recipes 1650,
 // 1651: DngMenuMove, TownMenuMove).
 void CoopSeamDngLeave(void (*move)()) {
-    if (g_leave.kind != LeaveKind::kMenu || g_leave.said != Said::kGoes || CurrentPlace() != Place::kDungeon) {
+    if (!MenuWayGoes() || CurrentPlace() != Place::kDungeon) {
         return;
     }
     if (g_leave.called != Called::kNo) {
@@ -1052,7 +1073,7 @@ void coop::StartsAtTownStart() {
 }
 
 void CoopSeamTownLeave(void (*move)(int &), int &finish) {
-    if (g_leave.kind != LeaveKind::kMenu || g_leave.said != Said::kGoes || CurrentPlace() != Place::kTown) {
+    if (!MenuWayGoes() || CurrentPlace() != Place::kTown) {
         return;
     }
     if (g_leave.called != Called::kNo && g_leave.result[0] == LOOP_EDIT) {

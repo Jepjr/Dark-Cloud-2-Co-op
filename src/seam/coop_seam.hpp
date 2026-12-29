@@ -554,6 +554,8 @@ void CoopSeamRidepodVoiceOn(int flag, int *on);
 void CoopSeamEscape(CGameDataUsed *powder);
 // ... and the half purse the floor map's jump takes from a floor not cleared (dngmenu.cpp), before its lines: both are paid as the way out goes.
 void CoopSeamJumpPays();
+// ... and a page's YES that closes the menu for good on a way out, as its fade begins (menuchr.cpp, menumap.cpp, dngmenu.cpp; view menu.cpp).
+void CoopSeamWayPicked(int dungeon, int called);
 // The Seal-Breaking Scroll read on the item page (its Break Seal command), before its two lines: told as the moves' lines are.
 void CoopSeamBreakSeal(CGameDataUsed *scroll);
 // DngMenuClose and TownMenuClose, at their fishing pieces (recipes 1271, 1272: the close's sub-game lines moved unchanged into

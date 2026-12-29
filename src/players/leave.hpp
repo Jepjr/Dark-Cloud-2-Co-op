@@ -7,7 +7,8 @@
 //     link parts the players (link_leave.ipp), and on the next one the goer's copy reads the press, the others' the cancel button: the
 //     game's own script takes the goer away there and closes the event here, by its own "no".
 //   A menu (kMenu): its close says the act kLeave; every copy's step asks here, and the goer's copy then runs the game's own lines of
-//     that close (CoopSeamDngLeave, CoopSeamTownLeave). The others run nothing.
+//     that close (CoopSeamDngLeave, CoopSeamTownLeave). The others run nothing. It is said at the menu's YES, as its fade begins, and gone by as
+//     the menu shuts (way_ahead.hpp).
 // A question whose "yes" is a story scene now (its save flag not set yet) is asked of nobody: everyone goes, as the game has it.
 #pragma once
 
@@ -19,6 +20,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/story_place.hpp"
+#include "coop/players/way_ahead.hpp"
 #include "coop/players/way_price.hpp"
 
 namespace coop {
@@ -26,8 +28,12 @@ namespace coop {
 // The way out asked in the step just run, not answered yet: its taker. Nothing when none is, or its cursor moved off the answer.
 std::optional<PlayerNo> LeaveAsked();
 // The link's answer, between two steps. goes: this copy's players go that way (the taker's copy, or everyone's: nobody parts);
-// else they stay.
-void LeaveAnswered(bool goes);
+// else they stay. alone: no other copy steps this place with this one from here on (way_ahead.hpp).
+void LeaveAnswered(bool goes, bool alone);
+// Whether that player's menu on this copy still fades after its YES to a way out (view menu.cpp WayFades), given by view as SetFloorLeft's is.
+void SetWayFades(bool (*fades)(PlayerNo));
+// Whether a menu's way out is gone by in this loop though the world is held by that menu alone (way_ahead.hpp GoesHeld): the loop runs to its way out.
+bool WayGoesHeld();
 // What this copy's view ends as the floor's loop ends by a way out (its own menu and pause: view menu.cpp EndOwnMenuWithFloor), given by view at
 // its start (players includes no view). FloorLeft runs it, between the way out's lines and the loop's exit.
 void SetFloorLeft(void (*end)());
@@ -151,8 +157,8 @@ int JumpStays();
 
 // The step's (acts.cpp kLeave, every copy's): a player's own menu closed on a way out; the three numbers are the menu's result.
 // False: another way out is being answered (the player is told: story_call NoteWaits), or it has not the price: nothing is taken.
-// price: paid as the way out is taken (LeavePays), never before.
-bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price = WayPrice::kNone);
+// price: paid as the way out is taken (LeavePays), never before. shuts: its menu still fades (way_ahead.hpp).
+bool LeaveByMenu(PlayerNo player, int loop, int map, int floor, WayPrice price = WayPrice::kNone, bool shuts = false);
 // Between two steps, every copy of the group alike. Whether the way out asked can still be paid (a powder given away while everyone was asked:
 // it is refused, nothing taken); and its price paid, once, as the link parts that player from the others or everyone goes.
 bool LeavePayable();

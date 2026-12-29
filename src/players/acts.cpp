@@ -563,7 +563,7 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
                 PayClassItem(record.class_owed, act.c.no);
             }
             break;
-        case ActKind::kLeave: LeaveByMenu(player, act.quantity, act.a.no + 100 * (act.b.no % 10), act.c.no - 1, WayPriceOf(act.b.no / 10)); break;
+        case ActKind::kLeave: LeaveByMenu(player, act.quantity, act.a.no + 100 * (act.b.no % 10), act.c.no - 1, WayPriceOf(act.b.no / 10), act.c.hero != 0); break;
         case ActKind::kSort: { // the game's own (menucommon.cpp MenuSeiton) on the bag as it is now, from the order the menu's started at
             g_bag_sort = BagSort{act.quantity};
             MenuSeiton(GetUserDataMan()->used_data, MENU_BAG_PLACE_MAX);

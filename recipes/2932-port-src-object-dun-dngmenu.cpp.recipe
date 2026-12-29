@@ -1,0 +1,7 @@
+# port/src/object/dun/dngmenu.cpp from Chronicle's port/src/object/dun/dngmenu.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/dun/dngmenu.cpp
+base port/src/object/dun/dngmenu.cpp
+from f75f9ac472ee4bdaf5b5df3c8eddfb9fc2c2ac0a
+to 498881cbe1d82dc82651cb25d17d2ee583b168d4
+@@ -3337,0 +3338,1
++                    CoopSeamWayPicked(dng_no, TreeMapCalledWorldMap ? 1 : TreeMapCallDungeonSubMap ? 2 : 0);
