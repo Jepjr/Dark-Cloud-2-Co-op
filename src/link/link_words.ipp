@@ -297,7 +297,7 @@ void LookFrom(Link &l, wire::PlayerSet group, session::Tick frame, bool in_step 
     l.words.kept.ForMore(session::MoreThanTwo(l.start.session));
     l.words.kept.Epoch(had.epoch, in_step ? frame - 1 : frame);
     if (NamesFinds(l) && !l.words.shadow) {
-        l.words.shadow = sync::ShadowStart(!had.apart.Any());
+        l.words.shadow = sync::ShadowStart();
         if (l.words.shadow && !sync::ShadowPutBehind(*l.words.shadow, l.words.behind.data(), l.words.behind.size())) {
             coop::LogLine("FAULT: link: the group's last look at the world, checked as it came, does not go in: this copy's begins here\n");
         }

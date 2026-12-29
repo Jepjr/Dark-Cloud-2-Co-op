@@ -1,7 +1,7 @@
 # port/src/object/subgame/fishing.cpp from Chronicle's port/src/object/subgame/fishing.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/object/subgame/fishing.cpp
 base port/src/object/subgame/fishing.cpp
-from 099a538208073122eba29e76f540bb188eadd14b
-to 3db674f5400e530e88022d9662bfa2e93ec33fbb
+from c73c1ca334db81dcef76ac465b9ab2aa54b0bf0b
+to 8b1bd27d29c077684872e9e8859815d801da8a2a
 @@ -4448,0 +4449,1
 +#include "coop/players/fishing_words.ipp"

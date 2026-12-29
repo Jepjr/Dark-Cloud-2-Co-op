@@ -15,6 +15,7 @@
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/read_queue.hpp"
 #include "coop/players/word_slots.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
@@ -44,6 +45,10 @@ struct FisherArenas {
     mgCMemory bait, sounds, moves, read, fish, load, menu, town;
 };
 FisherArenas g_fisher_arenas[kMaxPlayers];
+// SHARED, lifetime: zone. By the player's row, what its fishing has asked to be read, the same files on every copy (g_event_reads' way): a start, a cast and a
+// bite each empty the queue as they ask (fishing.cpp StartReadBG), so with one for all a fisher's dropped what another's loader had not taken yet. In the
+// game's place while its words are. sum: none: carried by none (each is a file every copy asks for by itself, and a state put here drops it).
+reads::Queue g_fisher_reads[kMaxPlayers];
 // SHARED, lifetime: tick. Whose pass runs.
 std::optional<PlayerNo> g_fisher_in;
 
@@ -119,6 +124,7 @@ words::Fields WindowWords() {
 
 void ExchangeSlot(PlayerNo player) {
     words::Exchange(Words(), SlotOf(player).aside);
+    reads::Exchange(g_fisher_reads[player.row()]);
     if (g_window_shown != player) { // (else it is in already)
         words::Exchange(WindowWords(), SlotOf(player).window);
     }
@@ -126,6 +132,8 @@ void ExchangeSlot(PlayerNo player) {
 
 void DropSlot(PlayerNo player) {
     words::Drop(Words(), SlotOf(player).aside);
+    reads::EndAndBack(g_fisher_reads[player.row()]);
+    DropReads(player);
     words::Drop(WindowWords(), SlotOf(player).window);
     SlotOf(player) = FisherSlot{}; // (an old name of a loaded thing in it would count as in use for one who comes: reached.hpp)
 }
@@ -188,6 +196,8 @@ void Begins() {
     if (g_fisher_in && !SlotOf(*g_fisher_in).fishes) {
         words::Make(Words(), SlotOf(*g_fisher_in).aside);
         words::Make(WindowWords(), SlotOf(*g_fisher_in).window);
+        DropReads(*g_fisher_in);
+        reads::Exchange(g_fisher_reads[g_fisher_in->row()]); // (none asked for yet; the place's lie aside)
         if (ClsMes *const mes = PlaceScene() != nullptr ? PlaceScene()->GetMessage(1) : nullptr; mes != nullptr) { // (shut, whatever the place's shows)
             mes->mes_no = -1;
             mes->text_ptr = nullptr;
@@ -356,6 +366,11 @@ void Reset(PlayerNo player) {
     });
 }
 
+// What a fishing still waited to read goes with it.
+void DropReads(PlayerNo player) {
+    std::ranges::fill(g_fisher_reads[player.row()], nullptr);
+}
+
 void ResetArenas(PlayerNo player) {
     FisherArenas &own = g_fisher_arenas[player.row()];
     for (mgCMemory *const arena : {&own.bait, &own.sounds, &own.moves, &own.read, &own.fish, &own.load, &own.menu, &own.town}) {
@@ -448,4 +463,28 @@ mgCMemory &CoopSeamFishingReadArena() {
 }
 mgCMemory &CoopSeamFishingFishArena() {
     return Arena(&FishingArenas::fish, &FisherArenas::fish);
+}
+
+// SHARED, lifetime: tick. The fishing's own step gives its loader a turn now.
+static bool g_fishing_loads = false;
+
+static bool PlainGame() {
+    return !coop::Resident() || !coop::ResidentHolds();
+}
+
+void CoopSeamFishingLoads(int own_step) {
+    g_fishing_loads = own_step != 0 && !PlainGame();
+    if (g_fishing_loads) {
+        SwitchGamePadThread(); // (the turn the read of a pad gave it each frame, given here: it is loaded as soon as ever)
+    }
+}
+
+// The loader is a thread of the pads' priority, so every read of a pad gave it a turn too (gamepad.cpp SwitchGamePadThread), outside every player's pass. What it loads
+// "the player" (fishing.cpp: MainChara, on a floor the rod's moves) then went on the body that rests in the scene, whoever fished. And a turn is every ready
+// thread's, so each of two loaders goes on only while its own fishing's words, body and queue of reads are in: known by the memory it reads into (the port's
+// GetThreadId answers 0 to all). Its first turn is in the step that makes it (fishing.cpp sgLoopFishing 2 and 3). The plain game has one player.
+void CoopSeamFishingLoader(int (*turn)(), const u_long128 *its, u_long128 *(*now)()) {
+    while (!PlainGame() && (!g_fishing_loads || now() != its)) {
+        turn();
+    }
 }

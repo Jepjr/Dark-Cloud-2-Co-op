@@ -32,7 +32,8 @@ A chest opened while players are apart is open for everyone, and the finder keep
 - Which villagers a group in a town has loaded, the day's or the night's (kind "villagers", s10-time-of-day): said before the place; who comes
   there loads the same ones (src\link CoopSeamVillagerTime, recipe 1840), whatever the hour is by then.
 - The floor a player stands on and its build (kind "floor stood on", s9-same-floor): said after the place, put into the player's away row.
-- Not carried, each said in the log once a parting (tell.cpp UncarriedParts). Photos and the aquarium's fish are sync-items' things
-  with an id now (photos.cpp, fish.cpp). Never: the fishing contest.
+- Photos and the aquarium's fish are sync-items' things with an id (photos.cpp, fish.cpp).
+- The fishing contest (contest.cpp): a fish entered is entered in every group's list, once; the list emptied by a result, the contest closed by its player and the
+  rank are said. What the calendar begins and closes is each group's own clock's. Not carried: `tour.count`, the fish race's (closed in a session).
 - Key items are players' one list (key_items.hpp): found and spent are said by the item and its id, like a thing's; the Treasure Chest Keys and the Crunchy Bread by how many. Georama parts and towns are sync-items'.
 - Rows: debug\test\tests\test_world_words.py.

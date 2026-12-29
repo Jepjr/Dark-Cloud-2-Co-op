@@ -1,7 +1,7 @@
 # port/src/object/subgame/fishing.cpp from Chronicle's port/src/object/subgame/fishing.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/object/subgame/fishing.cpp
 base port/src/object/subgame/fishing.cpp
-from 664f695aa60e96acc9df6503baf4ea3e97792949
-to a713971be6d1560b6741649f56361fa345134d60
+from dc54545708b7ada1e1680122e5693491d2a90ed5
+to f7b78d2f0fe7af017bd02efb49d89c159733aba7
 @@ -970,0 +971,1
 +    if (CoopSeamFishingSongStays(&BgmReadFlag)) return;

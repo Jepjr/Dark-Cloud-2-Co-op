@@ -1190,32 +1190,6 @@ int CoopSeamSubGameLoop(int (*loop)(), int *finished) {
     return 1;
 }
 
-// SHARED, lifetime: tick. The fishing's own step gives its loader a turn now.
-static bool g_fishing_loads = false;
-// (a read is issued in one turn and done in the next: dataread.cpp ReadBG)
-static constexpr int kMostFileTurns = 16;
-
-void CoopSeamFishingLoads(int own_step) {
-    if (own_step != 0 && !Plain()) {
-        g_fishing_loads = true;
-        SwitchGamePadThread(); // (the turn the read of a pad gave it each frame, given here: it is loaded as soon as ever)
-    }
-    // The loader takes its file from the game's one queue of reads a turn or two after it asked, and another fisher's cast or bite empties that queue: beside
-    // one, it has the turns it needs before anybody else's step.
-    for (int turn = 0; own_step == 0 && turn < kMostFileTurns && !Plain() && fisher::AnotherFishes() && words::FishingFileAwaited(); ++turn) {
-        SwitchGamePadThread();
-    }
-    g_fishing_loads = own_step != 0;
-}
-
-// The loader is a thread of the pads' priority, so every read of a pad gave it a turn too (gamepad.cpp SwitchGamePadThread), outside every player's pass. What it loads
-// "the player" (fishing.cpp: MainChara, on a floor the rod's moves) then went on the body that rests in the scene, whoever fished. The plain game has one player.
-void CoopSeamFishingLoader(int (*turn)()) {
-    while (!Plain() && !g_fishing_loads) {
-        turn();
-    }
-}
-
 // SubGameRunning, GetSubGameNo, sgGetItemOver (subgame.cpp), first: a fishing loaded for a state that is not put yet is nobody's here. And with
 // nobody fishing (CoopSeamSubGameOf answers for those) a town's sub game, a race or a buggy ride, is its taker's alone: in another player's pass
 // or view none runs, so its walk, menu and quick change go on. No taker yet, or outside every pass: the game's own answer.

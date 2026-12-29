@@ -49,6 +49,7 @@ void With(PlayerNo player, const std::function<void()> &block);
 std::optional<PlayerNo> In();
 // The player's line of the record registry: its fishing ended before (rod.cpp Leaves), nothing of it stays.
 void Reset(PlayerNo player);
+void DropReads(PlayerNo player); // what its fishing has asked for and not taken yet
 void ResetArenas(PlayerNo player);
 void ResetIn(); // (a leave is between passes)
 void Start();

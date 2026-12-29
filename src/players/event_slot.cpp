@@ -30,6 +30,7 @@
 #include "coop/players/leave.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/player_table.hpp"
+#include "coop/players/read_queue.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/scene_flags.hpp"
 #include "coop/players/shot.hpp"
@@ -149,17 +150,11 @@ int g_event_blocks = 0;
 // change beside a menu has its pictures (menu_aside.ipp), behind every other; 0: none here. Always made: what lies behind the table lies alike on
 // every copy. sum: none: the table's size.
 int g_change_blocks = 0;
-// CONST once handed in (EventReadQueue): the slots of the game's one queue of background reads.
-struct ReadSlots {
-    std::shared_ptr<dc2::io::FileReadState> *at = nullptr;
-    int                                      count = 0;
-};
-ReadSlots g_read_slots;
 // SHARED, lifetime: floor. By the player's row, what its event's script has asked to be read, the same files on every copy; its event's end
 // drops each, and so does another copy's state put in here (the registry's line): none is given with a read under way. An event empties the
 // queue as it starts to read (StartReadBG): with one queue for all it dropped what another's had asked for. sum: none: each is a file a script
 // every copy runs names.
-std::vector<std::shared_ptr<dc2::io::FileReadState>> g_event_reads[kMaxPlayers];
+reads::Queue g_event_reads[kMaxPlayers];
 // CONST once handed in (CoopSeamEventOwners). What event_func.cpp keeps to itself of a running event: its effect scripts, their heap, its sword trail.
 struct EventOwners {
     dc2::memory::ArenaBuffer *effects = nullptr, *sword = nullptr;
@@ -318,11 +313,7 @@ void ExchangeDirectory(PlayerNo player) {
 
 // The queue of background reads changes places with the event's own.
 void ExchangeReads(PlayerNo player) {
-    if (g_read_slots.at != nullptr) {
-        auto &its = g_event_reads[player.row()];
-        its.resize(static_cast<std::size_t>(g_read_slots.count));
-        std::swap_ranges(its.begin(), its.end(), g_read_slots.at);
-    }
+    reads::Exchange(g_event_reads[player.row()]);
 }
 
 // What a town keeps in the event's record past any event is the place's always, in a slot's record too: the townspeople's loaded text, the
@@ -442,10 +433,7 @@ void DropWhole(PlayerNo player) {
     std::memset(SlotOf(player).whole, 0, kWholeBytes); // (an old name of a loaded thing in it would count as in use for one who comes: reached.hpp)
     SetCurrentDir(SlotOf(player).directory);
     std::ranges::fill(SlotOf(player).directory, 0);
-    if (g_read_slots.at != nullptr) {
-        InitReadBG(); // (the event's queue is in: the game's own way to drop one, a read under way told so)
-    }
-    ExchangeReads(player);
+    reads::EndAndBack(g_event_reads[player.row()]); // (the event's queue is in)
     g_event_in.whole.reset();
     g_event_in.room.reset();
 }
@@ -1671,7 +1659,7 @@ EventSeen PlaceStackNow() {
 
 void EventReadQueue(std::shared_ptr<dc2::io::FileReadState> *slots, int count) {
     if (!g_event_in.whole) { // (the game hands in the same slots each time)
-        g_read_slots = ReadSlots{count > 0 ? slots : nullptr, std::max(count, 0)};
+        reads::HandedIn(slots, count);
     }
 }
 

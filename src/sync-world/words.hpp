@@ -62,14 +62,13 @@ struct ShadowEnds {
     void operator()(Shadow *shadow) const;
 };
 using ShadowPtr = std::unique_ptr<Shadow, ShadowEnds>;
-// From here, the record as it is (nothing said of what came before); nothing while the game has no save. together: nobody is apart, so what
-// is not carried is no loss to say in the log.
-ShadowPtr ShadowStart(bool together = false);
+// From here, the record as it is (nothing said of what came before); nothing while the game has no save.
+ShadowPtr ShadowStart();
 // Whether a word says "so many more" (kills, the key items that are counted): put in on top of itself it counts twice. Any other is the
 // same put in twice.
 bool AddsUp(const WorldWord &word);
 // slow: the heroes', the Ridepod's and the badges' numbers too (they change many times a second in a fight; the caller asks
-// for them a few times a second), and what is not carried looked at (each said in the log once).
+// for them a few times a second).
 // stands: the exact place this copy stands in (PlayerAway::stands: the caller's, as it knows what a state is put in at).
 void Changes(Shadow &shadow, Changed &changed, bool slow, std::uint32_t stands);
 // The record as it is now, after words of others were put in (Changes asked just before): none of them is told back.

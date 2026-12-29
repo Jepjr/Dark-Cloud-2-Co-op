@@ -63,6 +63,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_event_rooms", Lifetime::kFloor, ResetEventRoom},
     {"g_fisher_slots", Lifetime::kFloor, fisher::Reset}, // (a leaver's fishing ends with its body: rod.cpp Leaves)
     {"g_fisher_arenas", Lifetime::kFloor, fisher::ResetArenas},
+    {"g_fisher_reads", Lifetime::kFloor, fisher::DropReads, nullptr, nullptr, nullptr, fisher::DropReads},
     {"g_own_parts", Lifetime::kFloor, ResetTownPart},
     {"g_event_reads", Lifetime::kFloor, DropEventReads, nullptr, nullptr, nullptr, DropEventReads},
     {"g_event_loads", Lifetime::kFloor, ResetEventLoads},

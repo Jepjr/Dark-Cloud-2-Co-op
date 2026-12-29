@@ -4,7 +4,8 @@
 // MONSTER_BOOK_KILL_MAX), build_parts_num, edit_data; GetUserDataMan, CUserDataManager's used_data, chara_data (CHARA_DATA),
 // robo_data (ROBO_DATA), monster_box (CMonsterBox), invent_data (CInventUserData: neta_id, created_item, scoop, photo,
 // CheckNetaFlag, SetNetaFlag, IsAlreadyCreatedItem, SetCreateItemFlag), aquarium, party_member, photo_subject, yarikomi_medal,
-// costume_bit, fish_record. An item's place: CGameDataUsed (used_type, item_no), GetItemDataType, ITEM_DATA_NONE,
+// costume_bit, fish_record; the fishing contest (contest.cpp): fish_tournament (CFishingTournament, FISH_TOURNAMENT_ENTRY, EntryRemain, EntryFish, ResetRecord,
+// SetRank), CSaveData's tour (SAVE_TOUR_INFO), ForceBootTour, FinishTour. An item's place: CGameDataUsed (used_type, item_no), GetItemDataType, ITEM_DATA_NONE,
 // ITEM_DATA_KEY_ITEM. The plain numbers (Plain, s9-items-plain): CEditData's save_count, culture_point and analyze
 // (EditDataAnalyze, EDIT_ANALYZE_*_MAX), LevelCheck with USER_PICTURE_INFO, AddShutterNum, AddYarikomiMedal, CFishingRecord
 // (FISH_RECORD), party_chara (PARTY_CHARA_INFO) with JoinPartyChara, special_item_bought, esa. An idea's highest number: INVENT_NETA_ID_SCOOP_END. Only the record is read and written, never the

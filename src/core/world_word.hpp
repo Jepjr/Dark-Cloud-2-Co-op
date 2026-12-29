@@ -42,6 +42,8 @@ enum class WorldWhat : std::uint8_t {
     kFishSize,     // a fish's largest size: the greatest (a float's bits: none is below 0, so they order alike)
     kFishWeight,   // a fish's largest weight: the same
     kFishCaught,   // how many of a fish were caught: so many more
+    kContestFish,  // a fish entered in the fishing contest, by its item, its size and its weight: one more (sync-world contest.cpp)
+    kContest,      // of the contest: the story's first one, its list emptied by the result, its end, the rank won (contest.cpp Said)
     kCostume,      // a costume had: on
     kTownsfolk,    // a townsperson's number and status, without whose pick it is (each player's own): the newest
     kTownsfolkSpent, // ability points of a townsperson spent: so many fewer (they come back by each group's own clock)
@@ -126,6 +128,8 @@ inline constexpr WorldWhatLine kWorldWhatLines[kWorldWhats] = {
     {"fish size", 24},
     {"fish weight", 24},
     {"fish caught", 24},
+    {"contest fish", 0x200},
+    {"contest", 4},
     {"costume", 64},
     {"townsperson", 32},
     {"townsperson's points", 32},

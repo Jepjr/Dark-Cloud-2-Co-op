@@ -1117,7 +1117,7 @@ int CoopSeamSubGameLoop(int (*once)(), int *finished);
 int CoopSeamSubGameBody(int (*once)(int, SubGameInfo *), int type, SubGameInfo *info, int *answer);
 // CCharacter2::Step, as its motion has posed it, before its hair and cloth step: that body's pose (players fish_body.cpp).
 void CoopSeamCharaPosed(CCharacter2 *character);
-// Each player's own fishing (s9-fishing-own; players taker.cpp, view camera.cpp and hud.cpp). SubGameRunning, GetSubGameNo and
+// Each player's own fishing (s9-fishing-own; players taker.cpp, fisher_slot.cpp; view camera.cpp and hud.cpp). SubGameRunning, GetSubGameNo and
 // sgGetItemOver, first: non-zero where the globals hold a player who is not the sub game's taker (none runs for it: the
 // game's answer is 0). sgDrawSubGameSystem, first: non-zero on a copy that draws another player than the sub game's taker
 // (its gauge and banners are the fisher's screen). EditLoop's player branch while a sub game runs: its tick (the game's
@@ -1640,9 +1640,10 @@ void CoopSeamMenuMemoryOver(const mgCMemory &memory);
 struct SubGameInfo;
 void CoopSeamFishingOver(const SubGameInfo *info, mgCMemory &bait, mgCMemory &sounds, mgCMemory &fish, mgCMemory &moves, mgCMemory &read);
 // StepLoadThread (fishing.cpp), round its one turn of the loader's thread (1 before, 0 after); and StepDataLoading, that thread, at its start and after each turn it
-// gave away: it goes on in the fishing's own step alone, where the scene's player is the one who fishes (players taker.cpp).
+// gave away: it goes on in its own fishing's step alone, where the scene's player is the one who fishes, and the memory the fishing that is in reads
+// into (now) is the one this loader began with (its), which no other fishing has (players fisher_slot.cpp).
 void CoopSeamFishingLoads(int own_step);
-void CoopSeamFishingLoader(int (*turn)());
+void CoopSeamFishingLoader(int (*turn)(), const unsigned __int128 *its, unsigned __int128 *(*now)());
 // The heads of sgInitFishing, sgRestartFishing, StepDataLoading, sgLoopFishing, InitCasting and InitSuccess (fishing.cpp): the arenas of the fishing
 // of the player whose pass runs, in place of the file's own of that name (EsaStack, SndStack, MotionBuff, ReadStack, FishStack). The port knows an
 // arena by its address, so each player has its own objects; the plain game, and the first row, the file's (players fisher_slot.cpp).

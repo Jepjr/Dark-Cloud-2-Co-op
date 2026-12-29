@@ -75,21 +75,14 @@ FishingPieces g_fishing_pieces;
 
 void RunFishing(PlayerNo player, const PlayerFishing &fishing);
 
-// The loader of a fishing uses the game's one queue of reads and the scene's read buffer: a second start waits, its ask kept, till no other loads. False:
-// it waits. A race takes everybody: the rod is put away.
-bool AskedFishing(PlayerNo player, const PlayerFishing &fishing) {
-    std::vector<PlayerNo> beside = Fishers();
-    std::erase(beside, player);
+// A race takes everybody: the rod is put away.
+void AskedFishing(PlayerNo player, const PlayerFishing &fishing) {
     if (fishing.fishing && AnothersSubGame(player)) {
         coop::LogLine("players: player %d's fishing is not started: the rod is put away\n", player.number());
         rod::PutAway(player);
-        return true;
-    }
-    if (fishing.fishing && std::ranges::any_of(beside, [](PlayerNo fisher) { return !FishingSeenOf(fisher).ready; })) {
-        return false;
+        return;
     }
     RunFishing(player, fishing);
-    return true;
 }
 
 // The close's fishing pieces it reached, in the close's order, with what the close gave them in: the menu's end code and result
@@ -200,9 +193,8 @@ void RunWorldAsks(bool step) {
             // Its menu's close's fishing, after its acts (the close's equip is its acts') and its hero set active again, as
             // the game's close runs it after MenuMainExit.
             if (const PlayerFishing fishing = KeptOf(*player).fishing; fishing.pieces != 0) {
-                if (AskedFishing(*player, fishing)) {
-                    KeptOf(*player).fishing = PlayerFishing{};
-                }
+                AskedFishing(*player, fishing);
+                KeptOf(*player).fishing = PlayerFishing{};
             }
             if (KeptOf(*player).skip) {
                 // The game's own skip, as its pause's key runs it (nowload.cpp PauseKeys), by the gate the game's pause offers it

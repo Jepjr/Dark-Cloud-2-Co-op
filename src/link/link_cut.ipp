@@ -48,7 +48,7 @@ void LookTogether(Link &l, bool slow) {
         return;
     }
     if (!l.words.beside) {
-        l.words.beside = sync::ShadowStart(true);
+        l.words.beside = sync::ShadowStart();
         return;
     }
     const auto    from = std::chrono::steady_clock::now();

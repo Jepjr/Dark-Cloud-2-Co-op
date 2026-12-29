@@ -26,6 +26,7 @@
 #include "coop/players/roster.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/trade.hpp"
+#include "coop/sync-world/contest.hpp"
 #include "coop/sync-world/floor.hpp"
 #include "coop/sync-world/record.hpp"
 #include "coop/sync-world/town_things.hpp"
@@ -34,28 +35,6 @@ namespace coop::sync {
 namespace {
 
 constexpr std::size_t kBoardBytes = sizeof(CUserDataManager::used_data);
-
-// What changes while apart and is not carried: each looked at with the slow parts, and said in the log once a parting. (The aquarium's
-// fish are things with an id now: sync-items fish.cpp; its clock is the world clock's, the group's already there.) A fishing contest is
-// one place's and one day's.
-struct Uncarried {
-    const char *name = nullptr;
-    const void *live = nullptr;
-    std::size_t size = 0;
-};
-constexpr int kUncarried = 1;
-bool UncarriedParts(Uncarried (&parts)[kUncarried]) {
-    CUserDataManager *user = GetUserDataMan();
-    if (GetSaveData() == nullptr || user == nullptr) {
-        return false;
-    }
-    const Uncarried now[] = {
-        {"the fishing contest", &user->fish_tournament, sizeof user->fish_tournament},
-    };
-    static_assert(std::size(now) == kUncarried);
-    std::copy(std::begin(now), std::end(now), parts);
-    return true;
-}
 
 } // namespace
 
@@ -82,6 +61,7 @@ struct Shadow {
         std::int16_t  many[ITEM_NO_MAX];
     } keys;
     std::uint32_t              party[USER_CHARA_NUM]; // the story's party (loan.hpp PartyWord)
+    ContestSeen                contest;
     FloorSeen                  floor;
     PickupsSeen                pickups;
     unsigned char              heroes[kHeroBytes * kHeroesKept];
@@ -96,8 +76,6 @@ struct Shadow {
     } bags[kMaxPlayers];
     std::vector<unsigned char> mods[1 + kMaxPlayers]; // other mods' values that last the session (players ModCells): the world's, then each player's
     std::uint32_t              paid[kMaxPlayers][keys::kPaidCells]; // what each paid for the things there is one of (players key_items.hpp)
-    std::vector<unsigned char> uncarried[kUncarried];
-    bool                       uncarried_said[kUncarried] = {};
     std::uint32_t              trade[kMaxPlayers][trade::kWords]; // each player's words of a hero trade as last said
     std::uint32_t              calls[kMaxPlayers][story_call::kWords]; // ... of a story scene's question across places
     std::uint32_t              items[kMaxPlayers][between::kWords]; // ... of its items between players
@@ -346,13 +324,6 @@ void SlowChanges(Shadow &s, const Record &live, Changed &changed) {
     Copy(s.heroes, live.heroes);
     Copy(s.ridepod, live.ridepod);
     Copy(s.monster_box, live.monster_box);
-    Uncarried parts[kUncarried];
-    for (int i = 0; UncarriedParts(parts) && i < kUncarried; ++i) {
-        if (!s.uncarried_said[i] && std::memcmp(s.uncarried[i].data(), parts[i].live, parts[i].size) != 0) {
-            s.uncarried_said[i] = true;
-            coop::LogLine("sync-world: %s changed while players are apart: not carried to the rest\n", parts[i].name);
-        }
-    }
 }
 
 // Ideas and inventions are sets packed in the order they came, so a place means nothing between groups: an id that was not there.
@@ -478,23 +449,17 @@ bool Changed::empty() const {
 }
 
 bool AddsUp(const WorldWord &word) {
-    return Counts(word.what) || ((word.what == WorldWhat::kKeyFound || word.what == WorldWhat::kKeyGone) && keys::Counted(word.index));
+    return Counts(word.what) || word.what == WorldWhat::kContestFish || ((word.what == WorldWhat::kKeyFound || word.what == WorldWhat::kKeyGone) && keys::Counted(word.index));
 }
 
-ShadowPtr ShadowStart(bool together) {
-    Uncarried parts[kUncarried];
-    if (!UncarriedParts(parts)) {
+ShadowPtr ShadowStart() {
+    if (GetSaveData() == nullptr || GetUserDataMan() == nullptr) {
         return nullptr;
     }
     ShadowPtr shadow(new Shadow());
     ShadowSayWhere(*shadow); // (a hearer knows none yet)
     ShadowAgain(*shadow);
     TradeAgain(*shadow);
-    for (int i = 0; i < kUncarried; ++i) {
-        const auto *from = static_cast<const unsigned char *>(parts[i].live);
-        shadow->uncarried[i].assign(from, from + parts[i].size);
-        shadow->uncarried_said[i] = together;
-    }
     return shadow;
 }
 
@@ -527,6 +492,7 @@ void ShadowAgain(Shadow &s) {
     Copy(s.made, ideas.created_item);
     KeysNow(s.keys);
     PartyAgain(s);
+    s.contest = ContestNow();
     s.floor = FloorNow();
     s.pickups = PickupsNow();
     Copy(s.heroes, live.heroes);
@@ -561,6 +527,7 @@ template <typename Part> void EachPart(Shadow &s, Part &&part) {
     whole(s.made);
     whole(s.keys);
     whole(s.party);
+    whole(s.contest);
     whole(s.floor);
     whole(s.pickups);
     whole(s.heroes);
@@ -733,6 +700,7 @@ void Changes(Shadow &s, Changed &changed, bool slow, std::uint32_t stands) {
           WorldWhat::kSpecialBought});
     SetChanges(s, changed.world);
     KeyChanges(s, changed.world);
+    ContestChanges(s.contest, changed.world);
     FloorChanges(s.floor, changed.world);
     PickupChanges(s.pickups, changed.world);
     for (PlayerNo player : AllPlayers()) {

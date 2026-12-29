@@ -26,6 +26,7 @@
 #include "coop/players/story_call.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/trade.hpp"
+#include "coop/sync-world/contest.hpp"
 #include "coop/sync-world/floor.hpp"
 #include "coop/sync-world/record.hpp"
 #include "coop/sync-world/town_things.hpp"
@@ -51,7 +52,7 @@ static_assert(WorldWhatPlaces(WorldWhat::kStoryBit) == SAVE_BIT_FLAG_MAX && Worl
               WorldWhatPlaces(WorldWhat::kBestTime) == SAVE_DUNGEON_FLOOR_NUM && WorldWhatPlaces(WorldWhat::kSpheda) == SAVE_DUNGEON_FLOOR_NUM &&
               WorldWhatPlaces(WorldWhat::kMonsterKills) == MONSTER_BOOK_ENTRY_MAX && WorldWhatPlaces(WorldWhat::kQuestTaken) == QUEST_PLAY_DATA_MAX &&
               WorldWhatPlaces(WorldWhat::kQuestCleared) == QUEST_PLAY_DATA_MAX &&
-              WorldWhatPlaces(WorldWhat::kKeyFound) == ITEM_NO_MAX && WorldWhatPlaces(WorldWhat::kFound) == ITEM_NO_MAX && WorldWhatPlaces(WorldWhat::kKeyGone) == ITEM_NO_MAX &&
+              WorldWhatPlaces(WorldWhat::kKeyFound) == ITEM_NO_MAX && WorldWhatPlaces(WorldWhat::kFound) == ITEM_NO_MAX && WorldWhatPlaces(WorldWhat::kContestFish) == ITEM_NO_MAX && WorldWhatPlaces(WorldWhat::kKeyGone) == ITEM_NO_MAX &&
               WorldWhatPlaces(WorldWhat::kScoop) == static_cast<int>(sizeof(CScoopDataManager) / sizeof(SCOOP_INFO)) * 2);
 static_assert(WorldWhatPlaces(WorldWhat::kBagCell) == kPlaces * kPlaceCells && WorldWhatPlaces(WorldWhat::kHeroCell) == kHeroesKept * kHeroCells &&
               WorldWhatPlaces(WorldWhat::kRidepodCell) == static_cast<int>(kRidepodBytes / 4) &&
@@ -120,6 +121,8 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kPhotoSubject:
         case WorldWhat::kSpecialBought: return v > 0 && v <= 0x7FFF;
         case WorldWhat::kMedals: return static_cast<std::int32_t>(v) >= -kMedalsMost && static_cast<std::int32_t>(v) <= kMedalsMost;
+        case WorldWhat::kContestFish: return ContestWordFits(word) && IsGameItem(word.index);
+        case WorldWhat::kContest: return ContestWordFits(word);
         case WorldWhat::kFishSize:
         case WorldWhat::kFishWeight: return v < 0x7F80'0000; // (a number, not below 0)
         case WorldWhat::kTownsfolk: return (v >> 16) == 0 || (v >> 16) == word.index + 1u || (v >> 16) == 0xFFFF; // (its place is its number less one; -1 none)
@@ -400,6 +403,8 @@ void PutWorld(const Record &record, const WorldWord &word) {
             caught = static_cast<int>(std::min<std::uint32_t>(static_cast<std::uint32_t>(caught) + std::min<std::uint32_t>(word.value, kCaughtMost), kCaughtMost));
             break;
         }
+        case WorldWhat::kContestFish:
+        case WorldWhat::kContest: PutContest(word); break;
         case WorldWhat::kCostume: user.costume_bit |= 1ull << i; break;
         case WorldWhat::kTownsfolk: {
             PARTY_CHARA_INFO &person = user.party_chara[i];
