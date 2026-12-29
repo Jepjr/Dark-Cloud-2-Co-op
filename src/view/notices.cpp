@@ -9,14 +9,12 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/view/game_api.hpp"
+#include "coop/view/low_edge.hpp"
 #include "coop/view/ui_native.hpp"
 #include "coop/view/view.hpp"
 
 namespace coop {
 namespace {
-
-// CONST. How far above the game's own small message our line stands (the game's 2D space: its line is 24 high, and a black edge).
-constexpr int kLineUp = 26;
 
 using Clock = std::chrono::steady_clock;
 
@@ -187,7 +185,12 @@ void NoticesDraw(bool shown) {
     if (!g_notices.open || !WordLeft() || g_notices.player) {
         return;
     }
-    if (const ui::Box box = ui::SmallMessage(g_notices.text.c_str(), kLineUp, Fade()); box.drawn()) {
+    const DownShown            &down = DownBoxShown(); // (this frame's: drawn before)
+    std::optional<ui::LowScope> with_box;
+    if (down.box) {
+        with_box.emplace();
+    }
+    if (const ui::Box box = ui::SmallMessage(g_notices.text.c_str(), NoticeUp(down.box, down.y), Fade()); box.drawn()) {
         Drawn(g_notices.text.c_str(), std::nullopt, false, box, Fade());
     }
 }

@@ -1,0 +1,9 @@
+# port/src/object/menu/helpmes.cpp from Chronicle's port/src/object/menu/helpmes.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/helpmes.cpp
+base port/src/object/menu/helpmes.cpp
+from 71cafbfd990c2ff211b9d08bef01636509132b75
+to b48b4ceb45e9a691cebb8bf5ae32805cfb3f4dac
+@@ -282,0 +283,1
++    CoopSeamLowEdge(1);
+@@ -283,0 +285,1
++    CoopSeamLowEdge(0);

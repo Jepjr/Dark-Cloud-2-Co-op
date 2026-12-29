@@ -23,6 +23,7 @@
 #include "coop/players/body_files.hpp"
 #include "coop/view/faces/face_files.hpp"
 #include "coop/view/game_api.hpp"
+#include "coop/view/low_edge.hpp"
 #include "coop/view/picture_files.hpp"
 #include "coop/view/view.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -312,6 +313,31 @@ mgCTexture *PlayerFrame(PlayerNo player) {
 }
 
 } // namespace
+
+// LOCAL, lifetime: tick. The anchors to go back to, one for each piece of the screen's foot begun and not ended (empty between frames).
+std::vector<gfx::UiAnchor> g_low_before;
+
+// The one rule (low_edge.hpp): from which line of the frame a draw goes to the pane's bottom edge.
+void LowBegin(float from) {
+    g_low_before.push_back(gfx::CurrentUiAnchor());
+    if (LowMoves(gfx::VisibleLogicalRect(gfx::kMainTarget).h, gfx::LogicalHeight())) {
+        gfx::SetUiAnchor({.bottom_from = std::min(from, g_low_before.back().bottom_from), .scissor = true}); // (a line in a whole piece goes with it)
+    }
+}
+
+void LowEnd() {
+    if (!g_low_before.empty()) {
+        gfx::SetUiAnchor(g_low_before.back());
+        g_low_before.pop_back();
+    }
+}
+
+LowScope::LowScope() {
+    LowBegin(-INFINITY);
+}
+LowScope::~LowScope() {
+    LowEnd();
+}
 
 struct HudScope::Held {
     gfx::UiAnchorScope anchor{gfx::UiAnchor::Side(-1, -1, true)};
@@ -738,7 +764,7 @@ struct SmallLine {
     std::unique_ptr<ClsMes> mes;
     std::string             text;
 };
-SmallLine g_small_line;
+SmallLine g_small_lines[static_cast<int>(SmallUse::kCount)];
 
 // LOCAL, lifetime: process. The defeat message of ours (made at the first one drawn) and the hero it is laid out for (-1: none).
 struct DefeatLine {
@@ -1025,8 +1051,8 @@ Box ListWindow(float w, float h, int y, std::span<const ListLine> lines, int poi
     return {static_cast<float>(left), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height)};
 }
 
-Box SmallMessage(const char *text, int up, float fade) {
-    SmallLine &line = g_small_line;
+Box SmallMessage(const char *text, int up, float fade, SmallUse use) {
+    SmallLine &line = g_small_lines[static_cast<int>(use)];
     if (!line.mes) { // (as InitDungeonMain makes DngMess, MsgTaskMan's)
         line.mes = std::make_unique<ClsMes>();
         line.mes->Preset(4);
@@ -2232,6 +2258,15 @@ void CoopSeamFrameList(std::shared_ptr<const gfx::DisplayList> *list, int read) 
         }
     }
     coop::PaceFrame(true); // (the game renders it and shows it)
+}
+
+void CoopSeamLowEdge(int begins) {
+    using namespace coop::ui;
+    if (begins == 0) {
+        LowEnd();
+    } else {
+        LowBegin(begins == 1 ? coop::LowFrom(gfx::LogicalHeight()) : INFINITY);
+    }
 }
 
 // CLockOnModel::Draw, locked on, once it has the corners' places: top_left the first corner's, bottom_right the last one's.

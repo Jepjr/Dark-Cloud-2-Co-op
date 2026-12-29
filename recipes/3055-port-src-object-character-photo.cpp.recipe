@@ -1,0 +1,9 @@
+# port/src/object/character/photo.cpp from Chronicle's port/src/object/character/photo.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/character/photo.cpp
+base port/src/object/character/photo.cpp
+from 182d46f1afaa35a82dd9aeb508a480876fd1414d
+to f657a7d682fd3627247488cd015ba1ffda3e281e
+@@ -661,0 +662,1
++        CoopSeamLowEdge(1);
+@@ -685,0 +687,1
++        CoopSeamLowEdge(0);

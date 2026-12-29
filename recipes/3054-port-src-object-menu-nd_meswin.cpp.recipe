@@ -1,0 +1,9 @@
+# port/src/object/menu/nd_meswin.cpp from Chronicle's port/src/object/menu/nd_meswin.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nd_meswin.cpp
+base port/src/object/menu/nd_meswin.cpp
+from c23af945e7c4b4943373d31f113e815d700f73d6
+to 32bcb7073923ceea05052a510a8a456140035870
+@@ -4641,0 +4642,1
++    CoopSeamLowEdge(window_mode == MES_WIN_BOTTOM ? 1 : 2);
+@@ -4648,0 +4650,1
++    CoopSeamLowEdge(0);

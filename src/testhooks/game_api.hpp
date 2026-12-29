@@ -46,6 +46,7 @@
 #include "automap.hpp"
 #include "character.hpp"
 #include "dng_main.hpp"
+#include "helpmes.hpp"
 #include "dng_object.hpp"
 #include "dataread.hpp" // dc2::io::ReadFile: the icon sheets the weapon panel row reads (players_row.cpp)
 #include "editanalyze.hpp"

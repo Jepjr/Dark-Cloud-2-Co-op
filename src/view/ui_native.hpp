@@ -46,6 +46,15 @@ struct Box {
     }
 };
 
+// While one lives, draws stand at the foot of a pane taller than the frame, whole, and in any other where the frame puts them (low_edge.hpp).
+class LowScope {
+public:
+    LowScope();
+    ~LowScope();
+    LowScope(const LowScope &) = delete;
+    LowScope &operator=(const LowScope &) = delete;
+};
+
 // While one lives, draws keep to the screen's top left corner at any window shape, as the status board's own draws do.
 class HudScope {
 public:
@@ -165,7 +174,9 @@ bool BoxPictureRead(BoxPicture &picture);
 void BoxPictureRest(); // between frames, each: what it was drawn on goes a while after the read, and the next box may be drawn
 // The game's small message (ClsMes as the floor's MsgTaskMan has its own, "You found ...": no window, letters with a black edge,
 // centred at the foot of the screen), in an object of ours, up higher than the game's own line, at fade. Answers the line's box.
-Box SmallMessage(const char *text, int up, float fade);
+// Two may stand in one frame, each laid out once: our notice, and a fallen player's prompt.
+enum class SmallUse : int { kNotice, kPrompt, kCount };
+Box SmallMessage(const char *text, int up, float fade, SmallUse use = SmallUse::kNotice);
 // The game's defeat message (message.luau show_defeat_message: the system message 60 + the fallen hero's chr_no, "<hero> was
 // incapacitated.", in the event window's preset 4 and window mode 4), centred, its frame's top at y.
 Box DefeatMessage(int chr_no, int y, const char *name = nullptr); // (name: who is no hero, in the hero's place in those words; English alone, else the hero's)

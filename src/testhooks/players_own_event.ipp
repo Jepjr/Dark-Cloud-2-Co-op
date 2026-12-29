@@ -47,6 +47,7 @@
 //   lock    that chest is locked, no trap on it
 //   force   that chest is locked and trapped (the trap that takes life)
 //   mimic   that chest hides a mimic: the monster it holds is the nearest live one's kind
+//   title, help, notice   only where the player is at the copy: the floor's episode title, a fisher's help line, one of our own notices (debug\test\measure\boss_panes.py)
 //   flags   nothing: that chest's lock, trap and mimic bits, said
 //   door, gate   players_door.ipp
 //   kill    the monster the player's own event talks to has no life left, as another's last blow leaves it
@@ -525,6 +526,19 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
     }
     if (set.what == "talk") {
         return StandByMonster(body);
+    }
+    if (set.what == "title" || set.what == "help" || set.what == "notice") {
+        if (!coop::IsView(player)) {
+            return "elsewhere";
+        }
+        if (set.what == "title") {
+            StartupEpisodeTitle.Switch(1);
+        } else if (set.what == "help") {
+            ShowHelpMes(0x65, 150);
+        } else {
+            coop::ShowNotice("Trading needs Monica in the same area."); // (view trade.cpp's)
+        }
+        return "shown";
     }
     if (set.what == "villager") {
         return StandByVillager(player, body, at);

@@ -293,6 +293,7 @@
 #include "coop/state/step_time.hpp"
 #include "coop/sync-items/things.hpp"
 #include "coop/testhooks/game_api.hpp"
+#include "coop/view/notices.hpp"
 #include "coop/view/view.hpp"
 #include "coop/sync-story/story_ready.hpp"
 

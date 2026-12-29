@@ -33,6 +33,7 @@
 #include "coop/players/roster.hpp"
 #include "coop/players/support.hpp"
 #include "coop/view/game_api.hpp"
+#include "coop/view/low_edge.hpp"
 #include "coop/view/notices.hpp"
 #include "coop/view/ui_native.hpp"
 #include "coop/view/view.hpp"
@@ -44,10 +45,8 @@ namespace {
 // screens against frames 01 and 02 (job 00639334206136491589-87700): the defeat message where the defeat sequence stands it; over it the
 // choices' window (its drawn frame stands 4 units inside its size), each choice's place from that window's corner; the prompt a little
 // under the small message's own line; the question in the middle of the screen, as frame 02 has it.
-constexpr int   kDefeatTop = 348;
-constexpr float kChoicesW = 225.0f, kChoicesH = 103.0f, kChoicesGap = 1.0f;
-constexpr float kChoiceX = 52.0f, kChoiceY = 30.0f, kChoicePitch = 24.0f;
-constexpr int   kPromptUp = -3, kReviveTop = 171;
+constexpr float kChoicesW = 225.0f, kChoiceX = 52.0f, kChoiceY = 30.0f; // (how high they stand: low_edge.hpp)
+constexpr int   kReviveTop = 171;
 constexpr int   kRidepodBreaks = 2, kMonsterBreaks = 4; // CONST. a form's breakdown among the game's defeat messages (from 60 on)
 constexpr int   kLeave = 0, kEscape = 1, kBruno = 2, kYes = 0, kNo = 1;
 // CONST. DC1's wait between one player's calls for help (coop_deathmenu.hpp kRequestWaitTicks: 30 ticks at 60), in 60ths.
@@ -257,11 +256,13 @@ void DownBoxesDraw(bool shown) {
     const OwnDown &own = g_down_boxes[view->row()];
     if (BreakdownWaits(*view) && InPlace(*view) && BoxFree(*view, Question::kDown)) { // (the floor's own numbers, d01_0.luau run_defeat_sequence: 62 the Ridepod, 64 a monster form whose hero takes over)
         const int     form = InMonsterForm(*view) ? kMonsterBreaks : kRidepodBreaks;
-        const ui::Box broken = ui::DefeatMessage(form, kDefeatTop);
+        const ui::LowScope low;
+        const ui::Box      broken = ui::DefeatMessage(form, kDefeatTop);
         g_down_shown.dx = broken.x, g_down_shown.dy = broken.y, g_down_shown.dw = broken.w, g_down_shown.dh = broken.h;
         g_down_shown.text = "msg:" + std::to_string(60 + form);
         ++g_down_shown.frames;
     } else if (OwnRow(*view).down.up) {
+        const ui::LowScope             low; // (whole, its upper half too)
         const std::optional<Character> character = roster::CharacterOf(*view);
         // (whom the game's message names: dungeon.luau run_defeat_sequence, a monster form's that lies down is Monica's; who is no hero is named by its own name)
         const int     fallen = !character ? 0 : character->OwnBody().GamesPerson().chr_no();
@@ -270,10 +271,9 @@ void DownBoxesDraw(bool shown) {
         const ui::ListLine lines[] = {{kLeaveWords, kChoiceX, kChoiceY},
                                       {kEscapeWords, kChoiceX, kChoiceY + kChoicePitch, !escape},
                                       {kBrunoWords, kChoiceX, kChoiceY + 2 * kChoicePitch}};
-        const float   high = kChoicesH + (own.bruno ? kChoicePitch : 0.0f); // (frame 03: the window a row higher, its foot where it was)
-        const ui::Box choices = ui::ListWindow(kChoicesW, high, static_cast<int>(defeat.y - kChoicesGap - high),
+        const ui::Box choices = ui::ListWindow(kChoicesW, ChoicesHigh(own.bruno), static_cast<int>(ChoicesTop(defeat.y, own.bruno)),
                                                std::span(lines).first(own.bruno ? 3 : 2), own.choice);
-        const ui::Box prompt = ui::SmallMessage(kHelpPrompt, kPromptUp, 1.0f);
+        const ui::Box prompt = ui::SmallMessage(kHelpPrompt, kPromptUp, 1.0f, ui::SmallUse::kPrompt);
         g_down_shown.box = true;
         g_down_shown.choice = own.choice;
         g_down_shown.escape_dim = !escape;

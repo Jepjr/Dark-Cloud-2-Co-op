@@ -604,3 +604,4 @@ CoopSeamControllerSpeakerOff	EnsureOpen (controller_speaker.cpp)	first	present	f
 CoopSeamControllerSpeakerNot	FindDevice (controller_speaker.cpp)	first	present	fast: sound-device
 CoopSeamPaneSeen	PresentSettingsFor (main.cpp), CrashInit (crash.cpp)	told	present	fast: local-seats
 CoopSeamLoadStops	SetupMainUnit, its load_file (charasetup.cpp)	first	players	fast: players
+CoopSeamLowEdge	DrawLifeGage (monster.cpp); DngHudDraw (dng_main.cpp); EditDrawCore (editloop.cpp); DrawHelpMes (helpmes.cpp); ClsMes::DrawMesWin (nd_meswin.cpp); DrawTakePhoto (photo.cpp)	told	view	fast: low-edge
