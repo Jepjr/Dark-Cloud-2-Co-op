@@ -219,8 +219,12 @@ bool CoopSeamRecoloured(const mgCTexture *sheet, int mode, const std::vector<std
 bool CoopSeamLogicalPixelsMade(const std::vector<std::vector<std::uint8_t>> &logical);
 // _SET_LOADBG_FILE (event_background.cpp): an event's script asked for this file in the background, and enters it in a later tick.
 void CoopSeamEventFileAsked(const char *file);
-// _CHECK_LOADBG_FILE (event_func.cpp), told: how many files the script still waits for (co-op may keep a defeat's script waiting: players downs.cpp).
-void CoopSeamEventFilesRead(int *left);
+// The defeat's script passes over GAME OVER in a session (players downs.cpp). _SPRITE_SET_DRAW, told: whether a script's sprite is drawn. _CHK_PAD_CTRL,
+// told: whether the button it asks for is pressed. EventLoop, told: the event's script ran for this frame.
+void CoopSeamEventSpriteDraw(int *draw);
+void CoopSeamEventPadAsked(int *pressed);
+class CRunScript;
+void CoopSeamEventScriptRan(CRunScript *script);
 // The town: step 0 once the hero's storage is bound (co-op takes its bodies' storage from the same arena), step 1 once it is loaded.
 void CoopSeamTownReady(CScene *scene, mgCMemory *arena, int step);
 // A door's arrival (mapjump.cpp): the game's placement of its body (SaveBeforeInterior's and ExitInterior's lines moved
@@ -336,6 +340,12 @@ void CoopSeamPickupPass(void (*pass)(int, float *), int index, float *player_at)
 // menus their own. srand and rand, before the generator's state is read or written: co-op goes first and puts in it the
 // stream of the innermost open scope.
 void CoopSeamRandState(unsigned int *state);
+// The clock an event counts down (the falling moon's), counted by the floor's step and not by its draw (state countdown.cpp). count: EventTimeDraw's two
+// lines, moved unchanged into EventTimeCount. Ready: EdEventMapInit hands it in. Draw: in their place, elapsed is what is left, nothing counted. Step:
+// DngStep, after the monsters thought and before a stopped field ends it, one count.
+void CoopSeamCountdownReady(void (*count)(std::uint64_t &elapsed));
+void CoopSeamCountdownDraw(void (*count)(std::uint64_t &elapsed), std::uint64_t &elapsed);
+void CoopSeamCountdownStep();
 // A scope's start and end around a site whose numbers are this copy's own; scope: 1 a copy's draw of the world (DngMainDraw,
 // EditDraw), 2 the step's decorations placed by the camera (map_effect.Step in DngStep; the floor load's: below), 3 a menu's own step and draw
 // (MenuMainKey, MenuMainDraw). Every start has its end on the same path (the rows check none is open between frames).

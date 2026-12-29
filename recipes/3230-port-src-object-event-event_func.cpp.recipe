@@ -1,0 +1,17 @@
+# port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/event/event_func.cpp
+base port/src/object/event/event_func.cpp
+from 5c91a87fb34b61693772082f20b427e5beee3dad
+to 438ccf9d9b10c0c31a1ff496bc8f371238b1b771
+@@ -3044,0 +3045,5
++static void EventTimeCount(u64 &elapsed) {
+=3054 26108551cb8453b2
+=3055 1747cadfd6d66f9b
++}
++
+@@ -3054,2 +3059,1
+- 26108551cb8453b2
+- 1747cadfd6d66f9b
++            CoopSeamCountdownDraw(EventTimeCount, elapsed);
+@@ -3491,0 +3496,1
++    CoopSeamCountdownReady(EventTimeCount);

@@ -506,44 +506,33 @@ void OwnPauseAlone() {
     StepPadBack();
 }
 
-// Around a draw of the world with no step of it (a held frame's; another player's save screen's). The game counts a countdown down in its draw
-// (EventTimeDraw, event_func.cpp:3050: 2 a draw, with a step each), and the moon reads it in its step (moon.luau:114). In a hold only a copy with
-// no menu and no pause of its own up draws the world, so its countdown alone ran on, and the moon fell there first. Here the count is put back:
-// a tick of it is a step's (DCO2-NEW-coop-s11-boss-return).
-class StandingWorld {
-  public:
-    StandingWorld() = default;
-    StandingWorld(const StandingWorld &) = delete;
-    StandingWorld &operator=(const StandingWorld &) = delete;
-    ~StandingWorld() {
-        EdEventInfo.stopwatch_limit = countdown_;
+// The game's own draw of the place as it stands, no step. The own-write guard is round it: it may change nothing the step sums. A floor's draw ends
+// with its scene's fade (dng_main.cpp DngMainDraw); a town's does not: fades draws it here, and the player's own cross-fade as it runs out.
+void DrawStandingWorld(PlayerNo view, const char *where, bool fades) {
+    OwnGuardBegin(view, where);
+    if (CurrentPlace() != Place::kTown) {
+        DngMainDraw();
+    } else if (!fades) {
+        EditDraw();
+    } else {
+        StepLeftFades(); // (output only)
+        EditDraw();
+        if (CScene *scene = GetMainScene(); scene != nullptr) {
+            scene->fade.Draw();
+        }
+        DrawLeftFade(view);
     }
-
-  private:
-    decltype(EdEventInfo.stopwatch_limit) countdown_ = EdEventInfo.stopwatch_limit;
-};
+    OwnGuardEnd(where);
+}
 
 // A held frame on a copy with no own menu open, in place of the loop's world frame: its questions' keys, and this copy's own
 // pause alone; with none, the game's own draw of the world as it stands, no step, so a question over it stays on the screen and its
-// hand moves (DC1's held world is drawn too). The own-write guard is round the draw: it may change nothing the step sums.
+// hand moves (DC1's held world is drawn too).
 void HeldFrame() {
-    const bool town = CurrentPlace() == Place::kTown;
     QuestionsFrame();
     WindowMomentFrame();
     if (const std::optional<PlayerNo> view = ViewPlayer(); view && !g_menu.pauser) {
-        OwnGuardBegin(*view, "held draw");
-        if (town) {
-            StepLeftFades(); // (a player's own camera's cross-fade runs out: output only)
-            EditDraw();
-            if (CScene *scene = GetMainScene(); scene != nullptr) {
-                scene->fade.Draw();
-            }
-            DrawLeftFade(*view);
-        } else {
-            const StandingWorld stands;
-            DngMainDraw();
-        }
-        OwnGuardEnd("held draw");
+        DrawStandingWorld(*view, "held draw", true);
     }
     OwnPauseAlone();
 }
@@ -885,7 +874,7 @@ bool SaveScreenIsOurs() {
 }
 
 // The world as it stands in place of another player's save screen, once the menu's frame has drawn nothing: the game's own draw, as a
-// held frame's (HeldFrame), with the world's mode, lights and projection in, and the scene's own fade over it (the town's frame draws its).
+// held frame's (DrawStandingWorld), with the world's mode, lights and projection in (the town's frame draws its scene's fade after it).
 void WorldForSaveScreen() {
     if (!g_save_here.world || InPass()) {
         return;
@@ -902,19 +891,19 @@ void WorldForSaveScreen() {
     if (menu) {
         mgSetProjection(MenuDrawEnv->old_projection);
     }
-    OwnGuardBegin(*view, "save screen's world");
+    const int  loop_mode = PortTownLoopMode;
+    const auto floor_mode = DngStatus.mode;
     if (town) {
-        const int mode = std::exchange(PortTownLoopMode, static_cast<int>(EDIT_LOOP_WALK));
-        EditDraw();
-        PortTownLoopMode = mode;
+        PortTownLoopMode = static_cast<int>(EDIT_LOOP_WALK);
     } else {
-        const StandingWorld stands;
-        const auto          mode = std::exchange(DngStatus.mode, DNG_STATUS_EVENT);
-        DngMainDraw();
-        DngStatus.mode = mode;
-        GetMainScene()->fade.Draw();
+        DngStatus.mode = DNG_STATUS_EVENT;
     }
-    OwnGuardEnd("save screen's world");
+    DrawStandingWorld(*view, "save screen's world", false);
+    if (town) {
+        PortTownLoopMode = loop_mode;
+    } else {
+        DngStatus.mode = floor_mode;
+    }
     if (menu) {
         mgSetProjection(projection);
         mgActiveLighting(light, 0);

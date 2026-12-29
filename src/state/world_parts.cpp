@@ -182,8 +182,7 @@ void SceneFadePart(Fields &fields) {
 }
 
 // The countdown of the place's event while it runs (EdEventInfo, the moon's: d06b03.luau:163; its monster's step reads it, moon.luau:114, and
-// ends the game at 0). The game counts it in its draw (event_func.cpp:3050), so a draw too many on one copy moved that copy's alone, and nothing
-// said so until the moon fell there. Not running it is the last one's, read by nothing; an area start clears it (EdEventMapInit).
+// ends the game at 0): counted once a step (countdown.cpp). Not running it is the last one's, read by nothing; an area start clears it (EdEventMapInit).
 void CountdownPart(Fields &fields) {
     if (EdEventInfo.stopwatch_start == 0) {
         return;

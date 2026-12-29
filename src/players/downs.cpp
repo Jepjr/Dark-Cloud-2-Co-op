@@ -14,8 +14,9 @@
 //     next pass: one rule for every way life comes back (DC1 DCO-513).
 //   everyone down: the last fall writes the event, which runs once in its taker's pass on every copy at one tick (DCO-284): the game's
 //     defeat sequence as far as its fall. No GAME OVER and no press in a session (the owner, 12-28): every script that shows the picture first asks
-//     for its file in the background and waits for it, so there its script stands (CoopSeamEventFilesRead), the screen fades as the script's own
-//     way out does, and the floor ends. The way out goes to the dungeon's town by the floor menu's own lines (DngMenuMove), the
+//     for its file in the background (DefeatPictureAsked). The script runs as the game wrote it, but for the picture and its press: from the picture's
+//     first sprite to the press it waits for, its sprites stay undrawn, its waits pass at once and the press is answered (CoopSeamEventScriptRan).
+//     Then come its own fade and its own exit flag. The way out goes to the dungeon's town by the floor menu's own lines (DngMenuMove), the
 //     exit's own cure heals the heroes (PlayerPartyCure), and each member's purse is halved by the game's AddMoney (decision 117).
 //   a loss of the script's own (a flame at the ship's gunner, the moon down, the fish fight lost: DCO2-NEW-coop-s11-boss-game-over): its
 //     event asks for the same picture with nobody down, and is that same defeat from there (SceneLost: one that sets the exit flag without it). The
@@ -45,6 +46,7 @@
 #include <cstdio>
 #include <cstring>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "coop/core/log_line.hpp"
@@ -95,11 +97,12 @@ constexpr int   kChaseBegun = 204; // the save flag the chase's opening sets (s0
 // SHARED, lifetime: floor. The defeat of everyone down runs: set by its fall, used up by its way out.
 bool g_defeat = false;
 
-// SHARED, lifetime: floor. The defeat's own end, in ticks its script has stood waiting for GAME OVER's file: 0 it has not asked for it.
-int g_defeat_end = 0;
+// SHARED, lifetime: floor. The defeat's script is between GAME OVER's first sprite and the press after it: true within one tick alone.
+bool g_picture_past = false;
 
-// The script's own fade before its exit flag (dungeon.luau run_defeat_sequence: fade_out_screen(30), 30 frames).
-constexpr int kDefeatFade = 30;
+// The most times its script is run on in that tick: the picture's own waits are 30 and 120 frames (dungeon.luau run_defeat_sequence). A script that is
+// not at its press by then goes on in the next tick, its sprites still undrawn.
+constexpr int kPictureTurns = 300;
 
 // CONST: the view's word about a defeat (SetDefeatWord), handed in at the copy's start and the same on every copy of a build.
 void (*g_defeat_word)() = nullptr;
@@ -467,7 +470,7 @@ void CallForHelp(PlayerNo player) {
 
 void ResetDefeat() {
     g_defeat = false;
-    g_defeat_end = 0;
+    g_picture_past = false;
     g_downs.smoke = {}; // (the floor's effects are the new floor's)
 }
 
@@ -476,7 +479,7 @@ void SetDefeatWord(void (*word)()) {
 }
 
 void DefeatPictureAsked() {
-    if (!Resident() || CurrentPlace() != Place::kDungeon || g_defeat_end != 0) { // (the plain game shows it)
+    if (!Resident() || CurrentPlace() != Place::kDungeon) { // (the plain game shows it)
         return;
     }
     if (g_defeat && HeroLeft()) {
@@ -489,7 +492,13 @@ void DefeatPictureAsked() {
         LeaveEndsInDefeat();
         LogLine("players: the floor's own game over: the defeat's way out\n");
     }
-    g_defeat_end = 1;
+}
+
+bool DefeatPicturePast(std::string_view name) {
+    if (g_defeat && name == "gameover1") { // (its sheet in the picture's file, which every one of those scripts names)
+        g_picture_past = true;
+    }
+    return g_defeat;
 }
 
 bool SceneLost() {
@@ -617,7 +626,6 @@ void CoopSeamDefeatExit(void (*move)(), int exit_flag) {
         return;
     }
     g_defeat = false;
-    g_defeat_end = 0;
     CUserDataManager *user = GetUserDataMan();
     for (PlayerNo player : AllPlayers()) {
         if (user == nullptr || !InPlace(player)) {
@@ -638,21 +646,27 @@ void CoopSeamDefeatExit(void (*move)(), int exit_flag) {
     LogLine("players: everyone down: the way out is the dungeon's town\n");
 }
 
-// _CHECK_LOADBG_FILE (event_func.cpp), told: how many files the event's script still waits for. A session's defeat goes no further in its script:
-// the screen fades here, and the scene's exit flag, which that script sets after its picture and its press, is set at the fade's end.
-void CoopSeamEventFilesRead(int *left) {
-    if (g_defeat_end == 0 || EventScene == nullptr) {
-        return;
+// _SPRITE_SET_DRAW (event_func.cpp): GAME OVER's sprites are never drawn in a session.
+void CoopSeamEventSpriteDraw(int *draw) {
+    if (g_picture_past) {
+        *draw = 0;
     }
-    *left = 1;
-    if (g_defeat_end == 1) {
-        EventScene->fade.FadeOut(kDefeatFade, 0.0f, 0.0f, 0.0f);
-    } else if (g_defeat_end == kDefeatFade + 1) {
-        LogLine("players: the defeat's fade is over: the floor ends\n");
-        EventScene->exit_flag = 1;
-        EdEventFinish();
+}
+
+// _CHK_PAD_CTRL (event_func.cpp), a script's question whether a button is pressed: the one after GAME OVER is answered for everyone.
+void CoopSeamEventPadAsked(int *pressed) {
+    if (g_picture_past) {
+        g_picture_past = false;
+        *pressed = 1;
+        LogLine("players: the defeat goes on past its picture and its press\n");
     }
-    ++g_defeat_end;
+}
+
+// EventLoop, once the event's script ran for this frame: one at GAME OVER's picture runs on in the same tick, on every copy alike, to its press.
+void CoopSeamEventScriptRan(CRunScript *script) {
+    for (int turn = 0; g_picture_past && script->end == 0 && turn < kPictureTurns; ++turn) {
+        script->resume();
+    }
 }
 
 // LoadDungeonMain (recipe 2020), once the game has loaded the floor's own effects and before its stage takes the memory left: the

@@ -54,7 +54,9 @@ CoopSeamLogicalPixelsMade	MakeLogicalPixels (mg_texture.cpp)	first	players	test_
 CoopSeamDocumentEntered	EnterSource (mg_texture.cpp)	told	players	test_menu_page_pictures
 CoopSeamModelAsked	MenuItemCharaDataLoad, MenuItemRoboDataLoad, MenuItemChrLoad, MenuMonsterLoadBG (menuchr.cpp)	told	players	test_menu_hitches_floor
 CoopSeamEventFileAsked	_SET_LOADBG_FILE (event_background.cpp)	told	players	test_spheda_talk_fall_beside
-CoopSeamEventFilesRead	_CHECK_LOADBG_FILE (event_func.cpp)	told	players	test_downs_hat_town
+CoopSeamEventSpriteDraw	_SPRITE_SET_DRAW (event_func.cpp)	told	players	test_downs_hat_town
+CoopSeamEventPadAsked	_CHK_PAD_CTRL (event_func.cpp)	told	players	test_downs_hat_town
+CoopSeamEventScriptRan	EventLoop (event.cpp)	told	players	test_downs_hat_town
 CoopSeamDngBody	LoadDungeonMain	told	players	test_badge_pair_floor
 CoopSeamDngReady	LoadDungeonMain	told	players	players_two_pads_floor
 CoopSeamBodyTexturesIn	LoadDungeonMain, the town loop's init (editloop.cpp), ManualPartyBack (menuop.cpp), the event's hero change (event_func.cpp)	told	state	test_return_joined_floor_taken
@@ -95,6 +97,9 @@ CoopSeamScriptItemGiven	_ADD_ITEM (event_func.cpp), before its giving	told	playe
 CoopSeamCharaStepped	CCharacter2::Step (character.cpp), after its CheckDraw	told	state	test_link_script_fade_town
 CoopSeamCharaPosed	CCharacter2::Step (character.cpp), after its motion and before its cloth	told	players	test_fishing_body
 CoopSeamScriptCameraRead	_GET_CAMERA_POS, _GET_CAMERA_REF (event_func.cpp), SelectCastingPoint (fishing.cpp), CEditEvent::Step (editevent.cpp), after the game's read	first	players	test_link_random_circle_floor
+CoopSeamCountdownReady	EdEventMapInit (event_func.cpp)	told	state	test_boss_return_countdown_floor
+CoopSeamCountdownDraw	EventTimeDraw (event_func.cpp)	first	state	test_boss_return_countdown_floor
+CoopSeamCountdownStep	DngStep (dng_main.cpp), after CMonsterMan::ThinkHost	told	state	test_boss_return_countdown_floor
 CoopSeamRandLocalEnd	DngMainDraw, EditDraw, DngStep (map_effect.Step), MenuMainKey, MenuMainDraw	told	state	test_camera_turn_leaves_the_floor_world
 CoopSeamFloorWarmupEnd	LoadDungeonMapFile (dng_event.cpp), after the map effect's sixteen warm-up steps	told	state	test_link_warmup_camera_floor
 CoopSeamFloorBuild	LoadDungeonMapFile (dng_event.cpp), before the floor's plan is rolled	told	link	test_same_floor_follow
