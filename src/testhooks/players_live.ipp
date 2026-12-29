@@ -16,6 +16,7 @@
 //   event <script> <number>         that script's event, a place's own, as DC2_ROW_EVENT's with DC2_ROW_SCRIPT (d05_0 25020: a fight's debug start, both linked)
 //   beat <n>                        the live monster nearest player n is beaten by the game's own ask (its death program next)
 //   var <i> <value>                 the monsters' shared script variable i (MONSTER_VAR_MAX on), as their scripts write it
+//   open <dungeon> <floor>          that floor can be chosen in the dungeon's floor list, as having cleared the one before it leaves it (a jump opens none)
 //   away                            every live monster far off, where it is out of the way
 //   pad <n> [buttons] [lx ly rx ry] what player n's pad (in the lobby, with no link yet: copy n's) holds until told otherwise (the port's own words; nothing: let go)
 //   tap <n> <buttons>               pressed for 4 ticks, then what the pad held
@@ -202,6 +203,17 @@ void LiveCommand(const std::string &line, long long at) {
             Say("live: refused: " + line);
         } else if (coop::CurrentPlace() == coop::Place::kDungeon) {
             ActiveMonster->shared_script_vars[index - MONSTER_VAR_MAX].i = value;
+        }
+        return;
+    }
+    if (op == "open") {
+        int dungeon = -1, floor = -1;
+        words >> dungeon >> floor;
+        DNG_FLOOR_SAVE *const record = words ? GetSaveData()->save_dungeon.GetFloorInfoPtr(dungeon, floor) : nullptr;
+        if (record == nullptr) {
+            Say("live: refused: " + line);
+        } else {
+            record->flag |= DNG_FLOOR_FLAG_OPEN;
         }
         return;
     }
