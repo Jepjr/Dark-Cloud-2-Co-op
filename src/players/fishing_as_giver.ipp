@@ -33,10 +33,13 @@ FishingWords g_fishing_words; // CONST: set at each start to the same (above)
 // One arrival's state: a fishing loaded here for a put that has not come: no routine of the game sees it run till the put gives it
 // its taker (FishingHeld). kept: the state it is for is still looked at (BodiesToLoad::held).
 struct HeldFishing {
-    std::optional<PlayerNo> fisher;
-    std::weak_ptr<void>     kept;
+    std::vector<PlayerNo> fishers;
+    std::weak_ptr<void>   kept;
 };
 HeldFishing g_held_fishing; // LOCAL, lifetime: link (one arrival's state: above)
+// SHARED, lifetime: tick. One of them loads now, beside those held: the game's routines see it run. Up inside that one load alone, so down on every
+// copy whenever a step or a state reads it.
+bool g_fishing_comes = false;
 // LOCAL, lifetime: process. A row's act as a fishing is held (OnFishingHeldForTest); nothing in a session's play.
 void (*g_on_fishing_held_for_test)() = nullptr;
 
@@ -91,18 +94,23 @@ GiverFishing FishingOf(PlayerNo fisher) {
     return out;
 }
 
-GiverFishing FishingNow() {
-    GiverFishing out;
-    if (const std::optional<PlayerNo> fisher = FirstFisher()) {
-        fisher::With(*fisher, [&] { out = FishingOf(*fisher); });
+// Everybody's, in the order they started; the rest of the rows nobody's.
+using GiverFishings = std::array<GiverFishing, kMaxPlayers>;
+
+GiverFishings FishingsNow() {
+    GiverFishings         out{};
+    std::vector<PlayerNo> fishers = Fishers();
+    std::ranges::sort(fishers, {}, fisher::StartedAs);
+    for (std::size_t i = 0; i < fishers.size(); ++i) {
+        fisher::With(fishers[i], [&] { out[i] = FishingOf(fishers[i]); });
     }
     return out;
 }
 
-GiverFishing FishingOf(const std::vector<unsigned char> &bytes) {
-    GiverFishing fishing;
-    std::memcpy(static_cast<void *>(&fishing), bytes.data() + sizeof(GiverBody) * kMaxPlayers, sizeof fishing);
-    return fishing;
+GiverFishings FishingsOf(const std::vector<unsigned char> &bytes) {
+    GiverFishings fishings;
+    std::memcpy(static_cast<void *>(&fishings), bytes.data() + sizeof(GiverBody) * kMaxPlayers, sizeof fishings);
+    return fishings;
 }
 
 bool WellFormed(const GiverFishing &as) {
@@ -116,6 +124,19 @@ bool WellFormed(const GiverFishing &as) {
     return PlayerNo::FromNumber(as.player) && (as.rod == ITEM_ID_FISHING_ROD || as.rod == ITEM_ID_LURE_ROD) && as.bait >= -1 && as.bait < 0x1000 &&
            as.moves >= CastMoves::kNone && as.moves <= CastMoves::kLoaded && as.fish >= -1 && as.fish < 19 && as.begun <= kMostBegun &&
            std::all_of(as.arenas, as.arenas + as.begun, fits);
+}
+
+// (each player once, nobody's rows last)
+bool WellFormed(const GiverFishings &all) {
+    std::array<bool, kMaxPlayers> told{};
+    bool                          over = false;
+    for (const GiverFishing &one : all) {
+        if (!WellFormed(one) || (over && one.player != 0) || (one.player != 0 && std::exchange(told[PlayerNo::FromNumber(one.player)->row()], true))) {
+            return false;
+        }
+        over = one.player == 0;
+    }
+    return true;
 }
 
 // The block in the player's own pass, in the place or not (InWhile); false: no pass.
@@ -133,9 +154,12 @@ bool InPassHere(PlayerNo player, const std::function<void()> &block) {
 }
 
 void EndHeldFishing() {
-    if (const std::optional<PlayerNo> fisher = std::exchange(g_held_fishing, HeldFishing{}).fisher) {
-        fisher::Hold(*fisher, false);
-        InPassHere(*fisher, [] { sgBreakSubGame(); });
+    const std::vector<PlayerNo> fishers = std::exchange(g_held_fishing, HeldFishing{}).fishers;
+    for (const PlayerNo fisher : fishers) {
+        fisher::Hold(fisher, false);
+    }
+    for (const PlayerNo fisher : fishers) { // (none held any more: the game's routines see each run)
+        InPassHere(fisher, [] { sgBreakSubGame(); });
     }
 }
 
@@ -189,9 +213,13 @@ void OwnFishingEnds() {
     }
 }
 
-// The giver's fishing loaded, held till the put (this copy's own is over: OwnFishingEnds). False: it is still due.
+// The giver's next fishing loaded, held till the put (this copy's own is over: OwnFishingEnds). True: none is due any more.
 bool FishingAsGiver(BodiesToLoad &bodies) {
-    const GiverFishing            as = FishingOf(bodies.worn);
+    const GiverFishings fishings = FishingsOf(bodies.worn);
+    if (bodies.fishings >= kMaxPlayers) {
+        return true;
+    }
+    const GiverFishing            as = fishings[static_cast<std::size_t>(bodies.fishings)];
     const std::optional<PlayerNo> player = PlayerNo::FromNumber(as.player);
     if (!player) {
         return true;
@@ -202,17 +230,26 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
     record.arenas.assign(as.arenas, as.arenas + as.begun);
     state::SlotsAsGiver(bodies.arenas->textures(), record);
     bool       loaded = false;
+    g_fishing_comes = true;
     const auto counted = state::LoadCountedFrom(record, [&] {
         InPassHere(*player, [&] {
             loaded = FishingLoads(*player, as);
             if (loaded) { // (held before the pass ends: its end makes who began a sub game the taker, where the fisher still stands in this copy's own world)
-                bodies.held = std::make_shared<char>();
-                g_held_fishing = {player, bodies.held};
+                bodies.held = bodies.held ? bodies.held : std::make_shared<char>();
                 fisher::Hold(*player, true);
+                std::vector<PlayerNo> held;
+                for (const PlayerNo each : AllPlayers()) {
+                    if (fisher::Held(each)) {
+                        held.push_back(each);
+                    }
+                }
+                g_held_fishing = {held, bodies.held};
             }
         });
     });
+    g_fishing_comes = false;
     if (loaded) {
+        ++bodies.fishings;
         if (g_on_fishing_held_for_test != nullptr) {
             g_on_fishing_held_for_test();
         }
@@ -220,7 +257,7 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
     Say("players: player %d's fishing loaded as the giver's: rod %d, bait %d, moves %d, fish %d: %s in %.0f ms; %zu arenas begun, %zu at the giver's numbers, %zu refused%s%s", as.player, as.rod,
         as.bait, static_cast<int>(as.moves), as.fish, loaded ? "whole" : "not to be had yet", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(),
         counted ? counted->begun : 0, counted ? counted->set : 0, counted ? counted->refused : 0, counted && counted->refused != 0 ? ": " : "", counted ? counted->first_refused.c_str() : "");
-    return loaded;
+    return loaded && (bodies.fishings == kMaxPlayers || fishings[static_cast<std::size_t>(bodies.fishings)].player == 0);
 }
 
 } // namespace
@@ -228,12 +265,11 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
 // A start is not served, nor the catch held up (its fish is loaded and shown by one routine that also gives it): both are over by themselves or by a press.
 bool FishingServed() {
     const std::vector<PlayerNo> fishers = Fishers();
-    if (fishers.size() != 1 || !TownFishes()) { // (several: who comes back waits yet)
-        return false;
-    }
-    FishingStage stage;
-    fisher::With(fishers.front(), [&] { stage = StageNow(); });
-    return stage.loop != 0 && stage.mode != FISHING_CHARA_MODE_SUCCESS;
+    return !fishers.empty() && TownFishes() && std::ranges::all_of(fishers, [](PlayerNo fisher) {
+        FishingStage stage;
+        fisher::With(fisher, [&] { stage = StageNow(); });
+        return stage.loop != 0 && stage.mode != FISHING_CHARA_MODE_SUCCESS;
+    });
 }
 
 FishingSeen FishingSeenOf(PlayerNo player) {
@@ -248,7 +284,7 @@ FishingSeen FishingSeenOf(PlayerNo player) {
 }
 
 bool FishingHeld() {
-    return fisher::AnyHeld();
+    return fisher::AnyHeld() && !g_fishing_comes;
 }
 
 void OnFishingHeldForTest(void (*act)()) {
@@ -256,10 +292,10 @@ void OnFishingHeldForTest(void (*act)()) {
 }
 
 void HeldFishingStep() {
-    if (!g_held_fishing.fisher) {
+    if (g_held_fishing.fishers.empty()) {
         return;
     }
-    if (!fisher::Held(*g_held_fishing.fisher)) { // (the state is in, its bytes without the mark. No player here starts one meanwhile: asks.cpp RunFishing)
+    if (!fisher::Held(g_held_fishing.fishers.front())) { // (the state is in, its bytes without the mark. No player here starts one meanwhile: asks.cpp RunFishing)
         g_held_fishing = {};
     } else if (g_held_fishing.kept.expired()) {
         EndHeldFishing();

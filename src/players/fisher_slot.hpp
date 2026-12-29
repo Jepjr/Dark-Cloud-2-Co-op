@@ -26,6 +26,7 @@ int  BlocksPast();
 bool AnothersBlock(int block); // a picture found by its name is never another fisher's
 bool AnotherFishes(); // than the player whose pass runs
 bool Fishes(PlayerNo player);
+int  StartedAs(PlayerNo player); // its place among those who fish by when each started, from 1; a higher one later
 // A fishing loaded here for a state that is not put yet (fishing_as_giver.ipp).
 void Hold(PlayerNo player, bool held);
 bool Held(PlayerNo player);

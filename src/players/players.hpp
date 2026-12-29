@@ -335,8 +335,9 @@ struct BodiesToLoad {
     std::shared_ptr<const state::GiverArenas> arenas;
     std::vector<EventLoad>                    events; // what the giver's own events have loaded (event_loads.hpp)
     bool                                      due[kMaxPlayers] = {};
-    bool                                      fishing = false; // the giver's fishing is due here, or the end of this copy's own (fishing_as_giver.ipp)
-    std::shared_ptr<void>                     held;            // ... loaded, held till the put: let go with this
+    bool                                      fishing = false; // the giver's fishings are due here, or the end of this copy's own (fishing_as_giver.ipp)
+    int                                       fishings = 0;    // ... how many of them are loaded, one a call
+    std::shared_ptr<void>                     held;            // ... held till the put: let go with this
     std::array<bool, kMaxPlayers>             mid_place{};     // the giver's BodiesMidPlace
     std::vector<PlayerNo>                     comers;          // this copy's own players
     bool                                      rooms = false;   // a body here lies in another room than it will there, or the game's own is another's

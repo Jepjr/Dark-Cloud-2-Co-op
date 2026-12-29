@@ -27,7 +27,7 @@ static_assert(std::is_trivially_copyable_v<CGameDataUsed>, "what is worn goes as
 
 namespace {
 
-constexpr std::size_t kWornBytes = sizeof(GiverBody) * kMaxPlayers + sizeof(GiverFishing) + sizeof(s32) + sizeof(GiverMusic); // (the bodies, then the one fishing of the place, whose the game's own body was, its music last)
+constexpr std::size_t kWornBytes = sizeof(GiverBody) * kMaxPlayers + sizeof(GiverFishings) + sizeof(s32) + sizeof(GiverMusic); // (the bodies, then each one's fishing, whose the game's own body was, its music last)
 constexpr std::size_t kGameAt = kWornBytes - sizeof(GiverMusic) - sizeof(s32);
 
 GiverBody GiverOf(const std::vector<unsigned char> &bytes, PlayerNo player) {
@@ -636,7 +636,7 @@ bool LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
     if (InPass() || g_place.scene == nullptr || !WorldInField()) {
         return false; // (a scene of this copy's own: the next call)
     }
-    if (bodies.fishing) {
+    if (bodies.fishing && !bodies.held) { // (till the first of the giver's is here)
         OwnFishingEnds();
     }
     const auto start = std::chrono::steady_clock::now();
@@ -700,9 +700,10 @@ std::string PlaceUnlike(const BodiesToLoad &bodies) {
         const std::vector<const mgCMemory *> arenas = ArenasOf(MenuStorage{&room.buffer, room.stacks, room.texb});
         own.insert(own.end(), arenas.begin(), arenas.end());
     }
-    const GiverFishing fishing = FishingOf(bodies.worn); // (loaded here before the put, at the giver's numbers)
-    for (std::size_t i = 0; fishing.player != 0 && i < fishing.begun; ++i) {
-        own.push_back(reinterpret_cast<const void *>(static_cast<std::uintptr_t>(fishing.arenas[i].arena)));
+    for (const GiverFishing &fishing : FishingsOf(bodies.worn)) { // (loaded here before the put, at the giver's numbers)
+        for (std::size_t i = 0; fishing.player != 0 && i < fishing.begun; ++i) {
+            own.push_back(reinterpret_cast<const void *>(static_cast<std::uintptr_t>(fishing.arenas[i].arena)));
+        }
     }
     if (!bodies.events.empty() && g_place.place == Place::kDungeon) { // (an own event's things are loaded as the giver's too: LoadEventsAsGiver)
         const std::vector<const mgCMemory *> events = EventLoadArenas(bodies.events);
@@ -757,8 +758,8 @@ std::vector<unsigned char> BodiesWorn() {
         const GiverBody body = BodyNow(player);
         std::memcpy(bytes.data() + static_cast<std::size_t>(player.row()) * sizeof body, static_cast<const void *>(&body), sizeof body);
     }
-    const GiverFishing fishing = FishingNow();
-    std::memcpy(bytes.data() + sizeof(GiverBody) * kMaxPlayers, static_cast<const void *>(&fishing), sizeof fishing);
+    const GiverFishings fishings = FishingsNow();
+    std::memcpy(bytes.data() + sizeof(GiverBody) * kMaxPlayers, static_cast<const void *>(&fishings), sizeof fishings);
     const s32 game = g_place.game;
     std::memcpy(bytes.data() + kGameAt, &game, sizeof game);
     const GiverMusic music = MusicNow();
@@ -791,9 +792,8 @@ bool BodiesWornWellFormed(const unsigned char *worn) {
         Say("players: the giver's word of its bodies is malformed (the game's own is row %d's)", game);
         return false;
     }
-    const GiverFishing fishing = FishingOf(bytes);
-    if (!WellFormed(fishing)) {
-        Say("players: the giver's word of its fishing is malformed (player %d, rod %d)", fishing.player, fishing.rod);
+    if (!WellFormed(FishingsOf(bytes))) {
+        Say("players: the giver's word of its fishings is malformed");
         return false;
     }
     return true;
@@ -806,10 +806,9 @@ BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMa
         return bodies;
     }
     const std::vector<unsigned char> bytes(worn, worn + kWornBytes); // (BodiesWornWellFormed, asked before)
-    const GiverFishing               fishing = FishingOf(bytes);
     bodies.worn = bytes;
     bodies.arenas = std::move(arenas);
-    bodies.fishing = g_place.place == Place::kTown && (fishing.player != 0 || TownFishes());
+    bodies.fishing = g_place.place == Place::kTown && (FishingsOf(bytes).front().player != 0 || TownFishes());
     bodies.events = EventLoadsDue(std::move(events), *bodies.arenas);
     bodies.mid_place = mid_place;
     bodies.comers = std::move(comers);

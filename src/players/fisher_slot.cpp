@@ -27,9 +27,11 @@ constexpr std::size_t kSlotBytes = 16 * 1024; // (some 9.5 KB by the build's map
 // SHARED, lifetime: zone. By its player's row: whether it fishes and, outside its passes, its fishing's words; inside one, the place's.
 // Written by the step's passes alone. Summed: the player part "own fishing" (the words fishing_words.ipp names); the rest sum: carried.
 // held: loaded here for a state that is not put yet, so nobody sees it run; the state's own bytes take the mark away (fishing_as_giver.ipp).
+// order: StartedAs: who comes back loads the fishings as they started (the sounds' two banks lie in the memory of who started last).
 // window: the scene's window 1, in which the game shows a catch: two who land a fish at once each read their own.
 struct FisherSlot {
     bool                      fishes = false, held = false;
+    int                       order = 0;
     alignas(16) unsigned char aside[kSlotBytes]{};
     alignas(16) unsigned char window[sizeof(ClsMes) + 32]{};
 };
@@ -191,6 +193,11 @@ void Begins() {
             mes->text_ptr = nullptr;
             mes->open = 0;
         }
+        int last = 0;
+        for (const FisherSlot &slot : g_fisher_slots) {
+            last = slot.fishes ? std::max(last, slot.order) : last;
+        }
+        SlotOf(*g_fisher_in).order = last + 1;
         SlotOf(*g_fisher_in).fishes = true;
     }
 }
@@ -324,6 +331,10 @@ std::optional<PlayerNo> First() {
 
 bool Fishes(PlayerNo player) {
     return SlotOf(player).fishes;
+}
+
+int StartedAs(PlayerNo player) {
+    return SlotOf(player).order;
 }
 
 bool AnyFishes() {
