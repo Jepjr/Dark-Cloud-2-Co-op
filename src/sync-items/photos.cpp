@@ -66,16 +66,16 @@ PictureRecord RecordIn(const PlayerShotWord &shot) {
     std::memcpy(static_cast<void *>(&photo), shot.record.data(), sizeof photo);
     return RecordOf(photo);
 }
-std::uint64_t WholeOfPicture(PictureRecord record, const unsigned char *pixels) { // (never 0: an empty place's)
-    record.is_new = 0;
-    std::uint64_t h = Mix(kHashFrom, &record, sizeof record);
-    for (std::size_t at = 0; at < kPicturePixels; at += sizeof h) { // (eight bytes at a time: the whole album is summed at each look)
-        std::uint64_t some = 0;
-        std::memcpy(&some, pixels + at, sizeof some);
-        h = (h ^ some) * 0x100000001B3ull;
-        h ^= h >> 32;
-    }
-    return h | 1;
+std::uint64_t WholeOfPicture(const PictureRecord &record, const unsigned char *pixels) { // (players' PictureWhole, of a record and its pixels)
+    USER_PICTURE_INFO photo{};
+    photo.used = 1;
+    photo.map_no = record.map_no;
+    photo.npc_no = record.npc_no;
+    photo.monster_no = record.monster_no;
+    photo.unk_8 = record.unk_8;
+    photo.neta_id = record.neta_id;
+    photo.image = reinterpret_cast<char *>(const_cast<unsigned char *>(pixels));
+    return PictureWhole(photo);
 }
 std::uint64_t WholeAt(const CInventUserData &album, int place) {
     return album.photo[place].used != 0 ? WholeOfPicture(RecordOf(album.photo[place]), PixelsOf(album, place)) : 0;

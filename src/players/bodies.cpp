@@ -50,6 +50,7 @@
 #include "coop/players/game_api.hpp"
 #include "coop/players/item_rule.hpp"
 #include "coop/players/georama_own.hpp"
+#include "coop/players/ground_under.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/loan.hpp"
@@ -1087,18 +1088,10 @@ static void StandAtFloorStart(PlayerNo player, CCharacter2 *beside) {
 // Whether the place has ground there, at the feet or a little below: the game's own look under a body that walks (gameutil.cpp MoveCheck), as
 // wide as its feet, so one that stands past an edge has ground.
 bool GroundAt(const float *at) {
-    constexpr float               kEye = 12.0f, kDrop = 40.0f, kRound = 10.0f;
+    constexpr float                 kDrop = 40.0f, kRound = 10.0f;
     const std::unique_ptr<CCPoly[]> polys(new CCPoly[256]);
-    sceVu0FVECTOR                 from = {at[0], at[1] + kEye, at[2], 1.0f}, ground{};
-    CCPoly                        found{};
-    mgVu0FBOX                     box{};
-    for (int axis = 0; axis < 3; ++axis) {
-        box.min[axis] = at[axis] - (axis == 1 ? kDrop : kRound);
-        box.max[axis] = at[axis] + (axis == 1 ? kEye : kRound);
-    }
-    box.min[3] = box.max[3] = 1.0f;
-    const int count = g_place.scene->GetColPoly(polys.get(), box, 256);
-    return count > 0 && GetFootPoly(from, kEye + kDrop, &found, ground, polys.get(), count, 1) != 0;
+    mgVu0FBOX                       box = BoxUnder(at, kRound, kDrop);
+    return HeightUnder(at, kDrop, polys.get(), g_place.scene->GetColPoly(polys.get(), box, 256)).has_value();
 }
 
 // The ground it went from may be gone as it comes back (another part of the town is read now: DCO2-NEW-coop-s10-part-given): it stands

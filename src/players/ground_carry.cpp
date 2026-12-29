@@ -13,6 +13,7 @@
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/georama_own.hpp"
+#include "coop/players/ground_under.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/swap_set.hpp"
@@ -26,31 +27,16 @@ namespace {
 int g_ground_loads = 0;
 
 constexpr int   kPolys = 1024;                // (as many as the game's walk takes: EditMoveChara)
-constexpr float kEye = 12.0f, kDrop = 400.0f; // (from the feet: GroundAt's; and far enough to be over the ground from a roof just taken away)
+constexpr float kDrop = 400.0f;               // (from the feet: far enough to be over the ground from a roof just taken away)
 constexpr float kAlike = 0.5f;
-
-// The height of the ground under a point among these polygons.
-std::optional<float> HeightUnder(const float *at, CCPoly *polys, int count) {
-    sceVu0FVECTOR from = {at[0], at[1] + kEye, at[2], 1.0f}, ground{};
-    CCPoly        found{};
-    if (count <= 0 || GetFootPoly(from, kEye + kDrop, &found, ground, polys, count, 1) == 0) {
-        return std::nullopt;
-    }
-    return ground[1];
-}
 
 // How far the piece a point is over is about to go: the nearest ground under it is that piece's own, or that of a part which stands on it (a bridge,
 // a roof, a stair). 0: over none of the four.
 float RiseUnder(CEditMap &map, const float *at) {
     constexpr float                 kRound = 10.0f;
     const std::unique_ptr<CCPoly[]> polys(new CCPoly[kPolys]);
-    mgVu0FBOX                       box{};
-    for (int axis = 0; axis < 3; ++axis) {
-        box.min[axis] = at[axis] - (axis == 1 ? kDrop : kRound);
-        box.max[axis] = at[axis] + (axis == 1 ? kEye : kRound);
-    }
-    box.min[3] = box.max[3] = 1.0f;
-    const std::optional<float> nearest = HeightUnder(at, polys.get(), map.GetColPoly(polys.get(), box, kPolys));
+    mgVu0FBOX                       box = BoxUnder(at, kRound, kDrop);
+    const std::optional<float>      nearest = HeightUnder(at, kDrop, polys.get(), map.GetColPoly(polys.get(), box, kPolys));
     for (int piece = 0; nearest && piece < EDIT_MAP_BALANCE_MAX; ++piece) {
         CMapParts *const ground = map.balance_parts[piece];
         int              count = ground->GetColPoly(polys.get(), box, kPolys);
@@ -60,7 +46,7 @@ float RiseUnder(CEditMap &map, const float *at) {
                 count += part.GetColPoly(polys.get() + count, box, kPolys - count);
             }
         }
-        if (const std::optional<float> height = HeightUnder(at, polys.get(), count); height && *height > *nearest - kAlike) {
+        if (const std::optional<float> height = HeightUnder(at, kDrop, polys.get(), count); height && *height > *nearest - kAlike) {
             sceVu0FVECTOR now{};
             ground->GetPosition(now);
             return map.balance_pos[piece][1] - now[1];

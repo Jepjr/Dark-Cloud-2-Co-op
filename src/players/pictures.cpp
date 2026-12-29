@@ -95,7 +95,7 @@ std::uint64_t PictureWhole(const USER_PICTURE_INFO &picture) { // (0: an empty p
     if (picture.used == 0 || picture.image == nullptr) {
         return 0;
     }
-    const std::int16_t shows[4] = {picture.map_no, picture.npc_no, picture.monster_no, picture.neta_id};
+    const std::int16_t shows[8] = {picture.map_no, picture.npc_no, picture.monster_no, picture.neta_id, picture.unk_8}; // (not is_new: each group's to see)
     std::uint64_t      h = 0xCBF29CE484222325ull;
     const auto         mix = [&h](const void *at) {
         std::uint64_t some = 0;
@@ -104,6 +104,7 @@ std::uint64_t PictureWhole(const USER_PICTURE_INFO &picture) { // (0: an empty p
         h ^= h >> 32;
     };
     mix(shows);
+    mix(shows + 4);
     for (int at = 0; at < PlayerShot::kPixelBytes; at += 8) {
         mix(picture.image + at);
     }
