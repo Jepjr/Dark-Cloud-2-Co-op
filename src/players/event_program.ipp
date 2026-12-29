@@ -1,5 +1,6 @@
 // event_program.ipp: event_program.hpp's acts, the last line of the port's luau_runtime.cpp (recipe 2180): the instance of a script
 // and its registry references are that file's own. Jep, 2026-12-23.
+#include <cstring>
 #include <utility>
 
 #include "coop/players/event_program.hpp"
@@ -40,4 +41,62 @@ void coop::AnswerEventItem(int item_no) {
 coop::EventScriptTable coop::FindEventScriptTable(const CRunScript *script) {
     const std::shared_ptr<Instance> instance = OwnedInstance(script);
     return instance && state != nullptr ? EventScriptTable{.vm = state, .ref = instance->script_ref} : EventScriptTable{};
+}
+
+// (A script's local functions are what its program holds of them, by value, each under the name its source gives it; the names are kept in the
+// bytecode at every debug level the port compiles with.)
+coop::ShotAnswers::ShotAnswers(const CRunScript *script, int program_no, int shot) {
+    constexpr const char *kNames[] = {"play_sphida_shot", "ask_retry_after_miss"};
+    const int             answers[] = {shot, 0};
+    const std::shared_ptr<Instance> instance = OwnedInstance(script);
+    if (!instance || instance->broken || state == nullptr) {
+        return;
+    }
+    const int top = lua_gettop(state);
+    if (PushProgram(state, *instance, program_no)) {
+        const int function = lua_gettop(state);
+        for (int n = 1; lua_getupvalue(state, function, n) != nullptr; ++n) {
+            lua_Debug told{};
+            if (lua_type(state, -1) == LUA_TFUNCTION && lua_getinfo(state, -1, "n", &told) != 0 && told.name != nullptr) {
+                for (int i = 0; i < 2; ++i) {
+                    at_[i] = std::strcmp(told.name, kNames[i]) == 0 ? n : at_[i];
+                }
+            }
+            lua_pop(state, 1);
+        }
+        if (at_[0] != 0 && at_[1] != 0) {
+            of_ = state;
+            function_ = lua_ref(state, function);
+            for (int i = 0; i < 2; ++i) {
+                lua_getupvalue(state, function, at_[i]);
+                own_[i] = lua_ref(state, -1);
+                lua_pop(state, 1);
+                lua_pushinteger(state, answers[i]);
+                lua_pushcclosure(
+                    state,
+                    [](lua_State *lua) {
+                        lua_pushvalue(lua, lua_upvalueindex(1));
+                        return 1;
+                    },
+                    kNames[i], 1);
+                lua_setupvalue(state, function, at_[i]);
+            }
+            ok = true;
+        }
+    }
+    lua_settop(state, top);
+}
+
+coop::ShotAnswers::~ShotAnswers() {
+    if (!ok || of_ != state) { // (a VM closed meanwhile took them with it)
+        return;
+    }
+    lua_getref(state, function_);
+    for (int i = 0; i < 2; ++i) {
+        lua_getref(state, own_[i]);
+        lua_setupvalue(state, -2, at_[i]);
+        ReleaseRef(own_[i]);
+    }
+    lua_pop(state, 1);
+    ReleaseRef(function_);
 }

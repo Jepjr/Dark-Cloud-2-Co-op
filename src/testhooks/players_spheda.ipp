@@ -29,10 +29,24 @@ int MonstersGone() {
 
 constexpr long long kSphedaLate = 30;
 
+// The hole right behind the ball that is in, in the colour that takes it.
+void PinBehindBall(CSphida *sphida) {
+    std::copy_n(sphida->ball_pos, 4, sphida->pin_pos);
+    sphida->pin_pos[1] += 26.0f; // (a pin's height over its ground, about: the prize stands 30 below it)
+    sphida->pin_pos[2] += 10.0f;
+    sphida->pin_col = sphida->ball_col == 0 ? 1 : 0;
+}
+
 void ClearFloorForSpheda(LocalRow::Setup &setup, long long tick) {
     setup.done = true;
     if (tick > setup.tick + kSphedaLate) {
         Say("row: spheda nowhere (in no place at tick " + std::to_string(setup.tick) + ")");
+        return;
+    }
+    if (coop::ValleyHere()) { // (Balance Valley's course is the story's: it is laid as its first scene begins)
+        g_row.spheda_cleared = true;
+        GetSaveData()->SetBitFlag(314, 1); // (Monica's lesson, taught)
+        Say("row: spheda floor cleared tick=" + std::to_string(tick) + " valley");
         return;
     }
     DNGMAP_ROOM_INFO *floor = BattleAreaScene->floor_manager.GetActiveFloorInfo();
@@ -109,19 +123,25 @@ void SphedaFrame(long long at, long long tick) {
     if (!clear.done && at >= clear.tick) {
         ClearFloorForSpheda(clear, at);
     }
+    const bool valley = g_row.spheda_cleared && coop::ValleyHere();
+    if (valley && at <= std::max(g_row.sphedas.back().tick, g_row.spheda_handed) + 2 * kSphedaLate) { // (the valley hides the bar, and the panel that hands out the clubs with it)
+        BattleAreaScene->SetStatusBarNow(at < std::max(g_row.sphedas.back().tick, g_row.spheda_handed) + 2 * kSphedaLate ? 1 : 0);
+        if (sphida != nullptr && DngStatus.mode == DNG_STATUS_FIELD && g_row.spheda_handed < 0) {
+            sphida->play_flag = 1; // (the lesson's end sets it: s17_1.luau)
+        }
+    }
     const auto taker = coop::EventTakerNow();
     bool       ready = false;
     for (std::size_t i = 1; i < g_row.sphedas.size(); ++i) {
         LocalRow::Setup    &shot = g_row.sphedas[i];
         const auto          player = coop::PlayerNo::FromNumber(shot.player);
         CActionChara *const body = player ? coop::BodyOf(*player) : nullptr;
-        if (g_row.spheda_cleared && !shot.done && at >= shot.tick && body != nullptr && sphida != nullptr && sphida->play_flag != 0 && DngStatus.mode == DNG_STATUS_FIELD && !taker) {
+        if (g_row.spheda_cleared && !shot.done && at >= shot.tick && body != nullptr && sphida != nullptr && sphida->play_flag != 0 && DngStatus.mode == DNG_STATUS_FIELD && !taker &&
+            !(valley && at < g_row.spheda_handed + kSphedaLate)) {
             shot.done = true;
+            g_row.spheda_handed = at;
             if (i == 1 && std::getenv("DC2_ROW_SPHEDA_PIN") != nullptr) {
-                std::copy_n(sphida->ball_pos, 4, sphida->pin_pos);
-                sphida->pin_pos[1] += 26.0f; // (a pin's height over its ground, about: the prize stands 30 below it)
-                sphida->pin_pos[2] += 10.0f;
-                sphida->pin_col = sphida->ball_col == 0 ? 1 : 0;
+                PinBehindBall(sphida);
             }
             const auto stand = [&] {
                 body->SetPosition(sphida->ball_pos[0] + (player->row() % 2 == 0 ? 12.0f : -12.0f), sphida->ball_pos[1], sphida->ball_pos[2]);
@@ -136,9 +156,22 @@ void SphedaFrame(long long at, long long tick) {
             if (!coop::AsBallOf(*player, stand)) {
                 stand();
             }
+            if (valley) { // (the story bars a change to Monica there, which the panel asks of its own hero too)
+                const bool held = coop::swap::Live(*player);
+                if (!held) {
+                    coop::swap::Enter(*player, false);
+                }
+                GetUserDataMan()->chara_change |= 1 << USER_CHARA_MONICA;
+                GetUserDataMan()->chara_change_mask |= 1 << USER_CHARA_MONICA;
+                if (!held) {
+                    coop::swap::Leave(*player, false);
+                }
+            }
             LocalRow::Setup club = shot;
             club.done = false;
-            AskLoadout(club, at);
+            if (shot.value != 0) { // (0: it stands there with no club)
+                AskLoadout(club, at);
+            }
         }
         ready = ready || shot.done;
     }

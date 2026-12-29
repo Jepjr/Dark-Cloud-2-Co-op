@@ -50,6 +50,7 @@ bool                    AnyEvent();
 // Whether the player's own event on a floor ended since the last look: the press that ended it asks nothing (the game's event ends in a frame of its own,
 // with no look for a new one in it).
 bool                    TakeEventEnded(PlayerNo player);
+bool                    EventJustEnded(PlayerNo player); // what this tick's look found: the ball's step comes after it, on the same press
 std::optional<PlayerNo> EventIn(); // whose slot's values the globals hold now
 // Whether the player's own event stands and the place's own is not over it: what its script hides, it hides for its player's screen. EventOnScreen: this
 // copy's draw shows that event (its slot is in).

@@ -441,6 +441,7 @@ struct LocalRow {
     std::vector<Setup> shots;   // DC2_ROW_SHOT (value: the kind)
     std::vector<Setup> sphedas; // DC2_ROW_SPHEDA (the floor's clear, then each one's shot, value: the club; players_spheda.ipp)
     bool               spheda_cleared = false; // this copy stood on the floor as it was cleared
+    long long          spheda_handed = -1000;  // the last club's tick (Balance Valley: one player's after another's)
     std::string        spheda_course;          // the last "row: spheda course" line's words
     int                spheda_stood = 0, spheda_strokes = 0, spheda_step = -1; // DC2_ROW_SPHEDA_SHOTS: steps in the stance, strokes begun, steps since the last began (-1: none)
     long long          shot_from = 0, shot_lines = -1; // the ticks "row: shot effects" is said for

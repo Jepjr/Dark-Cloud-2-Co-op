@@ -11,6 +11,8 @@
 //   keep <n> <rate|0>               player n's life put back to that rate every 10 ticks; 0: no more
 //   ball <n> <x> <z>                player n's own Spheda ball lies there, at the height it has
 //   monster <n> <dist> <life>       the live monster nearest player n stands dist before it with that life (it is the row's monster: FACE, PLACE)
+//   par <n> <strokes> <rounds>      player n's strokes left and Balance Valley's rounds used up
+//   pin <n>                         the hole right before player n's ball in its colour, so a plain swing toward it goes in
 //   near <n> <dist> [side]          player n stands dist from the live monster nearest it, facing it, side degrees round it (0: where it faces)
 //   wound <n> <life>                the live monster nearest player n has that life left, where it is
 //   event <script> <number>         that script's event, a place's own, as DC2_ROW_EVENT's with DC2_ROW_SCRIPT (d05_0 25020: a fight's debug start, both linked)
@@ -309,6 +311,22 @@ void LiveCommand(const std::string &line, long long at) {
     }
     if (op == "keep") {
         words >> g_live.keep[player->row()];
+        return;
+    }
+    if (op == "par" || op == "pin") {
+        int par = 0, rounds = 0;
+        words >> par >> rounds;
+        CSphida *const sphida = GetSphidaPtr();
+        if (sphida == nullptr || !coop::AsBallOf(*player, [&] {
+                if (op == "par") {
+                    sphida->par_count = par;
+                    SetLocalCnt(0, rounds);
+                } else {
+                    PinBehindBall(sphida);
+                }
+            })) {
+            Say("live: refused, no ball: " + line);
+        }
         return;
     }
     if (op == "ball") {

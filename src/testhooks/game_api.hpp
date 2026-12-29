@@ -114,6 +114,7 @@
 #include "vlgr_info.hpp"
 #include "dng_debug.hpp" // dngGetDebugInfo: a hero asks a monster's talk (players_own_event.ipp)
 #include "sphida.hpp"   // GetSphidaPtr, CSphida: the Spheda course (players_spheda.ipp)
+int SetLocalCnt(int index, int value); // event_func.cpp, no header declares it: Balance Valley's rounds (players_live.ipp)
 #include "snd_mngr.hpp" // sndGetSeDefVol: the music line (players_menus.ipp)
 #include "sound.hpp"
 #include "stubs/dngmenu.hpp" // CMenuTreePt, DngAskMessageDrawFlag: the floor list's line (players_ready.ipp)

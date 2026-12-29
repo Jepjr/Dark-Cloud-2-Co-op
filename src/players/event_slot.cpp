@@ -114,6 +114,7 @@ struct EventSlot {
     bool       kept = false; // a town's talk, or a door: its script has changed something the save keeps (talk_end.ipp)
     bool       told = false; // the save flag that goes back with a cut event, as the event began (a floor's: kStoneFlag; a town's: kCameraFlag)
     bool       ended = false; // a floor's event of this player ended since the last look for a new one (TakeEventEnded)
+    bool       rests = false; // ... and this tick's look took it: written by each look before the ball's step reads it (EventJustEnded)
     int        cuts = 0; // how many of the player's events were called off on this floor (view menu.cpp CoopSeamDngFadeStep)
     int        thing = -1; // the chest it opens, the monster it talks to (-1: another kind)
     int        talk[3]{}; // what the press on a monster noted for the script (EdEventInfo.monster_talk)
@@ -204,7 +205,9 @@ int Windows() {
 Fields Characters() {
     Fields fields;
     for (int i = 0; OnFloor() && i < kCharacters; ++i) { // (a town's talk that loads one is the place's from there: EventToPlace)
-        Add(fields, DngMainScene->chara[kFirstCharacter + i]);
+        if (!ValleysOwn(kFirstCharacter + i)) {
+            Add(fields, DngMainScene->chara[kFirstCharacter + i]);
+        }
     }
     return fields;
 }
@@ -486,7 +489,9 @@ void ShutWindows(int windows) {
 // The characters the event loaded go, with their textures; its windows shut.
 void LetThingsGo() {
     for (int slot = kFirstCharacter; OnFloor() && slot < kFirstCharacter + kCharacters; ++slot) {
-        DropEventCharacter(slot);
+        if (!ValleysOwn(slot)) {
+            DropEventCharacter(slot);
+        }
     }
     ShutWindows(Windows());
 }
@@ -727,7 +732,13 @@ bool HasEvent(PlayerNo player) {
 }
 
 bool TakeEventEnded(PlayerNo player) {
-    return std::exchange(SlotOf(player).ended, false);
+    EventSlot &slot = SlotOf(player);
+    slot.rests = std::exchange(slot.ended, false);
+    return slot.rests;
+}
+
+bool EventJustEnded(PlayerNo player) {
+    return SlotOf(player).rests;
 }
 
 bool AnyEvent() {
@@ -785,7 +796,7 @@ std::uint32_t EventChests() {
 }
 
 bool EventCharacter(int slot) {
-    return slot >= kFirstCharacter && slot < kFirstCharacter + kCharacters;
+    return slot >= kFirstCharacter && slot < kFirstCharacter + kCharacters && !ValleysOwn(slot);
 }
 
 void DropEventCharacter(int slot) {
@@ -970,6 +981,7 @@ void EventBegunInStep(PlayerNo player, int place_camera) {
     g_event_in.world.active_camera = place_camera; // (the routine named the event's camera before it asked)
     if (DngStatus.mode != DNG_STATUS_EVENT) {
         LogLine("players: player %d's own event %d did not start", player.number(), SlotOf(player).event_no);
+        SwingOver(player);
         LetThingsGo();
         Over(player);
         return;
@@ -1287,11 +1299,16 @@ void TickEvent(PlayerNo player, int (*run)()) {
         return; // (its menu is open: the event waits for the menu's answer)
     }
     WholeIn(player);
-    {
+    if (!RoundWaits(player)) {
         const ShooterBodyIn in(player);
         run();
     }
     SphedaTicked(player);
+    if (TryEnds(player)) {
+        CallEventOff(player, "their try is over: the rest of it is everyone's");
+        return;
+    }
+    RoundAsks(player);
     if (DngStatus.mode == DNG_STATUS_EVENT_MENU) {
         SlotOf(player).menu_no = SlotOf(player).menu_no % 99 + 1;
         LogLine("players: player %d's own event %d waits for their menu (kind %d)", player.number(), SlotOf(player).event_no, static_cast<int>(MenuArg.open_type));

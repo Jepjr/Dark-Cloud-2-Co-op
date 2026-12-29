@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <iterator>
+#include <string_view>
 
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
+#include "coop/players/event_program.hpp"
 #include "coop/players/event_slot.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/pads.hpp"
@@ -17,7 +19,9 @@
 #include "coop/players/rod.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/swing_body.hpp"
+#include "coop/players/story_call.hpp"
 #include "coop/players/taker.hpp"
+#include "coop/players/valley_tries.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
 
@@ -28,6 +32,9 @@ namespace {
 constexpr int kBalls[] = {8, 9}, kPins[] = {10, 11}, kCourse[] = {8, 9, 10, 11};
 constexpr int kLastCharacter = DNG_CHARA_SLOT_EVENT + DNG_CHARA_EVENT_NUM;
 constexpr int kMedalGiven = 128;      // DNG_FLOOR_SAVE.flag, by minigame.luau finish_sphida_round: this floor's Spheda medal is in the purse
+constexpr int kValleyTalk = 500, kValleyExit = 520; // s17's Monica, who asks whether to stop, and its way out: each takes everyone on
+constexpr int kMonicas[] = {13, 14};  // s17's Monica in the scene, and what she holds
+constexpr int kRoundFade = 30; // s17.luau finish_round, before the question
 constexpr float kChestApart = 24.0f; // two chests nearer than this stand in one another
 
 struct BallModel {
@@ -48,6 +55,7 @@ struct Ball {
     int       club = 0;
     float     carry = 0.0f;
     int       last = 0;
+    int       rounds = 0; // Balance Valley's, of the par used up (the script counts them in the place's local counter 0)
     int       hits = 0; // not the game's, which counts down alone: how many of the par went, a miss and a moved ball among them, as it takes them
     BallModel model[2];
 };
@@ -63,6 +71,8 @@ struct BallRow {
     Hole hole = Hole::kNone;
     bool pins[2] = {true, true};
     int  holed_hits = 0;               // with its ball in the hole: the hits it went in with
+    valley::Try ended = valley::Try::kOpen; // Balance Valley's: its try is over, and it waits for the others'
+    valley::Asks asks = valley::Asks::kNot;  // ... its par is used up: it goes to Monica's question, or waits for a friend at it
     int  last_hits = 0, last_par = 0;  // ... of the course that is gone (0: none, or no hit)
 };
 BallRow g_balls[kMaxPlayers];
@@ -72,11 +82,13 @@ struct Course {
     bool stands = false;
     Ball laid;
     int  best = 0;
+    valley::Try way = valley::Try::kOpen; // Balance Valley's: the scene of everyone's tries is asked, as this end of one
 };
 Course g_course;
 // SHARED, lifetime: tick. Whose ball is in the game's values, and the floor's own meanwhile; whose step of Spheda runs.
 struct BallHeld {
     std::optional<PlayerNo> of, steps;
+    std::optional<ShooterBodyIn> *starts = nullptr; // the shot this step begins: its script runs to its first wait in it
     bool                    symbols = false; // the small map's marks are drawn, a ball at a time
     bool                    aside = false;   // WithBallsAside runs: the pin is drawn already
     Ball                    floor;
@@ -85,6 +97,20 @@ struct BallHeld {
 BallHeld g_ball_in;
 // LOCAL, lifetime: process. The player this copy seats, for the day it plays on alone.
 std::optional<PlayerNo> g_ball_here;
+
+bool FadesOut() {
+    return DngMainScene->fade.mode == FADE_MODE_OUT; // (black too, until something fades in)
+}
+
+// Another's shot is at the question of a round (s17.luau ask_retry_after_miss), or on its way there.
+bool FriendAsks(PlayerNo player) {
+    for (PlayerNo asks : AllPlayers()) {
+        if (asks != player && Shoots(asks) && g_balls[asks.row()].asks == valley::Asks::kAsks) {
+            return true;
+        }
+    }
+    return false;
+}
 
 Ball BallThere() {
     const CSphida &sphida = *GetSphidaPtr();
@@ -105,6 +131,7 @@ Ball BallThere() {
     ball.club = sphida.club_no;
     ball.carry = sphida.carry;
     ball.last = sphida.last_challenge;
+    ball.rounds = ValleyHere() ? GetLocalCnt(0) : 0;
     for (int i = 0; i < 2; ++i) {
         if (CCharacter2 *model = DngMainScene->GetCharacter(kBalls[i]); model != nullptr) {
             model->GetPosition(ball.model[i].at);
@@ -141,6 +168,9 @@ void PutBall(const Ball &ball) {
     sphida.club_no = ball.club;
     sphida.carry = ball.carry;
     sphida.last_challenge = ball.last;
+    if (ValleyHere()) {
+        SetLocalCnt(0, ball.rounds);
+    }
     for (int i = 0; i < 2; ++i) {
         if (CCharacter2 *model = DngMainScene->GetCharacter(kBalls[i]); model != nullptr) {
             float at[4], turn[4];
@@ -162,7 +192,7 @@ bool CourseHere() {
 Ball BallInNow() {
     const Ball &was = g_balls[g_ball_in.of->row()].now;
     Ball        ball = BallThere();
-    ball.hits = was.hits + std::max(0, was.par - ball.par);
+    ball.hits = ball.par > was.par ? 0 : was.hits + was.par - ball.par; // (a new round's par: counted from nothing)
     return ball;
 }
 
@@ -207,11 +237,39 @@ void CloseCourse(const char *why) {
     LogLine("players: the Spheda course is over: %s", why);
 }
 
+// The scene all their tries end in, the gifts and the next floor: s17's own event of a shot, once more, as the place's (AsAnswered).
+void AskWayOn(PlayerNo player, valley::Try ended) {
+    if (g_course.way != valley::Try::kOpen) {
+        return;
+    }
+    g_course.way = ended;
+    LogLine("players: every try in the valley is over: the way on opens by player %d's (%s)", player.number(), ended == valley::Try::kIn ? "in the hole" : "not in");
+    AskFloorEvent(player, SPHIDA_EVENT_SHOT);
+}
+
+void WayOnSettles() {
+    if (!ValleyHere() || AskedNow().event) {
+        return;
+    }
+    valley::Row rows[kMaxPlayers];
+    for (PlayerNo player : AllPlayers()) {
+        const BallRow &row = g_balls[player.row()];
+        rows[player.row()] = {InPlace(player), row.now.hits > 0 || row.now.rounds > 0 || Shoots(player), row.ended};
+    }
+    if (const std::optional<valley::WayOn> way = valley::OpensFor(rows)) {
+        AskWayOn(way->of, way->ended);
+    }
+}
+
 // This copy plays on alone (no session holds its player any more): the game's one ball is that player's.
 void GoOnAlone() {
     const PlayerNo here = g_ball_here.value_or(*PlayerNo::FromRow(0));
     BallOut();
     const Ball ball = g_balls[here.row()].now;
+    if (const valley::Try ended = g_balls[here.row()].ended; ended != valley::Try::kOpen) { // (it waited for who is gone)
+        AskWayOn(here, ended);
+        return;
+    }
     if (ball.play == 0) {
         CloseCourse("this copy goes on alone, its player has no ball left");
         return;
@@ -237,17 +295,20 @@ void CourseSettles() {
         if (roster::Of(player).said_quit) {
             g_balls[player.row()] = BallRow{g_course.laid, g_course.laid};
         }
-        any = any || (InPlace(player) && g_balls[player.row()].now.play != 0);
+        const BallRow &row = g_balls[player.row()];
+        any = any || (InPlace(player) && (row.now.play != 0 || row.ended != valley::Try::kOpen || Shoots(player)));
     }
     if (!any) {
         CloseCourse("nobody here has a ball left");
+        return;
     }
+    WayOnSettles();
 }
 
 void BallPart(PlayerNo player, state::Fields &fields) {
     const Ball     ball = g_ball_in.of == player ? BallInNow() : g_balls[player.row()].now;
     const BallRow &row = g_balls[player.row()];
-    const int      hole = static_cast<int>(row.hole);
+    const int      hole = static_cast<int>(row.hole), ended = static_cast<int>(row.ended), asks = static_cast<int>(row.asks);
     fields.Field("play", &ball.play, sizeof ball.play);
     fields.Field("at", ball.at, sizeof ball.at);
     fields.Field("color", &ball.color, sizeof ball.color);
@@ -255,6 +316,9 @@ void BallPart(PlayerNo player, state::Fields &fields) {
     fields.Field("last", &ball.last, sizeof ball.last);
     fields.Field("hits", &ball.hits, sizeof ball.hits);
     fields.Field("hole", &hole, sizeof hole);
+    fields.Field("rounds", &ball.rounds, sizeof ball.rounds);
+    fields.Field("ended", &ended, sizeof ended);
+    fields.Field("asks", &asks, sizeof asks);
     fields.Field("holed_hits", &row.holed_hits, sizeof row.holed_hits);
     fields.Field("last_hits", &row.last_hits, sizeof row.last_hits);
     fields.Field("last_par", &row.last_par, sizeof row.last_par);
@@ -263,8 +327,9 @@ void BallPart(PlayerNo player, state::Fields &fields) {
 }
 
 void CoursePart(state::Fields &fields) {
-    const int stands = g_course.stands ? 1 : 0;
+    const int stands = g_course.stands ? 1 : 0, way = static_cast<int>(g_course.way);
     fields.Field("stands", &stands, sizeof stands);
+    fields.Field("way", &way, sizeof way);
     fields.Field("best", &g_course.best, sizeof g_course.best);
 }
 
@@ -272,6 +337,18 @@ void CoursePart(state::Fields &fields) {
 
 bool OwnShots() {
     return OwnEvents() && CurrentPlace() == Place::kDungeon;
+}
+
+bool ValleyHere() {
+    if (CurrentPlace() != Place::kDungeon || DngMainScene == nullptr) {
+        return false;
+    }
+    const char *const map = DngMainScene->GetMapName(DngMainScene->active_map);
+    return map != nullptr && std::string_view(map) == "s17";
+}
+
+bool ValleysOwn(int slot) {
+    return std::ranges::find(kMonicas, slot) != std::end(kMonicas) && ValleyHere();
 }
 
 bool IsSphedaEvent(int event_no) {
@@ -395,7 +472,12 @@ void SphedaSteps(CSphida *sphida, const std::function<void(PlayerNo, const std::
             BallIn(*player);
             g_ball_in.steps = player;
             const auto camera = DngMainScene->active_camera;
-            with_camera(*player, [&] { sphida->Step(); });
+            {
+                std::optional<ShooterBodyIn> starts;
+                g_ball_in.starts = &starts;
+                with_camera(*player, [&] { sphida->Step(); });
+                g_ball_in.starts = nullptr;
+            }
             g_ball_in.steps.reset();
             if (HasEvent(*player)) {
                 EventBegunInStep(*player, camera); // (the slot, and the ball with it, goes out with the pass)
@@ -404,7 +486,7 @@ void SphedaSteps(CSphida *sphida, const std::function<void(PlayerNo, const std::
                 BallOut();
             }
         },
-        [](PlayerNo player) { return HasBall(player) && !AskedNow().event && EventCanStart(player); });
+        [](PlayerNo player) { return HasBall(player) && !AskedNow().event && EventCanStart(player) && !EventJustEnded(player); }); // (the press that shut the last words begins no shot)
 }
 
 void SphedaAlone() {
@@ -426,11 +508,16 @@ bool SphedaStarts(int event_no) {
         ReadBanksAhead({"snd2/mon/en_900.sound.json"}, "a Spheda shot's");
     }
     NoteBallBefore(player);
-    return BeginEventInStep(player, event_no);
+    if (!BeginEventInStep(player, event_no)) {
+        return false;
+    }
+    g_ball_in.starts->emplace(player); // (Balance Valley's script asks who shoots, and with what, before its first wait)
+    return true;
 }
 
 void NoteBallBefore(PlayerNo player) {
     g_balls[player.row()].before = BallInNow();
+    g_balls[player.row()].asks = valley::Asks::kNot;
 }
 
 void SphedaTicked(PlayerNo player) {
@@ -439,8 +526,9 @@ void SphedaTicked(PlayerNo player) {
     }
     CSphida &sphida = *GetSphidaPtr();
     sphida.red_mark.draw_request = 0; // (the event's own step of Spheda asks the ball's mark, which the field's draw would show)
-    // The script hides the ball in both colours on the tick it is in the hole, and at no other (d01_1.luau sphida_shot).
-    if (BallRow &row = g_balls[player.row()]; Shoots(player) && row.hole == Hole::kNone && sphida.play_flag != 0 && !DngMainScene->IsActive(SCENE_DATA_CHARA, kBalls[0]) &&
+    // The script hides the ball in both colours on the tick it is in the hole, and at no other but as the par is used up
+    // (d01_1.luau sphida_shot; s17.luau consume_par_stroke, whose course is played on).
+    if (BallRow &row = g_balls[player.row()]; Shoots(player) && row.hole == Hole::kNone && sphida.play_flag != 0 && sphida.par_count > 0 && !DngMainScene->IsActive(SCENE_DATA_CHARA, kBalls[0]) &&
         !DngMainScene->IsActive(SCENE_DATA_CHARA, kBalls[1])) {
         row.hole = Hole::kIn;
         row.holed_hits = BallInNow().hits + 1; // (the par goes down for it as the shot ends: minigame.luau consume_sphida_shot)
@@ -448,11 +536,99 @@ void SphedaTicked(PlayerNo player) {
     }
 }
 
+bool TryEnds(PlayerNo player) {
+    if (!g_course.stands || g_ball_in.of != player || !Shoots(player) || !ValleyHere()) {
+        return false;
+    }
+    BallRow       &row = g_balls[player.row()];
+    const CSphida &sphida = *GetSphidaPtr();
+    row.ended = valley::EndOf({.holed = row.hole != Hole::kNone, .playing = sphida.play_flag != 0, .par = sphida.par_count, .goes_out = FadesOut(),
+                               .rounds_before = row.before.rounds, .rounds = GetLocalCnt(0)});
+    return row.ended != valley::Try::kOpen;
+}
+
+bool RoundWaits(PlayerNo player) {
+    BallRow &row = g_balls[player.row()];
+    if (g_ball_in.of != player || row.asks != valley::Asks::kWaits) {
+        return false;
+    }
+    if (FriendAsks(player)) {
+        return true;
+    }
+    row.asks = valley::Asks::kAsks;
+    DngMainScene->fade.FadeOut(kRoundFade, 0.0f, 0.0f, 0.0f); // (the script's own, from here: it counts the frames of it as it goes on)
+    LogLine("players: player %d's question of another round comes now", player.number());
+    return false;
+}
+
+void RoundAsks(PlayerNo player) {
+    BallRow &row = g_balls[player.row()];
+    if (!g_course.stands || g_ball_in.of != player || !Shoots(player) || !ValleyHere() || row.asks != valley::Asks::kNot || Holed(player) || GetSphidaPtr()->par_count > 0 || !FadesOut()) {
+        return;
+    }
+    row.asks = FriendAsks(player) ? valley::Asks::kWaits : valley::Asks::kAsks;
+    if (row.asks == valley::Asks::kWaits) {
+        DngMainScene->fade.ResetFade(); // (it sees the valley till then)
+        LogLine("players: player %d waits, seeing the valley, for a friend at the question of another round", player.number());
+    }
+}
+
+bool TryHolds(PlayerNo player, int event_no) {
+    if ((event_no != kValleyTalk && event_no != kValleyExit) || !ValleyHere()) {
+        return false;
+    }
+    for (PlayerNo shoots : AllPlayers()) {
+        if (shoots != player && IsSpheda(shoots)) {
+            story_call::NoteWaits(shoots, player);
+            LogLine("players: player %d's press on the valley's event %d asks nothing: player %d shoots", player.number(), event_no, shoots.number());
+            return true;
+        }
+    }
+    return false;
+}
+
+bool WayOnAsked(int event_no) {
+    return event_no == SPHIDA_EVENT_SHOT && g_course.way != valley::Try::kOpen;
+}
+
+void AsAnswered(int event_no, const std::function<void()> &start) {
+    if (!WayOnAsked(event_no)) {
+        start();
+        return;
+    }
+    const ShotAnswers answers(&EventScript, event_no, g_course.way == valley::Try::kIn ? 1 : 2);
+    if (!answers.ok) {
+        LogLine("players: the valley's script has no shot to answer: no way on by it");
+        return;
+    }
+    SetLocalCnt(0, g_course.way == valley::Try::kTenth ? valley::kRounds - 1 : 0); // (the script counts this one, and asks no more at the tenth)
+    DngMainScene->fade.FadeOut(1, 0.0f, 0.0f, 0.0f); // (its scenes begin on the black a shot ends with)
+    DngMainScene->fade.alpha = 128.0f;
+    start();
+}
+
 void SphedaCut(PlayerNo player) {
     if (!g_course.stands || g_ball_in.of != player) {
         return;
     }
     BallRow &row = g_balls[player.row()];
+    if (ValleyHere()) {
+        for (int slot : kMonicas) { // (a shot hides her)
+            if (CCharacter2 *const monica = DngMainScene->GetCharacter(slot); monica != nullptr) {
+                Show(slot, true);
+                if (GetLocalCnt(0) > row.before.rounds) { // (the question's motions lie in this event's memory)
+                    monica->DeleteExtMotion();
+                }
+            }
+        }
+    }
+    if (row.ended != valley::Try::kOpen) { // (it is no cut: its try is over)
+        GetSphidaPtr()->play_flag = 0;
+        for (int slot : kBalls) {
+            Show(slot, false);
+        }
+        return;
+    }
     if (row.hole == Hole::kChest) { // (its prize stands: its try is done)
         GetSphidaPtr()->play_flag = 0;
         return;

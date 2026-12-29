@@ -232,7 +232,8 @@ std::optional<PlayerNo> NobodysSceneBegins(unsigned persons) {
 // A floor's own event past its arrival (a door, a boss), never held: a floor waits for nobody. Its scene is its hero's who is here; one whose hero is not
 // has the game's own, as one nobody plays.
 void FloorSceneBegins(int event_no) {
-    const auto [persons, story] = StorySceneFor(event_no);
+    // (The valley's scene of a shot is Max's in each of its ends: asked ahead, its script would play the shot.)
+    const auto [persons, story] = WayOnAsked(event_no) ? SceneFor{1u << HeroId(HeroId::Kind::Max).chr_no(), true} : StorySceneFor(event_no);
     const std::optional<PlayerNo> taker = EventTakerNow(), as = taker ? taker : ResidentPlayer();
     const std::optional<HeroId>   own = as ? roster::PersonOf(*as) : std::nullopt;
     g_event_takers.cast.Asked(persons != 0 && story);
@@ -897,6 +898,10 @@ void CoopSeamPlayerEventCheck(void (*check)()) {
             CScene *const scene = DngMainScene;
             const bool    door = scene->event_run != 0 && IsDoor(scene->event_no);
             const int     asked = door ? scene->event_no : BattleAreaScene->script.event_no;
+            if (player && !door && scene->event_run != 0 && TryHolds(*player, scene->event_no)) {
+                scene->event_run = 0;
+                return;
+            }
             if (player && scene->event_run == 0 && asked == before) {
                 ReviveCheck(*player);
             }
@@ -960,7 +965,7 @@ void CoopSeamDngEventSetup(void (*setup)(SYSTEM_SCRIPT_INFO *), SYSTEM_SCRIPT_IN
     StopRidepodVoices(); // (the game stops its voice as an event starts: everyone's, not the taker's alone)
     const SaveFlags before = FlagsNow();
     AsTaker(Taken::kEvent, Once::kSetup, [&] {
-        setup(script);
+        AsAnswered(script->event_no, [&] { setup(script); });
         return 0;
     });
     g_event_takers.story = g_event_takers.story || (taken && FlagsNow() != before); // (a script runs to its first wait as it starts)
@@ -1090,7 +1095,11 @@ int CoopSeamEventLoop(int (*loop)(), int *request) {
     if (*request == EVENT_REQUEST_EDIT_MODE) {
         g_event_takers.editor = EventTakerNow();
     }
-    if (*request != EVENT_REQUEST_NONE && *request != EVENT_REQUEST_SUB_MODE) {
+    // (On a floor another script the event asks for has begun in this same tick, event.cpp EVENT_REQUEST_LOAD_SCRIPT: the event goes on, still its
+    // taker's. Dropped, the floor list a special floor's last script asks for in that first stretch was asked in its player's MenuArg and opened in
+    // no pass, by the drawn player's: a friend's copy opened that friend's last menu in its place and stayed black, DCO2-NEW-coop-spheda-valley.)
+    const bool goes_on = *request == EVENT_REQUEST_LOAD_SCRIPT && CurrentPlace() == Place::kDungeon;
+    if (*request != EVENT_REQUEST_NONE && *request != EVENT_REQUEST_SUB_MODE && !goes_on) {
         UseUp(Taken::kEvent);
     }
     return 1;

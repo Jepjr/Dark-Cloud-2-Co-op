@@ -205,6 +205,10 @@ int LoadExMotionBG(SubGameInfo *info);
 int InitCasting(CScene *scene);
 int FishLoadBG(FISH_DATA *fish, std::span<u8> buffer); // ... and the bite's fish read
 
+// The place's local counters (event_func.cpp; no header declares them): Balance Valley's rounds (shot.cpp).
+int GetLocalCnt(int index);
+int SetLocalCnt(int index, int value);
+
 // recipe 1220: menusys.cpp's MenuDataSwap (file-static), reachable for the step's run of an own menu's act (acts.cpp).
 int CoopGameMenuDataSwap(CGameDataUsed *destination, CGameDataUsed *source, int quantity);
 // recipe 1221: menucls1.cpp's landing block of CMenuMoveItem::CheckMove, moved whole into a routine, reachable (acts.cpp).

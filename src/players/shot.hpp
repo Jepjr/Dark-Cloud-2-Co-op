@@ -20,6 +20,17 @@ namespace coop {
 bool OwnShots();
 // Whether a town's talks are: in a town with members.
 bool OwnTalks();
+// Balance Valley (s17), where Spheda is the story's: a try is rounds of three strokes, and its end is a scene, gifts and the next floor for everyone,
+// once everyone there who has begun a try is done (valley_tries.hpp). ValleysOwn: a character of the scene that is the place's there, not an event's.
+bool ValleyHere();
+bool ValleysOwn(int slot);
+bool TryEnds(PlayerNo player);    // its tick has run, its slot in: its try is over here, and the script goes no further as its own
+// One Monica asks about another round. A hold: who comes to it while a friend is there waits before the screen goes out, and sees the valley.
+bool RoundWaits(PlayerNo player); // before its tick, its slot in: whether that is so
+void RoundAsks(PlayerNo player);  // its tick has run, its slot in: its par is used up and its screen begins to go out
+bool TryHolds(PlayerNo player, int event_no); // that press would take everyone on, and somebody is in a shot: it asks nothing
+bool WayOnAsked(int event_no);    // the floor's event of that number is the scene their tries end in
+void AsAnswered(int event_no, const std::function<void()> &start); // ... begun: the script's shot answered, for it was played
 bool IsSphedaEvent(int event_no);
 bool IsSpheda(PlayerNo player); // one of Spheda's events is that player's own now: a shot, or the ball asked over
 bool Shoots(PlayerNo player);   // ... a shot

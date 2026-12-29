@@ -28,6 +28,25 @@ void DropEventProgram(AsideProgram &aside);
 // The use-item menu's answer for the program that is in now, written as the menu's own exit writes it (vmhost.used_item reads it).
 void AnswerEventItem(int item_no);
 
+// Balance Valley's shot (s17.luau sphida_shot), run once more for everyone when their tries are done (shot.cpp AsAnswered): while this lives, the two of
+// its functions that ask a player are answered, its shot's with `shot` (1 in, 2 used up) and the question of another round with "no". All it does then, the
+// scene, the gifts and the next floor, is the script's own. The program begun meanwhile keeps the answers; the script has its own functions back after.
+// ok: both were found. Not found, nothing is changed.
+class ShotAnswers {
+  public:
+    ShotAnswers(const CRunScript *script, int program_no, int shot);
+    ~ShotAnswers();
+    ShotAnswers(const ShotAnswers &) = delete;
+    ShotAnswers &operator=(const ShotAnswers &) = delete;
+    bool ok = false;
+
+  private:
+    lua_State *of_ = nullptr;
+    int        function_ = -1;    // the program's reference (LUA_NOREF: none)
+    int        at_[2] = {0, 0};   // the two upvalues' places in it
+    int        own_[2] = {-1, -1}; // their own functions' references
+};
+
 // The loaded script's own table: its VM and its registry reference there (a row's look at its variables, testhooks script_vars.cpp). No VM:
 // the script has nothing loaded.
 struct EventScriptTable {
