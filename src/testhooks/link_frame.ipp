@@ -80,6 +80,15 @@ void AlbumFrame(const coop::link::Now &now) {
 
 #include "coop/testhooks/link_invent.ipp"
 
+// The platform runs a frame's ticks after its end (mgEndFrame, PresentWaitFrame), and an open link takes them from it (state step_time.hpp). So the
+// frame the row's link opened in runs its own here, once it is compared: else the save's play time, where it counts (a boss with a stopwatch),
+// is short of the recording's on the moment's tick.
+void coop::testhooks::LinkRowFrameOver() {
+    if (std::exchange(g_link_row.ticks_owed, false)) {
+        coop::state::StepTimeFrame(coop::WorldFrameRate(), coop::SoundOutPush);
+    }
+}
+
 void coop::testhooks::LinkRowFrame(long long row_tick) {
     Configure();
     if (!coop::testhooks::LinkRow()) {
@@ -89,6 +98,7 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
         g_link_row.opened = true;
         Meet();
         Open();
+        g_link_row.ticks_owed = true;
         return;
     }
     const coop::link::Now now = coop::link::Status();

@@ -507,6 +507,7 @@ void RowsFrame(int frame) {
 
 void CoopSeamFrameEnd(int frame) {
     RowsFrame(frame);
+    coop::testhooks::LinkRowFrameOver();
     coop::SoundShareFrame(); // (every loop's frames end here, the title's and a pause's among them)
     coop::PartyPicturesFrame();
     coop::link::FrameDrawn(); // (after the rows' lines: the frame they stamp is drawn)

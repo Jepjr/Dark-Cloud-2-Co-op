@@ -174,6 +174,7 @@
 #include "coop/state/script_files.hpp"
 #include "coop/state/state_carry.hpp"
 #include "coop/state/step_live.hpp"
+#include "coop/state/step_time.hpp"
 #include "coop/sync-items/things.hpp"
 #include "coop/sync-world/words.hpp"
 #include "coop/testhooks/game_api.hpp"
@@ -199,6 +200,7 @@ struct LinkRow {
     bool        configured = false;
     int         copies = 0; // DC2_LINK_ROW
     bool        opened = false;
+    bool        ticks_owed = false; // the frame it opened in has its ticks still to come (LinkRowFrameOver)
     bool        desync_said = false;
     long long   frame_said = -1;
     std::uint64_t total_said = 0; // (with frame_said: a frame played again after a state was put has a line of its own)

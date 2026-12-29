@@ -55,6 +55,7 @@ bool RowMetBy(int copy);
 bool LinkRow();
 void LinkRowFrameEnds();
 void LinkRowFrame(long long row_tick);
+void LinkRowFrameOver(); // the frame is compared with the recording: what is left of it (link_frame.ipp)
 void LinkRowEnd(long long row_tick);
 // Whether a linked copy has taken its link's frame `frames` (a copy whose own menu runs at the menu's pace runs more loop
 // frames than world frames, so every copy of a link row ends at one frame, never at one count of its own frames); true unlinked.
