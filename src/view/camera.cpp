@@ -23,6 +23,7 @@
 #include "coop/players/town_parts.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/sync-story/story_ready.hpp"
+#include "coop/view/camera_behind.hpp"
 #include "coop/view/game_api.hpp"
 #include "coop/view/view.hpp"
 
@@ -353,11 +354,7 @@ void ViewCameraBehind(PlayerNo player, const float *pos, float yaw) {
     constexpr float kTurnedAbout = 3.1415927f;
     CameraIn(player, camera);
     const float was = camera->angle;
-    camera->FollowOn();
-    camera->SetFollow(pos[0], pos[1], pos[2]);
-    camera->SetAngleSoon(mgAngleLimit(yaw + kTurnedAbout));
-    camera->Step(-1);
-    camera->Step(1);
+    StandBehind(*camera, pos, mgAngleLimit(yaw + kTurnedAbout));
     LogLine("view: the camera goes behind player %d, who stands turned %.4f (it looked %.4f, now %.4f)", player.number(), static_cast<double>(yaw),
             static_cast<double>(was), static_cast<double>(camera->angle));
     CameraOut(player, camera);

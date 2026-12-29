@@ -10,6 +10,9 @@
 //                                   STORY, EDITOR, SPHEDA, FISH, ROD, EVENT, HOUSE, DROP (each as DC2_ROW_<LIST>'s "<tick>:<n>:<value>")
 //   keep <n> <rate|0>               player n's life put back to that rate every 10 ticks; 0: no more
 //   monster <n> <dist> <life>       the live monster nearest player n stands dist before it with that life (it is the row's monster: FACE, PLACE)
+//   near <n> <dist> [side]          player n stands dist from the live monster nearest it, facing it, side degrees round it (0: where it faces)
+//   wound <n> <life>                the live monster nearest player n has that life left, where it is
+//   event <script> <number>         that script's event, a place's own, as DC2_ROW_EVENT's with DC2_ROW_SCRIPT (d05_0 25020: a fight's debug start, both linked)
 //   away                            every live monster far off, where it is out of the way
 //   pad <n> [buttons] [lx ly rx ry] what player n's pad (in the lobby, with no link yet: copy n's) holds until told otherwise (the port's own words; nothing: let go)
 //   tap <n> <buttons>               pressed for 4 ticks, then what the pad held
@@ -111,23 +114,23 @@ void LiveSay(long long at) {
         if (CActiveMonster *monster = LiveMonster(i)) {
             float pos[4]{};
             monster->GetPosition(pos);
-            std::snprintf(line, sizeof line, "live: monster %d at %.1f %.1f %.1f life=%d/%d", i, pos[0], pos[1], pos[2], static_cast<int>(monster->life),
-                          static_cast<int>(monster->max_life));
+            std::snprintf(line, sizeof line, "live: monster %d at %.1f %.1f %.1f life=%d/%d id=%d hit=%d", i, pos[0], pos[1], pos[2], static_cast<int>(monster->life),
+                          static_cast<int>(monster->max_life), static_cast<int>(monster->monster_id), (monster->attrib & MONSTER_ATTRIB_NO_DAMAGE) == 0 ? 1 : 0);
             Say(line);
         }
     }
     SayStory(at);
 }
 
-void LiveMonsterBy(coop::PlayerNo player, float dist, int life) {
+// The live monster nearest the player is the row's monster; nullptr: none, or no body here.
+CActiveMonster *LiveNearest(coop::PlayerNo player) {
     CActionChara *body = coop::BodyOf(player);
-    float         at[4]{}, turn[4]{}, best = 1.0e9f;
+    float         at[4]{}, best = 1.0e9f;
+    g_row.monster = -1;
     if (body == nullptr || coop::CurrentPlace() != coop::Place::kDungeon) {
-        return;
+        return nullptr;
     }
     body->GetPosition(at);
-    body->GetRotation(turn);
-    g_row.monster = -1;
     for (int i = 0; i < MONSTER_ACTIVE_MAX; ++i) {
         float pos[4]{};
         if (CActiveMonster *monster = LiveMonster(i)) {
@@ -138,11 +141,33 @@ void LiveMonsterBy(coop::PlayerNo player, float dist, int life) {
             }
         }
     }
-    if (CActiveMonster *monster = LiveMonster(g_row.monster)) {
+    Say("live: monster by player " + std::to_string(player.number()) + " is " + std::to_string(g_row.monster));
+    return LiveMonster(g_row.monster);
+}
+
+void LiveMonsterBy(coop::PlayerNo player, float dist, int life) {
+    if (CActiveMonster *monster = LiveNearest(player)) {
+        float at[4]{}, turn[4]{};
+        coop::BodyOf(player)->GetPosition(at);
+        coop::BodyOf(player)->GetRotation(turn);
         monster->SetPosition(at[0] + std::sin(turn[1]) * dist, at[1], at[2] + std::cos(turn[1]) * dist);
         monster->life = static_cast<decltype(monster->life)>(life);
     }
-    Say("live: monster by player " + std::to_string(player.number()) + " is " + std::to_string(g_row.monster));
+}
+
+// The player beside that monster, the monster left where it is: a boss's own script may hold it to its spot.
+void LiveNear(coop::PlayerNo player, float dist, float side) {
+    if (CActiveMonster *monster = LiveNearest(player)) {
+        CActionChara *body = coop::BodyOf(player);
+        float         at[4]{}, pos[4]{}, turn[4]{};
+        body->GetPosition(at);
+        monster->GetPosition(pos);
+        monster->GetRotation(turn);
+        const float way = turn[1] + side * kLiveDegree;
+        body->SetPosition(pos[0] + std::sin(way) * dist, at[1], pos[2] + std::cos(way) * dist);
+        body->ResetDAPosition();
+        body->SetRotation(0.0f, way + 180.0f * kLiveDegree, 0.0f);
+    }
 }
 
 void LiveCommand(const std::string &line, long long at) {
@@ -177,6 +202,18 @@ void LiveCommand(const std::string &line, long long at) {
         }
         setup.tick = at;
         list->push_back(setup);
+        return;
+    }
+    if (op == "event") {
+        LocalRow::Setup setup;
+        words >> text >> setup.value;
+        if (!words) {
+            Say("live: refused: " + line);
+            return;
+        }
+        _putenv_s("DC2_ROW_SCRIPT", text.c_str());
+        setup.tick = at;
+        g_row.events.push_back(setup);
         return;
     }
     if (op == "mark" || op == "back" || op == "away") {
@@ -232,6 +269,20 @@ void LiveCommand(const std::string &line, long long at) {
         int   life = 1;
         words >> dist >> life;
         LiveMonsterBy(*player, dist, life);
+        return;
+    }
+    if (op == "near") {
+        float dist = 20.0f, side = 0.0f;
+        words >> dist >> side;
+        LiveNear(*player, dist, side);
+        return;
+    }
+    if (op == "wound") {
+        int life = 1;
+        words >> life;
+        if (CActiveMonster *monster = LiveNearest(*player)) {
+            monster->life = static_cast<decltype(monster->life)>(life);
+        }
         return;
     }
     CActionChara *body = coop::BodyOf(*player);
