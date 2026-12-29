@@ -73,6 +73,15 @@ constexpr std::int64_t kBlackNs = kWordNs;
 // The pane is one of them and has none that long after it was told, or after its load's end: a load is black by itself, one that hangs has no word.
 bool StoodStill(const ChangingPane &pane, std::int64_t told_ns, std::int64_t now);
 
+// The pane says why it stands still ("Waiting for <name>'s game..."): its game plays and has given no beat for kWordNs. Never in a load it said, and
+// as long again after the load's end; the moment a beat comes it is over. Any number of them.
+bool PaneWaits(const Ring &ring, int view, std::int64_t now);
+// A game's process is gone. Its pane stays, to join again: nobody ended it (a quit, like every end the game makes itself, says Ring::Ending first)
+// and its player was in a session; or it was started again from here and ended before it played.
+bool PaneStops(bool said_it_ends, int player, bool again_in_vain);
+// A stopped pane is worth keeping while somebody in the window plays the session it would join.
+bool SessionHere(const Ring &ring);
+
 // The first load is over: the game of every view in `views` (a bit each) plays (Ring::Plays), or is gone. Till then the first view has the window whole, so
 // nobody sees a half that cannot be played (DC1 FirstLoadPump, DCO-404 and 658). One out of its load that has shown no life for kWordNs is not waited for.
 bool EveryPanePlays(const Ring &ring, std::uint32_t views, std::int64_t now);

@@ -497,6 +497,10 @@ struct PartyShown {
 const PartyShown &PartyRowsShown();
 // Each frame's end (every loop's, the title's too): the party rows' pictures, a piece as its files are read (ui_native.hpp PicturesStep).
 void PartyPicturesFrame();
+// A split screen's pane (pane_words.cpp): the boxes its window shows when this game stands still or is gone, drawn ahead where the rows are drawn
+// (Draw) and given to the window at the frame's end (Frame: CoopSeamFrameEnd; while a frame is recorded nothing can be read).
+void PaneWordsDraw();
+void PaneWordsFrame();
 // A test's word for where a player is (the apart branch: one copy holds every player in one place): the kind of place and
 // its map, or nothing: where the players module says.
 void SetPartyPlaceChoice(PlayerNo player, std::optional<PlayerPlace> place);

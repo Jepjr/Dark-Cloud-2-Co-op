@@ -207,6 +207,7 @@ void CoopSeamViewPartyRows(int shown) {
         }
         return;
     }
+    PaneWordsDraw();
     const auto began = std::chrono::steady_clock::now();
     DrawRows(*view);
     if (const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(); ms > 5.0) {

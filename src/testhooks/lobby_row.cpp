@@ -27,6 +27,8 @@
 //   DC2_LOBBY_STORY=<f>:<flag>  the save's story flag set as the group's frame f is next, on every copy there: the story stands past a scene
 //   DC2_LOBBY_GUESTS=<n1,n1!,n2>  players nobody plays, in the host's lobby for its pictures: a step each time DC2_LOBBY_GUEST_FILE is there (which
 //                            is then gone): a new name takes the next seat, on a hero in turn; a name with ! is ready; with - its seat is open again
+//   DC2_LOBBY_NO_WAY=1       this PC's players whose games are on their way in have no way to the host, as their own games would say it (a picture of the lobby's word)
+//   DC2_LOBBY_STAND_FILE=<path>  the game of a pane past the first stands still, giving no beat, while the file is there; with "end" in it it ends as a crash does, with no word
 //   DC2_LOBBY_SHOT_FILE=<path>  this copy's picture once the file is there, which is then gone: a row writes it again for the next (at a moment of the group's, never at a frame it guesses)
 //   DC2_LOBBY_PADS<c>=<script>  copy c's presses on lobby events, never on a guess at another copy's pace (DC1 coop-sixticks:
 //                            coop-anchors, PressDue): an input script (platform\input_script.hpp) with "@event <regex>" lines,
@@ -91,6 +93,7 @@
 #include <regex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -102,12 +105,15 @@
 #include "coop/lobby/internet.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
+#include "coop/lobby/local_seats.hpp"
 #include "coop/lobby/room.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/seam/coop_seam.hpp"
+#include "coop/split/panes.hpp"
+#include "coop/split/ring.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/testhooks/players_row.hpp"
 #include "coop/testhooks/sleep_probe.hpp"
@@ -659,6 +665,21 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
                "asking=" + std::to_string(internet.asking ? 1 : 0) + " own=" + (internet.own_code.empty() ? "-" : internet.own_code) +
                    " strict=" + std::to_string(internet.strict ? 1 : 0) + " friend=" + (internet.friend_code.empty() ? "-" : internet.friend_code) +
                    " stage=" + FriendName(internet.friend_stage) + " port=" + (internet.port_line.empty() ? "-" : internet.port_line));
+    if (std::getenv("DC2_LOBBY_NO_WAY") != nullptr && lobby::LocalStarting() && split::ThisPane().ring != nullptr) { // DC2_LOBBY_NO_WAY
+        for (int view = split::ThisPane().view + 1; view < split::kViews; ++view) {
+            split::ThisPane().ring->SayNoWay(view, true);
+        }
+    }
+    for (const char *stand = std::getenv("DC2_LOBBY_STAND_FILE"); stand != nullptr && split::ThisPane().view > 0 && std::filesystem::exists(stand);) { // DC2_LOBBY_STAND_FILE
+        std::string word;
+        std::getline(std::ifstream(stand), word);
+        if (word == "end") {
+            std::error_code none;
+            std::filesystem::remove(stand, none);
+            std::_Exit(1); // (nothing said, nothing let go)
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
     if (!g_lobby_row.shot_file.empty() && std::filesystem::exists(g_lobby_row.shot_file)) { // DC2_LOBBY_SHOT_FILE
         std::error_code gone;
         if (std::filesystem::remove(g_lobby_row.shot_file, gone); gone) { // (once, where it cannot be taken away)

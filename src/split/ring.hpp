@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "coop/core/max_players.hpp"
 
@@ -19,6 +20,23 @@ namespace coop::split {
 
 inline constexpr int kViews = kMaxPlayers; // one pane a player, every player on this PC (design-principles H)
 inline constexpr int kSlots = 3;           // DC1's triple buffer: one being written, one newest, one being read
+
+// What the window says in a pane whose game cannot draw. Its letters are the game's, which the window has none of: each pane's game draws both
+// ahead, while it plays (view pane_words.cpp).
+enum class PaneWord : int { kWaits, kStopped, kCount };
+inline constexpr std::size_t kWordPixels = 1600 * 480; // the largest box: a pane's as high as a 4K display's is some 1450 wide
+
+// How a pane's game is started once more after it ended by itself: the game it was in, as it joined it (local_play.hpp SplitAsk), and its player.
+struct AgainWords {
+    std::string   join; // "" none said
+    bool          by_code = false;
+    int           asker_port = 0;
+    std::uint64_t who = 0;
+    std::string   profile;
+    int           hero = -1;
+    int           language = 0;
+    bool          operator==(const AgainWords &) const = default;
+};
 
 // A picture's identity, written with it.
 struct FrameTag {
@@ -116,6 +134,17 @@ public:
     void SayHosts(int view, bool hosts); // its copy's word: the session is its own, and ends with it
     bool Hosts(int view) const;
     bool There(int view) const; // it has a copy, which neither left nor says it ends
+    // Its game ended by itself and its pane stays, to join again (the window's word, with SetLeft): its controller is still its player's.
+    void SetStopped(int view, bool stopped);
+    bool Stopped(int view) const;
+    // Its copy's words: how it is started again; and that its way to the host has none yet (lobby NoWayYet).
+    void       SayAgain(int view, const AgainWords &words);
+    AgainWords Again(int view) const; // (join "": none, or being said now)
+    void       SayNoWay(int view, bool none);
+    bool       NoWay(int view) const;
+    // A box of the pane's (PaneWord), as its game drew it: RGBA, alpha 0xFF whole. Read gives one past `seen`, whole, or nothing now.
+    bool SayWord(int view, PaneWord word, std::uint32_t width, std::uint32_t height, const std::uint8_t *rgba); // (false: too large)
+    bool ReadWord(int view, PaneWord word, std::uint32_t &seen, std::uint32_t &width, std::uint32_t &height, std::vector<std::uint8_t> &rgba) const;
     // Its game is in a load: its screen dark, or the game's loading card (the window takes a new layout only then: panes.hpp).
     void         SetLoading(int view, bool loading);
     bool         Loading(int view) const;
@@ -169,6 +198,7 @@ public:
 private:
     Ring() = default;
     std::uint8_t *SlotPixels(int view, int slot) const;
+    std::uint8_t *WordPixels(int view, PaneWord word) const;
     void          Fresh(int view);
 
     void         *mapping_ = nullptr;

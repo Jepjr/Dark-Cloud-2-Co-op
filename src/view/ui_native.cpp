@@ -645,9 +645,9 @@ struct HeldMessage {
     int                      pointer_x = 0, pointer_y = 0, pointer_time = 0;
     int                      drawn_frame = -2; // (none)
 };
-// The two message objects that view's boxes are drawn with (made at the first box).
+// The message objects that view's boxes are drawn with (each made at its first box): the last, for a box nobody sees here.
 struct Messages {
-    HeldMessage window, question;
+    HeldMessage window, question, picture;
 };
 Messages g_messages; // LOCAL, lifetime: process
 
@@ -781,6 +781,112 @@ Box MessageWindow(const char *text, int y) {
     mes.cursor_on = false;
     mes.SetMsgCursor(-1);
     return Drawn(g_messages.window, text, y);
+}
+
+namespace {
+
+// LOCAL, lifetime: process. The two pictures one box is drawn on, there from its draw to its read: over black and over white, so what is seen
+// through it can be told from its own colours.
+struct BoxPictures {
+    gfx::TextureHandle on[2] = {gfx::kNullTexture, gfx::kNullTexture};
+    int                rest = 0; // read: the frames till they go, as a frame that drew on them may be shown again (between two ticks)
+};
+BoxPictures g_box_pictures;
+
+void LetBoxPicturesGo() {
+    for (gfx::TextureHandle &each : g_box_pictures.on) {
+        if (each != gfx::kNullTexture) {
+            gfx::DestroyTexture(std::exchange(each, gfx::kNullTexture));
+        }
+    }
+}
+
+} // namespace
+
+std::string BoxPictureLook() {
+    const gfx::LogicalMapping screen = gfx::GetLogicalMapping(gfx::kMainTarget);
+    return std::to_string(screen.pixel_width) + "x" + std::to_string(screen.pixel_height) + " " + ButtonGlyphsStyle();
+}
+
+bool BoxPictureDraw(const char *text) {
+    if (!gfx::Recording() || g_box_pictures.rest > 0) {
+        return false;
+    }
+    const gfx::TextureHandle     before = gfx::CurrentRenderTarget();
+    const gfx::UiAnchorScope     unanchored(gfx::UiAnchor{});
+    constexpr int                kTop = 160; // (well inside the picture, wherever: it is cut out of it)
+    for (int i = 0; i < 2; ++i) {
+        gfx::TextureHandle &to = g_box_pictures.on[i];
+        if (to == gfx::kNullTexture) { // (a frame target: the letters are as large as this copy's screen has them)
+            to = gfx::CreateRenderTarget(static_cast<std::uint32_t>(gfx::LogicalWidth()), static_cast<std::uint32_t>(gfx::LogicalHeight()), true, false, true);
+        }
+        if (to == gfx::kNullTexture) {
+            LetBoxPicturesGo();
+            gfx::SetRenderTarget(before);
+            return false;
+        }
+        const std::uint8_t grey = i == 0 ? 0x00 : 0xFF;
+        const std::uint8_t ground[4] = {grey, grey, grey, 0xFF};
+        gfx::SetRenderTarget(to);
+        gfx::Clear(true, ground, true, 1.0f);
+        CDC2Mes &mes = Message(g_messages.picture, MENU_SCRIPT_MES_GENERAL_2);
+        mes.cursor_on = false;
+        mes.SetMsgCursor(-1);
+        Drawn(g_messages.picture, text, kTop);
+    }
+    gfx::SetRenderTarget(before);
+    return true;
+}
+
+void BoxPictureRest() {
+    if (g_box_pictures.rest > 0 && !gfx::InFrame() && !gfx::Recording() && --g_box_pictures.rest == 0) {
+        LetBoxPicturesGo();
+    }
+}
+
+bool BoxPictureRead(BoxPicture &picture) {
+    constexpr int kRest = 30;
+    if (gfx::InFrame() || gfx::Recording() || g_box_pictures.on[0] == gfx::kNullTexture || g_box_pictures.rest > 0) {
+        return false;
+    }
+    std::vector<std::uint8_t> black, white;
+    std::uint32_t             w = 0, h = 0, white_w = 0, white_h = 0;
+    if (!gfx::ReadbackTexture(g_box_pictures.on[0], black, w, h) || !gfx::ReadbackTexture(g_box_pictures.on[1], white, white_w, white_h) || w == 0 || h == 0 || w != white_w || h != white_h ||
+        black[0] != 0 || white[0] != 0xFF) { // (its first corner is its ground once it is rendered)
+        return false;
+    }
+    // What shows of the ground there: all of it 0, none of it 255.
+    const auto covers = [&](std::uint32_t x, std::uint32_t y) {
+        const std::size_t at = (static_cast<std::size_t>(y) * w + x) * 4;
+        return std::clamp(255 - (white[at + 1] - black[at + 1]), 0, 255);
+    };
+    std::uint32_t left = w, right = 0, top = h, bottom = 0;
+    for (std::uint32_t y = 0; y < h; ++y) {
+        for (std::uint32_t x = 0; x < w; ++x) {
+            if (covers(x, y) > 2) {
+                left = std::min(left, x), right = std::max(right, x + 1), top = std::min(top, y), bottom = std::max(bottom, y + 1);
+            }
+        }
+    }
+    g_box_pictures.rest = kRest;
+    picture = {};
+    if (left >= right) {
+        return true; // (nothing drawn: the caller hears it as a box of no size)
+    }
+    picture.width = right - left;
+    picture.height = bottom - top;
+    picture.rgba.reserve(static_cast<std::size_t>(picture.width) * picture.height * 4);
+    for (std::uint32_t y = top; y < bottom; ++y) {
+        for (std::uint32_t x = left; x < right; ++x) {
+            const int           cover = covers(x, y);
+            const std::uint8_t *from = &black[(static_cast<std::size_t>(y) * w + x) * 4];
+            for (int c = 0; c < 3; ++c) {
+                picture.rgba.push_back(cover == 0 ? 0 : static_cast<std::uint8_t>(std::min(255, from[c] * 255 / cover)));
+            }
+            picture.rgba.push_back(static_cast<std::uint8_t>(cover)); // (a texture of the renderer: 0xFF is opaque, not the GS 0x80)
+        }
+    }
+    return true;
 }
 
 Box ListWindow(float w, float h, int y, std::span<const ListLine> lines, int pointer, float margin) {

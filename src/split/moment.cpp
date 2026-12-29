@@ -126,10 +126,35 @@ bool StoodStill(const ChangingPane &pane, std::int64_t told_ns, std::int64_t now
     return pane.there && pane.turn.w > 0 && !pane.ready && !pane.loading && now - std::max(told_ns, pane.loaded_ns) > kBlackNs;
 }
 
+namespace {
+
+// Its copy has shown no life for kWordNs, out of any load.
+bool Hangs(const Ring &ring, int view, std::int64_t now) {
+    return ring.Player(view) != 0 && !ring.Loading(view) && ring.BeatNs(view) != 0 && now - std::max(ring.BeatNs(view), ring.LoadedNs(view)) > kWordNs;
+}
+
+} // namespace
+
+bool PaneWaits(const Ring &ring, int view, std::int64_t now) {
+    return ring.Plays(view) && Hangs(ring, view, now);
+}
+
+bool PaneStops(bool said_it_ends, int player, bool again_in_vain) {
+    return again_in_vain || (!said_it_ends && player != 0);
+}
+
+bool SessionHere(const Ring &ring) {
+    for (int v = 0; v < kViews; v++) {
+        if (ring.There(v) && ring.Player(v) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool EveryPanePlays(const Ring &ring, std::uint32_t views, std::int64_t now) {
     for (int v = 0; v < kViews; v++) {
-        const bool hangs = ring.Player(v) != 0 && !ring.Loading(v) && ring.BeatNs(v) != 0 && now - std::max(ring.BeatNs(v), ring.LoadedNs(v)) > kWordNs;
-        if ((views >> v & 1u) != 0 && !ring.Left(v) && !ring.Plays(v) && !hangs) {
+        if ((views >> v & 1u) != 0 && !ring.Left(v) && !ring.Plays(v) && !Hangs(ring, v, now)) {
             return false;
         }
     }

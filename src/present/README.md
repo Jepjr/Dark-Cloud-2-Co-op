@@ -8,5 +8,7 @@ writes no game state; only the window, which has no game, draws.
 - split_window.cpp: DC2_SPLIT_WINDOW=<session>: the window itself, the exe with no game loaded (CoopSeamSplitWindow): it starts a game a pane,
   each past the first with its seat's own save folder (local-p<seat>),
   takes the display settings any pane's player chose (split\display_set), lays the panes out (split\panes), draws each view's newest picture and the line between, and ends when the first pane's game does.
+  A pane whose game gives no beat for 5 s keeps its last picture, darkened, with a box; one whose game ended by itself is black, with a box and the button that
+  starts it again for the same player (pane-notes). A quit says Ring::Ending first, and its space goes to the others.
   A moment everyone in the window is in (split\moment) has one view across it, the other games running on unseen: MomentStep makes the change, there and back, on a dark
   picture or under a dip of 8 frames.

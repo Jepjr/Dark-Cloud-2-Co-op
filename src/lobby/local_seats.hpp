@@ -7,12 +7,14 @@
 // StepPlayingGuestSeats, HandOffPlaying): once every new player here is ready their games start and join the game under way as a friend's does; the page closed before that, their seats are free.
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "coop/session/lobby_wire.hpp"
+#include "coop/split/ring.hpp"
 
 namespace coop::lobby {
 
@@ -51,6 +53,17 @@ bool LocalStarting();
 std::optional<int> LocalSeatFor(std::uint64_t who);
 void               LocalSeatCame(int seat);
 
+
+// At a joining PC: the lowest seat here whose game is on its way in and finds no way to the host yet (view says so in the window).
+std::optional<int> LocalNoWay();
+// This copy was started for a seat and asks the host for it: whether it has no way to the host yet (DC1 WindowPunchTick: its own internet address not
+// known in 4 s, or no answer in 20 s). It goes on asking; in its seat, it has one.
+inline constexpr std::chrono::seconds kOwnCodeWait{4}, kHostWait{20};
+constexpr bool NoWayYet(bool seated, bool wants_own_code, std::chrono::steady_clock::duration asking) {
+    return !seated && asking > (wants_own_code ? kOwnCodeWait : kHostWait);
+}
+// This copy's own words for its game started once more after it ended by itself (split AgainWords), its player in that hero; none at the host's own.
+split::AgainWords AgainAs(int hero);
 
 // At a joining PC the same, in its lobby (DC1 coop_lobby_seats.ipp StepGuestLocalPads): the seat is the host's to give, so this copy asks for it, and
 // goes on asking till that player's own copy is there. Their games start as the host starts (HandOffGuestLocals), and join its game as this copy did.

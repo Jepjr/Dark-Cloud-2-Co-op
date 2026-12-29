@@ -207,6 +207,9 @@ std::string HolderWords(int hero) {
 
 std::string Words() {
     const lobby::RoomNow &now = RoomOf();
+    if (const std::optional<int> seat = lobby::LocalNoWay()) { // (its game goes on trying: gone the moment it is in, or is given up)
+        return lobby::LocalSeat(*seat).say.profile + " can't reach the host yet.\nThe host may need UPnP or a forwarded port.";
+    }
     if (now.room.waits != JoinWait::kNone) { // (ready, in a game under way: why it is not in yet stands as long as it waits)
         return std::string(JoinWaitLineOf(now.room.waits).words);
     }
@@ -368,12 +371,13 @@ float TabW(const CardPlace &place) {
 // the left, as far as the tab.
 void DrawState(int s, const SeatView &view, const CardPlace &place) {
     const float       end = place.bar_x + place.bar_w, most = end - (place.bar_x - kTabOut + TabW(place) + kPlateGap);
-    const char *const word = StateWord(view.ready);
+    const bool        comes = lobby::LocalStarting() && lobby::LocalSeatWaits(s); // (its game is on its way in: mockup 1228\7)
+    const char *const word = comes ? "Joining" : StateWord(view.ready);
     const float       w = std::min(most, std::max(StatePlateW(StateWord(false)), StatePlateW(word)));
     const std::string shown = Fitted(word, w - 2.0f * kPlateInset + 0.5f);
     ui::CostumeBar(end - w, RowY(0), w, kLineH, ui::Lit::kOwn);
     g_screen.shown.state[s - 1] = B(ui::Text(end - (w + ui::TextWidth(shown.c_str(), ui::TextSize::Name)) / 2.0f, RowY(0) + kTextDown, shown.c_str(),
-                                             view.ready ? ui::kPicked : ui::kDimWords, ui::TextSize::Name));
+                                             view.ready && !comes ? ui::kPicked : ui::kDimWords, ui::TextSize::Name));
 }
 
 // A player's number and name; a player with no profile is named by the number alone (lobby local_seats.cpp: "Player 2").

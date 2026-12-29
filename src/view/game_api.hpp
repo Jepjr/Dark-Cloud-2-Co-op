@@ -43,6 +43,7 @@ void ResetEyeView(CActionChara *chara);
 #include "render/renderer.hpp" // camera.cpp OwnViewBack: mgPortCutInterpolation
 #include "render/texture_runtime.hpp"
 #include "texture_color.hpp"
+#include "button_glyphs.hpp" // ui_native.cpp BoxPictureLook: ButtonGlyphsStyle, the look of the buttons now
 // menu.cpp (a player's own menu and pause): DngStatus and its modes, MenuArg, the dungeon's DngMainKey, DngStep and DngMainDraw,
 // mgFrameRate, mgActiveLighting, MenuFrameTex with mgPortRenderTarget and
 // gfx::BlitTexture (the backdrop the game's MenuCapture makes), GamePad__2 and PadCtrl (CPadControl::Update), GetMainScene,

@@ -11,10 +11,12 @@ namespace coop::split {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x32435053; // 'SPC2'
-constexpr std::uint32_t kVersion = 12; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats); 9: the device a view's sound plays on (speaker-follows); 10: the lobby in play (split-join-in-play); 11: a view plays (split-first-load); 12: a view hosts (split-four)
+constexpr std::uint32_t kVersion = 13; // 2: the reader's request, a picture's stages (s11-split-pace); 3: the window's words (s11-split-window); 4: the layout chosen, a view's load (s11-split-lobby); 5: the first pane's game, not its port alone (s11-split-way-in); 6: the display settings (s11-one-display); 7: a view's moment (s11-scene-across); 8: the window is up (local-seats); 9: the device a view's sound plays on (speaker-follows); 10: the lobby in play (split-join-in-play); 11: a view plays (split-first-load); 12: a view hosts (split-four); 13: a pane's own words, and its game started again (pane-notes)
 constexpr int           kPadBytes = 256;
 constexpr int           kSoundBytes = 256;
 constexpr int           kGameBytes = 32; // (an address with its port is 21 letters at most, a code 11)
+constexpr int           kNameBytes = 64; // (a profile's name: 16 letters at most)
+constexpr int           kWords = static_cast<int>(PaneWord::kCount);
 constexpr int           kDisplayBytes = 1024; // (the set is some 230 letters)
 
 struct Slot {
@@ -57,6 +59,19 @@ struct Ring::Header {
         char                       pad[kPadBytes];
         std::atomic<std::uint32_t> sound_lock; // odd while sound is being written
         char                       sound[kSoundBytes];
+        std::atomic<std::uint32_t> stopped;    // 1: its game ended by itself, its pane stays
+        std::atomic<std::uint32_t> no_way;     // 1: its copy finds no way to the host yet
+        std::atomic<std::uint32_t> again_lock; // odd while the next is being written
+        struct Again {
+            char          join[kGameBytes], profile[kNameBytes];
+            std::uint32_t by_code;
+            std::int32_t  asker_port, hero, language;
+            std::uint64_t who;
+        } again;
+        struct Word {
+            std::atomic<std::uint32_t> lock; // odd while it is being written; a new value is a new box; 0 none
+            std::uint32_t              width, height;
+        } word[kWords];
         std::atomic<std::uint32_t> key_lock;  // odd while keys are being written; a new value is new keys
         Ring::Keys                 keys;
         Slot                       slots[kSlots];
@@ -86,6 +101,11 @@ std::size_t HeadBytes() {
 }
 
 } // namespace
+
+// A mapping's bytes: the header, each view's slots, each view's boxes.
+static std::size_t AllBytes(std::uint64_t slot_bytes) {
+    return HeadBytes() + slot_bytes * kSlots * kViews + kWordPixels * 4 * kWords * kViews;
+}
 
 std::int64_t NowNs() {
     LARGE_INTEGER now, rate;
@@ -124,7 +144,7 @@ std::unique_ptr<Ring> Ring::Open(const std::string &session, std::uint64_t slot_
     *their_slot_bytes = 0;
     const std::string   name = "Local\\dc2_split_" + session;
     const std::uint64_t slot_bytes = slot_pixels * 4;
-    const std::uint64_t total = HeadBytes() + slot_bytes * kSlots * kViews;
+    const std::uint64_t total = AllBytes(slot_bytes);
     HANDLE mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, static_cast<DWORD>(total >> 32),
                                         static_cast<DWORD>(total & 0xffffffffu), name.c_str());
     if (mapping == nullptr) {
@@ -185,7 +205,11 @@ Ring::~Ring() {
 }
 
 std::size_t Ring::Bytes() const {
-    return HeadBytes() + slot_bytes_ * kSlots * kViews;
+    return AllBytes(slot_bytes_);
+}
+
+std::uint8_t *Ring::WordPixels(int view, PaneWord word) const {
+    return base_ + HeadBytes() + slot_bytes_ * kSlots * kViews + kWordPixels * 4 * (static_cast<std::size_t>(view) * kWords + static_cast<std::size_t>(word));
 }
 
 std::uint8_t *Ring::SlotPixels(int view, int slot) const {
@@ -221,7 +245,10 @@ void Ring::Fresh(int view) {
     v.hosts.store(0);
     v.moment.store(0);
     v.moment_ns.store(0);
+    v.no_way.store(0);
     SaySound(view, "");
+    SayAgain(view, {});
+    v.stopped.store(0);
     v.left.store(0);
 }
 
@@ -312,6 +339,68 @@ std::string Ring::Sound(int view) const {
     return (lock & 1u) == 0 && v.sound_lock.load() == lock ? std::string(device) : std::string();
 }
 
+void Ring::SayAgain(int view, const AgainWords &words) { // (the view's copy alone writes it)
+    Header::View       &v = header_->view[view];
+    Header::View::Again said{};
+    std::memcpy(said.join, words.join.data(), std::min(words.join.size(), sizeof said.join - 1));
+    std::memcpy(said.profile, words.profile.data(), std::min(words.profile.size(), sizeof said.profile - 1));
+    said.by_code = words.by_code ? 1 : 0;
+    said.asker_port = words.asker_port;
+    said.hero = words.hero;
+    said.language = words.language;
+    said.who = words.who;
+    const std::uint32_t writing = v.again_lock.load() | 1u; // (left odd by a copy that ended inside its write: written over)
+    v.again_lock.store(writing);
+    v.again = said;
+    v.again_lock.store(writing + 1);
+}
+
+AgainWords Ring::Again(int view) const {
+    const Header::View       &v = header_->view[view];
+    const std::uint32_t       lock = v.again_lock.load();
+    const Header::View::Again said = v.again;
+    if ((lock & 1u) != 0 || v.again_lock.load() != lock) {
+        return {};
+    }
+    return {.join = said.join, .by_code = said.by_code != 0, .asker_port = said.asker_port, .who = said.who, .profile = said.profile, .hero = said.hero, .language = said.language};
+}
+
+bool Ring::SayWord(int view, PaneWord word, std::uint32_t width, std::uint32_t height, const std::uint8_t *rgba) {
+    const std::size_t pixels = static_cast<std::size_t>(width) * height;
+    if (pixels == 0 || pixels > kWordPixels) {
+        return false;
+    }
+    Header::View::Word &said = header_->view[view].word[static_cast<int>(word)];
+    const std::uint32_t writing = said.lock.load() | 1u;
+    said.lock.store(writing);
+    said.width = width;
+    said.height = height;
+    std::memcpy(WordPixels(view, word), rgba, pixels * 4);
+    said.lock.store(writing + 1);
+    return true;
+}
+
+bool Ring::ReadWord(int view, PaneWord word, std::uint32_t &seen, std::uint32_t &width, std::uint32_t &height, std::vector<std::uint8_t> &rgba) const {
+    const Header::View::Word &said = header_->view[view].word[static_cast<int>(word)];
+    const std::uint32_t       lock = said.lock.load();
+    if (lock == seen || (lock & 1u) != 0) {
+        return false;
+    }
+    width = said.width;
+    height = said.height;
+    const std::size_t pixels = static_cast<std::size_t>(width) * height;
+    if (pixels == 0 || pixels > kWordPixels) {
+        return false;
+    }
+    const std::uint8_t *const at = WordPixels(view, word);
+    rgba.assign(at, at + pixels * 4);
+    if (said.lock.load() != lock) {
+        return false;
+    }
+    seen = lock;
+    return true;
+}
+
 void Ring::SetKeys(int view, const Keys &keys) {
     Header::View &v = header_->view[view];
     v.key_lock.fetch_add(1);
@@ -338,6 +427,10 @@ void          Ring::SayPlayer(int view, int number) { header_->view[view].player
 int           Ring::Player(int view) const { return static_cast<int>(header_->view[view].player.load()); }
 void          Ring::SetLeft(int view, bool left) { header_->view[view].left.store(left ? 1 : 0); }
 bool          Ring::Left(int view) const { return header_->view[view].left.load() != 0; }
+void          Ring::SetStopped(int view, bool stopped) { header_->view[view].stopped.store(stopped ? 1 : 0); }
+bool          Ring::Stopped(int view) const { return header_->view[view].stopped.load() != 0; }
+void          Ring::SayNoWay(int view, bool none) { header_->view[view].no_way.store(none ? 1 : 0); }
+bool          Ring::NoWay(int view) const { return header_->view[view].no_way.load() != 0; }
 void          Ring::SetLoading(int view, bool loading) {
     if (!loading && header_->view[view].loading.load() != 0) {
         header_->view[view].loaded_ns.store(NowNs());

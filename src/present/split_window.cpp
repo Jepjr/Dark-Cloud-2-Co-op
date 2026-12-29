@@ -4,8 +4,11 @@
 // CoopSeamSplitWindow in main.cpp's Run takes it. It lays the panes out (split\panes.hpp), takes every view's newest picture from the
 // session's ring each frame and asks each for its next (split\reader.hpp), draws each in its pane, pixel for pixel, and the 2-pixel
 // line inside the pane to its left or above. The keys held in it go to the first pane's game (DCO-310); each pane is given a
-// controller to open. A pane whose game ended gives its space to the others at once; the host's game ending, or the window
+// controller to open. A pane whose player quit gives its space to the others at once; the host's game ending, or the window
 // closed, ends every copy (split::WindowEnds).
+// A pane that stands still says why (pane-notes; mockups 1228\5a and 5b): its game gives no beat (split::PaneWaits), so its last picture stays, darkened,
+// "Waiting for <name>'s game..." in it; its game ended by itself (split::PaneStops), so it is black, "<name>'s game has stopped." and the button by
+// which this window starts that game once more, for the same player. The boxes are that game's own, drawn ahead (view pane_words.cpp).
 //   DC2_SPLIT_WINDOW=<session>  this process is the window of that session; "new": of one of its own name
 //   DC2_SPLIT_PLAYERS=<n>       the copies it starts, 1 to kMaxPlayers (2): each its own exe and arguments, --offscreen and its
 //                               pane's size, DC2_SPLIT=<session>, DC2_SPLIT_VIEW=<pane>; 0: none, its panes are the views that
@@ -19,6 +22,7 @@
 //   DC2_SPLIT_SHOT=<n>:<path>   the composed frame written as a PNG at the <n>th second every pane has had a picture
 //   DC2_SPLIT_SHOT=ask:<file>  the same whenever that file is there: its text is the PNG's path, and it is taken away
 //   DC2_SPLIT_KEY=<n>:<scancode>  that key held for the first pane in that second
+//   DC2_SPLIT_AGAIN=<file>      a stopped pane's button, whenever that file is there (it is taken away)
 //   DC2_SPLIT_DISPLAY=<w>x<h>   a headless window takes the size or fullscreen its display settings ask for, on a display of that size
 // Its display settings are its panes' (split\display_set.hpp): what any pane's player changes on PC SETTINGS' Display page it takes, as
 // the port's own window does (DisplayApply), presents by (V-Sync), and draws no faster than (Frame cap).
@@ -57,9 +61,16 @@ namespace coop {
 namespace {
 
 constexpr int          kLine = 2;                 // CONST. The line between panes, in pixels (split-layouts 01 to 03; DC1's)
+constexpr std::uint8_t kWaitsGrey = 0x33;         // CONST. How bright a waiting pane's last picture is, of 0x80 (mockup 1228\5a: 0.4)
 constexpr std::uint8_t kLineGrey = 0x10;          // CONST. Its grey (DC1's)
 constexpr std::int64_t kCloseNs = 10'000'000'000; // CONST. How long the closing window waits for its copies to end themselves (DC1's)
 constexpr std::int64_t kPadsNs = 1'000'000'000;   // CONST. How often it looks for controllers that came or went
+
+// A box of a pane's game (split::PaneWord), in its texture.
+struct WordBox {
+    gfx::TextureHandle texture = gfx::kNullTexture;
+    std::uint32_t      width = 0, height = 0, seen = 0;
+};
 
 // A picture of a pane's game, in its texture.
 struct Picture {
@@ -83,6 +94,16 @@ struct ViewPane : Picture {
     int                grey = -1;      // how bright its last picture of the old size was, out of its load (0 to 255; -1 none)
     bool               still = false;  // it gave no picture for a moment's change (split::StoodStill): not the view across again while anyone says a moment
     long long          fresh = 0, unfit = 0;
+    WordBox            words[static_cast<int>(split::PaneWord::kCount)];
+    bool               waits = false;   // its game gives no beat (split::PaneWaits)
+    bool               stopped = false; // its game ended by itself: it stays, to join again
+    bool               again = false;   // that game was started once more, and has not played since
+    std::uint32_t      again_pid = 0;
+    split::AgainWords  how;             // how it is started
+    SDL_Gamepad       *button = nullptr; // its player's controller, read here while it is stopped
+    bool               held = true;      // ... its button was down at the last look
+    // It has a game that runs, or is on its way for the first time.
+    bool Live() const { return there && !stopped; }
 };
 
 struct SplitWindow {
@@ -167,9 +188,14 @@ int Shown(const SplitWindow &w) {
     return static_cast<int>(std::count_if(std::begin(w.panes), std::end(w.panes), [](const ViewPane &p) { return p.there; }));
 }
 
-// The first pane there (split::FirstView, of the panes laid out; 0 before any is).
+// Those with a game.
+int Playing(const SplitWindow &w) {
+    return static_cast<int>(std::count_if(std::begin(w.panes), std::end(w.panes), [](const ViewPane &p) { return p.Live(); }));
+}
+
+// The first pane there with a game (split::FirstView, of the panes laid out; 0 before any is).
 int First(const SplitWindow &w) {
-    const auto at = std::find_if(std::begin(w.panes), std::end(w.panes), [](const ViewPane &p) { return p.there; });
+    const auto at = std::find_if(std::begin(w.panes), std::end(w.panes), [](const ViewPane &p) { return p.Live(); });
     return at != std::end(w.panes) ? static_cast<int>(at - std::begin(w.panes)) : 0;
 }
 
@@ -197,7 +223,7 @@ int AcrossNow(const SplitWindow &w) {
     }
     std::vector<split::MomentPane> panes;
     for (int v = 0; v < split::kViews; v++) {
-        panes.push_back({w.panes[v].there, w.ring->Player(v), split::MomentOf(w.ring->Moment(v)), w.ring->MomentNs(v), w.panes[v].still,
+        panes.push_back({w.panes[v].Live(), w.ring->Player(v), split::MomentOf(w.ring->Moment(v)), w.ring->MomentNs(v), w.panes[v].still,
                          w.ring->Loading(v), w.ring->LoadedNs(v)});
     }
     return split::AcrossPane(panes, w.moment ? w.next_across : w.across, split::NowNs());
@@ -255,10 +281,10 @@ void TakeLayout(SplitWindow &w) {
     }
     std::vector<split::LoadingPane> panes;
     for (int v = 0; v < split::kViews; v++) {
-        panes.push_back({w.panes[v].there, w.ring->Loading(v), w.ring->LoadedNs(v)});
+        panes.push_back({w.panes[v].Live(), w.ring->Loading(v), w.ring->LoadedNs(v)});
     }
     const int loading = split::PanesInOneLoad(panes, split::NowNs());
-    if (loading == 0 || loading < Shown(w)) {
+    if (loading == 0 || loading < Playing(w)) {
         return;
     }
     w.next = static_cast<split::Layout>(chosen);
@@ -272,7 +298,7 @@ void TakeLayout(SplitWindow &w) {
 // A pane of the change as it stands now.
 split::ChangingPane Changing(const SplitWindow &w, int view) {
     split::ChangingPane pane = w.panes[view].change;
-    pane.there = w.panes[view].there;
+    pane.there = w.panes[view].Live();
     pane.loading = w.ring->Loading(view);
     pane.loaded_ns = w.ring->LoadedNs(view);
     pane.at = w.panes[view].at;
@@ -365,7 +391,7 @@ void TakeMoment(SplitWindow &w) {
     }
     bool said = false;
     for (int v = 0; v < split::kViews; v++) {
-        said = said || (w.panes[v].there && split::MomentOf(w.ring->Moment(v)).kind != split::MomentKind::kNone);
+        said = said || (w.panes[v].Live() && split::MomentOf(w.ring->Moment(v)).kind != split::MomentKind::kNone);
     }
     for (ViewPane &pane : w.panes) {
         pane.still = pane.still && said;
@@ -394,7 +420,7 @@ void TakeMoment(SplitWindow &w) {
 // Every pane shown has given a picture since the change began, and each is dark.
 bool Dark(const SplitWindow &w) {
     return std::all_of(std::begin(w.panes), std::end(w.panes),
-                       [](const ViewPane &p) { return !p.there || p.at.w == 0 || (p.lit >= 0 && p.lit <= split::kDarkLit); });
+                       [](const ViewPane &p) { return !p.Live() || p.at.w == 0 || (p.lit >= 0 && p.lit <= split::kDarkLit); });
 }
 
 // Each frame of a moment's change. The games go on in their old places till the window is dark, by itself or by the dip; then they are told their
@@ -404,7 +430,7 @@ void MomentStep(SplitWindow &w) {
     const std::int64_t now = split::NowNs();
     for (int v = 0; v < split::kViews && !w.told && w.dip < split::kDipFull; v++) { // (told, or the dip full: the window is dark)
         const ViewPane &pane = w.panes[v];
-        if (pane.there && pane.at.w > 0 && pane.live_ns != 0 && !w.ring->Loading(v)) {
+        if (pane.Live() && pane.at.w > 0 && pane.live_ns != 0 && !w.ring->Loading(v)) {
             w.still_ns = std::max(w.still_ns, now - std::max(w.ring->LoadedNs(v), pane.live_ns));
         }
     }
@@ -445,7 +471,7 @@ void MomentStep(SplitWindow &w) {
     const auto ms = [](std::int64_t ns) { return static_cast<long long>(ns / 1'000'000); };
     bool       in_load = false, loaded = false; // (of the panes shown now: a load that began before their new pictures came kept the window black through it)
     for (int v = 0; v < split::kViews; v++) {
-        const bool shown = w.panes[v].there && w.panes[v].at.w > 0;
+        const bool shown = w.panes[v].Live() && w.panes[v].at.w > 0;
         in_load = in_load || (shown && w.ring->Loading(v));
         loaded = loaded || (shown && w.ring->LoadedNs(v) > w.laid_ns);
     }
@@ -455,7 +481,20 @@ void MomentStep(SplitWindow &w) {
     LayOut(w, w.next_across);
 }
 
-// Its game ended: its space goes to the others (DCO-314), or the window ends with it (split::WindowEnds).
+// Its box or its controller is read here no more.
+void LetGo(ViewPane &pane, bool boxes) {
+    if (pane.button != nullptr) {
+        SDL_CloseGamepad(std::exchange(pane.button, nullptr));
+    }
+    for (WordBox &box : pane.words) {
+        if (boxes && box.texture != gfx::kNullTexture) {
+            gfx::DestroyTexture(std::exchange(box.texture, gfx::kNullTexture));
+        }
+    }
+}
+
+// Its game ended: it stays, to join again (split::PaneStops), or its space goes to the others (DCO-314), or the window ends with it
+// (split::WindowEnds).
 void Gone(SplitWindow &w, int view) {
     ViewPane &pane = w.panes[view];
     if (!pane.there || w.ring->Left(view)) {
@@ -464,17 +503,31 @@ void Gone(SplitWindow &w, int view) {
     const bool       first = view == First(w);
     std::vector<int> left;
     for (int v = 0; v < split::kViews; v++) {
-        if (v != view && w.panes[v].there) {
+        if (v != view && w.panes[v].Live()) {
             left.push_back(w.ring->Player(v));
         }
     }
     const bool ends = split::WindowEnds(first, w.ring->Hosts(view), left);
-    LogLine("split-window: pane %d's game ended%s", view, ends ? ": the window closes with it" : "");
+    const bool stops = !ends && split::PaneStops(w.ring->EndingNs(view) != 0, w.ring->Player(view), pane.again);
+    LogLine("split-window: pane %d's game ended%s", view, ends ? ": the window closes with it" : stops ? " by itself: its pane stays, to join again" : "");
+    w.ring->SetStopped(view, stops);
     w.ring->SetLeft(view, true);
     if (ends) {
         w.ring->Close();
+    } else if (stops) {
+        if (const split::AgainWords how = w.ring->Again(view); !how.join.empty()) {
+            pane.how = how;
+        }
+        pane.stopped = pane.held = w.changed = true;
+        pane.again = pane.waits = pane.still = false;
+        pane.shown = pane.next.shown = {};
+        w.moment = false; // (LayOut asks the panes left anew)
+        if (std::exchange(w.turning, false)) {
+            Blank(w);
+        }
     } else {
         pane.there = false;
+        LetGo(pane, true);
         w.changed = true;
         w.moment = false; // (LayOut asks the panes left anew)
         if (std::exchange(w.turning, false)) { // (it goes on for those left, in their own layout)
@@ -482,6 +535,126 @@ void Gone(SplitWindow &w, int view) {
         }
         w.layout = split::LayoutsFor(Shown(w)).front(); // (the count's own layout for those left: DC1 SplitViewQuits)
         w.ring->SetLayout(static_cast<int>(w.layout));
+    }
+}
+
+// A new game has the view: one that comes for the first time, or a stopped pane's started once more.
+void Comes(SplitWindow &w, int view) {
+    ViewPane &pane = w.panes[view];
+    w.beside = w.first == 0 ? Shown(w) > 1 : w.beside;
+    pane.there = w.changed = true;
+    pane.again = pane.stopped && pane.again && w.ring->Pid(view) == pane.again_pid; // (its own: should it end before it plays, it can be asked again)
+    pane.stopped = false;
+    LetGo(pane, !pane.again);
+    pane.shown = pane.next.shown = {}; // (nothing of the game that had this view before)
+    pane.after_ns = pane.live_ns = 0;
+    pane.lit = pane.grey = -1;
+    pane.still = pane.waits = false;
+    w.first |= w.handed ? 1u | 1u << view : 0u; // (every split's first load is the first view's, across: AcrossNow)
+}
+
+// Whether the button that its box shows is held: Start as its player has it set, on its own controller, or on the keyboard for a pane with none.
+bool ButtonHeld(SplitWindow &w, int view) {
+    ViewPane          &pane = w.panes[view];
+    const std::string &path = w.pads[static_cast<std::size_t>(view)].has;
+    if (path.empty()) {
+        const int    key = InputScancodeFromName(InputPrimaryBindingName("start"));
+        int          count = 0;
+        const bool  *held = SDL_GetKeyboardState(&count);
+        return SDL_GetKeyboardFocus() == WindowHandle() && held != nullptr && key > 0 && key < count && held[key];
+    }
+    if (pane.button != nullptr && !SDL_GamepadConnected(pane.button)) {
+        SDL_CloseGamepad(std::exchange(pane.button, nullptr));
+    }
+    int             count = 0;
+    SDL_JoystickID *ids = pane.button == nullptr ? SDL_GetGamepads(&count) : nullptr;
+    for (int i = 0; ids != nullptr && i < count && pane.button == nullptr; i++) {
+        const char *its = SDL_GetGamepadPathForID(ids[i]);
+        pane.button = its != nullptr && path == its ? SDL_OpenGamepad(ids[i]) : nullptr;
+    }
+    SDL_free(ids);
+    bool held = false;
+    for (const std::string &name : InputPadBindingNames("start")) {
+        const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(name.c_str());
+        held = held || (pane.button != nullptr && button != SDL_GAMEPAD_BUTTON_INVALID && SDL_GetGamepadButton(pane.button, button));
+    }
+    return held;
+}
+
+// The stopped pane's game once more, for the same player, into the game it was in.
+void StartAgain(SplitWindow &w, int view) {
+    ViewPane &pane = w.panes[view];
+    if (pane.process != nullptr) {
+        CloseHandle(std::exchange(pane.process, nullptr));
+    }
+    if (pane.how.join.empty()) { // (a game that joined by hand and never played: as this window first started it)
+        StartCopy(w, view);
+    } else {
+        const split::SplitAsk ask{.join = pane.how.join, .by_code = pane.how.by_code, .asker_port = pane.how.asker_port, .players = {}, .language = pane.how.language};
+        pane.process = StartPlayerGame(w.session, ask, {.seat = view + 1, .profile = pane.how.profile, .hero = pane.how.hero, .who = pane.how.who}, Shown(w));
+    }
+    pane.again = pane.process != nullptr;
+    pane.again_pid = pane.again ? GetProcessId(pane.process) : 0;
+    LogLine("split-window: pane %d joins again (pid %u)", view, pane.again_pid);
+}
+
+// A pane whose game stopped, at each look: a new game came to it, or its button is pressed, or there is no session left to join again.
+void Stopped(SplitWindow &w, int view, bool test_press) {
+    ViewPane &pane = w.panes[view];
+    if (w.ring->Pid(view) != 0 && !w.ring->Left(view)) {
+        Comes(w, view);
+        return;
+    }
+    if (pane.again && WaitForSingleObject(pane.process, 0) == WAIT_OBJECT_0) { // (before it came to the ring)
+        pane.again = false;
+        pane.held = true;
+    }
+    if (pane.again) {
+        return;
+    }
+    if (!split::SessionHere(*w.ring)) {
+        LogLine("split-window: pane %d leaves: nobody here plays the game it would join", view);
+        w.ring->SetStopped(view, false);
+        pane.there = pane.stopped = false;
+        w.changed = true;
+        LetGo(pane, true);
+        return;
+    }
+    const bool held = ButtonHeld(w, view);
+    if (test_press || (held && !pane.held)) {
+        StartAgain(w, view);
+    }
+    pane.held = held;
+}
+
+// Each pane's boxes as its game drew them last, and whether it stands still.
+void TakeWords(SplitWindow &w, std::int64_t now) {
+    for (int v = 0; v < split::kViews; v++) {
+        ViewPane &pane = w.panes[v];
+        if (!pane.Live()) {
+            continue;
+        }
+        pane.again = pane.again && !w.ring->Plays(v);
+        if (const bool waits = split::PaneWaits(*w.ring, v, now); waits != pane.waits) {
+            pane.waits = waits;
+            LogLine("split-window: pane %d's game %s", v, waits ? "gives no beat: its pane says that it is waited for" : "is back");
+        }
+        for (int word = 0; word < static_cast<int>(split::PaneWord::kCount); word++) {
+            WordBox                  &box = pane.words[word];
+            std::uint32_t             width = 0, height = 0;
+            std::vector<std::uint8_t> rgba;
+            if (!w.ring->ReadWord(v, static_cast<split::PaneWord>(word), box.seen, width, height, rgba)) {
+                continue;
+            }
+            if (box.texture != gfx::kNullTexture) {
+                gfx::DestroyTexture(box.texture);
+            }
+            gfx::TextureDesc desc;
+            desc.width = box.width = width;
+            desc.height = box.height = height;
+            box.texture = gfx::CreateTexture(desc);
+            gfx::UpdateTextureNow(box.texture, 0, 0, 0, width, height, rgba.data());
+        }
     }
 }
 
@@ -514,7 +687,7 @@ int GreyOf(const split::FrameTag &tag, const std::uint8_t *rgba) {
 
 void Take(SplitWindow &w, int view, const split::FrameTag &tag, const std::uint8_t *pixels) {
     ViewPane &pane = w.panes[view];
-    if (!pane.there) {
+    if (!pane.Live()) {
         return;
     }
     const auto is = [&](const split::Rect &r) { return tag.width == static_cast<std::uint32_t>(r.w) && tag.height == static_cast<std::uint32_t>(r.h); };
@@ -585,8 +758,23 @@ void DrawPanes(const SplitWindow &w) {
             picture.texture = pane.texture;
             picture.filter = gfx::Filter::Nearest;
             const split::Rect part = {pane.at.x, pane.at.y, std::min(pane.at.w, static_cast<int>(pane.width)), std::min(pane.at.h, static_cast<int>(pane.height))};
-            quad(part, static_cast<float>(part.w), static_cast<float>(part.h), 0x80, picture);
+            quad(part, static_cast<float>(part.w), static_cast<float>(part.h), pane.waits ? kWaitsGrey : 0x80, picture);
         }
+    }
+    for (const ViewPane &pane : w.panes) { // (a box in the middle of its pane, pixel for pixel; one drawn for a larger pane as large as fits)
+        const WordBox &box = pane.words[static_cast<int>(pane.stopped ? split::PaneWord::kStopped : split::PaneWord::kWaits)];
+        if (!pane.there || pane.at.w == 0 || box.texture == gfx::kNullTexture || !(pane.stopped ? !pane.again : pane.waits)) {
+            continue;
+        }
+        const float         fits = std::min({1.0f, static_cast<float>(pane.at.w) / static_cast<float>(box.width), static_cast<float>(pane.at.h) / static_cast<float>(box.height)});
+        const int           wide = static_cast<int>(static_cast<float>(box.width) * fits), high = static_cast<int>(static_cast<float>(box.height) * fits);
+        const int           x = pane.at.x + (pane.at.w - wide) / 2, y = pane.at.y + (pane.at.h - high) / 2;
+        const auto          u = static_cast<float>(box.width), v = static_cast<float>(box.height);
+        const gfx::Vertex2D corners[] = {corner(x, y, 0, 0, 0x80), corner(x + wide, y, u, 0, 0x80), corner(x + wide, y + high, u, v, 0x80), corner(x, y + high, 0, v, 0x80)};
+        gfx::TextureBinding picture;
+        picture.texture = box.texture;
+        picture.filter = fits < 1.0f ? gfx::Filter::Linear : gfx::Filter::Nearest;
+        gfx::Draw2D(gfx::Primitive::Quads, corners, picture, {.blend = true});
     }
     for (const ViewPane &pane : w.panes) {
         if (pane.there && pane.at.x > 0) {
@@ -622,7 +810,8 @@ void SayKeys(SplitWindow &w, int test_key) {
         keys.bits[test_key / 32] |= 1u << (test_key % 32);
     }
     w.ring->SetFocused(focused);
-    const int to = First(w);
+    // (a pane that joins again by the keyboard has it till then)
+    const int to = w.panes[w.keys_to].stopped && w.pads[static_cast<std::size_t>(w.keys_to)].has.empty() ? w.keys_to : First(w);
     if (to != w.keys_to) { // (the first pane went: what was held in it is let go there)
         w.ring->SetKeys(w.keys_to, {});
     }
@@ -772,7 +961,7 @@ void ReadBack(const SplitWindow &w, const char *shot) {
     }
     for (int v = 0; v < split::kViews; v++) {
         const ViewPane &pane = w.panes[v];
-        if (pane.there && Fits(pane) && static_cast<int>(width) >= pane.at.x + pane.at.w &&
+        if (pane.Live() && !pane.waits && Fits(pane) && static_cast<int>(width) >= pane.at.x + pane.at.w &&
             static_cast<int>(height) >= pane.at.y + pane.at.h) {
             const split::Rect u = Uncovered(w, pane.at);
             const bool        equal = HashOf(rgba.data(), width, u.x, u.y, u.w, u.h) == pane.hash;
@@ -874,6 +1063,7 @@ void RunWindow(SplitWindow &w, bool headless) {
     if (const char *text = Env("DC2_SPLIT_KEY"); text != nullptr && std::sscanf(text, "%d:%d", &key_at, &key) != 2) {
         key_at = -1;
     }
+    const char  *again = Env("DC2_SPLIT_AGAIN");
     std::int64_t due = split::NowNs(), second = due, last = 0, worst_ns = 0;
     long long    frames = 0, presented = 0;
     int          seconds = 0; // whole seconds every pane had a picture
@@ -898,22 +1088,23 @@ void RunWindow(SplitWindow &w, bool headless) {
         }
         TakeDisplay(w);
         ReadSize(w);
+        bool pressed = false;
+        if (std::error_code none; again != nullptr && Playing(w) < Shown(w)) {
+            pressed = std::filesystem::remove(again, none);
+        }
         for (int v = 0; v < split::kViews; v++) {
             ViewPane &pane = w.panes[v];
-            if (pane.there && (w.ring->EndingNs(v) != 0 || (pane.process != nullptr && WaitForSingleObject(pane.process, 0) == WAIT_OBJECT_0))) {
+            if (pane.stopped) {
+                Stopped(w, v, pressed);
+            } else if (pane.there && (w.ring->EndingNs(v) != 0 || (pane.process != nullptr && WaitForSingleObject(pane.process, 0) == WAIT_OBJECT_0))) {
                 Gone(w, v); // (as it says it ends, its process a moment later; or it ended before it came to the ring)
             } else if (w.copies == 0 && !pane.there && w.ring->Pid(v) != 0 && !w.ring->Left(v)) {
-                w.beside = w.first == 0 ? Shown(w) > 1 : w.beside;
-                pane.there = w.changed = true;
-                pane.shown = pane.next.shown = {}; // (nothing of the game that had this view before)
-                pane.after_ns = pane.live_ns = 0;
-                pane.lit = pane.grey = -1;
-                pane.still = false;
-                w.first |= w.handed ? 1u | 1u << v : 0u; // (every split's first load is the first view's, across: AcrossNow)
+                Comes(w, v);
             }
         }
         SayKeys(w, seconds == key_at ? key : 0);
         SayPads(w, now);
+        TakeWords(w, now);
         TakeLayout(w);
         TakeMoment(w);
         if (w.changed) {
@@ -947,7 +1138,7 @@ void RunWindow(SplitWindow &w, bool headless) {
                                   static_cast<unsigned long long>(pane.shown.seq), pane.fresh, pane.unfit,
                                   static_cast<int>(w.ring->Player(v)));
                     said += text;
-                    every = every && (pane.fresh > 0 || pane.at.w == 0);
+                    every = every && (pane.fresh > 0 || pane.at.w == 0 || pane.stopped || pane.waits);
                 }
                 pane.fresh = pane.unfit = 0;
             }
@@ -984,6 +1175,7 @@ void RunWindow(SplitWindow &w, bool headless) {
             }
             CloseHandle(pane.process);
         }
+        LetGo(pane, true);
         for (const gfx::TextureHandle texture : {pane.texture, pane.next.texture}) {
             if (texture != gfx::kNullTexture) {
                 gfx::DestroyTexture(texture);

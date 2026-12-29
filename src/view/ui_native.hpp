@@ -6,6 +6,7 @@
 //               status board's quick-use slots (DrawMainUnitStatusBord's tray)
 //   Text        the game's font (CFont::DrawDirect, the shadow the menus' names have)
 //   SmallMessage  the floor's small message line (ClsMes: Preset 4, window mode 7), one of our own
+//   BoxPicture  the message window (MessageWindow) on a picture of its own, for the split screen's window
 //   MapArrow    the floor map's own arrow (CMiniMapSymbol::DrawSymbol_Chara), in a player's colour
 //   *LockCorners  the lock-on's four corners (CLockOnModel::Draw), in a player's colour
 //   PlaceTitle  a place's name as the save list and the menu say it (GetMapTitle)
@@ -18,10 +19,12 @@
 // modlint refuses a draw routine of the game's named in any other file of view.
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 #include "coop/core/player_types.hpp"
 
@@ -137,6 +140,16 @@ Box NamePlate(const char *name);
 // The game's message window (CDC2Mes, its preset "general_2": a window that waits for no button) with text in it (its lines
 // parted by line feeds), centred, its top at y.
 Box MessageWindow(const char *text, int y);
+// The same window on a picture of its own, for a split screen's window, which has no game to draw it (pane_words.cpp): drawn inside the frame (false:
+// not now), read between frames once that frame was rendered (false: not yet). RGBA as large as the window itself, its alpha 0xFF whole.
+struct BoxPicture {
+    std::uint32_t             width = 0, height = 0;
+    std::vector<std::uint8_t> rgba;
+};
+std::string BoxPictureLook(); // what it depends on beside its text: this copy's size, and the buttons' look now
+bool BoxPictureDraw(const char *text);
+bool BoxPictureRead(BoxPicture &picture);
+void BoxPictureRest(); // between frames, each: what it was drawn on goes a while after the read, and the next box may be drawn
 // The game's small message (ClsMes as the floor's MsgTaskMan has its own, "You found ...": no window, letters with a black edge,
 // centred at the foot of the screen), in an object of ours, up higher than the game's own line, at fade. Answers the line's box.
 Box SmallMessage(const char *text, int up, float fade);

@@ -58,6 +58,7 @@ struct LocalSeats {
     std::chrono::steady_clock::time_point      looked;         // Starting's last look
     std::vector<std::pair<std::uint64_t, std::string>> asks;  // at a joining PC: players with no seat yet, and their controllers
     std::vector<std::uint64_t>                 byes;  // ... those whose seat is given back, to be said
+    split::AgainWords                          again; // AgainAs' last ones: this player's own number stays while the game is the same
 };
 LocalSeats g_seats;
 
@@ -140,12 +141,12 @@ void LeaveSeat(int seat) {
     }
 }
 
-// A controller some player here past the first has: one of the lobby's, of a game started here, or the one another pane has now.
+// A controller some player here past the first has: one of the lobby's, of a game started here, or the one another pane has now (one whose game stopped too: it joins again by it).
 bool Taken(const std::string &pad) {
     const split::Pane &pane = split::ThisPane();
     bool               taken = split::PadHeld(pad);
     for (int v = 0; pane.ring != nullptr && v < split::kViews; ++v) {
-        taken = taken || (v != pane.view && pane.ring->Pid(v) != 0 && !pane.ring->Left(v) && pane.ring->Pad(v) == pad);
+        taken = taken || (v != pane.view && pane.ring->Pid(v) != 0 && (!pane.ring->Left(v) || pane.ring->Stopped(v)) && pane.ring->Pad(v) == pad);
     }
     return taken;
 }
@@ -523,6 +524,33 @@ std::optional<int> LocalSeatFor(std::uint64_t who) {
         }
     }
     return std::nullopt;
+}
+
+std::optional<int> LocalNoWay() {
+    const split::Pane &pane = split::ThisPane();
+    for (int seat = 1; seat <= kMaxPlayers && g_seats.starting && pane.ring != nullptr; ++seat) {
+        if (Row(seat).starts && !Row(seat).came && pane.ring->There(seat - 1) && pane.ring->NoWay(seat - 1)) {
+            return seat;
+        }
+    }
+    return std::nullopt;
+}
+
+split::AgainWords AgainAs(int hero) {
+    split::AgainWords &said = g_seats.again;
+    split::AgainWords  now{.profile = Room().mine.profile, .hero = hero, .language = LanguageCode};
+    const char *const  join = std::getenv("DC2_LOCAL_JOIN"), *const asker = std::getenv("DC2_LOCAL_ASKER");
+    if (join != nullptr) { // (started for a seat: as it was)
+        now.join = join;
+        now.by_code = std::getenv("DC2_LOCAL_CODE") != nullptr;
+        now.asker_port = asker != nullptr ? std::atoi(asker) : 0;
+    } else if (Room().role == RoomRole::kJoiner) {
+        now.join = Join().typed;
+        now.by_code = Join().by == session::JoinBy::kCode;
+    }
+    now.who = now.join.empty() ? 0 : said.who != 0 && said.join == now.join ? said.who : OwnWho();
+    said = now;
+    return now;
 }
 
 void LocalSeatCame(int seat) {

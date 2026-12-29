@@ -23,6 +23,9 @@ connection.cpp: the host's Connection panel (mockup 9) in the lobby and on the g
 shown, Steam's row, the port's line, and the friend's code from Select to the words about it. lobby_screen.cpp draws it and turns the
 menu to the entry and back (seam CoopSeamMenuPageEnd).
 
+pane_words.cpp: the two boxes the split screen's window shows in this copy's pane when this game cannot ("Waiting for <name>'s game...", "<name>'s game has stopped."):
+drawn ahead by ui_native BoxPicture* on pictures nobody sees, read between frames, put into split's ring.
+
 name_code.cpp: a join code on the game's name entry screen, the friend's and Join > Code's: Ctrl+V, and the text kept in a code's form
 (seam CoopSeamNameTyping).
 
