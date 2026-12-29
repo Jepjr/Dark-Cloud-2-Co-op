@@ -132,22 +132,23 @@ void CoopSeamShotWindow(void (*draw)()) {
 }
 
 // Spheda's own draw (its panel, the map its player scrolls by its pad) reads "the player" and the pad: the player's this copy shows, its
-// ball in. Then the count of shots left over each other ball, as the game draws it on a floor in its field.
+// ball in. Before it the count of shots left over each other ball, as the game draws it on a floor in its field: of balls that lie on one spot (a
+// shot put back) the own count is the one on top.
 void CoopSeamSphidaDraw(void (*draw)(CSphida *), CSphida *sphida) {
     const std::optional<PlayerNo> view = ViewPlayer();
     if (!view || !OwnShots()) {
         draw(sphida);
         return;
     }
-    const bool in = IsSpheda(*view) && MemberViewEnter(*view);
-    AsBallOf(*view, [&] { draw(sphida); });
-    if (in) {
-        MemberViewLeave(*view);
-    }
     for (PlayerNo player : AllPlayers()) {
         if (player != *view && DngStatus.mode == DNG_STATUS_FIELD && !Holed(player)) {
             AsBallOf(player, [&] { sphida->DrawParCounter(); });
         }
+    }
+    const bool in = IsSpheda(*view) && MemberViewEnter(*view);
+    AsBallOf(*view, [&] { draw(sphida); });
+    if (in) {
+        MemberViewLeave(*view);
     }
 }
 

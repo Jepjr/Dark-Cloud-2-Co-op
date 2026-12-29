@@ -1728,14 +1728,12 @@ int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int as
     if (asked >= 0 || manager != &mgTexManager || !coop::SessionOpen()) {
         return 0;
     }
-    const int whose = coop::rooms::RowOfBlock(coop::g_event_blocks, block);
-    if (whose < 0) {
-        return 0;
-    }
-    if (const auto in = coop::g_event_in.room) {
-        return whose != coop::RoomRow(*in) ? 1 : 0;
-    }
-    return whose > 0 || coop::HasEvent(*coop::PlayerNo::FromRow(0)) ? 1 : 0; // (row 0's blocks are an event of everyone's too)
+    const CSphida *const course = coop::CurrentPlace() == coop::Place::kDungeon ? GetSphidaPtr() : nullptr;
+    const auto           in = coop::g_event_in.room;
+    return coop::rooms::Elsewhere(coop::g_event_blocks, block, course != nullptr ? course->tex_bank : -1, in ? coop::RoomRow(*in) : -1,
+                                  coop::HasEvent(*coop::PlayerNo::FromRow(0)))
+               ? 1
+               : 0;
 }
 
 // CScene::AssignStack (scene.cpp), before it hands a stack what the one before it leaves: the floor's own stack 5 begins behind the rooms of the

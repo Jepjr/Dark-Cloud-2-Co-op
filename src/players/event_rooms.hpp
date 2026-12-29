@@ -49,4 +49,14 @@ constexpr int RowOfBlock(int past, int block) {
     return -1;
 }
 
+// Whether a texture found by its name alone is passed by, for its block is another own event's. `course`: the block of the Spheda course's picture (-1: no
+// course). `in`: the row whose event's room is in the scene, -1 none; `first_runs`: row 0's player has an own event.
+constexpr bool Elsewhere(int past, int block, int course, int in, bool first_runs) {
+    const int whose = RowOfBlock(past, block);
+    if (whose < 0 || block == course) { // (the clear event's script has the picture in row 0's first image block, and it is the floor's from there)
+        return false;
+    }
+    return in >= 0 ? whose != in : whose > 0 || first_runs; // (row 0's blocks are an event of everyone's too)
+}
+
 } // namespace coop::rooms
