@@ -140,6 +140,8 @@ Box NamePlate(const char *name);
 // The game's message window (CDC2Mes, its preset "general_2": a window that waits for no button) with text in it (its lines
 // parted by line feeds), centred, its top at y.
 Box MessageWindow(const char *text, int y);
+// The game menu's message of its own over its rows (menumain.cpp CMenuInter::PushOk: its preset 10, in the middle of the screen), by its number.
+Box MenuMessage(int message);
 // The same window on a picture of its own, for a split screen's window, which has no game to draw it (pane_words.cpp): drawn inside the frame (false:
 // not now), read between frames once that frame was rendered (false: not yet). RGBA as large as the window itself, its alpha 0xFF whole.
 struct BoxPicture {

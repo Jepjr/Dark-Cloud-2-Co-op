@@ -60,8 +60,8 @@
 // chara=<0 Max|1 Monica> open=<0|1> circles=<n>" (the Select Costume screen at its last draw, the lobby's or the game's own;
 // open: the lobby has it; circles: the Circles the page opened from the game menu took).
 // "row: lobby menu frame=<f> on=<0|1|2> lit=<0|1> word=<box> quit=<box> line=<box> bottom=<x,y> help=<30|2|1|0> helpwin=<msg:<n>|words:<text>>
-// ask=<-|yes|no> askbox=<box>" (the game menu's Lobby and Quit Game rows as its last frame drew them: the one the cursor is on, whether Lobby
-// opens, their words' boxes and the line's, the bottom game row's place, the help line put; the menu's help window as it stands; the question's pointer).
+// ask=<-|yes|no> askbox=<box> refusal=<box>" (the game menu's Lobby and Quit Game rows as its last frame drew them: the one the cursor is on, whether Lobby
+// opens, their words' boxes and the line's, the bottom game row's place, the help line put; the menu's help window as it stands; the question's pointer; the words that nobody can leave now).
 // "row: lobby settings frame=<f> more_monsters=<0|1>" (the step's value in force: the port's Config, the session's while linked).
 // "row: lobby link frame=<f> with=<0|1>" (linked, arrived and no frame behind its group: 1).
 // "row: lobby options frame=<f> at=<title|game> plain=<0|1> vib=<v> message=<v> fast=<v>" (the options the title holds for its
@@ -633,7 +633,7 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
                    "on=" + std::to_string(menu.on) + " lit=" + std::to_string(menu.lit ? 1 : 0) + " word=" + BoxText(menu.word) + " quit=" + BoxText(menu.quit) + " line=" +
                        BoxText(menu.line) + " bottom=" + std::to_string(static_cast<int>(menu.bottom.x)) + "," + std::to_string(static_cast<int>(menu.bottom.y)) +
                        " help=" + std::to_string(menu.help) + " helpwin=" + Slashed(menu.help_window) + " ask=" + (menu.choice < 0 ? "-" : menu.choice == 0 ? "yes" : "no") +
-                       " askbox=" + BoxText(menu.question));
+                       " askbox=" + BoxText(menu.question) + " refusal=" + BoxText(menu.refusal));
     }
     const CodeEntryNow code = CodeEntryShown();
     SayChanged(g_lobby_row.code, "code", frame,

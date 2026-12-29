@@ -647,7 +647,7 @@ struct HeldMessage {
 };
 // The message objects that view's boxes are drawn with (each made at its first box): the last, for a box nobody sees here.
 struct Messages {
-    HeldMessage window, question, picture;
+    HeldMessage window, question, menu, picture;
 };
 Messages g_messages; // LOCAL, lifetime: process
 
@@ -781,6 +781,19 @@ Box MessageWindow(const char *text, int y) {
     mes.cursor_on = false;
     mes.SetMsgCursor(-1);
     return Drawn(g_messages.window, text, y);
+}
+
+Box MenuMessage(int message) {
+    constexpr int kPreset = 10, kMiddle = 5; // CONST. (PushOk's)
+    CDC2Mes      &mes = Message(g_messages.menu, kPreset);
+    mes.cursor_on = false;
+    mes.SetMsgCursor(-1);
+    mes.MakeMsg(message);
+    mes.SetAbsPos(kMiddle);
+    mgTexManager.ReloadTexture(MenuArg.mes_tex_block, static_cast<sceVif1Packet *>(nullptr));
+    mes.StepMsg();
+    DrawKept(g_messages.menu);
+    return {static_cast<float>(mes.text_x), static_cast<float>(mes.text_y), static_cast<float>(mes.text_w), static_cast<float>(mes.text_h)};
 }
 
 namespace {

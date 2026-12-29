@@ -859,6 +859,7 @@ struct MenuRow {
     int          help = 0; // the help line it put in the menu's help window: kHelpShut, kHelpLit, kHelpQuit, or 0 (the game's own)
     bool         asks = false;   // the question is up
     int          choice = 1;     // ... its pointer (0 Yes, 1 No)
+    bool         refused = false; // the game's message that nobody can leave now is up
     bool         quits = false;  // answered Yes: the menu closes as the game closes it, and the player quits as it has ended
     MenuRowShown shown;
 };
@@ -872,6 +873,7 @@ constexpr const char *kOurRowWords[] = {"", "Lobby", "Quit Game"};
 // Its window: the words' and the choices' x, the first line, from one to the next, the room over the choices and under the last.
 constexpr float kQuitTextX = 16.0f, kQuitChoiceX = 52.0f, kQuitLineY = 16.0f, kQuitPitch = 24.0f, kQuitGap = 8.0f, kQuitFootH = 18.0f;
 constexpr float kQuitMiddle = 240.0f;
+constexpr int  kNoLeavingMessage = 0x2A; // the menu's own message for it (menumain.cpp CMenuInter::PushOk)
 constexpr int  kNoLeaving = 1; // the save's control bit (players before_fight.cpp): the menu's World Map and a dungeon's ways out are barred
 
 // The row's help line, in the menu's help window as the game puts a row's (the owner, 12-09, SD 123 (ii)): dim, the game's own line
@@ -991,18 +993,20 @@ ui::Box DrawQuitQuestion(bool ends_all, int choice) {
     return ui::ListWindow(0.0f, high, static_cast<int>(kQuitMiddle - high / 2.0f), lines, first + choice, kQuitTextX);
 }
 
-// Cross on Quit Game: the question; in a fight the game lets nobody leave, its own answer to a way out (its message, its sound: the
-// menu's rule for a dungeon's map, run on that row's mode).
-void AskQuit(CMenuInter &inter) {
+// The menu's message that nobody can leave is up or away (as CMenuInter::PushOk and the menu's own step put it: its pointer goes with it).
+void Refuse(bool up) {
+    g_row.refused = up;
+    if (MenuCommonInfo != nullptr && MenuCommonInfo->cursor_form != nullptr) {
+        MenuCommonInfo->cursor_form->draw_flag = !up;
+    }
+    ui::Sound(up ? ui::Se::Cancel : ui::Se::Decide);
+}
+
+// Cross on Quit Game: the question; in a fight the game lets nobody leave: its own message for that. (Its rows for a way out tell it only once the
+// early game is done; before, they are shut, "???", and answer with a sound alone. Quit Game is never shut, so it always says why.)
+void AskQuit() {
     if (MenuActiveSaveData != nullptr && (MenuActiveSaveData->GetBitCtrl() & kNoLeaving) != 0) {
-        int        map[] = {MENU_MODE_DNG_TREE_MAP};
-        int *const rows = inter.mode_list;
-        const auto parked = inter.select_no;
-        inter.mode_list = map;
-        inter.select_no = 0;
-        inter.PushOk();
-        inter.mode_list = rows;
-        inter.select_no = parked;
+        Refuse(true);
         return;
     }
     g_row.asks = true;
@@ -1045,7 +1049,7 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
     }
     if (g_ask.frames > 0 && RowOpens()) { // (another pane's player asked: DC1 PlayingFrame)
         *select_key = *push = 0;
-        g_row.asks = false;
+        g_row.asks = g_row.refused = false;
         OpenLobbyPage(*inter, *page_stack);
         return;
     }
@@ -1069,6 +1073,12 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
         QuitKey(keys, push);
         return;
     }
+    if (g_row.refused) {
+        if (std::exchange(*push, 0) != 0) { // (any button, as the menu's own)
+            Refuse(false);
+        }
+        return;
+    }
     if (up != down) {
         const bool on_lobby = g_row.at == OurRow::kLobby;
         g_row.at = up && !on_lobby ? OurRow::kLobby : down && on_lobby ? OurRow::kQuit : OurRow::kNone;
@@ -1083,7 +1093,7 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
     if (*push & (MENU_PUSH_BUTTON_DECIDE | MENU_PUSH_BUTTON_TRIANGLE | MENU_PUSH_BUTTON_SQUARE)) {
         *push = 0;
         if (g_row.at == OurRow::kQuit) {
-            AskQuit(*inter);
+            AskQuit();
         } else if (RowOpens() && !split::LobbyIsHere()) { // (the window's lobby is the first pane's: DC1 PlayingOpen)
             g_ask.mine = split::AskLobby();
             ui::Sound(g_ask.mine ? ui::Se::Window : ui::Se::Refused);
@@ -1166,6 +1176,7 @@ void MenuRowDraw(CMenuInter *inter) {
         shown.question = B(DrawQuitQuestion(QuitEndsAll(), g_row.choice));
     }
     shown.choice = g_row.asks ? g_row.choice : -1;
+    shown.refusal = g_row.refused ? B(ui::MenuMessage(kNoLeavingMessage)) : SettingsBox{};
     const CMenuPosDataForm *bottom = RowForm(*inter, inter->select_num - 1);
     shown.bottom = bottom != nullptr ? SettingsBox{bottom->x, bottom->y, 0.0f, 0.0f} : SettingsBox{};
 }

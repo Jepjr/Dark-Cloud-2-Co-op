@@ -675,6 +675,7 @@ struct MenuRowShown {
     SettingsBox bottom;
     SettingsBox question;
     int         choice = -1; // the question's pointer (0 Yes, 1 No; -1: it is not up)
+    SettingsBox refusal;     // the game's message that nobody can leave now (w 0: it is not up)
 };
 void                MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_stack);
 void                MenuRowPlace(CMenuInter *inter);

@@ -64,8 +64,9 @@ two real accounts yet.
 For split screen, press Start on a second controller in the lobby when it says so. During a game, open **Lobby** in
 the game menu first.
 
-**Quit Game**, the last row of the game menu, takes you back to the title. When a friend quits, everyone else plays on; when the host
-quits, the game ends for everyone. Quitting saves nothing: you go on from your last save or autosave.
+**Quit Game**, the last row of the game menu, takes you back to the title. When a friend quits, everyone else plays on, in
+split screen too; when the host quits, the game ends for everyone. Quitting saves nothing: you go on from your last save or
+autosave.
 
 A friend on another version of the mod is told which version each of you has.
 
@@ -79,8 +80,6 @@ with your bag as the host's game has it.
 
 ## Known issues
 
-- There is no way to quit from the game's menus: close the window. In split screen that ends the game for both players.
-- In split screen, when everyone falls, GAME OVER shows in both halves.
 - If your game closes during the buggy chase, you wait in the lobby until the chase is over.
 
 To report a problem, open an [issue](https://github.com/Jepjr/Dark-Cloud-2-Co-op/issues) and attach `log.txt` and the `logs`
