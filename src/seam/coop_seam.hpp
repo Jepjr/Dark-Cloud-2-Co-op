@@ -1173,13 +1173,16 @@ void CoopSeamTownEditHands(CScene *scene);
 // EditDrawCore, after the walk's draw of the shadows and bodies (the game's lines, moved unchanged): on a builder's screen the same draw, of everybody
 // here who does not build, and of the townsfolk (geo-see-each-other). Nothing with nobody else here. (The name draw is what steplint knows a draw by.)
 void CoopSeamTownBodiesSeen(void (*draw)(mgCTextureManager *, mgCTexture *&, CCharacter2 *&), mgCTextureManager *tex_manager, mgCTexture *&screen, CCharacter2 *&chara);
+// ... and before its draw of the editor's cursor: the pointers of the others who build here with empty hands, each in its player's colour, and the light
+// the game's own draw of this player's pointer takes: its colour too, or the game's blue for a player alone (geo-pointer).
+void CoopSeamTownEditPointers(CScene *scene);
 // A placing animation is set going in that place of the game's list; and whether the one there is another builder's than the one whose editor
 // is in (non-zero: it neither hides this builder's part in hand nor ends with this builder's undo, menu, start or end).
 void CoopSeamPlaceAnimeSet(int place);
 int  CoopSeamPlaceAnimeBeside(int place);
 // The sparkles of a put and of paint, about to be ended: non-zero, they stay (the editor that ends them is not the one this copy draws).
 int  CoopSeamPlaceEffectsKept();
-// The town's start: where the game keeps one of its cursor models that the editor steps, moves and colours (which: 0 to 3).
+// The town's start: where the game keeps one of its cursor models that the editor steps, moves and colours (which: 0 to 3), or its pointer (4).
 void CoopSeamEditCursor(int which, void *at, int size);
 void CoopSeamTownEditKeep(void (*once)());
 void CoopSeamTownEditLock(void (*once)(), int lock);

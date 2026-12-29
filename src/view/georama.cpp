@@ -166,8 +166,10 @@ namespace {
 std::vector<HandDrawn> g_hands;
 
 // LOCAL, lifetime: process. Where the game keeps its cursor models: a brush's colour, the brush, the shovel, the pick (CoopSeamEditCursor).
+// ... and its pointer, the cone, which no step touches.
 struct EditCursors {
     std::array<void *, 4> at{};
+    void                 *cone = nullptr;
 };
 EditCursors g_cursors;
 
@@ -244,6 +246,8 @@ const std::vector<HandDrawn> &HandsDrawn() {
 void CoopSeamEditCursor(int which, void *at, int size) {
     if (which >= 0 && which < static_cast<int>(g_cursors.at.size()) && size == static_cast<int>(sizeof(void *))) {
         g_cursors.at[static_cast<std::size_t>(which)] = at;
+    } else if (which == 4 && size == static_cast<int>(sizeof(void *))) {
+        g_cursors.cone = at;
     }
 }
 
@@ -299,6 +303,39 @@ void CoopSeamTownBodiesSeen(void (*draw)(mgCTextureManager *, mgCTexture *&, CCh
     for (const auto &[one, dist] : far) {
         one->SetFarDist(dist);
     }
+}
+
+// EditDrawCore, on a builder's screen, before the game's draw of its own cursor: the pointer of every other builder here whose hands are empty, the
+// game's cone by the game's own DrawEditCursor in a view pass of that builder's (mockup georama-pointer; DC1's rule: builders' screens only). Each
+// pointer is in its player's colour on every screen, by the light on the model; the drawn player's stays on it, for the game's draw that follows.
+void CoopSeamTownEditPointers(CScene *scene) {
+    const std::optional<PlayerNo> view = ViewPassPlayer();
+    mgCFrame                     *cone = nullptr;
+    if (g_cursors.cone != nullptr) {
+        std::memcpy(&cone, g_cursors.cone, sizeof cone);
+    }
+    if (!view || scene == nullptr || cone == nullptr || IsEditMode() == 0) {
+        return;
+    }
+    const bool company = NotAlone(*view);
+    const auto light = [&](PlayerNo player) {
+        const ConeLight of = PointerLight(player, company);
+        mgCFrameAttr    attr;
+        std::copy(std::begin(of.rgb), std::end(of.rgb), attr.color);
+        attr.color[3] = 128.0f; // (the game's: LoadEditCursor)
+        cone->SetAttrParam(attr, 1, MG_FRAME_ATTR_COLOR);
+    };
+    const PointersSeen seen = SeenPointers(*view, InPlace, Builds, Points);
+    for (const PlayerNo player : AllPlayers()) {
+        if (seen.shown[player.row()]) {
+            light(player);
+            BesideViewPass(player, [&](PlayerNo builder) {
+                const EditorIn in(builder);
+                DrawEditCursor(scene);
+            });
+        }
+    }
+    light(*view);
 }
 
 // EditLoop's draw of the town (EditDraw's call, in a function): while the player this copy draws builds, with its editor in (its

@@ -54,7 +54,7 @@ void ResetEyeView(CActionChara *chara);
 // menu.cpp's own menu work storage (DCO2-NEW-coop-s7-menu-workbuf): ArenaBlock (platform/arena.hpp), mgCMemory's stSetBuffer,
 // stReset, stGetSize and stack, MENU_INIT_ARG's stack, ReadBufferBytes (mainloop.hpp: the place's read buffer).
 // georama.cpp (a builder's own parts menu): CMapParts' place, turn and scale, GetPenkiItemNo, EDIT_MODE_*, the save's Georama records.
-// ... and every builder's part in hand (CoopSeamTownEditHands): IsEditMode, DrawEditCursorParts.
+// ... and every builder's part in hand (CoopSeamTownEditHands): IsEditMode, DrawEditCursorParts; and pointer: DrawEditCursor, mgCFrame::SetAttrParam.
 #include "editloop.hpp"
 #include "editeff.hpp" // EditPEffectStep (georama.cpp)
 #include "editmap.hpp"

@@ -98,6 +98,9 @@ struct Hand {
     float at[4]{};
 };
 Hand HandOf(PlayerNo player);
+// Its hands are empty and the game shows it its pointer, the blue cone (DrawEditCursor's own rule): its editor open as for HandOf, no part, brush,
+// shovel or hammer in hand and no river being laid.
+bool Points(PlayerNo player);
 
 // The town's map as the Georama has it; nullptr: the scene's is none.
 CEditMap *EditMapOf(CScene *scene);

@@ -416,10 +416,26 @@ void DrawBuilderProjection(PlayerNo player) {
     }
 }
 
-Hand HandOf(PlayerNo player) {
-    Hand          hand;
+// The player's editor is open on this town (or waits before its parts menu): the game's IsEditMode in its pass.
+static bool EditorOpen(PlayerNo player) {
     const Builder builder = Builds(player) ? BuilderOf(player) : Builder{};
-    if ((builder.mode != EDIT_LOOP_EDIT && builder.mode != EDIT_LOOP_EDIT_PRE_MENU) || builder.map != GetMainMapNo() || EditMapOf(PlaceScene()) == nullptr) {
+    return (builder.mode == EDIT_LOOP_EDIT || builder.mode == EDIT_LOOP_EDIT_PRE_MENU) && builder.map == GetMainMapNo() && EditMapOf(PlaceScene()) != nullptr;
+}
+
+bool Points(PlayerNo player) {
+    const unsigned char *const tool = swap::NamedValue(player, "EditModeNo"), *const river = swap::NamedValue(player, "PlaceRiverCnt");
+    if (!EditorOpen(player) || HandOf(player).part >= 0 || tool == nullptr || river == nullptr) {
+        return false;
+    }
+    int mode = 0, laying = 0;
+    std::memcpy(&mode, tool, sizeof mode);
+    std::memcpy(&laying, river, sizeof laying);
+    return mode == EDIT_MODE_NONE || (mode == EDIT_MODE_PLACE && laying <= 0);
+}
+
+Hand HandOf(PlayerNo player) {
+    Hand hand;
+    if (!EditorOpen(player)) {
         return hand;
     }
     const unsigned char *part = swap::NamedValue(player, "PartsInfoID"), *at = swap::NamedValue(player, "ePartsCurNowPos");
