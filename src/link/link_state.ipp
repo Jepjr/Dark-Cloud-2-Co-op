@@ -283,7 +283,7 @@ std::vector<PlayerNo> ListOf(wire::PlayerSet set) {
     return players;
 }
 
-Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place,
+Bodies BodiesLoading(Link &l, StateJob &job, const unsigned char *worn, const std::array<bool, kMaxPlayers> &mid_place,
                      const std::vector<EventLoad> &events, const state::LoadRecord &record) {
     if (l.bodies_of != job.number) {
         l.bodies_of = job.number;
@@ -329,6 +329,7 @@ Bodies BodiesLoading(Link &l, const StateJob &job, const unsigned char *worn, co
     }
     if (!l.bodies.Any()) {
         l.unsummed = (MusicAsGiver(l.bodies) && !Alone(l)) || l.unsummed; // (as the bodies' load: a state refused after it leaves this copy in its old group)
+        job.held = l.bodies.held ? l.bodies.held : job.held; // (asked each frame till the put: the bodies are let go at the first)
         BodiesOver(l);
         return Bodies::kLoaded;
     }

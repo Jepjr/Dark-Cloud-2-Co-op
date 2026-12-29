@@ -130,6 +130,7 @@ struct StateJob {
     std::vector<unsigned char> in, beside, out;
     std::shared_ptr<const state::SetRead> read; // a taker's: what the put and the bodies' load ask of `out`, read on this thread (snapshot.hpp SetReadOf)
     bool                       clock_given = false; // a taker's: the clock's wait before its put was given up (StateReturn)
+    std::shared_ptr<void>      held; // a taker's: the giver's fishing, loaded here for this state (BodiesToLoad::held): the put is frames after the loads
     std::vector<unsigned char> own, need, list; // by pages (link_pages.ipp): the taker's own set, the pages it needs, the giver's list
     std::size_t                pages = 0, needed = 0;
     enum class Step { kState, kList, kNeed, kPages } step = Step::kState; // a giver's: the whole set, its list, the pages; a taker's: the need, the set

@@ -68,6 +68,10 @@ GiverFishing FishingOf(PlayerNo fisher) {
     // read as 0 the next time the fishing starts its music, a fish on the hook or the next start: scenesnd.cpp PlayBGM; job 13084's frame 1153)
     const std::vector<state::LoadCounts> music = state::BegunInside(&g_place.scene->GetActiveBgmInfo()->stack, nullptr);
     arenas.insert(arenas.end(), music.begin(), music.end());
+    if (const mgCMemory *const lead = LeadArena(fisher)) { // (the hero of the fishing's words is this one: fish_body.cpp)
+        const std::vector<state::LoadCounts> its = state::BegunInside(lead, nullptr);
+        arenas.insert(arenas.end(), its.begin(), its.end());
+    }
     out.player = fisher.number();
     out.rod = info->rod_no;
     out.bait = stage.bait;
@@ -139,6 +143,7 @@ void EndHeldFishing() {
 bool FishingLoads(PlayerNo player, const GiverFishing &as) {
     constexpr int kMostSteps = 4096; // (its loader takes a turn a step, some ten in all: a start that takes more never ends, and the state is asked for again)
     StartFishing(player, as.rod, as.bait);
+    const FisherBodyIn in; // (a hero with no fishing clips: the lead takes the moves, as in the fishing's own step)
     for (int step = 0; step < kMostSteps && SubGameRunning() != 0 && StageNow().loop == 0; ++step) {
         sgLoopSubGame();
     }
@@ -220,11 +225,10 @@ bool FishingAsGiver(BodiesToLoad &bodies) {
 
 } // namespace
 
-// A fisher by the unseen lead (fish_body.cpp) is not served: that body lies in each process's own memory. Nor is
-// a start, or the catch held up (its fish is loaded and shown by one routine that also gives it): both are over by themselves or by a press.
+// A start is not served, nor the catch held up (its fish is loaded and shown by one routine that also gives it): both are over by themselves or by a press.
 bool FishingServed() {
     const std::vector<PlayerNo> fishers = Fishers();
-    if (fishers.size() != 1 || !TownFishes() || FishesByLead()) { // (several: who comes back waits yet)
+    if (fishers.size() != 1 || !TownFishes()) { // (several: who comes back waits yet)
         return false;
     }
     FishingStage stage;

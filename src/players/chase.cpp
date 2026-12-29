@@ -55,6 +55,7 @@ struct Bone {
     KeptFrame kept;
 };
 struct ChaseBody {
+    mgCMemory                    memory; // the stand-in's
     StandIn                      in;
     std::vector<CHRINFO_KEY_SET> motions; // the stand-in's own, with the chase's names at the end
     std::vector<Bone>            bones;
@@ -209,7 +210,7 @@ void BodyForChase(PlayerNo player, CActionChara &body) {
     const std::string file = HeroModelFile(*hero, false);
     char              hand[8];
     std::snprintf(hand, sizeof hand, "%s", kBombHand);
-    if (body.CObjectFrame::frame == nullptr || file.empty() || !LoadStandIn(by->in, file) || !NameMotions(*by) || !SeatStandIn(by->in) ||
+    if (body.CObjectFrame::frame == nullptr || file.empty() || !LoadStandIn(by->in, file, by->memory) || !NameMotions(*by) || !SeatStandIn(by->in, by->memory) ||
         by->in.body->CObjectFrame::frame->SearchFrame(hand) == nullptr) {
         LogLine("players: chase: FAULT: player %d has no body for it: %s lacks a motion or the hand\n", player.number(), file.c_str());
         return;
@@ -254,7 +255,7 @@ void ChaseControlled(PlayerNo player, int status) {
 
 CActionChara *ChaseMover(PlayerNo player) {
     ChaseBody *const by = Stands(player);
-    return by != nullptr ? by->in.body.get() : BodyOf(player);
+    return by != nullptr ? by->in.body : BodyOf(player);
 }
 
 ChaseBodyIn::ChaseBodyIn(PlayerNo player) : player_(player) {

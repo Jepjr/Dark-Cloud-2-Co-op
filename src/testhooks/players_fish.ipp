@@ -6,7 +6,7 @@
 // "row: fish <what> player=<n> tick=<t> ..." as each happens. With DC2_ROW_FISH_SHOTS=1 each copy writes <its folder>\fish-<what>-<n>.png.
 enum class FishPhase : int { kWater, kRod, kShore, kWait, kBattle, kCatch, kOver };
 
-// LOCAL, lifetime: process. The row's own place in each player's script.
+// SHARED, lifetime: process. The row's own place in each player's script: with a state, so who comes back plays the fisher's pad as the others do.
 struct RowFisher {
     FishPhase phase = FishPhase::kWater;
     int       frames = 0; // in the phase

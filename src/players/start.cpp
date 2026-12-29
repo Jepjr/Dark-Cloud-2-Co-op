@@ -76,6 +76,7 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_chest_openings", Lifetime::kFloor, ResetChestOpenings},
     {"g_save_screen", Lifetime::kFloor, ResetSaveScreen, "the game's screen is open on every copy: a leaver's closes at its next step (view menu.cpp CoopSeamSaveScreenKey)"},
     {"g_fish_body", Lifetime::kFloor, ResetFishBody},
+    {"g_lead_arenas", Lifetime::kFloor, ResetFishBody},
     {"g_bomb_taker", Lifetime::kFloor, ResetChase},
     {"g_chase_bodies", Lifetime::kFloor, ResetChase},
     {"g_chase_set", Lifetime::kFloor, ResetChase},

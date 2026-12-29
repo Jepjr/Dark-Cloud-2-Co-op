@@ -12,6 +12,8 @@
 
 #include "coop/core/player_types.hpp"
 
+class mgCMemory;
+
 namespace coop {
 
 // The fisher's slot holds the lead while this lives, when the fisher fishes by one (nested: the first alone). At its end, with the sub
@@ -27,7 +29,9 @@ private:
     std::optional<PlayerNo> in_; // whose
 };
 
-bool FishesByLead(); // someone does now
+// The arena of the lead that player fishes by (none: it fishes by no lead). A state carries it, and who takes one loads the lead there first, at the giver's
+// numbers (fishing_as_giver.ipp).
+const mgCMemory *LeadArena(PlayerNo player);
 void ResetFishBody(PlayerNo player); // (the registry's line: start.cpp)
 
 // What a row reads, from the frames as they are drawn (test_fishing_body.py), in the game's units.

@@ -54,20 +54,23 @@ void ExchangeSlot(CSceneCharacter &slot, CSceneCharacter &seat) {
     std::swap(slot.chara_no, seat.chara_no);
 }
 
-bool LoadStandIn(StandIn &in, const std::string &file) {
+bool LoadStandIn(StandIn &in, const std::string &file, mgCMemory &memory) {
     constexpr int kQuadwords = 600000;
     in.file = file;
     in.seat.Initialize();
-    in.body.reset();
-    if (in.memory.stGetTop() == nullptr) {
-        in.memory.stSetBuffer(reinterpret_cast<u_long128 *>(ArenaBlock(&in.memory, kQuadwords * sizeof(u_long128))), kQuadwords);
+    in.body = nullptr;
+    if (memory.stGetTop() == nullptr) {
+        memory.stSetBuffer(reinterpret_cast<u_long128 *>(ArenaBlock(&memory, kQuadwords * sizeof(u_long128))), kQuadwords);
     }
-    in.memory.stReset();
-    in.pictures.SetTableBuffer(128, 2, &in.memory);
+    memory.stReset();
+    in.pictures.SetTableBuffer(128, 2, &memory);
     in.pictures.Initialize(0, -1);
-    in.body = std::make_shared<CActionChara>();
-    in.body->Initialize(&in.memory);
-    const model_assets::CharacterLoadOptions options{.model_memory = &in.memory, .motion_memory = &in.memory, .image_memory = &in.memory,
+    in.body = dc2::memory::NewObject<CActionChara>(memory);
+    if (in.body == nullptr) {
+        return false;
+    }
+    in.body->Initialize(&memory);
+    const model_assets::CharacterLoadOptions options{.model_memory = &memory, .motion_memory = &memory, .image_memory = &memory,
                                                      .textures = &in.pictures, .parent = nullptr, .texture_block = 0, .outline = false};
     std::string error;
     if (!model_assets::LoadCharacter(*in.body, file, "info", options, error) || in.body->CObjectFrame::frame == nullptr) {
@@ -77,8 +80,8 @@ bool LoadStandIn(StandIn &in, const std::string &file) {
     return true;
 }
 
-bool SeatStandIn(StandIn &in) {
-    return in.seat.AssignData(dc2::scene::CharacterResource::FromOwned(in.body), "") != 0;
+bool SeatStandIn(StandIn &in, mgCMemory &memory) {
+    return in.seat.AssignData(dc2::scene::CharacterResource::FromArena(memory, *in.body), "") != 0;
 }
 
 std::string HeroModelFile(HeroId hero, bool town) {
