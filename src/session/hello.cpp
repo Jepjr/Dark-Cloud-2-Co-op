@@ -54,6 +54,18 @@ std::string Short(const std::string &build) {
     return (build.size() > 7 ? build.substr(0, 7) : build) + (mf != std::string::npos ? " with MoonFactory " + build.substr(mf + 4, 6) : "");
 }
 
+// Two builds of one commit, one with a mod in it ("<commit>-mods-<the names' mark>", build.ps1: the launcher's switch): the
+// words that say what to change; "" when the builds differ some other way.
+std::string SwitchWords(const std::string &mine, const std::string &host) {
+    const std::size_t at_mine = mine.find("-mods-"), at_host = host.find("-mods-");
+    if ((at_mine == std::string::npos) == (at_host == std::string::npos) || mine.substr(0, at_mine) != host.substr(0, at_host)) {
+        return "";
+    }
+    return std::string(at_host != std::string::npos ? "The host plays with a mod switched on in the launcher; you play without it."
+                                                    : "You play with a mod switched on in the launcher; the host plays without it.") +
+           " Both players need the same choice there.";
+}
+
 // One field: [tag][length][bytes], its bytes written by `fill` into a field of at most 255; false (nothing written) when
 // they do not fit, and then the whole Hello is refused: never a cut one.
 template <typename Fill> bool Field(wire::Writer &w, Axis axis, Fill fill) {
@@ -599,7 +611,9 @@ std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
     }
     const bool build = differs(Axis::kBuild, host.build == mine.build);
     if (!release && build) {
+        const std::string flipped = SwitchWords(mine.build, host.build);
         add(Axis::kBuild, unsaid(Axis::kBuild) ? not_said + "build."
+                          : !flipped.empty()   ? flipped
                                                : "The host's build of Dark Cloud 2 Co-op is " + Short(host.build) + "; yours is " +
                                                      Short(mine.build) + ". Both players need the same build.");
     }

@@ -2,7 +2,8 @@
 # the disc is read once into this folder (disc\), saves and settings stay in this folder, never in the plain port's own places.
 # A disc is told by the boot file its SYSTEM.CNF names; only Dark Cloud 2 (USA) and Dark Chronicle (Europe) are taken.
 # Test switches (the selftest alone): DC2_PLAY_TEST (no window or pause), DC2_PLAY_ISO (the image, no file picker),
-# DC2_PLAY_EXTRACTOR (stands for dc2data.exe), DC2_PLAY_NOSTART (the game is not started).
+# DC2_PLAY_EXTRACTOR (stands for dc2data.exe), DC2_PLAY_NOSTART (the game is not started), DC2_PLAY_BADGES (the answer
+# to the badges' question).
 $ErrorActionPreference = 'Stop'
 $mod = Split-Path -Parent $PSScriptRoot
 # The disc's data: this folder's own (made below when there is none), else an install's that this folder is in the mods\ of: USA, then PAL.
@@ -104,15 +105,27 @@ $config = Join-Path $mod 'config.json'
 if (-not (Test-Path -LiteralPath $config)) {
     [IO.File]::WriteAllText($config, "{`n    `"video`": {`n        `"fullscreen`": false,`n        `"width`": 960,`n        `"height`": 720`n    }`n}`n")
 }
+# A download with a second exe asks which to start, and keeps the answer (DC1's release\setup.ps1 Ask: [y/N], Enter keeps
+# the default); without badges until the player says otherwise.
+$exe = 'darkchronicle.exe'
+if (Test-Path -LiteralPath (Join-Path $mod 'darkchronicle-badges.exe')) {
+    $kept = Join-Path $mod 'badges.txt'
+    $on = (Test-Path -LiteralPath $kept) -and "$(Get-Content -LiteralPath $kept -TotalCount 1)".Trim() -eq 'on'
+    $question = "Play with Monster Badges? Both players need the same answer. $(if ($on) { '[Y/n]' } else { '[y/N]' })"
+    $answer = if ($env:DC2_PLAY_TEST) { Write-Host $question; "$env:DC2_PLAY_BADGES" } else { Read-Host $question }
+    $on = if ($on) { $answer -notmatch '^\s*[nN]' } else { $answer -match '^\s*[yY]' }
+    [IO.File]::WriteAllText($kept, "$(if ($on) { 'on' } else { 'off' })`n")
+    if ($on) { $exe = 'darkchronicle-badges.exe' }
+}
 $gameArgs = "--data `"$data`" --save `"$(Join-Path $mod 'saves')`""
-if ($env:DC2_PLAY_TEST) { Write-Host "start: $gameArgs" }
+if ($env:DC2_PLAY_TEST) { Write-Host "start: $exe $gameArgs" }
 # The game's own lines go to log.txt, the last three starts kept (DC1's launcher); a desync's files go beside it.
 if (-not $env:DC2_PLAY_NOSTART) {
     foreach ($n in 2, 1) {
         $from = Join-Path $mod $(if ($n -eq 1) { 'log.txt' } else { "log.$n.txt" })
         if (Test-Path -LiteralPath $from) { Move-Item -LiteralPath $from -Destination (Join-Path $mod "log.$($n + 1).txt") -Force }
     }
-    $game = Join-Path $mod 'darkchronicle.exe'
+    $game = Join-Path $mod $exe
     $log = Join-Path $mod 'log.txt'
     if ($mod -match '[\[\]]') {   # (Start-Process reads [ ] in a path as a pattern: no start, or no log)
         $info = New-Object Diagnostics.ProcessStartInfo (Join-Path $env:SystemRoot 'System32\cmd.exe')
