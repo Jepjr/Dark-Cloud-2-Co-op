@@ -156,8 +156,20 @@ const std::set<std::string> &MotionsOf(int person) {
     return motions;
 }
 
-// A motion made for one hero: another's model holds it and this one's does not (one that neither names is anybody's).
+// Whose a motion is by its file's name, as the game's scripts have it (e201_mints, e708_monica): every scene's own that they put on the
+// player says it. A hero's model may hold the other's too, where the bones are alike (e201_mints is in both): the scene is no less that one's.
+std::optional<HeroId> NamedFor(const std::string &motion) {
+    if (motion.find("mints") != std::string::npos) {
+        return HeroId(HeroId::Kind::Max);
+    }
+    return motion.find("monica") != std::string::npos ? std::optional<HeroId>(HeroId::Kind::Monica) : std::nullopt;
+}
+
+// A motion made for one hero: its name says so, or another's model holds it and this one's does not (one that neither names is anybody's).
 bool Fits(int person, const std::string &motion) {
+    if (const std::optional<HeroId> whose = NamedFor(motion)) {
+        return whose->chr_no() == person;
+    }
     return MotionsOf(person).contains(motion) ||
            std::ranges::none_of(kPersons, [&](HeroId hero) { return MotionsOf(hero.chr_no()).contains(motion); });
 }

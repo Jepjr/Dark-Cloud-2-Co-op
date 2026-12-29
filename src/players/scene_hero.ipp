@@ -4,9 +4,13 @@
 // A script's switch (_DNG_SETUP_MAIN_UNIT) loads the hero it names into the game's own body's storage and lets the eight texture blocks from 0x10
 // go: the plain game has one body and nothing else there. Here a further body lies in a room of its own with one of those blocks, so the switch
 // loads where the body of the player it runs for lies, and lets that one's block go alone. The scene plays with the hero it was written for; as
-// the place is in its field again, whoever's body is not their own person's becomes their own again, by the game's own load; where nobody in
-// the session has the scene's hero, the player stays that one and the Roster follows (a fight written for that hero may come next: d03b02), as with
-// a lone player's own change (RunDueTrade).
+// the place is in its field again, whoever's body is not their own person's becomes their own again, by the game's own load. Where the script shut
+// the player's own hero out of the change, a fight written for the scene's hero comes next (d03b02): where nobody has that one the player is it
+// till the next place starts, and then who they picked again (trade GoesBackTo).
+// A scene written before there was a choice switches nobody: it means Max by "the player", and on another's body its motions do not load, the scene drops
+// that body, and a wait for its motion's end never ends (event_func.cpp CheckMotionEnd answers "not yet" for a character that is gone; d01.luau's
+// first arrival). So where nobody plays its hero, the scene's hero is put into the body of the player it runs as before it begins (SceneHeroIn), and that
+// player watches (Jep, 12-28: she "should just be watching the cutscene without" her model in it). Towns and floors alike.
 
 namespace {
 
@@ -25,6 +29,11 @@ std::optional<MenuStorage> SwitchedStorage() {
     return player ? BodyStorage(*player) : std::nullopt;
 }
 
+// Whether the script shut that body's hero out of the change (SET_CHARA_CHANGE_MASK; every place starts with all of them in).
+bool ShutOut(const CUserDataManager &user, int chr) {
+    return (user.chara_change_mask >> chr & 1) == 0;
+}
+
 // By the load a place begins with (LoadAs), not the menu's hero change: that one refuses a hero the script shut out of the change (d03b02's event 510
 // shuts out the hero it takes away) and then waits for a button. A load that fails is not asked again here: the next place loads every body.
 void HeroesBack(const HeroChange &game) {
@@ -39,10 +48,10 @@ void HeroesBack(const HeroChange &game) {
         if (!own || !scenes || roster::WhoseBody(player, *scenes) == *own) {
             continue; // (their own person, in the form the script left it)
         }
-        if (const Character now = roster::WhoseBody(player, *scenes); roster::CharacterFree(now, player)) { // nobody's: the script's word stands, as in the plain game
-            const roster::Refusal refusal = trade::Becomes(player, now); // (told to the groups elsewhere)
+        if (const Character now = roster::WhoseBody(player, *scenes); ShutOut(*user, own->OwnBody().chr_no()) && roster::CharacterFree(now, player)) {
+            const roster::Refusal refusal = trade::BecomesHere(player, now); // (told to the groups elsewhere)
             FollowLeader(); // (it may be the story's person now, who leads: before a pass asks who does, as after a trade)
-            Say("players: scene: over: player %d stays hero %d, whom nobody plays (refusal %d)", player.number(), now.number(), static_cast<int>(refusal));
+            Say("players: scene: over: player %d is hero %d in this place, their own shut out (refusal %d)", player.number(), now.number(), static_cast<int>(refusal));
             continue;
         }
         Worn worn = WornNow(*user, own->OwnBody().chr_no());
@@ -51,13 +60,47 @@ void HeroesBack(const HeroChange &game) {
         const bool back = LoadAs(player, worn, true, Way::kAreaStart, nullptr, stood, game);
         if (back) {
             body.object->ResetDAPosition(); // (its hair and cloth hang where it stands, not where the load put it)
-            LoadBank(player, body);
+            if (g_place.place == Place::kDungeon) { // (a town's bodies have no banks)
+                LoadBank(player, body);
+            }
         }
         Say("players: scene: over: player %d is hero %d again, not the scene's %d (%s)", player.number(), body.chr, scenes->chr_no(), back ? "loaded" : "NOT loaded");
     }
 }
 
 } // namespace
+
+bool BodyShown(PlayerNo player) {
+    const unsigned char *const entry = EntryOf(player, 0);
+    return entry != nullptr && (reinterpret_cast<const CSceneCharacter *>(entry)->status & SCENE_DATA_ACTIVE) != 0;
+}
+
+std::optional<HeroId> NobodysHero(unsigned persons) {
+    for (PlayerNo player : AllPlayers()) {
+        const std::optional<HeroId> hero = roster::PersonOf(player);
+        if (hero && (persons & (1u << hero->chr_no())) != 0) {
+            return std::nullopt; // (theirs, wherever they are)
+        }
+    }
+    return persons != 0 ? HeroId::FromChrNo(std::countr_zero(persons)) : std::nullopt;
+}
+
+void SceneHeroIn(PlayerNo player, HeroId hero) {
+    const CUserDataManager *const user = GetUserDataMan();
+    if (InPass() || user == nullptr || g_place.scene == nullptr || !InPlace(player) || BodyRow(player).chr == hero.chr_no()) {
+        return; // (in already: the scene goes on in another script)
+    }
+    Body &body = BodyRow(player);
+    Worn  worn = WornNow(*user, hero.chr_no());
+    worn.monster = OwnMonster(player, *user);
+    FloorRow(player).scene_hero = true;
+    Stood      stood;
+    const bool in = LoadAs(player, worn, true, Way::kAreaStart, nullptr, stood, HeroChange{});
+    if (in && g_place.place == Place::kDungeon) {
+        LoadBank(player, body);
+    }
+    Say("players: scene: it is hero %d's, whom nobody plays: player %d watches (%s)", hero.chr_no(), player.number(), in ? "loaded" : "NOT loaded");
+}
 
 bool HeroBackDue() {
     bool due = false;

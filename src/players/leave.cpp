@@ -960,7 +960,8 @@ void CoopSeamEventButton(int button, int *pressed) {
 // _GET_FLAG (event_func.cpp): a save flag a script asks. A floor's opening scene, or the one a gate leads to, is made for the story's
 // hero: where nobody here plays that one it is held: its flag reads as if it had played, the floor opens as any and the gate leads on,
 // and the flag stays unset for the next arrival (SD 144; DC1: coop_worlds.cpp:19225 CoopWorldsHoldStoryEvent); everyone here is told
-// in its hero's player's row that it waits for that one (story_call NoteNeed).
+// in its hero's player's row that it waits for that one (story_call NoteNeed). Where nobody in the session plays that hero
+// nobody will come for it: it plays, with the game's own (players.hpp SceneHeroIn).
 void CoopSeamEventFlag(int flag, int *value) {
     if (*value != 0 || !SessionOpen() || AskingAhead()) { // (no look at scene->event_run: the floor's events never set it)
         return;
@@ -978,7 +979,7 @@ void CoopSeamEventFlag(int flag, int *value) {
         const auto                    scene = std::ranges::find(scenes, flag, &FloorScene::flag);
         persons = scene != scenes.end() ? scene->persons : 0u;
     }
-    if (persons != 0 && !PlaysHere(persons)) {
+    if (persons != 0 && !NobodysHero(persons) && !PlaysHere(persons)) {
         LogLine("players: the story scene behind save flag %d is held (dungeon %d, floor %d): the hero it is made for is not here", flag, save.stage_id, floor);
         story_call::NoteNeed(-1 - flag, persons, std::nullopt); // (never skipped in silence: everyone here is told whose it is)
         *value = 1;

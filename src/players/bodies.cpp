@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -393,7 +394,14 @@ s16 OwnMonster(PlayerNo player, const CUserDataManager &user) {
 // groups elsewhere start no place now: they are told (trade::Becomes). One in a trade stays who it is: its other group reckons with that.
 // Every hero's monster number is Monica's own form (loan::MonicaForm): no badge's stays in the globals for a hero, or a save.
 void PlaceBody() {
-    CUserDataManager             *user = GetUserDataMan();
+    CUserDataManager *user = GetUserDataMan();
+    for (PlayerNo player : AllPlayers()) { // (who was a scene's hero in the place before is who they picked again: scene_hero.ipp)
+        const std::optional<Character> picked = roster::In(player) && !SessionRow(player).away.away ? trade::GoesBackTo(player) : std::nullopt;
+        if (picked && roster::CharacterFree(*picked, player) && !trade::InTrade(player)) {
+            const roster::Refusal refusal = trade::Becomes(player, *picked);
+            Say("players: player %d is hero %d again, whom they picked (refusal %d)", player.number(), picked->number(), static_cast<int>(refusal));
+        }
+    }
     const std::optional<PlayerNo> starts = StartsPlace();
     if (!starts || user == nullptr) {
         return;

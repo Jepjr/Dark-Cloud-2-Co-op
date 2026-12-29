@@ -28,6 +28,8 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/story_place.hpp"
+#include "coop/players/taker.hpp"
 #include "coop/state/anchor.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/view/notices.hpp"
@@ -53,6 +55,12 @@ struct Play {
     bool                     closes = false; // it ends by its window's close, as a player's does
     bool                     dies = false;   // ... or with no word, as a PC that lost its power
     int                      flag = -1; // the host's save flag set as it begins: the story stands past it
+    bool                     with_monica = false; // Monica is in the party of the host's story
+    long long                tour_at = -1;  // the group's frame at which player 1 leaves for the town `tour`, everyone here
+    std::string              tour;
+    std::vector<std::string> goes;          // where it goes, one after another, once nobody else is in the game
+    long long                goes_from = 0; // ... not before this frame
+    bool                     met = false;   // somebody else has been in the game
     InputScript              pads;
     std::optional<long long> shift;
     long long                written = -1;
@@ -60,6 +68,7 @@ struct Play {
     std::string              doing;
     std::string              told;
     std::string              looks;
+    std::string              cast;
     bool                     opened = false;
     bool                     hosting = false;
     bool                     read = false;
@@ -112,6 +121,16 @@ Play *Playing() {
                 play.late = value != "0";
             } else if (key == "flag") {
                 play.flag = std::stoi(value);
+            } else if (key == "with_monica") {
+                play.with_monica = value != "0";
+            } else if (key == "goes") { // town:<map's number or name> or floor:<dungeon>:<floor>
+                play.goes.push_back(value);
+            } else if (key == "tour") { // <frame>:<map's name>, said to every copy alike: player 1's world map closes on it
+                char name[32]{};
+                if (std::sscanf(value.c_str(), "%lld:%31s", &play.tour_at, name) != 2) {
+                    Fail(play, "no such tour: " + value);
+                }
+                play.tour = name;
             } else if (key == "closes") {
                 play.closes = value != "0";
             } else if (key == "dies") {
@@ -252,6 +271,34 @@ void WriteLooks(Play &play, long long frame) {
     }
 }
 
+// Who is drawn while a scene is shown: "cast <n>", then p<player> or the scene's own slot with the names its model begins with.
+void WriteCast(Play &play, long long frame) {
+    std::string   cast;
+    CScene *const scene = SceneShown() ? GetMainScene() : nullptr;
+    const auto    add = [&cast](const std::string &who, const mgCFrame *model) {
+        std::string names;
+        Names(model, names);
+        std::ranges::replace(names, ' ', '_');
+        cast += " " + who + ":" + names.substr(0, 160);
+    };
+    for (PlayerNo player : AllPlayers()) {
+        const CActionChara *const body = scene != nullptr && roster::In(player) ? BodyOf(player) : nullptr;
+        if (body != nullptr && BodyShown(player) && !AsideInScene(player)) {
+            add("p" + std::to_string(player.number()), body->CObjectFrame::frame);
+        }
+    }
+    for (int slot = 8; scene != nullptr && slot < 64; ++slot) { // (its own characters; the players' other entries are past them)
+        const CCharacter2 *const body = scene->CheckDrawChara(slot) != 0 ? scene->GetCharacter(slot) : nullptr;
+        if (body != nullptr) {
+            add(std::to_string(slot), body->CObjectFrame::frame);
+        }
+    }
+    if (play.cast != cast) {
+        play.cast = cast;
+        std::fprintf(play.log, "cast %lld%s\n", frame, cast.c_str());
+    }
+}
+
 // What only this copy's own player does and is told: its menu, the place it is in, and the notice on its screen.
 void WriteDoing(Play &play, PlayerNo me, long long frame) {
     const std::optional<PlayerPlace> at = WhereIs(me);
@@ -271,6 +318,51 @@ void WriteDoing(Play &play, PlayerNo me, long long frame) {
     if (play.told != told) {
         play.told = told;
         std::fprintf(play.log, "told %lld%s\n", frame, told.c_str());
+    }
+}
+int MapNamed(Play &play, std::string name) {
+    const bool number = name.find_first_not_of("0123456789") == std::string::npos;
+    const int  map = number ? std::stoi(name) : SearchMapNo(name.data());
+    if (map < 0) {
+        Fail(play, "no map is named " + name);
+    }
+    return map;
+}
+PlaceAhead PlaceNamed(Play &play, const std::string &place) {
+    int stage = 0, floor = 0;
+    if (std::sscanf(place.c_str(), "floor:%d:%d", &stage, &floor) == 2) {
+        return {.kind = PlaceAhead::Kind::kFloor, .stage = stage, .floor = floor};
+    }
+    if (!place.starts_with("town:") || place.size() < 6) {
+        Fail(play, "no such place: " + place);
+    }
+    return {.map = MapNamed(play, place.substr(5))};
+}
+// Player 1 closes its world map on a town with everyone here, on every copy at that frame of the group's.
+void Tour(Play &play, long long frame) {
+    if (play.tour_at < 0 || frame < play.tour_at) {
+        return;
+    }
+    play.tour_at = -1;
+    link::TakenForTest(); // (they stand there as its first event runs, as in play)
+    const bool goes = LeaveByMenu(*PlayerNo::FromNumber(1), LOOP_EDIT, MapNamed(play, play.tour), 0);
+    std::fprintf(play.log, "tour %lld %s\n", frame, goes ? "goes" : "asks");
+}
+// Left alone in the game by those who were in it, it goes on to the next of its places by the way out a call gives, two seconds after it came to the last.
+void GoOn(Play &play, PlayerNo me, long long frame) {
+    bool alone = roster::In(me);
+    for (PlayerNo player : AllPlayers()) {
+        alone = alone && (player == me || !roster::In(player));
+    }
+    play.met = play.met || (roster::In(me) && !alone); // (alone before the first friend is in is not left alone)
+    if (!alone || !play.met || play.goes.empty() || EventRuns() || SceneShown() || !WorldInField()) {
+        play.goes_from = frame + 120;
+        return;
+    }
+    if (frame >= play.goes_from && LeaveFor(me, PlaceNamed(play, play.goes.front()))) {
+        std::fprintf(play.log, "goes %lld\n", frame);
+        play.goes.erase(play.goes.begin());
+        play.goes_from = frame + 120;
     }
 }
 // The session is over on this copy, not by its own end: what its player reads, and that it comes to its title, where the copy ends.
@@ -336,6 +428,11 @@ void AreaStart(int loop_no) {
     if (play->flag >= 0) {
         GetSaveData()->SetBitFlag(play->flag, 1);
     }
+    if (play->with_monica) {
+        const int monica = HeroId(HeroId::Kind::Monica).chr_no();
+        GetUserDataMan()->JoinPartyMember(monica);
+        GetUserDataMan()->EnableCharaChange(monica);
+    }
     std::ofstream(Seated(*play, play->seat)) << "hosts"; // (before it opens: the next player waits for this)
     HostGame(*play);
 }
@@ -363,6 +460,9 @@ void FrameEnd(int frame) {
     WriteLooks(*play, *now.ran);
     if (const std::optional<PlayerNo> me = PlayerNo::FromNumber(play->seat)) {
         WriteDoing(*play, *me, *now.ran);
+        WriteCast(*play, *now.ran);
+        GoOn(*play, *me, *now.ran);
+        Tour(*play, *now.ran);
     }
     if (!play->opened && !play->at.empty() && *now.ran >= play->opens) {
         OpenDoor(*play, true);

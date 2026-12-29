@@ -114,6 +114,7 @@ using SummedField = state::PartField;
 std::vector<SummedField> SummedFields();
 // The player's body in the place, or nullptr.
 CActionChara *BodyOf(PlayerNo player);
+bool          BodyShown(PlayerNo player); // its scene entry is shown (a script hides "the player" by it)
 // Whether the place has ground at the feet of who stands there, or a little below.
 bool GroundAt(const float *at);
 // Every body here (each player's, each monster's): its pointers into its model (the entry frames a hit or an item is looked for at,
@@ -282,6 +283,10 @@ struct HeroChange {
 // A change waits while its player is in a talk or a chest of its own, or builds (free.hpp HoldsChange), and a trade while either of the two is:
 // it runs after. ChangeRunsNow: one that waits for neither is there.
 std::vector<PlayerNo> RunDueTrade(const HeroChange &game);
+// The person of those a scene is made for (party bits) whom nobody in the session plays; nothing: somebody plays one of them, here or elsewhere, or it
+// is nobody's in particular. SceneHeroIn: that hero in the player's body until the scene is over (scene_hero.ipp); outside every pass.
+std::optional<HeroId> NobodysHero(unsigned persons);
+void                  SceneHeroIn(PlayerNo player, HeroId hero);
 // Whether a scene is over whose script put another hero into a player's body: RunDueTrade gives each their own back (scene_hero.ipp).
 bool HeroBackDue();
 // A row's line of what the player's body is made of where it lies: its hero, room and texture block, the block's pictures, its weapon and memory,

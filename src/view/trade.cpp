@@ -287,7 +287,7 @@ void CoopSeamTownHeroChange(void (*request)(int &open_menu, int &menu_mode, int 
     // walk's, notes "Town design"), the player in control, and no background map load (the open block's own condition: there
     // the game drops the request): else the change waits.
     CScene *scene = GetMainScene();
-    if (!Resident() || (!ChangeRunsNow() && !g_at_change) || PortTownLoopMode != EDIT_LOOP_WALK ||
+    if (!Resident() || (!ChangeRunsNow() && !HeroBackDue() && !g_at_change) || PortTownLoopMode != EDIT_LOOP_WALK ||
         PortTownControlMode != EDIT_CONTROL_PLAYER || scene == nullptr || scene->bg_load_step > 0) {
         return;
     }

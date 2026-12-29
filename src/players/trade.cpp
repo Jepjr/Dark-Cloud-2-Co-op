@@ -405,9 +405,9 @@ bool SaysYes(int index, std::uint32_t word) {
 }
 
 namespace {
-void Took(PlayerNo player) {
+void Took(PlayerNo player, std::optional<std::uint32_t> back = std::nullopt) {
     std::uint32_t &word = RowOf(player).said[kTook];
-    word = Bits(Word{WordIn(word).number % (kNumbers - 1) + 1, false, NumberOf(player)});
+    word = Bits(Word{WordIn(word).number % (kNumbers - 1) + 1, back.has_value(), NumberOf(player), back.value_or(0)});
 }
 } // namespace
 
@@ -419,6 +419,20 @@ roster::Refusal Becomes(PlayerNo player, Character now, bool from_gone) {
     return refusal;
 }
 
+roster::Refusal BecomesHere(PlayerNo player, Character now) {
+    const std::uint32_t   own = GoesBackTo(player) ? WordIn(RowOf(player).said[kTook]).gets : NumberOf(player);
+    const roster::Refusal refusal = roster::Apply(roster::SetCharacter{player, now});
+    if (refusal == roster::Refusal::kNone) {
+        Took(player, own != NumberOf(player) ? std::optional(own) : std::nullopt);
+    }
+    return refusal;
+}
+
+std::optional<Character> GoesBackTo(PlayerNo player) {
+    const Word took = WordIn(RowOf(player).said[kTook]);
+    return took.number != 0 && took.yes && took.gives == NumberOf(player) ? Character::FromNumber(static_cast<int>(took.gets)) : std::nullopt;
+}
+
 bool InTrade(PlayerNo player) {
     const Row &row = RowOf(player);
     return row.due || row.bound || row.asked || AskTo(player);
@@ -427,7 +441,7 @@ bool InTrade(PlayerNo player) {
 bool WordFits(int index, std::uint32_t word) {
     const Word said = WordIn(word);
     if (index == kTook) {
-        return said.number != 0 && IsCharacter(said.gives) && !said.yes && said.gets == 0 && said.whom == 0 && word >> 31 == 0;
+        return said.number != 0 && IsCharacter(said.gives) && (said.yes ? IsCharacter(said.gets) && said.gets != said.gives : said.gets == 0) && said.whom == 0 && word >> 31 == 0;
     }
     const bool characters = IsCharacter(said.gives) && IsCharacter(said.gets) && said.gives != said.gets;
     return index >= 0 && index < kWords && said.number != 0 && word >> 31 == 0 && (index == 0 ? characters && said.whom != 0 && said.whom <= static_cast<std::uint32_t>(kMaxPlayers) : !said.yes || characters);

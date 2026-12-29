@@ -270,6 +270,9 @@ template <class Fn> void WithBodyIn(bool hid, Fn &&block) {
 
 // A draw of the player's body, on a copy whose screen its event is or is not.
 template <class Fn> void DrawBody(std::optional<PlayerNo> player, Fn &&draw) {
+    if (player && AsideInScene(*player)) {
+        return;
+    }
     WithBodyIn(player && HidByOwnEvent(*player) && !EventOnScreen(*player), draw);
 }
 
