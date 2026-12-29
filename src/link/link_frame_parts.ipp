@@ -12,13 +12,16 @@ constexpr int    kJoinFrames = 300;
 const char *const kFramePartNames[] = {"talk", "room", "sum", "bodies", "words", "feed", "offers", "input", "wait", "follow", "save", "after"};
 static_assert(std::size(kFramePartNames) == static_cast<std::size_t>(FramePart::kCount));
 
-// Whether a friend is on its way in: seated in this copy's room in play but not in its group, coming, or meeting.
+// Whether a friend is on its way in: seated in this copy's room in play but not in its group, coming, meeting, or in with no body yet (one who
+// came into a scene has its body loaded as the scene ends, however long after: FrameDrawn).
 bool JoinUnderWay(const Link &l) {
     const lobby::RoomNow &room = lobby::Room();
     for (PlayerNo player : AllPlayers()) {
+        const bool own = l.start.own.Has(player);
         const bool seated = room.begun && room.room.seats[static_cast<std::size_t>(player.row())].state != session::SeatState::kOpen;
-        if (l.newcomers.Of(player) != session::Coming::kNone || (seated && l.lockstep && !l.start.own.Has(player) &&
-                                                                !l.lockstep->members().Now().in.Has(player))) {
+        const bool outside = seated && l.lockstep && !own && !l.lockstep->members().Now().in.Has(player);
+        const bool no_body = l.took[player.row()] && !own && roster::In(player) && BodyOf(player) == nullptr;
+        if (l.newcomers.Of(player) != session::Coming::kNone || outside || no_body) {
             return true;
         }
     }

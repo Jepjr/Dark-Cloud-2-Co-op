@@ -41,6 +41,7 @@
 #include "coop/state/anchor.hpp"
 #include "coop/testhooks/game_api.hpp"
 #include "coop/view/notices.hpp"
+#include "coop/view/view.hpp"
 
 namespace coop::testplay {
 namespace {
@@ -59,6 +60,7 @@ struct Play {
     int                      waits = 0; // the host starts once this many others are ready
     long long                opens = 0; // the frame from which those who come late may join (0: nobody comes late)
     bool                     late = false; // it comes late
+    long long                back = 0; // the host's: the frame at which a friend leaves, to come back at once (0: nobody does). Theirs: 1 as they come back
     long long                ends = 0;
     bool                     closes = false; // it ends by its window's close, as a player's does
     long long                fights = 0; // the frames it stands at a monster from and to (0: never)
@@ -88,6 +90,7 @@ struct Play {
     bool                     hosting = false;
     bool                     read = false;
     bool                     closing = false; // its window is told to close: the game ends by itself
+    std::optional<bool>      free;            // the pace this hook set last: as fast as it goes, or the game's own
     std::optional<std::chrono::steady_clock::time_point> over; // the session was found over here
 };
 
@@ -158,6 +161,8 @@ Play *Playing() {
                 play.closes = value != "0";
             } else if (key == "dies") {
                 play.dies = value != "0";
+            } else if (key == "back") {
+                play.back = std::stoll(value);
             } else if (key == "ends") {
                 play.ends = std::stoll(value);
             } else {
@@ -183,6 +188,11 @@ fs::path Door(const Play &play, bool late) {
 // There once that player has its seat, so that everybody gets the seat of their own number.
 fs::path Seated(const Play &play, int seat) {
     return play.folder.parent_path() / ("seated" + std::to_string(seat) + ".txt");
+}
+
+// There once the new game of a player who comes back is about to ask to join.
+fs::path Back(const Play &play) {
+    return play.folder.parent_path() / "back.txt";
 }
 
 // The host has nobody before it: everybody joins its game.
@@ -547,6 +557,9 @@ bool Start(int *loop_no, INIT_LOOP_ARG *arg) {
         at = Text(Door(*play, play->late));
         return !at.empty() && fs::exists(Seated(*play, play->seat - 1));
     });
+    if (play->back > 0) {
+        std::ofstream(Back(*play)) << at;
+    }
     lobby::AskJoin(session::JoinBy::kAddress, at, false);
     Until(*play, "a seat in the host's game", [&] {
         link::JoinAskFrame();
@@ -605,8 +618,20 @@ void FrameEnd(int frame) {
         }
         return;
     }
-    // As fast as it goes, but at the game's own pace while a player is on the way in or in another place.
-    ClockSetUnbounded(!play->opened || now.all_with);
+    // The friend is gone and their new game is starting. How long a program takes to start is the PC's, and no part of the game played: it took 11 s
+    // beside a compile, 333 of the frames meant for the two of them. So this game stands until the new one is at the door.
+    if (play->back > 0 && !now.all_with && now.next > play->back) {
+        Until(*play, "the friend's new game", [&] { return fs::exists(Back(*play)); });
+        play->back = 0;
+        play->free.reset(); // (the clock's beat starts anew: none of the frames stood through are made up for)
+    }
+    // As fast as it goes, but at the game's own pace while a player is on the way in or in another place. Set as it changes and never each frame:
+    // setting it starts the clock's beat anew (platform clock.cpp Anchor), so the wait after a frame's work was as long as if there had been none.
+    const bool free = !play->opened || now.all_with;
+    if (!PacedBehind() && play->free != free) { // (behind: the link's catch-up has the clock)
+        play->free = free;
+        ClockSetUnbounded(free);
+    }
     PutPads(*play, frame, now.next);
     if (!now.ran || *now.ran == play->written) {
         return;
