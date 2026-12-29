@@ -472,7 +472,7 @@ public:
     // An ask of a player's to come back is here (AskedBack): whether it may be offered now, nothing decided of it left to take (link MakeOffers).
     bool Serves(PlayerNo player);
     // This copy, the leader, is in the minority of its group's sums: its own out is on its way (it offers nothing more).
-    bool LeadsOut() const { return lead_out_; } bool OutvotedForTest(); // (... a row's: its out taken now, lockstep_cut.ipp)
+    bool LeadsOut() const { return lead_out_; }
     void DeafForTest(Tick from) { deaf_from_ = from; } // (a row's: the others' inputs for `from` and some 30 frames on never come, lockstep_send.ipp OnFrame)
     // A member held for its silence, by this copy or by its leader's word (its own player, or another copy's): the first frame at rest, or
     // nothing (not held, or released).

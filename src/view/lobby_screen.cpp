@@ -20,7 +20,7 @@
 // the cards' rows, Select turns the screen to the name entry and back (MenuPageTurn), before the game and in it alike.
 // The message window: the room's words; on the host, a seat's note for kNoteFrames first ("<Name> joined.", "<Name> left.",
 // "<Name> lost connection.": DC1's Note; s7-lobby-leave).
-// In the game (frame 09, answer (b)): the game menu's seventh row, Multiplayer, under its six (in the port's own lettering of
+// In the game (frame 09, answer (b); mockups/1228 1): the game menu's seventh row, Lobby, under its six (in the port's own lettering of
 // the six: ui_native MenuRowWords), opens this screen as a page of the menu, as the menu opens its own pages (the page's init,
 // then the menu's next mode); the game goes on for the others (menu.cpp: a menu is its player's own). There this player's own
 // picks stand (they are the game's own trade, s8); Circle ends the page and the menu as a page's end does. A new player here
@@ -34,6 +34,7 @@
 #include <cstring>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "coop/lobby/host.hpp"
@@ -45,6 +46,7 @@
 #include "coop/lobby/room.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/players/player_table.hpp"
+#include "coop/players/roster.hpp"
 #include "coop/split/panes.hpp"
 #include "coop/split/local_play.hpp"
 #include "coop/split/window_lobby.hpp"
@@ -112,7 +114,7 @@ struct Screen {
     float pointer_wave = 0.0f;
     bool  name_wanted = false; // Cross on New profile: the title asks a name, then opens the lobby again
     long  in_game_circles = 0; // the Circles the page opened from the game menu took (the row's line)
-    bool  in_game = false;  // opened from the game menu's Multiplayer row (a page of the menu)
+    bool  in_game = false;  // opened from the game menu's Lobby row (a page of the menu)
     bool  seating = false;  // ... and a new player's game was started from it: it closes as that game plays
     // Select: the screen fades out to the friend's code entry (wanted until it is out), which is open; what was typed (none: left)
     bool  code_wanted = false, code_open = false;
@@ -837,22 +839,39 @@ void LobbyScreenDraw() {
 
 namespace {
 
-// LOCAL, lifetime: process (each game menu of this copy leaves it off the row: its Circle and its close). The Multiplayer row:
-// whether the cursor is on it, the x the bottom row rests at (it slides out while chosen), what the last frame drew.
+// Our rows under the game's six (mockups/1228 1, approved by the owner 12-28): Lobby, then Quit Game, whose Cross asks first.
+enum class OurRow { kNone, kLobby, kQuit };
+
+// LOCAL, lifetime: process (each game menu of this copy leaves it off the rows: its Circle and its close). Our rows: the one the
+// cursor is on, the x the bottom row rests at (it slides out while chosen), Quit Game's question, what the last frame drew.
 struct MenuRow {
-    bool         on = false;
+    OurRow       at = OurRow::kNone;
+    bool         jumps = false; // the cursor came round the menu's end: it is there at once, as the game's
     float        rest_x = 0.0f;
     bool         rest_known = false;
-    int          help = 0; // the help line it put in the menu's help window: kHelpShut, kHelpLit, or 0 (the game's own)
+    int          help = 0; // the help line it put in the menu's help window: kHelpShut, kHelpLit, kHelpQuit, or 0 (the game's own)
+    bool         asks = false;   // the question is up
+    int          choice = 1;     // ... its pointer (0 Yes, 1 No)
+    bool         quits = false;  // answered Yes: the menu closes as the game closes it, and the player quits as it has ended
     MenuRowShown shown;
 };
 MenuRow g_row;
+bool    g_quit_asked = false; // LOCAL, lifetime: process. This copy's player quits (TakeQuitAsked): from its menu's end to link's next frame
+
+// CONST. Where our rows' words start, right of the bottom row's (mockups/1228 1: 530 and 570 of 1920 beside its 474).
+constexpr float kOurRowX[] = {0.0f, 56.0f * 512.0f / 1440.0f, 96.0f * 512.0f / 1440.0f}; // by OurRow
+constexpr const char *kOurRowWords[] = {"", "Lobby", "Quit Game"};
+// CONST. The question (mockups/1228 1c): its middle is the screen's; a host whose game others are in reads the second line too.
+// Its window: the words' and the choices' x, the first line, from one to the next, the room over the choices and under the last.
+constexpr float kQuitTextX = 16.0f, kQuitChoiceX = 52.0f, kQuitLineY = 16.0f, kQuitPitch = 24.0f, kQuitGap = 8.0f, kQuitFootH = 18.0f;
+constexpr float kQuitMiddle = 240.0f;
+constexpr int  kNoLeaving = 1; // the save's control bit (players before_fight.cpp): the menu's World Map and a dungeon's ways out are barred
 
 // The row's help line, in the menu's help window as the game puts a row's (the owner, 12-09, SD 123 (ii)): dim, the game's own line
 // for a shut row (allmenu.mes message 30, "???"); lit, these words.
 constexpr int  kHelpShut = 30;
-constexpr int  kHelpLit = 1;
-constexpr char kHelpWords[] = "Host a game or join\na friend's game.";
+constexpr int  kHelpLit = 1, kHelpQuit = 2;
+constexpr char kHelpWords[] = "Host a game or join\na friend's game.", kHelpQuitWords[] = "Leave this game.";
 
 // The menu's row picture: a row's form (its icon, by the mode it opens) and the part its words are drawn from.
 CMenuPosDataForm *RowForm(const CMenuInter &inter, int index) {
@@ -870,28 +889,29 @@ const MENUFORMPARTS_TYPE *WordsPart(const CMenuPosDataForm &form) {
     return form.parts_num > 0 ? form.parts : nullptr;
 }
 
-// Where the row is: a row step below the menu's bottom row (the step between its last two), at the x the bottom row rests at.
+// Where a row of ours is: so many row steps below the menu's bottom row (the step between its last two), right of the x that row rests at.
 struct RowPlace {
     float x = 0.0f, y = 0.0f;
     float pen_x = 0.0f, base_y = 0.0f;
     int   alpha = 0;
     bool  known = false;
 };
-RowPlace PlaceOf(const CMenuInter &inter) {
+RowPlace PlaceOf(const CMenuInter &inter, OurRow row) {
     const int               last = inter.select_num - 1;
     const CMenuPosDataForm *bottom = RowForm(inter, last);
     const CMenuPosDataForm *above = RowForm(inter, last - 1);
     if (bottom == nullptr || above == nullptr) {
         return {};
     }
-    const bool bottom_chosen = inter.select_no == last && !g_row.on;
+    // (as the menu closes no row is chosen, though the game's select may read the bottom one: all slide out together)
+    const bool bottom_chosen = inter.select_no == last && g_row.at == OurRow::kNone && inter.step != MENU_INTER_STEP_CLOSE;
     if (!bottom_chosen || !g_row.rest_known) {
         g_row.rest_x = bottom_chosen ? g_row.rest_x : bottom->x;
         g_row.rest_known = g_row.rest_known || !bottom_chosen;
     }
     RowPlace place;
-    place.x = bottom_chosen ? g_row.rest_x : bottom->x;
-    place.y = bottom->y + (bottom->y - above->y);
+    place.x = (bottom_chosen ? g_row.rest_x : bottom->x) + kOurRowX[static_cast<int>(row)];
+    place.y = bottom->y + (bottom->y - above->y) * static_cast<float>(row);
     const dc2::text::MenuLabelGeometry geometry = dc2::text::MenuLabelGeometryOf(dc2::text::MenuLettering::Words);
     const MENUFORMPARTS_TYPE          *part = WordsPart(*bottom);
     place.pen_x = place.x + (part != nullptr ? part->x : 0.0f) + geometry.start;
@@ -932,8 +952,78 @@ void OpenLobbyPage(CMenuInter &inter, mgCMemory &page_stack) {
     MenuCommonInfo->next_mode = MENU_MODE_COSTUME;
     LobbyScreenOpened();
     lobby::SessionLine("the menu's lobby page opened");
-    g_row.on = false;
+    g_row.at = OurRow::kNone;
     ui::Sound(ui::Se::Window); // as the menu opens a page (CMenuInter::PushOk)
+}
+
+// This copy's player's quit ends the game for others too: it hosts, and somebody else is in (link QuitWhy).
+bool QuitEndsAll() {
+    if (RoomOf().role != lobby::RoomRole::kHost) {
+        return false;
+    }
+    const std::optional<PlayerNo> own = ViewPlayer();
+    for (PlayerNo player : AllPlayers()) {
+        if (own && player != *own && roster::In(player)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The question's window (the game's message window with its list's pointer).
+ui::Box DrawQuitQuestion(bool ends_all, int choice) {
+    std::vector<ui::ListLine> lines{{"Quit the game?", kQuitTextX, kQuitLineY}};
+    if (ends_all) {
+        lines.push_back({"It ends for everyone.", kQuitTextX, kQuitLineY + kQuitPitch});
+    }
+    const int   first = static_cast<int>(lines.size());
+    const float choices = kQuitLineY + kQuitPitch * static_cast<float>(first) + kQuitGap;
+    lines.push_back({"Yes", kQuitChoiceX, choices});
+    lines.push_back({"No", kQuitChoiceX, choices + kQuitPitch});
+    const float high = choices + 2.0f * kQuitPitch + kQuitFootH;
+    return ui::ListWindow(0.0f, high, static_cast<int>(kQuitMiddle - high / 2.0f), lines, first + choice, kQuitTextX);
+}
+
+// Cross on Quit Game: the question; in a fight the game lets nobody leave, its own answer to a way out (its message, its sound: the
+// menu's rule for a dungeon's map, run on that row's mode).
+void AskQuit(CMenuInter &inter) {
+    if (MenuActiveSaveData != nullptr && (MenuActiveSaveData->GetBitCtrl() & kNoLeaving) != 0) {
+        int        map[] = {MENU_MODE_DNG_TREE_MAP};
+        int *const rows = inter.mode_list;
+        const auto parked = inter.select_no;
+        inter.mode_list = map;
+        inter.select_no = 0;
+        inter.PushOk();
+        inter.mode_list = rows;
+        inter.select_no = parked;
+        return;
+    }
+    g_row.asks = true;
+    g_row.choice = 1;
+    ui::Sound(ui::Se::Window);
+}
+
+// The question's keys. Yes: the menu's own close is pressed, and the player quits at its end (MenuPagesEnded).
+void QuitKey(int keys, int *push) {
+    const int pressed = *push;
+    *push = 0;
+    if (((keys & MENU_SELECT_KEY_UP) != 0) != ((keys & MENU_SELECT_KEY_DOWN) != 0)) {
+        g_row.choice = 1 - g_row.choice;
+        ui::Sound(ui::Se::Cursor);
+    } else if (pressed & MENU_PUSH_BUTTON_CANCEL) {
+        g_row.asks = false;
+        ui::Sound(ui::Se::Cancel);
+    } else if (pressed & MENU_PUSH_BUTTON_DECIDE) {
+        g_row.asks = false;
+        if (g_row.choice != 0) {
+            ui::Sound(ui::Se::Cancel);
+            return;
+        }
+        lobby::SessionLine("this player quits the game by the menu's Quit Game");
+        g_row.quits = true;
+        g_row.at = OurRow::kNone;
+        *push = MENU_PUSH_BUTTON_CANCEL;
+    }
 }
 
 } // namespace
@@ -943,37 +1033,51 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
         return;
     }
     if (inter->step != MENU_INTER_STEP_SELECT) {
-        g_row.on = g_row.on && inter->step == MENU_INTER_STEP_MESSAGE;
+        g_row.at = inter->step == MENU_INTER_STEP_MESSAGE ? g_row.at : OurRow::kNone;
         return;
     }
     if (g_ask.frames > 0 && RowOpens()) { // (another pane's player asked: DC1 PlayingFrame)
         *select_key = *push = 0;
+        g_row.asks = false;
         OpenLobbyPage(*inter, *page_stack);
         return;
     }
     const int  last = inter->select_num - 1;
     const bool up = (*select_key & MENU_SELECT_KEY_UP) != 0, down = (*select_key & MENU_SELECT_KEY_DOWN) != 0;
-    if (!g_row.on) {
-        if (down && !up && inter->select_no == last) { // Down from the bottom row: ours (the game's would wrap to its top)
-            g_row.on = true;
+    if (g_row.at == OurRow::kNone) {
+        const bool from_bottom = down && !up && inter->select_no == last, from_top = up && !down && inter->select_no == 0;
+        if (from_bottom || from_top) { // ours (the game's own would wrap from its bottom row to its top, and back)
+            g_row.at = from_bottom ? OurRow::kLobby : OurRow::kQuit;
+            g_row.jumps = from_top;
+            inter->select_no = last;
             *select_key = 0;
             ui::Sound(ui::Se::Cursor);
         }
         return;
     }
     inter->select_no = last; // parked for the game's own check, which our keys leave still (the place seam takes it off)
+    const int keys = *select_key;
     *select_key = 0;
-    if (up != down) { // Up: the bottom row; Down: the top (the game's wrap, its cursor jumping as it jumps a wrap)
-        g_row.on = false;
-        inter->select_no = up ? last : 0;
-        inter->cursor_jump = down;
-        inter->help_update = true;
+    if (g_row.asks) {
+        QuitKey(keys, push);
+        return;
+    }
+    if (up != down) {
+        const bool on_lobby = g_row.at == OurRow::kLobby;
+        g_row.at = up && !on_lobby ? OurRow::kLobby : down && on_lobby ? OurRow::kQuit : OurRow::kNone;
+        if (g_row.at == OurRow::kNone) { // Up from Lobby: the bottom row; Down from Quit Game: the top (the game's wrap, its cursor jumping as it jumps a wrap)
+            inter->select_no = up ? last : 0;
+            inter->cursor_jump = down;
+            inter->help_update = true;
+        }
         ui::Sound(ui::Se::Cursor);
         return;
     }
     if (*push & (MENU_PUSH_BUTTON_DECIDE | MENU_PUSH_BUTTON_TRIANGLE | MENU_PUSH_BUTTON_SQUARE)) {
         *push = 0;
-        if (RowOpens() && !split::LobbyIsHere()) { // (the window's lobby is the first pane's: DC1 PlayingOpen)
+        if (g_row.at == OurRow::kQuit) {
+            AskQuit(*inter);
+        } else if (RowOpens() && !split::LobbyIsHere()) { // (the window's lobby is the first pane's: DC1 PlayingOpen)
             g_ask.mine = split::AskLobby();
             ui::Sound(g_ask.mine ? ui::Se::Window : ui::Se::Refused);
         } else if (RowOpens()) {
@@ -982,7 +1086,7 @@ void MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_s
             ui::Sound(ui::Se::Cancel); // as the game answers a shut row (CMenuInter::PushOk)
         }
     } else if (*push & MENU_PUSH_BUTTON_CANCEL) {
-        g_row.on = false; // the game's own close
+        g_row.at = OurRow::kNone; // the game's own close
     }
 }
 
@@ -1008,25 +1112,29 @@ void WindowLobbyFrame() {
 }
 
 void MenuRowPlace(CMenuInter *inter) {
-    if (inter == nullptr || !g_row.on) {
+    if (inter == nullptr || g_row.at == OurRow::kNone) {
         g_row.help = 0; // off the row: the game's help_update (set by our Up and Down) puts its own line back
         return;
     }
     inter->select_no = -1; // no game row chosen: its icons rest, its cursor and help stay off them
-    const int help = RowOpens() ? kHelpLit : kHelpShut;
+    const int help = g_row.at == OurRow::kQuit ? kHelpQuit : RowOpens() ? kHelpLit : kHelpShut;
     if (g_row.help != help) {
-        if (help == kHelpLit) {
-            ui::MenuHelp(kHelpWords);
+        if (help != kHelpShut) {
+            ui::MenuHelp(help == kHelpQuit ? kHelpQuitWords : kHelpWords);
         } else {
             ui::MenuHelp(kHelpShut);
         }
         g_row.help = help;
     }
-    const RowPlace place = PlaceOf(*inter);
+    const RowPlace place = PlaceOf(*inter, g_row.at);
     if (place.known && MenuCommonInfo != nullptr) {
         int pos[2] = {static_cast<int>(place.x - 42.0f), static_cast<int>(place.y)}; // where the game puts it by a row's icon
         MenuCommonInfo->MenuPosStep(pos, nullptr);
+        if (g_row.jumps) {
+            MenuCommonInfo->MenuSetPos(pos[0], pos[1]);
+        }
     }
+    g_row.jumps = false;
 }
 
 void MenuRowDraw(CMenuInter *inter) {
@@ -1034,23 +1142,30 @@ void MenuRowDraw(CMenuInter *inter) {
     if (inter == nullptr) {
         return;
     }
-    const RowPlace place = PlaceOf(*inter);
+    const RowPlace place = PlaceOf(*inter, OurRow::kLobby), quit = PlaceOf(*inter, OurRow::kQuit);
     if (!place.known) {
         return;
     }
     ++shown.frames;
-    shown.on = g_row.on;
+    shown.on = static_cast<int>(g_row.at);
     shown.lit = RowOpens();
     shown.help = g_row.help;
     std::snprintf(shown.help_window, sizeof shown.help_window, "%s", ui::MenuHelpNow().c_str());
-    shown.word = B(ui::MenuRowWords(place.pen_x, place.base_y, "Multiplayer", !shown.lit, place.alpha));
+    shown.line = B(ui::MenuRowLine());
+    shown.word = B(ui::MenuRowWords(place.pen_x, place.base_y, kOurRowWords[1], !shown.lit, g_row.at == OurRow::kLobby, place.alpha));
+    shown.quit = B(ui::MenuRowWords(quit.pen_x, quit.base_y, kOurRowWords[2], false, g_row.at == OurRow::kQuit, quit.alpha));
+    shown.question = {};
+    if (g_row.asks) {
+        shown.question = B(DrawQuitQuestion(QuitEndsAll(), g_row.choice));
+    }
+    shown.choice = g_row.asks ? g_row.choice : -1;
     const CMenuPosDataForm *bottom = RowForm(*inter, inter->select_num - 1);
     shown.bottom = bottom != nullptr ? SettingsBox{bottom->x, bottom->y, 0.0f, 0.0f} : SettingsBox{};
 }
 
 // The game's menu ended (CoopSeamMenuExit: MenuMainExit, every end of the menu: its own close, or from outside, an event or a
-// world move that ends a player's own menu, menu.cpp CoopSeamDngMenuEnded and CoopSeamTownMenuOver). The lobby page and the
-// Multiplayer row are the menu's: they end with it, however it ends. The page kept its marks past a menu ended under it, so
+// world move that ends a player's own menu, menu.cpp CoopSeamDngMenuEnded and CoopSeamTownMenuOver). The lobby page and
+// our rows are the menu's: they end with it, however it ends. The page kept its marks past a menu ended under it, so
 // the next Select Costume screen the game opened (the title's New Game) was taken as the lobby page (DC1 DCO-515: the screen
 // closes itself as soon as the menu under it stops running it; DCO2-NEW-coop-s7-own-menu-outside). The game's own exit frees
 // the page's screen and its model; only co-op's marks go here. The title's lobby is no page of a game menu: left alone.
@@ -1065,9 +1180,12 @@ void MenuPagesEnded() {
         g_screen.ending = false;
         g_screen.in_game = false;
     }
-    g_row.on = false;
-    g_row.help = 0;
-    g_row.rest_known = false;
+    g_quit_asked = g_quit_asked || g_row.quits;
+    g_row = MenuRow{.shown = g_row.shown};
+}
+
+bool TakeQuitAsked() {
+    return std::exchange(g_quit_asked, false);
 }
 
 void LobbyCostumeLast(int &mode, int &phase, int &chara) {

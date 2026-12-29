@@ -61,8 +61,11 @@ in the code on the friend's screen. While you host, the game asks your router to
 `launcher` folder once and has Steam open; the host turns Steam on in the lobby (Triangle, then Steam). It has not been tried between
 two real accounts yet.
 
-For split screen, press Start on a second controller in the lobby when it says so. During a game, open **Multiplayer** in
+For split screen, press Start on a second controller in the lobby when it says so. During a game, open **Lobby** in
 the game menu first.
+
+**Quit Game**, the last row of the game menu, takes you back to the title. When a friend quits, everyone else plays on; when the host
+quits, the game ends for everyone. Quitting saves nothing: you go on from your last save or autosave.
 
 A friend on another version of the mod is told which version each of you has.
 

@@ -86,10 +86,6 @@ void DropForTest() {
     g_unsaid = false;
 }
 
-bool OutvotedForTest() {
-    return g_link.lockstep && g_link.lockstep->OutvotedForTest();
-}
-
 void FreezeForTest(long long ms) {
     if (g_link.endpoint) {
         g_link.endpoint->Freeze(ms);
@@ -246,6 +242,15 @@ Closed Quit() {
     const Closed            closed = Close("its Quit Game", false, why);
     EndSession(why == session::LeaveWhy::kEnded ? "its Quit Game: it ended the session for every player" : "its Quit Game");
     return closed;
+}
+
+// This copy's player quit by its menu (view TakeQuitAsked): done here, once, but where the session is over already.
+bool QuitAsked() {
+    if (!TakeQuitAsked() || EndingRuns()) {
+        return false;
+    }
+    (void)Quit();
+    return true;
 }
 
 Now Status() {

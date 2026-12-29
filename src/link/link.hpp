@@ -287,8 +287,6 @@ void TownReloads(bool begins);
 // A test's crash (testhooks link_row.cpp DC2_ROW_RESTART, s7-join-edges): this copy's link ends with no word, as a crashed
 // process's does (no give-up, no Leave, no flush), the game's own state as it is; the hook opens it again at once (a restart).
 void DropForTest();
-// A test's outvoted leader (testhooks lobby_row.cpp: s14-outvoted-alone): session Lockstep::OutvotedForTest; false till it is out.
-bool OutvotedForTest();
 // A test's slow disk (testhooks link_row.cpp DC2_ROW_DESYNC_FILE_MS: s7-desync-files): each of a desync's files takes `ms` more to
 // write (session DesyncFiles' slow_ms), for the links opened after it.
 void SlowDesyncFilesForTest(long long ms);

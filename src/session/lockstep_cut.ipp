@@ -425,22 +425,6 @@ void Lockstep::HeardAgain(const transport::Received &received) {
     Tell("row: link plays again player=" + std::to_string(h.from->number()) + " next=" + std::to_string(next_));
 }
 
-// A row's outvoted leader (testhooks lobby_row.cpp DC2_LOBBY_QUIT_FILE "outvoted"): two copies make no minority. Its own out to catch up, taken with the frame
-// just stepped, as every other player has said it quits: the order went before their word came. False till then.
-bool Lockstep::OutvotedForTest() {
-    for (PlayerNo player : AllPlayers()) {
-        if (!settings_.own.Has(player) && heard_from_[player.row()] && !Quit(player)) {
-            return false;
-        }
-    }
-    const std::optional<PlayerNo> own = OwnFirst();
-    if (!own || !LeadsHere() || cut_.off || next_ == 0) {
-        return false;
-    }
-    CatchUpTaken(*own, next_ - 1, true);
-    return cut_.off;
-}
-
 // The cut copy's world and its old group's are apart from its first frame alone, or from the first of its frames that group lacks, if that is before it (it
 // took those past its hold: that group has its players at rest there). From there neither copy's totals are the other's (Send),
 // till one is in with the other.

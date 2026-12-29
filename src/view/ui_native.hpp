@@ -260,9 +260,12 @@ Across ScreenAcross();
 
 // The game menu's rows' lettering (the port letters the menu's six row words itself: menu_label.cpp, the Menu typeface in its
 // first style, MenuLabelGeometryOf(Words)): words set as a row's are, the pen at pen_x and the baseline at base_y, at the
-// menu's alpha (0 to 128), dimmed in the grey the title dims a shut row's plate (mockup 6 frame 09, answer (b): the one part of
+// menu's alpha (0 to 128), white when chosen as the game's own, dimmed in the grey the title dims a shut row's plate (mockup 6 frame 09, answer (b): the one part of
 // the UI made rather than cut from the game). Drawn into a sprite batch of its own, as the menu draws each of its sprites.
-Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, int alpha);
+Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, bool chosen, int alpha);
+// The line under the last row (mockups/1228 1): the menu's own picture's line under its fourth row, that picture's pixels again lower down with
+// their edges faded into it, to its ring. It goes with the picture as the menu opens and closes.
+Box MenuRowLine();
 
 inline constexpr PlayerRgb kWhite{255, 255, 255};
 // CONST. The grey of a list's row that says nothing yet (mockup 4, frame 05).

@@ -654,25 +654,28 @@ CodeEntryNow      CodeEntryShown();
 void              SetClipboardChoice(std::optional<std::string> text);
 bool              LobbyScreenOpen();
 void              WindowLobbyFrame(); // once a frame: the lobby in play of this copy's split window, asked for, opened, its held players' presses
-bool              MultiplayerPageOpen(); // the game menu's Multiplayer page is up, its friend's code entry too (a host's Steam runs while it is)
+bool              MultiplayerPageOpen(); // the game menu's Lobby page is up, its friend's code entry too (a host's Steam runs while it is)
 void              LobbyScreenDraw();
 int               LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase); // (the key seam's own part)
 const LobbyShown &LobbyScreenShown();
-// The game menu's Multiplayer row (lobby_screen.cpp; mockup 6 frame 09, answer (b)): its three seams' own parts, and what the
-// menu's last frame drew: whether the cursor is on it, whether it opens (a begun room), the words' box, the bottom row's place.
+// The game menu's Lobby and Quit Game rows (lobby_screen.cpp; mockup 6 frame 09, answer (b); mockups/1228 1): their three seams' own parts, and what
+// the menu's last frame drew: the one the cursor is on, whether Lobby opens (a begun room), the words' boxes, the bottom row's place, the question.
 struct MenuRowShown {
     long        frames = 0;
-    bool        on = false;
+    int         on = 0; // 0 none, 1 Lobby, 2 Quit Game
     bool        lit = false;
-    int         help = 0; // the help line it put: 30 (the game's "???", dim), 1 (its words, lit), 0 (the game's own)
+    int         help = 0; // the help line it put: 30 (the game's "???", dim), 1 (Lobby's words, lit), 2 (Quit Game's), 0 (the game's own)
     char        help_window[96]{}; // the menu's help window as the last frame left it (ui_native MenuHelpNow)
-    SettingsBox word;
+    SettingsBox word, quit, line; // Lobby, Quit Game, the line under it
     SettingsBox bottom;
+    SettingsBox question;
+    int         choice = -1; // the question's pointer (0 Yes, 1 No; -1: it is not up)
 };
 void                MenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_stack);
 void                MenuRowPlace(CMenuInter *inter);
 void                MenuRowDraw(CMenuInter *inter);
-void                MenuPagesEnded(); // the game's menu ended, however it ended: its lobby page and row end with it
+void                MenuPagesEnded(); // the game's menu ended, however it ended: its lobby page and rows end with it
+bool                TakeQuitAsked();  // once: this copy's player answered Quit Game's question Yes, and its menu has ended (link quits)
 const MenuRowShown &MenuRowShownNow();
 long                LobbyInGameCircles(); // the Circles the page opened from the game menu took
 void                LobbyCostumeLast(int &mode, int &phase, int &chara); // the Select Costume screen at its last draw (-1: none yet)

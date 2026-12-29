@@ -23,6 +23,7 @@
 #include "coop/sync-items/things.hpp"
 #include "coop/sync-world/words.hpp"
 #include "coop/view/notices.hpp"
+#include "coop/view/view.hpp"
 #include "coop/core/log_line.hpp"
 
 namespace coop::link {
@@ -301,6 +302,7 @@ void RecordsStart() {
 void SessionForget(int *loop_no, INIT_LOOP_ARG *arg) {
     g_ending = Ending{.stage = 3, .over = g_ending.over + 1};
     ForgetNotices(); // (one a menu kept unseen past its limit: never in the next game)
+    (void)TakeQuitAsked(); // (nor a quit whose menu ended with the session)
     StartPlayersSession(); // (every record as a session's start has it: every player out, the place emptied)
     state::TitleMode(loop_no, arg);
     coop::LogLine("link: the session is forgotten: the next one starts as at this copy's boot (%d over)\n", g_ending.over);

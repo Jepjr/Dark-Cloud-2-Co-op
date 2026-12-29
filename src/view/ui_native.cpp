@@ -1527,9 +1527,10 @@ namespace {
 // letters again right and down as their shadow.
 constexpr dc2::text::LetteringStyle kMenuWords = {
     .typeface = dc2::font::Typeface::Menu,  .rim = 1.3f, .shadow_x = 1.55f, .shadow_y = 1.5f, .shadow_floor = 0.75f, .fill = 217.0f, .dark = {29.0f, 24.0f, 34.0f}};
+constexpr int kChosenGrey = 0xA0; // CONST. What the game draws the chosen row in (menudraw.cpp MoveMainMenuIconsCore): its grey comes out white
 } // namespace
 
-Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, int alpha) {
+Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, bool chosen, int alpha) {
     if (words == nullptr || *words == 0 || alpha <= 0) {
         return {};
     }
@@ -1541,7 +1542,8 @@ Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, int alp
     mgCDrawPrim prim;
     SetSpriteEnv(&prim, MENU_SPRITE_ENV_TEXTURE);
     prim.Begin(MG_PRIM_SPRITE);
-    prim.Color(kLitGrey, kLitGrey, kLitGrey, std::min(alpha, kLitGrey));
+    const int grey = chosen ? kChosenGrey : kLitGrey;
+    prim.Color(grey, grey, grey, std::min(alpha, kLitGrey));
     const bool drawn = dc2::text::DrawLettering(prim, style, words, pen_x, base_y, geometry.em, geometry.em, 1.0f, 1.0f);
     prim.End();
     if (!drawn) {
@@ -1549,6 +1551,61 @@ Box MenuRowWords(float pen_x, float base_y, const char *words, bool dim, int alp
     }
     const float w = dc2::text::LetteringAdvance(dc2::font::Typeface::Menu, words) * geometry.em;
     return {pen_x, base_y - geometry.baseline, w, geometry.em};
+}
+
+Box MenuRowLine() {
+    // CONST. In the picture's texels (bg16, 704 by 416 over 704 by 480 of the menu's places: MenuMainFrameDraw). The line under the fourth row: its
+    // dot's middle, the piece from left of the dot, and the bare piece that is drawn again to make it longer; where the dot's middle comes; where
+    // the ring's edge cuts the line, and how far right a texel lower.
+    constexpr float kDotU = 60.0f, kDotV = 223.0f, kPieceTo = 126.0f, kAgainFrom = 72.0f, kToU = 109.0f, kToV = 374.0f, kRingU = 211.0f, kRingLean = 0.69f;
+    constexpr float kTall = 480.0f / 416.0f;
+    struct Edge {
+        float at, strength;
+    };
+    constexpr Edge kDown[] = {{-7.0f, 0.0f}, {-5.0f, 1.0f}, {5.0f, 1.0f}, {8.0f, 0.0f}};
+    mgCTexture  *picture = mgTexManager.GetTexture("bg16", -1);
+    const float *corner = GetMenuMainFrameLeftTopPos(0);
+    if (picture == nullptr || corner == nullptr) {
+        return {};
+    }
+    const float scale = 1.0f - corner[1] / 240.0f; // (MainFrameStepCore: the picture's top is 240 - 240 * its scale, 1.5 as it begins to open and 1 open)
+    const float full = std::clamp((1.5f - scale) / 0.5f, 0.0f, 1.0f) * 128.0f;
+    if (full < 1.0f) {
+        return {};
+    }
+    mgTexManager.ReloadTexture(picture->block, static_cast<sceVif1Packet *>(nullptr));
+    mgCDrawPrim prim;
+    SetSpriteEnv(&prim, MENU_SPRITE_ENV_TEXTURE);
+    prim.Bilinear(1);
+    prim.Shading(1); // (each corner its own strength)
+    const auto corner_at = [&](float u, float v, float to_u, float to_v, float strength) {
+        prim.Color(0x80, 0x80, 0x80, static_cast<int>(full * strength));
+        prim.TextureCrd4(static_cast<int>(std::lround(u * 16.0f)), static_cast<int>(std::lround(v * 16.0f)));
+        prim.Vertex(corner[0] + to_u * scale, corner[1] + to_v * kTall * scale, 0.0f);
+    };
+    const float joint = kToU + kPieceTo - kDotU;
+    for (std::size_t band = 0; band + 1 < std::size(kDown); ++band) {
+        const Edge ends[] = {kDown[band], kDown[band + 1]};
+        prim.Begin(MG_PRIM_TRIANGLE_STRIP);
+        prim.Texture(picture);
+        for (const Edge &across : {Edge{-11.0f, 0.0f}, Edge{-6.0f, 1.0f}, Edge{kPieceTo - kDotU, 1.0f}}) {
+            for (const Edge &down : ends) {
+                corner_at(kDotU + across.at, kDotV + down.at, kToU + across.at, kToV + down.at, across.strength * down.strength);
+            }
+        }
+        prim.End();
+        prim.Begin(MG_PRIM_TRIANGLE_STRIP);
+        prim.Texture(picture);
+        for (const Edge &across : {Edge{0.0f, 1.0f}, Edge{kRingU - 1.0f - joint, 1.0f}, Edge{kRingU - joint, 0.0f}}) {
+            for (const Edge &down : ends) {
+                const float along = across.at > 0.0f ? across.at + kRingLean * down.at : 0.0f;
+                corner_at(kAgainFrom + along, kDotV + down.at, joint + along, kToV + down.at, across.strength * down.strength);
+            }
+        }
+        prim.End();
+    }
+    prim.Color(0x80, 0x80, 0x80, 0x80); // (as Ring: the game's next primitive starts with the last colour given)
+    return {corner[0] + (kToU - 11.0f) * scale, corner[1] + (kToV - 7.0f) * kTall * scale, (kRingU - kToU + 11.0f) * scale, 15.0f * kTall * scale};
 }
 
 Box CostumePointer(float tip_x, float middle_y, float wave, float scale) {

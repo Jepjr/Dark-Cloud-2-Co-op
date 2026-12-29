@@ -19,7 +19,7 @@ lobby_screen.cpp: a card for each player there (mockups lobby-cards, lobby-statu
 for each further hero, into bodies and memory of ours (seam CoopSeamMenuCharaMemory, recipe 2653) and the next texture block, so a card
 changes hero with no load.
 
-connection.cpp: the host's Connection panel (mockup 9) in the lobby and on the game menu's Multiplayer page: its address, hidden until
+connection.cpp: the host's Connection panel (mockup 9) in the lobby and on the game menu's Lobby page: its address, hidden until
 shown, Steam's row, the port's line, and the friend's code from Select to the words about it. lobby_screen.cpp draws it and turns the
 menu to the entry and back (seam CoopSeamMenuPageEnd).
 

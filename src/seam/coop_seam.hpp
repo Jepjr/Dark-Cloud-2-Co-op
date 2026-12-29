@@ -1372,19 +1372,19 @@ int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_p
 // a body of the lobby's (its slots' further heroes) has memory of its own.
 class CActionChara;
 void CoopSeamMenuCharaMemory(const CActionChara *body, int part, mgCMemory **memory);
-// The game menu's Multiplayer row (s7-lobby; mockup 6 frame 09, answer (b): a seventh row under the six). MenuInternSelectKey,
-// before its Up and Down: co-op's row takes Down from the bottom row, and while the cursor is on it its keys (*select_key and
+// The game menu's Lobby and Quit Game rows (s7-lobby; mockup 6 frame 09, answer (b); mockups/1228 1: under the six). MenuInternSelectKey,
+// before its Up and Down: co-op's rows take Down from the bottom row and Up from the top one, and while the cursor is on it its keys (*select_key and
 // *push cleared where co-op answered; Cross opens the lobby as a page of the menu on page_stack, the menu's next page stack),
 // the game's select parked on its bottom row for its own check. After that check (MenuRowPlace): while on co-op's row, no game
 // row is chosen (select -1) and the menu's cursor goes to co-op's row. MenuInternSelectDraw after the menu's forms (told):
-// co-op letters its row.
+// co-op letters its rows.
 class CMenuInter;
 class mgCMemory;
 void CoopSeamMenuRowKey(CMenuInter *inter, int *select_key, int *push, mgCMemory *page_stack);
 void CoopSeamMenuRowPlace(CMenuInter *inter);
 void CoopSeamMenuRowDraw(CMenuInter *inter);
 // MenuMainExit, told: the game's menu ends, by its own close or from outside (an event, a world move: every end runs it).
-// Co-op's pages of the menu end with it (the lobby page, the Multiplayer row: s7-own-menu-outside, DC1 DCO-515).
+// Co-op's pages of the menu end with it (the lobby page, its rows: s7-own-menu-outside, DC1 DCO-515).
 void CoopSeamMenuExit();
 // CManualMenu::KeyStep, told (playing 1): the manual's movie topic started, `own` its own end; MenuManualDraw at the movie's
 // end, first (playing 0): co-op runs `own`. A menu ended under a playing movie ends it by `own` (CoopSeamMenuExit).

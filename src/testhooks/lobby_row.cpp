@@ -14,12 +14,6 @@
 //   DC2_LOBBY_CLIPBOARD=<path>  this copy's clipboard is that file's line (view SetClipboardChoice), read again as it changes: its Ctrl+V, pressed
 //                            by the row as key:Left_Ctrl key:V, pastes it on a code's name entry; with no file yet it is empty. "row: lobby
 //                            typed frame=<f> clipboard" as it is read, the same event as DC2_LOBBY_TYPED_FILE's
-//   DC2_LOBBY_QUIT_FILE=<path>  this copy's player quits the game (link::Quit, the step of the menu's Quit Game row) once its
-//                            session's link is open and the file is in its folder: "row: lobby quit frame=<f>"; the file's
-//                            word is "quit" ("quit <copy>": that copy alone, of a split screen's, each time the file is there); "leave": its link closes as a closed window's does (link::Close, a plain leave: the others
-//                            play on), the copy left in its place: "row: lobby leave frame=<f>"; "outvoted": it leads, and is put out to catch
-//                            up as every other player has quit (link::OutvotedForTest, s14-outvoted-alone): "row: lobby outvoted frame=<f>";
-//                            "cable": its cable out 3 s, both ways (link::CutForTest): "row: lobby cable frame=<f>"
 //   DC2_LOBBY_PACED=1        from its first session's link on the copy runs on the real-time clock, as a player's game (headless runs
 //                            flat out: a host a thousand frames on by the time its joiner's load ends, and the two copies apart
 //                            by what either waits in real time: the word "The host quit")
@@ -63,9 +57,9 @@
 // the friend's; takes: it takes keys; asks: its question is up). "row: lobby costume frame=<f> mode=<m> phase=<p>
 // chara=<0 Max|1 Monica> open=<0|1> circles=<n>" (the Select Costume screen at its last draw, the lobby's or the game's own;
 // open: the lobby has it; circles: the Circles the page opened from the game menu took).
-// "row: lobby menu frame=<f> on=<0|1> lit=<0|1> word=<box> bottom=<x,y> help=<30|1|0> helpwin=<msg:<n>|words:<text>>" (the
-// game menu's Multiplayer row as its last frame drew it: the cursor on it, whether it opens, its words' box, the bottom game
-// row's place, the help line it put; the menu's help window as it stands).
+// "row: lobby menu frame=<f> on=<0|1|2> lit=<0|1> word=<box> quit=<box> line=<box> bottom=<x,y> help=<30|2|1|0> helpwin=<msg:<n>|words:<text>>
+// ask=<-|yes|no> askbox=<box>" (the game menu's Lobby and Quit Game rows as its last frame drew them: the one the cursor is on, whether Lobby
+// opens, their words' boxes and the line's, the bottom game row's place, the help line put; the menu's help window as it stands; the question's pointer).
 // "row: lobby settings frame=<f> more_monsters=<0|1>" (the step's value in force: the port's Config, the session's while linked).
 // "row: lobby link frame=<f> with=<0|1>" (linked, arrived and no frame behind its group: 1).
 // "row: lobby options frame=<f> at=<title|game> plain=<0|1> vib=<v> message=<v> fast=<v>" (the options the title holds for its
@@ -141,7 +135,6 @@ struct LobbyRow {
     std::string kept, reach;
     std::string typed_file; // DC2_LOBBY_TYPED_FILE, until read (the ones after the first behind it, a comma each)
     int         typed_reads = 0;
-    std::string quit_file;  // DC2_LOBBY_QUIT_FILE, until it is there
     bool        paced = false;      // DC2_LOBBY_PACED, until its first session's link is open
     bool        paced_lobby = false; // ... =lobby: or its first lobby
     std::string typed;      // ... and its line once read
@@ -301,9 +294,6 @@ void Configure() {
     }
     if (const char *file = std::getenv("DC2_LOBBY_FRIEND_FILE"); file != nullptr) {
         g_lobby_row.friend_file = file;
-    }
-    if (const char *file = std::getenv("DC2_LOBBY_QUIT_FILE"); file != nullptr) {
-        g_lobby_row.quit_file = file;
     }
     if (const char *guests = std::getenv("DC2_LOBBY_GUESTS"), *file = std::getenv("DC2_LOBBY_GUEST_FILE"); guests != nullptr && file != nullptr) {
         g_lobby_row.guests = guests, g_lobby_row.guest_file = file;
@@ -634,9 +624,10 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
     const MenuRowShown &menu = MenuRowShownNow();
     if (menu.frames > 0) {
         SayChanged(g_lobby_row.menu, "menu", frame,
-                   "on=" + std::to_string(menu.on ? 1 : 0) + " lit=" + std::to_string(menu.lit ? 1 : 0) + " word=" + BoxText(menu.word) +
-                       " bottom=" + std::to_string(static_cast<int>(menu.bottom.x)) + "," + std::to_string(static_cast<int>(menu.bottom.y)) +
-                       " help=" + std::to_string(menu.help) + " helpwin=" + Slashed(menu.help_window));
+                   "on=" + std::to_string(menu.on) + " lit=" + std::to_string(menu.lit ? 1 : 0) + " word=" + BoxText(menu.word) + " quit=" + BoxText(menu.quit) + " line=" +
+                       BoxText(menu.line) + " bottom=" + std::to_string(static_cast<int>(menu.bottom.x)) + "," + std::to_string(static_cast<int>(menu.bottom.y)) +
+                       " help=" + std::to_string(menu.help) + " helpwin=" + Slashed(menu.help_window) + " ask=" + (menu.choice < 0 ? "-" : menu.choice == 0 ? "yes" : "no") +
+                       " askbox=" + BoxText(menu.question));
     }
     const CodeEntryNow code = CodeEntryShown();
     SayChanged(g_lobby_row.code, "code", frame,
@@ -668,41 +659,6 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
                "asking=" + std::to_string(internet.asking ? 1 : 0) + " own=" + (internet.own_code.empty() ? "-" : internet.own_code) +
                    " strict=" + std::to_string(internet.strict ? 1 : 0) + " friend=" + (internet.friend_code.empty() ? "-" : internet.friend_code) +
                    " stage=" + FriendName(internet.friend_stage) + " port=" + (internet.port_line.empty() ? "-" : internet.port_line));
-    if (!g_lobby_row.quit_file.empty() && link::Linked() && std::filesystem::exists(g_lobby_row.quit_file)) { // DC2_LOBBY_QUIT_FILE
-        std::string word;
-        int         copy = 0;
-        {
-            std::ifstream file(g_lobby_row.quit_file);
-            file >> word >> copy;
-        }
-        if (copy != 0) { // ("quit <copy>": of the games of one window that copy's alone, which takes the file away and may be told so again)
-            if (word == "quit" && copy == coop::testhooks::ThisCopy() && std::filesystem::remove(g_lobby_row.quit_file)) {
-                std::fprintf(g_lobby_row.log, "row: lobby quit frame=%lld\n", frame);
-                std::fflush(g_lobby_row.log);
-                (void)link::Quit();
-            }
-        } else if (word == "die") { // (its game closes with no word, as a crash)
-            std::_Exit(0);
-        } else if (word == "outvoted" && link::OutvotedForTest()) {
-            g_lobby_row.quit_file.clear();
-            std::fprintf(g_lobby_row.log, "row: lobby outvoted frame=%lld\n", frame);
-            std::fflush(g_lobby_row.log);
-        } else if (word == "cable") { // (the link lost, not left: nothing in or out for 3 s)
-            g_lobby_row.quit_file.clear();
-            std::fprintf(g_lobby_row.log, "row: lobby cable frame=%lld\n", frame);
-            std::fflush(g_lobby_row.log);
-            link::CutForTest(3000);
-        } else if (word == "leave" || word == "quit") { // (else the row is still writing it)
-            g_lobby_row.quit_file.clear();
-            std::fprintf(g_lobby_row.log, "row: lobby %s frame=%lld\n", word.c_str(), frame);
-            std::fflush(g_lobby_row.log);
-            if (word == "leave") {
-                (void)link::Close("the row's closed window");
-            } else {
-                (void)link::Quit();
-            }
-        }
-    }
     if (!g_lobby_row.shot_file.empty() && std::filesystem::exists(g_lobby_row.shot_file)) { // DC2_LOBBY_SHOT_FILE
         std::error_code gone;
         if (std::filesystem::remove(g_lobby_row.shot_file, gone); gone) { // (once, where it cannot be taken away)

@@ -28,6 +28,9 @@ void CoopSeamFramePads() {
         }
     }
     if (!l.lockstep) {
+        if (link::QuitAsked()) { // (alone, or still on its way in)
+            return;
+        }
         if (l.arrival) {
             link::ArrivalPump(l); // (an arriver before its anchor's area: its asks; the game's frames its own, the plain game's)
         }
@@ -78,6 +81,9 @@ void CoopSeamFramePads() {
     }
     if (link::SessionCloseDue()) { // its first player's ended taken, the frame that freed it stepped (s7-leave-release); an ending's movie played
         link::CloseEnded(l);
+        return;
+    }
+    if (link::QuitAsked()) { // (the frame just stepped is the last this copy gives)
         return;
     }
     link::Feed(l);
