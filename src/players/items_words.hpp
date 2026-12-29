@@ -18,8 +18,7 @@
 namespace coop::between {
 
 // A player's words, in the order they are told: each parcel's item, then whose it is to be and its id (last: with the id here the rest is);
-// its receipts; its ask, the id last; its take, the id last; its answer to each asker; its takes that went on
-// to another decider. After them what every copy of the group works out alike, never told.
+// its receipts; its ask, the id last; its take, the id last; its answer to each asker, and to each taker. After them what every copy of the group works out alike, never told.
 inline constexpr int kTo = kCells, kFrom = kCells + 1, kId = kCells + 2; // in a parcel: the receiver's number, and the place on its board plus one from 0x100 up;
                                                                            // the profile it came from, away (0: its giver gave it)
 inline constexpr std::uint32_t kToRevive = 1u << 16; // ... and in kTo: a Resurrection Powder used on that player where it lies, never laid into its bag
@@ -28,12 +27,11 @@ inline constexpr int kAskAt = kReceiptsAt + kReceipts;
 inline constexpr int kAskOf = kAskAt, kAskItem = kAskAt + 1, kAskSum = kAskAt + 2, kAskId = kAskAt + 4; // (of: as kTo; item: its number, the count above)
 inline constexpr int kTakeAt = kAskAt + kAskWords;
 inline constexpr int kTakeFrom = kTakeAt, kTakeItem = kTakeAt + 1, kTakeSum = kTakeAt + 2; // (its number, its place above)
-inline constexpr int kTakeBy = kTakeAt + 4, kTakeId = kTakeAt + 5;                         // the number of the one player who decides it
+inline constexpr int kTakeId = kTakeAt + 4;
 inline constexpr int kAnswersAt = kTakeAt + kTakeWords, kTakenAt = kAnswersAt + kMaxPlayers; // (what it decided of each taker's take)
-inline constexpr int kMovedAt = kTakenAt + kMaxPlayers; // by decider: the id of the player's take that is that one's to decide no more (TakeMoves)
 inline constexpr int kNext = kWords, kGave = kWords + 1, kLandedId = kWords + 2, kLandedFrom = kWords + 3;
 inline constexpr int kRowWords = kWords + 4;
-static_assert(kTakeId + 1 == kAnswersAt && kMovedAt + kMaxPlayers == kWords);
+static_assert(kTakeId + 1 == kAnswersAt && kTakenAt + kMaxPlayers == kWords);
 inline constexpr int kEndBits = 3;
 static_assert(static_cast<int>(End::kCount) <= 1 << kEndBits && kIdMost <= 0xFFFF'FFFFu >> kEndBits);
 
@@ -193,142 +191,38 @@ void WaitsElse(Rows &rows, PlayerNo player, const std::array<std::uint32_t, kCel
     }
 }
 
-// Whether the take of this id is that player's to decide no more: its taker's group had it gone, and named another (TakeMoves). What it decided all the same,
-// where it played on by itself, counts nowhere.
-inline bool MovedFrom(Rows &rows, PlayerNo decider, std::uint32_t id) {
-    for (PlayerNo taker : AllPlayers()) {
-        if (id != 0 && WordAt(rows, taker, kMovedAt + decider.row()) == id) {
-            return true;
-        }
-    }
-    return false;
-}
-// Whether another player than this one gave the weapon of the take of this id: it is out of the away bag by that one's word.
-inline bool GivenByAnother(Rows &rows, PlayerNo giver, std::uint32_t id) {
-    for (PlayerNo also : AllPlayers()) {
-        if (id == 0 || also == giver || MovedFrom(rows, also, id)) {
-            continue;
-        }
-        for (PlayerNo taker : AllPlayers()) {
-            if (const Ended one = Read(WordAt(rows, also, kTakenAt + taker.row())); one.id == id && one.end == End::kGiven) {
-                return true;
-            }
-        }
-        for (int i = 0; i < kParcels; ++i) {
-            if (WordAt(rows, also, i * kParcelWords + kId) == id && WordAt(rows, also, i * kParcelWords + kFrom) != 0) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
 // What a word heard, now in the rows, does to this group's copy of the away bag its parcel is from: nothing, the item leaves it, or it is back in it (its
-// parcel is over and it had not landed). A parcel by one whose take it is no more is over here, the bag as it was. ended: the id the parcel had (PutIn).
+// parcel is over and it had not landed).
 enum class AwayMove : std::uint8_t { kNone, kOut, kBack };
-inline AwayMove AwayMoveOf(Rows &rows, PlayerNo giver, int slot, std::uint32_t ended) {
-    std::uint32_t &id = WordAt(rows, giver, slot * kParcelWords + kId);
+inline AwayMove AwayMoveOf(Rows &rows, PlayerNo giver, int slot) {
     if (WordAt(rows, giver, slot * kParcelWords + kFrom) == 0) {
         return AwayMove::kNone;
     }
-    if (MovedFrom(rows, giver, id)) {
-        id = 0;
-        return AwayMove::kNone;
-    }
-    if (GivenByAnother(rows, giver, id != 0 ? id : ended)) {
-        return AwayMove::kNone;
-    }
-    return id != 0 ? AwayMove::kOut : AwayMove::kBack;
-}
-// The word heard that the take of this id is the decider's no more: a parcel of its for that take, heard before this, is over. Its place, if its weapon is to go
-// back into the away bag here (nobody else gave it).
-inline std::optional<int> MovedOff(Rows &rows, PlayerNo decider, std::uint32_t id) {
-    for (int slot = 0; id != 0 && slot < kParcels; ++slot) {
-        std::uint32_t &had = WordAt(rows, decider, slot * kParcelWords + kId);
-        if (had == id && WordAt(rows, decider, slot * kParcelWords + kFrom) != 0 && MovedFrom(rows, decider, id)) {
-            had = 0;
-            return GivenByAnother(rows, decider, id) ? std::nullopt : std::optional<int>(slot);
-        }
-    }
-    return std::nullopt;
+    return WordAt(rows, giver, slot * kParcelWords + kId) != 0 ? AwayMove::kOut : AwayMove::kBack;
 }
 
-// One weapon of an away bag given twice: two groups decided takes of it before either heard of the decision of the other (a lower player came in, or a decider quit, as
-// words were on their way). Asked where this parcel's item is in the away bag no more. The parcel of the two that does not stand, alike in every group: the higher giver's.
-inline std::optional<Parcel> GivenTwice(Rows &rows, PlayerNo giver, int slot) {
-    const std::optional<Parcel> one = ParcelAt(rows, giver, slot);
-    const std::uint32_t *const  words = &WordAt(rows, giver, slot * kParcelWords);
-    for (PlayerNo also : AllPlayers()) {
-        for (int i = 0; one && words[kFrom] != 0 && also != giver && i < kParcels; ++i) {
-            const std::uint32_t *const theirs = &WordAt(rows, also, i * kParcelWords);
-            if (const std::optional<Parcel> two = ParcelAt(rows, also, i); two && two->id != one->id && theirs[kFrom] == words[kFrom] && std::equal(words, words + kCells, theirs)) {
-                return also.number() > giver.number() ? two : one;
-            }
-        }
-    }
-    return std::nullopt;
-}
-// That parcel is over, with nothing back to the away bag.
-inline void ParcelVoid(Rows &rows, const Parcel &parcel) {
-    WordAt(rows, parcel.giver, parcel.slot * kParcelWords + kFrom) = 0;
-    WordAt(rows, parcel.giver, parcel.slot * kParcelWords + kId) = 0;
-}
-
-// How the player's take ended, by who may still decide it; nothing: it has no answer yet.
-inline Ended TakeEndedIn(Rows &rows, PlayerNo taker) {
-    const std::uint32_t id = WordAt(rows, taker, kTakeId);
+// Who decides every take of every bag that is away: the session's first player, the host, whose save the bags are in. One for all of them, so two who take
+// one weapon in the same moment, wherever they stand, are answered in one order, and the second hears that it is gone. There as long as the session is (a host
+// who quits or crashes ends it), so no group needs another; one whose link is cut is waited for, till it is back or the session is over.
+// plays: whether the player is in the session, also one gone without a word that it quit.
+template <class Plays>
+std::optional<PlayerNo> AwayDecider(const Plays &plays) {
     for (PlayerNo player : AllPlayers()) {
-        if (const Ended ended = Read(WordAt(rows, player, kTakenAt + taker.row())); id != 0 && ended.id == id && !MovedFrom(rows, player, id)) {
-            return ended;
-        }
-    }
-    return Ended{};
-}
-// Who decides the player's take: the one it named, whoever is the lowest by now. In the
-// few frames its words are on their way a lower player may come in, whose group has not heard what was decided. Nobody: no take, or none named.
-inline std::optional<PlayerNo> DeciderOf(Rows &rows, PlayerNo taker) {
-    if (WordAt(rows, taker, kTakeId) == 0) {
-        return std::nullopt;
-    }
-    return PlayerIn(WordAt(rows, taker, kTakeBy));
-}
-// Whom the player's take names: the lowest in (in: as the taker's group knows it) who was never gone with a take of this player's. So the word at kMovedAt is written
-// once for a taker and a decider, and an old decision is void however late it is heard. There is always one: the taker is in its own group.
-template <class In>
-std::optional<PlayerNo> DeciderFor(Rows &rows, PlayerNo taker, const In &in) {
-    for (PlayerNo player : AllPlayers()) {
-        if (in(player) && WordAt(rows, taker, kMovedAt + player.row()) == 0) {
+        if (plays(player)) {
             return player;
         }
     }
     return std::nullopt;
 }
-// In the taker's own group, once a tick: the one it named is gone without a word that it quit, and no answer of its is here. The take, under the same id, is
-// another's (DeciderFor). The one gone may have decided it, where nobody heard it, and may come back with
-// that: the word at kMovedAt, told with the new name, says in every group that it counts no more. Who decides now; nothing: the take stands as it was.
-template <class In>
-std::optional<PlayerNo> TakeMoves(Rows &rows, PlayerNo taker, const In &in) {
-    const std::uint32_t           id = WordAt(rows, taker, kTakeId);
-    const std::optional<PlayerNo> by = PlayerIn(WordAt(rows, taker, kTakeBy));
-    if (id == 0 || !by || in(*by) || TakeEndedIn(rows, taker).id != 0) {
-        return std::nullopt;
-    }
-    const std::optional<PlayerNo> now = DeciderFor(rows, taker, in);
-    if (now) {
-        WordAt(rows, taker, kMovedAt + by->row()) = id;
-        WordAt(rows, taker, kTakeBy) = static_cast<std::uint32_t>(now->number());
-    }
-    return now;
-}
-// The player quit: its own take is over, and so is each that was its to decide, answered or not (asked anew it names another; what it gave is a parcel by now).
-// Those only in the group their taker is in (here), whose word it is: another group may not have heard yet that the take went on to another.
-template <class Here>
-void TakesOver(Rows &rows, PlayerNo quit, const Here &here) {
-    for (PlayerNo taker : AllPlayers()) {
-        if (taker == quit || (here(taker) && PlayerIn(WordAt(rows, taker, kTakeBy)) == quit)) {
-            WordAt(rows, taker, kTakeId) = 0;
+// How the player's take ended, by who decides it; nothing: it has no answer yet.
+inline Ended TakeEndedIn(Rows &rows, PlayerNo taker) {
+    const std::uint32_t id = WordAt(rows, taker, kTakeId);
+    for (PlayerNo player : AllPlayers()) {
+        if (const Ended ended = Read(WordAt(rows, player, kTakenAt + taker.row())); id != 0 && ended.id == id) {
+            return ended;
         }
     }
+    return Ended{};
 }
 
 } // namespace coop::between
