@@ -13,6 +13,7 @@
 #include "coop/core/log_line.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
+#include "coop/players/parts_held.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -32,8 +33,7 @@ struct Builder {
     int map = 0;           // the town it builds
     int menu = 0;          // its parts menu is the one the town opens or has open
     int locked = 0;        // the wait for the event after its build locked its control (EditModeChg)
-    int part = 0;          // the part it has in hand, and 1; 0: none
-    int order = 0;         // ... its place among the builders with a part in hand (the first to take one is the lowest)
+    PartInHand hand;       // the part it has in hand, and since when (parts_held.hpp)
 };
 static_assert(std::is_trivially_copyable_v<Builder>);
 Builder g_builder;
@@ -76,20 +76,36 @@ int *EditorInt(PlayerNo player, const char *name) {
     return reinterpret_cast<int *>(swap::LiveNamed(player, name));
 }
 
-// How many of the part in hand the passing builder may put down: those held and those the town still takes (the game's UndoPlaceParts
-// reckons the same), less one for each builder with the same part in hand before it (DC1's ReserveBuildersHeld).
-int MayPut(PlayerNo player, CEditMap &map, int part) {
+// The free ones of a part: those held in stock that the town still takes (the game's UndoPlaceParts reckons the same).
+int FreeOf(CEditMap &map, int part) {
     const CEditPartsInfo *info = map.GetePartsInfoAtID(part);
-    if (info == nullptr) {
-        return 0;
-    }
-    const Builder own = BuilderOf(player);
-    int may = std::min<int>(info->max_num - map.GetePlacePartsAtInfoID(part, nullptr, 0), GetSaveData()->GetBuildPartsNum(part));
+    return info != nullptr ? std::min<int>(info->max_num - map.GetePlacePartsAtInfoID(part, nullptr, 0), GetSaveData()->GetBuildPartsNum(part)) : 0;
+}
+
+// What each builder here has in hand; the passing player's as its record is.
+Hands HandsNow(PlayerNo passing) {
+    Hands hands{};
     for (PlayerNo each : AllPlayers()) {
-        const Builder beside = each != player && Builds(each) ? BuilderOf(each) : Builder{};
-        may -= beside.part == part + 1 && (own.part != part + 1 || beside.order < own.order) ? 1 : 0;
+        hands[static_cast<std::size_t>(each.row())] = each == passing ? g_builder.hand : Builds(each) ? BuilderOf(each).hand : PartInHand{};
     }
-    return std::max(may, 0);
+    return hands;
+}
+
+// The passing builder's last put can be undone while that part still stands where it went down: with another builder it may have been taken up
+// since, and another's part may be in its place on the map's list.
+void UndoStands(PlayerNo player, CEditMap &map) {
+    auto *const undo = reinterpret_cast<UNDO_DATA *>(swap::LiveNamed(player, "UndoData"));
+    if (undo == nullptr || undo->info_id < 0 || undo->parts_no < 0) { // (nothing to undo, or a river's piece, which is undone by its place)
+        return;
+    }
+    CEditParts *const part = map.GetePlaceParts(undo->parts_no);
+    sceVu0FVECTOR     at{};
+    if (part != nullptr) {
+        part->GetPosition(at);
+    }
+    if (part == nullptr || part->state != EDIT_PARTS_STATE_PLACED || part->GetInfoID() != undo->info_id || at[0] != undo->pos[0] || at[2] != undo->pos[2]) {
+        undo->info_id = undo->parts_no = -1;
+    }
 }
 
 bool AnotherBuilds(std::optional<PlayerNo> player) {
@@ -159,7 +175,7 @@ bool InPartsMenu(PlayerNo player) {
 int PartsInHandBeside(PlayerNo player, int part) {
     int hands = 0;
     for (PlayerNo each : AllPlayers()) {
-        hands += each != player && Builds(each) && BuilderOf(each).part == part + 1 ? 1 : 0;
+        hands += each != player && Builds(each) && BuilderOf(each).hand.part == part + 1 ? 1 : 0;
     }
     return hands;
 }
@@ -194,10 +210,14 @@ BuilderPass::BuilderPass(std::optional<PlayerNo> player, bool draw) : player_(Ow
     scene->before_camera = g_builder.before_camera;
     if (map != nullptr) {
         map->focus_parts = g_builder.focus;
+        if (!draw_) {
+            UndoStands(*player_, *map);
+        }
         int *const part = EditorInt(*player_, "PartsInfoID"), *const left = EditorInt(*player_, "RemainPartsNum");
-        if (part != nullptr && left != nullptr && *part >= 0 && *left > 0) { // (as many as it may put down, for this pass)
+        if (part != nullptr && left != nullptr && *part >= 0) { // (as many as it may put down, for this pass)
             part_ = *part;
-            cut_ = std::max(*left - MayPut(*player_, *map, *part), 0);
+            stock_ = GetSaveData()->GetBuildPartsNum(*part);
+            cut_ = std::max(*left - MayPut(HandsNow(*player_), *player_, *part, FreeOf(*map, *part)), 0);
             *left -= cut_;
             if (*left == 0 && !draw_) { // (none left for it: its hand is empty, as after its last one)
                 *part = -1;
@@ -218,9 +238,9 @@ BuilderPass::~BuilderPass() {
     if (!built && !builds) {
         return;
     }
-    const int *const part = EditorInt(*player_, "PartsInfoID");
-    if (int *const left = EditorInt(*player_, "RemainPartsNum"); cut_ > 0 && part != nullptr && left != nullptr && *part == part_) {
-        *left += cut_; // (the pass's cut back: another builder's hand may be empty by the next)
+    int *const part = EditorInt(*player_, "PartsInfoID"), *const remain = EditorInt(*player_, "RemainPartsNum");
+    if (cut_ > 0 && part != nullptr && remain != nullptr && *part == part_) {
+        *remain += cut_; // (the pass's cut back: another builder's hand may be empty by the next)
     }
     CEditMap *map = EditMapOf(scene);
     if (builds && !draw_) {
@@ -228,15 +248,14 @@ BuilderPass::~BuilderPass() {
         g_builder.before_camera = scene->before_camera;
         g_builder.focus = map != nullptr ? map->focus_parts : -1;
         g_builder.map = GetMainMapNo();
-        if (const int hand = part != nullptr && *part >= 0 ? *part + 1 : 0; hand != g_builder.part) {
-            int before = 0;
-            for (PlayerNo each : AllPlayers()) {
-                if (each != *player_ && Builds(each) && BuilderOf(each).part != 0) {
-                    before = std::max(before, BuilderOf(each).order);
-                }
+        if (part != nullptr && remain != nullptr) {
+            const int  now = map != nullptr ? *part : -1;
+            const bool put = now >= 0 && now == part_ && GetSaveData()->GetBuildPartsNum(now) < stock_;
+            g_builder.hand = HandAfter(HandsNow(*player_), *player_, now, put, now >= 0 ? FreeOf(*map, now) : 0);
+            if (now >= 0 && g_builder.hand.part == 0) { // (the last free one went down, or another builder took it first)
+                *part = -1;
+                *remain = 0;
             }
-            g_builder.part = hand;
-            g_builder.order = hand != 0 ? before + 1 : 0;
         }
         if (built) {
             g_builder_views.projection[player_->row()] = mgGetProjection();
@@ -245,7 +264,8 @@ BuilderPass::~BuilderPass() {
             g_builder.menu = 0; // (its parts menu closed)
         }
     } else if (!draw_) {
-        g_builder.mode = g_builder.menu = g_builder.part = g_builder.order = 0;
+        g_builder.mode = g_builder.menu = 0;
+        g_builder.hand = PartInHand{};
         g_builder_views.projection[player_->row()] = 0.0f;
         if (AnotherEditorOpen(player_)) {
             KeepEditAnalyze(); // (what this build changed is told by its own end: the one still building starts from here)
@@ -270,9 +290,9 @@ void RunPartsAct(PlayerNo player, const PlayerAct &act, bool &refused) {
     const int number = act.a.no + 100 * act.b.no; // (kParts, kPartsAnswer: a count; kPay: an item)
     switch (act.kind) {
         case ActKind::kParts:
-            refused = act.c.no != 0 && save->GetBuildPartsNum(act.quantity) < number;
-            if (refused) { // (another builder put them down first: the world's stands)
-                LogLine("players: parts menu: player %d scraps %d of part %d, fewer held: nothing\n", player.number(), number, act.quantity);
+            refused = act.c.no != 0 && save->GetBuildPartsNum(act.quantity) - PartsInHandBeside(player, act.quantity) < number;
+            if (refused) { // (another builder put them down or has them in hand: the world's stands)
+                LogLine("players: parts menu: player %d scraps %d of part %d, fewer free: nothing\n", player.number(), number, act.quantity);
                 return;
             }
             save->AddBuildPartsNum(act.quantity, act.c.no != 0 ? -number : number);
@@ -395,12 +415,16 @@ Hand HandOf(PlayerNo player) {
     return hand;
 }
 
-void BuilderLockGoes(PlayerNo player) {
-    if (BuilderOf(player).locked == 0 || !BeginOwnPass(player)) {
+void BuilderGoes(PlayerNo player) {
+    const Builder builder = BuilderOf(player);
+    if ((builder.locked == 0 && builder.hand.part == 0) || !BeginOwnPass(player)) {
         return;
     }
-    PortTownLockChara = std::max(PortTownLockChara - 1, 0);
-    g_builder.locked = 0;
+    if (builder.locked != 0) {
+        PortTownLockChara = std::max(PortTownLockChara - 1, 0);
+        g_builder.locked = 0;
+    }
+    g_builder.hand.order = 0; // (what it held is free while it is away: back with its editor open, it comes after who holds one by then)
     EndOwnPass();
 }
 
@@ -430,7 +454,8 @@ void CoopSeamTownEdit(void (*edit)()) {
             }
             CScene *scene = PlaceScene();
             if (InInterior() != 0 || EditMapOf(scene) == nullptr || GetMainMapNo() != g_builder.map) {
-                g_builder.mode = g_builder.menu = g_builder.part = g_builder.order = 0;
+                g_builder.mode = g_builder.menu = 0;
+                g_builder.hand = PartInHand{};
                 EditModeControlUnLock();
                 return;
             }

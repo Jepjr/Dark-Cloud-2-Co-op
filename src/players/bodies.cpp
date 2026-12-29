@@ -1178,7 +1178,7 @@ void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
         return;
     }
     TownLockGoes(player);    // (first, while its values are here: what holds its control ends without it)
-    BuilderLockGoes(player);
+    BuilderGoes(player);
     rod::Leaves(player); // (before what it wears is noted: its own weapon, not the rod)
     MenuParts(player);   // (after the rod: its weapon may be the menu's hand)
     keys::Moved(); // (what it found last is the world's, and both groups part with one list)

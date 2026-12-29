@@ -87,7 +87,8 @@
 // GetCamera and GetMap, CMap::Iam, CEditMap's focus_parts, mgGetProjection, mgSetProjection, PortEditCursorLock, EditModeControlUnLock,
 // KeepEditAnalyze, EditDataSave, InInterior, GetMainMapNo, CSaveData's build_parts_num; MenuMainExit (taker.cpp); EVENT_REQUEST_EDIT_MODE.
 // Its parts menu's acts (RunPartsAct): CSaveData's AddBuildPartsNum, GetBuildPartsNum, GetEditData, SetBitFlag, save_dungeon; CUserDataManager's
-// DeleteItem, GetItemNotOver; MenuArg's end_code and result; GetPenkiItemNo (editmenu.hpp); CEditMap's GetePartsInfoAtID, GetePlacePartsAtInfoID.
+// DeleteItem, GetItemNotOver; MenuArg's end_code and result; GetPenkiItemNo (editmenu.hpp); CEditMap's GetePartsInfoAtID, GetePlacePartsAtInfoID,
+// GetePlaceParts; CEditParts' state, GetInfoID, GetPosition; UNDO_DATA (editmode.hpp).
 // Each player's Ridepod voice (ridepod_voice.cpp): VoiceUnit (dng_main.hpp), CRoboVoiceSystem's Step and StopVoice with ROBO_VOICE_*
 // (dng_object.hpp), EzBgmChannel (audio/sound_runtime.hpp) and its StreamChannel's Position, State, IsOpen, Advance, Stop and Close (audio/stream.hpp), DefaultMixer's Rate, ClockTickRate.
 // The rod's holder (rod.cpp; s9-fishing-monica-rod): ITEM_ID_FISHING_ROD, ITEM_ID_LURE_ROD (gamedata.hpp), CHARA_DATA's equip, WEAPON_USED's attribute,
