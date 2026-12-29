@@ -1,10 +1,15 @@
 // testplay.cpp: see testplay.hpp. Two copies meet through the lobby's own functions, then play a script of buttons on the session's
 // frames. Each copy's play.log: "frame <n> <sum of the shared state> group=<players> <player>:<body>:<x,y,z>...", "doing <n> ..." and
-// "told <n> ..." when they change, and "looks <n> <player>:<its hero>:<polygons>:<the frames of its model>...". Jep.
+// "told <n> ..." when they change, and "looks <n> <player>:<its hero>:<polygons>:<the frames of its model>...". With "fights <frame>" and
+// "until <frame>" both heroes are in the story and the last player stands at one monster after the other, the others beside, and "fight <n> lead=<player>
+// <player>:<life>... heroes=<Max's record's life>,<Monica's> monster=<its place>:<life>" is written as it changes, from there to the end;
+// every "shot <frame>": each copy writes its picture then, play-<frame>.png. Jep.
 #include "coop/testhooks/testplay.hpp"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -14,6 +19,7 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <SDL3/SDL_events.h>
 
@@ -25,6 +31,7 @@
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/room.hpp"
 #include "coop/players/leave.hpp"
+#include "coop/players/own_life.hpp"
 #include "coop/players/loan.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -54,6 +61,12 @@ struct Play {
     bool                     late = false; // it comes late
     long long                ends = 0;
     bool                     closes = false; // it ends by its window's close, as a player's does
+    long long                fights = 0; // the frames it stands at a monster from and to (0: never)
+    long long                until = 0;
+    std::vector<long long>   shots; // the frames of its pictures
+    int                      monster = -1; // the one stood at
+    float                    stood[kMaxPlayers][4]{}; // where each player stood before the fight
+    std::string              fight;
     bool                     dies = false;   // ... or with no word, as a PC that lost its power
     int                      flag = -1; // the host's save flag set as it begins: the story stands past it
     bool                     unmet = false; // the host's story has not met Monica
@@ -123,6 +136,12 @@ Play *Playing() {
                 play.late = value != "0";
             } else if (key == "flag") {
                 play.flag = std::stoi(value);
+            } else if (key == "fights") {
+                play.fights = std::stoll(value);
+            } else if (key == "until") {
+                play.until = std::stoll(value);
+            } else if (key == "shot") {
+                play.shots.push_back(std::stoll(value));
             } else if (key == "unmet") {
                 play.unmet = value != "0";
             } else if (key == "with_monica") {
@@ -276,6 +295,129 @@ void WriteLooks(Play &play, long long frame) {
         play.looks = looks;
         std::fprintf(play.log, "looks %lld%s\n", frame, looks.c_str());
     }
+}
+
+CActiveMonster *Alive(int place) {
+    CActiveMonster *const monster = place >= 0 ? ActiveMonster->GetActiveMonster(place) : nullptr;
+    return monster != nullptr && monster->state == ACTIVE_MONSTER_LIVE ? monster : nullptr;
+}
+
+// Every kStands frames from the fight on everybody is whole again, and in it the last player is put within reach of a monster and turned to it, the others further off
+// (of each on the floor in turn: some take no harm from it; none of a badge's own family, which talks to it: monster.cpp CheckMonsterTolk); at its end all are back where they stood:
+// the same on every copy, between two steps. What it does there is its pad's, what the monster does the game's.
+void StandAtMonster(Play &play, long long frame) {
+    constexpr long long kStands = 30, kStays = 2 * kStands; // (at each monster)
+    if (frame == play.fights) {
+        DebugFlag = 0; // (a jump leaves the game's debug mode on, whose menu takes R3)
+        for (const int person : {USER_CHARA_MAX, USER_CHARA_MONICA}) { // (nor has the story Monica after a jump: nobody could change to her)
+            GetUserDataMan()->JoinPartyMember(person);
+            GetUserDataMan()->EnableCharaChange(person);
+        }
+        for (PlayerNo player : AllPlayers()) {
+            if (CActionChara *const body = roster::In(player) ? BodyOf(player) : nullptr) {
+                body->GetPosition(play.stood[player.row()]);
+            }
+        }
+        std::string all;
+        for (int place = 0; place < MONSTER_ACTIVE_MAX; ++place) {
+            if (const CActiveMonster *const monster = Alive(place)) {
+                all += " " + std::to_string(place) + ":" + std::to_string(monster->monster_id) + ":" + std::to_string(monster->tbl->user_mons_id) + ":" + std::to_string(monster->life);
+            }
+        }
+        std::fprintf(play.log, "monsters %lld%s\n", frame, all.c_str()); // (place:kind:family:life)
+    }
+    if (frame < play.fights || (frame - play.fights) % kStands != 0) {
+        return;
+    }
+    for (PlayerNo player : AllPlayers()) { // (one who falls changes no more: how it is hurt between two of these is what is read)
+        if (const std::optional<int> record = roster::In(player) ? life::RecordOf(player) : std::nullopt) {
+            COMMON_GAGE *const own = life::OwnOf(player);
+            (own != nullptr ? *own : GetUserDataMan()->chara_data[*record].hp).SetFillRate(1.0f);
+        }
+    }
+    if (frame == play.until) {
+        for (PlayerNo player : AllPlayers()) {
+            if (CActionChara *const body = roster::In(player) ? BodyOf(player) : nullptr) {
+                body->SetPosition(play.stood[player.row()][0], play.stood[player.row()][1], play.stood[player.row()][2]);
+            }
+        }
+    }
+    if (frame >= play.until) {
+        return;
+    }
+    CActionChara *last = nullptr;
+    int           family = -1;
+    for (PlayerNo player : AllPlayers()) {
+        if (const std::optional<Character> who = roster::CharacterOf(player); who && roster::In(player) && BodyOf(player) != nullptr) {
+            last = BodyOf(player);
+            const BASE_MONSTER_TBL *const own = who->Person() ? nullptr : GetMonsterBaseInfo(GetUserDataMan()->monster_box.GetMonsterBajjiData(who->number() - Character::kHeroes + 1)->monster_id);
+            family = own != nullptr ? own->user_mons_id : -1;
+        }
+    }
+    if (last == nullptr) {
+        return;
+    }
+    float at[4]{}, to[4]{};
+    last->GetPosition(at);
+    std::vector<int> places;
+    for (int place = 0; place < MONSTER_ACTIVE_MAX; ++place) {
+        if (const CActiveMonster *const monster = Alive(place); monster != nullptr && (family == -1 || monster->tbl->user_mons_id != family)) {
+            places.push_back(place);
+        }
+    }
+    play.monster = places.empty() ? -1 : places[static_cast<std::size_t>((frame - play.fights) / kStays) % places.size()];
+    CActiveMonster *const monster = Alive(play.monster);
+    if (monster == nullptr) {
+        return;
+    }
+    monster->GetPosition(to);
+    const float best = std::hypot(to[0] - at[0], to[2] - at[2]);
+    const float dx = best > 0.01f ? (at[0] - to[0]) / best : 1.0f, dz = best > 0.01f ? (at[2] - to[2]) / best : 0.0f;
+    last->SetPosition(to[0] + dx * 14.0f, to[1], to[2] + dz * 14.0f);
+    last->SetRotation(0.0f, std::atan2(-dx, -dz), 0.0f);
+    float aside = 0.0f;
+    for (PlayerNo player : AllPlayers()) {
+        if (CActionChara *const body = roster::In(player) ? BodyOf(player) : nullptr; body != nullptr && body != last) {
+            aside += 14.0f;
+            body->SetPosition(to[0] + dx * 30.0f - dz * aside, to[1], to[2] + dz * 30.0f + dx * aside);
+            body->SetRotation(0.0f, std::atan2(-dx, -dz), 0.0f);
+        }
+    }
+}
+
+void WriteFight(Play &play, long long frame) {
+    CUserDataManager *const user = GetUserDataMan();
+    if (play.fights == 0 || frame < play.fights || user == nullptr) {
+        return;
+    }
+    const auto               life = [](const COMMON_GAGE &gage) { return std::to_string(static_cast<int>(gage.now)); };
+    const std::optional<PlayerNo> leads = ResidentPlayer();
+    std::string              fight = " lead=" + std::to_string(leads ? leads->number() : 0);
+    for (PlayerNo player : AllPlayers()) {
+        const std::optional<int>  record = roster::In(player) ? life::RecordOf(player) : std::nullopt;
+        const COMMON_GAGE *const own = roster::In(player) ? life::OwnOf(player) : nullptr;
+        if (own != nullptr || record) {
+            fight += " " + std::to_string(player.number()) + ":" + life(own != nullptr ? *own : user->chara_data[*record].hp);
+        }
+    }
+    fight += " heroes=" + life(user->chara_data[USER_CHARA_MAX].hp) + "," + life(user->chara_data[USER_CHARA_MONICA].hp);
+    if (const CActiveMonster *const monster = Alive(play.monster)) {
+        fight += " monster=" + std::to_string(play.monster) + ":" + std::to_string(monster->life);
+    }
+    if (std::exchange(play.fight, fight) != fight) {
+        std::fprintf(play.log, "fight %lld%s\n", frame, fight.c_str());
+    }
+}
+
+void Shot(Play &play, long long frame) {
+    if (std::ranges::find(play.shots, frame) == play.shots.end()) {
+        return;
+    }
+    std::vector<std::uint8_t> pixels;
+    std::uint32_t             width = 0, height = 0;
+    const bool                ok = (gfx::ReadbackTexture(gfx::kPreviousFrame, pixels, width, height) || gfx::ReadbackFrame(pixels, width, height)) &&
+                    gfx::WritePng(play.folder / ("play-" + std::to_string(frame) + ".png"), pixels.data(), width, height);
+    std::fprintf(play.log, "shot %lld %d\n", frame, ok ? 1 : 0);
 }
 
 // Who is drawn while a scene is shown: "cast <n>", then p<player> or the scene's own slot with the names its model begins with.
@@ -472,6 +614,11 @@ void FrameEnd(int frame) {
     play->written = *now.ran;
     WriteFrame(*play, *now.ran, now.total);
     WriteLooks(*play, *now.ran);
+    WriteFight(*play, *now.ran);
+    Shot(*play, *now.ran);
+    if (play->fights > 0) {
+        StandAtMonster(*play, *now.ran);
+    }
     if (const std::optional<PlayerNo> me = PlayerNo::FromNumber(play->seat)) {
         WriteDoing(*play, *me, *now.ran);
         WriteCast(*play, *now.ran);

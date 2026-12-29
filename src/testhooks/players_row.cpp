@@ -263,8 +263,6 @@
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/ending_captions.hpp"
 #include "coop/players/fish_body.hpp"
-#include "coop/players/form_guard.hpp"
-#include "coop/players/form_shot.hpp"
 #include "coop/players/hero_effects.hpp"
 #include "coop/players/seal.hpp"
 #include "coop/players/taker.hpp"

@@ -21,6 +21,8 @@ struct Row {
     std::optional<Character> comes = std::nullopt; // out, and on its way in: its pick (ComesAs)
 };
 Row g_roster[kMaxPlayers];
+// LOCAL, lifetime: process. Set once at the copy's start (GameSaysWhose, from PlayersStart), the same on every copy.
+std::optional<Character> (*g_monster)(PlayerNo, HeroId) = nullptr;
 
 Row &RowOf(PlayerNo player) {
     return g_roster[player.row()];
@@ -79,7 +81,15 @@ std::optional<HeroId> PersonOf(PlayerNo player) {
 
 Character WhoseBody(PlayerNo player, HeroId body) {
     const std::optional<Character> plays = CharacterOf(player);
-    return plays && plays->badge() && body == plays->OwnBody() ? *plays : Character::Hero(body);
+    if (plays && plays->badge() && body == plays->OwnBody()) {
+        return *plays;
+    }
+    const std::optional<Character> monster = g_monster != nullptr ? g_monster(player, body) : std::nullopt;
+    return monster.value_or(Character::Hero(body));
+}
+
+void GameSaysWhose(std::optional<Character> (*monster)(PlayerNo, HeroId)) {
+    g_monster = monster;
 }
 
 std::optional<PlayerNo> PlayerOf(Character character) {

@@ -20,8 +20,14 @@ COMMON_GAGE *OwnOf(PlayerNo player);
 // game; nothing: no line can reach it.
 std::optional<int> RecordOf(PlayerNo player);
 
+// Whether the game lets a character that is no hero be played (core may_play.hpp asks): its own rule of who may be changed to, asked for the one
+// monster of the box the character is, on a floor with nobody else there; all it reads and sets is as before after.
+bool GameLets(Character character);
+// The character the monster is that this player's change to that body would make it, where the game lets it be played as one (roster.hpp GameSaysWhose).
+std::optional<Character> MonsterOf(PlayerNo player, HeroId body);
+
 // While this stands the player's own life is in that record; what the lines made of it is the player's after. Nothing for a hero.
-class InRecord {
+class InRecord { // (and its conditions: none, where the game gives its character none)
 public:
     explicit InRecord(PlayerNo player);
     ~InRecord();
@@ -29,9 +35,12 @@ public:
     InRecord &operator=(const InRecord &) = delete;
 
 private:
-    COMMON_GAGE *own_ = nullptr;
-    COMMON_GAGE *record_ = nullptr;
-    COMMON_GAGE  was_{};
+    COMMON_GAGE  *own_ = nullptr;
+    std::uint16_t *own_attr_ = nullptr;
+    CHARA_DATA   *record_ = nullptr;
+    COMMON_GAGE   was_{};
+    std::uint16_t was_attr_ = 0;
+    std::int16_t  was_times_[4]{};
 };
 
 } // namespace coop::life

@@ -110,15 +110,16 @@ const RoomNow &Room() {
 }
 
 Playing RoomPlaying() {
+    const std::uint32_t told = g_room.role == RoomRole::kJoiner ? g_room.room.may : 0;
     if (g_room.begun || g_room.room.start) {
-        return {kMaxPlayers, g_room.room.monica_met};
+        return {kMaxPlayers, g_room.room.monica_met, told};
     }
     const auto seated = std::ranges::count_if(g_room.room.seats, [](const LobbySeat &seat) { return seat.state != SeatState::kOpen; });
-    return {static_cast<int>(seated), g_room.room.monica_met};
+    return {static_cast<int>(seated), g_room.room.monica_met, told};
 }
 
 int RoomSeats() { // (as many as could play, were they all here)
-    return std::min(PlayableCount({kMaxPlayers, g_room.room.monica_met}), kMaxPlayers);
+    return std::min(PlayableCount({kMaxPlayers, g_room.room.monica_met, RoomPlaying().told}), kMaxPlayers);
 }
 
 int FirstPick(int seat) {
@@ -285,6 +286,9 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
 session::LobbyRoom RoomFor(int seat) {
     session::LobbyRoom room = g_room.room;
     room.yours = seat;
+    for (int number = 0; number < Character::kCount; ++number) {
+        room.may |= MayPlay(number, {kMaxPlayers, room.monica_met}) ? 1u << number : 0u;
+    }
     if (g_room.begun && seat != g_room.room.yours) { // a game under way: start is each seat's own, once it is ready (s8-drop-in;
         const bool ready = seat >= 1 && seat <= kMaxPlayers && SeatOf(seat).state == SeatState::kReady; // DC1 FEATURES.md:66)
         room.waits = ready ? g_room.waits[static_cast<std::size_t>(seat - 1)] : JoinWait::kNone;

@@ -410,11 +410,20 @@ void AddCarried(void *arg) { // (the player's bag is in the game's record: WithB
 // what an event loads by a constant name is read as it begins). Read while an event runs: its start asks (EventBankWanted).
 constexpr const char *kEventSoundEffects = "snd2/event/ev_200_000.sound.json";
 
-// The heroes' sound bundles as they are equipped now (the port's own path of each), and, while an event runs on the floor, its own.
+// One of the files of the monster a player is played as, by the game's own names of them (charasetup.cpp, menuchr.cpp MenuCharaSoundLoad).
+std::optional<std::string> MonsterFile(PlayerNo player, MONSTER_FILE_KIND kind) {
+    const std::optional<Character> character = InPlace(player) ? roster::CharacterOf(player) : std::nullopt;
+    return character && !character->Person() ? GetMonsterModelFile(MonsterToLoad(player, *GetUserDataMan()), kind) : std::nullopt;
+}
+
+// The players' sound bundles as they are equipped now (the port's own path of each), and, while an event runs on the floor, its own.
 std::vector<std::string> HeroBundles(CUserDataManager &user) {
     std::vector<std::string> bundles;
     for (PlayerNo player : AllPlayers()) {
-        const std::optional<HeroId> hero = InPlace(player) ? roster::PersonOf(player) : std::nullopt; // (a badge's own files: not read ahead yet)
+        if (const std::optional<std::string> own = MonsterFile(player, MONSTER_FILE_SOUND)) {
+            bundles.push_back(*own);
+        }
+        const std::optional<HeroId> hero = InPlace(player) ? roster::PersonOf(player) : std::nullopt;
         if (!hero) {
             continue;
         }
@@ -490,7 +499,10 @@ void ReadPlayedFilesAhead(unsigned long step) {
         g_looked = now;
         std::vector<std::filesystem::path> files;
         for (PlayerNo player : AllPlayers()) {
-            const std::optional<HeroId> hero = InPlace(player) ? roster::PersonOf(player) : std::nullopt; // (a badge's own files: not read ahead yet)
+            if (const std::optional<std::string> own = MonsterFile(player, MONSTER_FILE_MODEL)) {
+                files.emplace_back("dungeon/monster/" + *own);
+            }
+            const std::optional<HeroId> hero = InPlace(player) ? roster::PersonOf(player) : std::nullopt;
             if (!hero) {
                 continue;
             }

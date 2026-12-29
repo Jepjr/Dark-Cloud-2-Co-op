@@ -2,6 +2,7 @@
 #include "coop/players/own_life.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <iterator>
 #include <utility>
 
@@ -9,9 +10,21 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/swap_set.hpp"
 #include "coop/seam/coop_seam.hpp"
 
 namespace coop {
+
+namespace {
+// That monster's life where the game keeps it apart from every hero's, or nullptr.
+COMMON_GAGE *LifeApart(CUserDataManager &user, s16 monster) {
+    const s16          kept = std::exchange(user.monster_id, monster);
+    COMMON_GAGE *const life = user.GetCharaHpGage(USER_CHARA_MONSTER);
+    user.monster_id = kept;
+    const bool a_heros = std::ranges::any_of(user.chara_data, [&](const CHARA_DATA &data) { return &data.hp == life; });
+    return a_heros ? nullptr : life;
+}
+} // namespace
 
 COMMON_GAGE *life::OwnOf(PlayerNo player) {
     CUserDataManager *const        user = GetUserDataMan();
@@ -19,11 +32,7 @@ COMMON_GAGE *life::OwnOf(PlayerNo player) {
     if (user == nullptr || !plays || plays->Person()) {
         return nullptr;
     }
-    const s16          kept = std::exchange(user->monster_id, MonsterToLoad(player, *user));
-    COMMON_GAGE *const life = user->GetCharaHpGage(plays->OwnBody().chr_no());
-    user->monster_id = kept;
-    const bool a_heros = std::ranges::any_of(user->chara_data, [&](const CHARA_DATA &data) { return &data.hp == life; });
-    return a_heros ? nullptr : life;
+    return LifeApart(*user, MonsterToLoad(player, *user));
 }
 
 std::optional<int> life::RecordOf(PlayerNo player) {
@@ -33,15 +42,72 @@ std::optional<int> life::RecordOf(PlayerNo player) {
     return OwnOf(player) != nullptr ? std::optional<int>(roster::CharacterOf(player)->OwnBody().GamesPerson().chr_no()) : std::nullopt;
 }
 
+bool life::GameLets(Character character) {
+    CUserDataManager *const user = GetUserDataMan();
+    CScene *const           scene = GetMainScene();
+    const int               kind = character.number() - Character::kHeroes; // (its place in the box)
+    if (user == nullptr || character.Person() || user->monster_box.IsChange(kind + 1) == 0) {
+        return false;
+    }
+    MOS_CHANGE_PARAM &record = *user->monster_box.GetMonsterBajjiData(kind + 1);
+    if (!LifeApart(*user, record.monster_id)) { // (the plain game's monster is Monica changed, on her life: she is who is played)
+        return false;
+    }
+    const auto        life = record.hp;
+    const auto        party = std::exchange(user->party_member, decltype(user->party_member){0});
+    const auto        active = std::exchange(user->active_chr_no, static_cast<decltype(user->active_chr_no)>(USER_CHARA_MONSTER));
+    const auto        monster = std::exchange(user->monster_id, record.monster_id);
+    const auto        change = user->chara_change;
+    const auto        change_mask = user->chara_change_mask;
+    const auto        floor = scene != nullptr ? std::exchange(scene->battle_area.floor_status, decltype(scene->battle_area.floor_status){0}) : 0;
+    record.hp.SetFillRate(1.0f); // (one that is hurt or down now is somebody's to play all the same)
+    SetEnvUserDataMan(USER_DATA_ENV_DUNGEON); // (in a town the game lets nobody change into a monster: what counts is a floor)
+    constexpr int kMay = QUICK_CHANGE_STATE_IN_PARTY | QUICK_CHANGE_STATE_ENABLED;
+    const bool    lets = (user->CheckQuickChange(USER_CHARA_MONSTER, nullptr) & kMay) == kMay;
+    record.hp = life;
+    user->party_member = party;
+    user->active_chr_no = active;
+    user->monster_id = monster;
+    user->chara_change = change;
+    user->chara_change_mask = change_mask;
+    if (scene != nullptr) {
+        scene->battle_area.floor_status = static_cast<decltype(scene->battle_area.floor_status)>(floor);
+    }
+    return lets;
+}
+
+std::optional<Character> life::MonsterOf(PlayerNo player, HeroId body) {
+    CUserDataManager *const user = GetUserDataMan();
+    if (user == nullptr || body.chr_no() != USER_CHARA_MONSTER) {
+        return std::nullopt;
+    }
+    s16 monster = OwnMonster(player, *user);
+    if (const unsigned char *const held = BodyOf(player) != nullptr ? swap::ValueAt(player, &user->monster_id) : nullptr) {
+        std::memcpy(&monster, held, sizeof monster); // (the one its change loads by)
+    }
+    const MOS_CHANGE_PARAM *const    record = user->monster_box.GetMonsterBajjiDataByMonsterID(monster);
+    const std::optional<Character> character = record != nullptr ? Character::FromNumber(Character::kHeroes + static_cast<int>(record - user->monster_box.GetMonsterBajjiData(1))) : std::nullopt;
+    return character && GameLets(*character) ? character : std::nullopt;
+}
+
 life::InRecord::InRecord(PlayerNo player) : own_(OwnOf(player)) {
     if (own_ != nullptr) {
-        record_ = &GetUserDataMan()->chara_data[*RecordOf(player)].hp;
-        was_ = std::exchange(*record_, *own_);
+        CUserDataManager *const user = GetUserDataMan();
+        record_ = &user->chara_data[*RecordOf(player)];
+        was_ = std::exchange(record_->hp, *own_);
+        own_attr_ = user->GetCharaStatusAttirbutePtr(roster::CharacterOf(player)->OwnBody().chr_no());
+        was_attr_ = std::exchange(record_->status_attr, own_attr_ != nullptr ? *own_attr_ : u16{0});
+        std::copy(std::begin(record_->status_time), std::end(record_->status_time), was_times_);
     }
 }
 life::InRecord::~InRecord() {
     if (own_ != nullptr) {
-        *own_ = std::exchange(*record_, was_);
+        *own_ = std::exchange(record_->hp, was_);
+        const u16 attr = std::exchange(record_->status_attr, was_attr_);
+        if (own_attr_ != nullptr) {
+            *own_attr_ = attr;
+        }
+        std::copy(std::begin(was_times_), std::end(was_times_), record_->status_time);
     }
 }
 
@@ -93,9 +159,7 @@ HeroAlone::HeroAlone(PlayerNo player, int npc) {
         }
         CHARA_DATA &data = user->chara_data[*life::RecordOf(reached)];
         Kept       &kept = kept_[*life::RecordOf(reached)];
-        if (kept.conditions) { // (nobody it reaches is that hero: the record is this player's to show, its conditions with it)
-            data.status_attr = kept.attr;
-            kept.conditions = false;
+        if (kept.conditions) { // (nobody it reaches is that hero: the record is this player's to show)
             data.hp = *own;
         } else if (own->now * data.hp.max < data.hp.now * own->max) {
             kept.hp = kept.life ? kept.hp : data.hp;
@@ -139,6 +203,9 @@ void RunLines(PlayerNo player, int npc, void (*lines)(int &used), int &used) {
         if (!Reaches(player, npc, reached) || life::OwnOf(reached) == nullptr) {
             continue;
         }
+        if (npc == PARTY_NPC_OLIVIE && user->GetCharaStatusAttirbutePtr(roster::CharacterOf(reached)->OwnBody().chr_no()) == nullptr) {
+            continue; // (her strength is a condition, and the game gives this character none: she is not used up on it)
+        }
         const int  record = *life::RecordOf(reached);
         HeroAlone  rest;
         const auto party = user->party_member;
@@ -149,7 +216,7 @@ void RunLines(PlayerNo player, int npc, void (*lines)(int &used), int &used) {
         }
         user->party_member = static_cast<decltype(user->party_member)>(party | 1 << record); // (Olivie's lines ask who is in the party)
         {
-            const life::InRecord own(reached); // (its conditions are the record's: the game reads a monster's there)
+            const life::InRecord own(reached);
             lines(used);
         }
         user->party_member = party;

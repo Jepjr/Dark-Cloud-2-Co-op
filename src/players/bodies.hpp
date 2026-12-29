@@ -33,14 +33,12 @@ void ResetShot(PlayerNo player);     // (photo.cpp: no picture record of a shot 
 void ResetKeptPictures(PlayerNo player); // (pictures.cpp: no picture of the player's waits for the step)
 void ResetBody(PlayerNo player);
 void WornStart(); // (worn.ipp: the checksum's part of what each body was loaded from)
-// What else binds its line of the swap set as a floor's fields are bound, said once at the copy's start (one: form_guard.cpp): the bodies reach
-// none of its code.
-void AsFloorBinds(void (*act)());
 // The monster a badge (Character::badge) stands in the world as: the form it was last played as, saved with it (decision 191), or its first
 // form while the box does not hold it.
 int BadgeForm(const CUserDataManager &user, int badge);
 // The monster number the player's body loads by: a badge's its own form (BadgeForm), a hero's none (it loads as its person).
 short MonsterToLoad(PlayerNo player, const CUserDataManager &user);
+short OwnMonster(PlayerNo player, const CUserDataManager &user); // (the one it keeps with its character: a hero's too)
 // The monster form the four-body measurement gives a player nobody is (DC2_BODY_ROOM_MEASURE=forms:<n>:<n>; bodies.cpp Measure). Nothing without it.
 std::optional<int> MeasuredForm(PlayerNo player);
 // A free spot for the player's body round `at`, from the side of who faces yaw there (beside.hpp), on the ground there, clear of walls and of every body; false: none, spot untouched.

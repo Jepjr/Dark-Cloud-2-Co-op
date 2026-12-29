@@ -121,15 +121,13 @@ void HookBadgesShownAs(const MOS_CHANGE_PARAM *badge, CHARA_DATA **hero) {
 
 // The page lets a badge be picked by Monica's life: while a badge is picked that is the life of one that stands, or an empty one.
 void HookBadgesPageLife(CUserDataManager *user, int select, COMMON_GAGE **life) {
-    static COMMON_GAGE none;
-    none.max = none.now = 0.0f;
+    static COMMON_GAGE none{0.0f, 0.0f};
     MOS_CHANGE_PARAM *const alive = FirstAlive(*user);
     *life = select != USER_CHARA_MONSTER ? &user->chara_data[USER_CHARA_MONICA].hp : alive != nullptr ? &alive->hp : &none;
 }
 
 void HookBadgesNoTimeLimit(COMMON_GAGE **gauge) {
-    static COMMON_GAGE full;
-    full.max = full.now = 64.0f;
+    static COMMON_GAGE full{64.0f, 64.0f}; // (the game only reads it: its drain is 0)
     *gauge = &full;
 }
 

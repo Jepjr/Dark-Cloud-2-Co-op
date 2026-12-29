@@ -23,8 +23,6 @@
 // The camera item's shot (photo.cpp): USER_PICTURE_INFO, CInventUserData::IsPhotoSpace and photo_work, SetTookPhotoData,
 // TAKE_PHOTO_SHUTTER and TAKE_PHOTO_STORE (photo.hpp); a picture its own menu brought in or took out (s9-photos-together):
 // Copy_USER_PICTURE_INFO, INVENT_PHOTO_SORT (inventmn.hpp), CInventUserData::DeletePhotoData and PictureSeiton.
-// A form's effects and its aim (form_shot.cpp, form_guard.cpp; s14-form-ranged): CEffectScriptMan's Initialize, LoadBaseEffSpt, SearchBaseNo,
-// Step, base and head, GetMonsterHengeParam, mgCMemory's stGetRest, CActionChara's HumanGunMoveIF, velocity and dir_gun, ColPrimMan's GetPrim, CColPrim's SetDamage and SetCoord, SetDamageParam, the action scripts' table (script, ACTION_EXT_SET_TRG_ANGLE).
 // Whose a hero's effect is (hero_effects.cpp): _EFF_SCRIPT's user_id, value, state, level, texb and colprim, CEffectScriptMan's Step and DeleteEffSpt,
 // EFF_SPT_STATE_*, CColPrim's owner, BattleAreaScene's pause_flag with DNG_PAUSE_MONSTER_AI.
 // The bags beside the save (bags.cpp; s6-bags-save): SaveDocument's image.unique_counter (save_json.hpp), FilesWrite (the
@@ -97,9 +95,6 @@
 // A breakdown shown (downs.cpp): FxScriptMan (dng_main.hpp) and CEffectScriptMan's LoadBaseEffSpt, CreateEffSpt, DeleteEffSpt, Step, slot,
 // head, tail, texb_used, texb_num, _EFF_SCRIPT's prev and next (effscript.hpp); CActionChara's SetMotion, muteki_time, damage_req with
 // ACTION_DAMAGE_REQ_*; PadCtrl (its btn's config and value) and PAD_BTN_CONFIRM; CheckRunEvent, GamePad__2.
-// A monster form's block (form_guard.cpp): CEffectScriptMan's base, SearchBaseNo, EFF_SPT_BASE's base_no and texb,
-// now, DeleteEffSpt; _EFF_SCRIPT's texb, user_id and value; CActionChara's guard_flag, prog, prog_no, menu_flag, AllDeleteDamage; CCharacter2's
-// GetKeyListPtr, now_key, motion_status with CHARA_MOTION_* (character.hpp); GetMonsterHengeParam.
 // A player's own event (event_slot.cpp; s10-own-event): ExchangeEventProgram, DropEventProgram and AnswerEventItem, which recipe 2180's last line of
 // luau_runtime.cpp puts in that file (event_program.hpp); EventScriptSetup, RandomCircle and DNG_EVENT_RANDOM_CIRCLE (dng_main.hpp).
 // The parts of a town (town_parts.cpp; s10-part-each): ReadMapNumbers and WriteMapNumbers, mapjump.cpp's map numbers, which recipe 1600's
@@ -137,7 +132,6 @@
 #include "gameutil.hpp" // CheckHit, CheckHitVertical, GetFootPoly: where a joiner stands (bodies.cpp FreeSpotBeside, GroundAt)
 #include "input/camera_control_state.hpp"
 #include "mainloop.hpp"
-#include "maintex.hpp" // SetDamageParam: the strength of a hit (form_shot.cpp)
 #include "nowload.hpp" // PauseEnable (menu_aside.ipp)
 #include "nd_meswin.hpp" // ClsMes, CLSMES_*: the message windows the step reads (text_windows.cpp)
 #include "menuchr.hpp"

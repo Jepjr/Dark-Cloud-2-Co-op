@@ -182,7 +182,6 @@ constexpr Line kTable[] = {
     {"floor scene slot 3", kFloor, kA, kBodys, true},
     {"floor scene slot 4", kFloor, kA, kBodys, true},
     {"floor scene slot 5", kFloor, kA, kBodys, true},
-    {"form shot", kFloor, kV, kZero, false, false, kFresh}, // (a monster form's program and move: form_shot.cpp)
     // a town
     {"town player_chara", kTown, kV, kBodys, true},
     {"town scene slot 0", kTown, kA, kBodys, true},

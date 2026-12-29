@@ -1,8 +1,8 @@
 # port/src/object/dun/actionchara.cpp from Chronicle's port/src/object/dun/actionchara.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/object/dun/actionchara.cpp
 base port/src/object/dun/actionchara.cpp
-from 984225b3b28a3a60c56e71f2b3fab75641f2c554
-to 2c9a6564be729aed920bdd2efe96ef8217b440ad
+from 5d27e168135df07f88111a71ac736811b5508ead
+to ba299177108efc7b5df1b48981e35095bebd5d57
 @@ -1569,0 +1570,1
 +    CoopSeamWalkSpeed(&move_speed);
 @@ -2657,0 +2659,1

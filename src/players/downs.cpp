@@ -661,10 +661,10 @@ void CoopSeamEventFilesRead(int *left) {
     ++g_defeat_end;
 }
 
-// From CoopSeamFloorEffects (form_guard.cpp), once the game has loaded the floor's own effects and before its stage takes the memory left: the
+// LoadDungeonMain (recipe 2020), once the game has loaded the floor's own effects and before its stage takes the memory left: the
 // Ridepod's smoke with them, by the game's own loader, on every copy and in every game alike (a floor may get its players later). It
 // takes a texture block of the floor's effects only if one is free (the loader's own check): else there is no smoke.
-void coop::LoadDownsEffects(CEffectScriptMan *effects) {
+void CoopSeamFloorEffects(CEffectScriptMan *effects) {
     const int loaded = effects->LoadBaseEffSpt(kSmokeName, nullptr, -1);
     LogLine("players: the Ridepod's smoke: loaded %d, texture blocks %d of %d\n", loaded, effects->texb_used, effects->texb_num);
 }

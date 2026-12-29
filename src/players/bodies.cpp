@@ -384,13 +384,13 @@ s16 MonsterToLoad(PlayerNo player, const CUserDataManager &user) {
     return badge ? static_cast<s16>(BadgeForm(user, *badge)) : s16{0};
 }
 
-namespace {
-
 // The monster number the player keeps with its own character: the one that loads by, a hero's Monica's own (as PlaceBody leaves it).
 s16 OwnMonster(PlayerNo player, const CUserDataManager &user) {
     const std::optional<Character> own = roster::CharacterOf(player);
     return own && own->badge() ? MonsterToLoad(player, user) : loan::MonicaForm();
 }
+
+namespace {
 
 // Before the game loads its own body at a place's start: the globals name the body of the player it is (StartsPlace), so a badge player's
 // is loaded as its monster form. A hero's stays as the game has it, its form too.
@@ -733,9 +733,6 @@ constexpr const char *kTownSlotNames[] = {"town scene slot 0", "town scene slot 
                                           "town scene slot 3", "town scene slot 4", "town scene slot 5"};
 static_assert(std::size(kFloorSlotNames) == kParts && std::size(kTownSlotNames) == kParts);
 
-// LOCAL, lifetime: process. Set once at the copy's start (AsFloorBinds, from PlayersStart), the same act on every copy.
-void (*g_as_floor_binds)() = nullptr;
-
 // The place's fields, bound at its start whoever is in it yet (never at a player's first pass).
 void BindPlaceFields(CScene *scene) {
     BindSessionFields();
@@ -743,9 +740,6 @@ void BindPlaceFields(CScene *scene) {
     const bool floor = g_place.place == Place::kDungeon;
     if (floor) {
         BindDungeonFields();
-        if (g_as_floor_binds != nullptr) {
-            g_as_floor_binds();
-        }
     } else {
         swap::Bind(&scene->player_chara, sizeof scene->player_chara, "town player_chara");
         BindBuilder(); // (its own Georama editor: georama_own.cpp)
@@ -756,10 +750,6 @@ void BindPlaceFields(CScene *scene) {
 }
 
 } // namespace
-
-void AsFloorBinds(void (*act)()) {
-    g_as_floor_binds = act;
-}
 
 std::optional<int> MeasuredForm(PlayerNo player) {
     constexpr std::string_view kForms = "forms";

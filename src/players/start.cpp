@@ -4,6 +4,7 @@
 // names a player to a line here.
 #include <iterator>
 
+#include "coop/core/may_play.hpp"
 #include "coop/players/acts.hpp"
 #include "coop/players/bags.hpp"
 #include "coop/players/before_fight.hpp"
@@ -20,12 +21,11 @@
 #include "coop/players/chase.hpp"
 #include "coop/players/fish_body.hpp"
 #include "coop/players/items_between.hpp"
-#include "coop/players/form_guard.hpp"
-#include "coop/players/form_shot.hpp"
 #include "coop/players/leave.hpp"
 #include "coop/players/key_items.hpp"
 #include "coop/players/loan.hpp"
 #include "coop/players/pads.hpp"
+#include "coop/players/own_life.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
 #include "coop/players/session_settings.hpp"
@@ -74,7 +74,6 @@ constexpr PlayerRecord kPlayersRecords[] = {
     {"g_astray", Lifetime::kFloor, ship_battle::ResetAstray},
     {"g_downs", Lifetime::kFloor, ResetDown},
     {"g_balls", Lifetime::kFloor, ResetBall, "a ball lies where its player left it: who comes back to the floor plays on from there (one who quit does not: shot.cpp CourseSettles)"},
-    {"g_form_guards", Lifetime::kFloor, ResetFormGuard},
     {"g_chest_openings", Lifetime::kFloor, ResetChestOpenings},
     {"g_save_screen", Lifetime::kFloor, ResetSaveScreen, "the game's screen is open on every copy: a leaver's closes at its next step (view menu.cpp CoopSeamSaveScreenKey)"},
     {"g_fish_body", Lifetime::kFloor, ResetFishBody},
@@ -129,7 +128,6 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_talk_picks", Lifetime::kFloor, support::ResetTalkPick},
     {"g_defeat", Lifetime::kFloor, ResetDefeat}, // (one reset for the two)
     {"g_defeat_end", Lifetime::kFloor, ResetDefeat},
-    {"g_form_kept", Lifetime::kFloor, ResetFormShot}, // (the live value; each player's is its swap copy, g_swap's)
     {"g_text", Lifetime::kFloor, ResetTextWindows}, // (one reset for the three: the windows' words, their serials, this copy's side)
     {"g_ids", Lifetime::kFloor, ResetTextWindows},
     {"g_own", Lifetime::kFloor, ResetTextWindows, ForgetTextWords},
@@ -169,7 +167,8 @@ void PlayersStart() {
     EventSlotStart();
     fisher::Start();
     DownsStart();
-    FormGuardStart();
+    GameAnswersMayPlay(life::GameLets);
+    roster::GameSaysWhose(life::MonsterOf);
     trade::Start();
     between::Start();
     loan::Start();

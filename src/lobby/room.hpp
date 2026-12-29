@@ -36,7 +36,7 @@ namespace coop::lobby {
 // The seats a room gives: as many as may play, kMaxPlayers, or as there are characters that may be played (core may_play.hpp), whichever is
 // fewer: nobody is seated with no character left to play.
 int RoomSeats();
-// The room as may_play.hpp asks of it: who sits in it, and the host's story. Once begun nobody's pick is taken back by who leaves.
+// The room as may_play.hpp asks of it: who sits in it, the host's story, and on a joiner's copy whom the host's game lets be played (told). Once begun nobody's pick is taken back by who leaves.
 Playing RoomPlaying();
 // The pick a seat begins on: the first character no other seat holds.
 int FirstPick(int seat);

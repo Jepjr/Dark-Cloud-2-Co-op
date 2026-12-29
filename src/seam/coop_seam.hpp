@@ -1017,8 +1017,6 @@ void CoopSeamPlayerFalls(void (*event)(CScene *), CScene *scene);
 // DngPlayerScriptPass (script 1) and DngPlayerEventCheck (0), first (recipe 1891): non-zero while the passing player lies down; life
 // again gets it up; with nobody standing any more, its script pass runs the fall again (the defeat).
 int CoopSeamPlayerLies(CActionChara *body, int script);
-// RunScript, before (1) and after (0) it runs the body's script: a monster form's block with R1 (players\form_guard.cpp; s14-form-block).
-void CoopSeamFormScript(CActionChara *body, int before);
 // LoadDungeonMain, after the floor's own effects are loaded: the Ridepod's smoke with them (players\downs.cpp).
 class CEffectScriptMan;
 struct _EFF_SCRIPT;

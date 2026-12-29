@@ -5,6 +5,7 @@
 // Monica may be played in a story that has met her, and in any by two players or more (Jep, 12-28): a player alone begins the story as Max.
 #pragma once
 
+#include <cstdint>
 #include <optional>
 
 #include "coop/core/player_types.hpp"
@@ -15,15 +16,18 @@ namespace coop {
 struct Playing {
     int  in = 1;
     bool monica_met = false;
+    std::uint32_t told = 0; // whom its host says may be played, a bit each (the lobby's joiner, who has no game of the host's to ask); 0: not told, this copy's own game is asked
 };
 
-// Whether a player may play this character in this game (may_play.cpp).
+// Whether a player may play this character in this game (may_play.cpp): a hero by the rule above; any other as the game's own rule of who may be
+// changed to has it (players own_life.cpp GameLets): nobody more in the plain game, more where a mod changed that rule.
 bool MayPlay(Character character, const Playing &game);
+void GameAnswersMayPlay(bool (*lets)(Character)); // (players' start alone)
 
 // The same of a pick's number, as the lobby and the wire have it; -1 (none yet) may not.
 inline bool MayPlay(int number, const Playing &game) {
     const std::optional<Character> character = Character::FromNumber(number);
-    return character && MayPlay(*character, game);
+    return character && (game.told != 0 && !character->Person() ? (game.told >> number & 1) != 0 : MayPlay(*character, game));
 }
 inline int PlayableCount(const Playing &game) {
     int count = 0;

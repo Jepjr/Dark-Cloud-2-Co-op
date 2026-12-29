@@ -569,7 +569,6 @@ CoopSeamFloorEffectsStepped	DngStep (dng_main.cpp), after the floor's effects st
 CoopSeamEffectEnds	CEffectScriptMan::UnlinkEffectScript (effscript.cpp), before the effect's hit is deleted	told	players	test_hero_effects_bomb_floor
 CoopSeamEffectsPast	CEffectScriptMan::ClearEffectFromChrid (effscript.cpp), for each effect of its walk	first	players	test_hero_effects_form_change_floor
 CoopSeamEffectAnothers	CEffectScriptMan::DeleteEffSpt(group, slot) (effscript.cpp)	first	players	test_hero_effects_old_glow_floor
-CoopSeamFormScript	CActionChara::RunScript (actionchara.cpp), around its run of the script	told	players	test_form_block_floor
 CoopSeamDrawWalker	EditDrawCore (editloop.cpp), DngMainDraw (dng_main.cpp), before what they hide by where the player stands	first	view	test_draw_walker_town
 CoopSeamChaseStatus	sgLoopBuggy (pbuggy.cpp)	told	players	test_buggy_chase_both_play
 CoopSeamChaseWords	sgLoopBuggy (pbuggy.cpp), its first words' close	first	players	test_buggy_chase_both_play
