@@ -2,7 +2,7 @@
 // DC2_ROW_GEAR="<tick>:<player>:<what>;..." does what the player's own menu does between its bag and Max, by the game's own swap, on the copies
 // of the player's own group alone: 1 the first place of the bag with his melee weapon, 2 his gun off into the bag's first free place, 3 the bag's
 // second place with his first active item, 4 every free place of the bag
-// filled, those past its own too, 5 four of those piles out again: "row: gear moved <what> player <n> tick=<t>".
+// filled, those past its own too, 5 four of those piles out again, 6 the first place of the bag with his hat (a town's body shows no weapon): "row: gear moved <what> player <n> tick=<t>".
 // With it, as it changes: "row: gear tick=<t> max=<his weapon>,<his gun>,<his first active item> bag=<every item of that player's bag, by number>".
 
 void GearMove(LocalRow::Setup &setup, long long at) {
@@ -19,6 +19,8 @@ void GearMove(LocalRow::Setup &setup, long long at) {
         if (*static_cast<int *>(arg) == 2) {
             worn = &max.equip[1];
             place = user.SearchSpaceUsedDataPtr();
+        } else if (*static_cast<int *>(arg) == 6) {
+            worn = &max.equip[CHARA_EQUIP_HEAD];
         } else if (*static_cast<int *>(arg) >= 4) {
             const bool fill = *static_cast<int *>(arg) == 4;
             int        out = 0;

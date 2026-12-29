@@ -130,6 +130,11 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         }
     }
     GearRows(at);
+    for (LocalRow::Setup &setup : g_row.loadouts) {
+        if (!setup.done && at >= setup.tick) {
+            AskLoadout(setup, at);
+        }
+    }
     if (place == coop::Place::kTown) { // (the event taker rows: the town's talk)
         for (LocalRow::Setup &setup : g_row.exits) {
             if (!setup.done && at >= setup.tick) {

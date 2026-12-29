@@ -1,6 +1,7 @@
 // body_rooms.hpp: in which room of a place each player's body lies, for any number of players: the rule alone, no game in it (bodies.cpp and
 // body_as_giver.ipp do as it says; players-selftest-rooms.ipp plays it for as many as the count). Jep, 2026-12-28.
-// A place has the game's own body's room (kGameRoom) and one more for every player but one. Every copy of a group has every body in the same
+// A place has the game's own body's room (kGameRoom), one more for every player but one, and one more again: with all in, a body is built there beside
+// its player's old one (body_build.ipp). Every copy of a group has every body in the same
 // room, and the same player as the one whose the game's own body was: else a state of one does not go in on another, and the next to
 // come goes into different rooms. A copy that takes a state has bodies of its own by then, loaded in a group of its own: they move.
 #pragma once
@@ -14,7 +15,7 @@
 
 namespace coop::rooms {
 
-inline constexpr int kGameRoom = -1, kNoRoom = -2, kRooms = kMaxPlayers - 1;
+inline constexpr int kGameRoom = -1, kNoRoom = -2, kRooms = kMaxPlayers;
 
 struct Rooms {
     std::array<int, kMaxPlayers> of = [] {

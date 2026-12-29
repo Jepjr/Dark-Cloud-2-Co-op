@@ -116,7 +116,7 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
     if (EventReadsUnderWay() || ChaseBombBusy()) {
         return true; // (before the take is made ready: made ready then, it would grow old meanwhile)
     }
-    if (l.packing || state::MenuOpening() || !state::TakeStateReady(l.ready)) { // (the take made ready beside the game first)
+    if (l.packing || BodyBuilds() || state::MenuOpening() || !state::TakeStateReady(l.ready)) { // (the take made ready beside the game first)
         return true;
     }
     const auto  began = std::chrono::steady_clock::now();
@@ -576,6 +576,10 @@ bool StateReturn(Link &l) {
         }
         StateRefused(l, "the parts " + std::to_string(part) + " of the town are read there, " + std::to_string(PartHere()) + " here", lasting, &*record);
         return false;
+    }
+    if (BodyBuilds()) {
+        l.bodies_of = 0; // (the giver's bodies are looked at again after it: one of them may be another here by then)
+        return false;    // (some steps, and they are its old group's too: a state goes in between two bodies, never into half of one)
     }
     switch (BodiesLoading(l, *job, worn, mid_place, *events, *record)) {
         case Bodies::kLoading:

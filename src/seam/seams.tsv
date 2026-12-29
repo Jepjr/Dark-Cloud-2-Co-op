@@ -590,3 +590,4 @@ CoopSeamSoundOpened	AudioOutputStart (Kazarov's audio.cpp), its stream just open
 CoopSeamControllerSpeakerOff	EnsureOpen (controller_speaker.cpp)	first	present	fast: sound-device
 CoopSeamControllerSpeakerNot	FindDevice (controller_speaker.cpp)	first	present	fast: sound-device
 CoopSeamPaneSeen	PresentSettingsFor (main.cpp), CrashInit (crash.cpp)	told	present	fast: local-seats
+CoopSeamLoadStops	SetupMainUnit, its load_file (charasetup.cpp)	first	players	fast: players

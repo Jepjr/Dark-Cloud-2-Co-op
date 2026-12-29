@@ -32,6 +32,9 @@ void ResetViewPass(PlayerNo player); // (passes.cpp: no view pass runs for the p
 void ResetShot(PlayerNo player);     // (photo.cpp: no picture record of a shot of the player's)
 void ResetKeptPictures(PlayerNo player); // (pictures.cpp: no picture of the player's waits for the step)
 void ResetBody(PlayerNo player);
+void BuildOver(const char *why); // (body_build.ipp: a body being built is dropped; its player stands in the old one)
+void ResetBuilding();              // (the registry's: the place or the session is over)
+void BuildLooks();                // ... at a frame's end, if the world does not go on
 void WornStart(); // (worn.ipp: the checksum's part of what each body was loaded from)
 // The monster a badge (Character::badge) stands in the world as: the form it was last played as, saved with it (decision 191), or its first
 // form while the box does not hold it.

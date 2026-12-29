@@ -1,0 +1,9 @@
+# port/src/object/character/charasetup.cpp from Chronicle's port/src/object/character/charasetup.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/character/charasetup.cpp
+base port/src/object/character/charasetup.cpp
+from 36d4e1408eeab74c87acf11ca04fbe42090912a9
+to 465bb7b5ffbb551d682ecafe675d485247c8710d
+@@ -17,0 +18,1
++#include "coop/seam/coop_seam.hpp"
+@@ -181,0 +183,1
++        if (CoopSeamLoadStops()) return false;

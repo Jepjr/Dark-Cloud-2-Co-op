@@ -190,6 +190,9 @@ void CoopSeamDocumentsCleared();
 bool        CoopSeamModelMemoryKnown(const std::filesystem::path &gltf, std::string_view profile, std::string &error);
 std::size_t CoopSeamModelMemoryKept(const std::filesystem::path &gltf, std::string_view profile);
 void        CoopSeamModelMemory(const std::filesystem::path &gltf, std::string_view profile, std::size_t bytes);
+// SetupMainUnit's load_file (charasetup.cpp), before each file it loads: a body built over several steps ends its frame here (players body_build.ipp).
+// 1: that load is given up, as with a file that is not there.
+int CoopSeamLoadStops();
 // SelectModel (model_assets.cpp), which copies a model's whole description from its document at each call: whether co-op keeps the one
 // made before of this document and model, that one, and the port's word that it made one. Everyone shares a kept one and reads it only;
 // own: the next one on this thread is written by its caller (BuildActions, an animation with variants), so it is neither.

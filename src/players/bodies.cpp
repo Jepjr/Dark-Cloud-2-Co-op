@@ -36,6 +36,8 @@
 #include "coop/players/bodies.hpp"
 #include "coop/players/body_files.hpp"
 #include "coop/players/body_rooms.hpp"
+#include "coop/players/body_steps.hpp"
+#include "coop/players/load_steps.hpp"
 #include "coop/players/body_turns.hpp"
 #include "coop/players/bank_order.hpp"
 #include "coop/players/comes_in.hpp"
@@ -113,6 +115,7 @@ struct Body {
     bool          refused = false;   // it had no room here, or did not load: the place's next start loads it
     int           chr = -1;
     int           room = -1;
+    int           bank_room = -1; // where its sound bank's tables lie (BankRoomOf); -1: nowhere yet
     CActionChara *object = nullptr;
     Entries       held_by = Entries::kNone;
     CCharacter2  *parts[kParts]{};  // whose entries they are, by the characters they hold (SeenInScene; never read through)
@@ -192,9 +195,19 @@ Body &BodyRow(PlayerNo player) {
     return g_place.bodies[static_cast<std::size_t>(player.row())];
 }
 
-// The bank room of the storage the body lies in: the port keeps a bank's address, so it stays with the body when two change places.
-BankRoom &BankRoomOf(const Body &body) {
-    return g_place.banks[static_cast<std::size_t>(body.game_body || body.room < 0 ? kRooms : body.room)];
+// The body's bank room: the port keeps a bank's address, so it stays the body's when two change places or its player stands in a new one (body_build.ipp).
+// The first time that of the storage it lies in, or, another body's bank there, the first nobody has.
+BankRoom &BankRoomOf(Body &body) {
+    const auto held = [&body](int room) {
+        return std::ranges::any_of(g_place.bodies, [&](const Body &each) { return &each != &body && each.bank_room == room; });
+    };
+    if (body.bank_room < 0) {
+        body.bank_room = body.game_body || body.room < 0 ? kRooms : body.room;
+        for (int room = 0; held(body.bank_room) && room <= kRooms; ++room) {
+            body.bank_room = held(room) ? body.bank_room : room;
+        }
+    }
+    return g_place.banks[static_cast<std::size_t>(body.bank_room)];
 }
 
 template <class... Args> void Say(const char *format, Args... args) {
@@ -288,6 +301,7 @@ int SeenInScene(const Body &body) {
 }
 
 void NewPlace(Place place, CScene *scene, mgCMemory *arena) {
+    BuildOver("the place is over");
     for (PlayerNo player : AllPlayers()) {
         ResetBody(player); // (before the swap drops the old place's fields: the entries of who joined are in its copies)
     }
@@ -314,7 +328,7 @@ void NewPlace(Place place, CScene *scene, mgCMemory *arena) {
     StartLifetime(Lifetime::kFloor); // every record of the place's lifetime, every player's and the place's own (records.hpp)
 }
 
-// Room for kMaxPlayers - 1 further bodies, at the place's start, whoever is joined (a player arriving later finds its room).
+// Room for a further body of each player but one, and one to build in (body_rooms.hpp kRooms), at the place's start, whoever is joined (a player arriving later finds its room).
 void ReserveRooms(int extra_quadwords, int tex_first, int tex_last, bool tex_now) {
     int reserved = 0;
     for (Room &room : g_place.rooms) {
@@ -333,7 +347,7 @@ void ReserveRooms(int extra_quadwords, int tex_first, int tex_last, bool tex_now
             Say("players: room for %d of %d further bodies (arena %d of %d quadwords used, texture block %d)", reserved, kRooms,
                 g_place.arena->stGetUsed(), g_place.arena->stGetSize(), room.texb);
             room.texb = -1;
-            return;
+            break;
         }
         room.buffer.stSetChildBuffer(*g_place.arena, memory, size);
         room.buffer.stReset();
@@ -907,6 +921,7 @@ static MenuStorage GameStorage();
 
 void ComersLook() {
     g_loads_block.reset();
+    BuildLooks();
     for (PlayerNo player : AllPlayers()) {
         g_place.comes_in.FrameEnd(player, WaitsForRod(player));
     }
@@ -1912,6 +1927,7 @@ void GoneBodiesOut() {
 }
 
 #include "coop/players/body_as_giver.ipp"
+#include "coop/players/body_build.ipp"
 #include "coop/players/scene_hero.ipp"
 #include "coop/players/worn.ipp"
 #include "coop/players/trade_bodies.ipp"
@@ -1947,8 +1963,15 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
             Say("players: trade: player %d's change to hero %d refused: it is another's now", change->player.number(), now.number());
             continue;
         }
+        const Changes built = ChangeInSteps(change->player, change->to);
+        if (built == Changes::kUnderWay) {
+            return changed; // (the rest wait for it, some steps)
+        }
         trade::ChangeRan(change->player);
-        if (!ChangeHero(change->player, change->to, game)) {
+        if (built == Changes::kOver) {
+            continue;
+        }
+        if (built == Changes::kInOneFrame && !ChangeHero(change->player, change->to, game)) {
             continue;
         }
         changed.push_back(change->player);
@@ -1994,6 +2017,10 @@ std::vector<PlayerNo> RunDueTrade(const HeroChange &game) {
 } // namespace coop
 
 using namespace coop;
+
+int CoopSeamLoadStops() {
+    return g_building && StepLoad::Runs() && steps::StopsBefore(g_building->file++) && !StepLoad::Stop() ? 1 : 0;
+}
 
 void CoopSeamActorStatic(void *address, int size, const char *name) {
     swap::NoteFirst(address, size, name); // (in a session or not: what a player alone built before it hosted is no start value)

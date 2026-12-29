@@ -45,6 +45,7 @@ void Configure() {
     g_row.rods = ReadSetups("DC2_ROW_ROD");
     g_row.fishers = ReadSetups("DC2_ROW_FISH");
     g_row.gears = ReadSetups("DC2_ROW_GEAR");
+    g_row.loadouts = ReadSetups("DC2_ROW_LOADOUT");
     if (const char *debug_off = std::getenv("DC2_ROW_DEBUG_OFF")) {
         g_row.debug_off = std::atoll(debug_off);
     }

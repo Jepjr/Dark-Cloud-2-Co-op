@@ -124,6 +124,7 @@ constexpr WholeRecord kPlayersWhole[] = {
     {"g_room_read", Lifetime::kFloor, ResetRoomRead},
     {"g_room_in", Lifetime::kTick, ResetRoomIn},
     {"g_arrival", Lifetime::kFloor, ResetArrival},
+    {"g_building", Lifetime::kFloor, ResetBuilding}, // (body_build.ipp)
     {"g_plain_arrival", Lifetime::kFloor, ResetPlainArrival},
     {"g_talk_picks", Lifetime::kFloor, support::ResetTalkPick},
     {"g_defeat", Lifetime::kFloor, ResetDefeat}, // (one reset for the two)

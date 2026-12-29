@@ -335,6 +335,8 @@ std::optional<MenuStorage> BodyStorage(PlayerNo player);
 // `comers`: this copy's own players, who come into the giver's group by that state.
 // BodiesMidPlace: which were loaded while the place went on; where such a body stands as it comes in again is read from it on every copy.
 std::size_t BodiesWornBytes();
+// A body is being built over several steps (body_build.ipp): no state is taken here meanwhile. Some steps, 4 for the parts and at most steps::kWaits.
+bool BodyBuilds();
 std::vector<unsigned char> BodiesWorn();
 bool BodiesWornWellFormed(const unsigned char *worn); // that many bytes: false, with a line, where a room or the fishing is none there is: asked before BodiesWornFit reads them
 bool BodiesWornFit(const unsigned char *worn); // that many bytes: false, with a line, where a body wears an item the game does not have: no state of that giver goes in

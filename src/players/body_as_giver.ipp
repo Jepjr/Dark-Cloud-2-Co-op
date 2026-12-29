@@ -12,7 +12,7 @@ namespace {
 struct GiverBody {
     Worn worn;
     s32  room = kNoRoom;
-    s32  bank = -1;
+    s32  bank = -1, bank_room = -1; // ... and which room its tables lie in
     s32  in = 0;
 };
 
@@ -97,6 +97,7 @@ GiverBody BodyNow(PlayerNo player) {
     }
     out.room = body.game_body ? kGameRoom : body.room;
     out.bank = body.object->sound_info.se_bank;
+    out.bank_room = body.bank_room;
     return out;
 }
 
@@ -196,6 +197,7 @@ bool ExchangeRooms(PlayerNo a, PlayerNo b) {
     std::swap(reinterpret_cast<CSceneCharacter *>(EntryOf(a, 0))->status, reinterpret_cast<CSceneCharacter *>(EntryOf(b, 0))->status); // (who steps and draws)
     std::swap(x.game_body, y.game_body);
     std::swap(x.room, y.room);
+    std::swap(x.bank_room, y.bank_room);
     std::swap(x.object, y.object);
     std::swap(x.chr, y.chr);
     std::swap(x.from, y.from);
@@ -298,6 +300,9 @@ void BanksAsGiver(const std::vector<unsigned char> &bytes) {
             players.push_back(player);
         }
     }
+    for (PlayerNo player : AllPlayers()) {
+        BodyRow(player).bank_room = GiverOf(bytes, player).bank_room; // (one the giver has not: a free one, as it is asked for)
+    }
     FillPort(BankOrder(players, banks));
     for (const PlayerNo player : players) {
         if (const s32 bank = BodyRow(player).object->sound_info.se_bank; bank != GiverOf(bytes, player).bank) {
@@ -305,6 +310,16 @@ void BanksAsGiver(const std::vector<unsigned char> &bytes) {
                 static_cast<unsigned>(GiverOf(bytes, player).bank));
         }
     }
+}
+
+// Whether a body's bank lies in another room than the giver's: a body built beside its old one keeps its bank where it was (body_build.ipp).
+bool BankRoomsUnlike(const std::vector<unsigned char> &bytes) {
+    for (PlayerNo player : AllPlayers()) {
+        if (const GiverBody as = GiverOf(bytes, player); g_place.place == Place::kDungeon && as.room != kNoRoom && as.bank_room != BodyRow(player).bank_room) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // What a hero wears, put into its record as it is.
@@ -638,6 +653,7 @@ bool LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
     if (InPass() || g_place.scene == nullptr || !WorldInField()) {
         return false; // (a scene of this copy's own: the next call)
     }
+    BuildOver("the giver's bodies load"); // (one begun since the state came: these take the rooms, and this copy's old group is behind it)
     if (bodies.fishing && !bodies.held) { // (till the first of the giver's is here)
         OwnFishingEnds();
     }
@@ -674,7 +690,7 @@ bool LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
         return !bodies.fishing;
     }
     const bool any = std::any_of(tries.moved.begin(), tries.moved.end(), [](bool one) { return one; });
-    if ((any || bodies.brought) && g_place.place == Place::kDungeon) { // (a town's bodies have no banks)
+    if ((any || BankRoomsUnlike(bodies.worn) || bodies.brought) && g_place.place == Place::kDungeon) { // (a town's bodies have no banks)
         BanksAsGiver(bodies.worn);
     }
     LoadEventsAsGiver(std::exchange(bodies.events, {}), *bodies.arenas); // (after the bodies: their textures come first in the pool)
@@ -776,7 +792,7 @@ std::array<bool, kMaxPlayers> BodiesMidPlace() {
 
 bool BodiesWornWellFormed(const unsigned char *worn) {
     const std::vector<unsigned char> bytes(worn, worn + kWornBytes);
-    std::array<bool, kRooms + 1>     held{}; // (each room's, the game's own body's first)
+    std::array<bool, kRooms + 1>     held{}, banks{}; // (each room's, the game's own body's first; each bank room's)
     for (PlayerNo player : AllPlayers()) {
         const GiverBody giver = GiverOf(bytes, player);
         if (giver.room == kNoRoom) {
@@ -784,6 +800,10 @@ bool BodiesWornWellFormed(const unsigned char *worn) {
         }
         if (giver.room < kGameRoom || giver.room >= kRooms || std::exchange(held[static_cast<std::size_t>(giver.room + 1)], true)) {
             Say("players: the giver's word of its bodies is malformed (player %d, room %d)", player.number(), giver.room);
+            return false;
+        }
+        if (giver.bank_room < -1 || giver.bank_room > kRooms || (giver.bank_room >= 0 && std::exchange(banks[static_cast<std::size_t>(giver.bank_room)], true))) {
+            Say("players: the giver's word of its bodies is malformed (player %d, bank room %d)", player.number(), giver.bank_room);
             return false;
         }
     }
@@ -812,7 +832,7 @@ BodiesToLoad BodiesAsGiver(const unsigned char *worn, const std::array<bool, kMa
     bodies.mid_place = mid_place;
     bodies.comers = std::move(comers);
     const rooms::Rooms rooms_here = RoomsHere(), to = rooms::AsGiver(rooms_here, RoomsOf(bytes), bodies.comers);
-    bodies.rooms = to.game != rooms_here.game || !rooms::MovesTo(rooms_here, to).empty();
+    bodies.rooms = to.game != rooms_here.game || !rooms::MovesTo(rooms_here, to).empty() || BankRoomsUnlike(bytes);
     for (PlayerNo player : AllPlayers()) {
         const GiverBody                  wanted = GiverOf(bodies.worn, player), here = BodyNow(player);
         const std::optional<MenuStorage> storage = StorageOf(player);

@@ -58,4 +58,55 @@ bool BodiesTrade(PlayerNo a, Character a_was, PlayerNo b, Character b_was) {
     return true;
 }
 
+// A player's own change, to its other hero or the Ridepod, or its quick loadout's (the hero it is, with another thing in hand): the body is built over some
+// steps beside the old one, which stands and plays on, and the change is when the new one stands (body_build.ipp). What else the game's change does at its
+// end (menuchr.cpp KeyMainCharaBG) is asked for as in a trade: the flash, and the sound, but for a loadout.
+enum class Changes { kInOneFrame, kUnderWay, kOver, kStands };
+Changes ChangeInSteps(PlayerNo player, HeroId to) {
+    CUserDataManager *const user = GetUserDataMan();
+    const Body             &body = BodyRow(player);
+    const int               chr = to.chr_no();
+    const auto              hero = [](int one) { return one == USER_CHARA_MAX || one == USER_CHARA_MONICA || one == USER_CHARA_ROBO; };
+    if (g_building && (!g_building->change || g_building->player != player)) {
+        return Changes::kUnderWay; // (another body's first)
+    }
+    const bool here = user != nullptr && InPlace(player) && body.loaded && body.object != nullptr && body.held_by == Body::Entries::kSwap && !body.for_state;
+    const bool stands = here && Holds(player, body).empty();
+    if (!here || !hero(body.chr) || !hero(chr)) {
+        DropBuilding("its player plays no hero now");
+        return Changes::kInOneFrame;
+    }
+    Worn wants = WornNow(*user, chr);
+    wants.monster = MonsterIdOf(player, user);
+    if (!g_building && (!stands || !BeginBuilding(player, wants, true))) {
+        return Changes::kInOneFrame;
+    }
+    const int                          was = body.chr;
+    const std::array<s32, kMaxPlayers> port = BanksNow();
+    const bool                         banks = stands && g_building->at.parts > 1 && (was != chr || NewBank(player, wants)); // (asked of the old body)
+    const bool                         wanted = g_building->worn.hero == chr && SameFiles(g_building->worn, wants);
+    if (!BuildStep({.runs = WorldInField(), .wanted = wanted, .stands = stands})) {
+        if (!g_building && wanted && stands) {
+            return Changes::kInOneFrame; // (it did not load: the game's own change says what it says)
+        }
+        // (dropped as its hero lay down for long: the change is over, as one asked for lying down. A loadout's thing is on by then, and is loaded once it stands: worn.ipp)
+        return !g_building && !stands ? Changes::kOver : Changes::kUnderWay;
+    }
+    PlaysBody(player);
+    if (BeginOwnPass(player)) {
+        PortQuickLoadoutReloadDone();
+        EndOwnPass();
+    }
+    if (g_place.place == Place::kDungeon && banks) {
+        BanksAnew(port);
+    } else if (g_place.place == Place::kDungeon) {
+        LoadBank(player, BodyRow(player));
+    }
+    if (was != chr) {
+        MenuSePlay(SYSTEM_SE_TRANSFORM);
+    }
+    Say("players: trade: player %d changed to hero %d (was %d), built in steps", player.number(), chr, was);
+    return Changes::kStands;
+}
+
 } // namespace
