@@ -614,11 +614,6 @@ void Lockstep::OnGone(const wire::Datagram &datagram) {
     if (cut_.off && settings_.own.Has(word->player)) {
         return; // (a group of its own already)
     }
-    if (settings_.own.Has(word->player) && LeadsHere() && word->counts >= 0 && word->counts < LastIn(from)) {
-        Tell("row: link gone old player=" + std::to_string(word->player.number()) + " from=" + std::to_string(from.number()) + " counts=" +
-             std::to_string(word->counts) + " in=" + std::to_string(LastIn(from)) + " next=" + std::to_string(next_));
-        return; // (a cut from before that copy's last In: it is back since, or on its way; parted by it, it was apart anew just after)
-    }
     if (settings_.own.Has(word->player) && LeadsHere()) {
         // This copy plays the group's leader (at the time: s7-join-edges, B4; before, the session's first player, which a group
         // led by another after a handover let void the leader's own verdict and split the session): the copy that named one of

@@ -32,6 +32,7 @@ void Lockstep::SendSilence(PlayerNo player, bool answer) {
 void Lockstep::SendSilenceWord(PlayerNo player, bool answer, Tick from, Tick first, wire::PlayerSet to) {
     const SilenceHold &hold = silence_[player.row()];
     SilenceWord        word{player};
+    word.stay = Stay();
     word.from = from;
     word.through = std::max(hold.through, from - 1);
     word.released = hold.released && !answer;

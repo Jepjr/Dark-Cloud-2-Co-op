@@ -156,7 +156,7 @@ void Lockstep::HeardCutOff(const wire::Datagram &datagram) {
 // apart). That copy parts this one's players in place on it (OnGone) and tells them its world from `from`. Said by a cut this copy took
 // while that group held its players, undecided there (its leader silent, or a hold it is past), and by one named gone as dropped while it lives (it
 // slept: that it lives is news there). A cut that group decided otherwise (an out taken, a parting, a catch-up) is no news. The word is said until
-// answered and can come after this copy is in again: by its `counts` that group knows it for old, and parts nobody (OnGone).
+// answered and can come after this copy is in again: by its stay that group knows it for old, and parts nobody (OfOldStay).
 void Lockstep::SayCut(Tick from) {
     const std::optional<PlayerNo> leader = cut_.leader;
     if (!leader || settings_.own.Has(*leader)) {
@@ -166,7 +166,7 @@ void Lockstep::SayCut(Tick from) {
     GoneWord word{*leader};
     word.out = word.first = std::max(from - 1, Tick{0});
     word.lacks = word.out + 1;
-    word.counts = cut_.counts;
+    word.stay = cut_.counts;
     if (const Slot *slot = Held(word.out, *leader); slot != nullptr) {
         word.inputs.push_back(slot->input);
         word.commands.push_back(slot->commands);

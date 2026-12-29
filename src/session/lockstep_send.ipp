@@ -261,6 +261,7 @@ void Lockstep::SendGoneWord(PlayerNo player, wire::PlayerSet to, Tick first) {
     bool said = false;
     while (!to.empty() && (first <= gone.out || !said)) { // (as many words as its frames take, in order on the channel; one at least)
         GoneWord word{player};
+        word.stay = Stay();
         word.out = gone.out;
         word.first = std::min(first, gone.out);
         word.lacks = gone.lacks;
@@ -312,6 +313,31 @@ bool Lockstep::StaysHere(wire::PlayerSet own, Tick stay) const {
 // ... of another one than the one they are in it by: nothing of it is this group's. (Not in a replay: its table is the past's.)
 bool Lockstep::NotThisStay(wire::PlayerSet own, Tick stay) const {
     return next_ >= settings_.own_from && !own.Only(InNow()).empty() && !StaysHere(own, stay);
+}
+
+// Whether a word of a group's step was said in another stay than the one its copy is in this group by: a late one of the group the two were in before, or of
+// the one that copy was in alone. Its frame numbers mean other frames here, so none of it is taken: before, each word had its own rule or none, and a late
+// silence word gave this group's players another group's input. A state comes again, so only the very stay is this one's; a gone word is said until it is
+// answered, once: one from after that copy's last In known here is ahead of this copy and is taken. The parts of a sum are no such word (also a
+// copy out asks and says them: in_again_, apart_from_), nor a Leave: a quit is the session's, whichever group it is heard from (OnLeave).
+bool Lockstep::OfOldStay(const wire::Datagram &datagram) {
+    const wire::Kind kind = datagram.header().kind;
+    const PlayerNo   from = *datagram.header().from;
+    const bool       once = kind == wire::Kind::kGone;
+    if (!once && kind != wire::Kind::kFrame && kind != wire::Kind::kRest && kind != wire::Kind::kSilenceHold) {
+        return false;
+    }
+    wire::Reader reader = datagram.payload("a word's stay");
+    const Tick   stay = TakeStay(reader);
+    if (!reader.ok()) {
+        return false; // (the word's own reader refuses it, counted)
+    }
+    const bool old = once ? stay >= 0 && stay < LastIn(from) : NotThisStay(wire::PlayerSet::Of(from), stay);
+    if (old && once) {
+        ++counts_.gones;
+        Tell("row: link gone old from=" + std::to_string(from.number()) + " stay=" + std::to_string(stay) + " in=" + std::to_string(LastIn(from)) + " next=" + std::to_string(next_));
+    }
+    return old;
 }
 
 bool Lockstep::Gone(PlayerNo player, Tick frame) const {
@@ -383,6 +409,9 @@ void Lockstep::Pump() {
         if (const bool parts = h.kind == wire::Kind::kPartsAsk || h.kind == wire::Kind::kPartsSay; !(parts ? linked_ : Elsewhere()).Has(*h.from)) {
             continue;
         }
+        if (OfOldStay(received->datagram)) {
+            continue;
+        }
         switch (h.kind) {
             case wire::Kind::kFrame: OnFrame(received->datagram, received->at_ms); break;
             case wire::Kind::kPartsAsk: OnAsk(received->datagram); break;
@@ -407,9 +436,6 @@ void Lockstep::OnFrame(const wire::Datagram &datagram, long long at_ms) {
     }
     ++counts_.heard;
     ctl_.Plays(message->own);
-    if (NotThisStay(message->own, message->stay)) {
-        return;
-    }
     const bool here = StaysHere(message->own, message->stay); // (else its frames are said again till this copy holds them)
     // The input delay's word (delay.hpp): its trip here when it is the first message of its next, what it says of this copy's.
     const bool fresh = !heard_from_[from.row()] || message->next > heard_next_[from.row()];

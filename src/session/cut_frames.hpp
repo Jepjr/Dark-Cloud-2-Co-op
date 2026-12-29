@@ -25,7 +25,7 @@ struct CutFrames {
     bool heard = false, lost = false, dropped = false, restarted = false; // a word of it came; its leader and all of it gone from here (CutLost); it named this copy's gone; its copy restarted. How it went, and none of it says who takes in whom (who_serves.hpp)
     bool stale = false; // its world was judged wrong: put out to catch up, or outvoted as it led
     bool past_gone = false; // it was out past the gone rule, by its own count or that group's word: kept though it parts in place after all (link link_town.ipp)
-    Tick counts = -1; // the frame this copy's own input counted from in that group (GoneWord::counts)
+    Tick counts = -1; // the frame this copy's own input counted from in that group (GoneWord::stay)
     wire::PlayerSet gone; // the players whose copies were heard by nothing for kHoldMost of this copy's frames (CutLost; `lost`: all of them, and no word of that group ever came)
     // It is in a group with others since (it took one in, or came to one): `off` is over, and what stands here is the record alone of the group it was cut from,
     // who of that is still outside in `in` (Lockstep::CutFrom, CutOver).

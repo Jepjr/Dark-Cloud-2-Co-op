@@ -7,10 +7,16 @@ static std::optional<Tick> ApartBy(const GoneWord &word) {
     return word.apart >= 0 ? std::optional(word.apart) : std::nullopt;
 }
 
+// The head of each word of a group's step (a frame, a rest, a leaving, a gone player, a silence hold): the stay in the group its copy says it in. Two groups
+// of one session number their frames alike, so what is in the word does not say whose it is. One reader of it, before the word's own: OfOldStay.
+static Tick TakeStay(wire::Reader &r) {
+    return r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
+}
+
 bool WriteFrameMessage(wire::Writer &w, const FrameMessage &message) {
+    w.put(message.stay);
     w.put(message.own.bits());
     w.put(static_cast<std::uint8_t>(message.gone_on ? 1 : 0));
-    w.put(message.stay);
     w.put(message.next);
     for (Tick held : message.held) {
         w.put(held);
@@ -46,11 +52,11 @@ bool WriteFrameMessage(wire::Writer &w, const FrameMessage &message) {
 // frames held there and never sent again. By each other alone: a copy on its way back is rightly any number of frames behind its group.
 std::optional<FrameMessage> ReadFrameMessage(wire::Reader &r) {
     FrameMessage message;
+    message.stay = TakeStay(r);
     const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     message.own = own.value_or(wire::PlayerSet());
     message.gone_on = r.within(r.take<std::uint8_t>("gone_on"), 0, 1, "gone_on") != 0;
-    message.stay = r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
     message.next = r.within(r.take<Tick>("next"), 0, INT64_MAX / 2, "next");
     for (Tick &held : message.held) {
         held = r.within(r.take<Tick>("held"), message.next - 1, message.next + kKept, "held");
@@ -137,8 +143,8 @@ std::optional<PartsSay> ReadPartsSay(wire::Reader &r, std::size_t count) {
 }
 
 void WriteRestWord(wire::Writer &w, const RestWord &word) {
-    w.put(word.own.bits());
     w.put(word.stay);
+    w.put(word.own.bits());
     w.put(static_cast<std::uint8_t>(word.players.size()));
     for (const RestWord::Rest &rest : word.players) {
         w.put(static_cast<std::uint8_t>(rest.player.number()));
@@ -150,10 +156,10 @@ void WriteRestWord(wire::Writer &w, const RestWord &word) {
 
 std::optional<RestWord> ReadRestWord(wire::Reader &r) {
     RestWord                             word;
+    word.stay = TakeStay(r);
     const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     word.own = own.value_or(wire::PlayerSet());
-    word.stay = r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
     const int players = r.within(r.take<std::uint8_t>("players"), 1, kMaxPlayers, "players");
     for (int p = 0; p < players && r.ok(); ++p) {
         const std::optional<PlayerNo> player = PlayerNo::FromNumber(r.take<std::uint8_t>("player"));
@@ -175,15 +181,16 @@ std::optional<RestWord> ReadRestWord(wire::Reader &r) {
 }
 
 void WriteLeaveWord(wire::Writer &w, const LeaveWord &word) {
+    w.put(word.stay);
     w.put(word.own.bits());
     w.put(word.last);
     w.put(static_cast<std::uint8_t>(word.why));
     w.put(word.lacks);
-    w.put(word.stay);
 }
 
 std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r) {
     LeaveWord                            word;
+    word.stay = TakeStay(r);
     const std::optional<wire::PlayerSet> own = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("own"));
     r.fits(own.has_value() && !own->empty(), "own", 0);
     word.own = own.value_or(wire::PlayerSet());
@@ -191,7 +198,6 @@ std::optional<LeaveWord> ReadLeaveWord(wire::Reader &r) {
     word.why = static_cast<LeaveWhy>(r.within(r.take<std::uint8_t>("why"), 0, static_cast<int>(LeaveWhy::kCount) - 1, "why"));
     const bool went = word.why == LeaveWhy::kWentOn;
     word.lacks = r.within(r.take<Tick>("lacks"), went ? 0 : -1, went ? word.last : -1, "lacks");
-    word.stay = r.within(r.take<Tick>("stay"), -1, INT64_MAX / 2, "stay");
     if (!r.done("leave word")) {
         return std::nullopt;
     }
@@ -250,30 +256,31 @@ void ReadFrames(wire::Reader &r, int count, std::vector<FrameInput> &inputs, std
 }
 
 void WriteGoneWord(wire::Writer &w, const GoneWord &word) {
+    w.put(word.stay);
     w.put(static_cast<std::uint8_t>(word.player.number()));
     w.put(word.out);
     w.put(word.first);
     w.put(word.lacks);
     w.put(static_cast<std::uint8_t>(word.stale ? 2 : word.parted ? 1 : 0));
-    w.put(word.counts);
     w.put(word.apart);
     w.put(static_cast<std::uint8_t>(word.inputs.size()));
     WriteFrames(w, word.inputs, word.commands);
 }
 
 std::optional<GoneWord> ReadGoneWord(wire::Reader &r) {
+    const Tick                    stay = TakeStay(r);
     const std::optional<PlayerNo> player = PlayerNo::FromNumber(r.take<std::uint8_t>("player"));
     if (!r.fits(player.has_value(), "player", 0) || !player) {
         return std::nullopt;
     }
     GoneWord word{*player};
+    word.stay = stay;
     word.out = r.within(r.take<Tick>("out"), 0, INT64_MAX / 2, "out");
     word.first = r.within(r.take<Tick>("first"), word.out - kKept + 1, word.out, "first"); // (its frames end at or before its out)
     word.lacks = r.within(r.take<Tick>("lacks"), -1, word.out + 1, "lacks");
     const int how = r.within(r.take<std::uint8_t>("parted"), 0, 2, "parted");
     word.parted = how == 1;
     word.stale = how == 2;
-    word.counts = r.within(r.take<Tick>("counts"), -1, INT64_MAX / 2, "counts"); // (past its out where it was cut in its replay)
     word.apart = r.within(r.take<Tick>("apart"), -1, word.out + 1, "apart");
     const int count = r.within(r.take<std::uint8_t>("frames"), 0, kWindow, "frames"); // (none: no frame of it kept, the out and lacks alone)
     r.fits(word.first + count - 1 <= word.out, "frames past its out", count);
@@ -289,6 +296,7 @@ constexpr std::uint8_t kSilenceAnswer = 2;
 constexpr std::uint8_t kSilenceFrames = 4; // (frames after the rest: said only where a copy lacks some, so a game of two says none)
 
 void WriteSilenceWord(wire::Writer &w, const SilenceWord &word) {
+    w.put(word.stay);
     w.put(static_cast<std::uint8_t>(word.player.number()));
     w.put(word.from);
     w.put(word.through);
@@ -302,11 +310,13 @@ void WriteSilenceWord(wire::Writer &w, const SilenceWord &word) {
 }
 
 std::optional<SilenceWord> ReadSilenceWord(wire::Reader &r) {
+    const Tick                    stay = TakeStay(r);
     const std::optional<PlayerNo> player = PlayerNo::FromNumber(r.take<std::uint8_t>("player"));
     if (!r.fits(player.has_value(), "player", 0) || !player) {
         return std::nullopt;
     }
     SilenceWord word{*player};
+    word.stay = stay;
     word.from = r.within(r.take<Tick>("from"), 0, INT64_MAX / 2, "from");
     word.through = r.within(r.take<Tick>("through"), word.from - 1, word.from + kKept, "through");
     const int flags = r.within(r.take<std::uint8_t>("flags"), 0, kSilenceReleased | kSilenceAnswer | kSilenceFrames, "flags");

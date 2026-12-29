@@ -584,6 +584,7 @@ private:
     void        Tell(const std::string &line);
     wire::PlayerSet InNow() const;                           // the players in the group's step now (the newest table)
     bool            StaysHere(wire::PlayerSet own, Tick stay) const, NotThisStay(wire::PlayerSet own, Tick stay) const; // whether a copy's word is of the stay its players are here by; ... of another
+    bool            OfOldStay(const wire::Datagram &datagram); // the one check of a word's head: said in another stay than its copy is in this group by
     bool            Gone(PlayerNo player, Tick frame) const; // past the player's out as this copy took it
     std::optional<PlayerNo> OwnFirst() const; // the lowest player this copy plays: the frames' sender (nothing: it plays none)
     void                    SendTo(wire::Kind kind, wire::PlayerSet to, const wire::Writer &w);
@@ -811,10 +812,10 @@ struct GoneWord {
     Tick                              lacks = -1; // the first frame of its that the decider has not, at rest there (-1: not said; CutAt)
     bool                              parted = false; // out as parted in place (a cut: the two groups meet as any do), not named gone
     bool                              stale = false; // out to catch up: its world was judged wrong (lockstep_verdict.ipp)
-    Tick                              counts = -1; // a cut copy's word (SayCut): the In it follows, by the frame its sayer's input counted from (-1: not said)
     Tick                              apart = -1; // the first frame whose total of its copy is not the group's (-1: not said; Drop)
     std::vector<FrameInput>           inputs;
     std::vector<std::vector<Command>> commands;
+    Tick                              stay = -1; // as a frame message's; a cut copy's word (SayCut): the one it was cut from
 };
 void                    WriteGoneWord(wire::Writer &w, const GoneWord &word);
 std::optional<GoneWord> ReadGoneWord(wire::Reader &r);
@@ -830,6 +831,7 @@ struct SilenceWord {
     Tick       first = 0; // the held player's last frames before `from`, from this one on, for a copy that lacks them (none: none does)
     std::vector<FrameInput>           inputs;
     std::vector<std::vector<Command>> commands;
+    Tick                              stay = -1; // as a frame message's
 };
 void                       WriteSilenceWord(wire::Writer &w, const SilenceWord &word);
 std::optional<SilenceWord> ReadSilenceWord(wire::Reader &r);
