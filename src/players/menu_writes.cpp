@@ -63,14 +63,7 @@ bool Name(CGameDataUsed &item, const WriteNote &note, char *name) {
         (turns && (!IsWeapon(item) || ConvertUsedItemType(GetItemDataType(note.becomes)) != USED_ITEM_TYPE_WEAPON))) {
         return false;
     }
-    if (turns) { // the game's own lines, in its order (nameregi.cpp)
-        item.CopyDataWeapon(note.becomes);
-    }
-    if (ticket) {
-        user->DeleteItem(ITEM_ID_NAME_CHANGE_TICKET, 1);
-    }
-    item.SetName(name);
-    item.rename_flag = 1;
+    CoopGameNameTaken(&item, note.becomes, name); // the game's own lines (nameregi.cpp, recipe 3111)
     return true;
 }
 

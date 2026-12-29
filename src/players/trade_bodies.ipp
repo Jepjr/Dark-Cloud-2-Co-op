@@ -28,19 +28,17 @@ void PlaysBody(PlayerNo player) {
     CUserDataManager   &user = *GetUserDataMan();
     CActionChara *const object = BodyRow(player).object;
     user.SetActiveChrNo(BodyRow(player).chr); // (the battle view with it)
-    object->UpdatePosition();
-    object->ResetDAPosition();
     if (g_place.place == Place::kDungeon) {
+        object->UpdatePosition();
+        object->ResetDAPosition();
         object->InitScript(); // (the hero's script asks for its weapon as it begins)
         ResetEyeView(object);
     } else {
         PutField(player, "ActiveCharaNo", BodyRow(player).chr);
-        EditControlStatusInit(g_place.scene);
+        CoopGameTownBodyStands(g_place.scene, object); // the game's own lines (menuchr.cpp, recipe 3113)
     }
     // The flash and the stars, asked for as the game's change does at its end (menuchr.cpp KeyMainCharaBG); its own step runs them for each player.
-    const bool pending = true;
-    PutField(player, "change_fx_pending", pending);
-    PutField(player, "change_fx_loop", PortLoopNo);
+    CoopGameChangeFxAsked();
     EndOwnPass();
 }
 

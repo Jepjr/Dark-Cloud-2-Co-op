@@ -36,17 +36,13 @@ struct Dice {
     Dice &operator=(const Dice &) = delete;
 };
 
-bool Electric(const CGameDataUsed &fish) { // (the menu takes none out nor moves it: AQUA_MES_ELECTRIC_STAYS)
-    return (fish.data.fish.flags & BREEDFISH_FLAG_ELECTRIC) != 0;
-}
-
 void Leaves(CGameDataUsed *fish, int taker = 0) { // (as CAquaFish::Initialize empties its place)
     fish->Init();
     g_fish_table.left(fish, taker);
 }
 
 bool TakeOut(PlayerNo player, CGameDataUsed *fish) {
-    CGameDataUsed *space = Electric(*fish) ? nullptr : GetUserDataMan()->SearchSpaceUsedDataPtr();
+    CGameDataUsed *space = CoopGameAquaFishElectric(fish) ? nullptr : GetUserDataMan()->SearchSpaceUsedDataPtr();
     if (space == nullptr) {
         return false;
     }
@@ -57,11 +53,11 @@ bool TakeOut(PlayerNo player, CGameDataUsed *fish) {
 
 bool Move(CGameDataUsed *fish, int tank) {
     CFishAquarium &aquarium = GetUserDataMan()->aquarium;
-    if (tank < AQUARIUM_TANK_FIRST || tank > AQUARIUM_TANK_BREED || Electric(*fish)) {
+    if (tank < AQUARIUM_TANK_FIRST || tank > AQUARIUM_TANK_BREED || CoopGameAquaFishElectric(fish)) {
         return false;
     }
-    if (tank == AQUARIUM_TANK_BREED && (aquarium.CheckHaigouTankSex(fish) == 0 || fish->data.fish.breed_feeds_remaining > 0)) {
-        return false; // (the menu's own two questions of that tank)
+    if (tank == AQUARIUM_TANK_BREED && (aquarium.CheckHaigouTankSex(fish) == 0 || CoopGameAquaFishNotReady(fish))) {
+        return false; // (the menu's own two questions of that tank: menuaqua.cpp)
     }
     const int space = aquarium.SearchAqua1NotUsed(tank);
     if (space < 0) {
@@ -134,7 +130,7 @@ void RunFishAct(PlayerNo player, const PlayerAct &act, void *item) {
                     }
                     break;
                 case ActKind::kFishTrained:
-                    if (g_fish_table.time(fish, player.number()) && fish->data.fish.param[BREEDFISH_STAT_BATTLE] < 100) {
+                    if (g_fish_table.time(fish, player.number()) && CoopGameAquaFishTrainable(fish)) {
                         CoopGameAquaFishTrained(fish);
                         g_fish_table.changed(fish);
                     }
@@ -163,8 +159,7 @@ void RunFishAct(PlayerNo player, const PlayerAct &act, void *item) {
                 case ActKind::kFishNamed: {
                     char name[kNameBytes] = {};
                     std::memcpy(name, act.note.data() + kNameAt, kNameBytes - 1);
-                    fish->SetName(name); // (the game's own two lines: nameregi.cpp)
-                    fish->rename_flag = 1;
+                    CoopGameNameTaken(fish, 0, name); // the game's own lines (nameregi.cpp, recipe 3111)
                     g_fish_table.changed(fish);
                     done = true;
                     break;

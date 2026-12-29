@@ -1,0 +1,41 @@
+# port/src/object/menu/menuchr.cpp from Chronicle's port/src/object/menu/menuchr.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuchr.cpp
+base port/src/object/menu/menuchr.cpp
+from 85c90e5a221068f40a9d6fb16beb7696c2029625
+to 5794021477fc045778095bbccb8da67a8453ebad
+@@ -8350,0 +8351,9
++static void ChangeFxAsked() {
+=8369 3b8725578319e74e
+=8370 ea8fdf111ea8f01b
++}
++
++void CoopGameChangeFxAsked() {
++    ChangeFxAsked();
++}
++
+@@ -8369,2 +8378,1
+- 3b8725578319e74e
+- ea8fdf111ea8f01b
++            ChangeFxAsked();
+@@ -8600,0 +8609,13
++static void TownBodyStands(CScene *scene, CCharacter2 *chara) {
+=5732 7cc8179a3a9aa581
+=8647 48614ac4b0efcb7c
+=8648 e6e4546048530fea
++        }
++
+=8651 0d3d746b935dbcad
++}
++
++void CoopGameTownBodyStands(CScene *scene, CCharacter2 *chara) {
++    TownBodyStands(scene, chara);
++}
++
+@@ -8646,6 +8667,1
+- 7cc8179a3a9aa581
+- 48614ac4b0efcb7c
+- e6e4546048530fea
+- 2a44168318e224e1
+- e3b0c44298fc1c14
+- 0d3d746b935dbcad
++        TownBodyStands(scene, chara);

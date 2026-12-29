@@ -1,0 +1,42 @@
+# port/src/object/menu/menuaqua.cpp from Chronicle's port/src/object/menu/menuaqua.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menuaqua.cpp
+base port/src/object/menu/menuaqua.cpp
+from 319d8db31b9459662fe9390d7a75acfa9ffd7823
+to ed9e4b880d78dac051a8a044da755a0fa1fb2312
+@@ -2348,0 +2349,24
++static bool AquaFishElectric(CGameDataUsed *data) {
++    return data->data.fish.flags & BREEDFISH_FLAG_ELECTRIC;
++}
++
++static bool AquaFishNotReady(CGameDataUsed *data) {
++    return 0 < data->data.fish.breed_feeds_remaining;
++}
++
++static bool AquaFishTrainable(u16 before) {
++    return before < 100;
++}
++
++bool CoopGameAquaFishElectric(CGameDataUsed *data) {
++    return AquaFishElectric(data);
++}
++
++bool CoopGameAquaFishNotReady(CGameDataUsed *data) {
++    return AquaFishNotReady(data);
++}
++
++bool CoopGameAquaFishTrainable(CGameDataUsed *data) {
++    return AquaFishTrainable(data->data.fish.param[BREEDFISH_STAT_BATTLE]);
++}
++
+@@ -2371,1 +2395,1
+- baca80c1cddafc0d
++        if (AquaFishTrainable(before)) {
+@@ -5690,1 +5714,1
+- c3ee6405462a40ad
++                    if (AquaFishElectric(data)) {
+@@ -5738,1 +5762,1
+- 2f8cc606b8062a38
++                    } else if (AquaFishElectric(selected->data)) {
+@@ -5773,1 +5797,1
+- eb594324b35e84ee
++                        if (AquaFishNotReady(data)) {

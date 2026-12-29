@@ -1,6 +1,6 @@
 // shop_acts.cpp: a purchase and a sale of a shop's page that a player's own talk opened, run by every copy's step (shop_acts.hpp; own-event.md).
 // Jep, 2026-12-25. DC1's answer: the keeper's shop is its player's own (coop_townmenu.cpp), and what a menu takes from the world is applied on its
-// tick, or refused (DCO-182, DCO-192). The lines are the game's own (menushop.cpp CShopMenu::KeyStep, moved into routines by recipe 2405); the page's
+// tick, or refused (DCO-182, DCO-192). The lines are the game's own (menushop.cpp CShopMenu::KeyStep, moved into routines by recipes 2405 and 3110); the page's
 // questions are asked again of the world as it is at the tick: another may have bought the last one, or spent the money, since it was shown.
 #include "coop/players/shop_acts.hpp"
 
@@ -70,10 +70,10 @@ int RefusedFor(CUserDataManager &user, CShop &shop, const ShopNote &note) {
     }
     keys::Count();
     const int has = keys::OneForAll(note.item) ? keys::CountOf(note.item) : user.GetNumSameItem(note.item);
-    if (common->max_num - has < note.count) {
+    if (CoopGameShopCanHave(common, has) < note.count) {
         return SHOP_MENU_ERROR_ITEM_LIMIT;
     }
-    return NowSellMode != SHOP_SELL_MODE_DONY && note.total > shop.CheckMoney() ? SHOP_MENU_ERROR_NO_MONEY : SHOP_MENU_ERROR_NONE;
+    return CoopGameShopCannotPay(&shop, note.total) ? SHOP_MENU_ERROR_NO_MONEY : SHOP_MENU_ERROR_NONE;
 }
 
 } // namespace

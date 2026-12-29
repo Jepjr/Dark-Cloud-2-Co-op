@@ -1,0 +1,28 @@
+# port/src/object/menu/menushop.cpp from Chronicle's port/src/object/menu/menushop.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/menushop.cpp
+base port/src/object/menu/menushop.cpp
+from 9f608e3e4c6cc0e424e506de6e68b7f95e4d480c
+to 16dc63ade266bee7359f71cb7f4bbbdd8ad99fc0
+@@ -774,0 +775,16
++static int ShopCanHave(CDataCommon *common, int has) {
++    return common->max_num - has;
++}
++
++static bool ShopCannotPay(CShop *shop, int total) {
++    return NowSellMode != SHOP_SELL_MODE_DONY && total > shop->CheckMoney();
++}
++
++int CoopGameShopCanHave(CDataCommon *common, int has) {
++    return ShopCanHave(common, has);
++}
++
++bool CoopGameShopCannotPay(CShop *shop, int total) {
++    return ShopCannotPay(shop, total);
++}
++
+@@ -1190,1 +1206,1
+- 6a417d3afe5acf50
++                    int can_have = ShopCanHave(common, user->GetNumSameItem(item_no));
+@@ -1301,1 +1317,1
+- 4d178e6a8edc249c
++                        if (ShopCannotPay(CShopPtr, total)) {

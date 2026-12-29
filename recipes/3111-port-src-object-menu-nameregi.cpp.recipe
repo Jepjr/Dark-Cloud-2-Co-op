@@ -1,0 +1,48 @@
+# port/src/object/menu/nameregi.cpp from Chronicle's port/src/object/menu/nameregi.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/object/menu/nameregi.cpp
+base port/src/object/menu/nameregi.cpp
+from 5827084150f327b0a611f918d6c9f5ff6d59f804
+to a298fcc240521c437254babf6df60d5e3209b70f
+@@ -1484,0 +1485,28
++static void NameWeaponTurns(s32 item_no) {
+=1976 0918aa990131e498
+=1977 c6201405b15cf2ac
++                    }
++}
++
++static void NameTicketSpent() {
+=1981 2c51fe1c8d337d67
+=1982 f843036eeb762cd6
++                }
++}
++
++static void NameSet(char *final_name) {
+=1991 b5217c67e49ed5cf
+=1992 84308b4d691d6b56
++}
++
++void CoopGameNameTaken(CGameDataUsed *item, int becomes, char *name) {
++    CGameDataUsed *const page = Nameregi_Target.item;
++    Nameregi_Target.item = item;
++    if (becomes != 0) {
++        NameWeaponTurns(becomes);
++    }
++    NameTicketSpent();
++    NameSet(name);
++    Nameregi_Target.item = page;
++}
++
+@@ -1976,3 +2004,1
+- 0918aa990131e498
+- c6201405b15cf2ac
+- b8d1918176757f79
++                    NameWeaponTurns(item_no);
+@@ -1981,3 +2007,1
+- 2c51fe1c8d337d67
+- f843036eeb762cd6
+- 0bf0a088a649c22d
++                NameTicketSpent();
+@@ -1991,2 +2015,1
+- b5217c67e49ed5cf
+- 84308b4d691d6b56
++                NameSet(final_name);

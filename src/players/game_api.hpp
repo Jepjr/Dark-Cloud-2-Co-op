@@ -225,6 +225,14 @@ void CoopGameBreakSeal(CGameDataUsed *scroll, DNG_BATTLE_AREA *battle_scene);
 void CoopGameAquaFishTrained(CGameDataUsed *data);
 void CoopGameAquaFishFed(CGameDataUsed *data, int eat_item);
 void CoopGameAquaFishBred(CGameDataUsed *data1, CGameDataUsed *data2);
+// recipe 3112: the tank menu's questions of one fish (an electric one stays; one with feeds to go does not breed; training ends at 100), reachable.
+bool CoopGameAquaFishElectric(CGameDataUsed *data);
+bool CoopGameAquaFishNotReady(CGameDataUsed *data);
+bool CoopGameAquaFishTrainable(CGameDataUsed *data);
+// recipe 3113: menuchr.cpp's lines at the end of a hero change, each moved whole into a routine, reachable (trade_bodies.ipp): the flash and stars asked
+// for, and in a town the new body put down and the controls begun.
+void CoopGameChangeFxAsked();
+void CoopGameTownBodyStands(CScene *scene, CCharacter2 *chara);
 // recipe 2061: inventmn.cpp's lines of a making (CMenuInvent::IsMakeObject): the story marks an item sets, and what is made put in the bag,
 // each moved whole into a routine, reachable (invent_acts.cpp).
 void CoopGameInventMarks(int make_item_no);
@@ -236,6 +244,12 @@ void CoopGameJumpPay();
 void CoopGameShopRoom(CUserDataManager *user, CDataCommon *common, int item_no, int &room);
 void CoopGameShopBuy(CShop *shop, CUserDataManager *user, int item_no, int num, int total);
 void CoopGameShopSell(CShop *shop, CGameDataUsed *item, int num, int total);
+// recipe 3110: the page's two questions of a purchase, what is left of the most one may hold and whether the money is short (shop_acts.cpp).
+int  CoopGameShopCanHave(CDataCommon *common, int has);
+bool CoopGameShopCannotPay(CShop *shop, int total);
+// recipe 3111: nameregi.cpp's lines of a name taken: the weapon that turns into the one named (becomes, 0: none), the ticket, the name; each moved whole
+// into a routine, reachable (menu_writes.cpp, fish_acts.cpp).
+void CoopGameNameTaken(CGameDataUsed *item, int becomes, char *name);
 // recipe 3001: editmenu.cpp's lines of a house's window (CRemovalMenu::KeyStep) for one who leaves the house and one who moves in, each moved whole into a
 // routine, reachable (house_acts.cpp).
 void CoopGameHouseLeave(CUserDataManager *user, CEditHouse *house);
