@@ -20,6 +20,7 @@
 
 #include "coop/core/join_wait.hpp"
 #include "coop/core/max_players.hpp"
+#include "coop/core/may_play.hpp" // WornItems
 #include "coop/core/player_types.hpp"
 #include "coop/wire/reader.hpp"
 #include "coop/wire/writer.hpp"
@@ -34,6 +35,14 @@ inline constexpr int         kLobbyMonsterMost = 4095; // a monster's number (th
 constexpr std::array<std::int16_t, static_cast<std::size_t>(kLobbyHeroes)> NoMonsters() {
     std::array<std::int16_t, static_cast<std::size_t>(kLobbyHeroes)> none{};
     none.fill(kNoMonster);
+    return none;
+}
+
+inline constexpr int         kLobbyItemMost = 4095; // an item's number (the game's table has 431, none near it)
+// By a hero's number: not said.
+constexpr std::array<WornItems, static_cast<std::size_t>(Character::kHeroes)> NothingSaidWorn() {
+    std::array<WornItems, static_cast<std::size_t>(Character::kHeroes)> none{};
+    none.fill(kWornUnknown);
     return none;
 }
 
@@ -88,6 +97,7 @@ struct LobbyRoom {
     bool                               unfit = false;
     std::uint32_t                      may = 0; // who may be played in the host's game, a bit a character's number (0: not said)
     std::array<std::int16_t, static_cast<std::size_t>(kLobbyHeroes)> monsters = NoMonsters(); // the monster each stands in the host's game as, by its number (kNoMonster: a hero, or nobody to play)
+    std::array<WornItems, static_cast<std::size_t>(Character::kHeroes)> worn = NothingSaidWorn(); // what each hero has on in the host's game, by its number
     bool                               monica_met = false; // the host's story has met Monica (core may_play.hpp)
     std::array<std::uint64_t, kMaxPlayers> asked{}; // by seat: the `who` it was asked for, by a copy beside its player's, till that player's own speaks (0: none)
     friend bool operator==(const LobbyRoom &, const LobbyRoom &) = default;

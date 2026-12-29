@@ -537,6 +537,16 @@ void ReadModelsAhead(const std::vector<std::string> &models, const char *whose) 
     LogLine("players: %s %d models asked for ahead, %d of them not read yet\n", whose, static_cast<int>(models.size()), fresh);
 }
 
+WornItems HeroItemsNow(Character character) {
+    CUserDataManager *const user = GetUserDataMan();
+    const CHARA_DATA *const record = user != nullptr && character.Person() ? user->GetCharaDataPtr(character.Person()->chr_no()) : nullptr;
+    WornItems               worn = kWornUnknown;
+    for (std::size_t slot = 0; record != nullptr && slot < worn.size(); ++slot) {
+        worn[slot] = record->equip[slot].item_no;
+    }
+    return worn;
+}
+
 std::vector<std::string> ModelsOfBody(HeroId hero, bool town) {
     std::vector<std::filesystem::path> files;
     CUserDataManager *const            user = GetUserDataMan();

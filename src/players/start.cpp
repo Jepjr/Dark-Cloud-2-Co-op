@@ -9,6 +9,7 @@
 #include "coop/players/bags.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/body_files.hpp"
 #include "coop/players/chest_event.hpp"
 #include "coop/players/coop_settings.hpp"
 #include "coop/players/entrance.hpp"
@@ -166,6 +167,7 @@ void PlayersStart() {
     DownsStart();
     GameAnswersMayPlay(life::GameLets);
     GameAnswersMonster(life::MonsterNow);
+    GameAnswersWorn(HeroItemsNow);
     roster::GameSaysWhose(life::MonsterOf);
     trade::Start();
     between::Start();

@@ -82,6 +82,11 @@ void WriteLobbyRoom(wire::Writer &w, const LobbyRoom &room) {
     for (const std::int16_t monster : room.monsters) {
         w.put(monster);
     }
+    for (const WornItems &worn : room.worn) {
+        for (const std::int16_t item : worn) {
+            w.put(item);
+        }
+    }
     w.put(static_cast<std::uint8_t>(room.monica_met ? 1 : 0));
     for (const std::uint64_t who : room.asked) {
         w.put(who);
@@ -121,6 +126,11 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
     for (std::size_t number = 0; number < room.monsters.size(); ++number) {
         room.monsters[number] = static_cast<std::int16_t>(r.within(static_cast<int>(r.take<std::int16_t>("lobby room: monster")), kNoMonster, kLobbyMonsterMost, "lobby room: monster"));
         r.fits(room.monsters[number] == kNoMonster || (room.may >> number & 1) != 0, "lobby room: a monster nobody may play", room.monsters[number]);
+    }
+    for (WornItems &worn : room.worn) {
+        for (std::int16_t &item : worn) {
+            item = static_cast<std::int16_t>(r.within(static_cast<int>(r.take<std::int16_t>("lobby room: worn")), kNotWorn, kLobbyItemMost, "lobby room: worn"));
+        }
     }
     room.monica_met = TakeFlag(r, "lobby room: monica met");
     r.fits(room.waits == JoinWait::kNone || (room.yours != 0 && !room.start), "lobby room: waits with no seat or with a start", room.yours);

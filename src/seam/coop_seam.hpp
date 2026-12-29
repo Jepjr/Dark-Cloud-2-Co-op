@@ -1434,6 +1434,8 @@ void CoopSeamMenuPageEnd(int *result, mgCMemory *menu, mgCMemory *page);
 // of the frame (the lobby, from the screen's own parts); 0, the screen's own draw goes on.
 class CMenuCostumeSel;
 int CoopSeamCostumeKey(CMenuCostumeSel *screen, short *load_phase);
+// CMenuCostumeSel::KeyStep, its load of a hero (chara) begins: the item numbers it is loaded with, by CHARA_EQUIP_SLOT, may be changed (the lobby's).
+void CoopSeamCostumeWorn(int chara, short *items);
 int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_phase);
 // MenuItemCharaDataLoadEndCheck and MenuMonsterLoadBGCheck, a part's file read (told): the memory a menu's model part is built in, *memory the game's own for that part;
 // a body of the lobby's (its slots' further heroes) has memory of its own.

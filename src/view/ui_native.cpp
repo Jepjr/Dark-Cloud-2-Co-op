@@ -1695,6 +1695,7 @@ struct HeroModels {
     HeroRoom     *room[kModels]{}; // (0: the screen's own, never made)
     bool          ready[kModels]{};
     int           monster[kModels]{};   // the monster in the room of one who is no hero (ready), or that would not load; kNoMonster: none (HeroModelsForget, at each opening)
+    WornItems     worn[kModelHeroes]{}; // what each hero was last loaded in (HeroModelLoads)
     int           reads = 0;            // the one of those whose file is being read, beside the screen's own load (0: none)
     int           loading = 0;          // the hero whose load runs into its room (0: none)
     CActionChara *own[MENU_CHARA_LOAD_MAX]{}; // the screen's bodies while it does
@@ -1799,7 +1800,8 @@ void HeroModelsForget() {
     g_heroes.loading = g_heroes.reads = 0;
 }
 
-void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const int, Character::kCount> monsters, std::span<const int> on_cards) {
+void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const int, Character::kCount> monsters, std::span<const int> on_cards,
+                    std::span<const WornItems, Character::kHeroes> worn) {
     if (*load_phase < 4 || g_heroes.loading != 0) {
         return;
     }
@@ -1807,6 +1809,11 @@ void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const 
     if (g_heroes.reads != 0) {
         MonsterReads(screen);
         return;
+    }
+    for (int hero = 0; hero < kModelHeroes; ++hero) { // (the host's word of what they wear came after the load, or it changed)
+        if (g_heroes.ready[hero] && worn[hero] != kWornUnknown && worn[hero] != g_heroes.worn[hero]) {
+            g_heroes.ready[hero] = false;
+        }
     }
     const auto heroes = std::span(g_heroes.ready).first<kModelHeroes>();
     const int  hero = static_cast<int>(std::ranges::find(heroes, false) - heroes.begin());
@@ -1816,17 +1823,19 @@ void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const 
         }
         return;
     }
-    if (g_heroes.room[hero] == nullptr) {
+    if (hero != 0 && g_heroes.room[hero] == nullptr) {
         g_heroes.room[hero] = new HeroRoom;
     }
-    for (int i = 0; i < MENU_CHARA_LOAD_MAX; ++i) {
+    for (int i = 0; hero != 0 && i < MENU_CHARA_LOAD_MAX; ++i) { // (Maximilian's are the screen's own)
         g_heroes.room[hero]->parts[i].Initialize(nullptr);
         g_heroes.own[i] = std::exchange(MenuActionChara[i], &g_heroes.room[hero]->parts[i]);
         // As much as the game's own menu gives the part: the port counts a skin's memory a little short (Monica's boots did not load:
         // "model arena exhausted"), which its menu never meets, its parts having their fixed sizes (menuchr.cpp MenuMemoryAdjust).
         RoomFor(*g_heroes.room[hero], i, MenuActionCharaBuffer[i].stack_size);
     }
-    g_heroes.own_block = std::exchange(screen.tex_block[kModelBlock], screen.tex_block[kModelBlock + hero]);
+    if (hero != 0) {
+        g_heroes.own_block = std::exchange(screen.tex_block[kModelBlock], screen.tex_block[kModelBlock + hero]);
+    }
     g_heroes.loading = hero;
     // The screen's own load, as its Monica change begins it (CMenuCostumeSel::KeyStep's step 1, answer yes; copies.tsv).
     screen.chara = static_cast<s16>(hero);
@@ -1837,6 +1846,12 @@ void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const 
     MenuLoadInfo.load_phase = 0;
     MenuLoadInfo.request_phase = -1;
     *load_phase = 1;
+}
+
+void HeroModelLoads(int hero, const WornItems &worn) {
+    if (hero >= 0 && hero < kModelHeroes) {
+        g_heroes.worn[hero] = worn;
+    }
 }
 
 bool HeroModelReady(int hero) {

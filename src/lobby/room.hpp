@@ -42,6 +42,9 @@ Playing RoomPlaying();
 int FirstPick(int seat);
 // The monster a character stands in this room's game as, by its number (core may_play.hpp GamesMonster): a joiner's as the host says it. kNoMonster: none.
 int RoomMonster(int number);
+// What a hero wears in this room's game, by its number (core may_play.hpp GamesWorn): on a joiner's copy, whose own game is a New Game's till it is in the
+// host's, as the host says it; from there on its own game has the host's world. kWornUnknown: no hero, or not said yet.
+WornItems RoomWorn(int number);
 // A joiner's answer to a room the host said with no seat of its own (yours 0): what its title's window says, with the reason where it is
 // the characters that ran out; nothing for a room with its seat. One rule for the joiner's room (RoomHeard) and a test's third ask (testhooks lobby_row.cpp).
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room);

@@ -138,6 +138,14 @@ int RoomMonster(int number) {
     return !character ? kNoMonster : g_room.role == RoomRole::kJoiner ? g_room.room.monsters[static_cast<std::size_t>(number)] : GamesMonster(*character);
 }
 
+WornItems RoomWorn(int number) {
+    const std::optional<Character> character = Character::FromNumber(number);
+    if (!character || !character->Person()) {
+        return kWornUnknown;
+    }
+    return g_room.role == RoomRole::kJoiner && !g_room.begun ? g_room.room.worn[static_cast<std::size_t>(number)] : GamesWorn(*character);
+}
+
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room) {
     if (room.yours >= 1 && room.yours <= kMaxPlayers) {
         return std::nullopt;
@@ -296,6 +304,9 @@ session::LobbyRoom RoomFor(int seat) {
             room.may |= 1u << number;
             room.monsters[static_cast<std::size_t>(number)] = static_cast<std::int16_t>(RoomMonster(number));
         }
+    }
+    for (std::size_t hero = 0; hero < room.worn.size(); ++hero) {
+        room.worn[hero] = RoomWorn(static_cast<int>(hero));
     }
     if (g_room.begun && seat != g_room.room.yours) { // a game under way: start is each seat's own, once it is ready (s8-drop-in;
         const bool ready = seat >= 1 && seat <= kMaxPlayers && SeatOf(seat).state == SeatState::kReady; // DC1 FEATURES.md:66)

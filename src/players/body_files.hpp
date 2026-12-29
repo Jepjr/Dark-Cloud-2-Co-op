@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "coop/core/may_play.hpp" // WornItems
 #include "coop/core/player_types.hpp"
 
 class CScene;
@@ -53,6 +54,8 @@ void EventBankWanted();
 void ReadModelsAhead(const std::vector<std::string> &models, const char *whose);
 // The model files the game's SetupMainUnit reads that body from, as the game's record has the person equipped and the form's monster now.
 std::vector<std::string> ModelsOfBody(HeroId hero, bool town);
+// What a hero has on now, by its record (core may_play.hpp GamesWorn).
+WornItems HeroItemsNow(Character character);
 // Whether the reader is done with each of them (one never asked for: it is).
 bool ModelsRead(const std::vector<std::string> &models);
 // ... and a load's banks read ahead (the fishing's, a Spheda shot's; whose names them in the log): what the last such read left goes.

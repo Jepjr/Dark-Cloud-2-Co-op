@@ -637,6 +637,16 @@ void LobbyScreenOpened() {
     lobby::SetMine(say);
 }
 
+// The items the screen loads a hero with, as its record has them: the lobby's are the room's game's (a joiner's own game is a New Game's till it plays).
+void LobbyScreenWorn(int hero, std::int16_t *items) {
+    WornItems worn{};
+    if (const WornItems rooms = g_screen.open ? lobby::RoomWorn(hero) : kWornUnknown; rooms != kWornUnknown) {
+        std::ranges::copy(rooms, items);
+    }
+    std::copy_n(items, worn.size(), worn.begin());
+    ui::HeroModelLoads(hero, worn);
+}
+
 int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     if (screen == nullptr || load_phase == nullptr || !g_screen.open) {
         return 0;
@@ -687,7 +697,11 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     for (int s = 1; s <= kMaxPlayers; ++s) {
         on_cards[static_cast<std::size_t>(s - 1)] = ViewOf(s).hero;
     }
-    ui::HeroModelsLoad(*screen, load_phase, monsters, on_cards);
+    std::array<WornItems, Character::kHeroes> worn{};
+    for (int hero = 0; hero < Character::kHeroes; ++hero) {
+        worn[static_cast<std::size_t>(hero)] = lobby::RoomWorn(hero);
+    }
+    ui::HeroModelsLoad(*screen, load_phase, monsters, on_cards, worn);
     if (!OnNewProfile() || g_screen.profile >= Choices()) {
         Anchor(); // (the list as it stands: a profile another seat took is out of it)
     }
@@ -1305,6 +1319,10 @@ void CoopSeamMenuRowPlace(CMenuInter *inter) {
 
 void CoopSeamMenuRowDraw(CMenuInter *inter) {
     coop::MenuRowDraw(inter);
+}
+
+void CoopSeamCostumeWorn(int chara, short *items) {
+    coop::LobbyScreenWorn(chara, items);
 }
 
 int CoopSeamCostumeKey(CMenuCostumeSel *screen, short *load_phase) {

@@ -5,6 +5,7 @@
 // Monica may be played in a story that has met her, and in any by two players or more (Jep, 12-28): a player alone begins the story as Max.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -27,6 +28,15 @@ void GameAnswersMayPlay(bool (*lets)(Character)); // (players' start alone)
 // own_life.cpp MonsterNow). kNoMonster: a hero, or nobody to be played.
 int  GamesMonster(Character character);
 void GameAnswersMonster(int (*monster)(Character)); // (players' start alone)
+
+// What a hero has on, the game's item numbers by its equipment's slot (CHARA_EQUIP_SLOT: weapon, second weapon, head, feet, clothes; 0: nothing there),
+// and all of it kNotWorn: not known. The heroes' records are the one world's, never a profile's (players bags.hpp).
+inline constexpr std::int16_t kNotWorn = -1;
+using WornItems = std::array<std::int16_t, 5>;
+inline constexpr WornItems kWornUnknown{kNotWorn, kNotWorn, kNotWorn, kNotWorn, kNotWorn};
+// What a hero wears in this copy's own game (players body_files.cpp HeroItemsNow); kWornUnknown of anybody else.
+WornItems GamesWorn(Character character);
+void GameAnswersWorn(WornItems (*worn)(Character)); // (players' start alone)
 
 // The same of a pick's number, as the lobby and the wire have it; -1 (none yet) may not.
 inline bool MayPlay(int number, const Playing &game) {

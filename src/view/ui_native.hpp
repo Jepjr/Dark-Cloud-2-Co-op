@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "coop/core/may_play.hpp" // WornItems
 #include "coop/core/player_types.hpp"
 
 namespace coop {
@@ -278,11 +279,15 @@ Box CostumeArrows(float left, float right, float middle_y, float wave, float sca
 //   HeroModelsLoad    once a key step: begins the next load when the screen's is done
 //                      monsters: by character number, the monster one who is no hero stands as (kNoMonster: none), loaded after the heroes, first those in
 //                      on_cards (character numbers), as the game's Badge Box loads one; the screen's own load is not in it, so it opens no later
+//                      worn: by hero number, what each has on (kWornUnknown: as the game's record says); a hero loaded in other things is loaded again
+//   HeroModelLoads    the screen's load of a hero begins (CoopSeamCostumeWorn): what it is loaded in
 //   HeroModelReady    whether a hero's model can be drawn
 //   HeroModel         draws the hero standing in the box, its feet at the box's foot, facing the player, in `light` of its
 //                      own light (nothing until it is ready)
 void HeroModelsForget();
-void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const int, Character::kCount> monsters, std::span<const int> on_cards);
+void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const int, Character::kCount> monsters, std::span<const int> on_cards,
+                    std::span<const WornItems, Character::kHeroes> worn);
+void HeroModelLoads(int hero, const WornItems &worn);
 bool HeroModelReady(int hero);
 Box  HeroModel(int hero, const Box &box, float light);
 // A slot changed hero: no frame is drawn between the last one's place and this one's.
