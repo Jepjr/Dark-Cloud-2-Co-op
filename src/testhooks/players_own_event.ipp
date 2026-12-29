@@ -24,7 +24,7 @@
 //           the counter, so a step from it towards where player 1 came in, each player at a side. Player 1 is put there first
 //   box     in a town: the player stands by the town's closed chest of its own number (the first for player 1, ...); it holds one Bread for player 1's,
 //           one Cheese for player 2's, so whose gift is whose is seen in the bags
-//   samebox in a town: the player stands by the first closed chest that can be opened, each at a side
+//   samebox in a town: the player stands by the closed chest nearest to it that can be opened, on the side it comes from
 //   boxes   in a town: its chests as a save has them whose floors were all visited (a town's load takes away those of a floor nobody was on:
 //           editloop.cpp UpdateTreasureFlagsCore): by the game's own look at the save's flags, so one that was opened stays gone
 //   book    in a town: the player stands by the first book or notice, each at a side
@@ -323,6 +323,23 @@ std::string StandAtCounter(coop::PlayerNo player, CActionChara &body) {
     return "nowhere (nobody asked over a counter)";
 }
 
+// A spot beside that chest with ground under it where the game's own look at a press finds it, the side `from` stands on first; false: there is none.
+bool ReachChest(int number, const float *at, const float *from, float *spot) {
+    const float dx = from[0] - at[0], dz = from[2] - at[2], far = std::max(std::sqrt(dx * dx + dz * dz), 0.01f);
+    for (const float away : {12.0f, 16.0f, 8.0f, 20.0f, 4.0f}) {
+        for (const auto &[x, z] : {std::pair{dx / far, dz / far}, std::pair{1.0f, 0.0f}, std::pair{0.0f, 1.0f}, std::pair{0.0f, -1.0f}, std::pair{-1.0f, 0.0f}}) {
+            float           tried[4] = {at[0] + x * away, at[1], at[2] + z * away, 1.0f};
+            CSceneEventData event{};
+            if (coop::GroundAt(tried) && GetMainScene()->GetMapEvent(tried, MAP_EVENT_CHECK_ACTION, &event) != 0 && (event.event.flag & FUNC_EVENT_TREASURE_BOX) != 0 &&
+                event.event.point_no == number) {
+                std::copy(std::begin(tried), std::end(tried), spot);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // The town's nth closed chest, or its first book, and all of them told, for a row's writer to see.
 std::string StandAtBox(coop::PlayerNo player, CActionChara &body, bool own) {
     CScene *const scene = GetMainScene();
@@ -330,7 +347,8 @@ std::string StandAtBox(coop::PlayerNo player, CActionChara &body, bool own) {
     const int     wanted = own ? player.number() : 1;
     int           found = -1, nth = 0;
     std::string   there;
-    float         stands[4]{};
+    float         stands[4]{}, from[4]{}, nearest = 0.0f;
+    body.GetPosition(from);
     for (int i = 0; map != nullptr && i < map->tr_box_num; ++i) {
         CMapTreasureBox *const box = map->GetTrBox(i);
         if (box == nullptr || box->active == 0) {
@@ -343,9 +361,12 @@ std::string StandAtBox(coop::PlayerNo player, CActionChara &body, bool own) {
         there += one;
         const bool opens = box->flag_no > 0 && box->func_point != nullptr && box->func_point->enable != 0 && box->GetShow() != 0 &&
                            (box->parts == nullptr || box->parts->GetShow() != 0);
-        if (opens && ++nth == wanted) { // (one without a flag comes back, one off or on a building that is not shown cannot be opened)
+        // (one without a flag comes back, one off or on a building that is not shown cannot be opened)
+        const float away = GroundDistance(from, at);
+        if (float spot[4]{}; opens && ReachChest(i, at, from, spot) && (own ? ++nth == wanted : found < 0 || away < nearest)) {
             found = i;
-            std::copy(std::begin(at), std::end(at), std::begin(stands));
+            nearest = away;
+            std::copy(std::begin(spot), std::end(spot), std::begin(stands));
         }
     }
     if (found < 0) {
@@ -356,7 +377,7 @@ std::string StandAtBox(coop::PlayerNo player, CActionChara &body, bool own) {
     box->item_no = kGifts[own ? player.row() % 2 : 0];
     box->item_num = 1;
     body.GetPosition(g_own_row.home[player.row()]);
-    body.SetPosition(stands[0] + (player.row() % 2 == 0 ? 12.0f : -12.0f), stands[1], stands[2]);
+    body.SetPosition(stands[0], stands[1], stands[2]);
     return "box=" + std::to_string(found) + " item=" + std::to_string(box->item_no) + " flag=" + std::to_string(box->flag_no) + " press=" +
            std::to_string(box->func_point != nullptr && box->func_point->enable != 0 ? 1 : 0) + " shown=" +
            std::to_string(box->GetShow() != 0 && (box->parts == nullptr || box->parts->GetShow() != 0) ? 1 : 0) + " there:" + there;

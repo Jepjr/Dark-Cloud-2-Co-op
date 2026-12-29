@@ -23,7 +23,7 @@
 //   mark | back                     where every player and monster stands is kept | put back
 //   still <name>                    this tick's picture: still-<name>.png in each copy's folder
 //   film <name> <every> | cut       every n-th tick filmed into <name>\ in each copy's folder | no more (series_row.cpp)
-//   say                             where everybody stands
+//   say                             where everybody stands, and the maps loaded
 constexpr long long kLiveAhead = 12; // (past the most ticks one copy is ahead of the other: script_reads.cpp kLeastAfter)
 constexpr long long kLiveTap = 4;
 
@@ -97,8 +97,23 @@ std::vector<LocalRow::Setup> *LiveList(const std::string &name) {
 
 constexpr float kLiveDegree = 3.14159265f / 180.0f;
 
+// That player's body; the plain game alone (DC2_ROW_ALONE) has none of ours: its one player's.
+CActionChara *LiveBody(coop::PlayerNo player) {
+    CScene *const scene = GetMainScene();
+    if (std::getenv("DC2_ROW_ALONE") == nullptr || scene == nullptr) {
+        return coop::BodyOf(player);
+    }
+    return player == *coop::PlayerNo::FromNumber(1) ? static_cast<CActionChara *>(scene->GetCharacter(scene->player_chara)) : nullptr;
+}
+
 void LiveSay(long long at) {
     char line[260];
+    if (CActionChara *const alone = std::getenv("DC2_ROW_ALONE") != nullptr ? LiveBody(*coop::PlayerNo::FromNumber(1)) : nullptr; alone != nullptr) {
+        float pos[4]{};
+        alone->GetPosition(pos);
+        std::snprintf(line, sizeof line, "live: stands 1 at %.1f %.1f %.1f alone tick=%lld", pos[0], pos[1], pos[2], at);
+        Say(line);
+    }
     for (coop::PlayerNo player : coop::AllPlayers()) {
         CActionChara *body = coop::BodyOf(player);
         if (!coop::roster::In(player) || body == nullptr) {
@@ -113,6 +128,13 @@ void LiveSay(long long at) {
                       turn[1] / kLiveDegree, vitals ? vitals->hp : -1, coop::SessionRow(player).away.away ? 1 : 0, coop::OwnRow(player).menu.open ? 1 : 0,
                       own.of != nullptr ? own.yaw / kLiveDegree : -999.0f, at);
         Say(line);
+    }
+    if (const CScene *const scene = GetMainScene(); scene != nullptr) { // (the maps that stand loaded: a town's, its parts')
+        std::string maps;
+        for (const CSceneMap &held : scene->map) {
+            maps += held.status != 0 && held.map != nullptr ? " " + std::string(held.name, strnlen(held.name, sizeof held.name)) : std::string();
+        }
+        Say("live: maps" + maps + " tick=" + std::to_string(at));
     }
     for (int i = 0; coop::CurrentPlace() == coop::Place::kDungeon && i < MONSTER_ACTIVE_MAX; ++i) {
         if (CActiveMonster *monster = LiveMonster(i)) {
@@ -328,10 +350,7 @@ void LiveCommand(const std::string &line, long long at) {
         }
         return;
     }
-    CActionChara *body = coop::BodyOf(*player);
-    if (CScene *const scene = GetMainScene(); body == nullptr && scene != nullptr && *player == coop::PlayerNo::FromNumber(1) && std::getenv("DC2_ROW_ALONE") != nullptr) {
-        body = static_cast<CActionChara *>(scene->GetCharacter(scene->player_chara)); // (the plain game: no player has a body of ours)
-    }
+    CActionChara *body = LiveBody(*player);
     if (body == nullptr) { // (it plays elsewhere: its own copy does it)
         Say("live: no body here: " + line);
         return;
