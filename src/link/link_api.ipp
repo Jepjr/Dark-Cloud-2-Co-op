@@ -5,7 +5,8 @@ void SetPadsWatch(void (*watch)()) {
 
 void SetTold(std::function<void(const std::string &)> told) {
     g_told = std::move(told);
-    state::TurnsLookedAfter(static_cast<bool>(g_told));
+    const char *const look = std::getenv("DC2_ROW_TURNS_LOOK"); // (some 20 ms of the put's frame, which no player's copy has)
+    state::TurnsLookedAfter(g_told && look != nullptr && look[0] == '1');
 }
 
 void CutForTest(long long ms, bool sends_only, std::function<void(const wire::Datagram &)> lost) {

@@ -33,6 +33,7 @@ struct coop::state::SnapshotPrep {
     std::atomic<bool>          done{false};
     unsigned                   generation = 0;  // its watch resets' number (Current)
     std::atomic<unsigned>      touched{0};      // (a sum of the reads before the reset, kept so they stay)
+    bool                       takes = true;    // (a put's needs no room)
     std::size_t                beside = 0;      // the set's bytes outside the arenas: its globals, each whole
 };
 
@@ -121,12 +122,14 @@ void Run(SnapshotPrep &prep) {
             arena.nonzero[i] = ZeroPage(arena.start + i * kPage, std::min(kPage, arena.size - i * kPage)) ? 0 : 1;
         }
     });
-    std::size_t pages = 0;
-    for (const SnapshotPrep::Arena &arena : prep.arenas) {
-        pages += static_cast<std::size_t>(std::count(arena.nonzero.begin(), arena.nonzero.end(), 1));
+    if (prep.takes) {
+        std::size_t pages = 0;
+        for (const SnapshotPrep::Arena &arena : prep.arenas) {
+            pages += static_cast<std::size_t>(std::count(arena.nonzero.begin(), arena.nonzero.end(), 1));
+        }
+        // (its pages touched here, not at the take)
+        prep.room.resize(std::max(pages * kPage + prep.beside + kRoomBeside, g_largest.load() + kRoomOver));
     }
-    // (its pages touched here, not at the take)
-    prep.room.resize(std::max(pages * kPage + prep.beside + kRoomBeside, g_largest.load() + kRoomOver));
     prep.done.store(true, std::memory_order_release);
 }
 
@@ -135,6 +138,13 @@ void Run(SnapshotPrep &prep) {
 std::shared_ptr<SnapshotPrep> coop::state::SnapshotTakePrepare(const std::vector<Region> &regions) {
     OwnWordsAhead(); // (what of the take's lists can be made before it)
     std::shared_ptr<SnapshotPrep> prep = Over(regions);
+    std::thread([prep] { Run(*prep); }).detach();
+    return prep;
+}
+
+std::shared_ptr<SnapshotPrep> coop::state::SnapshotPutPrepare(const std::vector<Region> &regions) {
+    std::shared_ptr<SnapshotPrep> prep = Over(regions);
+    prep->takes = false;
     std::thread([prep] { Run(*prep); }).detach();
     return prep;
 }

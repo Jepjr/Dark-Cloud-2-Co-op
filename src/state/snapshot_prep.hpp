@@ -19,6 +19,9 @@ struct SnapshotPrep;
 
 // Starts one over the set's arenas (the game thread's: it reads their list). Who takes holds it; let go early, it ends by itself.
 std::shared_ptr<SnapshotPrep> SnapshotTakePrepare(const std::vector<Region> &regions);
+// The taker's, for a put (DC1's SnapshotApplyPrepare, coop-firsttick): a page zero there and not written since is left as it is where the set has
+// none. No room of a take's.
+std::shared_ptr<SnapshotPrep> SnapshotPutPrepare(const std::vector<Region> &regions);
 bool                          SnapshotPrepDone(const SnapshotPrep &prep);
 // The whole of one on the calling thread and its helper (the race test's, testhooks snapshot_race.cpp).
 void SnapshotPrepareNow(const std::vector<Region> &regions);

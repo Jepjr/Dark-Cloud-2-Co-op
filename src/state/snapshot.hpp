@@ -70,9 +70,11 @@ struct SnapshotPrep;
 void SnapshotTakeBytes(const std::vector<Region> &regions, std::vector<unsigned char> &out, SnapshotPrep *prep = nullptr);
 // `alike`: whether this copy and the giver stand in one place built alike (link_state.ipp OneBuild): where only the counts of its arenas differ
 // the giver's are taken (arena_turns.ipp); else such a set is refused.
-// `read`: the set read before (SetReadOf); none: read here. `parts`: what the time went to.
+// `read`: the set read before (SetReadOf); none: read here. `parts`: what the time went to. `zeros`: this copy's pages looked through before
+// (SnapshotPutPrepare); none, or not good any more: every page is looked at here. The same bytes either way.
 struct SetRead;
-bool SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike = {}, const SetRead *read = nullptr, PartsMs *parts = nullptr);
+bool SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike = {}, const SetRead *read = nullptr, PartsMs *parts = nullptr,
+                        const SnapshotPrep *zeros = nullptr);
 // All of a set's bytes that asks nothing of this copy's: its regions, the register's rows, and the words that can lead to a loaded thing. For the
 // thread that unpacks it: reading is long, and no frame waits for it. It reads `data`, which stays where it is while this lives. Never null: a
 // malformed set is refused by its put.

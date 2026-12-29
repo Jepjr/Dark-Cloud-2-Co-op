@@ -303,8 +303,9 @@ bool MakeBlocks(const std::vector<ToMake> &to_make, std::string &why) {
     return true;
 }
 
-// The giver's pages [first, end) of one region put here, zeros where it had none.
-void PutRun(const std::vector<unsigned char> &data, const Part &part, std::size_t first, std::size_t end) {
+// The giver's pages [first, end) of one region put here, zeros where it had none, and past its bytes in a block larger here. test: 0 for each page of the
+// region's that is known to be zero here.
+void PutRun(const std::vector<unsigned char> &data, const Part &part, std::size_t first, std::size_t end, const unsigned char *test) {
     const unsigned char *list = data.data() + part.at;
     const auto           listed = [&](std::size_t k) {
         std::uint32_t page = 0;
@@ -323,13 +324,16 @@ void PutRun(const std::vector<unsigned char> &data, const Part &part, std::size_
     const unsigned char *from = list + std::size_t{part.pages} * 4 + next * kPage; // (only a region's last page is short)
     for (std::size_t page = first; page < end; ++page) {
         unsigned char    *to = part.here.start + page * kPage;
-        const std::size_t size = std::min<std::size_t>(kPage, part.size - page * kPage);
+        const std::size_t whole = std::min<std::size_t>(kPage, part.here.size - page * kPage);
+        std::size_t       put = 0;
         if (next < part.pages && listed(next) == page) {
-            std::memcpy(to, from, size);
-            from += size;
+            put = std::min<std::size_t>(kPage, part.size - page * kPage);
+            std::memcpy(to, from, put);
+            from += put;
             next++;
-        } else if (!ZeroPage(to, size)) {
-            std::memset(to, 0, size);
+        }
+        if (put < whole && test[page] != 0 && !ZeroPage(to + put, whole - put)) {
+            std::memset(to + put, 0, whole - put);
         }
     }
 }
@@ -541,7 +545,8 @@ std::shared_ptr<const coop::state::SetRead> coop::state::SetReadOf(const std::ve
     return read;
 }
 
-bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike, const SetRead *read, PartsMs *times) {
+bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike, const SetRead *read, PartsMs *times,
+                                     const SnapshotPrep *zeros) {
     const std::shared_ptr<const SetRead> read_here = read == nullptr ? SetReadOf(data) : nullptr;
     const SetRead                       &set = read == nullptr ? *read_here : *read;
     PartsMs                                untold;
@@ -594,7 +599,7 @@ bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std
         return named;
     };
     LeftOut left_out;
-    ArenaLeasesPut(ranges, *set.rows, false, alike, names, refused, &left_out);
+    const std::shared_ptr<LeasesPlan> plan = ArenaLeasesCheck(ranges, *set.rows, alike, names, refused, left_out);
     ms.Done("leases checked");
     OwnWordsCheck(ranges, own, left_out, kept, refused);
     TownLayoutsPut(towns, false);
@@ -610,36 +615,43 @@ bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std
         return false;
     }
     if (alike.place) {
-        ArenaTurnsTake(ranges, *set.rows, alike); // (nothing of the giver's is written before it, and no block made: an arena in one outgrown is bound to it still)
+        ArenaTurnsTake(ranges, *plan); // (nothing of the giver's is written before it, and no block made: an arena in one outgrown is bound to it still)
     }
+    ms.Done("numbers");
     if (!MakeBlocks(to_make, why)) {
         return false;
     }
-    ms.Done("numbers and blocks");
+    ms.Done("blocks");
     std::vector<std::pair<std::size_t, std::size_t>> runs; // (part, its first page)
+    std::vector<Region>                              heres;
+    std::vector<std::size_t>                         first(parts.size() + 1, 0); // each part's first page in test
     for (std::size_t p = 0; p < parts.size(); ++p) {
-        for (std::size_t i = 0; i < Pages(parts[p].size); i += kRunPages) {
+        for (std::size_t i = 0; i < Pages(parts[p].here.size); i += kRunPages) {
             runs.emplace_back(p, i);
         }
-        if (parts[p].here.size > parts[p].size) { // (a larger block here: the giver's bytes, and the rest cleared)
-            std::memset(parts[p].here.start + parts[p].size, 0, parts[p].here.size - parts[p].size);
-        }
+        heres.push_back(parts[p].here);
+        first[p + 1] = first[p] + Pages(parts[p].here.size);
     }
+    // (asked here, past all that writes before the pages do: a page written since it was looked at is looked at again)
+    std::vector<unsigned char> test(first.back(), 1);
+    const char *const          known = zeros != nullptr ? SnapshotPrepKnown(*zeros, heres, first, test) : "none";
+    const auto                 looked = std::count(test.begin(), test.end(), 1);
     std::atomic<std::size_t> next_run{0};
     OnHelpers([&] {
         for (std::size_t n = next_run++; n < runs.size(); n = next_run++) {
             const Part &part = parts[runs[n].first];
-            PutRun(data, part, runs[n].second, std::min(Pages(part.size), runs[n].second + kRunPages));
+            PutRun(data, part, runs[n].second, std::min(Pages(part.here.size), runs[n].second + kRunPages), test.data() + first[runs[n].first]);
         }
     });
     ms.Done("pages");
     SideReader own_again = set.sides[0], towns_again = set.sides[2];
     const int  changed = OwnWordsBack(kept, own_again);
     ms.Done("own words back");
-    ArenaLeasesPut(ranges, *set.rows, true, alike, names, refused);
+    ArenaLeasesPut(ranges, *plan);
     TownLayoutsPut(towns_again, true);
     ms.Done("leases put");
-    coop::LogLine("snapshot: %zu own words kept, %d of them not the giver's value", kept.size(), changed);
+    coop::LogLine("snapshot: %zu own words kept, %d of them not the giver's value; the pages looked through before: %s, %lld of %zu looked at in the put", kept.size(), changed,
+                  known, static_cast<long long>(looked), test.size());
     return true;
 }
 

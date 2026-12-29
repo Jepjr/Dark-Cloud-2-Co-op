@@ -128,7 +128,7 @@ int OwnWordsBack(const std::vector<KeptWord> &kept, SideReader &in);
 // The addresses of this copy's own words now, sorted: the heap search passes them over.
 std::vector<std::uint64_t> OwnWordAddresses(const SetRanges &set);
 
-// arena_leases.cpp: the register's rows of the set's own arenas. Put with commit false checks and writes nothing. The loaded records
+// arena_leases.cpp: the register's rows of the set's own arenas. The loaded records
 // of a take are kept from ending until the next: a copy that puts its own set back finds them.
 // A loaded record of the giver's no handle of its set names (two words: its arena, its number) needs none like it here: it is left out.
 // HandleNames: of the records asked for, those the set's bytes name; inside the arenas told, only where something outside leads (reached.hpp).
@@ -139,14 +139,18 @@ struct GiverRows;
 std::shared_ptr<const GiverRows> GiverRowsOf(SideReader in);
 // Its arenas' heads, and where the memory of each lies (reached.hpp StateWords).
 void GiverArenaPlaces(const GiverRows &giver, std::vector<std::uint64_t> &heads, std::vector<Stretch> &memory);
+// What the check of a giver's rows found, for the same frame's put: both ask the same of the same bytes, and the check has the answer.
+struct LeasesPlan;
 // Before a set the check found to fit goes in: this copy's numbers of the arenas that are the giver's but for them become the giver's,
 // wherever one is held (arena_turns.ipp; s10-floor-word-late). None such: nothing is done. Only for a place built alike.
-void ArenaTurnsTake(const SetRanges &set, const GiverRows &giver, const BuiltAlike &alike);
-// A row listens: that step also looks through the exe's own words for one that still names an old turn, and says how many (too slow for play).
+void ArenaTurnsTake(const SetRanges &set, const LeasesPlan &plan);
+// A row asks for it (DC2_ROW_TURNS_LOOK=1): that step also looks through the exe's own words for one that still names an old turn, and says how many (too slow for play).
 void TurnsLookedAfter(bool on);
-// left_out: of the check, what of the giver's nothing in use leads to, and how many of the refused were made in play.
-void ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, bool commit, const BuiltAlike &alike, const HandleNames &names, std::vector<std::string> &refused,
-                    LeftOut *left_out = nullptr);
+// Writes nothing. left_out: what of the giver's nothing in use leads to, and how many of the refused were made in play. Never null.
+std::shared_ptr<LeasesPlan> ArenaLeasesCheck(const SetRanges &set, const GiverRows &giver, const BuiltAlike &alike, const HandleNames &names, std::vector<std::string> &refused,
+                                             LeftOut &left_out);
+// ... and it goes in, past ArenaTurnsTake and the set's bytes: once.
+void ArenaLeasesPut(const SetRanges &set, LeasesPlan &plan);
 
 // The giver's arenas, for a body it loaded since (players BodyAsGiver): what this copy's arena has not of the loaded records the giver's
 // has, number for number (the first of them told; none: empty); and how far the giver's numbers are ahead of this copy's for the same load. A load counts from its arena's

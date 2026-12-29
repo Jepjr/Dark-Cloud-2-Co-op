@@ -597,6 +597,7 @@ void Arrival::Reset() {
     piece_again_.clear();
     pieces_left_ = 0;
     first_piece_ms_ = -1;
+    frames_ahead_ = false;
     frames_asked_.clear();
     frames_again_.clear();
     frames_over_.clear();
@@ -669,7 +670,7 @@ void Arrival::Ask() {
         asked = now;
         ++out;
     }
-    if (replaying_ && !frames_done_) {
+    if ((replaying_ || frames_ahead_) && !frames_done_) {
         out = 0;
         for (auto it = frames_asked_.begin(); it != frames_asked_.end();) {
             if (it->first < next_out_) { // (handed out already)

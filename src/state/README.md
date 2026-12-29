@@ -84,7 +84,7 @@ arena block is mapped at a pinned place (`arena_pin`), so an address means the s
   and type, and as many, this copy takes the giver's numbers in one step before the giver's world goes in: in the register, in the loaded
   things' handles (walked by their kinds, `CoopValueFields` Turning), in what the port keeps outside the state (`turn_*.ipp`, recipes
   2190 to 2192, and the sound ports' banks; the file cache is ended) and in the records held. Any other difference is refused as before, and
-  said. While a row listens the log counts handles left in the exe's own words: 0, or the list there lacks a place. That look sees no heap, no
+  said. In a row with DC2_ROW_TURNS_LOOK=1 the log counts handles left in the exe's own words: 0, or the list there lacks a place. That look sees no heap, no
   handle that has a record's number alone, and none that lies across a page's edge. Row test_come_along_at_once_floor.
 - **A body the giver loaded since** (`GiverArenas`, s8-weapon-away): how far its arenas' numbers are ahead of this copy's after the same
   load, and which slot of the texture pool each of its textures has (`OrderAsGiver`), so that a second load gives the giver's.
@@ -102,6 +102,8 @@ arena block is mapped at a pinned place (`arena_pin`), so an address means the s
   register's rows, and the words that can lead to a loaded thing (`reached` StateWords). Whatever the taker's own register then asks, for the bodies' load
   or the put, is searched for in those words, so nothing is read twice and no answer can grow old. The put's frame gives up the clock's wait before it
   (view PaceFree) and says its parts: "the put's <ms> of this frame by its parts".
+- **This copy's memory looked through before the put** (`SnapshotPutPrepare`, return-put-frame; DC1's SnapshotApplyPrepare): on threads while the set is unpacked; a page zero
+  then and not written since stays as it is where the set has none. The leases' check hands its answer to the same frame's put (`LeasesPlan`).
 - **For a copy that comes back** (`state_carry`, s8-state-offer): `PlaceNow` names the floor, or the town with its house
   or sub map and the scene under way, a copy stands in with its files loaded (0: the floor list, a mode being left, and in a town the
   game's one Georama editor, though not a player's own, a world's menu, fishing, a map being read: the log says which, and the return goes by the anchor); `TakeState` and `PutState` between two frames, the taker's own

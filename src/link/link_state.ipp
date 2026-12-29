@@ -498,6 +498,10 @@ bool StateReturn(Link &l) {
         l.unpacking->Run(UnpackState);
         return false;
     }
+    // Beside the unpacking and the bodies' loads (DC1 SnapshotApplyPrepare, coop-firsttick): this copy's memory is looked through on threads of its own,
+    // and the group's frames from the state's on are asked for, so the put's frame does neither.
+    const bool ready = state::PutStateReady(l.unpacking->zeros);
+    l.arrival->AskFramesAhead();
     if (!l.unpacking->done.load() || !WordsAnswered(l)) { // (what changed here while apart is its group's first: s9-world-words)
         return false;
     }
@@ -583,6 +587,9 @@ bool StateReturn(Link &l) {
         case Bodies::kNever: StateRefused(l, l.bodies_never, lasting, &*record); return false;
         case Bodies::kLoaded: break;
     }
+    if (!ready || !l.arrival->FirstHere()) {
+        return false; // (this copy plays on meanwhile; the asks go on, and their silence ends as any arrival's: Arrival::Ask)
+    }
     // The put is the longest work a frame of this copy has, and it would come on top of the clock's wait before it (some 28 ms): so all is asked a
     // frame ahead, that frame's wait is given up, and the put begins as its picture is out. The clock goes on from there.
     if (!std::exchange(job->clock_given, true)) {
@@ -601,7 +608,7 @@ bool StateReturn(Link &l) {
     const std::optional<MenuStorage> storage = GameMenuStorage();
     BodyTreesSay("before the put", false);
     parts.Done("own view kept");
-    const bool put = state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why, job->read.get(), &parts);
+    const bool put = state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why, job->read.get(), &parts, job->zeros.get());
     KeepGameMenuStorage(storage);
     OwnViewBack();
     parts.Done("own view back");

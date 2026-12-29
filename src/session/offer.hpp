@@ -366,6 +366,13 @@ public:
     }
     // The anchor taken: from here the log's frames are asked, from the head's F.
     void Replaying();
+    // Its bytes are whole and go in soon: the log's frames are asked from here too, so none is waited for as they are in. FirstHere: F's is here.
+    void AskFramesAhead() {
+        frames_ahead_ = true;
+    }
+    bool FirstHere() const {
+        return frames_done_ || frames_.contains(next_out_);
+    }
     // The log's frames from the next one not handed out, in order, below `below` (the lockstep's room): each handed out once.
     std::vector<LoggedFrame> TakeFrames(Tick below);
     // The frames are the group's frame messages' from here (the leader said the offer is gone, or this copy is with the group).
@@ -458,6 +465,7 @@ private:
     long long                   first_ask_ms_ = -1;
     long long                   heard_ms_ = 0;
     bool                        replaying_ = false;
+    bool                        frames_ahead_ = false; // (AskFramesAhead: this offer's)
     bool                        frames_done_ = false;
     Tick                        next_out_ = 0;       // the next frame to hand out
     Tick                        known_through_ = -1; // the newest frame the leader's log said it holds

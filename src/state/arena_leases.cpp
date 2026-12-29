@@ -156,6 +156,11 @@ bool Same(const Kept &a, const Kept &b) {
 
 // Of one arena's records, the one that stands for the giver's: the same, or of a character's parts the newest. None: null.
 const Kept *StandsFor(const std::vector<Kept> &here, const Kept &named) {
+    // (in the order of their numbers, but for those only retained: RecordOf. Thousands in one arena, each asked for: found by its number, never by a walk)
+    const auto same = std::lower_bound(here.begin(), here.end(), named.record.id, [](const Kept &kept, std::uint64_t id) { return kept.record.id < id; });
+    if (same != here.end() && same->loaded && Same(*same, named)) {
+        return &*same;
+    }
     const Kept *newest = nullptr;
     for (const Kept &kept : here) {
         if (!kept.loaded) {
@@ -745,32 +750,82 @@ void coop::state::TurnsLookedAfter(bool on) {
     g_look_after = on;
 }
 
-void coop::state::ArenaTurnsTake(const SetRanges &set, const GiverRows &giver, const BuiltAlike &alike) {
-    std::map<const void *, std::string> unalike;
-    const Turns                         turns = TurnsToTake(Rows(set), giver.rows, {}, alike, unalike);
+struct coop::state::LeasesPlan {
+    std::vector<OwnRow> rows;  // the giver's, each record with the loaded thing it gets here
+    Turns               turns; // the numbers this copy takes first (ArenaTurnsTake)
+    struct StandIn {
+        std::size_t   row; // in rows
+        std::uint64_t id;
+        Kept          own; // this copy's parts record that stands for it
+    };
+    std::vector<StandIn> stand_ins;
+};
+
+namespace {
+
+// The loaded things of the whole register, each with its kind.
+class LoadedThings final : public coop::state::LeaseReader {
+public:
+    std::vector<std::pair<std::shared_ptr<const void>, const void *>> things;
+    void Row(const LeaseRow &) override {}
+    void Room(std::size_t, std::size_t records) override {
+        if (things.capacity() - things.size() < records) {
+            things.reserve(std::max(things.size() + records, 2 * things.capacity()));
+        }
+    }
+    void One(const Lease &) override {}
+    void Record(const LeaseRecord &record) override {
+        if (*record.loaded) {
+            things.emplace_back(*record.loaded, record.type);
+        }
+    }
+    void Need(const LeaseNeed &) override {}
+};
+
+// The turns of the set's arenas.
+class TurnsNow final : public coop::state::LeaseReader {
+public:
+    explicit TurnsNow(const SetRanges &set) : set_(set) {}
+    std::map<const void *, std::uint64_t> turns;
+    void Row(const LeaseRow &row) override {
+        if (set_.Holds(row.owner)) {
+            turns.emplace(row.owner, row.generation);
+        }
+    }
+    void Room(std::size_t, std::size_t) override {}
+    void One(const Lease &) override {}
+    void Record(const LeaseRecord &) override {}
+    void Need(const LeaseNeed &) override {}
+
+private:
+    const SetRanges &set_;
+};
+
+} // namespace
+
+void coop::state::ArenaTurnsTake(const SetRanges &set, const LeasesPlan &plan) {
+    coop::state::PartsMs ms;
+    const Turns         &turns = plan.turns;
     if (turns.arenas.empty()) {
         return;
     }
-    struct Everything {
-        bool Holds(const void *) const {
-            return true;
-        }
-    };
     // Begun more often here than there: the giver's number was a turn's here before, now dead, and what still names that one would pass for alive. So
     // would, at a later load, what names one between the two: the counts go on from the giver's, and give those out again.
     const auto                    dead = [](const ArenaTurn &turn, std::uint64_t number) { return turn.to <= number && number < turn.from; };
     const std::set<std::uint64_t> dead_before = g_look_after ? OwnWordsNaming(set, turns, dead) : std::set<std::uint64_t>();
+    ms.Done("look before");
     TurnFields                    fields(turns);
-    for (const OwnRow &row : Rows(Everything{})) { // (an arena outside the set may keep a thing that names one of these)
-        for (const Kept &kept : row.records) {
-            fields.Walk(kept.loaded, kept.record.type);
-        }
+    LoadedThings                  all; // (an arena outside the set may keep a thing that names one of these)
+    coop::state::ReadLeases(all);
+    for (const auto &[thing, type] : all.things) {
+        fields.Walk(thing, type);
     }
     for (const OwnRow &row : g_held) {
         for (const Kept &kept : row.records) {
             fields.Walk(kept.loaded, kept.record.type);
         }
     }
+    ms.Done("things");
     const int in_things = fields.changed;
     TurnRegister(turns);
     CoopTurnMotions(fields);
@@ -783,7 +838,9 @@ void coop::state::ArenaTurnsTake(const SetRanges &set, const GiverRows &giver, c
             fields.Buffer(bank.seseq_storage);
         }
     }
+    ms.Done("register and port");
     InitFileCache({}, FILE_CACHE_NONE); // (its files are read again)
+    ms.Done("file cache");
     std::size_t allocations = 0, records = 0, more_here = 0, said = 0;
     std::string which; // (the first 16, for the rows)
     for (const auto &[arena, turn] : turns.arenas) {
@@ -818,6 +875,7 @@ void coop::state::ArenaTurnsTake(const SetRanges &set, const GiverRows &giver, c
     }
     coop::LogLine("state: the giver's numbers taken for %zu arenas alike but for them: %zu allocations, %zu records, %zu begun more often here, %d handles in loaded things, "
                   "%d outside the state:%s", turns.arenas.size(), allocations, records, more_here, in_things, fields.changed - in_things, which.c_str());
+    coop::LogLine("state: numbers taken by parts: %s", ms.Said().c_str());
     if (!g_look_after) {
         return;
     }
@@ -948,14 +1006,21 @@ coop::state::ArenasTold AskedArenas(const std::vector<OwnRow> &giver, const std:
 
 } // namespace
 
-void coop::state::ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, bool commit, const BuiltAlike &alike, const HandleNames &names, std::vector<std::string> &refused, LeftOut *left_out) {
+std::shared_ptr<coop::state::LeasesPlan> coop::state::ArenaLeasesCheck(const SetRanges &set, const GiverRows &giver, const BuiltAlike &alike, const HandleNames &names,
+                                                                       std::vector<std::string> &refused, LeftOut &left_out) {
+    coop::state::PartsMs ms;
     std::vector<OwnRow> here = Rows(set);
-    std::vector<OwnRow> rows = giver.rows;
+    ms.Done("rows here");
+    const auto           plan = std::make_shared<LeasesPlan>();
+    std::vector<OwnRow> &rows = plan->rows;
+    rows = giver.rows;
+    ms.Done("giver's rows");
     std::map<const void *, std::string> unalike;
-    const Turns                         turns = TurnsToTake(here, rows, {}, alike, unalike); // (none left as it is written: ArenaTurnsTake was before)
+    const Turns                        &turns = plan->turns = TurnsToTake(here, rows, {}, alike, unalike);
     for (OwnRow &row : here) {
         TurnRow(turns, row);
     }
+    ms.Done("turns");
     const auto known = [&](std::uint64_t owner) { return std::any_of(rows.begin(), rows.end(), [&](const OwnRow &r) { return At(r.row.owner) == owner; }); };
     std::set<std::pair<std::uint64_t, std::uint64_t>> missing; // the giver's loaded records this copy has not the same of, by arena and number
     std::map<std::pair<std::uint64_t, std::uint64_t>, const Kept *> stands; // (of these, those one of its own stands for)
@@ -998,6 +1063,7 @@ void coop::state::ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, b
             }
         }
     }
+    ms.Done("matched");
     // Which of them anything in use names: the values made too, since what a value nobody uses names is nobody's either. An arena is
     // asked of for what this copy has nothing like (a body's parts have their stand-ins).
     std::set<Number> apart = missing, unlike;
@@ -1013,7 +1079,7 @@ void coop::state::ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, b
             std::copy_if(value.handles.begin(), value.handles.end(), std::inserter(named, named.end()), [&](const Number &each) { return apart.contains(each); });
         }
     }
-    if ((!missing.empty() || !made.empty()) && !commit) {
+    if (!missing.empty() || !made.empty()) {
         const auto kinds = [&](const auto &which) { // by kind: how many
             std::map<std::string, int> count;
             for (const OwnRow &row : rows) {
@@ -1038,6 +1104,7 @@ void coop::state::ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, b
                       kinds([&](const Number &n) { return missing.contains(n) && !named.contains(n); }).c_str(), made.size(),
                       kinds([&](const Number &n) { return made.contains(n); }).c_str());
     }
+    ms.Done("named");
     std::size_t played = 0; // of the refused, made in play
     std::set<const Kept *> given;
     for (OwnRow &row : rows) {
@@ -1053,6 +1120,7 @@ void coop::state::ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, b
             const auto own = stands.find({At(row.row.owner), kept.record.id});
             if (own != stands.end() && given.insert(own->second).second) { // (two the state names, one here: which is which is not guessed)
                 kept.loaded = WithParts(*own->second, kept, known);
+                plan->stand_ins.push_back({static_cast<std::size_t>(&row - rows.data()), kept.record.id, *own->second});
             }
             if (!kept.loaded) {
                 played += kept.in_play ? 1 : 0;
@@ -1075,22 +1143,32 @@ void coop::state::ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, b
             }
         }
     }
-    if (left_out != nullptr) {
-        left_out->made_in_play = played;
-        left_out->idle = std::move(told.idle);
-        for (const OwnRow &row : rows) { // (where things were made in play: a motion set there is of that play too)
-            if (std::any_of(row.records.begin(), row.records.end(), [](const Kept &kept) { return kept.in_play; })) {
-                for (const Lease &lease : row.leases) {
-                    if (lease.kind != kLeaseView) {
-                        left_out->played.emplace_back(lease.start, lease.bytes);
-                    }
+    left_out.made_in_play = played;
+    left_out.idle = std::move(told.idle);
+    for (const OwnRow &row : rows) { // (where things were made in play: a motion set there is of that play too)
+        if (std::any_of(row.records.begin(), row.records.end(), [](const Kept &kept) { return kept.in_play; })) {
+            for (const Lease &lease : row.leases) {
+                if (lease.kind != kLeaseView) {
+                    left_out.played.emplace_back(lease.start, lease.bytes);
                 }
             }
         }
-        left_out->played = coop::state::Joined(std::move(left_out->played));
     }
-    if (!commit) {
-        return;
+    left_out.played = coop::state::Joined(std::move(left_out.played));
+    ms.Done("left out");
+    coop::LogLine("state: leases checked by parts: %s", ms.Said().c_str());
+    return plan;
+}
+
+void coop::state::ArenaLeasesPut(const SetRanges &set, LeasesPlan &plan) {
+    std::vector<OwnRow> &rows = plan.rows;
+    TurnsNow             here(set);
+    coop::state::ReadLeases(here);
+    const auto known = [&](std::uint64_t owner) { return std::any_of(rows.begin(), rows.end(), [&](const OwnRow &r) { return At(r.row.owner) == owner; }); };
+    for (const LeasesPlan::StandIn &one : plan.stand_ins) { // (made of this copy's again: its numbers are the giver's now)
+        if (Kept *const kept = RecordOf(rows[one.row], one.id)) {
+            kept->loaded = WithParts(one.own, *kept, known);
+        }
     }
     {
         const std::lock_guard lock(g_values.lock); // (made in play on the giver's: so on this copy, for whoever it gives a set to)
@@ -1102,17 +1180,17 @@ void coop::state::ArenaLeasesPut(const SetRanges &set, const GiverRows &giver, b
             }
         }
     }
-    for (const OwnRow &row : here) { // (an arena the giver's register has no row of: one as at its first use)
-        if (std::none_of(rows.begin(), rows.end(), [&](const OwnRow &r) { return r.row.owner == row.row.owner; })) {
+    for (const auto &[owner, turn] : here.turns) { // (an arena the giver's register has no row of: one as at its first use)
+        if (!known(At(owner))) {
             LeaseRow none{};
-            none.owner = row.row.owner;
+            none.owner = owner;
             none.generation = none.next_lease = none.next_text = 1;
             WriteLeaseRow(none);
-            TurnSet(row.row.owner);
+            TurnSet(owner);
         }
     }
     for (OwnRow &row : rows) {
-        if (std::none_of(here.begin(), here.end(), [&](const OwnRow &r) { return r.row.owner == row.row.owner && r.row.generation == row.row.generation; })) {
+        if (const auto was = here.turns.find(row.row.owner); was == here.turns.end() || was->second != row.row.generation) {
             TurnSet(row.row.owner);
         }
         WriteLeaseRow(row.row);

@@ -47,8 +47,11 @@ bool TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> pr
 
 // Another copy's bytes (unpacked) and its pad block put here, between two frames. This copy's own options stay its own, but Time
 // Speed, the session's. alike: snapshot.hpp SnapshotApplyBytes. False (why): nothing of the set written.
-// read, parts: the same.
-bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why, const SetRead *read, PartsMs *parts);
+// read, parts, zeros: the same.
+bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why, const SetRead *read, PartsMs *parts,
+              const SnapshotPrep *zeros);
+// This copy's memory looked through on threads of its own for that put, as TakeStateReady for a take: true once it is done.
+bool PutStateReady(std::shared_ptr<SnapshotPrep> &zeros);
 
 // The fish prizes' table a script loads and reads (menuaqua.cpp LoadFishPrize, GetFishPrize): each copy's own file, its kind (0, 1) or
 // -1 for none loaded; and this copy's made the giver's, before a put.
