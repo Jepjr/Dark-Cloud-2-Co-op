@@ -56,6 +56,8 @@ bool SceneIsEveryones(bool taken);
 // a floor's opening with one (FloorArrives). EventMarks: a town's, it changes a save flag as asked ahead (the game's own note at an arrival does too).
 // EventGoesOn: its script is over and the next one of it is asked and not begun.
 bool EventIsScene();
+// The place's event lacks its hero, who could not be loaded: no wait for a motion of its script may go on (scene_fails.hpp).
+bool SceneHasNoHero();
 // Whether a scene is shown that has its heroes in it by itself, and this player's body is not the one it runs as: it is not drawn, its player watches (Jep,
 // 12-28). A story scene puts one hero's motions on "the player" and loads the other if it shows that one, or hides "the player" and loads both.
 bool AsideInScene(PlayerNo player);

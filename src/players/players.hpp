@@ -293,9 +293,11 @@ struct HeroChange {
 // it runs after. ChangeRunsNow: one that waits for neither is there.
 std::vector<PlayerNo> RunDueTrade(const HeroChange &game);
 // The person of those a scene is made for (party bits) whom nobody in the session plays; nothing: somebody plays one of them, here or elsewhere, or it
-// is nobody's in particular. SceneHeroIn: that hero in the player's body until the scene is over (scene_hero.ipp); outside every pass.
+// is nobody's in particular. SceneHeroIn: that hero in the player's body until the scene is over (scene_hero.ipp); outside every pass; false:
+// it could not be loaded, and the scene is to end (scene_fails.hpp). SceneSwitchFailed: the same of a switch the scene's own script made in this tick.
 std::optional<HeroId> NobodysHero(unsigned persons);
-void                  SceneHeroIn(PlayerNo player, HeroId hero);
+bool                  SceneHeroIn(PlayerNo player, HeroId hero);
+bool                  SceneSwitchFailed();
 // Whether a scene is over whose script put another hero into a player's body: RunDueTrade gives each their own back (scene_hero.ipp).
 bool HeroBackDue();
 // A row's line of what the player's body is made of where it lies: its hero, room and texture block, the block's pictures, its weapon and memory,

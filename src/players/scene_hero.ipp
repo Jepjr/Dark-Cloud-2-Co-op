@@ -35,20 +35,23 @@ bool ShutOut(const CUserDataManager &user, int chr) {
 }
 
 // By the load a place begins with (LoadAs), not the menu's hero change: that one refuses a hero the script shut out of the change (d03b02's event 510
-// shuts out the hero it takes away) and then waits for a button. A load that fails is not asked again here: the next place loads every body.
+// shuts out the hero it takes away) and then waits for a button. A load that fails is asked again (scene_fails.hpp).
 void HeroesBack(const HeroChange &game) {
     const CUserDataManager *const user = GetUserDataMan();
     for (PlayerNo player : AllPlayers()) {
-        if (user == nullptr || !InPlace(player) || !std::exchange(FloorRow(player).scene_hero, false)) {
+        if (user == nullptr || !InPlace(player) || !FloorRow(player).scene_hero.Now(WorldSteps())) {
             continue;
         }
+        HeroBack &due = FloorRow(player).scene_hero;
         Body                          &body = BodyRow(player);
         const std::optional<Character> own = roster::CharacterOf(player);
         const std::optional<HeroId>    scenes = HeroId::FromChrNo(body.chr);
-        if (!own || !scenes || roster::WhoseBody(player, *scenes) == *own) {
+        if (!own || !scenes || (due.failed == 0 && roster::WhoseBody(player, *scenes) == *own)) { // (a load that failed left its hero's number and no hero)
+            due = {};
             continue; // (their own person, in the form the script left it)
         }
         if (const Character now = roster::WhoseBody(player, *scenes); ShutOut(*user, own->OwnBody().chr_no()) && roster::CharacterFree(now, player)) {
+            due = {};
             const roster::Refusal refusal = trade::BecomesHere(player, now); // (told to the groups elsewhere)
             FollowLeader(); // (it may be the story's person now, who leads: before a pass asks who does, as after a trade)
             Say("players: scene: over: player %d is hero %d in this place, their own shut out (refusal %d)", player.number(), now.number(), static_cast<int>(refusal));
@@ -58,6 +61,7 @@ void HeroesBack(const HeroChange &game) {
         worn.monster = OwnMonster(player, *user);
         Stood      stood;
         const bool back = LoadAs(player, worn, true, Way::kAreaStart, nullptr, stood, game);
+        due.Tried(back, WorldSteps());
         if (back) {
             body.object->ResetDAPosition(); // (its hair and cloth hang where it stands, not where the load put it)
             if (g_place.place == Place::kDungeon) { // (a town's bodies have no banks)
@@ -85,27 +89,32 @@ std::optional<HeroId> NobodysHero(unsigned persons) {
     return persons != 0 ? HeroId::FromChrNo(std::countr_zero(persons)) : std::nullopt;
 }
 
-void SceneHeroIn(PlayerNo player, HeroId hero) {
+bool SceneHeroIn(PlayerNo player, HeroId hero) {
     const CUserDataManager *const user = GetUserDataMan();
     if (InPass() || user == nullptr || g_place.scene == nullptr || !InPlace(player) || BodyRow(player).chr == hero.chr_no()) {
-        return; // (in already: the scene goes on in another script)
+        return true; // (in already: the scene goes on in another script)
     }
     Body &body = BodyRow(player);
     Worn  worn = WornNow(*user, hero.chr_no());
     worn.monster = OwnMonster(player, *user);
-    FloorRow(player).scene_hero = true;
+    FloorRow(player).scene_hero.Asked();
     Stood      stood;
     const bool in = LoadAs(player, worn, true, Way::kAreaStart, nullptr, stood, HeroChange{});
     if (in && g_place.place == Place::kDungeon) {
         LoadBank(player, body);
     }
-    Say("players: scene: it is hero %d's, whom nobody plays: player %d watches (%s)", hero.chr_no(), player.number(), in ? "loaded" : "NOT loaded");
+    Say("players: scene: it is hero %d's, whom nobody plays: player %d watches (%s)", hero.chr_no(), player.number(), in ? "loaded" : "NOT loaded: it ends");
+    return in;
+}
+
+bool SceneSwitchFailed() {
+    return g_place.scene != nullptr && std::exchange(g_switch_loads, false);
 }
 
 bool HeroBackDue() {
     bool due = false;
     for (PlayerNo player : AllPlayers()) {
-        due = due || (InPlace(player) && FloorRow(player).scene_hero);
+        due = due || (InPlace(player) && FloorRow(player).scene_hero.Now(WorldSteps()));
     }
     return due && WorldInField();
 }

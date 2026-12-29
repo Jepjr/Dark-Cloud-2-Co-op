@@ -41,6 +41,7 @@
 #include "coop/players/fisher_slot.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/scene_cast.hpp"
+#include "coop/players/scene_fails.hpp"
 #include "coop/players/shot.hpp"
 #include "coop/players/story_call.hpp"
 #include "coop/players/story_place.hpp"
@@ -64,6 +65,7 @@ struct EventTakers {
     bool                    goes_on = false; // the event that runs goes on in another script: its next start is no new event
     bool                    story = false;   // the event that runs is a story scene, or wrote a save flag: its jump is everyone's
     bool                    scene = false;   // the event that runs is the story's scene from its start (EventIsScene), over all its scripts
+    SceneEnds               ends;            // ... and its hero could not be loaded: it ends (EndSceneWithNoHero)
     SceneCast               cast;            // ... and has its heroes in it by itself: the other players' bodies are not in its picture (AsideInScene)
     bool                    marks = false;   // ... changes a save flag, as asked ahead (EventMarks)
     std::optional<PlayerNo> asker;           // who set off the event that runs, where its scene is another's hero's (StoryHeld)
@@ -196,6 +198,7 @@ void NoteEventBegins() {
     g_event_takers.story = false;
     g_event_takers.scene = g_event_takers.marks = false;
     g_event_takers.cast.Begins();
+    g_event_takers.ends.Begins();
     g_event_takers.left = false;
     g_event_takers.asker.reset();
     NoteShown(g_event_takers.shown);
@@ -230,7 +233,7 @@ std::optional<PlayerNo> NobodysSceneBegins(unsigned persons) {
     if (!hero || !as) {
         return std::nullopt;
     }
-    SceneHeroIn(*as, *hero);
+    g_event_takers.ends.HeroLoaded(SceneHeroIn(*as, *hero));
     return as;
 }
 
@@ -252,7 +255,7 @@ void FloorSceneBegins(int event_no) {
         LogLine("players: event %d, player %d's, runs as player %d's: its scene is their hero's", event_no, as->number(), hero->number());
         return;
     }
-    SceneHeroIn(*as, *HeroId::FromChrNo(std::countr_zero(persons)));
+    g_event_takers.ends.HeroLoaded(SceneHeroIn(*as, *HeroId::FromChrNo(std::countr_zero(persons))));
 }
 
 // The story scene the event would start, made its hero's (the taker's slot); true: its hero plays, but not here. Only an event a player
@@ -363,6 +366,14 @@ void NoteEventRun() {
     }
 }
 
+// Before a tick of an event whose hero could not be loaded: the game's own skip, for everyone, wherever the script lets it (its waits: SceneHasNoHero).
+void EndSceneWithNoHero() {
+    if (g_event_takers.ends.Skips(EdEventInfo.skip_state == EVENT_SKIP_ENABLED)) {
+        LogLine("players: the scene has no hero: it is skipped");
+        SkipEventStart();
+    }
+}
+
 // Whether that player is the town's event's, its control locked for it now (the game locks in the step that starts it and gives back in the one that ends it).
 bool LocksInTownEvent(PlayerNo player) {
     return Slot(Taken::kTownEvent) == player && EditEvent.state == EDIT_EVENT_STATE_RUNNING && !g_event_takers.lock_gone;
@@ -375,8 +386,8 @@ void EventTakesPart(PlayerNo player, state::Fields &fields) {
             fields.Field("taken", &what, sizeof what);
         }
     }
-    if (const bool scene_hero = FloorRow(player).scene_hero; scene_hero) {
-        fields.Field("scene hero", &scene_hero, sizeof scene_hero);
+    if (const HeroBack &back = FloorRow(player).scene_hero; back.due) {
+        fields.Field("scene hero", &back.failed, sizeof back.failed);
     }
 }
 
@@ -598,6 +609,10 @@ bool AsideInScene(PlayerNo player) {
     }
     const std::optional<PlayerNo> taker = EventTakerNow(), as = taker ? taker : ResidentPlayer();
     return as && as != player && (g_event_takers.cast.on || !BodyShown(*as)); // (one that hides "the player" loads each hero it shows itself)
+}
+
+bool SceneHasNoHero() {
+    return g_event_takers.ends.on && !EventIn();
 }
 
 bool EventMarks() {
@@ -987,6 +1002,7 @@ void CoopSeamDngEventSetup(void (*setup)(SYSTEM_SCRIPT_INFO *), SYSTEM_SCRIPT_IN
     }
     NoteChestsBefore();
     const bool taken = !Plain() && TakerOf(Taken::kEvent);
+    g_event_takers.ends.Begins(); // (one that nobody took too)
     if (taken) { // (a floor's event that goes on in another script starts inside its loop, never here)
         NoteEventBegins();
     }
@@ -1112,8 +1128,10 @@ int CoopSeamEventLoop(int (*loop)(), int *request) {
     const SaveFlags before = FlagsNow();
     *request = AsTaker(Taken::kEvent, Once::kLoop, [&] {
         NoteEventRun();
+        EndSceneWithNoHero();
         return std::exchange(g_event_takers.let_go, false) ? JumpStays() : loop();
     });
+    g_event_takers.ends.HeroLoaded(!SceneSwitchFailed());
     if (!asked && scene != nullptr && scene->event_run != 0) {
         g_event_takers.goes_on = true; // (event.cpp StartEventSyori)
     }

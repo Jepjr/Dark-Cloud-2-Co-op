@@ -179,6 +179,10 @@ PlaceState g_place;
 // SHARED, lifetime: tick (set and cleared around one load, which runs alike on every copy; sum: none). The texture block a body loads into outside its player's pass (LoadBody, a scene's switch); none: no such load runs.
 std::optional<int> g_loads_block;
 
+// SHARED, lifetime: tick (set and cleared inside the event's tick, alike on every copy; sum: none). A scene's own switch loads its hero; still set after that
+// tick, the load failed (SceneSwitchFailed).
+bool g_switch_loads = false;
+
 struct LoadsBlock { // for as long as one lives
     explicit LoadsBlock(int block) { g_loads_block = block; }
     ~LoadsBlock() { g_loads_block.reset(); }
@@ -2083,7 +2087,8 @@ mgCMemory *CoopSeamSceneHeroBuffer(mgCMemory *game) { // (the load begins: wheth
     const std::optional<MenuStorage> own = SwitchedStorage();
     if (const std::optional<PlayerNo> player = SwitchedPlayer(); own && player && GetUserDataMan() != nullptr) {
         BodyRow(*player).chr = GetUserDataMan()->active_chr_no;
-        FloorRow(*player).scene_hero = true;
+        FloorRow(*player).scene_hero.Asked();
+        g_switch_loads = true;
         g_loads_block = own->texb; // (till it is loaded; one that fails says nothing: till the frame's end, ComersLook)
     }
     return own ? own->buffer : game;
@@ -2101,6 +2106,7 @@ int CoopSeamSceneHeroBlock(int game) {
 
 void CoopSeamSceneHeroLoaded(CActionChara *chara) {
     g_loads_block.reset();
+    g_switch_loads = false;
     const std::optional<PlayerNo> player = SwitchedPlayer();
     const CUserDataManager *const user = GetUserDataMan();
     if (!player || user == nullptr) {

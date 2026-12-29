@@ -978,7 +978,7 @@ using namespace coop;
 
 // CEohMother::CheckMotionEnd (event_func.cpp), first: whether a body's motion a script waits for is over, whatever its frame.
 int CoopSeamEventMotionOver() {
-    return TalkEnds() ? 1 : 0; // (nobody sees it, and only the world's step would move it: talk_end.ipp)
+    return TalkEnds() || SceneHasNoHero() ? 1 : 0; // (nobody sees it, and only the world's step would move it: talk_end.ipp; a hero who is not there: scene_fails.hpp)
 }
 
 // _CHECK_BUTTON (event_func.cpp): the button a script asks for, 0 the cancel button, 1 the confirm button, and whether the taker's pad
