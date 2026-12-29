@@ -479,7 +479,8 @@ bool ModelReadAhead(const std::string &path) {
 
 void ReadPlayedFilesAhead(unsigned long step) {
     CUserDataManager *user = GetUserDataMan();
-    if (user == nullptr || PortLoopNo != LOOP_DUNGEON) {
+    const bool        town = PortLoopNo == LOOP_EDIT;
+    if (user == nullptr || (!town && PortLoopNo != LOOP_DUNGEON)) {
         return;
     }
     // (the place's first step runs before its players join it: the heroes and their banks are asked again as they come, with their files)
@@ -494,7 +495,10 @@ void ReadPlayedFilesAhead(unsigned long step) {
                 continue;
             }
             Carried carried{{}, *hero};
-            AddFiles(files, carried.person, false, *user);
+            AddFiles(files, carried.person, town, *user);
+            if (town) { // (a trade enters the body and what it wears; no weapon is switched there, and nobody gets into the Ridepod)
+                continue;
+            }
             if (carried.person.chr_no() == USER_CHARA_MAX) {
                 for (const CGameDataUsed &part : user->robo_data.parts) {
                     AddFile(files, part.item_no);
@@ -511,7 +515,7 @@ void ReadPlayedFilesAhead(unsigned long step) {
             LogLine("players: %d of %d model files of the heroes played here and their weapons read ahead\n", fresh, static_cast<int>(files.size()));
         }
     }
-    if (HeroBanksWanted(looked)) {
+    if (!town && HeroBanksWanted(looked)) { // (a town's banks are its keepers' and its fishing's to read ahead)
         ReadHeroBanksAhead(HeroBundles(*user));
     }
 }

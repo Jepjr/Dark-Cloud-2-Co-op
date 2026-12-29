@@ -33,7 +33,7 @@ void ReadBodyFilesAhead(bool town);
 
 // Each step of the world, the place's by number from 1. A floor's played heroes: their models and the weapons in their bags at the start
 // and again on the step after a bag or a hero changes (a switch is asked some steps before it is entered); their sound banks at the start and after each load of one (a bank
-// read ahead is entered once).
+// read ahead is entered once). A town's played heroes: their town models and what they wear, for a trade enters both in one frame (swap-freeze).
 void ReadPlayedFilesAhead(unsigned long step);
 
 // Each step of the world: the menus' main pictures asked for, the first time their pack is there, and a keeper's page's in a town; and the
