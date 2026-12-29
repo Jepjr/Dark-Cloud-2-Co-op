@@ -8,7 +8,7 @@
 // A copy that stands on no floor at the first tick clears nothing and readies nobody: it comes to the course later, by the world it takes. Between two
 // places this does not run at all, so a copy that comes to it later than kSphedaLate is such a one too (it cleared its own floor as it came, and was in
 // that floor's clear event as the state arrived: job 00639338478452474434-34920).
-// DC2_ROW_SPHEDA_ANY=1: that club serves a hero who has no swing of its own yet, by Max's; no play sets it (shot.cpp).
+// DC2_ROW_SPHEDA_PIN=1: the hole stands right behind the start's ball, in the colour that takes it, so a plain swing holes it.
 // No monster can be beside a course: the clear event gives their memory to it (d01_1.luau clear_floor, _DEL_MONSTER).
 
 // The floor's monsters are gone, as killed ones are once they have faded; how many. A mimic counts as a monster of the floor: its box is a plain one.
@@ -73,6 +73,32 @@ void SphedaCourseLine(long long tick) {
     }
 }
 
+// DC2_ROW_SPHEDA_SHOTS=1: every copy's own screen of a player who shoots by the unseen lead: "spheda-stance", once it has stood in its stance a while, then
+// "spheda-<stroke>-<step>", the part around the balls, every third step of a stroke and every twelfth of what comes after it, to the shot's end.
+void SwingPictures(const coop::SwingSays &swing, long long tick) {
+    if (std::getenv("DC2_ROW_SPHEDA_SHOTS") == nullptr || std::getenv("DC2_ROW_LOG") == nullptr) {
+        return;
+    }
+    int &stood = g_row.spheda_stood, &strokes = g_row.spheda_strokes, &step = g_row.spheda_step;
+    if (swing.shot && step < 0) {
+        ++strokes;
+        step = 0;
+    } else if (step >= 0) {
+        step = swing.share > 0.0f ? step + 1 : -1;
+    }
+    stood += swing.shot || swing.share < 1.0f ? 0 : 1;
+    std::string name;
+    if (step >= 0 && step % (step < 54 ? 3 : 12) == 0) {
+        name = "spheda-" + std::to_string(strokes) + "-" + std::to_string(1000 + step).substr(1);
+    } else if (step < 0 && stood == 60) {
+        name = "spheda-stance";
+    }
+    if (!name.empty()) {
+        const bool ok = WritePicture(name, name == "spheda-stance" ? PicturePart{} : PicturePart{.x = 200, .y = 220, .width = 860, .height = 640});
+        Say("row: spheda picture tick=" + std::to_string(tick) + " " + name + " ok=" + (ok ? "1" : "0"));
+    }
+}
+
 void SphedaFrame(long long at, long long tick) {
     if (g_row.sphedas.empty()) {
         return;
@@ -82,9 +108,6 @@ void SphedaFrame(long long at, long long tick) {
     CSphida *const   sphida = GetSphidaPtr();
     if (!clear.done && at >= clear.tick) {
         ClearFloorForSpheda(clear, at);
-        if (std::getenv("DC2_ROW_SPHEDA_ANY") != nullptr) {
-            coop::SphedaAnyHeroForTest(static_cast<int>(clear.value));
-        }
     }
     const auto taker = coop::EventTakerNow();
     bool       ready = false;
@@ -94,6 +117,12 @@ void SphedaFrame(long long at, long long tick) {
         CActionChara *const body = player ? coop::BodyOf(*player) : nullptr;
         if (g_row.spheda_cleared && !shot.done && at >= shot.tick && body != nullptr && sphida != nullptr && sphida->play_flag != 0 && DngStatus.mode == DNG_STATUS_FIELD && !taker) {
             shot.done = true;
+            if (i == 1 && std::getenv("DC2_ROW_SPHEDA_PIN") != nullptr) {
+                std::copy_n(sphida->ball_pos, 4, sphida->pin_pos);
+                sphida->pin_pos[1] += 26.0f; // (a pin's height over its ground, about: the prize stands 30 below it)
+                sphida->pin_pos[2] += 10.0f;
+                sphida->pin_col = sphida->ball_col == 0 ? 1 : 0;
+            }
             const auto stand = [&] {
                 body->SetPosition(sphida->ball_pos[0] + (player->row() % 2 == 0 ? 12.0f : -12.0f), sphida->ball_pos[1], sphida->ball_pos[2]);
                 sphida->par_count = std::max(sphida->par_count, 3); // (a course's last shot ends on a message of its own)
@@ -140,6 +169,17 @@ void SphedaFrame(long long at, long long tick) {
                       shown == coop::ShotShown::kShown ? "shown" : shown == coop::ShotShown::kLeftOut ? "left" : "none",
                       static_cast<double>(BattleAreaScene->statusbar_rate), holed.empty() ? "0" : holed.c_str(), coop::FewestHits(), boxes,
                       static_cast<int>(GetUserDataMan()->yarikomi_medal));
+        for (coop::PlayerNo player : coop::AllPlayers()) {
+            if (const auto swing = coop::SwingNow(player)) {
+                char one[200];
+                std::snprintf(one, sizeof one, "row: swing tick=%lld player=%d shot=%d share=%.2f hold=%.2f left=%.3f club=%.3f ankles=%.3f hips=%.2f panels=%d", tick,
+                              player.number(), swing->shot ? 1 : 0, static_cast<double>(swing->share), static_cast<double>(swing->hold),
+                              static_cast<double>(swing->left), static_cast<double>(swing->club), static_cast<double>(swing->ankles), static_cast<double>(swing->hips),
+                              mgTexManager.GetTexture("sphida_bar", -1) != nullptr ? 1 : 0); // (what the gauge and the panels draw from)
+                Say(one);
+                SwingPictures(*swing, tick);
+            }
+        }
         Say("row: spheda tick=" + std::to_string(tick) + " taker=" + std::to_string(taker ? taker->number() : 0) + " shooters=" +
             (shooters.empty() ? "0" : shooters) + line + (balls.empty() ? "none" : balls));
     }

@@ -79,16 +79,34 @@ bool FindWater(CScene *scene, CActionChara *body, RowFisher &fisher) {
     return false;
 }
 
+// The picture last drawn, or a part of it, beside the row's log.
+struct PicturePart {
+    std::uint32_t x = 0, y = 0, width = 0, height = 0; // no width: the whole
+};
+bool WritePicture(const std::string &name, PicturePart part = {}) {
+    std::vector<std::uint8_t>   pixels;
+    std::uint32_t               width = 0, height = 0;
+    const std::filesystem::path path = std::filesystem::path(std::getenv("DC2_ROW_LOG")).parent_path() / (name + ".png");
+    if (!gfx::ReadbackTexture(gfx::kPreviousFrame, pixels, width, height) && !gfx::ReadbackFrame(pixels, width, height)) {
+        return false;
+    }
+    if (part.width != 0 && part.x + part.width <= width && part.y + part.height <= height) {
+        const std::size_t pixel = pixels.size() / (static_cast<std::size_t>(width) * height), line = part.width * pixel;
+        for (std::uint32_t y = 0; y < part.height; ++y) {
+            std::memmove(pixels.data() + y * line, pixels.data() + ((part.y + y) * static_cast<std::size_t>(width) + part.x) * pixel, line);
+        }
+        width = part.width;
+        height = part.height;
+    }
+    return gfx::WritePng(path, pixels.data(), width, height);
+}
+
 void FishShot(const char *what, coop::PlayerNo player, long long tick) {
     if (std::getenv("DC2_ROW_FISH_SHOTS") == nullptr || std::getenv("DC2_ROW_LOG") == nullptr) {
         return;
     }
-    std::vector<std::uint8_t>   pixels;
-    std::uint32_t               width = 0, height = 0;
-    const std::string           name = std::string(what) + "-" + std::to_string(player.number());
-    const std::filesystem::path path = std::filesystem::path(std::getenv("DC2_ROW_LOG")).parent_path() / ("fish-" + name + ".png");
-    const bool ok = (gfx::ReadbackTexture(gfx::kPreviousFrame, pixels, width, height) || gfx::ReadbackFrame(pixels, width, height)) &&
-                    gfx::WritePng(path, pixels.data(), width, height);
+    const std::string name = std::string(what) + "-" + std::to_string(player.number());
+    const bool        ok = WritePicture("fish-" + name);
     SayFish("shot", player, tick, name + " ok=" + (ok ? "1" : "0"));
 }
 

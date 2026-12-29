@@ -1058,7 +1058,6 @@ void CoopSeamSphedaPrize(float *position);
 void CoopSeamSphedaCount(int *times, int flag);
 void CoopSeamSphedaHero(int *chr_no);
 void CoopSeamSphedaClub(int *item_no);
-bool CoopSeamSphedaPack(int chara_no);
 // DngStep and DngMainDraw, the scene's event characters, their loops moved unchanged into functions: once for the place's, and once for
 // each player's own event (players\event_slot.hpp) with its characters in the scene's places.
 void CoopSeamEventCharaStep(void (*step)(float, float *, int), float power, float *wind, int first);

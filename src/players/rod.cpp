@@ -29,6 +29,10 @@ constexpr HeroId kGames{HeroId::Kind::Max}; // the game's own holder
 bool IsRod(int item_no) {
     return item_no == ITEM_ID_FISHING_ROD || item_no == ITEM_ID_LURE_ROD;
 }
+// A rod or a Spheda club (sphida.cpp GetSphidaClubDef): Max's weapon by its type, and any hero's to wear.
+bool IsAnyHeros(int item_no) {
+    return IsRod(item_no) || GetSphidaClubDef(item_no) != nullptr;
+}
 // A weapon that fits the holder's slot by its own type.
 bool IsHoldersWeapon(const CGameDataUsed &item) {
     return item.item_type == SearchEquipType(Holder().chr_no(), CHARA_EQUIP_MELEE);
@@ -233,20 +237,20 @@ int CoopSeamRodStatus(int *out) {
 }
 
 void CoopSeamRodOwner(int item_no, int *category, int *slot) {
-    if (rod::IsRod(item_no) && rod::Elsewhere()) {
+    if (rod::IsAnyHeros(item_no) && rod::Elsewhere()) {
         *category = rod::Holder().chr_no();
         *slot = CHARA_EQUIP_MELEE;
     }
 }
 
 void CoopSeamRodType(int item_no, int *type) {
-    if (rod::IsRod(item_no) && rod::Elsewhere()) {
+    if (rod::IsAnyHeros(item_no) && rod::Elsewhere()) {
         *type = SearchEquipType(rod::Holder().chr_no(), CHARA_EQUIP_MELEE);
     }
 }
 
 void CoopSeamRodSeek(int *chara_no, int item_no) {
-    if (*chara_no == USER_CHARA_MAX && rod::IsRod(item_no) && rod::Elsewhere()) {
+    if (*chara_no == USER_CHARA_MAX && rod::IsAnyHeros(item_no) && rod::Elsewhere()) {
         *chara_no = rod::Holder().chr_no();
     }
 }

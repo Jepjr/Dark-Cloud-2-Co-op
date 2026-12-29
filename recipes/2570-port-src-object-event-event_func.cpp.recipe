@@ -1,7 +1,7 @@
 # port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/object/event/event_func.cpp
 base port/src/object/event/event_func.cpp
-from fce3b56ec2a5c5fdca86c5bd21ef1d0e023107a3
-to f3ea04bb498b156bd64c84a79cecc55307678619
-@@ -6398,0 +6399,1
+from 899b92877d2b41bd4e7e9b49dcf254c99cdaf801
+to a13c7698ea6971ab4751dc8ad9725e2e04431f65
+@@ -6397,0 +6398,1
 +    if (CoopSeamGyoRaceClosed(MenuArg.open_type, MenuArg.result)) return true;

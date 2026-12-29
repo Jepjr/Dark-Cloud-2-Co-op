@@ -1,16 +1,16 @@
 # port/src/object/event/event_func.cpp from Chronicle's port/src/object/event/event_func.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/object/event/event_func.cpp
 base port/src/object/event/event_func.cpp
-from d1a03e0f8d4c00163fbe4917ed041c89b89362cc
-to 908ef86eb773af553b630dbe2355a879c0dc80b6
-@@ -18189,1 +18189,1
+from 23116b3f47d73cb6bedb7b26e8115f8f9774ed6d
+to 267028fac2c14026d2efdb386010e21df00a0bb1
+@@ -18188,1 +18188,1
 - fc28dcc21616a9cb
 +        manager->DeleteBlock(CoopSeamSceneHeroBlock(i + 0x10));
-@@ -18197,1 +18197,1
+@@ -18196,1 +18196,1
 - 8250f17c5349b9a4
 +    if (!SetupMainUnit(ReadBufferBytes(), CoopSeamSceneHeroBuffer(&BuffCharacter), CoopSeamSceneHeroStacks(BaseCharacter), CoopSeamSceneHeroBlock(0x10), EventScene, user_data, chara_no, 0)) {
-@@ -18233,1 +18233,1
+@@ -18232,1 +18232,1
 - efb63bba59fbb9d1
 +    chara->sound_info.se_bank = sndLoadSound(SND_PORT_CHARA, reinterpret_cast<u32 *>(read_buffer), &CoopSeamSceneHeroStacks(BaseCharacter)[bank]);
-@@ -18237,0 +18238,1
+@@ -18236,0 +18237,1
 +    CoopSeamSceneHeroLoaded(chara);

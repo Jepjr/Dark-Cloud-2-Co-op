@@ -29,6 +29,8 @@ void SetTownBuilt(bool (*built)());
 
 // Whether the sub game that runs is a fishing another copy can load as it stands (players bodies.hpp FishingServed), handed in with it.
 void SetFishingServed(bool (*served)());
+// Whether a Spheda shot runs by an unseen lead (players swing_body.hpp AnySwingByLead), handed in with it.
+void SetSwingRuns(bool (*runs)());
 
 // A part of the town read beside the play is whole: the scene lets go of the file it was made from.
 void PartFileDone();

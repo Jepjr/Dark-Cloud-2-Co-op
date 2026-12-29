@@ -62,8 +62,6 @@ struct HitsSeen {
 std::optional<HitsSeen> HitsSeenOf(PlayerNo player);
 bool Holed(PlayerNo player); // its ball is in this course's hole
 int  FewestHits();           // ... with the fewest hits yet on this floor (0: none is in)
-// A row's alone (DC2_ROW_SPHEDA_ANY): a hero with no swing of its own yet may play, with that club. No play sets it.
-void SphedaAnyHeroForTest(int club);
 
 void ResetBall(PlayerNo player); // the registry's lines (start.cpp)
 void ResetCourse();

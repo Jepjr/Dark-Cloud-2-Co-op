@@ -14,7 +14,9 @@
 #include "coop/players/game_api.hpp"
 #include "coop/players/pads.hpp"
 #include "coop/players/players.hpp"
+#include "coop/players/rod.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/swing_body.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/state/checksum.hpp"
@@ -83,8 +85,6 @@ struct BallHeld {
 BallHeld g_ball_in;
 // LOCAL, lifetime: process. The player this copy seats, for the day it plays on alone.
 std::optional<PlayerNo> g_ball_here;
-// CONST, once a row set it (SphedaAnyHeroForTest, the same on every copy): the club of a hero with no swing. 0 in every play.
-int g_any_hero_club = 0;
 
 Ball BallThere() {
     const CSphida &sphida = *GetSphidaPtr();
@@ -495,10 +495,6 @@ int FewestHits() {
     return g_course.best;
 }
 
-void SphedaAnyHeroForTest(int club) {
-    g_any_hero_club = club;
-}
-
 void ResetBall(PlayerNo player) {
     g_balls[player.row()] = BallRow{};
 }
@@ -557,24 +553,22 @@ void CoopSeamSphedaCount(int *times, int flag) {
     *times = (flag & kMedalGiven) != 0 ? std::max(*times, 2) : 1;
 }
 
-// _GET_ACTIVE_CHR_NO and _GET_EQUIP_ITEMNO (event_func.cpp), last: who swings, and with what, as a shot's script asks. A row's alone for now.
+// _GET_ACTIVE_CHR_NO and _GET_EQUIP_ITEMNO (event_func.cpp), last: a shot's script asks for the one hero the game lets play, and what that one wears
+// (minigame.luau check_sphida_club). Whoever shoots by the lead is that one, with its own club; any other script has the game's own answer.
+static bool AsksOfSwinger() {
+    return EventScriptOf() && Shoots(*EventScriptOf()) && SwingsByLead(*EventScriptOf());
+}
+
 void CoopSeamSphedaHero(int *chr_no) {
-    if (g_any_hero_club != 0 && EventScriptOf() && Shoots(*EventScriptOf())) {
+    if (AsksOfSwinger()) {
         *chr_no = USER_CHARA_MAX;
     }
 }
 
 void CoopSeamSphedaClub(int *item_no) {
-    if (g_any_hero_club != 0 && EventScriptOf() && Shoots(*EventScriptOf())) {
-        *item_no = g_any_hero_club;
+    if (AsksOfSwinger()) {
+        *item_no = rod::Slot()->item_no;
     }
-}
-
-// _LOAD_MOTION_sub (event_func.cpp), before the pack is read: true, a shot's script loads none on its player's body. Both of its packs are Max's
-// (c01_golf, c01b_miss) and hold the actions of Max's model alone: on another hero's the load fails, and the scene drops that body. A name
-// the body has no action of changes nothing (character.cpp SetMotionPara), so that hero plays the shot as it stands.
-bool CoopSeamSphedaPack(int chara_no) {
-    return g_any_hero_club != 0 && chara_no == 0 && EventScriptOf() && Shoots(*EventScriptOf()) && GetUserDataMan()->active_chr_no != USER_CHARA_MAX;
 }
 
 // CSphida::DrawMiniMapSymbol, first: 1 when it was drawn for each ball, the shot's line for the ball that is in alone.

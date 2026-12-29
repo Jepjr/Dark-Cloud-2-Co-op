@@ -30,6 +30,7 @@
 #include "coop/players/player_table.hpp"
 #include "coop/players/roster.hpp"
 #include "coop/players/shot.hpp"
+#include "coop/players/swing_body.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
 #include "coop/players/word_slots.hpp"
@@ -1247,7 +1248,10 @@ void TickEvent(PlayerNo player, int (*run)()) {
         return; // (its menu is open: the event waits for the menu's answer)
     }
     WholeIn(player);
-    run();
+    {
+        const ShooterBodyIn in(player);
+        run();
+    }
     SphedaTicked(player);
     if (DngStatus.mode == DNG_STATUS_EVENT_MENU) {
         SlotOf(player).menu_no = SlotOf(player).menu_no % 99 + 1;
@@ -1255,6 +1259,7 @@ void TickEvent(PlayerNo player, int (*run)()) {
     }
     if (DngStatus.mode == DNG_STATUS_FIELD) {
         LogLine("players: player %d's own event %d is over", player.number(), SlotOf(player).event_no);
+        SwingOver(player);
         Over(player);
         return;
     }
@@ -1356,6 +1361,7 @@ void CallEventOff(PlayerNo player, const char *why) {
         }
         PutTalkBack(player);
     }
+    SwingOver(player);
     EventScript.end = 1;
     EdEventInfo.request = EVENT_REQUEST_NONE;
     EdEventInfo.command_mode = EVENT_COMMAND_RUN;

@@ -215,11 +215,10 @@ CoopSeamEventCharaDraw	DngMainDraw (dng_main.cpp)	first	players	test_own_event_c
 CoopSeamEventCharaEffectDraw	DngMainDraw (dng_main.cpp)	first	players	test_own_event_chest
 CoopSeamScriptCharaKept	_DELETE_CHARA (event_func.cpp)	first	players	test_spheda_talk_fall_beside
 CoopSeamSphidaSymbols	CSphida::DrawMiniMapSymbol (sphida.cpp)	first	players	test_spheda_talk_fall_beside
-CoopSeamSphedaPrize	_POST_TREASURE_BOX (event_func.cpp), before PutTreasureBox	told	players	test_spheda_talk_fall_beside
-CoopSeamSphedaCount	_GET_FLOOR_INFO (event_func.cpp), spheda_clear, last	told	players	test_spheda_talk_fall_beside
-CoopSeamSphedaHero	_GET_ACTIVE_CHR_NO (event_func.cpp), last	told	players	test_spheda_talk_fall_beside
-CoopSeamSphedaClub	_GET_EQUIP_ITEMNO (event_func.cpp), last	told	players	test_spheda_talk_fall_beside
-CoopSeamSphedaPack	_LOAD_MOTION_sub (event_func.cpp)	first	players	test_spheda_talk_fall_beside
+CoopSeamSphedaPrize	_POST_TREASURE_BOX (event_func.cpp), before PutTreasureBox	told	players	test_spheda_both
+CoopSeamSphedaCount	_GET_FLOOR_INFO (event_func.cpp), spheda_clear, last	told	players	test_spheda_both
+CoopSeamSphedaHero	_GET_ACTIVE_CHR_NO (event_func.cpp), last	told	players	test_spheda_both
+CoopSeamSphedaClub	_GET_EQUIP_ITEMNO (event_func.cpp), last	told	players	test_spheda_both
 CoopSeamSphidaDraw	DngMainDraw (dng_main.cpp)	first	view	test_spheda_talk_fall_beside
 CoopSeamShotKeys	DungeonMouseCameraOwns (camera_mouse.cpp), Usable (quick_loadout.cpp)	first	view	test_spheda_talk_fall_beside
 CoopSeamDngEventSetup	MainKeyCore (dng_main.cpp)	first	players	test_players_event_taker_floor

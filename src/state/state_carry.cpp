@@ -32,6 +32,9 @@ bool (*g_town_built)() = nullptr;
 // CONST: the code's own, set once at the copy's start (SetFishingServed), the same on every copy of a build.
 bool (*g_fishing_served)() = nullptr;
 
+// CONST: the code's own, set once at the copy's start (SetSwingRuns), the same on every copy of a build.
+bool (*g_swing_runs)() = nullptr;
+
 bool TownBuilt() {
     return g_town_built != nullptr && g_town_built();
 }
@@ -87,6 +90,10 @@ void SetTownBuilt(bool (*built)()) {
     g_town_built = built;
 }
 
+void SetSwingRuns(bool (*runs)()) {
+    g_swing_runs = runs;
+}
+
 void SetFishingServed(bool (*served)()) {
     g_fishing_served = served;
 }
@@ -111,6 +118,9 @@ std::uint64_t PlaceNow() {
     // (an event's menu, the floor list: its screen holds the files this copy loaded, each copy's own, as a mode being left)
     if (PortLoopNo != LOOP_DUNGEON || scene == nullptr || DngStatus.mode == DNG_STATUS_EXIT || DngStatus.mode == DNG_STATUS_EVENT_EDIT ||
         DngStatus.mode == DNG_STATUS_EVENT_MENU) {
+        return 0;
+    }
+    if (g_swing_runs != nullptr && g_swing_runs()) { // (its unseen lead is each copy's own: who comes waits for the shot's end)
         return 0;
     }
     // (a fishing no other copy can load as it stands: its start, its catch, as in a town)
