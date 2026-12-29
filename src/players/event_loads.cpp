@@ -69,6 +69,7 @@ void LetGo(const std::vector<EventLoad> &loads) {
 struct Stood {
     state::ArenaCounts                     memory, counts;
     std::vector<std::vector<mgCTexture *>> pools;
+    const state::GiverArenas              *giver = nullptr; // whose those are, as a load counts on from them
 };
 
 // One event's, with its room in the scene (WithEventRoom).
@@ -91,7 +92,7 @@ bool LoadOnce(PlayerNo player, const std::vector<EventLoad> &loads, const Stood 
     bool          all = true;
     for (std::size_t i = 0; i < loads.size(); ++i) {
         if (from != nullptr) {
-            state::OrderPool(from->pools[i]);
+            state::OrderPool(from->pools[i], from->giver->textures());
         }
         stood.pools.push_back(state::PoolOrder());
         EventLoad  load = loads[i];
@@ -143,6 +144,7 @@ void LoadAsGiver(PlayerNo player, const std::vector<EventLoad> &loads, const sta
             for (std::size_t i = 0; i < loads.size(); ++i) {
                 stood.pools[i] = state::OrderAsGiver(stood.pools[i], DngMainScene->GetCharaTexb(loads[i].chara), giver.textures());
             }
+            stood.giver = &giver;
             loaded = LoadOnce(player, loads, &stood, again);
             unlike = loaded ? Unlike(player, loads, giver) : std::string();
         }

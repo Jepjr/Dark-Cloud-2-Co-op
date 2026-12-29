@@ -134,6 +134,7 @@ bool SameFiles(const Worn &a, const Worn &b) {
 struct Stood {
     std::vector<state::ArenaCounts> arenas;
     std::vector<mgCTexture *>       pool;
+    std::shared_ptr<const state::GiverArenas> giver{}; // whose numbers and slots those are, as a load counts on from them
 };
 
 // The player's scene entry i where it is held now (Body::Entries); nullptr: nobody holds any.
@@ -342,9 +343,9 @@ bool LoadAs(PlayerNo player, const Worn &worn, bool keeps, Way way, const Stood 
         ~FarEnd() { state::BodyTexturesOut(); }
     } const far_end;
     if (from != nullptr) {
-        state::OrderPool(from->pool);
+        state::OrderPool(from->pool, from->giver->textures());
     }
-    stood = {{}, state::PoolOrder()};
+    stood = {{}, state::PoolOrder(), {}};
     for (std::size_t i = 0; i < arenas.size(); ++i) {
         if (from != nullptr) {
             state::CountFrom(arenas[i], from->arenas[i]);
@@ -533,6 +534,7 @@ void LookAt(BodiesToLoad &bodies, Tries &tries, PlayerNo player, const HeroChang
     }
     if (again) {
         t.stood.pool = state::OrderAsGiver(t.stood.pool, storage->texb, bodies.arenas->textures());
+        t.stood.giver = bodies.arenas;
         t.from = t.stood;
     } else if (!unlike.empty()) {
         Say("players: player %d's body by %s is not the giver's: %s", player.number(), by, unlike.c_str());
@@ -586,16 +588,14 @@ bool MovedLoad(BodiesToLoad &bodies, Tries &tries, const HeroChange &game) {
     return std::any_of(tries.moved.begin(), tries.moved.end(), [](bool one) { return one; });
 }
 
-// The due player with the fewest loads yet, the lowest first, none whose last one is not looked at: a slot one waits for is another's until that one is loaded.
-std::optional<PlayerNo> NextToLoad(const BodiesToLoad &bodies, const Tries &tries) {
-    std::optional<PlayerNo> next;
-    const auto              of = [&](PlayerNo player) -> const Try & { return tries.of[static_cast<std::size_t>(player.row())]; };
+// The bodies due, as the rule of whose turn it is asks for them (body_turns.hpp).
+turns::Turns TurnsNow(const BodiesToLoad &bodies, const Tries &tries) {
+    turns::Turns out{};
     for (PlayerNo player : AllPlayers()) {
-        if (bodies.due[player.row()] && !of(player).look && (!next || of(player).loads < of(*next).loads)) {
-            next = player;
-        }
+        const std::size_t row = static_cast<std::size_t>(player.row());
+        out[row] = {bodies.due[player.row()], tries.of[row].look, tries.of[row].loads};
     }
-    return next;
+    return out;
 }
 
 } // namespace
@@ -658,13 +658,10 @@ bool LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
         said();
         return true; // (the rest in the next frames)
     }
-    for (PlayerNo player : AllPlayers()) { // (one look a call, then one load)
-        if (tries.Of(player).look) {
-            LookAt(bodies, tries, player, game);
-            break;
-        }
+    if (const std::optional<PlayerNo> next = turns::NextToLook(TurnsNow(bodies, tries))) { // (one look a call, then one load)
+        LookAt(bodies, tries, *next, game);
     }
-    if (const std::optional<PlayerNo> next = NextToLoad(bodies, tries)) {
+    if (const std::optional<PlayerNo> next = turns::NextToLoad(TurnsNow(bodies, tries))) {
         LoadOnce(bodies, tries, *next, WayOf(tries, *next, GiverOf(bodies.worn, *next).worn), game);
     }
     if (std::any_of(std::begin(bodies.due), std::end(bodies.due), [](bool one) { return one; })) {

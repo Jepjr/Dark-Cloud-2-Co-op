@@ -123,6 +123,7 @@ int BlockOf(const EventLoad &load) {
 struct Stood {
     state::ArenaCounts                     monsters, course;
     std::vector<std::vector<mgCTexture *>> pools;
+    const state::GiverArenas              *giver = nullptr; // whose those are, as a load counts on from them
 };
 
 bool LoadPart(const EventLoad &load) {
@@ -157,7 +158,7 @@ bool LoadOnce(const std::vector<EventLoad> &course, const Stood *from, Stood &st
     bool all = true;
     for (std::size_t i = 0; i < course.size(); ++i) {
         if (from != nullptr) {
-            state::OrderPool(from->pools[i]);
+            state::OrderPool(from->pools[i], from->giver->textures());
         }
         stood.pools.push_back(state::PoolOrder());
         all = LoadPart(course[i]) && all;
@@ -274,6 +275,7 @@ void LoadCourseAsGiver(const std::vector<EventLoad> &course, const state::GiverA
                     stood.pools[i] = state::OrderAsGiver(stood.pools[i], block, giver.textures());
                 }
             }
+            stood.giver = &giver;
             loaded = LoadOnce(course, &stood, again);
             unlike = loaded ? Unlike(course, giver) : std::string();
         }

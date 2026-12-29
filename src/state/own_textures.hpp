@@ -61,10 +61,10 @@ std::string TextureKey(const mgCTexture &texture);
 
 // The pool's order for a body loaded twice (players LoadBodiesAsGiver): its free slots, the next first; and, of a block loaded with
 // the pool in that order, the order that gives each texture the slot the giver's copy of it has.
-// The two loads are frames apart: OrderPool keeps each free slot at its turn, and a turn whose slot is held now takes a free one the order has not.
+// The two loads are frames apart: OrderPool keeps each free slot at its turn, and a turn whose slot is held now takes one nobody has on the giver's copy (pool_turns.hpp).
 struct GiverTexture;
 std::vector<mgCTexture *> PoolOrder();
-void                      OrderPool(const std::vector<mgCTexture *> &order);
+void                      OrderPool(const std::vector<mgCTexture *> &order, const std::vector<GiverTexture> &giver);
 std::vector<mgCTexture *> OrderAsGiver(const std::vector<mgCTexture *> &order, int block, const std::vector<GiverTexture> &giver);
 // The giver's textures of that block that are not in their slots here, the first told; none: empty.
 std::string TexturesUnlike(int block, const std::vector<GiverTexture> &giver);

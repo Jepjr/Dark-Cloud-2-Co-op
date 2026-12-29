@@ -15,6 +15,7 @@
 #include "coop/state/game_api.hpp"
 #include "coop/state/load_record.hpp"
 #include "coop/state/own_words.hpp"
+#include "coop/state/pool_turns.hpp"
 
 namespace {
 
@@ -397,43 +398,24 @@ std::vector<mgCTexture *> coop::state::PoolOrder() {
     return pool.texture_stack != nullptr ? std::vector<mgCTexture *>(pool.texture_stack + pool.texture_num, pool.texture_stack + pool.texture_max) : std::vector<mgCTexture *>{};
 }
 
-void coop::state::OrderPool(const std::vector<mgCTexture *> &order) {
-    const std::vector<mgCTexture *> now = PoolOrder();
-    std::vector<mgCTexture *>       free = now, named = order, spare, out;
-    std::sort(free.begin(), free.end());
-    std::sort(named.begin(), named.end());
-    std::copy_if(now.begin(), now.end(), std::back_inserter(spare), [&](mgCTexture *slot) { return !std::binary_search(named.begin(), named.end(), slot); });
-    auto next = spare.begin();
-    for (mgCTexture *slot : order) {
-        if (std::binary_search(free.begin(), free.end(), slot)) {
-            out.push_back(slot);
-        } else if (next != spare.end()) {
-            out.push_back(*next++);
-        }
-    }
-    out.insert(out.end(), next, spare.end());
+void coop::state::OrderPool(const std::vector<mgCTexture *> &order, const std::vector<GiverTexture> &giver) {
+    std::vector<mgCTexture *> givers;
+    std::transform(giver.begin(), giver.end(), std::back_inserter(givers), [](const GiverTexture &one) { return reinterpret_cast<mgCTexture *>(static_cast<std::uintptr_t>(one.at)); });
+    const std::vector<mgCTexture *> out = FreeInOrder(PoolOrder(), order, std::move(givers));
     std::copy(out.begin(), out.end(), mgTexManager.texture_stack + mgTexManager.texture_num);
 }
 
 std::vector<mgCTexture *> coop::state::OrderAsGiver(const std::vector<mgCTexture *> &order, int block, const std::vector<GiverTexture> &giver) {
-    std::vector<mgCTexture *> out = order;
-    const mgCTextureBlock *const loaded = mgTexManager.GetTextureBlock(block);
-    for (const mgCTexture *texture = loaded != nullptr ? loaded->texture : nullptr; texture != nullptr; texture = texture->next) {
+    std::vector<std::pair<mgCTexture *, mgCTexture *>> placed;
+    const mgCTextureBlock *const                       loaded = mgTexManager.GetTextureBlock(block);
+    for (mgCTexture *texture = loaded != nullptr ? loaded->texture : nullptr; texture != nullptr; texture = texture->next) {
         const std::string key = TextureKey(*texture);
-        const auto        turn = std::find(order.begin(), order.end(), texture); // (entered as the pool's n-th)
         const auto        there = std::find_if(giver.begin(), giver.end(), [&](const GiverTexture &one) { return one.key == key; });
-        if (turn == order.end() || there == giver.end()) {
-            continue;
-        }
-        mgCTexture *const wanted = reinterpret_cast<mgCTexture *>(static_cast<std::uintptr_t>(there->at));
-        const auto        slot = std::find(out.begin(), out.end(), wanted);
-        if (slot != out.end()) {
-            std::iter_swap(out.begin() + (turn - order.begin()), slot);
-        } else { // (another body's still: free once that one lies in its own slots)
-            out[static_cast<std::size_t>(turn - order.begin())] = wanted;
+        if (there != giver.end()) {
+            placed.emplace_back(texture, reinterpret_cast<mgCTexture *>(static_cast<std::uintptr_t>(there->at)));
         }
     }
-    return out;
+    return OrderFor(order, placed);
 }
 
 void coop::state::SlotsAsGiver(const std::vector<GiverTexture> &giver, LoadRecord &record) {
@@ -500,7 +482,7 @@ void coop::state::StandInsFor(int block, const std::vector<GiverTexture> &giver)
             continue; // (taken here: TexturesUnlike tells it)
         }
         std::iter_swap(order.begin(), slot);
-        OrderPool(order);
+        OrderPool(order, giver);
         entry.type = "texture";
         entry.name = name;
         entry.no_image = true;
