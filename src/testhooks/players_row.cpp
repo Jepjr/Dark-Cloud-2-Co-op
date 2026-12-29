@@ -228,6 +228,7 @@
 // script's base is loaded on the floor, so the effect is made) and " camera=x,y,z" (the active camera's eye there, this copy's).
 // Each later tick to 40 on "row: shot effects tick=<t> n=<k>"
 // (the world's effect list's length).
+// DC2_ROW_LIVE=1: a scene steered by lines written to a file as its copies run: players_live.ipp.
 // With DC2_LOCAL_PLAYERS unset nothing here does anything.
 #include "coop/testhooks/players_row.hpp"
 
@@ -575,6 +576,7 @@ using coop::testhooks::ThisCopy;
 #include "coop/testhooks/players_lock_on.ipp"
 #include "coop/testhooks/players_measure.ipp"
 #include "coop/testhooks/players_room.ipp"
+#include "coop/testhooks/players_live.ipp"
 
 } // namespace
 

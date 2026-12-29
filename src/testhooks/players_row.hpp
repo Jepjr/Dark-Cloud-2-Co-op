@@ -103,6 +103,12 @@ void SplitRowFrame(long long frame);
 // The sound row (sound_row.cpp; DC2_ROW_SOUND): each frame, what this copy's mixer was asked to play. Before SplitRowFrame: a copy's last frame is said before its kill.
 void SoundRowFrame(long long frame);
 
+// The clips' frames (series_row.cpp; DC2_ROW_SERIES): each frame in the asked ticks, this copy's picture written as a file.
+void SeriesRowFrame(long long frame, long long tick);
+// ... a live set's (players_live.ipp): from this frame every `every`th tick into the copy's folder `take` ("": no more); this frame alone as still-<name>.png.
+void SeriesFilm(const std::string &take, int every);
+void SeriesStill(const std::string &name);
+
 // A row's pad script read at the link's first delay (script_reads.cpp, DC1 coop-loadcause): ScriptReadsKeep, the moment's pad
 // script as LoadAnchor installs it; ScriptReadsFrame, each frame's end on a copy loading a moment (after the link's frame).
 void ScriptReadsKeep(const InputScript &script);

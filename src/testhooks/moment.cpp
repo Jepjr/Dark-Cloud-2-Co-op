@@ -435,6 +435,7 @@ void RowsFrame(int frame) {
     coop::testhooks::LobbyRowFrame(frame);
     // (a made moment's: the row's own ticks, none before the moment)
     coop::testhooks::SoundRowFrame(!moment.loading ? frame : moment.anchor_frame >= 0 ? frame - moment.anchor_frame - moment.tick : -1);
+    coop::testhooks::SeriesRowFrame(frame, !moment.loading ? frame : moment.anchor_frame >= 0 ? frame - moment.anchor_frame - moment.tick : -1);
     coop::testhooks::SplitRowFrame(!moment.loading ? frame : moment.anchor_frame >= 0 ? frame - moment.anchor_frame - moment.tick : -1);
     if (moment.loading && moment.anchor_frame >= 0) {
         coop::testhooks::FishLoadFrame(frame - moment.anchor_frame - moment.tick);

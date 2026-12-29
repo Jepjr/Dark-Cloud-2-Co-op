@@ -25,6 +25,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
     LinkRowFrameEnds(); // (the frame's end's first row work: the moment's hook calls this before any line)
     Configure();
     if (g_row.seated == 0) {
+        LiveFrame(frame); // (no link yet, the lobby's: each copy by its own frames)
         EndFishing(); // (a host who fishes alone before a friend comes: DC2_ROW_FISH_END)
         return;
     }
@@ -52,6 +53,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
                              : (moment ? row_tick : frame);
     const long long tick = moment ? row_tick : frame; // (the lines' own clock: what they say, as before)
     TookLines(tick);
+    LiveFrame(at);
     if (!moment || row_tick > 0) { // the setups that wait for a line: due now is their tick
         for (std::vector<LocalRow::Setup> *list : {&g_row.places, &g_row.chests, &g_row.exits}) {
             for (LocalRow::Setup &setup : *list) {
