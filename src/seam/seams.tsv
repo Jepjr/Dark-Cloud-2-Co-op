@@ -110,6 +110,7 @@ CoopSeamCameraStepped	DngMainDraw (dng_main.cpp), EditStep (editloop.cpp)	told	v
 CoopSeamViewCamera	DngPlayerCameraPass (dng_main.cpp)	told	view	test_local_camera_own_yaw_floor
 CoopSeamViewStatic	CCameraControl::MoveCamera (cameracontrol.cpp); EditControlInit, EditCameraControl (editctrl.cpp); ShowHelpMes, ShowErrorHelpMes, ShowOffOnceHelpMes (helpmes.cpp); the town's start (editloop.cpp)	told	view	test_local_camera_own_yaw_town
 CoopSeamMonsterTarget	CMonsterMan::ThinkHost (monster.cpp)	first	players	world_monster_target
+CoopSeamMonsterMade	CMonsterMan::SetActiveMonster (monster.cpp)	told	players	test_monster_near_chest
 CoopSeamMonsterNear	CMonsterMan::ThinkHost (monster.cpp)	first	players	test_monster_near_chest
 CoopSeamMonstersRanked	CMonsterMan::ThinkHost (monster.cpp), after PriorityLevelCheck	told	players	test_monster_near_chest
 CoopSeamBattleStance	BattleAreaBGMCtrl (dng_event.cpp)	first	players	test_monster_near_stance

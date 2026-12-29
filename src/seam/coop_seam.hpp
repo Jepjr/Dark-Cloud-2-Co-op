@@ -316,6 +316,9 @@ class CActiveMonster;
 // slot of the player the one target rule chooses (players\target_rule.hpp).
 void CoopSeamMonsterTarget(CActiveMonster *monster);
 class CActionChara;
+// CMonsterMan::SetActiveMonster (told), once the monster in this slot is live and before its script begins: it has a number of its own
+// there, so what co-op keeps of a monster is never taken for the next one's (players\monster_near.cpp).
+void CoopSeamMonsterMade(int slot);
 // CMonsterMan::ThinkHost: a monster's distance to the player it goes after (the game's block, measuring it against the body it is
 // handed): also measured for every other player in the place, whose own it is in that player's passes (players\monster_near.cpp).
 void CoopSeamMonsterNear(void (*measure)(CActiveMonster *, CActionChara *, float *, float *), CActiveMonster *monster, CActionChara *target,

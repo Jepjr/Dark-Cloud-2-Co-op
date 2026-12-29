@@ -5,6 +5,8 @@
 #include "coop/players/monster_near.hpp"
 
 #include <array>
+#include <cstdint>
+#include <utility>
 
 #include "coop/players/bodies.hpp"
 #include "coop/players/game_api.hpp"
@@ -18,18 +20,22 @@ namespace {
 
 using Rank = decltype(CActiveMonster::priority);
 
-// One monster as the last think found it. own: its own number then (to the player it goes after; -1: no monster). The players'
-// numbers stand only while the monster still holds that one: a monster put in its place since holds the game's, for everyone.
+// One monster as the last think found it. made: which one was measured (Near::made; 0: none). The players' numbers stand only
+// while that one is in the slot: a monster put in its place since holds the game's, for everyone.
 struct NearRow {
-    float own = -1.0f;
-    float of[kMaxPlayers]{};
-    Rank  rank[kMaxPlayers]{};
+    std::uint32_t made = 0;
+    float         of[kMaxPlayers]{};
+    Rank          rank[kMaxPlayers]{};
 };
 
 // SHARED, lifetime: floor (sum: carried, every field put by the state set). By the game's monster index: written once a world step
 // (measured at the first monster that thinks, or after the think if none did, ranked after the last), read by the passes from there to the next step's. here: the
 // players it was written for. next: where the next monster to think is looked for (they think in the order of their index).
+// made: the number of the monster in each slot, its own for as long as it is there; last: the last one given. Never summed: copies
+// that met at a floor's door may count from different ones, and only whether a number is still the same is asked.
 struct Near {
+    std::uint32_t last = 0;
+    std::uint32_t made[MONSTER_ACTIVE_MAX]{};
     unsigned long step = ~0ul;
     int           next = 0;
     bool          here[kMaxPlayers]{};
@@ -37,19 +43,25 @@ struct Near {
 };
 Near g_near;
 
-// PER_ACTOR, lifetime: tick. The monsters' own numbers while a player's are in, and what was put in their place: empty between
+// PER_ACTOR, lifetime: tick. The monsters' own numbers while a player's are in, and which monsters they are: empty between
 // passes and draws.
 struct NearHeld {
     struct One {
-        int   index = 0;
-        float own = 0.0f, put = 0.0f;
-        Rank  own_rank = 0;
+        int           index = 0;
+        std::uint32_t made = 0;
+        float         own = 0.0f;
+        Rank          own_rank = 0;
     };
     int depth = 0;
     int count = 0;
     One one[MONSTER_ACTIVE_MAX];
 };
 NearHeld g_near_held;
+
+// Whether the slot still holds the monster its row was measured for.
+bool Stands(int index) {
+    return g_near.row[index].made != 0 && g_near.row[index].made == g_near.made[index];
+}
 
 using Measure = void (*)(CActiveMonster *, CActionChara *, float *, float *);
 
@@ -82,7 +94,7 @@ void MeasureAll(Measure measure) {
     for (int i = 0; i < MONSTER_ACTIVE_MAX; ++i) {
         CActiveMonster *monster = ActiveMonster->GetActiveMonster(i);
         monsters[i] = monster != nullptr && monster->state != ACTIVE_MONSTER_NONE ? monster : nullptr;
-        g_near.row[i].own = monsters[i] != nullptr ? monster->target_dist : -1.0f;
+        g_near.row[i].made = monsters[i] != nullptr ? g_near.made[i] : 0;
     }
     for (PlayerNo player : AllPlayers()) {
         CActionChara *body = BodyOf(player);
@@ -96,15 +108,13 @@ void MeasureAll(Measure measure) {
             if (monster == nullptr || Carried(monster)) {
                 continue;
             }
-            NearRow &row = g_near.row[i];
-            if (monster->target_no == -1) {
-                row.of[player.row()] = row.own;
-            } else {
+            NearRow    &row = g_near.row[i];
+            const float own = monster->target_dist;
+            if (monster->target_no != -1) {
                 sceVu0FVECTOR body_at, monster_at;
                 measure(monster, body, body_at, monster_at);
-                row.of[player.row()] = monster->target_dist;
-                monster->target_dist = row.own;
             }
+            row.of[player.row()] = std::exchange(monster->target_dist, own);
         }
     }
 }
@@ -118,7 +128,7 @@ void MeasureCarried() {
         if (monster == nullptr || monster->state == ACTIVE_MONSTER_NONE || !Carried(monster)) {
             continue;
         }
-        g_near.row[i].own = monster->target_dist;
+        g_near.row[i].made = g_near.made[i];
         for (PlayerNo player : AllPlayers()) {
             if (CActionChara *body = BodyOf(player); body != nullptr) {
                 g_near.row[i].of[player.row()] = CarriedDistance(monster, body);
@@ -146,7 +156,7 @@ void RankAll() {
             continue;
         }
         for (int i = 0; i < MONSTER_ACTIVE_MAX; ++i) {
-            if (own[i].monster != nullptr && own[i].dist == g_near.row[i].own) {
+            if (own[i].monster != nullptr && Stands(i)) {
                 own[i].monster->target_dist = g_near.row[i].of[player.row()];
             }
         }
@@ -183,9 +193,8 @@ int IndexOf(const CActiveMonster *monster) {
 void NearPart(PlayerNo player, state::Fields &fields) {
     for (int i = 0; g_near.here[player.row()] && i < MONSTER_ACTIVE_MAX; ++i) {
         const NearRow &row = g_near.row[i];
-        if (row.own != -1.0f) {
+        if (Stands(i)) {
             fields.Field("index", &i, sizeof i);
-            fields.Field("own", &row.own, sizeof row.own);
             fields.Field("of", &row.of[player.row()], sizeof row.of[player.row()]);
             fields.Field("rank", &row.rank[player.row()], sizeof row.rank[player.row()]);
         }
@@ -204,14 +213,11 @@ void NearEnter(PlayerNo player) {
     }
     for (int i = 0; i < MONSTER_ACTIVE_MAX; ++i) {
         const NearRow &row = g_near.row[i];
-        if (row.own == -1.0f) {
+        CActiveMonster *monster = Stands(i) ? ActiveMonster->GetActiveMonster(i) : nullptr;
+        if (monster == nullptr) {
             continue;
         }
-        CActiveMonster *monster = ActiveMonster->GetActiveMonster(i);
-        if (monster == nullptr || monster->target_dist != row.own) {
-            continue;
-        }
-        g_near_held.one[g_near_held.count++] = {i, monster->target_dist, row.of[player.row()], monster->priority};
+        g_near_held.one[g_near_held.count++] = {i, row.made, monster->target_dist, monster->priority};
         monster->target_dist = row.of[player.row()];
         monster->priority = row.rank[player.row()];
     }
@@ -224,7 +230,7 @@ void NearLeave() {
     for (int k = 0; k < g_near_held.count; ++k) {
         const NearHeld::One &one = g_near_held.one[k];
         CActiveMonster      *monster = ActiveMonster != nullptr ? ActiveMonster->GetActiveMonster(one.index) : nullptr;
-        if (monster != nullptr && monster->target_dist == one.put) { // (else the pass made another monster there, or ended this one)
+        if (monster != nullptr && g_near.made[one.index] == one.made) { // (else the pass made another monster there)
             monster->target_dist = one.own;
             monster->priority = one.own_rank;
         }
@@ -250,6 +256,11 @@ void NearStart() {
 
 using namespace coop;
 
+// CMonsterMan::SetActiveMonster, the one way a monster comes into a slot: this one has a number of its own.
+void CoopSeamMonsterMade(int slot) {
+    g_near.made[slot] = ++g_near.last;
+}
+
 // CMonsterMan::ThinkHost's measure of a monster against the player it goes after (the game's block, moved unchanged). At the step's
 // first, every monster is measured for every player; then this one's own, which the monster's think reads, as the game has it.
 void CoopSeamMonsterNear(void (*measure)(CActiveMonster *, CActionChara *, float *, float *), CActiveMonster *monster, CActionChara *target,
@@ -266,10 +277,9 @@ void CoopSeamMonsterNear(void (*measure)(CActiveMonster *, CActionChara *, float
     }
     measure(monster, target, target_pos, own_pos);
     if (const int index = IndexOf(monster); index >= 0) {
-        NearRow &row = g_near.row[index];
-        row.own = monster->target_dist;
-        if (const std::optional<PlayerNo> player = PlayerAtSlot(monster->target_no); player && g_near.here[player->row()]) {
-            row.of[player->row()] = row.own;
+        // (one made since the step's first monster thought was measured for nobody: it holds the game's for everyone till the next step)
+        if (const std::optional<PlayerNo> player = PlayerAtSlot(monster->target_no); player && g_near.here[player->row()] && Stands(index)) {
+            g_near.row[index].of[player->row()] = monster->target_dist;
         }
     }
 }
