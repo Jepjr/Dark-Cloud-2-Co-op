@@ -661,7 +661,14 @@ PlayerAway StandsAs(PlayerNo player) {
         row.map = BodyOf(each) != nullptr ? PlaceWord(WhereIs(each)) : row.map;
     }
     const CScene *const scene = CurrentPlace() == Place::kTown ? GetMainScene() : nullptr;
-    row.villagers = scene == nullptr ? 0 : VillagersOf(scene->villager_time) + 4 * VillagersOf(scene->sub_villager_time);
+    HoursWord hours;
+    if (scene != nullptr) {
+        hours.main = VillagersOf(scene->villager_time);
+        for (int slot = 1; slot <= kTownRooms; ++slot) {
+            hours.slot[slot - 1] = VillagersOf(slot == 1 ? scene->sub_villager_time : RoomFolkTime(slot));
+        }
+    }
+    row.villagers = hours.Word();
     row.part = scene != nullptr ? PartsWordOf(player).Word() : 0;
     row.last_part = static_cast<std::uint32_t>(PartsWord::From(row.part).own);
     // (after the arrival's number, which takes the floor before it back; a member's row keeps its last floor in a town)

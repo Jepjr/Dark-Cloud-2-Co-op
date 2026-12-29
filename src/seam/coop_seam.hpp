@@ -289,7 +289,7 @@ void CoopSeamTownWalk(void (*walk)(CCharacter2 *&chara, int &wait_for_map, int &
                       float *line_start, float *line_end, float *closest, CCameraControl *&camera, CameraCtrlParam *&camera_param, CameraCtrlParam *&default_param);
 // ... and its lines that read the one it crossed into (moved into a function).
 void CoopSeamTownPartRead(void (*once)(int), int part);
-// EditMapJump (editloop.cpp), after its town and slot 1's part: the further parts, each by the game's own lines (moved into a function).
+// EditMapJump and EditExitInterior (editloop.cpp), after the town and slot 1's part: the further parts, each by the game's own lines (moved into a function).
 void CoopSeamTownRooms(void (*once)(int &, int &));
 // CScene::LoadSubVillager: its first texture block, and the ending of its textures' names, as each is known (the other nullptr).
 void CoopSeamSubVillagerRoom(int *block, char *ending, int size);

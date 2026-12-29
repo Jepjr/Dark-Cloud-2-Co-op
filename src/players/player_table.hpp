@@ -317,6 +317,7 @@ enum class ActKind : unsigned char {
     kPhotosSeen, // (it looked at the album's new photos: at all of them, or, quantity its place and one more, at the one its note's first 8 bytes are: PictureWhole)
     kFloorPick, // (a floor only one hero may enter, picked on its world map: quantity one more than the hero's number, a.no + 100 * b.no the floor's record; quantity 0: taken back; seal.hpp)
     kHouse, // (its house window's answer: somebody leaves the house or moves in, its note HouseNote: house_acts.hpp)
+    kGoIn, // (in by the door of the house the player of that quantity's number is in: its town was loaded again around the two; asked by the link, link_again.ipp)
     kCount
 };
 // kTemp: the menu's set-aside (MenuMoveTempGameDataUsed); kLift: the lift's own copy of one of its two items (no 0, 1); kFlight:
@@ -485,8 +486,8 @@ struct PlayerAway {
     // ... and, in a town, the house's door it stands behind by its own word (its copy's DoorBehind, kFloorStood's place 0; 0: outdoors, or not
     // told): door above is this copy's own name of an arrival, which a group apart never heard (s9-town-record).
     std::uint32_t house = 0;
-    // ... and, in a town, which villagers its group has loaded: the main map's, and times 4 the house's or part's, each 0 none, 1 the day's,
-    // 2 the night's (the game's villager_time and sub_villager_time, plus one): who comes there loads the same ones (s10-time-of-day).
+    // ... and, in a town, which villagers its group has loaded, the day's or the night's: the main map's, and the house's or each part's (the game's
+    // villager_time and sub_villager_time; core town_map.hpp HoursWord): who comes there loads the same ones (s10-time-of-day).
     std::uint32_t villagers = 0;
     // ... and, in Palm Brinks, that player's own part of it (11 to 14; 10: none; 0: elsewhere, or not known), in a house the one its door stands in,
     // and the parts its copy holds, by slot (core town_map.hpp PartsWord): who comes there loads the town with those (s10-part-given, s10-part-each).

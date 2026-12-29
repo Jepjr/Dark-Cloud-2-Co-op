@@ -56,7 +56,7 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
     TookLines(tick);
     LiveFrame(at);
     if (!moment || row_tick > 0) { // the setups that wait for a line: due now is their tick
-        for (std::vector<LocalRow::Setup> *list : {&g_row.places, &g_row.chests, &g_row.exits}) {
+        for (std::vector<LocalRow::Setup> *list : {&g_row.places, &g_row.chests, &g_row.exits, &g_row.doors}) {
             for (LocalRow::Setup &setup : *list) {
                 if (setup.wait >= 0 && setup.tick == LocalRow::kWaiting && RowWaitDue(setup.wait, at)) {
                     setup.tick = at;
@@ -157,11 +157,17 @@ void coop::testhooks::LocalPlayersFrame(long long frame, long long row_tick) {
         SayRequests(at);
         SayHands(at);
         SayPoses(tick);
+        if (!moment || row_tick >= 0) {
+            PartWalksFrame();
+        }
     }
     if (place == coop::Place::kDungeon || place == coop::Place::kTown) {
         for (LocalRow::Setup &setup : g_row.doors) {
             if (!setup.done && at >= setup.tick) {
                 PlaceAtDoor(setup, at);
+                if (std::getenv("DC2_ROW_DOOR_TAKEN") != nullptr) {
+                    coop::link::TakenForTest(); // (a town loaded after the door seats its players, as in play)
+                }
             }
         }
         for (LocalRow::Setup &setup : g_row.events) {

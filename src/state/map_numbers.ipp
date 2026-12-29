@@ -12,3 +12,15 @@ void coop::state::WriteMapNumbers(const MapNumbers &numbers) {
     NowInteriorMapNo = numbers.interior;
     OldInteriorMapNo = numbers.old_interior;
 }
+
+int coop::state::MapBeforeHouse() {
+    return old_mapname[0] != 0 ? SearchMapNo(old_mapname) : -1;
+}
+
+void coop::state::MapBeforeHouseAs(int map_no) {
+    char *const name = map_no >= 0 ? GetMapName(map_no, nullptr) : nullptr;
+    old_mapname[0] = 0;
+    if (name != nullptr) {
+        dc2::text::Copy(old_mapname, dc2::text::View(name));
+    }
+}

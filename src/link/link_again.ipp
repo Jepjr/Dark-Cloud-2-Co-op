@@ -94,11 +94,21 @@ void AgainFrame(Link &l) {
         if (place && AskAct(own, way->act)) {
             l.again_place = *place;
             l.again.Asked();
+            if (const std::optional<PlayerNo> giver = PlayerNo::FromNumber(l.again.For())) {
+                l.back_inside.Asked(*giver, DoorBehind());
+            }
             why = l.again_next != 0 ? "its step: an event, or a story scene to come there" : nullptr;
             l.again_next = next + kAgainFrames;
             if (why == nullptr) {
                 coop::LogTold(g_told, "row: link load again asked next=" + std::to_string(next) + " place=" + PlaceName(*place));
             }
+        }
+    }
+    if (const std::optional<PlayerNo> giver = PlayerNo::FromNumber(l.back_inside.Giver()); giver && !under_way && l.loading == 0 && !l.load && !l.behind && BodyOf(own) != nullptr) {
+        const bool inside = DoorBehind() != 0;
+        if (l.back_inside.Goes(inside, !inside && CurrentPlace() == Place::kTown && FieldAlone() && !OwnMenuUp(l), SessionRow(*giver).away.house)) {
+            const bool asked = AskAct(own, PlayerAct{ActKind::kGoIn, {}, {}, {}, giver->number()});
+            coop::LogTold(g_told, "row: link load again in by the door asked=" + std::to_string(asked ? 1 : 0) + " next=" + std::to_string(next));
         }
     }
     if (why != nullptr && l.again_why != why) {
@@ -125,6 +135,9 @@ void AgainStarts(Link &l) {
     const std::optional<PlaceKey> place = sync::PlaceLoading();
     const bool                    there = !place || l.again_place.Same(*place);
     l.again.Starts(there, !there && (place->floor != 0 || place->door == 0));
+    if (l.again.Record() != nullptr) {
+        l.back_inside.Loads();
+    }
 }
 
 // The record a load of ours counts from, before that of whoever stood there first: its state was refused, so it is the one to be met, for as
@@ -158,6 +171,23 @@ std::optional<TownRooms> RoomsComing(const Link &l, int map_no) {
     coop::LogTold(g_told, "row: link parts of player=" + std::to_string(there->number()) + " parts=" + std::to_string(rooms.part[0]) + "," + std::to_string(rooms.part[1]) + "," +
                               std::to_string(rooms.part[2]) + " own=" + std::to_string(map_no));
     return rooms;
+}
+
+// ... and out of a house there, the one load no map jump is: beside a friend who stands outdoors. Before, it brought the part of its door alone in slot 1,
+// the friend held two, and the town was loaded a second time before the two met.
+void RoomsOutOfHouse(const Link &l) {
+    const std::optional<PlaceKey> place = sync::PlaceLoading();
+    if (!sync::Had().apart.Any() || !place || place->floor != 0 || TownAround() < 0 || !(TownAround() == kTownOfParts || IsTownPart(TownAround()))) {
+        return;
+    }
+    const std::optional<PlayerNo> there = AgainRecord(l, place) != nullptr ? PlayerNo::FromNumber(l.again.Giver()) : StandsAt(*place);
+    if (!there || SessionRow(*there).away.part == 0 || SessionRow(*there).away.house != 0) {
+        return; // (in a house itself: it holds none)
+    }
+    const TownRooms rooms = PartsWord::From(SessionRow(*there).away.part).rooms;
+    const bool      asked = RoomsAskedAtDoor(rooms);
+    coop::LogTold(g_told, "row: link parts at the door of player=" + std::to_string(there->number()) + " parts=" + std::to_string(rooms.part[0]) + "," +
+                              std::to_string(rooms.part[1]) + "," + std::to_string(rooms.part[2]) + " asked=" + std::to_string(asked ? 1 : 0));
 }
 
 // The parts of the town this copy holds, outdoors, as one number (0: not that town, or in a house: a house is read in a part's place).

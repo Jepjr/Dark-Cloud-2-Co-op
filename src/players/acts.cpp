@@ -575,6 +575,11 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
             break;
         }
         case ActKind::kAgain: LeaveToLoadAgain(player, act.a.no + 100 * act.b.no); break;
+        case ActKind::kGoIn:
+            if (const std::optional<PlayerNo> to = PlayerNo::FromNumber(act.quantity); to && SessionRow(*to).away.house != 0) {
+                Follow(player, *to);
+            }
+            break;
         case ActKind::kParts:
         case ActKind::kPay:
         case ActKind::kGeoStone:

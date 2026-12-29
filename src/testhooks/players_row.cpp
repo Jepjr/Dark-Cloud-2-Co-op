@@ -198,7 +198,7 @@
 // a copy's ticks run at the menu's pace), every 10th tick "row: sub map tick=<t> now=<n>" (the scene's sub map), and at each
 // change of the town's background map load "row: sub map load step=<s> world=<steps since the row's start> tick=<t> file=<1: the scene holds a file of it>"
 // (CScene::bg_load_step: the next step plus one, 0 when none loads), and each tick "row: body <n> tick=<t> at x y z". 1: on the player's own copy alone, 0: on every copy.
-// The outer parts of Palm Brinks (test_part_each.py; s10-part-each): DC2_ROW_PART_WALK, DC2_ROW_PART_SHOTS (players_parts.ipp).
+// The outer parts of Palm Brinks (test_town_meets.py; s10-part-each): DC2_ROW_PART_WALK (players_parts.ipp).
 // The fixed camera row (test_link.py; s7-own-camera-fade): each tick a player's own fade runs outside a menu on this copy (a
 // camera's cross-fade, view own_effects.cpp), "row: own fade left <n> tick=<t> world=<mode>/<end> own=<mode> alpha=<a>
 // drawn=<d>" (d: the frames it was drawn over this copy's screen, DrawLeftFade).

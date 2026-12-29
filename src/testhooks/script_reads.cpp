@@ -24,7 +24,7 @@
 //
 // A row's setups and cable pulls that wait the same way (s14-place-after-line; DC1 input_anchors "@event": a line of one copy's own log, frames
 // counted from it). In a tick's place:
-//   "@<copy>/<regex>/+<n>:<player>:<value>"  DC2_ROW_PLACE*, DC2_ROW_OWN (its <what> for <value>): <n> of the setup's clock after a line of copy <copy>'s row log with those
+//   "@<copy>/<regex>/+<n>:<player>:<value>"  DC2_ROW_PLACE*, DC2_ROW_DOOR, DC2_ROW_OWN (its <what> for <value>): <n> of the setup's clock after a line of copy <copy>'s row log with those
 //                                           words. Every copy acts in the same link frame: that copy alone sees its line, and tells the others the
 //                                           frame in its run folder ("anchor-<list>-<k>"). <n> is kLeastAfter or more (none: kLeastAfter), past the
 //                                           most the others can be ahead of what they were told (the lockstep's input delay).
@@ -187,8 +187,8 @@ int RowWaitRead(const char *&text, const char *list, int own_copy) {
     const char *const open = *at == '/' ? at + 1 : nullptr;
     const char *const shut = open != nullptr ? std::strchr(open, '/') : nullptr;
     const bool        shared = own_copy == 0;
-    if (shared && std::strncmp(list, "DC2_ROW_PLACE", 13) != 0 && std::strcmp(list, "DC2_ROW_OWN") != 0) {
-        Refuse(std::string(list) + ": this list cannot wait on a line (PLACE*, OWN and CABLE can): " + text);
+    if (shared && std::strncmp(list, "DC2_ROW_PLACE", 13) != 0 && std::strcmp(list, "DC2_ROW_OWN") != 0 && std::strcmp(list, "DC2_ROW_DOOR") != 0) {
+        Refuse(std::string(list) + ": this list cannot wait on a line (PLACE*, OWN, DOOR and CABLE can): " + text);
     }
     if (shut == nullptr || (shared && wait.copy == 0) || (!shared && wait.copy != 0 && wait.copy != own_copy) || std::getenv("DC2_ROW_LOG") == nullptr) {
         Refuse(std::string(list) + ": a wait is '@<copy>/<regex>/+<n>:' (a cable's '@/<regex>/+<n>:', its own copy's log): " + text);

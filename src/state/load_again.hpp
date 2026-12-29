@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "coop/core/max_players.hpp"
@@ -174,6 +175,37 @@ private:
     Counts        counts_ = Counts::kUntold; // the load under way (CountsBy)
     std::vector<LoadCounts> town_[kMaxPlayers]; // ... by each giver's record: what that said of the arenas the load began
     bool          loaded_[kMaxPlayers] = {}; // by whose record this copy loaded its place since it met that player or came to that town
+};
+
+// That load made from inside a house: the town's own load puts its player before the door, where the friend is behind it still. It goes in by itself on the
+// first frame the place is its player's again, once; not where the friend is elsewhere by then (town-meets-2; before, its player had to press again).
+class BackInside {
+public:
+    void Asked(PlayerNo giver, std::uint32_t house) { // (house 0: it was asked for outdoors)
+        *this = {};
+        giver_ = giver.number();
+        house_ = house;
+    }
+    void Loads() {
+        loads_ = house_ != 0;
+    }
+    // Each frame this copy stands in a place. field: outdoors in the town, nothing running. friend_house: the door that player stands behind, by its word.
+    std::optional<PlayerNo> Goes(bool inside, bool field, std::uint32_t friend_house) {
+        if (!loads_ || (!inside && !field)) {
+            return std::nullopt;
+        }
+        const std::optional<PlayerNo> to = !inside && friend_house == house_ ? PlayerNo::FromNumber(giver_) : std::nullopt;
+        *this = {};
+        return to;
+    }
+    int Giver() const { // (0: none)
+        return loads_ ? giver_ : 0;
+    }
+
+private:
+    int           giver_ = 0;
+    std::uint32_t house_ = 0;
+    bool          loads_ = false;
 };
 
 // The giver's side: how often one arriver is made a state that did not go in there. Each is a take here and some 6 MB on this copy's line, so after

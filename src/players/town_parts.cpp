@@ -258,6 +258,15 @@ TownRooms RoomsNow() {
     return rooms;
 }
 
+int RoomFolkTime(int slot) {
+    return InTheTown() && slot > kGameSlot && slot <= kTownRooms ? g_town_rooms[slot - 2].folk_time : -1;
+}
+
+int PartInGameSlot() {
+    CScene *const scene = PlaceScene();
+    return scene != nullptr ? PartOfSlot(*scene, kGameSlot) : 0;
+}
+
 PartsWord PartsWordOf(PlayerNo player) {
     const int around = GetMainMapNo() != kTownOfParts ? 0 : InInterior() != 0 ? TownAround() : OwnPart(player);
     return around == kTownOfParts || IsTownPart(around) ? PartsWord{around, RoomsNow()} : PartsWord{};
@@ -343,6 +352,18 @@ void RoomsAsked(const TownRooms &rooms, int own) {
     g_room_read.asked = rooms;
     g_room_read.asked_own = own;
     std::ranges::fill(g_own_parts, 0);
+}
+
+bool RoomsAskedAtDoor(const TownRooms &friends) {
+    const int                      door = state::MapBeforeHouse();
+    const std::optional<TownRooms> rooms = RoomsAtDoor(friends, door);
+    if (!rooms) {
+        return false;
+    }
+    RoomsAsked(*rooms, 0);
+    std::ranges::fill(g_own_parts, IsTownPart(door) ? door : kTownOfParts); // (slot 1's may be another's)
+    state::MapBeforeHouseAs(rooms->part[0] != 0 ? rooms->part[0] : -1);
+    return true;
 }
 
 PartWalk::PartWalk(PlayerNo player, int &now_load) : player_(player), now_load_(now_load), load_was_(std::exchange(now_load, -1)) {
@@ -481,7 +502,7 @@ void CoopSeamTownPartRead(void (*once)(int), int part) {
     }
 }
 
-// EditMapJump, after the town and slot 1's part are loaded: the further parts a comer's friends hold, each by the same lines in its room.
+// EditMapJump and EditExitInterior, after the town and slot 1's part are loaded: the further parts a comer's friends hold, each by the same lines in its room.
 void CoopSeamTownRooms(void (*once)(int &, int &)) {
     CScene *const   scene = PlaceScene();
     const TownRooms asked = std::exchange(g_room_read.asked, TownRooms{});
@@ -504,7 +525,9 @@ void CoopSeamTownRooms(void (*once)(int &, int &)) {
         scene->SetNowSubMapNo(first);
         GetSaveData()->sub_map_no = static_cast<s16>(first);
     }
-    PlayersPart(RoomsNow().Holds(own) ? own : 0);
+    if (own != 0) { // (0: a way out of a house, everyone's part known)
+        PlayersPart(RoomsNow().Holds(own) ? own : 0);
+    }
 }
 
 // CScene::LoadSubVillager (scenevillager.cpp): the first texture block of the folk it loads, and the ending their textures' names get (the

@@ -353,6 +353,7 @@ void CoopSeamLoadTown(int map_no, int interior_no) {
         ArrivalBegins();
     }
     link::g_sub_villagers = false;
+    link::g_out_of_house = map_no < 0 && interior_no < 0;
 }
 
 // CScene::LoadSubVillager, around its load: the villagers asked for next are the house's or the town part's, no longer the main map's.
@@ -372,8 +373,8 @@ void CoopSeamVillagerTime(int *night) {
     if (place && place->floor == 0) { // (its town loaded again: the giver first, who may stand in a house of it, as its record is: LoadRecordStart)
         there = link::AgainRecord(link::g_link, place) != nullptr ? PlayerNo::FromNumber(link::g_link.again.Giver()) : link::StandsAt(*place);
     }
-    const std::uint32_t           both = there ? SessionRow(*there).away.villagers : 0;
-    const std::uint32_t           loaded = link::g_sub_villagers ? both / 4 : both % 4;
+    const PlayerAway              away = there ? SessionRow(*there).away : PlayerAway{};
+    const std::uint32_t           loaded = HoursWord::From(away.villagers).Of(PartsWord::From(away.part).rooms, link::g_sub_villagers, PartInGameSlot());
     if (loaded != 0 && *night != static_cast<int>(loaded) - 1) {
         coop::LogTold(link::g_told, "row: link villagers of player=" + std::to_string(there->number()) + " sub=" + std::to_string(link::g_sub_villagers ? 1 : 0) +
                                         " night=" + std::to_string(loaded - 1) + " own=" + std::to_string(*night));
@@ -458,6 +459,9 @@ void CoopSeamLoadStart() {
     ++l.loads;
     l.load_began_ms = transport::Endpoint::NowMs();
     link::LoadRecordStart(l); // (s9-return-in: its arenas count from the group's record where one stands where it goes)
+    if (std::exchange(link::g_out_of_house, false)) {
+        link::RoomsOutOfHouse(l);
+    }
     if (l.rejoin) { // (a return's word is its arrival's: this copy's own group, apart, waits for nobody's load)
         coop::LogLine("link: a load starts before frame %lld while this copy comes back: no load word (its arrival's word speaks)\n",
                       static_cast<long long>(l.lockstep->Next()));

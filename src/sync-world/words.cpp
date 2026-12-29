@@ -161,7 +161,7 @@ bool WordFits(const WorldWord &word) {
         case WorldWhat::kStory: return story_call::WordFits(word.index, v);
         case WorldWhat::kItems: return between::WordFits(word.index, v);
         case WorldWhat::kFloorStood: return true; // (place 0, no floor: its value the house's door in a town, 0 outdoors)
-        case WorldWhat::kVillagers: return v % 4 <= 2 && v / 4 <= 2;
+        case WorldWhat::kVillagers: return HoursWord::Fits(v);
         case WorldWhat::kPart: return PartsWord::Fits(v);
         case WorldWhat::kDown: return true; // (two bits and a count)
         case WorldWhat::kPaidFor: return keys::PaidFits(word.index, v);

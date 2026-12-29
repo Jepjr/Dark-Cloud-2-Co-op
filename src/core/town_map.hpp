@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 namespace coop {
 
@@ -47,6 +48,21 @@ struct TownRooms {
     }
     static constexpr std::uint32_t kPartKinds = kLastPart - kTownOfParts + 1, kRoomCodes = kPartKinds * kPartKinds * kPartKinds;
 };
+// The parts to load for who comes out of a house there, a friend outdoors holding these: the friend's, each in its slot, or the friend's world does not go
+// in here; and the one the door stands in (none: 0 or less), where the friend's copy has not read it yet, in the first free slot, as that copy reads it.
+// Nothing: no slot is free for that one, and the ground at the door comes first.
+inline std::optional<TownRooms> RoomsAtDoor(TownRooms friends, int door) {
+    if (!IsTownPart(door) || friends.Holds(door)) {
+        return friends;
+    }
+    for (int &one : friends.part) {
+        if (one == 0) {
+            one = door;
+            return friends;
+        }
+    }
+    return std::nullopt;
+}
 // What a player's word says of the town (PlayerAway::part): its own part (kTownOfParts: none; 0: elsewhere) and the parts its copy holds.
 struct PartsWord {
     int           own = 0;
@@ -60,6 +76,40 @@ struct PartsWord {
     static bool Fits(std::uint32_t word) {
         const std::uint32_t own = word & 0xFF;
         return word >> 8 < TownRooms::kRoomCodes && (word == 0 || own == static_cast<std::uint32_t>(kTownOfParts) || IsTownPart(static_cast<int>(own)));
+    }
+};
+// Which villagers a copy has loaded in a town (PlayerAway::villagers): the main map's, and by slot a part's of Palm Brinks, or a house's in slot 1; each 0
+// none, 1 the day's, 2 the night's. Two parts read at different hours have each their own.
+struct HoursWord {
+    std::uint32_t main = 0, slot[kTownRooms] = {};
+    std::uint32_t Word() const {
+        std::uint32_t word = 0;
+        for (int at = kTownRooms; at-- > 0;) {
+            word = word << 2 | slot[at];
+        }
+        return word << 2 | main;
+    }
+    static HoursWord From(std::uint32_t word) {
+        HoursWord hours{word & 3};
+        for (std::uint32_t &one : hours.slot) {
+            one = (word >>= 2) & 3;
+        }
+        return hours;
+    }
+    static bool Fits(std::uint32_t word) {
+        return word >> 2 * (kTownRooms + 1) == 0 && (word & word >> 1 & 0x55) == 0; // (no place says 3)
+    }
+    // Those a load brings beside a friend who has these and holds those parts; 0: it says none, by the clock. sub: a part's or a house's; part: which (0: a house).
+    std::uint32_t Of(const TownRooms &held, bool sub, int part) const {
+        if (!sub || part == 0) {
+            return sub ? slot[0] : main;
+        }
+        for (int at = 0; at < kTownRooms; ++at) {
+            if (held.part[at] == part) {
+                return slot[at];
+            }
+        }
+        return 0;
     }
 };
 

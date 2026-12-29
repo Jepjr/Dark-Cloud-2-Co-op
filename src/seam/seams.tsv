@@ -78,7 +78,7 @@ CoopSeamTownPart	EditMapJump (editloop.cpp)	first	link	test_town_part_from_town
 CoopSeamPartLoads	EditLoop, SubMapLoadStep (editloop.cpp); CScene::LoadMapBGStep (sceneload.cpp)	told	link	test_town_part_from_town
 CoopSeamTownWalk	EditLoop (editloop.cpp)	first	view	test_part_each_crosses
 CoopSeamTownPartRead	TownWalk (editloop.cpp)	told	players	test_part_each_crosses
-CoopSeamTownRooms	EditMapJump (editloop.cpp)	told	players	test_part_each_crosses
+CoopSeamTownRooms	EditMapJump, EditExitInterior (editloop.cpp)	told	players	test_part_each_crosses
 CoopSeamSubVillagerRoom	CScene::LoadSubVillager (scenevillager.cpp)	told	players	test_part_each_crosses
 CoopSeamPlaceLoaded	EditInit (editloop.cpp)	told	link	test_town_record
 CoopSeamLoadStart	MainLoop, before LoopExit; EditGotoInterior, EditExitInterior, EditMapJump (editloop.cpp); LoadDungeonMapFile, LoadMonsterFile (dng_event.cpp)	told	link	test_load_slow_house_town_usa

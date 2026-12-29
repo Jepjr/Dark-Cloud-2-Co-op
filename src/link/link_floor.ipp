@@ -27,6 +27,8 @@ std::optional<PlayerNo> StandsAt(const PlaceKey &place) {
 // Whether the villagers a load asks for are the house's or part's (CoopSeamSubVillagers). SHARED, lifetime: tick (around one game call that
 // runs alike on every copy of the group: CScene::LoadSubVillager).
 bool g_sub_villagers = false;
+// Whether the town's load that starts is a way out of a house (EditExitInterior). SHARED, lifetime: tick (told right before CoopSeamLoadStart, which takes it).
+bool g_out_of_house = false;
 
 void FloorBuild(Link &l) {
     const std::optional<std::uint32_t> floor = sync::FloorBuilt();

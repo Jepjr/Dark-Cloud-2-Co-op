@@ -16,5 +16,8 @@ struct MapNumbers {
 
 MapNumbers ReadMapNumbers();
 void       WriteMapNumbers(const MapNumbers &numbers);
+// The map in slot 1 before the house its players are in, which their way out loads again (old_mapname; -1: none).
+int  MapBeforeHouse();
+void MapBeforeHouseAs(int map_no);
 
 } // namespace coop::state

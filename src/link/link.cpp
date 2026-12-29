@@ -218,6 +218,7 @@ struct Link {
     // giver's player stands changes (link_state.ipp StateRefused, NeverHoldLook), or they met (HasMet). DC1 offers a refused state no more
     // (netplay_wire.cpp:2584 cx.s.refused).
     state::LoadAgain                     again;
+    state::BackInside                    back_inside;    // ... asked for in a house: in again after it
     PlaceKey                             again_place;    // ... and the place that way out leads to
     std::uint32_t                        again_stands = 0; // ... where that state's giver stood as it was refused
     session::Tick                        again_next = 0; // ... the frame from which it is asked for again; 0: not asked yet

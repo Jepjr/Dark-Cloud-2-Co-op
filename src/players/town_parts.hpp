@@ -20,6 +20,10 @@ namespace coop {
 int OwnPart(PlayerNo player);
 // The parts held here now, by slot (outdoors in Palm Brinks; else none).
 TownRooms RoomsNow();
+// The hour the villagers of further slot 2 or 3 were loaded for (the scene's sub_villager_time is slot 1's; -1: none), and the part in the game's slot 1 now,
+// which is the one being loaded while a room is in its place (0: none, a house).
+int RoomFolkTime(int slot);
+int PartInGameSlot();
 // Both, as its word says them (in a house: the part its door stands in, none held).
 PartsWord PartsWordOf(PlayerNo player);
 // Who comes into the group here has the part of the one it stands beside; one who stands where it stood itself keeps its own, where that is held.
@@ -34,6 +38,9 @@ void PartRoomStep(int at);
 void RoomsOver();
 // The town is loaded anew with these parts: slot 1's by the game itself, the others' after it (CoopSeamTownRooms). own: the one the load itself asks.
 void RoomsAsked(const TownRooms &rooms, int own);
+// A way out of a house starts, and a friend stands outdoors with these: the way out brings them, slot 1's by the game itself (mapjump.cpp ExitInterior), the
+// others' after it (CoopSeamTownRooms). False: they and the door's own part have no room together, and it brings that one alone, as with nobody there.
+bool RoomsAskedAtDoor(const TownRooms &friends);
 
 // The walk's lines in one player's pass, seen as that player alone would: no other's part in slot 1, no other's read under way. After them:
 // whether it stands at a line whose part is still being read, where it is put back a step (the game stops everything there). So is one whose
