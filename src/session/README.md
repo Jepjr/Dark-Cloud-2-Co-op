@@ -5,8 +5,6 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
 - members.hpp: session::Members, one group's table (who is in its step, who leads, each player's first own tick), changed only
   by Apply of a tick's commands, taken in the one order by TickCommands (sender number, then each sender's own order);
   each command's outcome handed back for the Roster and the rows (B3, B4, B5, G1).
-- session.hpp: session::Session, this copy's phase (off, linking, arriving, playing, dropped) with its changes in one table,
-  every change said and a refused one said and kept out; arriving is B3's one operation (join, rejoin, resync, merge).
 - ctl.hpp (s7-ctl-channel, DC1's netplay_ctl.cpp, DCO-894): session::Ctl, the link's one answered channel: an event (a word that
   happens once: wire::EventKind, and an offer given up) is said to each player by Say alone, numbered, again every 50 ms or 1.5
   round trips until its copy answers, and handed on by Receive in order and once, as a datagram of its own kind; everything that

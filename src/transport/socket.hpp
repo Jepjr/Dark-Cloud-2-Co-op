@@ -12,9 +12,6 @@
 // a port range for each copy. Its faults closed here: R2 row 3 (a stranger's datagram read as player 1's: a stranger
 // may name no player, and a link may name only players routed by it), R1 small (a datagram over 2,048 bytes silently not
 // relayed: wire::kMaxDatagram bounds build, send, read and relay alike), R1 row 7 (peer row 0 special).
-// Steam (steam.hpp) is the second way out of SendNow and in to Handle: a link row whose Address names a Steam user goes through
-// the Steam helper given by UseSteam, whose reader thread hands every datagram to Handle, so the checked parse, the relay,
-// the probe answer, the shaping and the counts are the same for both kinds of link, and one Endpoint holds both.
 // The door to a friend on another network (DCO2-NEW-coop-s7-internet-door) is DC1's, on this one socket, so the router's mapping
 // it finds and opens is the link's own: StunStart asks a STUN server which address this PC's datagrams leave by (Outside), Punch
 // sends four bytes towards a friend so this side's router lets theirs in, and LanSearch sends the joiner's asks to the home
@@ -43,22 +40,10 @@
 
 namespace coop::transport {
 
-class SteamHelper;
-
-// An IPv4 address and UDP port, as numbers (the port and address in the PC's own byte order); or a Steam user, by SteamID,
-// reached through the Steam helper (ip and port 0).
+// An IPv4 address and UDP port, as numbers (the port and address in the PC's own byte order).
 struct Address {
     std::uint32_t ip = 0;
     std::uint16_t port = 0;
-    std::uint64_t steam = 0;
-    static Address Steam(std::uint64_t id) {
-        Address a;
-        a.steam = id;
-        return a;
-    }
-    bool is_steam() const {
-        return steam != 0;
-    }
     // "a.b.c.d" or "a.b.c.d:port" (the port given when the text names none): nothing unless four numbers 0-255, not 0.0.0.0.
     static std::optional<Address> Parse(const char *text, int port);
     std::string                   Text() const;
@@ -160,7 +145,6 @@ struct LinkStatus {
     long long     last_answer_ms = -1; // ... and when the last one came: that copy heard this one (session Lockstep::Sees)
     long long     resets = 0;         // the system's word that a datagram sent to its address found no one at its port (the copy there is gone)
     std::uint32_t last_answer = 0;    // the last answer's nonce
-    int           steam_session = -1; // a Steam link: Steam's state of the session (wire::pipe::Session::state), -1 unknown
 };
 
 struct Counts {
@@ -176,11 +160,10 @@ struct Counts {
     long long hello_answers = 0;    // Hello asks answered (SetHello)
     long long hello_unanswered = 0; // of the asks that fit, those not answered: no Hello set, or an answer bigger than the ask
     long long stranger_answers = 0; // probes of an address with no link row answered (TakesFriends)
-    long long steam_unsent = 0; // datagrams for a Steam user not given to the helper: none in use, or its queue full
     long long cut_drop = 0;     // datagrams sent or read while a test's cable was out (Cut), dropped
     long long restarts = 0;     // a player's copy heard under a new session (its earlier copy gone), each once
     long long hello_not_yet = 0;    // Hello asks told that the Hello is not whole yet (HelloComes)
-    // A join by code's story (DC1 NetSocketUdpCounts, NetSocketUdpFresh): what went to the socket, Steam's aside, the punches
+    // A join by code's story (DC1 NetSocketUdpCounts, NetSocketUdpFresh): what went to the socket, the punches
     // among them; what came, the punches among them, STUN's aside; what came from an address this socket had never sent to (it
     // proves the port open: an answer to our own comes through the hole we made), and each one's last sender.
     long long udp_sent = 0;
@@ -252,10 +235,6 @@ public:
     // reads the word; and a selftest's own, given in the system's place: Windows gives some 200 of them a second for the whole PC, so
     // a case that waited for one hung on every other program there (s14-system-word). Never the game's.
     void NoOneAt(const Address &port);
-    // The Steam helper this copy's Steam links go through, held while in use (nothing: none, and a datagram for a Steam user is
-    // counted in steam_unsent). Its datagrams come to Handle on its reader thread from here on; one Endpoint a helper.
-    void UseSteam(std::shared_ptr<SteamHelper> helper);
-
     // Asks `server` ("host:port") by STUN, from this socket, which internet address and port this PC's datagrams leave by: three
     // requests 700 ms apart, no answer 1.5 s after the last (DC1 NetSocketStunStart). Once an Endpoint; "off", or a server
     // MayAskOutside refuses: nothing. A thread of its own finds the server's address; the reader thread asks and takes the answer.
@@ -282,7 +261,7 @@ public:
     // How one copy is heard, its players given (session Ctl::StatusTo, ProbeTo ask for a player's copy), and a probe to it, answered by its reader
     // thread; nothing, kNoLink: no way to it. With a link of its own: that link's. Behind a relay (its datagrams come passed on): by the datagrams
     // naming its players, whoever else the relay's link brings (s14-quiet-behind); a log's are no sign of life there either. Of a closed far
-    // link (Steam's state, a port's reset) nothing is known here then. Nothing of it come yet: the link's.
+    // link (a port's reset) nothing is known here then. Nothing of it come yet: the link's.
     std::optional<LinkStatus> StatusTo(wire::PlayerSet copy) const;
     Sent                      ProbeTo(wire::PlayerSet copy, std::uint32_t nonce);
 
@@ -412,8 +391,6 @@ private:
     std::deque<Received> queue_;
     std::size_t          queued_bytes_ = 0;   // the links'
     std::size_t          stranger_bytes_ = 0; // ... and everyone else's (Received::link: none)
-
-    std::shared_ptr<SteamHelper> steam_; // (under lock_)
 
     wire::PlayerSet           beat_to_;                // BeatTo's (under lock_, with the three below)
     std::weak_ptr<const void> beat_while_;

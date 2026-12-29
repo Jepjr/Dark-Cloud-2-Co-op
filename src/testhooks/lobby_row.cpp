@@ -465,6 +465,8 @@ const char *StageName(coop::lobby::JoinStage stage) {
             return "same";
         case coop::lobby::JoinStage::kUnread:
             return "unread";
+        case coop::lobby::JoinStage::kNoPort:
+            return "no-port";
         case coop::lobby::JoinStage::kNoSeat:
             return "no-seat";
         case coop::lobby::JoinStage::kOver:

@@ -3,8 +3,8 @@
 // A frame is kind (1 byte), length (4 bytes: the body's), body. Both sides read frames with PipeStream and every body through
 // wire::Reader, so the first misfit refuses the frame and the stream: a broken pipe protocol ends the helper with its reason
 // (a stream has no next frame to resync on). Every value on the pipe lies as an x86-64 copy wrote it (reader.hpp).
-//   copy to helper: kSend (a datagram to a Steam user), kListen, kListFriends, kPick, kLobbySet, kCloseSession, kQuit
-//   helper to copy: kArrived (a datagram from a Steam user), kState, kFriends, kSession, kLog
+//   copy to helper: kSend (a join code to a Steam user), kListen, kListFriends, kPick, kLobbySet, kQuit
+//   helper to copy: kArrived (what a Steam user sent), kState, kFriends, kSession, kLog
 // A text is a 2-byte length and its bytes, at most kMaxText. Each kind added here adds its fuzz case (net-selftest.cpp counts
 // them against PipeKind::kCount).
 #pragma once
@@ -18,14 +18,13 @@
 namespace coop::wire::pipe {
 
 enum class PipeKind : std::uint8_t {
-    kSend = 1,     // to (8), bytes (the rest, 1 to kMaxDatagram): a datagram for a Steam user
+    kSend = 1,     // to (8), bytes (the rest, 1 to kMaxDatagram): a join code for a Steam user
     kListen,       // on (1), tag: this copy hosts (a friends-only lobby for kMaxPlayers) or stops
     kListFriends,  // on (1), tag: the friends hosting, looked for again every few seconds while on
     kPick,         // lobby (8), tag: the friend's lobby the player picked, joined now (0: none)
     kLobbySet,     // key, value: a key of the lobby this copy hosts, set on every lobby it opens
-    kCloseSession, // id (8): the session with a Steam user closed (its player left)
     kQuit,         // why: the helper stops Steam and exits
-    kArrived,      // from (8), bytes (the rest): a datagram from a Steam user
+    kArrived,      // from (8), bytes (the rest): what a Steam user sent
     kState,        // the helper's State, whenever it changes
     kFriends,      // the friends hosting (Friends), whenever the list changes
     kSession,      // id (8), state (1), line: Steam's word on one session, whenever it changes
@@ -118,7 +117,6 @@ std::optional<std::vector<unsigned char>> BuildSend(const Send &m);
 std::optional<std::vector<unsigned char>> BuildToggle(PipeKind kind, const Toggle &m);
 std::optional<std::vector<unsigned char>> BuildPick(const Pick &m);
 std::optional<std::vector<unsigned char>> BuildLobbySet(const LobbySet &m);
-std::optional<std::vector<unsigned char>> BuildId(PipeKind kind, std::uint64_t id); // kCloseSession
 std::optional<std::vector<unsigned char>> BuildText(PipeKind kind, const std::string &text); // kQuit, kLog
 std::optional<std::vector<unsigned char>> BuildArrived(const Arrived &m);
 std::optional<std::vector<unsigned char>> BuildState(const State &m);
@@ -130,7 +128,6 @@ std::optional<Send>          ReadSend(const Frame &f);
 std::optional<Toggle>        ReadToggle(const Frame &f);
 std::optional<Pick>          ReadPick(const Frame &f);
 std::optional<LobbySet>      ReadLobbySet(const Frame &f);
-std::optional<std::uint64_t> ReadId(const Frame &f);
 std::optional<std::string>   ReadText(const Frame &f);
 std::optional<Arrived>       ReadArrived(const Frame &f);
 std::optional<State>         ReadState(const Frame &f);

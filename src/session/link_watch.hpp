@@ -4,9 +4,8 @@
 // the host of a copy apart from it (HostGone), the lobby's joiner for its host, the host for each seated joiner. A link that heard
 // nothing (no datagram, no probe's answer: the far reader thread answers a probe while its game thread is busy, so a slow PC or a
 // long frame is never taken for a gone one) for kQuietMs is asked five times, kAskGapMs apart. Any word of it, and it is there: the
-// next quiet starts anew. All five unanswered, it is gone if the system said since the first that no one is at its port (a closed or
-// crashed copy), or Steam that the session closed or failed. Before, one such word was enough: a router that restarts, or forgets
-// the way for a moment, had its player named gone within a second. Where nothing says so, it is asked five more, and so on, and gone once nothing at
+// next quiet starts anew. All five unanswered, it is gone if the system said since the first that no one is at its port (a closed or crashed copy).
+// Before, one such word was enough: a router that restarts, or forgets the way for a moment, had its player named gone within a second. Where nothing says so, it is asked five more, and so on, and gone once nothing at
 // all came for the caller's `unheard_ms` (a frozen copy or a pulled cable: UDP cannot tell more). Game-free; LOCAL to its holder.
 // Header-only (as pace.hpp): no unit of its own.
 #pragma once
@@ -47,10 +46,7 @@ public:
             heard_ = status.heard;
         }
         if (round_over) { // (none of five answered: what the transport says)
-            if (status.steam_session == 4 || status.steam_session == 5) { // (Steam's ClosedByPeer, ProblemDetectedLocally: DC1's)
-                return status.steam_session == 4 ? "Steam says its copy closed the session" : "Steam says the session failed";
-            }
-            if (status.steam_session < 0 && status.resets > resets_) {
+            if (status.resets > resets_) {
                 return "the system says no one is at its port";
             }
         }

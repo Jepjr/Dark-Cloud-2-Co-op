@@ -243,12 +243,6 @@ wire::pipe::Friends SteamHelper::friends() const {
     return friends_;
 }
 
-int SteamHelper::SessionState(std::uint64_t id) const {
-    std::lock_guard<std::mutex> hold(lock_);
-    const auto                  it = sessions_.find(id);
-    return it != sessions_.end() ? it->second : -1;
-}
-
 SteamHelper::Counts SteamHelper::counts() const {
     std::lock_guard<std::mutex> hold(lock_);
     return counts_;
@@ -270,10 +264,6 @@ void SteamHelper::LobbySet(const std::string &key, const std::string &value) {
     Queue(wire::pipe::BuildLobbySet({key, value}));
 }
 
-void SteamHelper::CloseSession(std::uint64_t id) {
-    Queue(wire::pipe::BuildId(wire::pipe::PipeKind::kCloseSession, id));
-}
-
 void SteamHelper::SendCode(std::uint64_t to, const std::string &code) {
     const std::string text = kCodeWord + code;
     Queue(wire::pipe::BuildSend({to, std::vector<unsigned char>(text.begin(), text.end())}));
@@ -282,27 +272,6 @@ void SteamHelper::SendCode(std::uint64_t to, const std::string &code) {
 std::vector<std::string> SteamHelper::TakeCodes() {
     std::lock_guard<std::mutex> hold(lock_);
     return std::exchange(codes_, {});
-}
-
-bool SteamHelper::Send(std::uint64_t to, const wire::Datagram &datagram, wire::SenderKey key) {
-    const unsigned char *bytes = datagram.bytes(key);
-    wire::pipe::Send     m{to, std::vector<unsigned char>(bytes, bytes + datagram.size())};
-    std::optional<std::vector<unsigned char>> frame = wire::pipe::BuildSend(m);
-    std::lock_guard<std::mutex>               hold(lock_);
-    if (!frame || !running_.load() || closing_ || out_bytes_ + frame->size() > kOutMax) {
-        ++counts_.dropped;
-        return false;
-    }
-    ++counts_.sent;
-    out_bytes_ += frame->size();
-    out_.push_back(std::move(*frame));
-    wake_.notify_one();
-    return true;
-}
-
-void SteamHelper::SetSink(Sink sink) {
-    std::lock_guard<std::mutex> hold(sink_lock_);
-    sink_ = std::move(sink);
 }
 
 // A request: queued whatever is waiting (it is small, and a dropped one would be a choice the player made, lost).
@@ -315,7 +284,6 @@ void SteamHelper::Queue(std::optional<std::vector<unsigned char>> frame) {
     if (!running_.load() || closing_) {
         return;
     }
-    out_bytes_ += frame->size();
     out_.push_back(std::move(*frame));
     wake_.notify_one();
 }
@@ -348,7 +316,6 @@ void SteamHelper::WriteLoop() {
             }
             frame = std::move(out_.front());
             out_.pop_front();
-            out_bytes_ -= frame.size();
         }
         for (std::size_t at = 0; at < frame.size();) {
             unsigned long written = 0;
@@ -399,21 +366,11 @@ void SteamHelper::Dispatch(const wire::pipe::Frame &frame) {
     case PipeKind::kArrived: {
         const std::optional<wire::pipe::Arrived> m = wire::pipe::ReadArrived(frame);
         if (!m) {
-            return refuse("a datagram");
+            return refuse("an arrival");
         }
-        {
-            std::lock_guard<std::mutex> hold(lock_);
-            ++counts_.arrived;
-            if (std::string code = CodeOf(m->bytes); !code.empty()) {
-                if (codes_.size() < kCodesMost) {
-                    codes_.push_back(std::move(code));
-                }
-                return;
-            }
-        }
-        std::lock_guard<std::mutex> hold(sink_lock_);
-        if (sink_) {
-            sink_(m->from, m->bytes.data(), m->bytes.size());
+        std::lock_guard<std::mutex> hold(lock_);
+        if (std::string code = CodeOf(m->bytes); !code.empty() && codes_.size() < kCodesMost) { // (any other bytes are nobody's)
+            codes_.push_back(std::move(code));
         }
         return;
     }
@@ -448,8 +405,6 @@ void SteamHelper::Dispatch(const wire::pipe::Frame &frame) {
         }
         coop::LogLine("steam: session with %llu: state %d%s%s\n", static_cast<unsigned long long>(m->id), m->state, m->line.empty() ? "" : ", ",
                       m->line.c_str());
-        std::lock_guard<std::mutex> hold(lock_);
-        sessions_[m->id] = m->state;
         return;
     }
     case PipeKind::kLog: {

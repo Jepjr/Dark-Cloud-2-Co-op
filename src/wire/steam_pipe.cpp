@@ -146,13 +146,6 @@ std::optional<std::vector<unsigned char>> BuildLobbySet(const LobbySet &m) {
     return b.Done();
 }
 
-std::optional<std::vector<unsigned char>> BuildId(PipeKind kind, std::uint64_t id) {
-    Builder b(kind, 8);
-    b.fits = kind == PipeKind::kCloseSession && id != 0;
-    b.w().put(id);
-    return b.Done();
-}
-
 std::optional<std::vector<unsigned char>> BuildText(PipeKind kind, const std::string &text) {
     Builder b(kind, TextRoom(text));
     b.fits = kind == PipeKind::kQuit || kind == PipeKind::kLog;
@@ -248,13 +241,6 @@ std::optional<LobbySet> ReadLobbySet(const Frame &f) {
     r.fits(!m.key.empty(), "key", 0);
     m.value = TakeText(r, "value");
     return Whole(r, std::move(m));
-}
-
-std::optional<std::uint64_t> ReadId(const Frame &f) {
-    Reader        r = Body(f, PipeKind::kCloseSession, "a pipe session close");
-    std::uint64_t id = r.take<std::uint64_t>("id");
-    r.fits(id != 0, "id", 0);
-    return Whole(r, std::move(id));
 }
 
 std::optional<std::string> ReadText(const Frame &f) {

@@ -7,13 +7,13 @@ double MsSince(std::chrono::steady_clock::time_point from) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
 }
 
-// The leader's: whether this arriver is reached over a far link: over Steam, or to an address not of this PC or a home network (DC1
+// The leader's: whether this arriver is reached over a far link: to an address not of this PC or a home network (DC1
 // PageDiffLink: a carrier's or Tailscale's, 100.64.0.0/10, is far too; nearer, the whole set is there sooner than the exchange).
 bool FarLink(const Link &l, PlayerNo arriver) {
     const std::optional<PeerIx>             by = l.endpoint->RouteOf(arriver);
     const std::optional<transport::Address> at = by ? l.endpoint->LinkAddress(*by) : std::nullopt;
     const bool carrier = at && (at->ip >> 22) == ((100u << 2) | 1u);
-    return l.test_rate_kbit > 0 || (at && (at->is_steam() || !at->home() || carrier));
+    return l.test_rate_kbit > 0 || (at && (!at->home() || carrier));
 }
 
 // Whether its state goes by pages: far, and no set was refused there (a whole one follows: DC1 coop-reds2).

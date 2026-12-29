@@ -1,9 +1,7 @@
-transport: sockets, Steam relay, UPnP, link shaping; includes core, wire; no game header (plan.md 8.1 R5).
+transport: sockets, the Steam helper, UPnP, link shaping; includes core, wire; no game header (plan.md 8.1 R5).
 - socket.hpp: transport::Endpoint, a copy's link end (design-principles C1, C2, G2): a link table of kMaxPlayers rows named
   by PeerIx arguments, one sender with the link shaping in front, one reader thread that checks every datagram and passes it
-  on by its header to the players this copy has routes to. A port range for each copy (PortsOfCopy). An Address is a UDP
-  address or a SteamID (Address::Steam): Endpoint::UseSteam gives it a SteamHelper, and the one sender sends a Steam link's
-  datagrams through it; what the helper hears comes into the same Handle as a socket's.
+  on by its header to the players this copy has routes to. A port range for each copy (PortsOfCopy). An Address is a UDP address.
 - Endpoint::BeatTo (s14-busy-beat; DC1's Keepalive, DCO-883, DCO-896): the reader thread says kBeat, every 20 ms, to each player the lockstep
   names that this copy has said nothing to for 60 ms (a load's rest words are not counted: the beat says that it loads), through SendToPlayers' own body: one sender, no thread more. Heard, and never its game's word.
 - Endpoint::SetAnswer, the reader thread's duties: kRest (a busy copy's rest word), kOffer (an arriver served), kLog (the copies'
@@ -12,8 +10,7 @@ transport: sockets, Steam relay, UPnP, link shaping; includes core, wire; no gam
 - The queue for the game's thread (s8-seat-asks-hello): 4 MB for what the links bring (kQueueMax), and beside it 64 KB for everyone no link
   row holds (kStrangersMax): full, only a stranger's is dropped. Selftest net, strangers.
 - steam.hpp: transport::SteamHelper, the game's end of dc2steam.exe (src\helper): starts it with two anonymous pipes as its
-  standard input and output (no other handle inherited), one writer thread with a bounded queue (datagrams past it dropped
-  and counted, requests never), one reader thread through wire::pipe::PipeStream; the helper ended when it says what does not
+  standard input and output (no other handle inherited), one writer thread with a queue, one reader thread through wire::pipe::PipeStream; the helper ended when it says what does not
   fit, and after kQuitMs if it will not quit. The game process never loads steam_api64.dll.
 - steam_check.hpp: whether Steam can be used, without loading it: dc2steam.exe and steam_api64.dll beside the game, and Steam
   running (the registry's ActiveProcess pid, alive); its Line() is the reason the door shows.
@@ -27,8 +24,7 @@ transport: sockets, Steam relay, UPnP, link shaping; includes core, wire; no gam
 - Guards: netlint.py (one socket write, one socket read; one pipe write and one pipe read each side of the helper; one Steam
   send and one Steam receive, in the helper); net-selftest.cpp and steam-selftest.cpp, built by build-selftest.ps1 from core,
   wire and transport alone (the alone-link test) at kMaxPlayers 2, 4 and 8: send, the star's relay, shaping, UPnP on a mock
-  router, the door behind two mock routers with a mock STUN server; the check with no Steam, the loopback through a stub helper, the real helper with no Steam. The real-Steam row is
-  debug\build\selftest\steam-real.ps1 (the owner's Steam on both PCs; nothing runs it but the owner).
+  router, the door behind two mock routers with a mock STUN server; the check with no Steam, a stub helper, the real helper with no Steam.
 - How a copy is heard (s14-quiet-behind): `StatusTo(copy)` is its link's status, or, of a copy behind a relay (a star's joiner to another), what the datagrams
   naming its players say; `ProbeTo(copy)` goes through the relay by name and that copy's reader thread answers the same way. No wire word of its own.
 - steam_door.hpp (s7-steam-join; DC1 SteamGate, NatSteamTick): the way in through Steam friends: the helper run only while a screen wants it, the

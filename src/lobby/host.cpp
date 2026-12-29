@@ -66,6 +66,7 @@ int HostPort() {
 
 void HostFailed(const std::string &why) {
     g_host.now.why_not = why;
+    g_host.now.words = "Nobody can join: no network port opens here.\nClose other copies of the game or restart\nthis PC, then host again.";
 }
 
 void SetHostLoopbackChoice(bool loopback) {

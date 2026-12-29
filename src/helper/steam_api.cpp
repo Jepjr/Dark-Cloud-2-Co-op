@@ -115,7 +115,6 @@ struct SteamApi::Api {
     void *(*Utils)();
     bool (*SetGlobalInt)(void *, int, std::int32_t);
     int (*SessionInfo)(void *, const Identity *, void *, void *);
-    bool (*CloseSession)(void *, const Identity *);
     bool (*RequestLobbyData)(void *, u64);
 };
 
@@ -182,7 +181,6 @@ bool SteamApi::Start() {
     Bind(dll_, a.Utils, "SteamAPI_SteamNetworkingUtils_SteamAPI_v004");
     Bind(dll_, a.SetGlobalInt, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32");
     Bind(dll_, a.SessionInfo, "SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo");
-    Bind(dll_, a.CloseSession, "SteamAPI_ISteamNetworkingMessages_CloseSessionWithUser");
     Bind(dll_, a.RequestLobbyData, "SteamAPI_ISteamMatchmaking_RequestLobbyData");
     if (!ok) {
         return said("Steam: steam_api64.dll is too old (no flat API)", "steam_api64.dll is too old (no flat API)");
@@ -622,16 +620,6 @@ bool SteamApi::Receive(std::vector<unsigned char> &out, std::uint64_t &from) {
     }
     api_->Release(message);
     return true;
-}
-
-void SteamApi::CloseSession(std::uint64_t to) {
-    if (!up_ || api_->CloseSession == nullptr) {
-        return;
-    }
-    Identity who{};
-    api_->SetId(&who, to);
-    const bool closed = api_->CloseSession(messages_, &who);
-    std::fprintf(stderr, "steam: session with %llu %s\n", static_cast<unsigned long long>(to), closed ? "closed (its player left)" : "not closed (none open)");
 }
 
 // SteamNetConnectionRealTimeStatus_t: the state at 0, the ping at 4, the share of packets that arrived here at 8 and there

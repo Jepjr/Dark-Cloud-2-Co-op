@@ -381,7 +381,7 @@ bool Lockstep::Silent(PlayerNo player) const {
 }
 
 // A copy that stood (a load, a PC asleep) has read nothing meanwhile, so the host's silence counts only once it was asked again for a third of the
-// rule's time with no stand between. What the system or Steam says of its copy counts by the gone rule, its five questions unanswered. One that said it quits is HeardEnded's (link).
+// rule's time with no stand between. What the system says of its copy counts by the gone rule, its five questions unanswered. One that said it quits is HeardEnded's (link).
 bool Lockstep::HostGone(PlayerNo host) {
     constexpr long long            kStoodMs = 1000;
     const long long                now = NowMs();

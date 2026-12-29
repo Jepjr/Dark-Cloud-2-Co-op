@@ -19,7 +19,7 @@ bool InShortSpan(int port) {
 } // namespace
 
 std::string JoinCode(const transport::Address &address) {
-    if (address.is_steam() || address.port == 0) {
+    if (address.port == 0) {
         return "";
     }
     const unsigned long long ip = address.ip;

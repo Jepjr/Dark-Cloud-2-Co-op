@@ -18,7 +18,8 @@ struct HostNow {
     std::string                       at;               // where it listens, as friends reach it (empty: not open yet)
     std::string                       code;             // at's join code
     int                               port = 0;         // the port it listens on, on this PC (at's is its router's, once the internet's address is known)
-    std::string                       why_not;          // the Endpoint's failure, when it could not open
+    std::string                       why_not;          // the Endpoint's failure, when it could not open (the log's)
+    std::string                       words;            // ... as the lobby's window says it, for as long as this hosting lasts: nobody can come in
 };
 
 // The title's Multiplayer page opened: a host or a join comes next, so link's next frame begins this copy's Hello (lobby.hpp

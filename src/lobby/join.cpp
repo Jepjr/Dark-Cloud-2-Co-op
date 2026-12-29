@@ -252,6 +252,11 @@ void JoinUnread() {
                                                  : "That is not an address.\nAn address is four numbers with dots,\nlike 192.168.1.23.";
 }
 
+void JoinNoPort() {
+    g_join.now.stage = JoinStage::kNoPort;
+    g_join.now.words = "No network port opens on this PC.\nClose other copies of the game or\nrestart this PC, then join again.";
+}
+
 void JoinAsked(const std::string &host, long asks, bool answered) {
     g_join.now.host = host;
     g_join.now.answered = answered;

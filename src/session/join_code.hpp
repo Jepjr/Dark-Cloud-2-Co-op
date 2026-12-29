@@ -17,7 +17,7 @@ namespace coop::session {
 
 inline constexpr int kCodePortSpan = 152; // ports an 8-character code holds, from transport::kFirstPort
 
-// The address's code, or "" for a Steam address or a port 0.
+// The address's code, or "" for a port 0.
 std::string JoinCode(const transport::Address &address);
 // A code back to its address (letters in either case; hyphens, spaces and other marks ignored); nothing unless 8 or 10 of
 // its characters make one, none a look-alike.

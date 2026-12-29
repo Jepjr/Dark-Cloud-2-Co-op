@@ -212,6 +212,9 @@ std::string HolderWords(int hero) {
 
 std::string Words() {
     const lobby::RoomNow &now = RoomOf();
+    if (const std::string &closed = lobby::Host().words; !closed.empty()) { // (no port opened: it stands as long as this lobby does)
+        return closed;
+    }
     if (const std::optional<int> seat = lobby::LocalNoWay()) { // (its game goes on trying: gone the moment it is in, or is given up)
         return lobby::LocalSeat(*seat).say.profile + " can't reach the host yet.\nThe host may need UPnP or a forwarded port.";
     }
@@ -495,7 +498,7 @@ void SaySeats() {
 
 // How somebody comes in, while a seat is open: a controller nobody plays with, on every copy but a pane another started (DC1's "press Start to join"; a friend has the code above).
 std::string WithJoin(const std::string &words) {
-    if (split::HandedSeat() || lobby::LocalStarting() || lobby::LocalJoining() || (g_screen.note_frames > 0 && !RoomOf().note.empty())) {
+    if (split::HandedSeat() || !lobby::Host().words.empty() || lobby::LocalStarting() || lobby::LocalJoining() || (g_screen.note_frames > 0 && !RoomOf().note.empty())) {
         return words;
     }
     for (int s = 1; s <= lobby::RoomSeats(); ++s) {
@@ -750,7 +753,7 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     if (push & MENU_PUSH_BUTTON_START && lobby::LocalStartHeld()) {
         // (a controller that is not the host's: it took a seat, lobby local_seats.cpp)
     } else if (push & MENU_PUSH_BUTTON_START) {
-        if (RoomOf().role == lobby::RoomRole::kHost && lobby::AllReady() && (lobby::Host().new_game || ContinueLoaded())) {
+        if (RoomOf().role == lobby::RoomRole::kHost && lobby::AllReady() && lobby::Host().words.empty() && (lobby::Host().new_game || ContinueLoaded())) {
             if (!lobby::LocalStart()) {
                 lobby::RoomStart();
             }

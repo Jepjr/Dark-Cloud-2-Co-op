@@ -135,7 +135,7 @@ struct OfferHead {
     // a group of its own from F. No log, no word: nothing is replayed and nobody waits for it (group: the leader's at F, the arriver not in).
     bool          town = false;
     bool          early = false; // a town's alone: its save is of an earlier frame than `from`, the start of the scene that runs: that world is behind the group's
-    bool          far = false; // the arriver is reached over the internet or Steam: it paces its asks by that link's queue (AskPace::Far)
+    bool          far = false; // the arriver is reached over the internet: it paces its asks by that link's queue (AskPace::Far)
     std::uint32_t pages_bytes = 0;
     Group         group;                    // the member table in force at F (before F's own commands): the arriver in it when
                                             // its In was taken before F (pads_from then its own there), else not (pads_from > F)

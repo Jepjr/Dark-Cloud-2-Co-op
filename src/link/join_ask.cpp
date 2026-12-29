@@ -3,7 +3,7 @@
 // the answer), and hands the verdict back (lobby::JoinHeard). The ask's Endpoint opens on the first free port of this PC's
 // game range (transport PortsOfCopy(0)), on loopback alone when the host is on this PC (127.x: a test's two copies; Windows asks
 // nothing for loopback). Each verdict and a failed open are said: "link: join asked <host> from port <p>", "link: join verdict
-// <host> same=<0|1> asks=<n> <VerdictText>", "link: join cannot ask <host>: <why>". Once, first: this PC's address to the
+// <host> same=<0|1> asks=<n> <VerdictText>", "link: join cannot ask <host>: <why>" (no port opens: the ask ends, lobby JoinNoPort). Once, first: this PC's address to the
 // lobby (the first address entry starts at its network, DC1's subnet start).
 #include <cstdio>
 #include <memory>
@@ -23,7 +23,6 @@ namespace {
 struct JoinAskHeld {
     std::unique_ptr<HelloAsk>         ask;
     std::optional<transport::Address> host;
-    bool                              failed = false; // (said once for this host)
 };
 JoinAskHeld g_join_ask;
 // LOCAL, lifetime: process. This PC's address said to the lobby (the first address entry starts at its network: lobby JoinHere).
@@ -59,14 +58,11 @@ void JoinAskFrame() {
         g_join_ask.host = host;
     }
     if (!g_join_ask.ask) {
-        if (g_join_ask.failed) {
-            return;
-        }
         const bool  loopback = (host->ip >> 24) == 127;
         std::string why;
         g_join_ask.ask = HelloAsk::Open(*host, transport::PortsOfCopy(0), loopback, Nonce(), &why);
         if (!g_join_ask.ask) {
-            g_join_ask.failed = true;
+            lobby::JoinNoPort();
             lobby::SessionLine("join: cannot ask " + host->LogText() + ": " + why);
             return;
         }

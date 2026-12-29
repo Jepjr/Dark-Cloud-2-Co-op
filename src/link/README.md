@@ -17,7 +17,7 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   says ended when it is the host, the session's first player (QuitWhy; Jep, 12-28: the game is the host's save), else left. The host's game
   that ends by an error says ended too; a row's end says left.
 - The host's copy gone with no word (session Lockstep::HostGone; Jep, 12-28): each other copy, wherever it stands, shows "The host's connection was
-  lost." and ends as at the host's quit (HeardHostLost): once the system or Steam says that copy is closed, else after 30 s of silence (120 s in
+  lost." and ends as at the host's quit (HeardHostLost): once the system says that copy is closed, else after 30 s of silence (120 s in
   a load). Another player lost ends nothing.
 - The leave step (s7-leave-release, leave_release.cpp; DC1 ReleaseGoneMember): as the member table takes an out of a player
   another copy plays, ReleaseOut runs the Roster's leave for it (the game's own leave: body, seat, pad, menu, HUD, camera),
@@ -137,7 +137,7 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
 - A place loaded again (s14-friend-meets-host, `link_again.ipp`, state load_again.hpp; DC1 netplay_catchup.cpp:1705 LeaveForState): a copy whose own load counts are why a state was refused loads its
   town once more by the giver's record, by its player's act (kAgain, players AgainWaits, AgainWay), alone, when nothing of its player's or its group's is on, and asks again; once for as long as that record says the same of the town, then it asks on (town-meets).
   Its player stands where it stood. A floor, and Sindain while it burns, hold. Row test_second_session_common_start_after_unlike_loads.
-- The state over a far link (s8-page-diff, `link_pages.ipp`; DC1 PageDiffLink, PageStep): over Steam or to an address on no home network the
+- The state over a far link (s8-page-diff, `link_pages.ipp`; DC1 PageDiffLink, PageStep): to an address on no home network the
   leader offers the list of its state's pages; the copy that comes back takes a state of its own where it stands and says which pages it
   lacks; those alone go, and the set built from them is put as a whole one is. A near link sends the whole set, and so does the offer after a
   refused one. The asks are paced by that link's queue (session AskPace::Follow), so the group's frame messages never wait behind the

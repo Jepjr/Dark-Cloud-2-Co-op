@@ -29,8 +29,8 @@
 //     the Leave of a player it started with (DC1 DCO-142: the host's quit reaches a copy apart);
 //   - a member whose frame is missing and whose link has heard nothing is asked, backing off (kQuietMs), and named gone never
 //     from silence alone (DC1's coop-falsedrop and DCO-877: a slow PC, a long load or a frozen process must not drop anyone):
-//     only when it answers none of five questions and its link says it is closed (link_watch.hpp: no one at its port; Steam's
-//     session closed or failed) or nothing at all came from it for settings().unheard_gone_ms (DC1's 30 s), or held past
+//     only when it answers none of five questions and its link says it is closed (link_watch.hpp: no one at its port)
+//     or nothing at all came from it for settings().unheard_gone_ms (DC1's 30 s), or held past
 //     kHoldMost frames: by the group's leader alone (B4: one copy decides); its out rides the leader's next frame F, and the
 //     silent player's frames are the leader's word to F (at rest after the last one held: kGone), sent to its own copy too,
 //     which is cut off by it. Its Leave heard first, it is named left, not dropped (a close word wins over the silence rule).
@@ -176,8 +176,8 @@ std::size_t             FrameInputBytes();
 
 // The silence rule (C6, s7-leave; s7-drop-hold: DC1's check-in, coop-falsedrop): a member's link that heard nothing (no
 // datagram, no probe's answer) for kQuietMs while its frame is missing is asked five times over 9.5 s (link_watch.hpp, the one rule);
-// it is gone only when none was answered and its link says it is closed (the system's word that no one is at its port, Steam's
-// session closed or failed), or nothing at all came from it for kUnheardGoneMs (UDP cannot tell: DC1's kCheckUnknownSilentMs). A copy never heard from is never named gone by it (it has not arrived: the
+// it is gone only when none was answered and its link says it is closed (the system's word that no one is at its port),
+// or nothing at all came from it for kUnheardGoneMs (UDP cannot tell: DC1's kCheckUnknownSilentMs). A copy never heard from is never named gone by it (it has not arrived: the
 // link's start).
 inline constexpr long long kUnansweredMs = 100; // ... and one outside the group that talks and has not answered this copy, for that long (AskQuiet): till it has, neither asks the other
 
@@ -457,7 +457,7 @@ public:
     bool Lost(PlayerNo player) const, NobodyServes() const, Silent(PlayerNo player) const; void HeardLeaves(wire::PlayerSet leaving); // one of the group this copy was cut off from, gone from here (CutLost); no copy is left that could take it in; nothing heard of its copy past the gone rule; they said they leave
     // Whether the host's copy is given up for gone, asked by link once a frame: the session is over then (the game is the host's save; Jep, 12-28).
     // DC1 parted its friends and let them play on (netplay_link.cpp SilentHostGoneNotice, DCO-877). By the gone rule wherever the two stand: its game
-    // began anew, the system or Steam says its copy is closed, or it is silent past the rule's time (Silent: 30 s, 120 s in a load).
+    // began anew, the system says its copy is closed, or it is silent past the rule's time (Silent: 30 s, 120 s in a load).
     bool HostGone(PlayerNo host);
     // The one question of a player who is away, on any copy: is it still to come back? Not once its copy said it quits, nor once the
     // gone rule named it (the waiting word asks it: link leave_release.cpp WaitingWord; an out by its two halves: LeftElsewhere).

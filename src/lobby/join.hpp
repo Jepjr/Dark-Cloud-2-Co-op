@@ -37,6 +37,7 @@ enum class JoinStage {
     kRefused,  // the host's Hello differs: words says why
     kSame,     // the host's Hello is this copy's: the join goes on (the lobby)
     kUnread,   // what was typed is no address or code: words says so, and what one looks like
+    kNoPort,   // no port of this PC's opens to ask from: words says so
     kNoSeat,   // the host's room has no seat for this copy (lobby room.hpp NoSeatWords): words says so
     kOver,     // the host's lobby ended for this copy (its closed word, its copy gone): words says why, on the title
     kGivenUp,  // the join began and was given up before this copy was in (link TakeOffer: its host left, or went silent a
@@ -94,6 +95,7 @@ void JoinHere(const std::string &address);
 // (join_heard.cpp, so the title's rows never reach the refusal's reader).
 std::optional<JoinAsk> JoinAsking();
 void                   JoinUnread();
+void                   JoinNoPort(); // (no port opens for the ask: it ends, stage kNoPort; the next join tries again)
 void                   JoinAsked(const std::string &host, long asks, bool answered);
 // Link's: the host said that it is there and its Hello is not whole yet: kNoAnswerFrames count from this frame anew.
 void                   JoinHostThere();

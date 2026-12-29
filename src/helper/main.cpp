@@ -164,13 +164,6 @@ std::string Apply(const pipe::Frame &f, coop::helper::SteamApi &steam, std::set<
             return "";
         }
         return "the game's pipe: a lobby key that does not fit";
-    case PipeKind::kCloseSession:
-        if (const std::optional<std::uint64_t> id = pipe::ReadId(f)) {
-            steam.CloseSession(*id);
-            sessions.erase(*id);
-            return "";
-        }
-        return "the game's pipe: a session close that does not fit";
     case PipeKind::kQuit:
         if (const std::optional<std::string> why = pipe::ReadText(f)) {
             return why->empty() ? "the game said quit" : *why;

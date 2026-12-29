@@ -10,7 +10,6 @@
 #include <cstdlib>
 
 #include "coop/core/crashed.hpp"
-#include "coop/transport/steam.hpp"
 #include "coop/wire/writer.hpp"
 #include "coop/core/log_line.hpp"
 
@@ -120,9 +119,6 @@ std::optional<Address> Address::Parse(const char *text, int port) {
 }
 
 std::string Address::Text() const {
-    if (is_steam()) {
-        return "steam:" + std::to_string(steam);
-    }
     char text[32];
     std::snprintf(text, sizeof text, "%u.%u.%u.%u:%u", ip >> 24, (ip >> 16) & 255u, (ip >> 8) & 255u, ip & 255u, static_cast<unsigned>(port));
     return text;
@@ -135,7 +131,7 @@ bool Address::home() const {
 }
 
 std::string Address::LogText() const {
-    return is_steam() || home() ? Text() : "internet:" + std::to_string(port);
+    return home() ? Text() : "internet:" + std::to_string(port);
 }
 
 bool MayAskOutside(const std::string &server) {
@@ -243,21 +239,13 @@ bool Endpoint::alone() const {
 }
 
 Endpoint::~Endpoint() {
-    std::shared_ptr<SteamHelper> steam;
-    {
-        std::lock_guard<std::mutex> hold(lock_);
-        steam = steam_;
-    }
-    if (steam) {
-        steam->SetSink(nullptr); // (the helper's reader calls Handle no more; it still sends what the shaping holds, below)
-    }
     stop_ = true;
     if (reader_.joinable()) {
         clock_->Listening(here_, false);
         JoinOnClock(*clock_, reader_, reader_over_); // (no read of a socket being closed)
     }
     // What the shaping holds is on its way, as a link's datagrams in flight arrive after their sender is gone: each still goes
-    // as it falls due, a Steam link's by the helper (a test's shaped link only, its delay and more at most; s7-lockstep: a
+    // as it falls due (a test's shaped link only, its delay and more at most; s7-lockstep: a
     // copy's last word was lost here). Nothing new is held: no reader calls Handle now.
     while (true) {
         {
@@ -269,7 +257,6 @@ Endpoint::~Endpoint() {
         }
         clock_->SleepMs(1);
     }
-    UseSteam(nullptr);
     closesocket(socket_);
     WSACleanup();
 }
@@ -305,11 +292,7 @@ std::optional<PeerIx> Endpoint::RouteOf(PlayerNo player) const {
 
 LinkStatus Endpoint::Status(PeerIx link) const {
     std::lock_guard<std::mutex> hold(lock_);
-    LinkStatus                  status = links_[link.index()].status;
-    if (status.set && links_[link.index()].address.is_steam() && steam_) {
-        status.steam_session = steam_->SessionState(links_[link.index()].address.steam);
-    }
-    return status;
+    return links_[link.index()].status;
 }
 
 // (lock_ held) A copy behind a relay: of its players the one heard last (a copy names one of them in most of what it says).
@@ -389,23 +372,6 @@ std::optional<PlayerNo> Endpoint::FirstOwnLocked() const {
     return std::nullopt;
 }
 
-// Not under lock_ while the sink changes: the helper's reader holds its sink while it calls Handle, which takes lock_.
-void Endpoint::UseSteam(std::shared_ptr<SteamHelper> helper) {
-    std::shared_ptr<SteamHelper> was;
-    {
-        std::lock_guard<std::mutex> hold(lock_);
-        was = std::move(steam_);
-        steam_ = helper;
-    }
-    if (was && was != helper) {
-        was->SetSink(nullptr);
-    }
-    if (helper) {
-        helper->SetSink([this](std::uint64_t from, const unsigned char *data, std::size_t size) { Handle(data, size, Address::Steam(from)); });
-        coop::LogLine("transport: Steam links through the Steam helper\n");
-    }
-}
-
 void Endpoint::SetOwn(wire::PlayerSet own) {
     std::lock_guard<std::mutex> hold(lock_);
     own_ = own;
@@ -424,19 +390,13 @@ Counts Endpoint::counts() const {
     return counts_;
 }
 
-// The one socket write of the layer (netlint.py: one sendto, here), and the one way to a Steam user: the helper's queue.
+// The one socket write of the layer (netlint.py: one sendto, here).
 // A STUN request and a punch, which are no datagram of the wire's, go out beside it, by the same one write.
 void Endpoint::SendNow(const Address &to, const wire::Datagram &datagram) {
     if (CutLocked()) { // (a test's pulled cable: Cut)
         ++counts_.cut_drop;
         if (cut_lost_) {
             cut_lost_(datagram);
-        }
-        return;
-    }
-    if (to.is_steam()) {
-        if (!steam_ || !steam_->Send(to.steam, datagram, wire::SenderKey())) {
-            ++counts_.steam_unsent;
         }
         return;
     }
@@ -555,7 +515,7 @@ bool Endpoint::StrictNat() const {
 
 void Endpoint::Punch(Address to) {
     std::lock_guard<std::mutex> hold(lock_);
-    if (to.is_steam() || to.ip == 0 || CutLocked()) {
+    if (to.ip == 0 || CutLocked()) {
         return;
     }
     NoteSentLocked(to);

@@ -6,8 +6,7 @@
 //   friend's "Join game" uses; a joiner lists every friend hosting (their games in Steam, an invite accepted in Steam, and
 //   the lobby search by the tag) and joins the lobby the player picked (an accepted invite is a pick of its own); in it, the
 //   lobby's owner is the host to link to.
-//   The link: unreliable datagrams to and from SteamIDs through Valve's relays, so no one forwards a port or types an
-//   address. A session from someone new is taken only from a friend while this copy hosts, or from the host it joined.
+//   The codes: a join code to and from a SteamID through Valve's relays, so no one types one; play itself never goes there. A session from someone new is taken only from a friend while this copy hosts, or from the host it joined.
 // Everything here is the helper's own (LOCAL, lifetime: process): one object in its main, no static state.
 // DC1's netplay_steam_core.* (reuse.md: take); left out: Steam Input (Steam ignores its manifest for app 480), the lobby
 // for two (one lobby of kMaxPlayers), the rate settings of DC1's join pacing (Steam's buffers and its send ceiling kept).
@@ -43,11 +42,10 @@ public:
     void Pick(std::uint64_t lobby, const std::string &tag);
     void LobbySet(const std::string &key, const std::string &value);
 
-    // The link. Send: 1 sent, -1 Steam's send buffer full (a lost datagram, as on a busy link), 0 any other failure.
+    // The codes' way. Send: 1 sent, -1 Steam's send buffer full (a lost datagram, as on a busy link), 0 any other failure.
     // Receive: the next datagram from anyone into out, its sender in from; false when none waits.
     int  Send(std::uint64_t to, const void *data, std::size_t size);
     bool Receive(std::vector<unsigned char> &out, std::uint64_t &from);
-    void CloseSession(std::uint64_t to);
     // Steam's word on the session with a SteamID: its state (wire::pipe::Session) and one line (ping, arrivals, relay).
     wire::pipe::Session SessionOf(std::uint64_t to);
 
