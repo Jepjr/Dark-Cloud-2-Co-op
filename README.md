@@ -62,8 +62,8 @@ click **More info** and then **Run anyway**.
 
 Choose **Multiplayer** on the title screen. The host picks **Host New Game** or **Host Continue** and the lobby shows a code.
 Your friend picks **Join**, then **Code**, and types it in. In the lobby you each name a profile and pick a character, and your
-profile keeps your bag in the host's save. The lobby shows each hero in the clothes they wear: go down from the hero to
-look at each piece.
+profile keeps your bag in the host's save. In the lobby you see each hero in the clothes they wear: go down from your hero, and
+left and right change the piece among those you own.
 
 A code has not been tried between two homes yet. Over the internet the sure way is a VPN such as Tailscale and **Join** by
 **IP address**, which also works on a home network. If a code gets no answer, the host can press Select in the lobby and type
@@ -78,8 +78,7 @@ For split screen, press Start on a second controller in the lobby when it says s
 the game menu first.
 
 **Quit Game**, the last row of the game menu, takes you back to the title. When a friend quits, everyone else plays on, in
-split screen too; when the host quits, the game ends for everyone. If the host's game crashes or loses its connection, each friend is told
-and goes to the title. Quitting saves nothing: you go on from your last save or
+split screen too; when the host quits, the game ends for everyone. If the host's game crashes or loses its connection, each friend is told and goes to the title. Quitting saves nothing: you go on from your last save or
 autosave.
 
 A friend on another version of the mod is told which version each of you has.
