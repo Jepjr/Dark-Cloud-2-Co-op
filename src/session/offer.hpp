@@ -536,8 +536,10 @@ public:
     // the copy asked alone: RestToldTo; answered is the group in the head: RestMovedBy.
     // `refused`, `before`: after an offer whose state did not go in, that offer's number and its word, said until the next head
     // comes (its player stands in the group at rest by it until the leader takes it out).
+    // `trip`: the way there and back in frames, where this copy knows it from before (Lockstep::TripFramesToAll: one that comes back, or
+    // meets). Without it the word went kTripUnsaid frames ahead, and on one PC or a home network that was all its player waited for.
     ArrivalWord(transport::Endpoint &endpoint, wire::PlayerSet own, PlayerNo arriver, wire::PlayerSet leader, int delay,
-                std::uint32_t refused = 0, std::shared_ptr<LoadWord> before = nullptr);
+                std::uint32_t refused = 0, std::shared_ptr<LoadWord> before = nullptr, std::optional<int> trip = std::nullopt);
     void                      Heard(const transport::Received &received); // the reader thread's
     std::shared_ptr<LoadWord> Word() const;                               // made once its head came (nothing before)
 
@@ -549,6 +551,7 @@ private:
     int                       delay_;
     std::uint32_t             refused_;
     std::shared_ptr<LoadWord> before_;
+    std::optional<int>        trip_;
     mutable std::mutex        lock_;
     std::shared_ptr<LoadWord> word_; // (under lock_)
 };

@@ -160,7 +160,7 @@ bool AnchorWanted(const Link &l) {
 // `refused`, `before`: after an offer whose state did not go in here (session ArrivalWord).
 void StartArrivalWord(Link &l, PlayerNo own, std::uint32_t refused = 0, std::shared_ptr<session::LoadWord> before = nullptr) {
     l.arrival_word = std::make_shared<session::ArrivalWord>(*l.endpoint, l.start.own, own, l.leader, std::clamp(l.start.delay, 0, session::kMaxDelay),
-                                                             refused, std::move(before));
+                                                             refused, std::move(before), l.lockstep ? l.lockstep->TripFramesToAll() : std::nullopt);
     std::shared_ptr<session::ArrivalWord> word = l.arrival_word;
     l.endpoint->SetAnswer(transport::Endpoint::Duty::kRest, [word](const transport::Received &received) { word->Heard(received); });
 }
@@ -204,7 +204,7 @@ void SetWord(Link &l) {
         }
     }
     l.word = std::make_shared<session::LoadWord>(*l.endpoint, l.start.own, session::RestMovedBy(head, l.start.own), session::RestToldTo(l.start.own), std::move(own), l.start.delay,
-                                                 head.pads_from + session::kKept - 1, std::nullopt, head.pads_from);
+                                                 head.pads_from + session::kKept - 1, l.lockstep ? l.lockstep->TripFramesToAll() : std::nullopt, head.pads_from);
     std::shared_ptr<session::LoadWord> word = l.word;
     l.endpoint->SetAnswer(transport::Endpoint::Duty::kRest, [word](const transport::Received &received) { word->Heard(received); });
     coop::LogLine("link: arriving: offer %u: this copy's players at rest by its word from frame %lld while it arrives\n", head.number,

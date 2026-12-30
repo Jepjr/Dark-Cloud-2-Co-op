@@ -378,6 +378,8 @@ public:
     bool AwayNow(PlayerNo copy, double frame_ms) const; // it said its players at rest since its last frame message, and that is some frames old
     // The longest round trip to a copy of the group, in frames begun (nothing: none measured): how far a load's word must reach (rest_word.hpp).
     std::optional<int> TripFrames() const;
+    // The same to every copy of the session, for one that comes to a group (offer.hpp ArrivalWord). Nothing where one of them has none yet.
+    std::optional<int> TripFramesToAll() const;
     double FrameMs() const { // the world's frame now
         return settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
     }

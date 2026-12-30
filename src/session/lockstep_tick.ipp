@@ -358,6 +358,20 @@ std::optional<int> Lockstep::TripFrames() const {
     return longest < 0.0 ? std::nullopt : std::optional(static_cast<int>(std::ceil(std::min(longest / frame_ms, static_cast<double>(kMaxDelay)))));
 }
 
+std::optional<int> Lockstep::TripFramesToAll() const {
+    double longest = -1.0;
+    for (PlayerNo copy : AllPlayers()) {
+        if (!settings_.session.Without(settings_.own).Has(copy)) { // (one in another place too: that is whom it comes to)
+            continue;
+        }
+        if (delay_.RoundTrip(copy) < 0.0) {
+            return std::nullopt;
+        }
+        longest = std::max(longest, delay_.RoundTrip(copy));
+    }
+    return longest < 0.0 ? std::nullopt : std::optional(static_cast<int>(std::ceil(std::min(longest / FrameMs(), static_cast<double>(kMaxDelay)))));
+}
+
 bool Lockstep::Live() const {
     return live_at_ >= next_ - 1 && !Behind() && !HeldHere() && !cut_.off;
 }

@@ -814,8 +814,8 @@ wire::PlayerSet RestMovedBy(const OfferHead &head, wire::PlayerSet own) {
 }
 
 ArrivalWord::ArrivalWord(transport::Endpoint &endpoint, wire::PlayerSet own, PlayerNo arriver, wire::PlayerSet leader, int delay,
-                         std::uint32_t refused, std::shared_ptr<LoadWord> before)
-    : endpoint_(endpoint), own_(own), arriver_(arriver), leader_(leader), delay_(delay), refused_(refused), before_(std::move(before)) {}
+                         std::uint32_t refused, std::shared_ptr<LoadWord> before, std::optional<int> trip)
+    : endpoint_(endpoint), own_(own), arriver_(arriver), leader_(leader), delay_(delay), refused_(refused), before_(std::move(before)), trip_(trip) {}
 
 void ArrivalWord::Heard(const transport::Received &received) {
     std::shared_ptr<LoadWord> word;
@@ -833,7 +833,7 @@ void ArrivalWord::Heard(const transport::Received &received) {
                         players.push_back(LoadWord::Own{player, piece->head.pads_from, AtRest(piece->head.before[player.row()])});
                     }
                 }
-                word_ = std::make_shared<LoadWord>(endpoint_, own_, RestMovedBy(piece->head, own_), RestToldTo(own_), std::move(players), delay_, piece->head.pads_from + kKept - 1, std::nullopt, piece->head.pads_from);
+                word_ = std::make_shared<LoadWord>(endpoint_, own_, RestMovedBy(piece->head, own_), RestToldTo(own_), std::move(players), delay_, piece->head.pads_from + kKept - 1, trip_, piece->head.pads_from);
                 coop::LogLine("session: arrival: offer %u's head: this copy's players at rest by its word from frame %lld, said by its "
                               "reader thread\n",
                               piece->number, static_cast<long long>(piece->head.pads_from));
