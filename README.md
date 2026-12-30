@@ -17,10 +17,10 @@ I think a lot of people have divisive opinions on Dark Cloud 2 but it's the one 
 <table>
 <tr><td colspan="2"><img src="https://github.com/user-attachments/assets/6f2966c3-9a03-4fd3-8e71-9d7b5f611a50" alt="fight"><br>I fight on the same floor as my friend.</td></tr>
 <tr><td><img src="https://github.com/user-attachments/assets/bdb0bce4-fdd5-4fdb-a16f-45c484d3f3b0" alt="lobby"><br>My friend joins with a code, and we each pick a hero.</td>
-    <td><img src="https://github.com/user-attachments/assets/b8003956-4eec-4eee-a9a1-dab9bf345331" alt="items"><br>I hand items straight into my friend's bag.</td></tr>
+    <td><img src="https://github.com/user-attachments/assets/22435057-9d2e-41ef-ba15-abddf7b84422" alt="items"><br>I hand items straight into my friend's bag.</td></tr>
 <tr><td><img src="https://github.com/user-attachments/assets/c853c35f-ef6b-4b87-91cd-747a3c39547d" alt="swap"><br>I ask to swap heroes, and we both change.</td>
     <td><img src="https://github.com/user-attachments/assets/66db2849-3584-420d-8796-d90e4a9c064f" alt="revive"><br>I pick my friend up with a Resurrection Powder.</td></tr>
-<tr><td><img src="https://github.com/user-attachments/assets/915e2050-b875-43ca-ba66-72f363179fa5" alt="georama"><br>I build a town with my friend at the same time.</td>
+<tr><td><img src="https://github.com/user-attachments/assets/20cde4cb-72d8-487f-9a79-fe7aef011d80" alt="georama"><br>I build a town with my friend at the same time.</td>
     <td><img src="https://github.com/user-attachments/assets/b3d1486a-aafe-4e5e-9803-764cfdebf4f3" alt="two places"><br>I run to a shop while my friend fights in a dungeon.</td></tr>
 <tr><td><img src="https://github.com/user-attachments/assets/4e84f249-e2b1-4454-ab34-b5b71f41cbeb" alt="spheda"><br>I play Spheda with my friend, each with our own ball.</td>
     <td><img src="https://github.com/user-attachments/assets/75976da0-f279-46a0-ab2c-dd9acd1c499c" alt="fishing"><br>I fish beside my friend, each with a rod.</td></tr>
@@ -105,7 +105,7 @@ I'm already developing separately but compatibly the Monster Badge mod which wil
 
 ## Building
 
-The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 473 recipe files that the
+The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 474 recipe files that the
 build applies to its own copy of the port. 0.2.0 is built against ChronicleTwo `d81b691` (named in `upstream.pin`) with the
 Kazarov commit that one carries, `584cd2e`. The build scripts and the 85 game tests, which run the game without a window, are not
 in this repository, so you can't build it from here.
