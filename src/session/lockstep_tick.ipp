@@ -214,9 +214,10 @@ Due Lockstep::Take() {
         if (const std::optional<OutCommand> asked = AsOut(outcome.command);
             asked && asked->why == OutWhy::kCatchUp && settings_.own.Has(outcome.sender) && (outcome.refusal != Refusal::kNone || settings_.own.Has(asked->player))) {
             CatchUpTaken(asked->player, due.frame, outcome.refusal == Refusal::kNone);
-        } else if (out && settings_.own.Has(out->player) && due.frame < settings_.own_from) {
+        } else if (out && settings_.own.Has(out->player) && due.frame < settings_.own_from && !(group && group->in.Has(out->player) && group->pads_from[out->player.row()] == settings_.own_from)) {
             // (the log's past: a copy that comes back replays its own player's out from its last time with the group; its In
-            // follows in the log, s7-drop-hold)
+            // follows in the log, s7-drop-hold. In by that In already, the out is this stay's: who took it in went and put it out (ComersOut), below the
+            // frame its own input counts from. Passed over, it stood 15 s for the frames of a group it was not in: three-back-flake)
         } else if (out && settings_.own.Has(out->player) && outcome.sender != out->player) { // named gone by another copy, alive
             Cut("player " + std::to_string(outcome.sender.number()) + "'s copy took this copy's player " + std::to_string(out->player.number()) +
                     " out at frame " + std::to_string(due.frame),
