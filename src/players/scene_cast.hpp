@@ -34,6 +34,13 @@ constexpr bool OfStory(std::string_view pack) {
     return !pack.starts_with("dungeon/") && NamedFor(FileStem(pack)).has_value();
 }
 
+// Who is the hero of a story scene that shows one: the player who plays it, here; the game's own, put into the body of whom the scene runs as; or the scene
+// waits, asked for by a player (a talk, a spot), for whoever plays it elsewhere.
+enum class SceneHero : unsigned char { kPlayers, kGames, kWaits };
+constexpr SceneHero SceneHeroFor(bool played, bool here, bool can_wait) {
+    return played && here ? SceneHero::kPlayers : played && can_wait ? SceneHero::kWaits : SceneHero::kGames;
+}
+
 struct SceneCast {
     bool on = false;
 

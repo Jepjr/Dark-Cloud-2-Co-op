@@ -1451,6 +1451,7 @@ void LeaveBody(PlayerNo player) {
         MenuParts(player);
         return;
     }
+    SceneLosesBody(player);
     rod::Leaves(player); // (while its body and its values are here)
     entrance::GoesOut(player); // (its walk in too, whichever way it leaves)
     MenuParts(player);   // (one named gone by a drop may play on by itself, and its bag is told: StepOut)

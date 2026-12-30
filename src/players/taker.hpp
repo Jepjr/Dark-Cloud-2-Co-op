@@ -56,8 +56,10 @@ bool SceneIsEveryones(bool taken);
 // began or as it runs (event_asked.hpp), or it is a floor's opening with a scene of the story's (FloorArrives).
 // EventGoesOn: its script is over and the next one of it is asked and not begun.
 bool EventIsScene();
-// The place's event lacks its hero, who could not be loaded: no wait for a motion of its script may go on (scene_fails.hpp).
+// The place's event lacks its hero, who could not be loaded or left: no wait for a motion of its script may go on (scene_fails.hpp).
 bool SceneHasNoHero();
+// A player leaves the place, its body still here (bodies.cpp LeaveBody): the event that runs as that one ends for who is left.
+void SceneLosesBody(PlayerNo player);
 // Whether a scene is shown that has its heroes in it by itself, and this player's body is not the one it runs as: it is not drawn, its player watches (Jep,
 // 12-28). A story scene puts one hero's motions on "the player" and loads the other if it shows that one, or hides "the player" and loads both.
 bool AsideInScene(PlayerNo player);

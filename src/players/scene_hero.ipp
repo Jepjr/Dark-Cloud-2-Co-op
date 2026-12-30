@@ -103,7 +103,7 @@ bool SceneHeroIn(PlayerNo player, HeroId hero) {
     if (in && g_place.place == Place::kDungeon) {
         LoadBank(player, body);
     }
-    Say("players: scene: it is hero %d's, whom nobody plays: player %d watches (%s)", hero.chr_no(), player.number(), in ? "loaded" : "NOT loaded: it ends");
+    Say("players: scene: it is hero %d's, whom no player here plays: player %d watches (%s)", hero.chr_no(), player.number(), in ? "loaded" : "NOT loaded: it ends");
     return in;
 }
 

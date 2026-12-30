@@ -266,7 +266,7 @@ void FloorSceneBegins(int event_no) {
 // The story scene the event would start, made its hero's (the taker's slot); true: its hero plays, but not here. Only an event a player
 // asked for (a talk, a spot) is held: it can be asked again. One the place starts by itself (an arrival: after a door, a map jump)
 // is asked once and may place the player and fade the screen in, and one that goes on in another script has begun: each runs, as its
-// hero's if that one is here. One whose hero nobody plays runs with the game's own (SceneHeroIn). A place whose arrival has a scene takes everyone in (StoryDoor).
+// hero's if that one is here. One whose hero nobody plays, or somebody elsewhere, runs with the game's own (SceneHeroIn). A place whose arrival has a scene takes everyone in (StoryDoor).
 bool StoryHeld(int event_no, bool can_wait) {
     const SceneFor scene = SceneOf(event_no);
     const unsigned persons = scene.persons;
@@ -300,7 +300,8 @@ bool StoryHeld(int event_no, bool can_wait) {
         if (!plays(player)) {
             continue;
         }
-        if (InPlace(player)) {
+        const SceneHero hero = SceneHeroFor(true, InPlace(player), can_wait);
+        if (hero == SceneHero::kPlayers) {
             if (was != player) {
                 LogLine("players: story event %d, set off by player %d, runs as hero %d's, player %d", event_no, was ? was->number() : 0, person, player.number());
                 g_event_takers.asker = was; // (a gate's scene is its hero's, the way through it who took it's; nobody's: everyone's)
@@ -310,7 +311,8 @@ bool StoryHeld(int event_no, bool can_wait) {
             g_event_takers.held_story = -1;
             return false;
         }
-        if (!can_wait) {
+        if (hero == SceneHero::kGames) {
+            HerosSceneBegins(event_no, persons);
             return false;
         }
         if (g_event_takers.held_story != event_no) {
@@ -667,6 +669,21 @@ bool AsideInScene(PlayerNo player) {
     }
     const std::optional<PlayerNo> taker = EventTakerNow(), as = taker ? taker : ResidentPlayer();
     return as && as != player && (g_event_takers.cast.on || !BodyShown(*as)); // (one that hides "the player" loads each hero it shows itself)
+}
+
+void SceneLosesBody(PlayerNo player) {
+    if (Plain() || EventIn() || !SceneShown()) {
+        return;
+    }
+    const std::optional<PlayerNo> taker = EventTakerNow(), as = taker ? taker : ResidentPlayer();
+    const bool                    was = g_event_takers.ends.on;
+    g_event_takers.ends.BodyLeaves(as, player);
+    if (g_event_takers.ends.on && !was) {
+        LogLine("players: the scene runs as player %d, who leaves: it ends", player.number());
+    }
+    if (CActionChara *const body = as == player ? BodyOf(player) : nullptr; body != nullptr) {
+        body->DeleteExtMotion(); // (the scene's motions lie in the event's memory, and its script takes them off "the player", another by then)
+    }
 }
 
 bool SceneHasNoHero() {

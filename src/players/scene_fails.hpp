@@ -5,15 +5,20 @@
 #pragma once
 
 #include <algorithm>
+#include <optional>
+
+#include "coop/core/player_types.hpp"
 
 namespace coop {
 
 // The event that runs, over all its scripts.
 struct SceneEnds {
-    bool on = false; // its hero could not be loaded
+    bool on = false; // its hero could not be loaded, or left with its player
 
     constexpr void Begins() { on = false; }
     constexpr void HeroLoaded(bool in) { on = on || !in; }
+    // A player leaves the place (a quit, a cut, a line fallen silent), its body with it. runs_as: whose body the scene has as "the player".
+    constexpr void BodyLeaves(std::optional<PlayerNo> runs_as, PlayerNo goes) { on = on || runs_as == goes; }
     // Whether the game's skip starts now. can: the script lets this part be skipped, and no skip runs (a script may have several such parts).
     constexpr bool Skips(bool can) const { return on && can; }
 };
