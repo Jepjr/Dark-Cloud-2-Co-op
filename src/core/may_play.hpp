@@ -48,14 +48,22 @@ struct OutfitBox {
     float                       shows = 1.0f; // how much of the character's height is seen from near
     float                       wide = 0.0f; // ... and how wide the piece is there, in the same: all of it is in the frame, beside the boxes
 };
-struct OutfitPiece {
-    std::string name;
-    bool        worn = false;
+inline constexpr int kOutfitBoxesMost = 4; // boxes a character has at most
+// Whose clothes are asked about before the game begins: the profile its player picked, whether it is the host's own (a save whose bag no profile is known to
+// have is the host's), and whether the game is a new one, whose pieces are the game's own offer and not a bag's.
+struct Wearer {
+    std::string profile;
+    bool        host = false, new_game = false;
 };
-// By a pick's number, as the lobby has it (-1: none yet, no boxes). Pieces: which the character may wear in this box, what it has on among them.
-std::vector<OutfitBox>   OutfitOf(int number);
-std::vector<OutfitPiece> OutfitPieces(int number, int box, const WornItems &worn);
-void GameAnswersOutfit(std::vector<OutfitBox> (*boxes)(Character), std::vector<OutfitPiece> (*pieces)(Character, int box, const WornItems &worn)); // (players' start alone)
+// By a pick's number, as the lobby has it (-1: none yet, no boxes).
+std::vector<OutfitBox> OutfitOf(int number);
+std::string            OutfitWorn(int number, int box, const WornItems &worn); // the name of what is on there
+// On the copy that has the game (the host's): whether the player has another piece for this box; and the change, so many pieces on or back in their order,
+// the piece taken off going where the new one was. False: nothing was changed.
+bool OutfitMayChange(int number, int box, const Wearer &who);
+bool OutfitStep(int number, int box, int steps, const Wearer &who);
+void GameAnswersOutfit(std::vector<OutfitBox> (*boxes)(Character), std::string (*worn)(Character, int, const WornItems &), bool (*may)(Character, int, const Wearer &),
+                       bool (*step)(Character, int, int, const Wearer &)); // (players' start alone)
 
 // The same of a pick's number, as the lobby and the wire have it; -1 (none yet) may not.
 inline bool MayPlay(int number, const Playing &game) {

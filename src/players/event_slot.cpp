@@ -1819,6 +1819,9 @@ int CoopSeamTextureElsewhere(const mgCTextureManager *manager, int block, int as
     if (asked < 0 && manager == &mgTexManager && coop::MenuAsideHides(block)) {
         return 1; // (a hero change runs beside this copy's open menu, whose pages have pictures of the same names)
     }
+    if (asked < 0 && manager == &mgTexManager && coop::ModelBlockHidden(block)) {
+        return 1; // (the lobby loads a model beside the ones that stand there)
+    }
     if (asked < 0 && manager == &mgTexManager && coop::AnotherBodysBlock(block)) {
         return 1; // (a body's pictures are its own: of two who are one hero for a moment, as they trade, too)
     }

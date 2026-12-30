@@ -37,6 +37,9 @@ void WriteLobbySay(wire::Writer &w, const LobbySay &say) {
     w.put(say.who);
     w.put(say.asker);
     w.put(say.door);
+    for (const std::int8_t steps : say.pieces) {
+        w.put(steps);
+    }
 }
 
 std::optional<LobbySay> ReadLobbySay(wire::Reader &r) {
@@ -50,6 +53,9 @@ std::optional<LobbySay> ReadLobbySay(wire::Reader &r) {
     say.who = r.take<std::uint64_t>("lobby say: who");
     say.asker = r.take<std::uint64_t>("lobby say: asker");
     say.door = r.take<std::uint16_t>("lobby say: door");
+    for (std::int8_t &steps : say.pieces) {
+        steps = r.take<std::int8_t>("lobby say: pieces"); // (any count: only its change is read)
+    }
     r.fits(say.asker == 0 || say.who != say.asker, "lobby say: asks for itself", 0);
     r.fits(say.asker == 0 || say.who != 0 || (!say.ready && !say.bye && say.door == 0), "lobby say: a choice of nobody's", 0);
     r.fits(say.door == 0 || (say.who != 0 && !say.ready && !say.bye), "lobby say: a door with a choice", say.door);
@@ -68,6 +74,7 @@ void WriteLobbyRoom(wire::Writer &w, const LobbyRoom &room) {
         PutName(w, seat.name);
         w.put(static_cast<std::int8_t>(seat.hero));
         w.put(static_cast<std::int8_t>(seat.hover));
+        w.put(seat.changes);
     }
     w.put(static_cast<std::uint8_t>(room.yours));
     w.put(static_cast<std::uint8_t>(room.start ? 1 : 0));
@@ -102,6 +109,8 @@ std::optional<LobbyRoom> ReadLobbyRoom(wire::Reader &r) {
         seat.name = TakeName(r, seat.state != SeatState::kReady, "lobby room: seat name"); // (a choosing player may be unnamed yet)
         seat.hero = TakeHero(r, "lobby room: seat hero");
         seat.hover = TakeHero(r, "lobby room: seat hover");
+        seat.changes = r.take<std::uint8_t>("lobby room: seat changes");
+        r.fits(seat.changes < 1u << kOutfitBoxesMost, "lobby room: seat changes", seat.changes);
         r.fits(!open || (seat.name.empty() && seat.hero == -1 && seat.hover == -1), "lobby room: an open seat with a player", seat.hero);
         r.fits(seat.state != SeatState::kReady || seat.hover == seat.hero, "lobby room: ready on another hero than its hover", seat.hover);
         r.fits(seat.state != SeatState::kReady || seat.hero >= 0, "lobby room: ready with no hero", seat.hero);

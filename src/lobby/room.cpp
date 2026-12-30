@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "coop/lobby/game_api.hpp"
+#include "coop/lobby/host.hpp"
 #include "coop/lobby/join.hpp"
 #include "coop/lobby/lobby.hpp"
 #include "coop/lobby/local_seats.hpp"
@@ -41,7 +42,36 @@ void Note(const std::string &text) {
     SessionLine("room: note: " + text);
 }
 
+// Whose clothes a seat's are, for the game's own answer.
+Wearer WearerOf(int seat) {
+    return {SeatOf(seat).name, seat == g_room.room.yours, Host().new_game};
+}
+
+// Before the game begins, on the host's copy: a seat that chooses changes the clothes of the hero it is on, unless another seat has that hero.
+bool Changes(int seat) {
+    const LobbySeat &at = SeatOf(seat);
+    return g_room.role == RoomRole::kHost && !g_room.begun && !g_room.room.start && at.state == SeatState::kChoosing && at.hover >= 0 && !HeroHolder(at.hover, seat);
+}
+
+// A seat's say heard: the pieces it asks for past those it has asked for. On another hero than before, or heard for the first time, the count is begun anew.
+std::array<int, kOutfitBoxesMost> StepsSaid(int seat, const session::LobbySay &say) {
+    RoomNow::Stepped                 &before = g_room.stepped[seat - 1];
+    std::array<int, kOutfitBoxesMost> steps{};
+    for (std::size_t box = 0; box < steps.size() && before.hero == say.hero; ++box) {
+        steps[box] = static_cast<std::int8_t>(static_cast<std::uint8_t>(say.pieces[box]) - static_cast<std::uint8_t>(before.pieces[box]));
+    }
+    before = {say.hero, say.pieces};
+    return steps;
+}
+
 } // namespace
+
+bool RoomMayChange(int seat, int box) {
+    if (seat < 1 || seat > kMaxPlayers || box < 0 || box >= kOutfitBoxesMost) {
+        return false;
+    }
+    return g_room.role == RoomRole::kHost ? Changes(seat) && OutfitMayChange(SeatOf(seat).hover, box, WearerOf(seat)) : (SeatOf(seat).changes >> box & 1) != 0;
+}
 
 void RoomNote(const std::string &text) {
     Note(text);
@@ -250,6 +280,7 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
     }
     ++g_room.heard;
     LobbySeat &taken = SeatOf(seat);
+    const std::array<int, kOutfitBoxesMost> steps = StepsSaid(seat, say);
     taken.hover = MayPlay(say.hero, RoomPlaying()) ? say.hero : -1; // (whatever is refused below, its slot shows the hero its player is on)
     // A profile is one seat's (DC1 coop_lobby_profiles.ipp Name, NameInUse: one bag per profile), spelt as the host keeps it.
     const std::string name = ProfileSpelling(say.profile);
@@ -283,6 +314,11 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
     if (!say.ready) {
         taken.state = SeatState::kChoosing;
         taken.hero = -1;
+        for (int box = 0; box < kOutfitBoxesMost; ++box) {
+            if (steps[static_cast<std::size_t>(box)] != 0 && Changes(seat)) {
+                OutfitStep(taken.hover, box, steps[static_cast<std::size_t>(box)], WearerOf(seat));
+            }
+        }
         return true;
     }
     if (const std::optional<int> holder = HeroHolder(say.hero, seat)) {
@@ -299,6 +335,11 @@ bool RoomTake(int seat, const session::LobbySay &say, std::string *why) {
 session::LobbyRoom RoomFor(int seat) {
     session::LobbyRoom room = g_room.room;
     room.yours = seat;
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        for (int box = 0; box < kOutfitBoxesMost; ++box) {
+            room.seats[static_cast<std::size_t>(s - 1)].changes |= static_cast<std::uint8_t>(RoomMayChange(s, box) ? 1u << box : 0u);
+        }
+    }
     for (int number = 0; number < Character::kCount; ++number) {
         if (MayPlay(number, {kMaxPlayers, room.monica_met})) {
             room.may |= 1u << number;
@@ -320,6 +361,7 @@ void RoomLeave(int seat, bool lost) {
     if (seat >= 1 && seat <= kMaxPlayers && seat != g_room.room.yours && SeatOf(seat).state != SeatState::kOpen) {
         Note(SeatName(seat) + (lost ? " lost connection." : " left.")); // (DC1 coop_lobby_seats.ipp Leave; messages.ipp kSilence)
         SeatOf(seat) = LobbySeat{};
+        g_room.stepped[seat - 1] = {};
         if (g_room.role == RoomRole::kHost && g_room.mine.hero >= 0 && !MayPlay(g_room.mine.hero, RoomPlaying())) { // (alone again: Monica is not offered)
             session::LobbySay mine = g_room.mine;
             mine.hero = NextPlayable(-1, 1, RoomPlaying());

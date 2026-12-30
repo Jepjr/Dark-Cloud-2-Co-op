@@ -195,6 +195,7 @@ void CoopRecolour(std::vector<std::vector<std::uint8_t>> &levels, std::vector<st
 #include "effscript.hpp" // CEffectScriptMan::Draw: a script's effects in an own event's slot (event_slot.cpp); with it dng_main.hpp's BuffStageSubChara, dataread.hpp's GetCurrentDir and SetCurrentDir, mgCMemory's stShareBuffer
 #include "sphida.hpp"
 #include "subgame.hpp"
+#include "title.hpp" // CostumeOptionEnv: what a new game offers to wear (outfit.cpp)
 #include "userdata.hpp"
 #include "inventmn.hpp"
 #include "coop/state/map_numbers.hpp"

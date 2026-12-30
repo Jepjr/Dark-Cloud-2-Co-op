@@ -328,7 +328,12 @@ void StepSeat(int seat, int push) {
         Choose(row, seat, false); // (the room has the hero it is on: its slot on a friend's copy)
         g_seats.sound = LocalSound::kCursor;
     } else if (move_x != 0 && now.row > 1) {
-        g_seats.sound = LocalSound::kRefused; // (its box holds the piece that is on alone)
+        const int box = now.row - 2;
+        g_seats.sound = RoomMayChange(seat, box) ? LocalSound::kCursor : LocalSound::kRefused; // (its box holds the piece that is on alone)
+        if (g_seats.sound == LocalSound::kCursor) {
+            now.say.pieces[static_cast<std::size_t>(box)] = static_cast<std::int8_t>(now.say.pieces[static_cast<std::size_t>(box)] + move_x);
+            Choose(row, seat, false);
+        }
     } else if (move_x != 0) {
         const std::vector<std::string> list = Profiles(seat);
         const auto                     count = static_cast<int>(list.size());

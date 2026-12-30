@@ -45,6 +45,9 @@ int RoomMonster(int number);
 // What a hero wears in this room's game, by its number (core may_play.hpp GamesWorn): on a joiner's copy, whose own game is a New Game's till it is in the
 // host's, as the host says it; from there on its own game has the host's world. kWornUnknown: no hero, or not said yet.
 WornItems RoomWorn(int number);
+// Whether the player of that seat has another piece for a box of the hero it is on (core may_play.hpp OutfitOf), before the game begins: on a joiner's copy as the
+// host says it. A press for one is said with its choice (session LobbySay::pieces), and the host puts it on (RoomTake).
+bool RoomMayChange(int seat, int box);
 // A joiner's answer to a room the host said with no seat of its own (yours 0): what its title's window says, with the reason where it is
 // the characters that ran out; nothing for a room with its seat. One rule for the joiner's room (RoomHeard) and a test's third ask (testhooks lobby_row.cpp).
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room);
@@ -57,6 +60,11 @@ struct RoomNow {
     session::LobbySay   mine;      // this copy's own choice
     long                heard = 0; // rooms heard (a joiner) or says taken (the host)
     bool                begun = false; // Start opened the link
+    struct Stepped { // the host's: the pieces a seat has asked for so far, on which hero (-1: none heard)
+        int hero = -1;
+        std::array<std::int8_t, kOutfitBoxesMost> pieces{};
+    };
+    Stepped             stepped[kMaxPlayers];
     JoinWait            waits[kMaxPlayers] = {}; // by seat, in a game under way: ready, why its start waits (RoomWaits)
     long                refused = 0;   // this copy's Ready refused, its hero another seat's: its want cleared (view's refusal)
     std::string         note;          // the host's last note (view shows it in the window for a while: DC1's 180 frames)

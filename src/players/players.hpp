@@ -317,6 +317,10 @@ struct OpenMenuPart {
 void SetOpenMenu(const OpenMenuPart &menu);
 void MenuOpens();         // this copy's own menu opens next (before its arguments are its own): how another menu is to find the globals
 bool MenuMayStandAside(); // whether the open menu can be put by: the exe's list of the menu's globals is there, and blocks for the change's pictures
+// The lobby's models: while one loads, the texture blocks of the others standing there, whose pictures have the same names (a hero in its old clothes and in
+// its new ones): no look by name finds one of them. Empty: none.
+void HideModelBlocks(std::vector<int> blocks);
+bool ModelBlockHidden(int block);
 bool AnotherBodysBlock(int block); // the block has another body's pictures than the one that loads now, or whose player's pass runs
 bool MenuAsideHides(int block); // a texture block of the menu put by: no look by a picture's name finds it
 inline constexpr int kMenuBlocks = 16; // the texture blocks of one menu (dng_main.cpp, editloop.cpp: tex_block_num)

@@ -71,6 +71,9 @@ struct LobbySay {
     // An asker's word of the way to that player's own copy, which has no seat yet: the port the internet sees it at (its router's), at the asker's own
     // address, so that the host's router lets it in (session punch_list.hpp; DC1 DCO-4231). No seat is asked for by it. 0: none said.
     std::uint16_t door = 0;
+    // By box of its hero (core may_play.hpp OutfitOf): how many pieces on (or back) its player has asked for since it came, a count that goes round: said
+    // again and again, each step is taken once (lobby room.cpp StepsSaid).
+    std::array<std::int8_t, kOutfitBoxesMost> pieces{};
     friend bool operator==(const LobbySay &, const LobbySay &) = default;
 };
 
@@ -81,6 +84,7 @@ struct LobbySeat {
     std::string name; // the profile's (empty while open; may be empty while choosing, before a new profile is named)
     int         hero = -1;
     int         hover = -1;
+    std::uint8_t changes = 0; // the boxes of the hero it is on that it has another piece for, a bit each (the host's word: RoomFor)
     friend bool operator==(const LobbySeat &, const LobbySeat &) = default;
 };
 

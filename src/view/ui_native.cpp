@@ -1751,7 +1751,8 @@ namespace {
 constexpr int   kModelHeroes = 2;             // Maximilian and Monica, as core may_play.hpp (the game's USER_CHARA_MAX, _MONICA)
 constexpr int   kModels = Character::kCount;  // ... and who is no hero, a monster's model each
 constexpr int   kModelBlock = 3;              // the screen's texture block of its model; each further one's is the next (free: MenuCostumeInit; it has 16)
-static_assert(kModelBlock + kModels <= 16);
+constexpr int   kRooms = kModels + 1;         // a room each, and one a hero is loaded in anew while it still stands
+static_assert(kModelBlock + kRooms <= 16);
 constexpr int   kMonsterBlocks = 0x6400;      // CONST. The memory the game's menus give a monster's model (menuchr.cpp monster_body_blocks; copies.tsv)
 constexpr float kMonsterTall = 18.3f;         // CONST. The Badge Box's monsters all have a body of 5.8 (MonsterScaleCheck): the box's height in that (mockup 1228\6)
 constexpr float kTallPerBodyHeight = 1.664f;  // CONST. A hero's height to the top of the hat in its body_height (the port's menu_world.cpp)
@@ -1767,27 +1768,54 @@ struct HeroRoom {
     }
 };
 struct HeroModels {
-    HeroRoom     *room[kModels]{}; // (0: the screen's own, never made)
+    HeroRoom     *room[kRooms]{}; // (0: the screen's own, never made)
+    int           at[kModelHeroes]{0, 1}; // the room each hero stands in (who is no hero has the room of its number), and the one that is free
+    int           spare = kModels;
     bool          ready[kModels]{};
     int           monster[kModels]{};   // the monster in the room of one who is no hero (ready), or that would not load; kNoMonster: none (HeroModelsForget, at each opening)
     WornItems     worn[kModelHeroes]{}; // what each hero was last loaded in (HeroModelLoads)
     int           reads = 0;            // the one of those whose file is being read, beside the screen's own load (0: none)
-    int           loading = 0;          // the hero whose load runs into its room (0: none)
+    int           loading = -1;         // the hero whose load runs (-1: none), and the room it is loaded in
+    int           into = 0;
     CActionChara *own[MENU_CHARA_LOAD_MAX]{}; // the screen's bodies while it does
     int           own_block = 0;
 };
 // LOCAL, lifetime: process. The heroes' models of this copy's lobby.
 HeroModels g_heroes;
 
+// The pictures of the models that stand there are hidden from one that loads in the room of that texture block (a room's block is the screen's by its place).
+void HideStanding(const CMenuCostumeSel &screen, int block) {
+    std::vector<int> blocks;
+    for (int i = 0; i < kRooms; ++i) {
+        if (const int each = screen.tex_block[kModelBlock + i]; each > 0 && each != block) {
+            blocks.push_back(each);
+        }
+    }
+    if (g_heroes.own_block != block && g_heroes.loading >= 0 && g_heroes.into != 0) {
+        blocks.push_back(g_heroes.own_block);
+    }
+    HideModelBlocks(std::move(blocks));
+}
+
+int RoomOf(int number) {
+    return number < kModelHeroes ? g_heroes.at[number] : number;
+}
+
 // A load that ended: the screen has its own bodies, texture block and hero again.
 void HeroLoaded(CMenuCostumeSel &screen) {
-    const int hero = std::exchange(g_heroes.loading, 0);
+    const int hero = std::exchange(g_heroes.loading, -1), room = g_heroes.into;
     // (the trail behind a swung weapon is one for the whole menu: the next load would take it from under this body)
-    CActionChara &body = g_heroes.room[hero]->body();
+    CActionChara &body = room != 0 ? g_heroes.room[room]->body() : *MenuActionChara[0];
     dc2::character::ReleaseResource(body, dc2::character::ResourceChannel::Sword, 0);
     body.sword_effect[0] = nullptr;
-    std::copy(std::begin(g_heroes.own), std::end(g_heroes.own), MenuActionChara);
-    screen.tex_block[kModelBlock] = g_heroes.own_block;
+    if (room != 0) {
+        std::copy(std::begin(g_heroes.own), std::end(g_heroes.own), MenuActionChara);
+        screen.tex_block[kModelBlock] = g_heroes.own_block;
+    }
+    if (room != g_heroes.at[hero]) { // (it stands in its new clothes from here: the room it stood in is the free one)
+        g_heroes.spare = std::exchange(g_heroes.at[hero], room);
+    }
+    HideModelBlocks({});
     screen.chara = USER_CHARA_MAX;
     screen.chara_data = GetUserDataMan()->GetCharaDataPtr(USER_CHARA_MAX);
     MenuLoadInfo.chara_no = USER_CHARA_MAX;
@@ -1796,12 +1824,12 @@ void HeroLoaded(CMenuCostumeSel &screen) {
 
 // Each frame of the screen's, the lobby's or not: its load as it stands, and the heroes' step (the screen steps its own model).
 void HeroModelsFrame(CMenuCostumeSel &screen, int load_phase) {
-    if (g_heroes.loading != 0 && load_phase >= 4) {
+    if (g_heroes.loading >= 0 && load_phase >= 4) {
         HeroLoaded(screen);
     }
-    for (int hero = 1; hero < kModels; ++hero) {
-        if (g_heroes.ready[hero]) {
-            g_heroes.room[hero]->body().Step();
+    for (int number = 0; number < kModels; ++number) {
+        if (const int room = RoomOf(number); g_heroes.ready[number] && room != 0) {
+            g_heroes.room[room]->body().Step();
         }
     }
 }
@@ -1854,7 +1882,9 @@ void MonsterReads(CMenuCostumeSel &screen) {
     CActionChara &body = g_heroes.room[number]->body();
     CActionChara *parts[MENU_CHARA_LOAD_MAX]{&body};
     const auto    began = std::chrono::steady_clock::now();
+    HideStanding(screen, screen.tex_block[kModelBlock + number]);
     MenuMonsterLoadBGCheck(MenuCharaBuild2, parts, screen.tex_block[kModelBlock + number], -1);
+    HideModelBlocks({});
     char stands[] = "\x97\xA7\x82\xBF"; // (CONST: the motion every body stands in)
     const float raw = body.GetBodyHeight();
     body.SetPosition(screen.chara_pos);
@@ -1874,12 +1904,14 @@ void HeroModelsForget() {
     std::fill(std::begin(g_heroes.monster), std::end(g_heroes.monster), kNoMonster);
     // (the screen's own load, which the seam is not told of, dresses Maximilian by this game's record)
     g_heroes.worn[0] = GamesWorn(*Character::FromNumber(0));
-    g_heroes.loading = g_heroes.reads = 0;
+    g_heroes.at[0] = 0, g_heroes.at[1] = 1, g_heroes.spare = kModels;
+    g_heroes.loading = -1, g_heroes.reads = 0;
+    HideModelBlocks({});
 }
 
 void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const int, Character::kCount> monsters, std::span<const int> on_cards,
                     std::span<const WornItems, Character::kHeroes> worn) {
-    if (*load_phase < 4 || g_heroes.loading != 0) {
+    if (*load_phase < 4 || g_heroes.loading >= 0) {
         return;
     }
     g_heroes.ready[0] = true; // (the screen takes keys once its own model is there)
@@ -1887,33 +1919,32 @@ void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const 
         MonsterReads(screen);
         return;
     }
-    for (int hero = 0; hero < kModelHeroes; ++hero) { // (the host's word of what they wear came after the load, or it changed)
-        if (g_heroes.ready[hero] && worn[hero] != kWornUnknown && worn[hero] != g_heroes.worn[hero]) {
-            g_heroes.ready[hero] = false;
-        }
+    int hero = static_cast<int>(std::find(g_heroes.ready, g_heroes.ready + kModelHeroes, false) - g_heroes.ready);
+    for (int each = 0; hero == kModelHeroes && each < kModelHeroes; ++each) { // (its clothes changed, or the host's word of them came after the load)
+        hero = worn[each] != kWornUnknown && worn[each] != g_heroes.worn[each] ? each : hero;
     }
-    const auto heroes = std::span(g_heroes.ready).first<kModelHeroes>();
-    const int  hero = static_cast<int>(std::ranges::find(heroes, false) - heroes.begin());
     if (hero == kModelHeroes) {
         if (const int number = NextMonster(monsters, on_cards); number != 0) {
             MonsterBegin(screen, number, monsters[number]);
         }
         return;
     }
-    if (hero != 0 && g_heroes.room[hero] == nullptr) {
-        g_heroes.room[hero] = new HeroRoom;
+    const int room = g_heroes.ready[hero] ? g_heroes.spare : g_heroes.at[hero]; // (one who stands there stands till it is there in the new ones)
+    if (room != 0 && g_heroes.room[room] == nullptr) {
+        g_heroes.room[room] = new HeroRoom;
     }
-    for (int i = 0; hero != 0 && i < MENU_CHARA_LOAD_MAX; ++i) { // (Maximilian's are the screen's own)
-        g_heroes.room[hero]->parts[i].Initialize(nullptr);
-        g_heroes.own[i] = std::exchange(MenuActionChara[i], &g_heroes.room[hero]->parts[i]);
+    for (int i = 0; room != 0 && i < MENU_CHARA_LOAD_MAX; ++i) { // (room 0 is the screen's own)
+        g_heroes.room[room]->parts[i].Initialize(nullptr);
+        g_heroes.own[i] = std::exchange(MenuActionChara[i], &g_heroes.room[room]->parts[i]);
         // As much as the game's own menu gives the part: the port counts a skin's memory a little short (Monica's boots did not load:
         // "model arena exhausted"), which its menu never meets, its parts having their fixed sizes (menuchr.cpp MenuMemoryAdjust).
-        RoomFor(*g_heroes.room[hero], i, MenuActionCharaBuffer[i].stack_size);
+        RoomFor(*g_heroes.room[room], i, MenuActionCharaBuffer[i].stack_size);
     }
-    if (hero != 0) {
-        g_heroes.own_block = std::exchange(screen.tex_block[kModelBlock], screen.tex_block[kModelBlock + hero]);
+    if (room != 0) {
+        g_heroes.own_block = std::exchange(screen.tex_block[kModelBlock], screen.tex_block[kModelBlock + room]);
     }
-    g_heroes.loading = hero;
+    g_heroes.loading = hero, g_heroes.into = room;
+    HideStanding(screen, screen.tex_block[kModelBlock]);
     // The screen's own load, as its Monica change begins it (CMenuCostumeSel::KeyStep's step 1, answer yes; copies.tsv).
     screen.chara = static_cast<s16>(hero);
     MenuLoadInfo.chara_no = static_cast<s8>(hero);
@@ -1940,9 +1971,18 @@ void HeroModelsCut() {
 }
 
 namespace {
-// A hero's body as it stands on the screen (nullptr: not there); while another hero loads the screen's own bodies are set aside.
+// The screen's own bodies and texture block are set aside: a hero loads in a room of ours.
+bool OwnAside() {
+    return g_heroes.loading >= 0 && g_heroes.into != 0;
+}
+
+// A hero's body as it stands on the screen (nullptr: not there).
 CActionChara *BodyOf(int hero) {
-    return !HeroModelReady(hero) ? nullptr : hero != 0 ? &g_heroes.room[hero]->body() : g_heroes.loading != 0 ? g_heroes.own[0] : MenuActionChara[0];
+    if (!HeroModelReady(hero)) {
+        return nullptr;
+    }
+    const int room = RoomOf(hero);
+    return room != 0 ? &g_heroes.room[room]->body() : OwnAside() ? g_heroes.own[0] : MenuActionChara[0];
 }
 
 float TallOf(int hero, const CActionChara &body) {
@@ -2034,7 +2074,7 @@ Box HeroModel(int hero, const Box &box, float light) {
         slot[3][k] = want[k] - (at[0] * slot[0][k] + at[1] * slot[1][k] + at[2] * slot[2][k]);
     }
     mgSetViewMatrix(slot, eye);
-    mgTexManager.ReloadTexture(hero == 0 && g_heroes.loading != 0 ? g_heroes.own_block : screen->tex_block[kModelBlock + hero], static_cast<sceVif1Packet *>(nullptr));
+    mgTexManager.ReloadTexture(RoomOf(hero) == 0 && OwnAside() ? g_heroes.own_block : screen->tex_block[kModelBlock + RoomOf(hero)], static_cast<sceVif1Packet *>(nullptr));
     float directions[4][4], colours[4][4], ambient[4];
     mgGetLight(directions, colours);
     mgGetAmbient(ambient);

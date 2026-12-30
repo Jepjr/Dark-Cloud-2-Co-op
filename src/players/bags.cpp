@@ -878,6 +878,18 @@ bool WithAwayBagInGame(std::uint32_t key, void (*act)(void *), void *arg) {
     return false;
 }
 
+bool WithProfileBag(const std::string &name, bool first, const std::function<void()> &act) {
+    if (GetUserDataMan() == nullptr || name.empty()) {
+        return false;
+    }
+    const ProfileName profile = NameOf(name), owner = RecordOwner();
+    if (owner == profile || (first && !Named(owner))) {
+        act();
+        return true;
+    }
+    return WithAwayBagInGame(KeyOf(profile), [](void *arg) { (*static_cast<const std::function<void()> *>(arg))(); }, const_cast<std::function<void()> *>(&act));
+}
+
 void MenuGoes(PlayerNo player) {
     if (SessionRow(player).user.has && MenuNoRoom(player)) {
         MenuItemsHome(player);

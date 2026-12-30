@@ -152,6 +152,8 @@ struct LobbyRow {
     std::size_t            press_next = 0; // the next part to install
     long long              press_end = 0;  // the frame of the installed part's last line
     long long              title_next = 0; // "@title": the frame its next press may go at
+    std::string clothes, pictures; // what the heroes have on; "n=<pictures taken>"
+    int         taken = 0;
     std::string guests, guest_file; // DC2_LOBBY_GUESTS: the steps not taken yet
     std::string shot_file;        // DC2_LOBBY_SHOT_FILE, until it is there
     long long   bodies_said = -1; // the linked frame of the last "row: lobby bodies"
@@ -239,7 +241,7 @@ bool Shows(const std::regex &anchor) {
                                       std::pair{"menu", &r.menu}, std::pair{"costume", &r.costume}, std::pair{"place", &r.place},
                                       std::pair{"typed", &r.typed}, std::pair{"internet", &r.internet}, std::pair{"code", &r.code},
                                       std::pair{"options", &r.options}, std::pair{"link", &r.link_now}, std::pair{"kept", &r.kept},
-                                      std::pair{"reach", &r.reach}, std::pair{"here", &r.here}}) {
+                                      std::pair{"reach", &r.reach}, std::pair{"shot", &r.pictures}, std::pair{"here", &r.here}}) {
         if (!words->empty() && std::regex_search(std::string(kind) + " " + *words, anchor)) {
             return true;
         }
@@ -631,6 +633,14 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
     } else {
         g_lobby_row.reach.clear();
     }
+    std::string clothes; // what each hero has on, by slot
+    for (int hero = 0; hero < coop::Character::kHeroes; ++hero) {
+        for (const int item : coop::GamesWorn(*coop::Character::FromNumber(hero))) {
+            clothes += std::to_string(item) + ",";
+        }
+        clothes += "|";
+    }
+    SayChanged(g_lobby_row.clothes, "clothes", frame, clothes);
     SayChanged(g_lobby_row.place, "place", frame, "loop=" + std::to_string(PortLoopNo) + " map=" + std::to_string(InitArg.map_no));
     const std::optional<coop::PlayerNo>    view = coop::ViewPlayer();
     const std::optional<coop::PlayerPlace> here = view ? coop::WhereIs(*view) : std::nullopt;
@@ -750,6 +760,7 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
             g_lobby_row.shot_file.clear();
         }
         Shot(frame);
+        SayChanged(g_lobby_row.pictures, "shot", frame, "n=" + std::to_string(++g_lobby_row.taken));
     }
     if (const link::Now now = link::Status(); now.linked && !now.loading) {
         BodiesLine(static_cast<long long>(now.next) - 1);

@@ -229,3 +229,13 @@ bool MenuMayStandAside() {
 bool MenuAsideHides(int block) {
     return g_menu_aside.hidden >= 0 && block >= g_menu_aside.hidden && block < g_menu_aside.hidden + kMenuBlocks;
 }
+
+namespace {
+std::vector<int> g_hidden_models; // LOCAL, lifetime: process. HideModelBlocks: this copy's lobby alone, from a model's load to its end.
+}
+void HideModelBlocks(std::vector<int> blocks) {
+    g_hidden_models = std::move(blocks);
+}
+bool ModelBlockHidden(int block) {
+    return std::ranges::find(g_hidden_models, block) != g_hidden_models.end();
+}

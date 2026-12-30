@@ -277,7 +277,13 @@ std::string Words() {
 }
 
 // The screen ends as its own choices end it: faded out, the game told how (CMenuCostumeSel::KeyStep's cancel and yes).
+// A new game puts on Maximilian what the screen's own lists stand on: they are put on what the lobby left him in.
 void EndScreen(CMenuCostumeSel &screen, int end_code) {
+    if (const WornItems worn = lobby::RoomWorn(USER_CHARA_MAX); end_code == MENU_END_COSTUME && worn != kWornUnknown) {
+        screen.costume_list[1][screen.costume_select[0]] = worn[CHARA_EQUIP_HEAD];
+        screen.costume_list[0][screen.costume_select[1]] = worn[CHARA_EQUIP_CLOTHES];
+        screen.costume_list[2][screen.costume_select[2]] = worn[CHARA_EQUIP_FEET];
+    }
     screen.wait_load = 0;
     screen.mode = 2;
     MenuArg.end_code = end_code;
@@ -466,12 +472,10 @@ void DrawBoxes(int s, const SeatView &view, const ui::Box &in, const std::vector
             continue;
         }
         ui::ColourOutline(tab, colour);
-        const std::vector<OutfitPiece> pieces = OutfitPieces(view.hero, i, lobby::RoomWorn(view.hero));
-        const auto                     worn = std::ranges::find_if(pieces, &OutfitPiece::worn);
-        const std::string              words = worn != pieces.end() ? worn->name : std::string();
-        const ui::Box                  bar{in.x + kBoxIn, in.y + in.h - kBoxIn - kLineH, in.w - 2.0f * kBoxIn, kLineH};
-        SlotShown                     &slot = g_screen.shown.slot[s - 1];
-        slot.piece_box = B(DrawBar(bar, words, ui::MenuGrey(), true, view.picks && pieces.size() > 1));
+        const std::string words = OutfitWorn(view.hero, i, lobby::RoomWorn(view.hero));
+        const ui::Box     bar{in.x + kBoxIn, in.y + in.h - kBoxIn - kLineH, in.w - 2.0f * kBoxIn, kLineH};
+        SlotShown        &slot = g_screen.shown.slot[s - 1];
+        slot.piece_box = B(DrawBar(bar, words, ui::MenuGrey(), true, view.picks && lobby::RoomMayChange(s, i)));
         std::snprintf(slot.piece, sizeof slot.piece, "%s", words.c_str());
         ui::ColourOutline(bar, colour);
     }
@@ -862,7 +866,15 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     if (move_x && g_screen.row == LayoutRow()) {
         StepLayout(move_x);
     } else if (move_x && g_screen.row >= kRows) {
-        ui::Sound(ui::Se::Refused); // (its box holds the piece that is on alone)
+        const int box = g_screen.row - kRows;
+        if (lobby::RoomMayChange(MySeat(), box)) {
+            session::LobbySay say = RoomOf().mine;
+            say.pieces[static_cast<std::size_t>(box)] = static_cast<std::int8_t>(say.pieces[static_cast<std::size_t>(box)] + move_x);
+            lobby::SetMine(say);
+            ui::Sound(ui::Se::Cursor);
+        } else {
+            ui::Sound(ui::Se::Refused); // (its box holds the piece that is on alone)
+        }
     }
     if (push & MENU_PUSH_BUTTON_START && lobby::LocalStartHeld()) {
         // (a controller that is not the host's: it took a seat, lobby local_seats.cpp)

@@ -65,6 +65,9 @@ std::optional<PlayerNo> PlayerOfProfile(std::uint32_t key);
 // Runs act with that profile's bag in the game's record, as WithBagInGame does a player's. false: no such bag is away.
 bool WithAwayBagInGame(std::uint32_t key, void (*act)(void *), void *arg);
 void ResetBagVisit(PlayerNo player); // the player left: no board holds its bag for an act (records.hpp)
+// Before a game begins: runs act with the bag of the profile of that name in the game's record. first: it is the host's, whose the record's own bag is where no
+// profile is known to have it. false: that profile has no bag yet (a new one).
+bool WithProfileBag(const std::string &name, bool first, const std::function<void()> &act);
 // Tells add the item number of each place of the player's bag, in order (0: an empty place). A player with no bag: nothing.
 void AddBagItems(PlayerNo player, const std::function<void(int)> &add);
 // A thing of the player's that no bag of its has a place for: it waits for room there; past the four that may, with the save's items on their way
