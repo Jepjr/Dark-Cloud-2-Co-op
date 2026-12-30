@@ -83,10 +83,18 @@ std::uint32_t StandsNow(const Link &l) {
     return folded << kLeaderBits | static_cast<std::uint32_t>(leader->row());
 }
 
+// Whether no state goes from here for now to one who comes by a meeting (MakeOffers, StateMayFit): this copy's player builds in the town or is at the floor's list,
+// a scene of everyone's runs that nobody comes into, or its states are off. Not what is over within some frames (a menu opening, an event reading its files).
+bool TakesNobody(const Link &l) {
+    const bool elsewhere = !l.scene_kept && PlaceStoodHere() != 0 && PlaceHere() != PlaceStoodHere();
+    return l.state_off || elsewhere || (SceneRuns() && !OwnEventsAlone() && !SceneServes(l));
+}
+
 // This copy's group's standing as it is now (session who_serves.hpp): every value but the count the group's own.
 session::StandingWord StandingNow(const Link &l) {
     session::StandingWord now = session::StandingOf(GroupAt(l, l.lockstep->Next()), l.lockstep->members().Now().leader, PlaceStoodHere(), sync::Had().apart, [](PlayerNo player) { return SessionRow(player).away.number; });
     now.place = l.scene_kept ? l.scene_kept->stood : now.place; // (who walks the town where a kept scene runs is taken into it, so to them it stands there)
+    now.busy = TakesNobody(l);
     now.left_out = l.standings.LeftOut(now.in, [&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); });
     return now;
 }
@@ -288,9 +296,12 @@ bool OwnEventHere(const Link &l) {
 
 // Each frame, before its input: whether this copy's screen stays black, its player at rest, for the friends' world to come (session arrival_hold.hpp).
 void HoldArrival(Link &l) {
+    const std::optional<PlayerNo>   with = MeetingWith(l);
     const session::ArrivalHold::Now at{
         .stands = l.standings.own().place != 0,
-        .asks = MeetingWith(l).has_value(),
+        .asks = with.has_value(),
+        .busy = with && l.standings.Of(*with).busy,
+        .floor = CurrentPlace() == Place::kDungeon,
         .offered = l.arrival && l.rejoin && l.arrival->head(),
         .refused = l.again.Held() || l.refusals > 0,
         .scene = l.scene || EventTakerNow() || OwnEventHere(l),
@@ -301,7 +312,7 @@ void HoldArrival(Link &l) {
     ui::ArrivalBlackSet(l.hold.black());
     if (std::exchange(l.hold_said, on) != on) {
         coop::LogTold(g_told, "row: link arrival hold=" + std::to_string(on ? 1 : 0) + " ms=" + std::to_string(now - l.hold.since_ms()) + " black=" + std::to_string(l.hold.black()) + " asks=" + std::to_string(at.asks) +
-                                  " offered=" + std::to_string(at.offered) + " refused=" + std::to_string(at.refused) + " scene=" + std::to_string(at.scene) + " next=" + std::to_string(l.lockstep->Next()));
+                                  " offered=" + std::to_string(at.offered) + " busy=" + std::to_string(at.busy) + " refused=" + std::to_string(at.refused) + " scene=" + std::to_string(at.scene) + " next=" + std::to_string(l.lockstep->Next()));
     }
 }
 

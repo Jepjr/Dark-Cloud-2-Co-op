@@ -31,6 +31,9 @@ struct StandingWord {
     wire::PlayerSet         untold;        // of those apart, whom it has told nothing of what it did since (ApartRecord::Dropped: named gone, its cut not known)
     bool                    left_out = false; // a group that is heard told it nothing of what that one did since (GroupStandings::LeftOut)
 
+    bool                    busy = false;  // it can take nobody in for now (its player builds, a scene nobody comes into): who asks it does not wait in the dark (DC1's
+                                           // presence, coop_worlds.cpp:2092 peer_busy, peer_builds)
+
     // The order: a sound world before a stale one, one that lacks nothing before one left out, then who was there first, then the lower leader. No two groups have one leader, so no two are alike.
     auto Rank() const {
         return std::tuple(stale, left_out, first, leader ? leader->number() : kMaxPlayers + 1);
@@ -45,7 +48,7 @@ inline void WriteStanding(wire::Writer &w, const StandingWord &word) {
     w.put(static_cast<std::uint8_t>(word.leader ? word.leader->number() : 0));
     w.put(word.place);
     w.put(word.first);
-    w.put(static_cast<std::uint8_t>((word.stale ? 1 : 0) | (word.left_out ? 2 : 0)));
+    w.put(static_cast<std::uint8_t>((word.stale ? 1 : 0) | (word.left_out ? 2 : 0) | (word.busy ? 4 : 0)));
     w.put(word.untold.bits());
 }
 inline StandingWord ReadStanding(wire::Reader &r) {
@@ -55,9 +58,10 @@ inline StandingWord ReadStanding(wire::Reader &r) {
     const int                            leader = static_cast<int>(r.within(r.take<std::uint8_t>("standing: leader"), 0, kMaxPlayers, "standing: leader"));
     word.place = r.take<std::uint64_t>("standing: place");
     word.first = r.take<std::uint32_t>("standing: first");
-    const auto marks = r.within(r.take<std::uint8_t>("standing: marks"), 0, 3, "standing: marks");
+    const auto marks = r.within(r.take<std::uint8_t>("standing: marks"), 0, 7, "standing: marks");
     word.stale = (marks & 1) != 0;
     word.left_out = (marks & 2) != 0;
+    word.busy = (marks & 4) != 0;
     const std::optional<wire::PlayerSet> untold = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("standing: untold"));
     r.fits(in && untold, "standing: players", 0);
     word.in = in.value_or(wire::PlayerSet());

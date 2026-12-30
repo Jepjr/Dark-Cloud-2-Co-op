@@ -8,14 +8,18 @@ namespace coop::session {
 
 class ArrivalHold {
 public:
-    static constexpr long long kMostMs = 8000;  // DC1's: a world that does not come shows the place, and its player walks there
-    static constexpr long long kHeadMs = 1500;  // ... and one its giver does not even begin to offer by now (it is busy, a scene, an editor: DC1's peer_busy)
+    // A world no offer comes of shows the place, and its player walks there: after 8 s, on a floor 20 (netplay_api.ipp:1283, 1242). Once the offer's head is
+    // here no clock runs (1279): it ends as the world is in, or with the ask: its giver gone, or silent for the link's silence time (who_serves.hpp AskEnds).
+    static constexpr long long kMostMs = 8000;
+    static constexpr long long kFloorMostMs = 20000;
     static constexpr int       kFirstFrames = 2; // the first frames it stands there alone begin it: who walks there already is never held
 
     struct Now {
         bool stands = false;  // this copy's group stands in a place: a floor's opening is over
         bool asks = false;    // friends stand here before this copy, heard, and it asks them (who_serves.hpp): false as they leave, or the link is lost
-        bool offered = false; // their offer's head is here
+        bool busy = false;    // ... and their copy says it can take nobody in now (who_serves.hpp StandingWord::busy; DC1 coop_worlds.cpp:17292 peer_busy, peer_builds)
+        bool floor = false;   // the place is a floor
+        bool offered = false; // their offer's head is here: their world is on its way
         bool refused = false; // no state of theirs fits here as it stands: a load or a wait to come
         bool scene = false;   // a scene of this copy's own runs: it is what the player is to see
         bool takes = false;   // its player's own presses count
@@ -38,7 +42,7 @@ public:
             on_ = on_ || at.asks;
         }
         const long long held = now - since_ms_;
-        if (in_ ? at.takes : !at.asks || at.refused || at.scene || held >= kMostMs || (!at.offered && held >= kHeadMs)) {
+        if (in_ ? at.takes : !at.asks || at.refused || at.scene || (!at.offered && (at.busy || held >= (at.floor ? kFloorMostMs : kMostMs)))) {
             on_ = false;
         }
         return on_;
