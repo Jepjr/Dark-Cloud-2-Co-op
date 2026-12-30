@@ -2343,12 +2343,13 @@ int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_p
         coop::ui::g_costume_last = {screen->mode, load_phase, screen->load_wait, screen->chara};
         coop::ui::HeroModelsFrame(*screen, load_phase);
     }
-    if (screen == nullptr || prim == nullptr || !coop::LobbyScreenOpen()) {
+    if (screen == nullptr || prim == nullptr || !coop::LobbyScreenDraws()) {
         return 0;
     }
     // (in play the world was drawn before the page: what stands near this player's camera would cut the heroes, which are drawn with depth)
     constexpr std::uint8_t kNoColour[4] = {};
     gfx::Clear(false, kNoColour, true, 0.0f, nullptr);
+    coop::ui::g_costume_last.lobby = true;
     coop::ui::g_costume = {screen, prim, load_phase};
     coop::LobbyScreenDraw();
     coop::ui::g_costume = {};

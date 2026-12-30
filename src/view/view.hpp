@@ -680,7 +680,8 @@ struct CodeEntryNow {
 };
 CodeEntryNow      CodeEntryShown();
 void              SetClipboardChoice(std::optional<std::string> text);
-bool              LobbyScreenOpen();
+bool              LobbyScreenOpen();  // it takes keys
+bool              LobbyScreenDraws(); // ... or fades out: the picture is the lobby's until its screen is over
 void              WindowLobbyFrame(); // once a frame: the lobby in play of this copy's split window, asked for, opened, its held players' presses
 bool              MultiplayerPageOpen(); // the game menu's Lobby page is up, its friend's code entry too (a host's Steam runs while it is)
 void              LobbyScreenDraw();
@@ -707,7 +708,7 @@ void                MenuPagesEnded(); // the game's menu ended, however it ended
 bool                TakeQuitAsked();  // once: this copy's player answered Quit Game's question Yes, and its menu has ended (link quits)
 const MenuRowShown &MenuRowShownNow();
 long                LobbyInGameCircles(); // the Circles the page opened from the game menu took
-void                LobbyCostumeLast(int &mode, int &phase, int &chara); // the Select Costume screen at its last draw (-1: none yet)
+void                LobbyCostumeLast(int &mode, int &phase, int &chara, bool &lobby); // the Select Costume screen at its last draw (-1: none yet); lobby: the lobby drew it
 // The plates seam's own part (ui_native.cpp holds the game's batch around it): the rows of the level, our cursor's place, and
 // *row_num set to 0; a title of another row count (the hard disk row's) is left to the game.
 void TitleRowsPlates(int x, int *row_num, int select, float menu_alpha, int omake_enabled, float *cursor_goal_y);

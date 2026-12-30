@@ -307,7 +307,8 @@ void HeroModelsCut();
 // The Select Costume screen as its draw found it: its mode (1 opening and loading, 0 taking keys, 2 ending), its load
 // phase (4: the model loaded) and its load wait; -1 outside its draw.
 struct CostumeState {
-    int mode = -1, phase = -1, wait = -1, chara = -1; // chara: the screen's, USER_CHARA_MAX or USER_CHARA_MONICA
+    int  mode = -1, phase = -1, wait = -1, chara = -1; // chara: the screen's, USER_CHARA_MAX or USER_CHARA_MONICA
+    bool lobby = false; // (CostumeLast: the lobby drew it, not the game's own lines)
 };
 CostumeState CostumeNow();
 // The same, as the screen's last draw found it, whether the lobby has it or not (the row's line after the lobby ends it).

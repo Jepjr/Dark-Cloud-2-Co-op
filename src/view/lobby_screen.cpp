@@ -339,7 +339,24 @@ struct SeatView {
     int         row = -1;           // the row its player is on, where this copy shows it (-1: a player elsewhere)
     int         hero = -1;          // the hero that stands in it (-1: none)
     std::string profile;
+    // as the draw found them (LookNow):
+    bool        held = false, comes = false; // another seat has its hero; its game is on its way in
+    std::string piece;              // on a box: the piece named there
+    bool        may_change = false; // ... and there is another for it
+    std::string says;               // for the rows
 };
+
+// What the lobby shows. It is looked at anew each frame until the screen fades out: the fade shows it as it was, whatever became of its room
+// (left, gone or begun), as DC1's lobby fades out with its seats (coop_lobby.cpp Phase::FadeOut).
+struct Look {
+    bool        there = false;
+    SeatView    seat[kMaxPlayers];
+    int         mine = 0, row = 0, choices = 0;
+    bool        panel = false, layout = false, hero_dim = false;
+    std::string words[kRows], layout_name, plate, header, window;
+};
+// LOCAL, lifetime: process. The lobby as its last frame showed it.
+Look g_look;
 
 SeatView ViewOf(int s) {
     SeatView                   view;
@@ -417,7 +434,7 @@ float TabW(const CardPlace &place) {
 // the left, as far as the tab.
 void DrawState(int s, const SeatView &view, const CardPlace &place) {
     const float       end = place.right(), most = place.w - TabW(place) - kPlateGap;
-    const bool        comes = lobby::LocalStarting() && lobby::LocalSeatWaits(s); // (its game is on its way in: mockup 1228\7)
+    const bool        comes = view.comes; // (mockup 1228\7)
     const char *const word = comes ? "Joining" : StateWord(view.ready);
     const float       w = std::min(most, std::max(StatePlateW(StateWord(false)), StatePlateW(word)));
     const std::string shown = Fitted(word, w - 2.0f * kPlateInset + 0.5f);
@@ -434,7 +451,7 @@ std::string Numbered(int s, const std::string &name) {
 
 // The card's two rows, the one its player is on lit, with an outline in the player's colour: the first has the player's number and name in that colour. A
 // controller here that is asked how it plays has its two answers in them, and its number in the first tab.
-void DrawRows(int s, const SeatView &view, const CardPlace &place, bool held) {
+void DrawRows(int s, const SeatView &view, const CardPlace &place) {
     const std::string words[kRows] = {view.asks ? "Split Screen" : Numbered(s, view.profile), view.asks ? "Multiwindow" : HeroName(view.hero)};
     const std::string tabs[kRows] = {view.asks ? "Player " + std::to_string(s) : "Profile", "Hero"};
     const PlayerRgb   colour = PlayerColour(*PlayerNo::FromNumber(s));
@@ -447,7 +464,7 @@ void DrawRows(int s, const SeatView &view, const CardPlace &place, bool held) {
             tab = ui::CostumeTab(place.x, RowY(r), TabW(place), kLineH, of_tab);
             ui::CostumeTabWord(tab, tabs[r].c_str(), view.asks ? colour : ui::kWhite, of_tab);
         }
-        const PlayerRgb of_row = view.asks ? (on ? ui::kPicked : ui::MenuGrey()) : r == 0 ? colour : held ? ui::kDimWords : ui::MenuGrey();
+        const PlayerRgb of_row = view.asks ? (on ? ui::kPicked : ui::MenuGrey()) : r == 0 ? colour : view.held ? ui::kDimWords : ui::MenuGrey();
         const ui::Box   said = DrawBar(bar, words[r], of_row, on, view.picks);
         if (on) {
             ui::ColourOutline(bar, colour);
@@ -478,11 +495,10 @@ void DrawBoxes(int s, const SeatView &view, const ui::Box &in, const std::vector
             continue;
         }
         ui::ColourOutline(tab, colour);
-        const std::string words = OutfitWorn(view.hero, i, s == MySeat() ? lobby::RoomWornShown(view.hero) : lobby::RoomWorn(view.hero));
         const ui::Box     bar{in.x + kBoxIn, in.y + in.h - kBoxIn - kLineH, in.w - 2.0f * kBoxIn, kLineH};
         SlotShown        &slot = g_screen.shown.slot[s - 1];
-        slot.piece_box = B(DrawBar(bar, words, ui::MenuGrey(), true, (view.picks || (view.mine && g_screen.in_game)) && MayChange(s, view.hero, i)));
-        std::snprintf(slot.piece, sizeof slot.piece, "%s", words.c_str());
+        slot.piece_box = B(DrawBar(bar, view.piece, ui::MenuGrey(), true, view.may_change));
+        std::snprintf(slot.piece, sizeof slot.piece, "%s", view.piece.c_str());
         ui::ColourOutline(bar, colour);
     }
     if (!boxes.empty() && view.row == kRows - 1 && (g_screen.in_game || !view.ready) && (one || shut)) {
@@ -512,7 +528,8 @@ CardCamera CameraFor(const CardStands &card, const ui::Box &in, const std::vecto
 }
 
 // The hero its player is on, in the frame under the rows, cut off there: in the dark while another seat has it.
-void DrawHero(int s, const SeatView &view, const CardPlace &place, bool held, bool rows) {
+void DrawHero(int s, const SeatView &view, const CardPlace &place, bool rows) {
+    const bool    held = view.held;
     CardStands   &card = g_screen.card[s - 1];
     SlotShown    &slot = g_screen.shown.slot[s - 1];
     const ui::Box frame = ui::CostumeFrame({place.x, kFrameY, place.w, kFrameH});
@@ -567,13 +584,13 @@ void DrawHero(int s, const SeatView &view, const CardPlace &place, bool held, bo
 void DrawCards(bool rows) {
     int count = 0;
     for (int s = 1; s <= kMaxPlayers; ++s) {
-        count += SeatOf(s)->state != SeatState::kOpen ? 1 : 0;
+        count += g_look.seat[s - 1].there ? 1 : 0;
     }
     const float step = CardStep();
     float       i = -static_cast<float>(count - 1) / 2.0f;
     for (int s = 1; s <= kMaxPlayers; ++s) {
-        const SeatView view = ViewOf(s);
-        CardStands    &card = g_screen.card[s - 1];
+        const SeatView &view = g_look.seat[s - 1];
+        CardStands     &card = g_screen.card[s - 1];
         if (!view.there) {
             card = CardStands{};
             continue;
@@ -583,30 +600,26 @@ void DrawCards(bool rows) {
         card.there = true;
         i += 1.0f;
         const CardPlace place = PlaceAt(card.middle, step);
-        const bool      held = !view.ready && view.hero >= 0 && lobby::HeroHolder(view.hero, s).has_value();
         const float     top = rows ? kFirstTab : kFrameY;
         g_screen.shown.seat[s - 1] = {place.x, top, place.w, kFrameY + kFrameH - top};
         g_screen.shown.slot[s - 1].box = g_screen.shown.seat[s - 1];
-        DrawHero(s, view, place, held, rows);
+        DrawHero(s, view, place, rows);
         if (rows) {
-            DrawRows(s, view, place, held);
+            DrawRows(s, view, place);
             DrawState(s, view, place);
         }
     }
 }
 
-// What each seat's card says, for the rows (a seat with no card too: Open).
-void SaySeats() {
-    for (int s = 1; s <= kMaxPlayers; ++s) {
-        const SeatView view = ViewOf(s);
-        char          *words = g_screen.shown.seat_words[s - 1];
-        const char    *state = !view.there ? "Open" : StateWord(view.ready);
-        if (view.asks) {
-            std::snprintf(words, sizeof g_screen.shown.seat_words[s - 1], "card %s", lobby::LocalSeat(s).split ? "Split Screen" : "Multiwindow");
-        } else if (view.there || s <= lobby::RoomSeats()) {
-            std::snprintf(words, sizeof g_screen.shown.seat_words[s - 1], "%s %s %s", view.seat->name.c_str(), view.seat->hero >= 0 ? HeroName(view.seat->hero) : "-", state);
-        }
+// What a seat's card says, for the rows (a seat with no card too: Open).
+std::string SaysOf(int s, const SeatView &view) {
+    if (view.asks) {
+        return std::string("card ") + (lobby::LocalSeat(s).split ? "Split Screen" : "Multiwindow");
     }
+    if (!view.there && s > lobby::RoomSeats()) {
+        return {};
+    }
+    return view.seat->name + " " + (view.seat->hero >= 0 ? HeroName(view.seat->hero) : "-") + " " + (view.there ? StateWord(view.ready) : "Open");
 }
 
 // How somebody comes in, while a seat is open: a controller nobody plays with, on every copy but a pane another started (DC1's "press Start to join"; a friend has the code above).
@@ -632,10 +645,51 @@ Pair DrawPair(float y, const char *tab, const char *value, bool on, bool arrows)
     const Pair    drawn{ui::CostumeTab(x, y, kPairTabW, kPairH, lit), {bar_x, y, x + kPairW - bar_x, kPairH}};
     ui::CostumeTabWord(drawn.tab, tab, ui::kWhite, lit);
     DrawBar(drawn.bar, value, ui::MenuGrey(), on, arrows);
-    if (const std::optional<PlayerNo> mine = PlayerNo::FromNumber(MySeat()); on && mine) {
+    if (const std::optional<PlayerNo> mine = PlayerNo::FromNumber(g_look.mine); on && mine) {
         ui::ColourOutline(drawn.bar, PlayerColour(*mine));
     }
     return drawn;
+}
+
+// The place plate's line: the host's code, or whose game it is.
+std::string PlateWords() {
+    if (RoomOf().role == lobby::RoomRole::kHost) {
+        const std::string &code = lobby::Host().code.empty() ? lobby::Internet().own_code : lobby::Host().code; // (in play the hosting is the link's)
+        return "Hosting   Code " + (code.empty() ? std::string("-") : code);
+    }
+    const session::LobbySeat *first = SeatOf(1);
+    return first != nullptr && !first->name.empty() ? "Joined " + first->name + "'s game" : std::string();
+}
+
+// The lobby as it stands now.
+Look LookNow() {
+    Look look;
+    look.there = true;
+    look.mine = MySeat();
+    look.panel = ConnectionOpen();
+    look.layout = !look.panel && LayoutOffered(); // (the panel's two rows are the host's alone, where every lobby has them)
+    look.row = look.panel ? ConnectionRow() : std::min(g_screen.row, LayoutRow() - (look.layout ? 0 : 1));
+    look.choices = Choices();
+    look.hero_dim = !look.panel && lobby::HeroHolder(g_screen.hero, MySeat()).has_value();
+    for (int s = 1; s <= kMaxPlayers; ++s) {
+        SeatView &view = look.seat[s - 1];
+        view = ViewOf(s);
+        view.held = !view.ready && view.hero >= 0 && lobby::HeroHolder(view.hero, s).has_value();
+        view.comes = lobby::LocalStarting() && lobby::LocalSeatWaits(s);
+        view.says = SaysOf(s, view);
+        if (const int box = view.row - kRows; view.sits_here && box >= 0 && box < static_cast<int>(OutfitOf(view.hero).size())) {
+            view.piece = OutfitWorn(view.hero, box, view.mine ? lobby::RoomWornShown(view.hero) : lobby::RoomWorn(view.hero));
+            view.may_change = (view.picks || (view.mine && g_screen.in_game)) && MayChange(s, view.hero, box);
+        }
+    }
+    // this player's own words, for the rows: its profile, its hero; the panel's two values while it is open
+    look.words[0] = look.panel ? ConnectionValue(0) : SeatOf(look.mine) != nullptr ? look.seat[look.mine - 1].profile : std::string();
+    look.words[1] = look.panel ? ConnectionValue(1) : HeroName(g_screen.hero);
+    look.layout_name = look.layout ? LayoutName(split::LayoutNow()) : std::string();
+    look.plate = PlateWords();
+    look.header = ConnectionOffered() ? ConnectionHeader() : std::string();
+    look.window = ConnectionWords(WithJoin(Words()));
+    return look;
 }
 
 // Its player leaves the box it looked through (another row, the page's end): the piece it shows is put on.
@@ -722,6 +776,10 @@ bool LobbyScreenOpen() {
     return g_screen.open;
 }
 
+bool LobbyScreenDraws() {
+    return g_screen.open || g_screen.ending;
+}
+
 bool MultiplayerPageOpen() {
     return g_screen.in_game && (g_screen.open || g_screen.code_wanted || g_screen.code_open);
 }
@@ -732,6 +790,8 @@ const LobbyShown &LobbyScreenShown() {
 
 void LobbyScreenOpened() {
     ui::HeroModelsForget(); // (whoever opened it: its load made its models anew)
+    g_screen.ending = false; // (the last one's fade is over: the game's own screen may open next)
+    g_look = {};
     if (!g_screen.next) {
         return;
     }
@@ -957,50 +1017,42 @@ void LobbyScreenDraw() {
     shown.tab_lettering = ui::CostumeTabLettering();
     const ui::CostumeState state = ui::CostumeNow();
     shown.mode = state.mode, shown.phase = state.phase, shown.wait = state.wait;
-    const bool panel = ConnectionOpen();
-    const bool layout = !panel && LayoutOffered(); // (the panel's two rows are the host's alone, where every lobby has them)
-    const int  row = panel ? ConnectionRow() : std::min(g_screen.row, LayoutRow() - (layout ? 0 : 1));
-    // this player's own words, for the rows: its profile, its hero; the panel's two values while it is open
-    const SeatView mine = SeatOf(MySeat()) != nullptr ? ViewOf(MySeat()) : SeatView{};
-    std::snprintf(shown.words[0], sizeof shown.words[0], "%s", panel ? ConnectionValue(0).c_str() : mine.profile.c_str());
-    std::snprintf(shown.words[1], sizeof shown.words[1], "%s", panel ? ConnectionValue(1).c_str() : HeroName(g_screen.hero));
-    shown.panel = panel;
-    shown.hero_dim = !panel && lobby::HeroHolder(g_screen.hero, MySeat()).has_value();
-    shown.choices = Choices();
+    if (!g_look.there || (!g_screen.ending && now.role != lobby::RoomRole::kNone)) {
+        g_look = LookNow();
+    }
+    const Look &look = g_look;
+    std::snprintf(shown.words[0], sizeof shown.words[0], "%s", look.words[0].c_str());
+    std::snprintf(shown.words[1], sizeof shown.words[1], "%s", look.words[1].c_str());
+    shown.panel = look.panel;
+    shown.hero_dim = look.hero_dim;
+    shown.choices = look.choices;
     g_screen.arrow_wave = std::fmod(g_screen.arrow_wave + kArrowWave, 6.2831853f);
-    DrawCards(!panel);
-    SaySeats();
-    if (panel) { // (Cross acts on its rows, as DC1: no arrows)
+    DrawCards(!look.panel);
+    for (int s = 0; s < kMaxPlayers; ++s) {
+        std::snprintf(shown.seat_words[s], sizeof shown.seat_words[s], "%s", look.seat[s].says.c_str());
+    }
+    if (look.panel) { // (Cross acts on its rows, as DC1: no arrows)
         for (int r = 0; r < kConnectionRows; ++r) {
-            const Pair pair = DrawPair(kPanelY + static_cast<float>(r) * kPanelStep, ConnectionTab(r), shown.words[r], r == row, false);
+            const Pair pair = DrawPair(kPanelY + static_cast<float>(r) * kPanelStep, ConnectionTab(r), shown.words[r], r == look.row, false);
             shown.tab[r] = B(pair.tab), shown.bar[r] = B(pair.bar);
         }
     }
-    if (layout) {
-        std::snprintf(shown.layout, sizeof shown.layout, "%s", LayoutName(split::LayoutNow()).c_str());
-        const Pair pair = DrawPair(kLayoutY, "Layout", shown.layout, row == LayoutRow(), true);
+    if (look.layout) {
+        std::snprintf(shown.layout, sizeof shown.layout, "%s", look.layout_name.c_str());
+        const Pair pair = DrawPair(kLayoutY, "Layout", shown.layout, look.row == LayoutRow(), true);
         shown.layout_tab = B(pair.tab), shown.layout_bar = B(pair.bar);
     }
     // the place plate's line, the window
-    const lobby::HostNow &host = lobby::Host();
-    std::string           plate;
-    if (now.role == lobby::RoomRole::kHost) {
-        const std::string &code = host.code.empty() ? lobby::Internet().own_code : host.code; // (in play the hosting is the link's)
-        plate = "Hosting   Code " + (code.empty() ? std::string("-") : code);
-    } else if (const session::LobbySeat *first = SeatOf(1); first != nullptr && !first->name.empty()) {
-        plate = "Joined " + first->name + "'s game";
-    }
-    std::snprintf(shown.plate, sizeof shown.plate, "%s", plate.c_str());
+    std::snprintf(shown.plate, sizeof shown.plate, "%s", look.plate.c_str());
     shown.plate_box = B(ui::Text(kPlateX, kPlateY, shown.plate, ui::MenuGrey(), ui::TextSize::Words));
-    if (ConnectionOffered()) {
-        std::snprintf(shown.header, sizeof shown.header, "%s", ConnectionHeader().c_str());
+    if (!look.header.empty()) {
+        std::snprintf(shown.header, sizeof shown.header, "%s", look.header.c_str());
         const float w = ui::TextWidth(shown.header, ui::TextSize::Words);
         shown.header_box = B(ui::Text(std::min(kPlateX, kHeaderRight - w), kHeaderY, shown.header, ui::MenuGrey(), ui::TextSize::Words));
     }
-    const std::string words = ConnectionWords(WithJoin(Words()));
-    std::snprintf(shown.window_words, sizeof shown.window_words, "%s", words.c_str());
-    shown.window = B(ui::MessageWindow(shown.window_words, static_cast<int>(layout ? kWindowYLayout : kWindowY)));
-    shown.row = row;
+    std::snprintf(shown.window_words, sizeof shown.window_words, "%s", look.window.c_str());
+    shown.window = B(ui::MessageWindow(shown.window_words, static_cast<int>(look.layout ? kWindowYLayout : kWindowY)));
+    shown.row = look.row;
 }
 
 namespace {
@@ -1366,9 +1418,9 @@ bool TakeQuitAsked() {
     return std::exchange(g_quit_asked, false);
 }
 
-void LobbyCostumeLast(int &mode, int &phase, int &chara) {
+void LobbyCostumeLast(int &mode, int &phase, int &chara, bool &lobby) {
     const ui::CostumeState last = ui::CostumeLast();
-    mode = last.mode, phase = last.phase, chara = last.chara;
+    mode = last.mode, phase = last.phase, chara = last.chara, lobby = last.lobby;
 }
 
 // A page of the menu at its end (CoopSeamMenuPageEnd). The lobby's screen and the friend's code entry are two pages of one menu: the

@@ -29,7 +29,8 @@
 //                            is then gone): a new name takes the next seat, on a hero in turn; a name with ! is ready; with - its seat is open again
 //   DC2_LOBBY_NO_WAY=1       this PC's players whose games are on their way in have no way to the host, as their own games would say it (a picture of the lobby's word)
 //   DC2_LOBBY_STAND_FILE=<path>  the game of a pane past the first stands still, giving no beat, while the file is there; with "end" in it it ends as a crash does, with no word
-//   DC2_LOBBY_SHOT_FILE=<path>  this copy's picture once the file is there, which is then gone: a row writes it again for the next (at a moment of the group's, never at a frame it guesses)
+//   DC2_LOBBY_SHOT_FILE=<path>  this copy's picture once the file is there, which is then gone: a row writes it again for the next (at a moment of the group's, never at a frame it guesses);
+//                            with "fades" in it: a quarter into the next fade out of the lobby's screen
 //   DC2_LOBBY_PADS<c>=<script>  copy c's presses on lobby events, never on a guess at another copy's pace (DC1 coop-sixticks:
 //                            coop-anchors, PressDue): an input script (platform\input_script.hpp) with "@event <regex>" lines,
 //                            installed over the copy's --input. The lines before the first anchor are at the copy's frames; at
@@ -60,8 +61,8 @@
 // wait; the Profile row's choices; whether the Connection panel is open, its rows then the words and boxes above; the seats' state words).
 // "row: lobby code frame=<f> open=<0|1> step=<fades|takes|asks> text=<text|-> caret=<n>" (a code on the name entry screen: Join > Code's or
 // the friend's; takes: it takes keys; asks: its question is up). "row: lobby costume frame=<f> mode=<m> phase=<p>
-// chara=<0 Max|1 Monica> open=<0|1> circles=<n>" (the Select Costume screen at its last draw, the lobby's or the game's own;
-// open: the lobby has it; circles: the Circles the page opened from the game menu took).
+// chara=<0 Max|1 Monica> open=<0|1> circles=<n> page=<lobby|game>" (the Select Costume screen at its last draw, the lobby's or the game's own;
+// open: the lobby takes its keys; circles: the Circles the page opened from the game menu took; page: whose picture it is).
 // "row: lobby menu frame=<f> on=<0|1|2> lit=<0|1> word=<box> quit=<box> line=<box> bottom=<x,y> help=<30|2|1|0> helpwin=<msg:<n>|words:<text>>
 // ask=<-|yes|no> askbox=<box> refusal=<box>" (the game menu's Lobby and Quit Game rows as its last frame drew them: the one the cursor is on, whether Lobby
 // opens, their words' boxes and the line's, the bottom game row's place, the help line put; the menu's help window as it stands; the question's pointer; the words that nobody can leave now).
@@ -156,6 +157,7 @@ struct LobbyRow {
     int         taken = 0;
     std::string guests, guest_file; // DC2_LOBBY_GUESTS: the steps not taken yet
     std::string shot_file;        // DC2_LOBBY_SHOT_FILE, until it is there
+    int         fading = 0;       // the frames the Select Costume screen has faded out for
     long long   bodies_said = -1; // the linked frame of the last "row: lobby bodies"
     bool        player_every = false; // where a player's copy hosts, read before the row's loopback choice: every address
     std::FILE  *log = stderr;
@@ -694,12 +696,14 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
                        (screen.layout[0] == 0 ? std::string() : " layout=" + std::string(screen.layout) + " layoutboxes=" + BoxText(screen.layout_tab) + ";" + BoxText(screen.layout_bar)) +
                        " headerbox=" + BoxText(screen.header_box) + " header=" + (screen.header[0] != 0 ? screen.header : "-"));
     }
-    int costume_mode = -1, costume_phase = -1, costume_chara = -1;
-    LobbyCostumeLast(costume_mode, costume_phase, costume_chara);
+    int  costume_mode = -1, costume_phase = -1, costume_chara = -1;
+    bool costume_lobby = false;
+    LobbyCostumeLast(costume_mode, costume_phase, costume_chara, costume_lobby);
+    g_lobby_row.fading = costume_mode == 2 ? g_lobby_row.fading + 1 : 0;
     if (costume_mode >= 0) {
         SayChanged(g_lobby_row.costume, "costume", frame,
                    "mode=" + std::to_string(costume_mode) + " phase=" + std::to_string(costume_phase) + " chara=" + std::to_string(costume_chara) + " open=" + std::to_string(LobbyScreenOpen() ? 1 : 0) +
-                       " circles=" + std::to_string(LobbyInGameCircles()));
+                       " circles=" + std::to_string(LobbyInGameCircles()) + " page=" + (costume_lobby ? "lobby" : "game"));
     }
     const MenuRowShown &menu = MenuRowShownNow();
     if (menu.frames > 0) {
@@ -754,7 +758,12 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
-    if (!g_lobby_row.shot_file.empty() && std::filesystem::exists(g_lobby_row.shot_file)) { // DC2_LOBBY_SHOT_FILE
+    constexpr int kFadeShot = 10; // (of the screen's 40 frames)
+    std::string   when;
+    if (!g_lobby_row.shot_file.empty()) { // DC2_LOBBY_SHOT_FILE
+        std::getline(std::ifstream(g_lobby_row.shot_file), when);
+    }
+    if (!when.empty() && (when != "fades" || g_lobby_row.fading == kFadeShot)) {
         std::error_code gone;
         if (std::filesystem::remove(g_lobby_row.shot_file, gone); gone) { // (once, where it cannot be taken away)
             g_lobby_row.shot_file.clear();
