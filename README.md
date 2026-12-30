@@ -98,6 +98,7 @@ with your bag as the host's game has it.
 ## Known issues
 
 - If your game closes during the buggy chase, you wait in the lobby until the chase is over.
+- On a Steam Deck the picture stops for about a tenth of a second when you open or leave the aquarium, and up to a third of a second when you change character while playing alone.
 
 To report a problem, open an [issue](https://github.com/Jepjr/Dark-Cloud-2-Co-op/issues) and attach `log.txt` and the `logs`
 folder from every player, and `saves\crashes` if the game closed.
