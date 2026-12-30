@@ -2433,12 +2433,48 @@ void Render(const gfx::DisplayList &list) {
     gfx::RenderList(list, 1.0f, gfx::RenderOptions{.canonical = true});
 }
 
+// The updates go to the card in pieces. The renderer keeps them in one open buffer till the next frame drawn (Kazarov renderer.cpp
+// UploadCommands, Submit), so all of a catch-up's would go with its first picture, in one piece no other game on this card can come between.
+// Reading a texture back sends what waits and waits for it (RunOneShot): one of our own, a single texel, at every kPieceBytes.
+constexpr std::size_t kPieceBytes = 4u << 20;
+
+// LOCAL, lifetime: process. The bytes given since the last piece went, the most one piece of this catch-up had, and the texel read to send one.
+struct Pieces {
+    std::size_t        bytes = 0, most = 0;
+    gfx::TextureHandle texel = gfx::kNullTexture;
+};
+Pieces g_pieces;
+
+void PieceGone() {
+    g_pieces.most = std::max(g_pieces.most, g_pieces.bytes);
+    g_pieces.bytes = 0;
+}
+
+void SendPiece(std::size_t bytes) {
+    g_pieces.bytes += bytes;
+    if (g_pieces.bytes < kPieceBytes) {
+        return;
+    }
+    if (g_pieces.texel == gfx::kNullTexture || !gfx::GetTextureInfo(g_pieces.texel)) { // (none yet, or the renderer began again)
+        g_pieces.texel = gfx::CreateTexture({.width = 1, .height = 1});
+    }
+    if (g_pieces.texel != gfx::kNullTexture) {
+        std::vector<std::uint8_t> read;
+        std::uint32_t             width = 0, height = 0;
+        if (gfx::ReadbackTexture(g_pieces.texel, read, width, height)) {
+            PieceGone();
+        }
+    }
+}
+
 void ApplyUpdates(const gfx::DisplayList &list) {
     for (const gfx::detail::Entry &entry : list.entries) {
         if (const auto *texture = std::get_if<gfx::detail::UpdateTextureEntry>(&entry)) {
             gfx::UpdateTextureNow(texture->texture, texture->mip, texture->x, texture->y, texture->w, texture->h, texture->pixels.data());
+            SendPiece(texture->pixels.size());
         } else if (const auto *mesh = std::get_if<gfx::detail::UpdateMeshEntry>(&entry)) {
             gfx::UpdateMeshVertices(mesh->mesh, mesh->first, mesh->vertices);
+            SendPiece(mesh->vertices.size() * sizeof(gfx::Vertex3D));
         }
     }
 }
@@ -2452,6 +2488,7 @@ void EndUndrawn(const std::vector<Kept> &now) {
         ApplyUpdates(*g_undrawn.list);
     } else {
         Render(*g_undrawn.list);
+        PieceGone(); // (what waits goes with any frame drawn)
         coop::PaceFrame(true);
     }
     g_undrawn = {};
@@ -2474,6 +2511,11 @@ void CoopSeamFrameList(std::shared_ptr<const gfx::DisplayList> *list, int read) 
             list->reset();
             return;
         }
+    }
+    PieceGone();
+    if (!behind && g_pieces.most > 0) {
+        coop::LogLine("view: caught up: its undrawn frames' updates went to the card in pieces of at most %zu bytes\n", g_pieces.most);
+        g_pieces.most = 0;
     }
     coop::PaceFrame(true); // (the game renders it and shows it)
 }
