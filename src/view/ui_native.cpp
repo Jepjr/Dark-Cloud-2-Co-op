@@ -1902,8 +1902,6 @@ void HeroModelsForget() {
     // (the bodies the pointers had are the last screen's: the new one has made its own)
     std::fill(std::begin(g_heroes.ready), std::end(g_heroes.ready), false);
     std::fill(std::begin(g_heroes.monster), std::end(g_heroes.monster), kNoMonster);
-    // (the screen's own load, which the seam is not told of, dresses Maximilian by this game's record)
-    g_heroes.worn[0] = GamesWorn(*Character::FromNumber(0));
     g_heroes.at[0] = 0, g_heroes.at[1] = 1, g_heroes.spare = kModels;
     g_heroes.loading = -1, g_heroes.reads = 0;
     HideModelBlocks({});

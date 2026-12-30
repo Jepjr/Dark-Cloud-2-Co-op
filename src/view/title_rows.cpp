@@ -116,6 +116,7 @@ struct TitleRows {
     std::string                    profile;        // the last profile name typed (the entry starts from it)
     bool                           continue_load = false; // Host Continue: the game's load screen is open for the host's lobby
     std::optional<std::array<int, sizeof MenuArg.result / sizeof MenuArg.result[0]>> loaded; // ... and the save it loaded: the load's result, held
+    std::optional<int>             lobby_world; // a lobby was opened in the open room: the game's record is its world (a New Game's param 0: the extra costumes)
     std::vector<SteamFriend>       friends;  // Join > Steam's list, as last looked at
     std::array<Row, kFriendsPage + 1> friend_rows{}; // ... its rows: a page of them, then Back
     int                            friend_count = 0;
@@ -355,6 +356,9 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
         return 0;
     }
     const int push = *push_at;
+    if (lobby::Room().role == lobby::RoomRole::kNone) {
+        t.lobby_world.reset();
+    }
     if (menu_alpha < kFullAlpha && t.full_seen && !t.entry_open) { // the menu came back from PUSH START: a new entry, at the top
         t.full_seen = false;
         Enter(TitleLevel::kTop, TopRowOfGame(*select));
@@ -403,8 +407,8 @@ int CoopSeamTitleMenuKey(short *select, int *push_at, int start, float menu_alph
     if (t.entry == Entry::kProfile) { // the profile's name entry, through Options' way into the title's menu
         return Choose(select, push_at, TITLE_MENU_OPTION);
     }
-    if (LobbyScreenWanted()) { // the lobby: New Game's own Select Costume screen (Host Continue's: through Continue's way in)
-        return Choose(select, push_at, t.loaded ? TITLE_MENU_CONTINUE : TITLE_MENU_NEW_GAME);
+    if (LobbyScreenWanted()) { // the lobby: New Game's own Select Costume screen (Host Continue's, and one that opens again: through Continue's way in)
+        return Choose(select, push_at, t.loaded || t.lobby_world ? TITLE_MENU_CONTINUE : TITLE_MENU_NEW_GAME);
     }
     if (t.loaded && lobby::Room().role == lobby::RoomRole::kNone) {
         t.loaded.reset(); // (out of the Host Continue lobby: its save is no longer held for it)
@@ -575,14 +579,17 @@ void CoopSeamTitleMenuDrawn() {
 
 void CoopSeamTitleMenuOpen() {
     TitleRows &t = g_title;
-    if (MenuArg.open_type == MENU_OPEN_TITLE_SAVE && t.loaded && LobbyScreenWanted()) {
-        // Host Continue's lobby, its save loaded: Continue's way into the title's menu opens the Select Costume screen in place
-        // of the load screen (no New Game's InitSaveData: the loaded save stands), as New Game opens it (its param 0: the
-        // costume lines' Monica off; the lobby has none)
+    if (MenuArg.open_type == MENU_OPEN_TITLE_SAVE && (t.loaded || t.lobby_world) && LobbyScreenWanted()) {
+        // Host Continue's lobby, its save loaded, or a lobby back from a name entry, whose players' clothes are in the record: Continue's way into the title's menu opens the Select Costume screen in place
+        // of the load screen (no New Game's InitSaveData: the record stands), as New Game opens it (its param 0: the extra
+        // costumes, as the lobby first had them; a save's lobby has none)
         MenuArg.open_type = MENU_OPEN_COSTUME;
-        MenuArg.param[0] = 0;
+        MenuArg.param[0] = t.lobby_world.value_or(0);
     }
     if (MenuArg.open_type == MENU_OPEN_COSTUME) { // New Game's screen: the lobby, when the title chose it for the lobby
+        if (LobbyScreenWanted()) {
+            t.lobby_world = MenuArg.param[0];
+        }
         LobbyScreenOpened();
         return;
     }

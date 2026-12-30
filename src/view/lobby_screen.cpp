@@ -814,8 +814,9 @@ void LobbyScreenOpened() {
         g_screen.hero = RoomOf().mine.hero;
         return;
     }
-    // the lowest hero no other seat holds
-    g_screen.hero = lobby::FirstPick(MySeat());
+    // the hero its player was on (back from a name entry), else the lowest no other seat holds
+    const int had = RoomOf().mine.hero;
+    g_screen.hero = MayPlay(had, lobby::RoomPlaying()) && !lobby::HeroHolder(had, MySeat()) ? had : lobby::FirstPick(MySeat());
     session::LobbySay say = RoomOf().mine;
     say.hero = g_screen.hero;
     say.ready = false;
