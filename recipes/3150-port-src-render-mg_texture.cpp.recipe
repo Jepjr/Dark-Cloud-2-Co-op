@@ -1,0 +1,7 @@
+# port/src/render/mg_texture.cpp from Chronicle's port/src/render/mg_texture.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mg_texture.cpp
+base port/src/render/mg_texture.cpp
+from d44c531c5a9b9cb7c42afe5e245b5e4a4fb9fb79
+to 37a9ab9632d80723e03fd10530176c51f55d6f1d
+@@ -2608,0 +2609,1
++#include "coop/state/texture_from.ipp"

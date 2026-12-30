@@ -73,8 +73,9 @@ void SnapshotTakeBytes(const std::vector<Region> &regions, std::vector<unsigned 
 // `read`: the set read before (SetReadOf); none: read here. `parts`: what the time went to. `zeros`: this copy's pages looked through before
 // (SnapshotPutPrepare); none, or not good any more: every page is looked at here. The same bytes either way.
 struct SetRead;
+struct PicturesAhead; // (`ahead`: the pictures this copy lacks, found before: PicturesAheadOf below)
 bool SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike = {}, const SetRead *read = nullptr, PartsMs *parts = nullptr,
-                        const SnapshotPrep *zeros = nullptr);
+                        const SnapshotPrep *zeros = nullptr, const PicturesAhead *ahead = nullptr);
 // All of a set's bytes that asks nothing of this copy's: its regions, the register's rows, and the words that can lead to a loaded thing. For the
 // thread that unpacks it: reading is long, and no frame waits for it. It reads `data`, which stays where it is while this lives. Never null: a
 // malformed set is refused by its put.
@@ -82,6 +83,8 @@ std::shared_ptr<const SetRead> SetReadOf(const std::vector<unsigned char> &data)
 // The giver's body arenas as its set's bytes have them (own_words.hpp). Null: malformed.
 class GiverArenas;
 std::unique_ptr<GiverArenas> GiverArenasOf(std::shared_ptr<const SetRead> read, const BuiltAlike &alike);
+// ... and its pictures that this copy lacks, decoded before the put (own_textures.hpp PicturesReady says when).
+std::shared_ptr<PicturesAhead> PicturesAheadOf(const SetRead &read);
 // DC1's packing: literals and matches, counts as 7-bit varints.
 void SnapshotPack(const std::vector<unsigned char> &in, std::vector<unsigned char> &out);
 bool SnapshotUnpack(const std::vector<unsigned char> &in, std::vector<unsigned char> &out);

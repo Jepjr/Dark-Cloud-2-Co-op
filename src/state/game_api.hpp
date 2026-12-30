@@ -72,9 +72,11 @@
 #include "nd_meswin.hpp"
 #include "platform/arena.hpp"
 #include "platform/clock.hpp"
+#include "platform/datapacks.hpp" // Decode and DecodeIdentity, a picture's pixels ahead (texture_sources.ipp)
 #include "platform/game_loop_state.hpp"
 #include "platform/memory.hpp"
 #include "platform/paths.hpp"
+#include "platform/texture_catalog.hpp" // ... with its document (Find, the game's thread alone)
 #include "render/texture_runtime.hpp"
 #include "runscript.hpp"
 #include "save_json.hpp"
@@ -99,5 +101,7 @@ class CoopValueFields;
 void CoopTurnMotions(CoopValueFields &fields);
 void CoopTurnAnimations(CoopValueFields &fields);
 void CoopTurnPictures(CoopValueFields &fields);
+// Where a picture came from, and one entered from there or with the pixels it has (the last lines of mg_texture.cpp and model_assets.cpp: recipes 3150 and 3151).
+#include "coop/state/texture_from.hpp"
 
 void ArenaForEach(void (*visit)(const void *owner, unsigned char *start, std::size_t lead, std::size_t size, void *context), void *context);

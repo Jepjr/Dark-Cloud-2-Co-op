@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 #include "coop/core/log_line.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -167,6 +168,41 @@ std::size_t MotionKeys(bool afresh) {
     return made;
 }
 
+// A texture's words, in the order a set's own bits count them.
+std::vector<Word> TextureWords(const mgCTexture &texture) {
+    std::vector<Word> out{{At(&texture.tex0_bits), kTex0Key}};
+    for (const auto &image : texture.image) {
+        out.push_back({At(&image), kWhole});
+    }
+    out.push_back({At(&texture.clut), kWhole});
+    return out;
+}
+
+// One thing of a giver's own words, as OwnWordsTake writes it: a texture has where it came from after its key (an empty source: none).
+struct Told {
+    std::uint64_t                           kind = 0, at = 0, own = 0;
+    std::string                             key;
+    std::optional<coop::state::PictureFrom> from;
+};
+Told ReadTold(SideReader &in) {
+    Told out;
+    out.kind = in.Word();
+    out.at = in.Word();
+    out.own = in.Word();
+    out.key = in.Text();
+    if (out.kind == kTexture) {
+        coop::state::PictureFrom from;
+        from.source = in.Text();
+        if (!from.source.empty()) {
+            from.name = in.Text();
+            from.picture = static_cast<std::int32_t>(in.Word());
+            from.group = static_cast<std::int32_t>(in.Word());
+            out.from = std::move(from);
+        }
+    }
+    return out;
+}
+
 std::vector<Thing> Things(const SetRanges &set, coop::state::WordsTook *took = nullptr, bool afresh = false) {
     std::vector<Thing> out;
     const std::size_t  made = MotionKeys(afresh);
@@ -183,11 +219,7 @@ std::vector<Thing> Things(const SetRanges &set, coop::state::WordsTook *took = n
         if (texture.block < 0 || texture.name[0] == '\0' || coop::state::OwnTexture(&texture)) { // (an own menu's: in no state)
             continue;
         }
-        Thing thing{kTexture, At(&texture), coop::state::TextureKey(texture), {{At(&texture.tex0_bits), kTex0Key}}};
-        for (const auto &image : texture.image) {
-            thing.words.push_back({At(&image), kWhole});
-        }
-        thing.words.push_back({At(&texture.clut), kWhole});
+        Thing thing{kTexture, At(&texture), coop::state::TextureKey(texture), TextureWords(texture)};
         thing.stand_in = coop::state::StandIn(texture);
         out.push_back(std::move(thing));
     }
@@ -258,6 +290,15 @@ coop::state::WordsTook coop::state::OwnWordsTake(const SetRanges &set, SideWrite
         out.Word(thing.at);
         out.Word(OwnOf(set, thing) | (thing.stand_in ? kStandIn : 0));
         out.Text(thing.key);
+        if (thing.kind == kTexture) {
+            const auto from = coop::state::PictureFromOf(reinterpret_cast<const mgCTexture *>(static_cast<std::uintptr_t>(thing.at)));
+            out.Text(from ? from->source : std::string());
+            if (from) {
+                out.Text(from->name);
+                out.Word(static_cast<std::uint32_t>(from->picture));
+                out.Word(static_cast<std::uint32_t>(from->group));
+            }
+        }
     }
     using Entry = dc2::world::MapResourceDependency;
     static_assert(std::is_trivially_copyable_v<Entry>);
@@ -275,17 +316,18 @@ coop::state::WordsTook coop::state::OwnWordsTake(const SetRanges &set, SideWrite
 std::vector<coop::state::GiverTexture> coop::state::TexturesOf(SideReader in) {
     std::vector<GiverTexture> out;
     for (std::size_t left = in.Count(32); left > 0 && in.ok; --left) {
-        const std::uint64_t kind = in.Word(), at = in.Word();
-        in.Word();
-        std::string key = in.Text();
-        if (kind == kTexture) {
-            out.push_back({at, std::move(key)});
+        Told one = ReadTold(in);
+        if (one.kind == kTexture) {
+            out.push_back({one.at, std::move(one.key), (one.own & kStandIn) != 0, std::move(one.from)});
         }
     }
     return out;
 }
 
-void coop::state::OwnWordsCheck(const SetRanges &set, SideReader &in, LeftOut &left_out, std::vector<KeptWord> &kept, std::vector<std::string> &refused) {
+void coop::state::OwnWordsCheck(const SetRanges &set, SideReader &in, LeftOut &left_out, std::vector<KeptWord> &kept, std::vector<std::string> &refused,
+                                PicturesMade &pictures, const PicturesAhead *ahead) {
+    const SideReader start = in;
+    bool             asked = false;
     std::map<std::pair<std::uint64_t, std::uint64_t>, Thing> here;
     for (Thing &thing : Things(set)) {
         const std::pair<std::uint64_t, std::uint64_t> at{thing.kind, thing.at};
@@ -296,8 +338,9 @@ void coop::state::OwnWordsCheck(const SetRanges &set, SideReader &in, LeftOut &l
     kept.push_back({At(&CharaSndBuffer), kWhole, At(CharaSndBuffer)});
     std::map<std::string, std::uint64_t> tables; // (made at the first window asked for)
     for (std::size_t left = in.Count(32); left > 0 && in.ok; --left) {
-        const std::uint64_t kind = in.Word(), at = in.Word(), own = in.Word();
-        const std::string   key = in.Text();
+        const Told          told = ReadTold(in);
+        const std::uint64_t kind = told.kind, at = told.at, own = told.own;
+        const std::string  &key = told.key;
         if (own == 0 || kind == kSoundBank) {
             continue;
         }
@@ -313,6 +356,13 @@ void coop::state::OwnWordsCheck(const SetRanges &set, SideReader &in, LeftOut &l
             }
         }
         if (found == here.end() || found->second.key != key) {
+            if (kind == kTexture && !std::exchange(asked, true)) { // (all of them at once, at the first: they are in each other's way)
+                pictures.due = PicturesCheck(TexturesOf(start), ahead);
+            }
+            if (kind == kTexture && std::any_of(pictures.due.begin(), pictures.due.end(), [&](const PictureDue &due) { return due.at == at; })) {
+                pictures.own.emplace_back(at, own);
+                continue;
+            }
             if (kind == kMotion && coop::state::Holds(left_out.idle, at)) { // (a finished event's: no pose asks for it)
                 continue;
             }
@@ -338,6 +388,18 @@ void coop::state::OwnWordsCheck(const SetRanges &set, SideReader &in, LeftOut &l
     }
 }
 
+void coop::state::OwnWordsMade(const PicturesMade &pictures, std::vector<KeptWord> &kept) {
+    PicturesPut(pictures.due);
+    for (const auto &[at, own] : pictures.own) {
+        const std::vector<Word> words = TextureWords(*reinterpret_cast<const mgCTexture *>(static_cast<std::uintptr_t>(at)));
+        for (std::size_t i = 0; i < words.size(); ++i) {
+            if ((own >> i & 1) != 0) {
+                kept.push_back({words[i].at, words[i].mask, Read(words[i].at)});
+            }
+        }
+    }
+}
+
 int coop::state::OwnWordsBack(const std::vector<KeptWord> &kept, SideReader &in) {
     int changed = 0;
     for (const KeptWord &word : kept) {
@@ -347,10 +409,9 @@ int coop::state::OwnWordsBack(const std::vector<KeptWord> &kept, SideReader &in)
         std::memcpy(reinterpret_cast<void *>(word.at), &value, sizeof value);
     }
     for (std::size_t left = in.Count(32); left > 0; --left) {
-        const std::uint64_t kind = in.Word(), at = in.Word(), own = in.Word();
-        in.Text();
-        if (kind == kMessages && own != 0) { // (its word is this copy's table now: known here as a window's from now on)
-            CoopSeamMesTable(reinterpret_cast<const dc2::text::MessageTable *>(static_cast<std::uintptr_t>(at)));
+        const Told told = ReadTold(in);
+        if (told.kind == kMessages && told.own != 0) { // (its word is this copy's table now: known here as a window's from now on)
+            CoopSeamMesTable(reinterpret_cast<const dc2::text::MessageTable *>(static_cast<std::uintptr_t>(told.at)));
         }
     }
     using Entry = dc2::world::MapResourceDependency;

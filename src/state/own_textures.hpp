@@ -9,8 +9,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
+
+#include "coop/state/texture_from.hpp"
 
 class mgCTexture;
 
@@ -69,6 +72,28 @@ void                      OrderPool(const std::vector<mgCTexture *> &order, cons
 std::vector<mgCTexture *> OrderAsGiver(const std::vector<mgCTexture *> &order, int block, const std::vector<GiverTexture> &giver);
 // The giver's textures of that block that are not in their slots here, the first told; none: empty.
 std::string TexturesUnlike(int block, const std::vector<GiverTexture> &giver);
+
+// The giver's pictures this copy lacks, or has in another slot (pictures-by-name): a picture of a place its player was in before stays in the
+// table for as long as the game likes, so two copies that came to a place by different ways never had the same table, and loading that place
+// again mended nothing. DC1 makes its pictures again from the table that came with the state (netplay_stateset.cpp:2118); so here, by the game's
+// own routine, but in the put's frame alone: until then this copy plays on in its own world and draws its own.
+// Ahead: those lacking are found in this copy's data a few a frame and decoded on a thread of its own; ready at once where none is.
+struct PicturesAhead;
+std::shared_ptr<PicturesAhead> PicturesAheadOf(const std::vector<GiverTexture> &giver);
+std::vector<std::string>       PictureModels(const PicturesAhead &ahead); // the models that bring some of them: for the reader, before PicturesReady is asked
+bool                           PicturesReady(PicturesAhead &ahead);
+// What the put is to do, written nowhere yet, by what was found ahead (none: found now); none: nothing lacks, or not all of it can be made (then each is refused by name).
+struct PictureDue {
+    std::uint64_t              at; // the giver's slot
+    std::string                name;
+    int                        block;
+    std::uint64_t              moved_from; // the slot here that has it, or 0: made from its file
+    PictureSource              source;
+    std::vector<std::uint64_t> leaves; // (the first one's: the slots given up before any enters)
+};
+std::vector<PictureDue> PicturesCheck(const std::vector<GiverTexture> &giver, const PicturesAhead *ahead);
+// ... and done, just before the state's bytes go in: the table's words, free lists and links are the giver's right after.
+void PicturesPut(const std::vector<PictureDue> &due);
 
 // The giver's textures by slot, for a load that counts from its numbers (load_record.hpp TextureSlot; own_words.hpp LoadCountedFrom).
 struct LoadRecord;

@@ -50,8 +50,9 @@ bool TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> pr
 // Another copy's bytes (unpacked) and its pad block put here, between two frames. This copy's own options stay its own, but Time
 // Speed, the session's. alike: snapshot.hpp SnapshotApplyBytes. False (why): nothing of the set written.
 // read, parts, zeros: the same.
+struct PicturesAhead;
 bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why, const SetRead *read, PartsMs *parts,
-              const SnapshotPrep *zeros);
+              const SnapshotPrep *zeros, const PicturesAhead *ahead = nullptr);
 // This copy's memory looked through on threads of its own for that put, as TakeStateReady for a take: true once it is done.
 bool PutStateReady(std::shared_ptr<SnapshotPrep> &zeros);
 

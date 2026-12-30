@@ -66,6 +66,10 @@ arena block is mapped at a pinned place (`arena_pin`), so an address means the s
   the process's heap: the script VM, the monsters, the map, the scene's characters, the swap set's values.
 - **Each copy's own in it** (`own_words`): pointers into files a copy loaded (texture pixels, message tables, the sound bank, the room
   presets). The taker keeps its own, found by walking their objects, and only where its thing is the same; another is refused by name.
+- **A picture this copy lacks** (pictures-by-name; DC1 made its pictures again from the state's table): the set names each picture's file (a picture
+  document, or the model that brings it) and its entry there, and one that is not in the giver's slot here is made there by the port's own enter, or moved from the slot it has here, in the put's
+  frame, after the last check (`picture_moves` says which leave and which enter, `pictures_put` does it). Decoded ahead on a thread. A picture of
+  no file that this copy has nowhere (a photo) is still refused by name.
 - **A menu's own** (s8-menu-return): in no state, as DC1's menu globals. `own_textures` hands an own part (view own_part.cpp) the texture
   pool's free slots from the far end and puts the world's free order back after it, so the world's textures take the same slots on every
   copy, a menu open or not; the take writes the pool without them (`PoolWithoutOwn`, the live pool untouched). The menu's and the pause's

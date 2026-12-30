@@ -2,11 +2,16 @@
 #include "coop/state/own_textures.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <map>
+#include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "coop/core/log_line.hpp"
@@ -15,7 +20,9 @@
 #include "coop/state/game_api.hpp"
 #include "coop/state/load_record.hpp"
 #include "coop/state/own_words.hpp"
+#include "coop/state/picture_moves.hpp"
 #include "coop/state/pool_turns.hpp"
+#include "coop/state/texture_from.hpp"
 
 namespace {
 
@@ -501,6 +508,10 @@ void coop::state::StandInsFor(int block, const std::vector<GiverTexture> &giver)
 bool coop::state::StandIn(const mgCTexture &texture) {
     return std::any_of(g_stand_ins.begin(), g_stand_ins.end(), [&](const OwnSlot &slot) { return slot.texture == &texture && Stands(slot); });
 }
+
+#include "texture_sources.ipp"
+
+#include "pictures_put.ipp"
 
 // ---- a place's textures by name (own_textures.hpp TexturesNamed, s9-texture-map-jump) ----
 

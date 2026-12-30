@@ -203,14 +203,14 @@ bool TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> pr
 }
 
 bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why, const SetRead *read, PartsMs *parts,
-              const SnapshotPrep *zeros) {
+              const SnapshotPrep *zeros, const PicturesAhead *ahead) {
     if (!PadFits(pad)) {
         *why = "its pad block is not this build's";
         return false;
     }
     HoldReset(); // (this copy's own pause acts undone; refused, its next frame decides its hold again)
     OwnOptionsKeep();
-    const bool put = SnapshotApplyBytes(set, *why, alike, read, parts, zeros);
+    const bool put = SnapshotApplyBytes(set, *why, alike, read, parts, zeros, ahead);
     OwnOptionsBack();
     if (put) {
         OwnTexturesGone();

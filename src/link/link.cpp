@@ -34,6 +34,7 @@
 #include "coop/players/back_to_build.hpp"
 #include "coop/players/before_fight.hpp"
 #include "coop/players/bodies.hpp"
+#include "coop/players/body_files.hpp"
 #include "coop/players/scene_place.hpp"
 #include "coop/players/chase.hpp"
 #include "coop/players/coop_settings.hpp"
@@ -133,6 +134,8 @@ struct StateJob {
     std::vector<unsigned char> in, beside, out;
     std::shared_ptr<const state::SetRead> read; // a taker's: what the put and the bodies' load ask of `out`, read on this thread (snapshot.hpp SetReadOf)
     std::shared_ptr<state::SnapshotPrep> zeros; // a taker's: this copy's memory looked through for the put (state_carry.hpp PutStateReady)
+    std::shared_ptr<state::PicturesAhead> pictures; // a taker's: the giver's pictures it lacks, decoded while it plays on (own_textures.hpp)
+    std::vector<std::string>   picture_models; // ... and the models that bring some of them, read before
     bool                       clock_given = false; // a taker's: the clock's wait before its put was given up (StateReturn)
     std::shared_ptr<void>      held; // a taker's: the giver's fishing, loaded here for this state (BodiesToLoad::held): the put is frames after the loads
     std::vector<unsigned char> own, need, list; // by pages (link_pages.ipp): the taker's own set, the pages it needs, the giver's list

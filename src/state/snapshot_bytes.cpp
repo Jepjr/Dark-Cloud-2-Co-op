@@ -546,7 +546,7 @@ std::shared_ptr<const coop::state::SetRead> coop::state::SetReadOf(const std::ve
 }
 
 bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std::string &why, const BuiltAlike &alike, const SetRead *read, PartsMs *times,
-                                     const SnapshotPrep *zeros) {
+                                     const SnapshotPrep *zeros, const PicturesAhead *ahead) {
     const std::shared_ptr<const SetRead> read_here = read == nullptr ? SetReadOf(data) : nullptr;
     const SetRead                       &set = read == nullptr ? *read_here : *read;
     PartsMs                                untold;
@@ -601,7 +601,8 @@ bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std
     LeftOut left_out;
     const std::shared_ptr<LeasesPlan> plan = ArenaLeasesCheck(ranges, *set.rows, alike, names, refused, left_out);
     ms.Done("leases checked");
-    OwnWordsCheck(ranges, own, left_out, kept, refused);
+    PicturesMade pictures;
+    OwnWordsCheck(ranges, own, left_out, kept, refused, pictures, ahead);
     TownLayoutsPut(towns, false);
     ms.Done("own words checked");
     if (!own.ok || !towns.ok || !refused.empty()) {
@@ -622,6 +623,8 @@ bool coop::state::SnapshotApplyBytes(const std::vector<unsigned char> &data, std
         return false;
     }
     ms.Done("blocks");
+    OwnWordsMade(pictures, kept);
+    ms.Done("pictures");
     std::vector<std::pair<std::size_t, std::size_t>> runs; // (part, its first page)
     std::vector<Region>                              heres;
     std::vector<std::size_t>                         first(parts.size() + 1, 0); // each part's first page in test
@@ -753,6 +756,10 @@ bool coop::state::SnapshotUnpack(const std::vector<unsigned char> &in, std::vect
             out[pos] = out[pos - distance];
         }
     }
+}
+
+std::shared_ptr<coop::state::PicturesAhead> coop::state::PicturesAheadOf(const SetRead &read) {
+    return PicturesAheadOf(read.why.empty() ? TexturesOf(read.sides[0]) : std::vector<GiverTexture>{});
 }
 
 std::unique_ptr<coop::state::GiverArenas> coop::state::GiverArenasOf(std::shared_ptr<const SetRead> read, const BuiltAlike &alike) {

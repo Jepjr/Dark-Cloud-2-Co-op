@@ -17,6 +17,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -25,6 +26,7 @@
 #include "coop/state/load_record.hpp"
 
 #include "coop/state/reached.hpp"
+#include "coop/state/texture_from.hpp"
 
 namespace coop::state {
 
@@ -116,11 +118,23 @@ struct LeftOut {
     std::vector<Stretch> idle;             // allocations nothing in use leads to, sorted (reached.hpp)
     std::vector<Stretch> played;           // allocations of the arenas things were made in play in, sorted
 };
-void OwnWordsCheck(const SetRanges &set, SideReader &in, LeftOut &left_out, std::vector<KeptWord> &kept, std::vector<std::string> &refused);
-// The textures the giver's own words tell: a slot of the pool, its key (own_textures.hpp TextureKey).
+// pictures: the giver's this copy lacks and can make (own_textures.hpp PicturesCheck). They are made after the last check and before the set's
+// bytes; OwnWordsMade does it, and reads their words into kept.
+struct PictureDue;
+struct PicturesAhead;
+struct PicturesMade {
+    std::vector<PictureDue>                              due;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> own; // each one's slot, and which of its words are the giver's own
+};
+void OwnWordsCheck(const SetRanges &set, SideReader &in, LeftOut &left_out, std::vector<KeptWord> &kept, std::vector<std::string> &refused, PicturesMade &pictures,
+                   const PicturesAhead *ahead);
+void OwnWordsMade(const PicturesMade &pictures, std::vector<KeptWord> &kept);
+// The textures the giver's own words tell: a slot of the pool, its key (own_textures.hpp TextureKey), and where it came from.
 struct GiverTexture {
-    std::uint64_t at;
-    std::string   key;
+    std::uint64_t              at;
+    std::string                key;
+    bool                       stand_in = false;
+    std::optional<PictureFrom> from; // the document it can be made from
 };
 std::vector<GiverTexture> TexturesOf(SideReader in);
 // After the put: the words back (the number whose value was another than the giver's), and the maps' ledgers from the same bytes.

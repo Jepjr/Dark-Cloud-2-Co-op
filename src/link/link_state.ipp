@@ -612,7 +612,14 @@ bool StateReturn(Link &l) {
         case Bodies::kNever: StateRefused(l, l.bodies_never, lasting, &*record); return false;
         case Bodies::kLoaded: break;
     }
-    if (!ready || !l.arrival->FirstHere()) {
+    if (!job->pictures) { // (after the bodies: their loads change the table)
+        job->pictures = state::PicturesAheadOf(*job->read);
+        job->picture_models = state::PictureModels(*job->pictures);
+        if (!job->picture_models.empty()) {
+            ReadModelsAhead(job->picture_models, "the giver's pictures'"); // (on the reader's thread, as the bodies')
+        }
+    }
+    if (!ModelsRead(job->picture_models) || !state::PicturesReady(*job->pictures) || !ready || !l.arrival->FirstHere()) {
         return false; // (this copy plays on meanwhile; the asks go on, and their silence ends as any arrival's: Arrival::Ask)
     }
     // The put is the longest work a frame of this copy has, and it would come on top of the clock's wait before it (some 28 ms): so all is asked a
@@ -634,7 +641,7 @@ bool StateReturn(Link &l) {
     const std::optional<MenuStorage> storage = GameMenuStorage();
     BodyTreesSay("before the put", false);
     parts.Done("own view kept");
-    const bool put = state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why, job->read.get(), &parts, job->zeros.get());
+    const bool put = state::PutState(job->out, std::string(reinterpret_cast<const char *>(pad), pad_size), OneBuild(l, *record), &why, job->read.get(), &parts, job->zeros.get(), job->pictures.get());
     KeepGameMenuStorage(storage);
     OwnViewBack();
     parts.Done("own view back");
