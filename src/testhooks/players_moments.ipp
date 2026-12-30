@@ -372,6 +372,10 @@ void PlaceAtTownExit(LocalRow::Setup &setup, long long tick) {
 // its key is in already, the floor's own local flag 0: the square asks whether to go on; 2: not in).
 void PlaceAtExit(LocalRow::Setup &setup, long long tick) {
     constexpr int kExitDoor = 300;
+    if (setup.value > 2.0f) { // (a special floor's way out has an event of its own, as a town's: Balance Valley's 520)
+        PlaceAtTownExit(setup, tick);
+        return;
+    }
     setup.done = true;
     if (setup.value != 0.0f) {
         SetLocalFlag(0, setup.value == 1.0f ? 1 : 0);

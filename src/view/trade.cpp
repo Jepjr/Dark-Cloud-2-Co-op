@@ -194,7 +194,7 @@ void QuestionsFrame() {
     for (PlayerNo player : AllPlayers()) { // (a window that asks adds its own here: its BoxOnScreen, brought up by BoxComesUp)
         const PlayerOwnRow &own = OwnRow(player);
         const auto          holds = [](const BoxOnScreen &up, bool over) { return up && !over; };
-        OwnRow(player).asked = g_hud_shown && (holds(own.trade.waits, own.trade.over) || holds(own.trade.question, own.trade.over) ||
+        OwnRow(player).asked = g_hud_shown && ((holds(own.trade.waits, own.trade.over) && trade::AskHolds(player)) || holds(own.trade.question, own.trade.over) ||
                                                holds(own.ready.up, own.ready.over) || holds(own.along.up, own.along.over) || holds(own.down.up, own.down.over) ||
                                                holds(own.revive.up, own.revive.over) || holds(own.give.up, own.give.over));
         OwnRow(player).asked = OwnRow(player).asked || own.under_lobby; // (under the window's lobby: DC1 kActorMenuHeld)

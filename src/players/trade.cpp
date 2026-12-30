@@ -272,6 +272,10 @@ std::optional<PlayerNo> AcrossWith(PlayerNo player) {
     return to && RowOf(to->asker).across ? std::optional<PlayerNo>(to->asker) : own && RowOf(player).across ? std::optional<PlayerNo>(own->asked) : std::nullopt;
 }
 
+bool AskHolds(PlayerNo asker) {
+    return AskOf(asker).has_value() && !Willing(asker);
+}
+
 bool EndByWord(PlayerNo player, PlayerTradeBox &box, PlayerHeld &held) {
     if (!AcrossWith(player) || box.over || box.said.what != TradeSay::kNone) {
         return false;

@@ -51,6 +51,10 @@ std::optional<Ask> AskTo(PlayerNo asked);
 // The player in another place the player's question, or its own ask, is with; nothing when neither is across places.
 std::optional<PlayerNo> AcrossWith(PlayerNo player);
 
+// Whether the player's ask still holds it as a question does: until the asked has said its yes. From there the ask waits for the asker's group's go, which is
+// said by its step (Step), and no step runs in a place whose every player is held: an asker alone in its place never said it, and the swap never came.
+bool AskHolds(PlayerNo asker);
+
 // An own player's question across places ended by its copy, the one it is with answering nothing any more: its word (a no, or the taking
 // back) and the end of its hold, in this frame's input together, as a key's are (view QuestionsFrame): the step that decides a word does not
 // run in a held place. box, held: the player's, as its copy's next input reads them. Once a question; false: no such question, or its word is said already.
