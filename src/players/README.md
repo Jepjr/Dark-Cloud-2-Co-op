@@ -42,7 +42,7 @@ A time gate, or a door with a script of its own, asks nothing: its event's tick 
 looks at that answer first (CoopSeamEventJump): the event's player goes alone, and for who stays the event is over (`JumpStays`).
 Everyone goes when the event is nobody's, changed a save flag or is a story scene, or when one is to come there (`JumpToStory`).
 
-A question's answer is a way out when the script, run ahead with that answer, asks for another place (`AnswerLeadsOut`, way_answer.hpp); any other is its player's alone.
+A question's answer is a way out when the script, run ahead with that answer, asks for another place (`AnswerOf`, way_answer.hpp); any other is its player's alone.
 
 ## A story scene and its hero (story_place.hpp)
 `StorySceneToCome(place)`: would the arrival event of a place start a story scene? `StorySceneFor(event)`: which heroes is a town

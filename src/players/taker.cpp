@@ -513,7 +513,9 @@ void TalkAsked(std::optional<PlayerNo> player) {
         PlaceScene()->event_run = 0;
         return;
     }
-    if (player && OwnEvents() && !HasEvent(*player) && StorySceneFor(PlaceScene()->event_no).persons == 0 && BeginTalk(*player)) {
+    // (a question that leads to the story's scene as its player gives the thing asked for, and has it: the place's from its start, or no friend could join in it, SpotSceneAsked)
+    const auto question = [&] { return PlaceScene()->event_run != 0 && !SceneBehindItem(PlaceScene()->event_no) && BeginQuestion(*player); };
+    if (player && OwnEvents() && !HasEvent(*player) && StorySceneFor(PlaceScene()->event_no).persons == 0 && (BeginTalk(*player) || question())) {
         TalkBegins(*player);
     }
 }

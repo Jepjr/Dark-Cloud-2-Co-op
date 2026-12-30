@@ -1100,6 +1100,7 @@ void CoopSeamEventCharaStep(void (*step)(float, float *, int), float power, floa
 void CoopSeamEventCharaShadow(void (*draw)(float (&)[4], float (&)[4], float (&)[4]), float (&dir)[4], float (&pos)[4], float (&normal)[4]);
 void CoopSeamEventCharaDraw(void (*draw)(mgCTextureManager *), mgCTextureManager *tex_man);
 void CoopSeamEventCharaEffectDraw(void (*draw)());
+void CoopSeamTownEventEffects();
 // DngMainDraw's Spheda draw, with its player's values in on the copy that shows that player.
 void CoopSeamSphidaDraw(void (*draw)(CSphida *), CSphida *sphida);
 // The mouse's camera (camera_mouse.cpp) and the quick panel (quick_loadout.cpp), first: non-zero for a player whose shot runs.

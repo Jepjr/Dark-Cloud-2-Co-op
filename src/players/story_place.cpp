@@ -55,7 +55,7 @@ struct Ahead : EventAsked {
     int  unplain = -1;    // the first command that did
     bool gives = false;   // the player says yes to what it asks, and gives the thing its menu is opened for (SceneBehindItem)
     bool given = false;   // ... and has it
-    std::optional<way::AnswerAhead> answer; // the answer its question is given (AnswerLeadsOut)
+    std::optional<way::AnswerAhead> answer; // the answer its question is given (AnswerOf)
     bool only_plain = false; // it is to ask nothing else (AskFloorsAhead, outside the step: the game's other answers write memory of its own)
 };
 Ahead g_ahead;
@@ -187,6 +187,8 @@ std::optional<int> AnswerPicked(int no, dc2::script::RunArguments arguments, int
             return g_ahead.answer->Says(no, dc2::script::RunInteger(arguments), 0);
         case way::kScript:
             return g_ahead.answer->Says(no, 0, count > 1 ? dc2::script::RunInteger(arguments + 1) : 0);
+        case way::kCount:
+            return g_ahead.answer->Says(no, dc2::script::RunInteger(arguments), 0);
         default:
             return g_ahead.answer->Says(no, 0, 0);
     }
@@ -532,19 +534,25 @@ bool SceneBehindItem(int event_no) {
     return g_ahead.given && g_ahead.story;
 }
 
-bool AnswerLeadsOut(int event_no, int line) {
+bool AsksAlone(int event_no) {
+    Ask(ModuleNow(), event_no, -1, [] { return g_ahead.answer->at >= 0 || g_ahead.answer->more; }, nullptr, {}, way::AnswerAhead{.line = -1});
+    return g_ahead.answer->at >= 0 && !g_ahead.answer->more;
+}
+
+way::AnswerAhead AnswerOf(int event_no, int line) {
     static_assert(way::kPads == EVENT_EXT_GET_PADDOWN && way::kInterior == EVENT_EXT_GOTO_INTERIOR && way::kOutside == EVENT_EXT_GOTO_OUTSIDE && way::kMapJump == EVENT_EXT_MAP_JUMP);
     static_assert(way::kFloorList == EVENT_EXT_GOTO_DNG_MAP && way::kDungeon == EVENT_EXT_GOTO_DNG && way::kEdit == EVENT_EXT_GOTO_EDIT && way::kInteriorAgain == EVENT_EXT_MOVE_INTERIOR);
     static_assert(way::kDungeonMap == EVENT_EXT_LOAD_DUNGEON_MAP_FILE && way::kScript == EVENT_EXT_LOAD_SCRIPT && way::kMenu == EVENT_EXT_GOTO_MENU && way::kButton == EVENT_EXT_CHECK_BUTTON);
     static_assert(way::kCursor == EVENT_EXT_SET_MES_CURSOR && way::kWindowState == EVENT_EXT_GET_MES_STATUS && way::kSetTop == EVENT_EXT_SET_MES_QUESTION_GYOU);
     static_assert(way::kGetTop == EVENT_EXT_GET_MES_QUESTION_GYOU && way::kConfirm == EVENT_BUTTON_CONFIRM && way::kFloorStart == DNG_EVENT_FLOOR_START);
     static_assert(way::kFloorListMenu == MENU_OPEN_DNG_TREE_MAP && way::kWorldMenu == MENU_OPEN_WORLD_MOVE && way::kWorldMenuB == MENU_OPEN_WORLD_MOVE_B);
+    static_assert(way::kCount == EVENT_EXT_SET_CNT);
     static_assert(way::kDown == (PAD_DOWN | PAD_RIGHT) && way::kUp == (PAD_UP | PAD_LEFT));
     Ask(ModuleNow(), event_no, -1, [] { return g_ahead.answer->out; }, nullptr, {}, way::AnswerAhead{.line = line});
     if (!g_ahead.answer->given) { // (its jump, if it makes one, is judged as any event's: JumpAsked)
         LogLine("players: event %d's question was not come to as its script was asked ahead: answer %d is not held", event_no, line);
     }
-    return g_ahead.answer->out;
+    return *g_ahead.answer;
 }
 
 std::vector<FloorScene> FloorScenes(int stage, int floor) {

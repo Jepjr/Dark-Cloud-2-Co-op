@@ -93,9 +93,11 @@ struct LoopValues {
 
 // What a save's script writes into the save's record for the file alone, around the menu it opens (s70.luau, s08.luau, d01e01.luau: no music at its load;
 // m01.luau: the spot). Two may save at once, and the place goes on: each event's are its own, in the record in its ticks and in its menu.
+// (Of a time gate's question: which gate it is, f04.luau use_paznos_gate_*, read once its player is over the bridge.)
 struct SaveMarks {
     u8  no_music = 0;
     s16 spot = 0;
+    s16 gate = 0;
 };
 
 using TalkFlags = SceneFlags<SAVE_BIT_FLAG_MAX / 32>;
@@ -129,6 +131,9 @@ struct EventSlot {
     char            keyword[64]{}, topic[128]{}; // what a name entry its script opens asks for (SetEventKeyword), and the word it is right with
     int             keyword_code = 0;
     SaveMarks       marks; // a save's (event_no 400)
+    bool            asks = false; // a town's question that is its player's own (BeginQuestion)
+    int             yes = -1; // ... the line its player confirmed while another's way out was being settled (KeepAnswer); -1: none
+    bool            effect = false; // ... whose script has an effect of its own now (a jump gate's)
     int             waits = 0; // the step it asked for another script on, and waits for the others' talks to end (0: it does not)
     char            directory[64]{}; // the game's current directory for files, its or the place's: whichever is not in (dataread.cpp holds 63)
     alignas(16) unsigned char whole[kWholeBytes]{};
@@ -611,13 +616,14 @@ void EventPart(PlayerNo player, state::Fields &fields) {
     fields.Field("event", &slot.event_no, sizeof slot.event_no);
     fields.Field("thing", &slot.thing, sizeof slot.thing);
     const int gave = (slot.gave ? 1 : 0) | (slot.starting ? 2 : 0) | (slot.menu ? 4 : 0) | (slot.kept ? 8 : 0) | (slot.told ? 16 : 0) | (slot.frees ? 32 : 0) |
-                     (slot.silent ? 64 : 0) | (slot.ended ? 128 : 0);
+                     (slot.silent ? 64 : 0) | (slot.ended ? 128 : 0) | (slot.asks ? 256 : 0) | (slot.effect ? 512 : 0);
     fields.Field("gave", &gave, sizeof gave);
     fields.Field("cuts", &slot.cuts, sizeof slot.cuts);
+    fields.Field("yes", &slot.yes, sizeof slot.yes);
     fields.Field("waits", &slot.waits, sizeof slot.waits);
     fields.Field("holds", slot.holds.data(), sizeof slot.holds);
     fields.Field("flags", &slot.flags, sizeof slot.flags);
-    const int marks = slot.marks.no_music << 16 | static_cast<u16>(slot.marks.spot);
+    const int marks = slot.marks.gate << 24 | slot.marks.no_music << 16 | static_cast<u16>(slot.marks.spot);
     fields.Field("marks", &marks, sizeof marks);
     const int house = IsHouse(slot) ? slot.box.type << 16 | slot.box.step << 8 | slot.end_code : 0;
     fields.Field("house", &house, sizeof house);
@@ -641,13 +647,14 @@ void PutTalkBack(PlayerNo player) {
 
 SaveMarks MarksNow() {
     const CSaveData &save = *GetSaveData();
-    return {save.skip_load_bgm, save.short_flag[kSpotCounter]};
+    return {save.skip_load_bgm, save.short_flag[kSpotCounter], save.short_flag[way::kGateCount]};
 }
 
 void PutMarks(const SaveMarks &marks) {
     CSaveData &save = *GetSaveData();
     save.skip_load_bgm = marks.no_music;
     save.short_flag[kSpotCounter] = marks.spot;
+    save.short_flag[way::kGateCount] = marks.gate;
 }
 
 #include "coop/players/talk_end.ipp"
@@ -911,6 +918,43 @@ bool BeginSpot(PlayerNo player) {
     return HasEvent(player);
 }
 
+bool BeginQuestion(PlayerNo player) {
+    CScene &scene = *PlaceScene();
+    if (OnFloor() || !OwnEvents() || scene.event_run == 0 || scene.event_no == kTalk || scene.event_no == kTownBox || !AsksAlone(scene.event_no)) {
+        return false;
+    }
+    const CSceneEventData asked = scene.event_data;
+    if (!EventCanStart(player)) { // (another's talk waits to load its script: walked into it is the town's own, as before)
+        scene.event_run = SpotPressed(asked) ? 0 : scene.event_run;
+        return false;
+    }
+    const int number = scene.event_no;
+    scene.event_run = 0;
+    BeginEvent(player, number);
+    EventSlot &slot = SlotOf(player);
+    slot.asks = slot.runs;
+    slot.thing = -1;
+    slot.asked = asked;
+    slot.marks = MarksNow();
+    return slot.runs;
+}
+
+bool AsksInSlot(PlayerNo player) {
+    return HasEvent(player) && SlotOf(player).asks;
+}
+
+void KeepAnswer(PlayerNo player, int line) {
+    SlotOf(player).yes = line;
+}
+
+bool TakeKeptAnswer(PlayerNo player, int line) {
+    return std::exchange(SlotOf(player).yes, -1) == line && line >= 0; // (its cursor moved since: no answer any more)
+}
+
+bool EventHasEffect(PlayerNo player) {
+    return HasEvent(player) && SlotOf(player).effect;
+}
+
 void BeginEvent(PlayerNo player, int event_no) {
     if (const std::size_t bytes = Bytes(Whole()); bytes > kWholeBytes) {
         LogLine("players: event %d of player %d does not start: a slot is %d bytes, %d too few", event_no, player.number(), static_cast<int>(bytes),
@@ -920,7 +964,8 @@ void BeginEvent(PlayerNo player, int event_no) {
     EventSlot &slot = SlotOf(player);
     ResetEventLoads(player);
     slot.runs = slot.starting = true;
-    slot.gave = slot.kept = slot.silent = false;
+    slot.gave = slot.kept = slot.silent = slot.asks = slot.effect = false;
+    slot.yes = -1;
     slot.event_no = event_no;
     slot.thing = OnFloor() ? ThingOf(event_no) : -1; // (a town's: whoever begins it says it)
     if (OnFloor()) {
@@ -1080,7 +1125,7 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
     EventSlot      &slot = SlotOf(player);
     CScene         &scene = *PlaceScene();
     const Holds     held = HoldsNow();
-    const bool      saves = IsSave(slot);
+    const bool      saves = IsSave(slot) || slot.asks;
     const SaveMarks marks = MarksNow();
     RecordAside(); // (outside the marks put in for the script: they are no change of the save's)
     if (saves) {
@@ -1121,9 +1166,10 @@ void TickTalk(PlayerNo player, void (*start)(int), const std::function<void()> &
     }
     if (saves) {
         slot.marks = MarksNow();
-        PutMarks(ModeNow() == WalkMode() ? SaveMarks{marks.no_music, slot.marks.spot} : marks); // (over: the spot stays, as the game leaves it)
+        PutMarks(ModeNow() == WalkMode() ? SaveMarks{marks.no_music, slot.marks.spot, slot.marks.gate} : marks); // (over: the spot stays, as the game leaves it)
     }
-    slot.kept = slot.kept || RecordChanged();
+    slot.effect = g_event_owners.effects != nullptr && !g_event_owners.effects->Bytes().empty();
+    slot.kept = slot.kept || slot.effect || RecordChanged(); // (cut on its way to another gate, its script ends it: its player stands there, shown again)
     NoteFlags(slot);
     NoteHolds(slot, held);
     for (int window = 0; window < kTownWindows; ++window) { // (as EditStep and the end of the town's frame step the place's)
@@ -1169,7 +1215,7 @@ bool KeepEventKeyword(const char *keyword, const char *topic, int code) {
 bool TalkIsHalf(PlayerNo player) {
     const EventSlot &slot = SlotOf(player);
     // (two may save at once: neither waits; a chest gives its item and is taken in one step, so a save may be made beside its words)
-    return HasEvent(player) && slot.kept && !IsSave(slot) && !IsBox(slot) && !(slot.menu && slot.frees);
+    return HasEvent(player) && slot.kept && !IsSave(slot) && !slot.asks && !IsBox(slot) && !(slot.menu && slot.frees);
 }
 
 std::optional<PlayerNo> TalkHalfDone(std::optional<PlayerNo> but) {
@@ -1735,6 +1781,12 @@ void CoopSeamEventCharaDraw(void (*draw)(mgCTextureManager *), mgCTextureManager
 void CoopSeamEventCharaEffectDraw(void (*draw)()) {
     coop::WithEventCharacters([&] { draw(); });
     coop::DrawUnseenEventEffects(); // (the one whose event is on the screen has its effects drawn by the game: EdEventDraw)
+}
+
+// EditDrawCore (editloop.cpp), after the draw of the event whose slot this copy's view has in, or the place's: the light round a friend who goes to another
+// gate of the same place is in the world for everyone.
+void CoopSeamTownEventEffects() {
+    coop::DrawUnseenEventEffects();
 }
 
 // EdEventLoopInit (event_func.cpp), first, as a place's loop starts: where that file keeps a running event's effect scripts, their heap and its

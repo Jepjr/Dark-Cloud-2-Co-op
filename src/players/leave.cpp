@@ -34,7 +34,7 @@ namespace {
 
 // The events whose question leads out of their place, by map and number (port\src\luau\map; held against every script that
 // changes the place, at each new pin: debug\build\lint\scriptlint.py). Which of its answers lead out its script says (story_place.hpp
-// AnswerLeadsOut): a train's two, to board it or the world map; of a jump gate's five only the one to the bridge. story: the save flag without which the same "yes" starts a story scene, which takes everyone.
+// AnswerOf): a train's two, to board it or the world map; of a jump gate's five only the one to the bridge. story: the save flag without which the same "yes" starts a story scene, which takes everyone.
 struct WayOut {
     const char *map;
     int         event;
@@ -87,6 +87,8 @@ struct Leave {
     Called                  called = Called::kNo; // kMenu
     bool                    shuts = false; // kMenu: asked at the YES, its menu open still by the group's frames (way_ahead.hpp)
     bool                    alone = false; // (with said, of the one copy left here)
+    bool                    own = false; // kQuestion: in its player's own event (event_slot.hpp BeginQuestion)
+    int                     event = -1; // kQuestion: that event
 };
 Leave g_leave;
 
@@ -126,11 +128,11 @@ struct WayTold {
     bool story = false;
     bool here = false;
 };
-WayTold WayOutNow(int line, int top) {
+WayTold WayOutNow(int event, int line, int top, const way::AnswerAhead *known) {
     const char *map = MapName();
     const int   dungeon = GetSaveData()->save_dungeon.stage_id;
     if (OnGateFloor()) {
-        if (g_leave_event < kGateFirst || g_leave_event > kGateLast || line != top) {
+        if (event < kGateFirst || event > kGateLast || line != top) {
             return {};
         }
         for (const auto &scene : kGateScenes) {
@@ -138,11 +140,11 @@ WayTold WayOutNow(int line, int top) {
                 return {true, false, true};
             }
         }
-        return {true, AnyFloorSceneToCome(dungeon, (g_leave_event - kGateFirst) / 10)};
+        return {true, AnyFloorSceneToCome(dungeon, (event - kGateFirst) / 10)};
     }
     for (const WayOut &way : kWaysOut) {
-        if (way.event == g_leave_event && std::strcmp(way.map, map) == 0) {
-            if (!AnswerLeadsOut(way.event, line)) {
+        if (way.event == event && std::strcmp(way.map, map) == 0) {
+            if (known != nullptr ? !known->out : !AnswerOf(way.event, line).out) {
                 return {};
             }
             const int  list = CurrentPlace() == Place::kDungeon ? dungeon : way.into < 0 ? way.dungeon : -1;
@@ -166,12 +168,18 @@ int QuestionWindow() {
     return -1;
 }
 
+// The number of the event whose script runs: a town's own event has its player's number (a floor's is noted for its tick: event_slot.cpp PlaceEventNumber).
+int EventOfScript() {
+    const std::optional<PlayerNo> own = CurrentPlace() == Place::kTown ? EventScriptOf() : std::nullopt;
+    return own ? EventNumber(*own) : g_leave_event;
+}
+
 // Whether that flag is the one the running way out asks before a story scene of its own.
 bool AsksBeforeScene(int flag) {
     const bool gate = CurrentPlace() == Place::kDungeon && g_leave_event >= kGateFirst && g_leave_event <= kGateLast;
     const bool first = std::ranges::any_of(kGateScenes, [&](const auto &scene) { return gate && GetSaveData()->save_dungeon.stage_id == 0 && scene.flag == flag; });
     return first || std::ranges::any_of(kWaysOut, [&](const WayOut &way) {
-               return way.story == flag && way.event == g_leave_event && std::strcmp(way.map, MapName()) == 0;
+               return way.story == flag && way.event == EventOfScript() && std::strcmp(way.map, MapName()) == 0;
            });
 }
 
@@ -307,15 +315,21 @@ void FloorLeft() {
 
 std::optional<PlayerNo> LeaveAsked() {
     g_leave.shuts = g_leave.shuts && g_leave.who && TickRow(*g_leave.who).held.menu; // (between two steps, on every copy of the group alike)
-    if (g_leave.kind == LeaveKind::kQuestion && !EventRuns()) {
+    const bool own = g_leave.kind == LeaveKind::kQuestion && g_leave.own && g_leave.who;
+    if (g_leave.kind == LeaveKind::kQuestion && !(own ? AsksInSlot(*g_leave.who) : EventRuns())) {
         g_leave = Leave{}; // (its event ended before the answer was read: skipped, or its player gone)
     }
     if (g_leave.kind == LeaveKind::kNone || g_leave.said != Said::kNot) {
         return std::nullopt;
     }
     if (g_leave.kind == LeaveKind::kQuestion) { // (the script moved its cursor after it read the held press: no answer to this one)
+        const bool          in = own && EventViewIn(*g_leave.who); // (its windows are its player's)
         const ClsMes *const window = GetEventMessage(g_leave.window);
-        if (window == nullptr || window->open == 0 || window->select != g_leave.row) {
+        const bool          stands = (in || !own) && window != nullptr && window->open != 0 && window->select == g_leave.row;
+        if (in) {
+            EventViewOut();
+        }
+        if (!stands) {
             g_leave = Leave{};
             return std::nullopt;
         }
@@ -402,7 +416,7 @@ std::uint32_t LeaveScene() {
     with(static_cast<int>(g_leave.kind));
     with(PlaceScene() != nullptr ? PlaceScene()->GetMainMapNo() : -1);
     if (g_leave.kind == LeaveKind::kQuestion) {
-        with(g_leave_event);
+        with(g_leave.event);
         with(g_leave.row);
     } else {
         std::ranges::for_each(g_leave.result, with);
@@ -1013,6 +1027,14 @@ int CoopSeamEventMotionOver() {
     return TalkEnds() || SceneHasNoHero() ? 1 : 0; // (nobody sees it, and only the world's step would move it: talk_end.ipp; a hero who is not there: scene_fails.hpp)
 }
 
+// The confirm press on an answer of a player's own question that leads nowhere: what the script does behind it is that player's alone (a "no", a jump gate's way
+// to another gate), or everyone's from here (a lift, a menu, a scene, a way out kWaysOut does not name).
+static void OwnAnswer(PlayerNo player, const way::AnswerAhead &answer) {
+    if (!answer.given || answer.more || answer.out) {
+        TalkToPlace(player);
+    }
+}
+
 // _CHECK_BUTTON (event_func.cpp): the button a script asks for, 0 the cancel button, 1 the confirm button, and whether the taker's pad
 // pressed it. The scripts read the cancel button first, then the other (message.luau choose_option, select_option).
 void CoopSeamEventButton(int button, int *pressed) {
@@ -1028,36 +1050,65 @@ void CoopSeamEventButton(int button, int *pressed) {
     if (button != EVENT_BUTTON_CANCEL && button != EVENT_BUTTON_CONFIRM) {
         return;
     }
-    if (g_leave.kind == LeaveKind::kQuestion) {
+    const std::optional<PlayerNo> own = CurrentPlace() == Place::kTown ? EventScriptOf() : std::nullopt;
+    if (own && !AsksInSlot(*own)) {
+        return; // (a talk, a chest, a save: no way out; its jump, if it makes one, is TalkJumps')
+    }
+    const std::optional<PlayerNo> taker = own ? own : EventTakerNow();
+    if (g_leave.kind == LeaveKind::kQuestion && g_leave.own == own.has_value() && (!own || g_leave.who == own)) {
         const bool confirm = button == EVENT_BUTTON_CONFIRM;
+        if (own && confirm && g_leave.said == Said::kGoes) {
+            TalkToPlace(*own); // (it goes, alone here or with everyone: its way is the place's event)
+        }
         *pressed = g_leave.said == (confirm ? Said::kGoes : Said::kStays) ? 1 : 0; // (held, both 0, until the link says who goes)
         if (confirm && g_leave.said != Said::kNot) {
             g_leave = Leave{}; // (read last: the answer is given)
         }
         return;
     }
+    if (own && button == EVENT_BUTTON_CANCEL && *pressed != 0) {
+        KeepAnswer(*own, -1);
+    } else if (own && button == EVENT_BUTTON_CONFIRM && *pressed == 0) {
+        const int asks = QuestionWindow();
+        *pressed = asks >= 0 && TakeKeptAnswer(*own, GetEventMessage(asks)->select) ? 1 : 0;
+    }
     if (button != EVENT_BUTTON_CONFIRM || *pressed == 0 || Off()) {
         return;
     }
-    const std::optional<PlayerNo> taker = EventTakerNow();
-    const int                     window = taker ? QuestionWindow() : -1;
-    const WayTold                 out = window >= 0 ? WayOutNow(GetEventMessage(window)->select, GetEventMessage(window)->select_top) : WayTold{};
+    const int window = taker ? QuestionWindow() : -1;
+    if (window < 0) {
+        return;
+    }
+    const int                             event = own ? EventNumber(*own) : g_leave_event;
+    const int                             line = GetEventMessage(window)->select;
+    const std::optional<way::AnswerAhead> answer = own ? std::optional(AnswerOf(event, line)) : std::nullopt;
+    const WayTold                         out = WayOutNow(event, line, GetEventMessage(window)->select_top, answer ? &*answer : nullptr);
     if (!out.out) {
+        if (own) {
+            OwnAnswer(*own, *answer);
+        }
         return;
     }
     if (out.here) { // (its "yes" starts a story scene here: with players apart it does not take, and they are called; DC1 W:11974)
-        if (story_call::RefusedApart(*taker, -4000 - g_leave_event, EventStart(*taker, g_leave_event, GetEventMessage(window)->select))) {
-            LogLine("players: player %d's yes to %s's event %d does not take: its story scene waits for the players apart\n", taker->number(), MapName(), g_leave_event);
+        if (story_call::RefusedApart(*taker, -4000 - event, EventStart(*taker, event, line))) {
+            LogLine("players: player %d's yes to %s's event %d does not take: its story scene waits for the players apart\n", taker->number(), MapName(), event);
             *pressed = 0;
+        } else if (own) {
+            TalkToPlace(*own); // (the scene is everyone's)
         }
         return;
     }
     if (g_leave.kind != LeaveKind::kNone) { // (another player's menu closed on a way out in this step: its goer parts first, then this one is
         *pressed = 0;                       // pressed again; let through, every copy left would read it and go)
+        if (own && !g_leave.story) { // (its player's own question: kept till the first has gone. Behind a story scene everyone is asked, this one too)
+            KeepAnswer(*own, line);
+        }
         return;
     }
-    g_leave = Leave{*taker, LeaveKind::kQuestion, window, GetEventMessage(window)->select, {}, Said::kNot, out.story};
-    LogLine("players: player %d's way out asked: %s's event %d%s\n", taker->number(), MapName(), g_leave_event, out.story ? " (a story scene behind it)" : "");
+    g_leave = Leave{*taker, LeaveKind::kQuestion, window, line, {}, Said::kNot, out.story};
+    g_leave.own = own.has_value();
+    g_leave.event = event;
+    LogLine("players: player %d's way out asked: %s's event %d%s\n", taker->number(), MapName(), event, out.story ? " (a story scene behind it)" : "");
     *pressed = 0;
 }
 

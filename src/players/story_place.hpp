@@ -14,6 +14,7 @@
 
 #include "coop/core/player_types.hpp"
 #include "coop/players/event_asked.hpp"
+#include "coop/players/way_answer.hpp"
 
 namespace coop {
 
@@ -56,8 +57,11 @@ SceneFor StorySceneFor(int event_no);
 // Temple, the medicine in Lin's house): no scene to StorySceneFor, which gives nothing. For who may still join alone (taker.cpp SpotSceneAsked).
 bool SceneBehindItem(int event_no);
 
-// Whether the answer on that line of that event's question (as its window counts: ClsMes::select) leads out of the place, by the script that runs (way_answer.hpp).
-bool AnswerLeadsOut(int event_no, int line);
+// What the answer on that line of that event's question (as its window counts: ClsMes::select) does, by the script that runs (way_answer.hpp): whether it leads
+// out of the place, and whether it is its player's alone.
+way::AnswerAhead AnswerOf(int event_no, int line);
+// Whether that event comes to a question having done nothing but its player's own.
+bool AsksAlone(int event_no);
 
 // The story scenes that floor's opening still holds, in their order (a scene seen, another may follow): the save flag each marks
 // itself seen by, and the persons it is made for (as StorySceneFor).

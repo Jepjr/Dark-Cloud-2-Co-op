@@ -160,6 +160,7 @@ bool EventReadsUnderWay() {
         look();
     }
     for (PlayerNo player : AllPlayers()) {
+        reads = reads || EventHasEffect(player); // (its pictures are files too, in this copy's memory alone)
         if (HasEvent(player) && g_event_loads[player.row()].asked > 0) {
             WithEventReads(player, look); // (each event reads through a queue of its own)
         }

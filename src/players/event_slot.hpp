@@ -94,6 +94,16 @@ bool BeginBox(PlayerNo player);
 // A spot of the town that is its player's own (town_spots.ipp), just asked by that player's press or walk: begun, or a press that asks nothing (another
 // has it). false: not begun, or no such spot; the ask stands where it is the town's.
 bool BeginSpot(PlayerNo player);
+// Any other event of the town just asked, whose script comes to a question having done nothing but its player's own (story_place.hpp AsksAlone): a gate's, a town's
+// edge's, a train's, a door's. The question is that player's; its answer says whose the rest is (leave.cpp OwnAnswer). Several may read the same one.
+bool BeginQuestion(PlayerNo player);
+bool AsksInSlot(PlayerNo player); // such an event of the player's runs
+// The answer on that line, confirmed while another player's way out was being settled: kept (-1: none any more), and taken in the next step, where its cursor still
+// stands there (leave.cpp CoopSeamEventButton). One player's yes is never lost to another's.
+void KeepAnswer(PlayerNo player, int line);
+bool TakeKeptAnswer(PlayerNo player, int line);
+// Whether its script has an effect of its own now, which no state holds: who comes waits for its end, about a second (event_loads.cpp EventReadsUnderWay).
+bool EventHasEffect(PlayerNo player);
 // Whether the player has a house's window open, the town as it stood kept for its end (georama_own.cpp AnotherEditorOpen).
 bool HouseWindowOpen(PlayerNo player);
 // Whether a player has a town's chest open: the part it stands on keeps its place (link link_words.ipp, sync-items SettleTown).
