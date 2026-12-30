@@ -118,7 +118,7 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   (Arrival::Over, Refuse): that one is let go and never served or taken again.
   Over a far link (s8-page-diff, OfferHead::by_pages, far; `offer_pages.ipp`): the anchor's place holds the list of the state's pages, the
   arriver says which it needs (kNeed, again till the head says their bytes) and those come as kPages; its asks go by AskPace::Follow, a
-  round's no more than stand some 16 ms in the giver's uplink (cases offer and pace).
+  round's no more than the giver's uplink carries, by what arrives (DC1's delivery rate; cases offer and pace).
   The bytes are fetched on the arriver's reader thread (piece_fetch.hpp, transport SetTaker): each piece that comes asks for the next, so 4.4 MB is
   whole in one frame on one PC (12 before, asked for once a frame) and in 7 over a link of 2 ms each way that loses 1% (18). Case offer.
 - desync_files.hpp (s7-desync-files, DC1's DCO-813 and DCO-843): session::DesyncFiles, the link's: the frame that names a

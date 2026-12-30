@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace coop::session {
 
@@ -21,9 +22,14 @@ void AskPace::Answered(long long now, long long latency_ms, bool first) {
         slowest_ms_ = std::max(slowest_ms_, std::max(0LL, latency_ms));
         quickest_ms_ = quickest_ms_ < 0 ? std::max(0LL, latency_ms) : std::min(quickest_ms_, std::max(0LL, latency_ms));
     }
-    if (watched_ms_ >= 0 && now - latency_ms == watched_ms_) { // (first or again: that round's)
-        ++answered_;
-        queued_ms_ = std::max(queued_ms_, latency_ms);
+    if (trip_ms_ < 0) { // (the first of all: the round trips are counted from it)
+        trip_ms_ = now;
+        return;
+    }
+    ++came_;
+    if (first) {
+        ++came_first_;
+        soonest_ms_ = soonest_ms_ < 0 ? std::max(0LL, latency_ms) : std::min(soonest_ms_, std::max(0LL, latency_ms));
     }
 }
 
@@ -47,30 +53,58 @@ bool AskPace::MayAsk(long long now) {
         return true;
     }
     if (round_ms_ < 0 || now - round_ms_ >= kRoundMs) {
-        watched_ = round_ms_ >= 0 && watched_ms_ == round_ms_ ? asked_ : watched_; // (the round before, all gone)
+        short_ = short_ || (round_ms_ >= 0 && asked_ < static_cast<int>(asks_));
+        if (round_ms_ >= 0 && now - round_ms_ < 2 * kRoundMs) { // (a frame held longer: not a round's length)
+            every_ms_ += (static_cast<double>(now - round_ms_) - every_ms_) / 8.0;
+        }
         round_ms_ = now;
         asked_ = 0;
-        if (watched_ms_ < 0) {
-            watched_ms_ = now;
-            watched_ = answered_ = 0;
-            queued_ms_ = -1;
-        }
     }
     return asked_ < static_cast<int>(asks_);
 }
 
 void AskPace::Follow(long long now) {
-    const int went = watched_ms_ >= 0 && watched_ms_ == round_ms_ ? asked_ : watched_;
-    if (!far_ || watched_ms_ < 0 || now == watched_ms_ || (answered_ < went && now - watched_ms_ < OverdueMs())) {
+    if (!far_ || trip_ms_ < 0) {
         return;
     }
-    if (queued_ms_ >= 0) { // (none answered: the silence rule's)
-        const double queue = static_cast<double>(std::max(1LL, queued_ms_ - quickest_ms_));
-        const double most = went >= static_cast<int>(asks_) ? 4.0 : 1.0; // (fewer asks than it might: no word for more)
-        const double least = queue > 4.0 * kQueueMs ? 1.0 : kLeastAsks;
-        asks_ = std::clamp(asks_ * std::min(most, kQueueMs / queue), least, static_cast<double>(kMostWindow));
+    const long long trip = std::max(kTripMs, static_cast<long long>(average_ms_)), since = now - trip_ms_;
+    const double    queue = soonest_ms_ >= 0 ? static_cast<double>(soonest_ms_ - quickest_ms_) : 0.0;
+    const bool      queued = queue > static_cast<double>(kQueueMs);
+    if (since < trip && !(growing_ && queued && came_first_ >= kSoonAnswers && since >= kSoonMs)) {
+        return;
     }
-    watched_ms_ = -1;
+    const double came = static_cast<double>(came_) * every_ms_ / static_cast<double>(since);
+    const bool   fewer = short_ || (now - round_ms_ >= kRoundMs && asked_ < static_cast<int>(asks_));
+    const bool   none = came_ == 0;
+    trip_ms_ = now;
+    came_ = came_first_ = 0;
+    soonest_ms_ = -1;
+    short_ = false;
+    const double before = *std::max_element(std::begin(best_), std::end(best_));
+    if (none || (fewer && !queued && came <= before)) { // (none answered: the silence rule's; fewer asks than it might: no word for less)
+        return;
+    }
+    best_[trips_++ % 4] = came;
+    const double best = *std::max_element(std::begin(best_), std::end(best_));
+    if (!growing_ && !queued && came > before * 1.15) { // (the quarter over it all came: there is more room than that)
+        growing_ = true;
+        flat_ = 0;
+        top_ = before;
+    }
+    if (growing_) {
+        flat_ = came > top_ * 1.2 ? 0 : flat_ + 1;
+        top_ = std::max(top_, came);
+        growing_ = !queued && flat_ < 3;
+    }
+    if (growing_) {
+        asks_ = std::max(asks_, best * kGrow);
+    } else if (queued) { // (under what the link carries, by as much as empties the queue in two round trips; a quarter of it at least)
+        asks_ = came * std::max(0.25, 1.0 - queue / (2.0 * static_cast<double>(trip)));
+        std::fill(std::begin(best_), std::end(best_), came);
+    } else {
+        asks_ = best * (trips_ % 6 == 0 ? 1.25 : 1.0);
+    }
+    asks_ = std::clamp(asks_, queue > 64.0 ? 1.0 : static_cast<double>(kLeastAsks), static_cast<double>(kMostWindow)); // (64: far over any jitter)
 }
 
 void AskPace::Lost(long long now) {

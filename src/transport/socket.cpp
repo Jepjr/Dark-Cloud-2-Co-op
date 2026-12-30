@@ -766,6 +766,28 @@ bool Endpoint::SessionLocked(PlayerNo from, std::uint32_t session) {
     return true;
 }
 
+// (lock_ held) A copy whose address changed in play (its router started again, Wi-Fi to cable): its player's row takes the address it speaks
+// from now. DC1 netplay_wire.cpp:2280-2287 (a Hello from an address nobody has names a player: the row is its); stricter here: only by the
+// session its copy spoke under at that very row (Link::session), and never passed on, so a stranger, an earlier copy, one named gone
+// (Gone) and the last holder of a seat given again (SetLink) stay strangers.
+std::optional<PeerIx> Endpoint::MovedLocked(const wire::Header &h, const Address &from) {
+    const std::optional<PeerIx> link = h.from && !h.relayed && h.session != 0 ? routes_[h.from->row()] : std::nullopt;
+    if (!link || !links_[link->index()].status.set || links_[link->index()].session != h.session) {
+        return std::nullopt;
+    }
+    links_[link->index()].address = from;
+    ++counts_.moved;
+    coop::LogLine("transport: player %d's copy speaks from a new address, %s: its link goes there now\n", h.from->number(), from.LogText().c_str());
+    return link;
+}
+
+void Endpoint::Gone(PlayerNo player) {
+    std::lock_guard<std::mutex> hold(lock_);
+    if (const std::optional<PeerIx> link = routes_[player.row()]) {
+        links_[link->index()].session = 0;
+    }
+}
+
 std::uint32_t NewSession() {
     std::random_device device; // (no static: a generator of its own each time, seeded by the system)
     const auto         clock = static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count());
@@ -879,6 +901,7 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
             return;
         }
         link = LinkOfLocked(from);
+        link = link ? link : MovedLocked(h, from);
         if (!link) {
             // A stranger: no row holds its address, so it speaks for no player and is passed on to none.
             if (h.from || !h.to.empty() || h.relayed) {
@@ -910,6 +933,9 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
             // ... and for its copy under its session now: an earlier copy's datagram still on its way is refused (s7-join-edges)
             if (h.from && h.session != 0 && !SessionLocked(*h.from, h.session)) {
                 return refuse("an earlier copy's session", h.session);
+            }
+            if (h.from && !h.relayed) {
+                row.session = h.session; // (its own copy's word: what a new address of it is known by, MovedLocked)
             }
             if (h.from) { // (how its player is heard behind a relay: StatusTo)
                 LinkStatus &behind = behind_[h.from->row()];

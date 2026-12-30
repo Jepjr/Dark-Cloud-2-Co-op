@@ -161,6 +161,7 @@ struct Counts {
     long long hello_unanswered = 0; // of the asks that fit, those not answered: no Hello set, or an answer bigger than the ask
     long long stranger_answers = 0; // probes of an address with no link row answered (TakesFriends)
     long long cut_drop = 0;     // datagrams sent or read while a test's cable was out (Cut), dropped
+    long long moved = 0;        // links whose copy spoke from a new address, taken there
     long long restarts = 0;     // a player's copy heard under a new session (its earlier copy gone), each once
     long long hello_not_yet = 0;    // Hello asks told that the Hello is not whole yet (HelloComes)
     // A join by code's story (DC1 NetSocketUdpCounts, NetSocketUdpFresh): what went to the socket, the punches
@@ -202,6 +203,8 @@ public:
     void                   ForgetLink(PeerIx link);
     std::optional<Address> LinkAddress(PeerIx link) const;
     LinkStatus             Status(PeerIx link) const;
+    // This player is named gone: its link takes no new address by a word of its copy (MovedLocked) till that copy is heard at the old one again.
+    void                   Gone(PlayerNo player);
 
     // The link shaping from now on (a row's); the same shape again changes nothing.
     void SetShape(const LinkShape &shape);
@@ -315,6 +318,7 @@ private:
     struct Link {
         Address    address;
         LinkStatus status;
+        std::uint32_t session = 0; // the one its own copy spoke under here since the row was made (0: not heard, or named gone since)
     };
     struct Held {
         long long      due_ms = 0;
@@ -332,6 +336,7 @@ private:
     void                  Beat();
     wire::PlayerSet       SendToPlayersLocked(wire::Kind kind, PlayerNo from, wire::PlayerSet to, const void *payload, std::size_t size);
     std::optional<PeerIx> LinkOfLocked(const Address &from) const;
+    std::optional<PeerIx> MovedLocked(const wire::Header &h, const Address &from);
     bool                  SessionLocked(PlayerNo from, std::uint32_t session);
     void                  Run();
     void                  Handle(const unsigned char *data, std::size_t size, const Address &from);

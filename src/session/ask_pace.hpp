@@ -10,11 +10,13 @@
 //     overdue, at most once an overdue time, never under 32 (coop-mergetime);
 //   - into silence (nothing answered for an overdue time: the far copy busy, its load) one ask again an overdue time, a probe,
 //     and the window kept (coop-mpdjflake: a busy copy is not a lossy path).
-//   - over a far link (Far: the offer's head says it; s8-page-diff) no more asks a round than their answers stand kQueueMs in the
-//     giver's uplink: its frame messages leave behind them and the arriver's rest word answers each, so a longer queue holds the
-//     whole group (2 Mbit/s up, 128 asks at once: 750 ms). A round's asks go at once, kRoundMs apart; once one round's are all
-//     answered (or overdue), the slowest of them over the quickest answer of all is the queue they stood in, and the asks a round
-//     follow it, four times as many at most, never under kLeastAsks but where the queue stands far over any jitter; then the next round is watched. DC2's own: DC1's arriver is in no group yet.
+//   - over a far link (Far: the offer's head says it; s8-page-diff) no more asks a round than the giver's uplink carries: its frame
+//     messages leave behind their answers, so a long queue there holds the whole group (2 Mbit/s up, 128 asks at once: 750 ms). A
+//     round's asks go at once, kRoundMs apart. DC1's delivery-rate pacer (netplay_internal.hpp:526-560): what came in a round trip
+//     is what the link carries; the asks a round grow kGrow times over it until that brings no more, then stand at the best of the
+//     last four, a quarter over it one round trip in six (all of it come: they grow again). The queue is what even the quickest answer of a round trip stood in, over
+//     the quickest of all: past kQueueMs the asks fall till it is gone. The slowest says nothing: an uneven link's answers come late with
+//     no queue at all (coop-far-pace: by the slowest, 16 ms of it, 20 ms of jitter held 20 Mbit/s at 1, 11.3 s for a town's pages).
 // Before: 32 asks out, each again every 60 ms whatever the round trip (3-4 asks of each piece past a 180 ms round trip).
 // Game-free; the selftest's (session-selftest.cpp, pace).
 #pragma once
@@ -30,10 +32,14 @@ public:
     static constexpr long long kLeastOverdueMs = 60;
     static constexpr long long kMostOverdueMs = 2000;
 
-    static constexpr long long kQueueMs = 16;
+    static constexpr long long kQueueMs = 24;
     static constexpr long long kRoundMs = 30;
+    static constexpr long long kTripMs = 100;     // a round trip judged is this long at least ...
+    static constexpr long long kSoonMs = 60;      // ... while growing, this and kSoonAnswers once a queue shows
+    static constexpr int       kSoonAnswers = 8;
     static constexpr int       kFirstAsks = 8;
     static constexpr int       kLeastAsks = 4;
+    static constexpr double    kGrow = 1.4;
 
     long long OverdueMs() const;
     void      Far() {
@@ -54,7 +60,7 @@ public:
     void Answered(long long now, long long latency_ms, bool first);
     // The answers since the last call: one sample, the slowest first ask's (none answered: nothing). Each round of asks first.
     void Sample();
-    // ... and over a far link the asks a round from the queue the last ones stood in.
+    // ... and over a far link the asks a round, from what came in the last round trip and the queue it stood in.
     void Follow(long long now);
     // Asks found overdue at `now` while answers come (a lost datagram): the window halved, at most once an overdue time.
     void Lost(long long now);
@@ -83,10 +89,17 @@ private:
     double    asks_ = kFirstAsks; // a round's
     long long round_ms_ = -1;  // when this round's went, and how many
     int       asked_ = 0;
-    long long watched_ms_ = -1; // the round watched: when it went (-1: the next), its asks (0: not all gone), their answers, the slowest
-    int       watched_ = 0;
-    int       answered_ = 0;
-    long long queued_ms_ = -1;
+    double    every_ms_ = 1000.0 / 30.0; // a round's own length: the game's frames, the first past kRoundMs
+    bool      short_ = false;     // a round of this round trip asked less than it might: what came says nothing of the link's most
+    long long trip_ms_ = -1;      // the round trip judged: since when (-1: no answer yet), its answers, first asks' and the quickest of those
+    int       came_ = 0;
+    int       came_first_ = 0;
+    long long soonest_ms_ = -1;
+    bool      growing_ = true;
+    double    best_[4] = {};      // the asks a round the last round trips' answers came to
+    int       trips_ = 0;
+    double    top_ = 0;           // while growing: the most so far, and the round trips that brought no more
+    int       flat_ = 0;
     long long quickest_ms_ = -1;
 };
 

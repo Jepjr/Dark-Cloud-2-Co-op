@@ -74,6 +74,9 @@ void FollowApplied(Link &l, const session::Due &due) {
             }
             if (!l.start.own.Has(out->player) || !live) {
                 const bool ended = live && out->why == session::OutWhy::kEnded && l.first == out->player;
+                if (out->why != session::OutWhy::kParted && out->why != session::OutWhy::kCatchUp) {
+                    l.endpoint->Gone(out->player); // (it quit or was dropped: a new address is no longer taken for it)
+                }
                 if (ReleaseOut(*out, due.frame, ended) && live) {
                     SayGone(*out, ended);
                 }
