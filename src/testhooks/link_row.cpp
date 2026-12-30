@@ -49,6 +49,8 @@
 //   DC2_ROW_FLOOR_KEPT=<c>:<from> copy c's cable out (DC2_ROW_CABLE) on a floor after frame <from>: each side's player opens a chest of its own
 //                           as it knows of the cut, copy c's the star gate too, and sees a cell of the map and finds the floor's Map: "row: floor acts copy= frame=";
 //                           every copy "row: floor frame= open=<c's><the other's> has=<the first's item, each player's>,<the second's> gate= seen= map="
+//   DC2_ROW_FLAG_BACK=<c>   copy c's own world changes at every third frame while it is on its way back (story flags no script has):
+//                           "row: flags set=<so many> frame=", and on every copy "row: flags here=<those its world has> frame="
 //   DC2_ROW_ALBUM=<p>:<f>:<place> together (s9-photos-together): the album emptied at frame 60 and given pictures 0 to 2 at 100; from
 //                           frame f player p's own menu, open on its copy, throws the picture in the place away: "row: album out asked
 //                           player= frame="; every copy "row: album frame=<f> used= new= has= sum= wait= coming=" (as ":photos") as it changes

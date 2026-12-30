@@ -9,8 +9,9 @@ void CoopSeamFramePads() {
     if (std::exchange(link::g_link.event_held, false)) {
         AskHeldEvent(); // (before the step is summed or a state taken, and with no link too: the scene is not to be lost)
     }
-    PaceFree(false); // (the frame that gave its clock's wait up is over: link_state.ipp StateReturn)
     link::Link &l = link::g_link;
+    l.frame_waited = PaceOnClock();
+    PaceFree(false); // (the frame that gave its clock's wait up is over: link_state.ipp StateReturn)
     link::PartsStart(l); // (a join's frames over 30 ms said by their parts: link_frame_parts.ipp)
     link::SteamLinkFrame(); // (this copy's Steam friends: a friend's code picked is asked below, theirs punched)
     link::JoinAskFrame(); // (the joiner's ask, its lobby, and the host's Endpoint before any link: s7-lobby)

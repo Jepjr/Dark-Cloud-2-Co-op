@@ -18,6 +18,8 @@ struct CutRow {
     long long   floor_from = 0;
     int         floor_box[2] = {-1, -1}, floor_item[2] = {};
     bool        floor_done = false;
+    int         flag_copy = 0; // DC2_ROW_FLAG_BACK
+    int         flags_set = 0, flags_said = 0;
     std::string last_said, floor_said;
 };
 CutRow g_cut_row;
@@ -32,6 +34,9 @@ void ReadCutRow() {
     }
     if (const char *floor = std::getenv("DC2_ROW_FLOOR_KEPT"); floor != nullptr) {
         std::sscanf(floor, "%d:%lld", &row.floor_copy, &row.floor_from);
+    }
+    if (const char *flag = std::getenv("DC2_ROW_FLAG_BACK"); flag != nullptr) {
+        row.flag_copy = std::atoi(flag);
     }
 }
 
@@ -169,9 +174,31 @@ void FloorFrame(const coop::link::Now &now) {
     }
 }
 
+// DC2_ROW_FLAG_BACK: story flags no script has, one more set at every third frame of copy c's own world while it is on its way back: a new word each time.
+void FlagFrame(const coop::link::Now &now) {
+    constexpr int kFirst = 1900, kEnd = 2048; // (the scripts' end at 824)
+    CutRow       &row = g_cut_row;
+    if (row.flag_copy == 0) {
+        return;
+    }
+    if (row.flag_copy == coop::testhooks::ThisCopy() && now.rejoining && now.next % 3 == 0 && kFirst + row.flags_set < kEnd) {
+        GetSaveData()->SetBitFlag(kFirst + row.flags_set++, 1);
+        Say("row: flags set=" + std::to_string(row.flags_set) + " frame=" + std::to_string(now.next));
+    }
+    int here = 0;
+    for (int flag = kFirst; flag < kEnd; ++flag) {
+        here += GetSaveData()->GetBitFlag(flag);
+    }
+    if (here != row.flags_said) {
+        row.flags_said = here;
+        Say("row: flags here=" + std::to_string(here) + " frame=" + std::to_string(now.next));
+    }
+}
+
 void CutRowFrame(const coop::link::Now &now, long long row_tick) {
     ReadCutRow();
     LastFrame(now, row_tick);
     FloorFrame(now);
+    FlagFrame(now);
 }
 } // namespace

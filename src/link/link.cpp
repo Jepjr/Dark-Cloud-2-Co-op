@@ -400,6 +400,7 @@ struct Link {
     bool                                 left_said[kMaxPlayers] = {}; // ... and quit there: named left by this copy, the leader's (LeftElsewhere)
     bool                                 doors_for_all = false; // a test's (DoorsForAllForTest)
     bool                                 return_waits = false; // a test's: no return yet (ReturnWaitsForTest)
+    bool                                 frame_waited = false; // this frame came after the clock's wait (CoopSeamFramePads; the put's line)
     bool                                 offer_waits = false;  // a test's: no state taken for anyone yet (OfferWaitsForTest)
     bool                                 offer_waited = false; // ... and one was asked for meanwhile, said once
     std::optional<PlayerNo>              held_parts; // a test's: the player held for such a cut counts as parted (HeldPartsForTest)

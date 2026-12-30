@@ -518,7 +518,12 @@ bool StateReturn(Link &l) {
     // and the group's frames from the state's on are asked for, so the put's frame does neither.
     const bool ready = state::PutStateReady(l.unpacking->zeros);
     l.arrival->AskFramesAhead();
-    if (!l.unpacking->done.load() || !WordsAnswered(l)) { // (what changed here while apart is its group's first: s9-world-words)
+    // The put's frame comes without the clock's wait before it, given up a frame ahead (below), and only for a put: what may turn false from
+    // one frame to the next, the words' answers, is asked before it is given and not again after (DC1 netplay_catchup.cpp NetplayStateSetDue:
+    // the wait goes by the apply's own condition). What that one frame changed goes along (LastWords). Should anything else hold the put
+    // after all, a talk begun in that frame, the wait is given up anew before the next try.
+    const bool unwaited = l.unpacking->done.load() && std::exchange(l.unpacking->clock_given, false);
+    if (!l.unpacking->done.load() || (!unwaited && !WordsAnswered(l))) { // (what changed here while apart is its group's first: s9-world-words)
         return false;
     }
     StateJob *const job = l.unpacking.get(); // (held there until StateOver: the load reads it)
@@ -624,7 +629,8 @@ bool StateReturn(Link &l) {
     }
     // The put is the longest work a frame of this copy has, and it would come on top of the clock's wait before it (some 28 ms): so all is asked a
     // frame ahead, that frame's wait is given up, and the put begins as its picture is out. The clock goes on from there.
-    if (!std::exchange(job->clock_given, true)) {
+    if (!unwaited) {
+        job->clock_given = true;
         PaceFree(true); // (to the next frame's seam: link_seams.ipp)
         return false;
     }
@@ -691,8 +697,8 @@ bool StateReturn(Link &l) {
     rows.Into(l.took, l.stands); // (its bodies came with the state)
     const long long ms = transport::Endpoint::NowMs() - l.arrival_began_ms;
     coop::LogLine("link: coming back: the state before frame %lld put here (%zu bytes, %zu packed) %lld ms after the ask: unpacked in %.1f ms "
-                  "on a thread of its own, put in %.1f ms; this copy's own group ended at its frame %lld\n",
-                  static_cast<long long>(head.from), job->out.size(), packed, ms, job->ms, put_ms, static_cast<long long>(apart));
+                  "on a thread of its own, put in %.1f ms, in a frame %s the clock's wait before it; this copy's own group ended at its frame %lld\n",
+                  static_cast<long long>(head.from), job->out.size(), packed, ms, job->ms, put_ms, l.frame_waited ? "with" : "without", static_cast<long long>(apart));
     if (g_told) {
         g_told("row: link rejoin takes next=" + std::to_string(apart) + " ms=" + std::to_string(ms) + " state=" + std::to_string(head.from) +
                " bytes=" + std::to_string(packed) + " put_ms=" + std::to_string(static_cast<int>(put_ms)));
