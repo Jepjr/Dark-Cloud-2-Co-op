@@ -378,6 +378,9 @@ public:
     bool AwayNow(PlayerNo copy, double frame_ms) const; // it said its players at rest since its last frame message, and that is some frames old
     // The longest round trip to a copy of the group, in frames begun (nothing: none measured): how far a load's word must reach (rest_word.hpp).
     std::optional<int> TripFrames() const;
+    double FrameMs() const { // the world's frame now
+        return settings_.frame_ms ? settings_.frame_ms() : 1000.0 / 30.0;
+    }
     void TripMeasured(PlayerNo copy, int frames); // ... by this copy's word, while no message of its own has made it (delay.hpp FirstTrip)
     bool HeldHere() const;  // an own player its leader's silence word holds (not released yet)
     bool RestsHere() const; // ... or released, the frame that gives its first own input not taken yet

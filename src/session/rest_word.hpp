@@ -64,6 +64,11 @@ public:
     // game thread's, as it goes on: whether the word spoke (it is a load's from here on, StandWord's caller takes it on); one that has not never will.
     void SpeaksAfter(long long ms);
     bool Woke();
+    // With the group, its first pictures to come (Load::End): it answers only while this copy's game has stood `ms`, a frame longer than a frame is.
+    // Answering every message, it was always ahead of the player's own frames, and their presses counted for nothing. 0: every message, as behind.
+    void OnlyStood(long long ms) {
+        stood_ms_.store(ms);
+    }
 
 private:
     void Say(Tick through, Tick next); // through `through`, known as the group stood at `next`
@@ -83,6 +88,7 @@ private:
     std::mutex             lock_;        // a word's frames and a claim's: never both one frame's
     Tick                   claimed_ = -1; // the last frame its own input gives (under lock_)
     std::atomic<long long> after_ms_{0};  // SpeaksAfter's (0: a load's, it speaks at once)
+    std::atomic<long long> stood_ms_{0};  // OnlyStood's
     bool                   spoke_ = false, over_ = false; // it said a frame; Woke before it did (under lock_)
     std::atomic<long long> words_{0};
     std::atomic<bool>      capped_{false};
@@ -98,7 +104,7 @@ private:
 // this copy's first inputs): the group never waits for it. A copy closed in a load: the word taken back.
 // The word is taken back only kFirstPictures frames after that: the replay draws nothing, so the place's pictures are made in the first frames drawn with
 // the group, one of them 46 to 96 ms long (join-first-picture), and with no word the group waited for it. Its player's own input counts meanwhile
-// (LoadWord::Claim); where such a frame falls behind the group, the word speaks for it again, as in the load.
+// (LoadWord::Claim): the word is silent but while such a frame lasts (OnlyStood), and speaks to every message again where the copy fell behind.
 // `held`: the group's frames this copy can hold to replay (kKept; past them the word stops and the group waits, said). The
 // selftest's load past it gives a smaller one, so that path runs in a second, not after half a minute of load.
 class Load {
@@ -126,6 +132,8 @@ public:
     }
 
 private:
+    bool Alone() const; // nobody else in its group
+
     transport::Endpoint      &endpoint_;
     Lockstep                 &lockstep_;
     std::shared_ptr<LoadWord> word_;

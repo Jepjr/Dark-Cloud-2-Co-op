@@ -371,6 +371,9 @@ void LoadWord::Heard(const transport::Received &received) {
     if (const long long after = after_ms_.load(); after > 0 && through_.load() < players_.front().from && endpoint_.StoodMs() < after) {
         return; // (a game that goes on: its frames are read by its own thread alone)
     }
+    if (endpoint_.StoodMs() < stood_ms_.load()) {
+        return; // (with the group, this frame no longer than another: its player's own input is under way)
+    }
     wire::Reader                      reader = received.datagram.payload("frame message (a load's word)");
     const std::optional<FrameMessage> message = ReadFrameMessage(reader);
     if (!message) {
@@ -576,7 +579,9 @@ std::shared_ptr<LoadWord> StandWord(transport::Endpoint &endpoint, Lockstep &loc
 
 Load::Load(transport::Endpoint &endpoint, Lockstep &lockstep, Tick held) : Load(endpoint, lockstep, WordOf(endpoint, lockstep, held)) {
     Answers(endpoint, word_);
-    word_->Begin();
+    if (!Alone()) { // (a player apart, or alone: nobody waits for its frames, and its presses count at once)
+        word_->Begin();
+    }
 }
 
 Load::Load(transport::Endpoint &endpoint, Lockstep &lockstep, std::shared_ptr<LoadWord> word)
@@ -616,6 +621,10 @@ void Load::Stop() {
     }
 }
 
+bool Load::Alone() const {
+    return lockstep_.members().Now().in.Without(lockstep_.settings().own).empty();
+}
+
 bool Load::Behind() const {
     return answering_ && (lockstep_.Lead() > 0 || lockstep_.LateStill());
 }
@@ -624,7 +633,9 @@ bool Load::End() {
     if (!answering_) {
         return true;
     }
-    if (Behind() || pictures_-- > 0) {
+    const bool behind = Behind();
+    word_->OnlyStood(behind ? 0 : static_cast<long long>(1.5 * lockstep_.FrameMs()));
+    if (behind || (pictures_-- > 0 && !Alone())) { // (nor for its first pictures: what comes after a load, an ask for a friend's world, begins at once)
         return false;
     }
     endpoint_.SetAnswer(transport::Endpoint::Duty::kRest, nullptr); // (returns after any call running: no word after it)
