@@ -153,21 +153,24 @@ public:
 
     // The rule. sees: whether this copy and that player's hear each other as far as it knows (Lockstep::Sees); quit: whether that player left the session.
     // A group is judged by its leader's own word alone, whoever else of it was heard; a leader not heard is passed over, and so is its group.
+    // at: as if its own group stood there already (a town whose arrival event still runs has another name till that is over: link HoldArrival).
     template <typename Sees, typename Quit>
-    WhoServes Judge(const Sees &sees, const Quit &quit) const {
+    WhoServes Judge(const Sees &sees, const Quit &quit, std::optional<std::uint64_t> at = std::nullopt) const {
         using What = WhoServes::What;
+        StandingWord own = own_;
+        own.place = at.value_or(own_.place);
         for (PlayerNo player : AllPlayers()) { // (it has this copy's in its group: it took them in, and its offer is on its way, or lost. Asked, it says it again)
             if (const StandingWord &word = Of(player); word.leader == player && !own_.in.Has(player) && !word.in.Only(own_.in).empty() && !quit(player) && sees(player)) {
                 return {What::kAsk, player};
             }
         }
-        if (own_.place == 0 || !own_.leader) {
+        if (own.place == 0 || !own.leader) {
             return {};
         }
         std::optional<PlayerNo> least;
         for (PlayerNo player : AllPlayers()) {
             const StandingWord &word = Of(player);
-            if (own_.in.Has(player) || word.count == 0 || word.leader != player || quit(player) || !sees(player) || !MayMeet(own_, word)) {
+            if (own_.in.Has(player) || word.count == 0 || word.leader != player || quit(player) || !sees(player) || !MayMeet(own, word)) {
                 continue; // (its own word names another leader: that one's copy is asked by its own)
             }
             bool deaf = false;
@@ -177,7 +180,7 @@ public:
             if (deaf) {
                 continue;
             }
-            least = word.Rank() < (least ? Of(*least).Rank() : own_.Rank()) ? player : least;
+            least = word.Rank() < (least ? Of(*least).Rank() : own.Rank()) ? player : least;
         }
         return least ? WhoServes{What::kAsk, least} : WhoServes{What::kServe, std::nullopt};
     }

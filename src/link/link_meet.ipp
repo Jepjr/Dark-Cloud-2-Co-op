@@ -113,8 +113,9 @@ void StandingHeard(Link &l, const transport::Received &received) {
 }
 
 // Whom this copy's group asks to be taken in, or that it serves, or neither, by what was heard so far.
-session::WhoServes WhoServesNow(const Link &l) {
-    return l.standings.Judge([&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); });
+// at: as if it stood there already.
+session::WhoServes WhoServesNow(const Link &l, std::optional<std::uint64_t> at = std::nullopt) {
+    return l.standings.Judge([&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); }, at);
 }
 
 // Each frame: its group's standing taken, said to every copy outside it (one it took in that does not stand here yet too) at once as it changes and twice a
@@ -295,16 +296,22 @@ bool OwnEventHere(const Link &l) {
 }
 
 // Each frame, before its input: whether this copy's screen stays black, its player at rest, for the friends' world to come (session arrival_hold.hpp).
+// A town reached by the world map, a ride or a floor's way out starts under an event of its own (editloop.cpp:959: 100), and a state's place is named after the
+// event that runs: who walks there was known two frames late, and the town was seen and walked alone. So the arrival is asked for by the town as it is walked
+// (DC1 CoopWorldsArrivedWhereStayer: the same place, from its first frame). One that is a scene of the story is seen, and the player rests after it, as after a floor's opening.
 void HoldArrival(Link &l) {
-    const std::optional<PlayerNo>   with = MeetingWith(l);
+    const bool                      event = CurrentPlace() == Place::kTown && SceneShown() && !l.hold.Walks();
+    const bool                      scene = event && EventIsScene();
+    const bool                      arrives = event && !scene;
+    const std::optional<PlayerNo>   with = arrives ? WhoServesNow(l, WalkedPlace(state::TownWalked(), 1)).asked : MeetingWith(l);
     const session::ArrivalHold::Now at{
-        .stands = l.standings.own().place != 0,
+        .stands = l.standings.own().place != 0 && !scene,
         .asks = with.has_value(),
         .busy = with && l.standings.Of(*with).busy,
         .floor = CurrentPlace() == Place::kDungeon,
         .offered = l.arrival && l.rejoin && l.arrival->head(),
         .refused = l.again.Held() || l.refusals > 0,
-        .scene = l.scene || EventTakerNow() || OwnEventHere(l),
+        .scene = (l.scene && !arrives) || EventTakerNow() || OwnEventHere(l),
         .takes = session::PressesCount(*l.lockstep, l.behind, *LowestOf(l.start.own)),
     };
     const long long now = transport::Endpoint::NowMs();
