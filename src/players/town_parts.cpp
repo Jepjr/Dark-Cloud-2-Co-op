@@ -200,7 +200,8 @@ std::array<int, kMaxPlayers> Wanted(bool inside) {
         if (inside) {
             const bool in_house = away.house != 0 && away.floor == 0; // (last known 0: no house of this town)
             const bool untold = Untold(away);
-            wanted[player.row()] = !InPlace(player) && away.away && (in_house || untold) ? static_cast<int>(away.last_part) : 0;
+            // (one who is in: the part its copy said, while it stands in another here: its state may not have gone in there yet, InBeside)
+            wanted[player.row()] = InPlace(player) || (away.away && (in_house || untold)) ? static_cast<int>(away.last_part) : 0;
         } else if (InPlace(player)) {
             wanted[player.row()] = OwnPart(player);
         } else if (away.away && away.part != 0 && away.house == 0 && away.floor == 0) { // (a part is said of this town alone, on the way out of a house before the map is)
@@ -268,7 +269,7 @@ int PartInGameSlot() {
 }
 
 PartsWord PartsWordOf(PlayerNo player) {
-    const int around = GetMainMapNo() != kTownOfParts ? 0 : InInterior() != 0 ? TownAround() : OwnPart(player);
+    const int around = GetMainMapNo() != kTownOfParts ? 0 : InInterior() != 0 ? TownAround(player) : OwnPart(player);
     return around == kTownOfParts || IsTownPart(around) ? PartsWord{around, RoomsNow()} : PartsWord{};
 }
 
@@ -356,7 +357,7 @@ void RoomsAsked(const TownRooms &rooms, int own) {
 
 bool RoomsAskedAtDoor(const TownRooms &friends) {
     const int                      door = state::MapBeforeHouse();
-    const std::optional<TownRooms> rooms = RoomsAtDoor(friends, door);
+    const std::optional<TownRooms> rooms = RoomsWithOwn(friends, door);
     if (!rooms) {
         return false;
     }
@@ -497,6 +498,7 @@ void CoopSeamTownPartRead(void (*once)(int), int part) {
         once(part);
         return;
     }
+    SessionRow(*player).away.last_part = 0; // (what its copy said as it came is over: InBeside)
     if (std::exchange(g_own_parts[player->row()], part) != part) {
         LogLine("players: player %d crosses into part %d of the town\n", player->number(), part);
     }

@@ -137,6 +137,9 @@ void PartWalksFrame() {
         return;
     }
     g_part_walks.last = step;
+    if (step < 10) {
+        coop::link::TakenForTest(); // (everyone here has joined, as in play: a town loaded again after a cut seats its player)
+    }
     if (step % 10 == 0) { // (before the push: where the step left them, not where this puts them)
         SayParts(*scene, step);
     }

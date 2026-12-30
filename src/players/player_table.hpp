@@ -506,6 +506,23 @@ struct PlayerAway {
     static constexpr std::uint32_t kLies = 1, kDefeat = 2, kCall = 4;
     std::uint32_t                  down = 0;
 };
+// The part of Palm Brinks that player's copy said last, or it stood in as it went out (0: none known).
+inline int PartSaid(const PlayerAway &away) {
+    return static_cast<int>(away.last_part);
+}
+// A player's row as it comes in beside one who is here (`here`: that one's), or in again where its body stands. What its copy said of its own part and
+// villagers stays: should its state not go in there it is out again, and its copy, for which nothing changed, says neither a second time. own: the part it
+// has in this group now (0: none); where it said another, that one is kept in last_part, till it walks into a part here (coop-palm-back).
+inline PlayerAway InBeside(const PlayerAway &said, const PlayerAway &here, int own) {
+    PlayerAway row{.map = said.map, .stands = said.stands, .number = said.number, .door = here.door, .floor = here.floor, .build = here.build,
+                   .house = here.house, .villagers = said.villagers, .part = said.part};
+    row.last_part = own != 0 && PartSaid(said) != own ? said.last_part : 0;
+    return row;
+}
+// ... and the part it is last known in as it goes out of this group: that one, else its own here.
+inline std::uint32_t PartAsOut(const PlayerAway &was, int own) {
+    return was.last_part != 0 ? was.last_part : static_cast<std::uint32_t>(own);
+}
 // A place as one key (s9-town-record, design-principles G2): a dungeon's floor (its record's place in the save plus one), else a town's map
 // as WhereIs names it (PlaceWord) and the house's door behind it there (0: outdoors). Where a player stands by its own words (KeyOf) and
 // where a load that starts now goes (sync PlaceLoading) are each one, so the load finds who stands there (link_floor.ipp StandsAt).

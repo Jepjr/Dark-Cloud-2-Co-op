@@ -25,6 +25,7 @@
 #include "coop/players/story_call.hpp"
 #include "coop/players/story_place.hpp"
 #include "coop/players/taker.hpp"
+#include "coop/players/town_parts.hpp"
 #include "coop/players/support.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/seam/coop_seam.hpp"
@@ -199,18 +200,21 @@ PlayerAct WayAct(ActKind kind, int loop, int map, int floor) {
     return PlayerAct{kind, ActPlace{ActPlaceKind::kNone, map % 100, 0}, ActPlace{ActPlaceKind::kNone, map / 100, 0}, ActPlace{ActPlaceKind::kNone, floor + 1, 0}, loop};
 }
 
-// The town around the players as a load names it: one that is loaded by parts by its part, in a house by the part its door stands in (the
-// save's part before the house, mapjump.cpp:369; none was read yet: the whole town). -1: a house come into from another house (the number before it
+// The town around a player as a load names it: one that is loaded by parts by that player's own part (the save's number is the leader's: town_parts.cpp
+// NumbersOfLeader), in a house by the part its door stands in (the save's part before the house, mapjump.cpp:369; none was read yet: the whole town). -1: a house come into from another house (the number before it
 // is that house's), so the part is not known.
 constexpr int kInParts = kTownOfParts; // (title.cpp's Continue: map 10 is loaded by the part the save names)
-int TownAgain() {
+int TownAgainFrom(int outdoors) { // (outdoors: the part one stands in there; in a house its door's is everyone's)
     const int  town = GetMainMapNo();
     const bool house = InInterior() != 0;
     if (town != kInParts) {
         return town;
     }
-    const int part = house ? GetSaveData()->prev_sub_map_no : GetSaveData()->sub_map_no;
+    const int part = house ? GetSaveData()->prev_sub_map_no : outdoors;
     return part >= kInParts && part <= kLastPart ? part : house && part >= 0 ? -1 : town;
+}
+int TownAgain(PlayerNo player) {
+    return TownAgainFrom(OwnPart(player));
 }
 
 // Its town is loaded again: the player is to stand where it stands now, or in front of the door of the house it is in, turned from it, as the
@@ -630,15 +634,15 @@ const char *AgainWaits(PlayerNo player) {
     if (GetMainMapNo() == EDIT_ANALYZE_MAP_HEIM && GetSaveData()->GetBitFlag(SAVE_FLAG_HEIM_FIRE_OUT) == 0) {
         return "a burning town, which the game burns further at each way out of it"; // (editloop.cpp:2180 BurnEditParts)
     }
-    return TownAgain() < 0 ? "a house beyond a house, its part of the town not known" : nullptr;
+    return TownAgain(player) < 0 ? "a house beyond a house, its part of the town not known" : nullptr;
 }
 
-int TownAround() {
-    return TownAgain();
+int TownAround(PlayerNo player) {
+    return TownAgain(player);
 }
 
-std::optional<WayAgain> AgainWay(int part) {
-    const int own = CurrentPlace() == Place::kTown ? TownAgain() : -1, town = own >= kInParts && own <= kLastPart && part > 0 ? part : own;
+std::optional<WayAgain> AgainWay(PlayerNo player, int part) {
+    const int own = CurrentPlace() == Place::kTown ? TownAgain(player) : -1, town = own >= kInParts && own <= kLastPart && part > 0 ? part : own;
     return town >= 0 ? std::optional(WayAgain{WayAct(ActKind::kAgain, LOOP_EDIT, town, -1), PlaceAhead{.map = town}}) : std::nullopt;
 }
 
@@ -799,7 +803,7 @@ TownToJoin TownBeforeScene(bool spot) {
     }
     TownToJoin town = TownWhateverRuns();
     if (town.map == kInParts && InInterior() != 0) { // (the save names the house as the part read there: the friend needs the part its door stands in)
-        const int part = TownAgain();
+        const int part = TownAgainFrom(kInParts);
         town = part >= 0 ? TownToJoin{.map = part} : TownToJoin{.waits = JoinWait::kBetween};
     }
     return town;
@@ -1217,8 +1221,8 @@ void CoopSeamTownLeave(void (*move)(int &), int &finish) {
         INIT_LOOP_ARG arg;
         arg.map_no = g_leave.result[1];
         arg.event_no = 100;
-        // (whose own part of the town goes for another stands on nothing where it stood in it: the town's start, as a load puts one)
-        if (const int own = TownAgain(); g_leave.who && (own == arg.map_no || (g_leave.called == Called::kAgain && !IsTownPart(own)))) {
+        // (whose own part of the town has no slot there stands on nothing where it stood in it: the town's start, as a load puts one)
+        if (const int own = g_leave.who ? TownAgain(*g_leave.who) : -1; g_leave.who && (own == arg.map_no || (g_leave.called == Called::kAgain && !IsTownPart(own)))) {
             KeepPlace(*g_leave.who);
         }
         g_leave = Leave{};

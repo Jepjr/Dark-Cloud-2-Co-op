@@ -250,6 +250,8 @@ bool PutOwn(const Record &record, PlayerNo owner, const WorldWord &word) {
     if (word.what == WorldWhat::kPart) {
         PlayerAway &away = SessionRow(owner).away;
         away.part = word.value;
+        LogLine("sync-world: player %d's copy says it is in part %d of the town (0: elsewhere), with parts %d %d %d there\n", owner.number(), PartsWord::From(word.value).own,
+                PartsWord::From(word.value).rooms.part[0], PartsWord::From(word.value).rooms.part[1], PartsWord::From(word.value).rooms.part[2]);
         away.last_part = word.value != 0 ? static_cast<std::uint32_t>(PartsWord::From(word.value).own) : away.last_part;
         return true;
     }

@@ -1003,15 +1003,16 @@ bool LoadJoinersBody(PlayerNo player, std::optional<int> wanted) {
 // Where a member that joins stands from here (PlayerAway): with the place's members, its own arrival's number, their door behind it. Its own
 // word of the place it stands in stays: should the state not go in on its copy it is out again where it was (StepOut), and its copy, whose
 // place never changed, has no reason to say it a second time: without it no second state was ever offered (seen on s9-same-floor's run 3).
-static void AwayNoMore(PlayerNo player, const std::optional<ResidentNo> &resident) {
+// part: the part of Palm Brinks it stands in (0: beside who is here, in that one's).
+static void AwayNoMore(PlayerNo player, const std::optional<ResidentNo> &resident, int part = 0) {
     keys::Moved(); // (its board came by its group's words)
     PlayerAway &away = SessionRow(player).away;
     const PlayerAway here = resident ? SessionRow(resident->player()).away : away;
-    away = PlayerAway{.map = away.map, .stands = away.stands, .number = away.number, .door = here.door, .floor = here.floor, .build = here.build,
-                       .house = here.house, .villagers = here.villagers, .part = here.part};
     if (resident) {
         PartAsBeside(player, resident->player());
+        PartKept(player, part);
     }
+    away = InBeside(away, here, resident ? PartsWordOf(player).own : 0);
     trade::Moved();
     if (g_place.place == Place::kDungeon) {
         support::FloorReveals(player);
@@ -1118,8 +1119,7 @@ static bool JoinAtDoor(PlayerNo player) {
     if (inside != 0 && inside != door.inside) {
         TakeWayOut(player, resident->player());
     }
-    const PlayerAway &said = SessionRow(player).away;
-    int part = said.part != 0 ? PartsWord::From(said.part).own : static_cast<int>(said.last_part); // (its own part of the town, by its word: unchanged, it is not said again)
+    int part = PartSaid(SessionRow(player).away); // (its own part of the town, by its word: unchanged, it is not said again)
     swap::Enter(player, false);
     scene_place::StandOn(*body.object, door.at, mgAngleLimit(std::numbers::pi_v<float> + door.turn[1]));
     if (floor) {
@@ -1131,8 +1131,7 @@ static bool JoinAtDoor(PlayerNo player) {
     BattleParamater.SetChrNo(GetUserDataMan()->active_chr_no);
     swap::Leave(player, false);
     door = PlayerDoor{};
-    AwayNoMore(player, resident);
-    PartKept(player, inside == 0 ? part : 0);
+    AwayNoMore(player, resident, inside == 0 ? part : 0);
     FloorRow(player).body = BodySlot::FromSlot(0);
     if (IsResident(player)) {
         swap::Handover(resident->player(), player);
@@ -1156,7 +1155,7 @@ std::uint32_t DoorBehind() {
 void StepOut(PlayerNo player, bool keeps_where, bool in_place) {
     Body &body = BodyRow(player);
     const PlayerAway was = SessionRow(player).away;
-    const std::uint32_t last_part = !InPlace(player) ? was.last_part : CurrentPlace() == Place::kTown ? static_cast<std::uint32_t>(PartsWordOf(player).own) : 0;
+    const std::uint32_t last_part = !InPlace(player) ? was.last_part : CurrentPlace() == Place::kTown ? PartAsOut(was, PartsWordOf(player).own) : 0;
     const PlayerAway now{.away = true, .map = keeps_where ? was.map : 0, .stands = keeps_where ? was.stands : 0, .number = was.number,
                          .floor = keeps_where ? was.floor : 0, .build = keeps_where ? was.build : 0, .house = keeps_where ? was.house : 0,
                          .villagers = keeps_where ? was.villagers : 0, .part = keeps_where ? was.part : 0, .last_part = last_part, .half = keeps_where ? was.half : 0,
@@ -1234,7 +1233,7 @@ bool JoinPlace(PlayerNo player) {
         return JoinAtDoor(player);
     }
     if (InPlace(player) && SessionRow(player).away.away && roster::In(player)) {
-        AwayNoMore(player, Resident()); // (in again where its body still stands: the place it said while apart is no more, nor a meeting's)
+        AwayNoMore(player, Resident(), InInterior() == 0 ? PartsWordOf(player).own : 0); // (in again where its body still stands: the place it said while apart is no more, nor a meeting's)
     }
     if (InPlace(player) || scene == nullptr || !(roster::In(player) || MeasuredForm(player)) || !swap::Has(&BattleParamater)) {
         return false;

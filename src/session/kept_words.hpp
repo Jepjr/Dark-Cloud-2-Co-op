@@ -126,6 +126,9 @@ public:
 
     // Whether words of the player's own kept here are not in this copy's group's record yet (a look not whole here goes in nowhere: not waited for).
     bool Lacks(const WordsHad &had, PlayerNo player, bool large = true) const; // (large: larger things, a picture's parts, count too)
+    // Whether a word of where the player stands is among those: heard here, whole, and to go in. Its copy played on alone and says all it did since, two
+    // commands a frame, the oldest first: till the last of them is in, the record has it where it was, not where it is.
+    bool LacksWhere(const WordsHad &had, PlayerNo player) const;
 
     std::size_t size() const {
         return kept_.size();

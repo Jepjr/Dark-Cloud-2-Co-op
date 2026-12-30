@@ -62,16 +62,15 @@ TownRooms RoomsOf(PlayerNo player) {
     const PartsWord word = PartsWord::From(SessionRow(player).away.part);
     return word.rooms.Code() != 0 || !IsTownPart(word.own) ? word.rooms : TownRooms{{word.own}};
 }
-// ... and the part a load by them is asked with (0: not told, or elsewhere): this copy's own where that is held there, else the first.
+// ... and the part a load by them is asked with (0: not told, or elsewhere).
 int PartAmong(PlayerNo player, int own) {
-    const TownRooms rooms = RoomsOf(player);
-    return SessionRow(player).away.part == 0 ? 0 : rooms.Holds(own) ? own : rooms.part[0] != 0 ? rooms.part[0] : kTownOfParts;
+    return SessionRow(player).away.part == 0 ? 0 : PartToAsk(RoomsOf(player), own);
 }
 
 // That part, of the giver whose state was refused.
 int PartOfGiver(const Link &l) {
     const std::optional<PlayerNo> giver = PlayerNo::FromNumber(l.again.For());
-    return giver ? PartAmong(*giver, TownAround()) : 0;
+    return giver ? PartAmong(*giver, TownAround(*LowestOf(l.start.own))) : 0;
 }
 
 // Each frame while a load is due: the way out asked for once it may start. Whether a story scene would begin there is asked in the act's step, by
@@ -86,7 +85,7 @@ void AgainFrame(Link &l) {
     const char             *why = nullptr;
     if (l.again.Asks(l.again.Held(), under_way, true)) {
         why = OwnMenuUp(l) ? "a menu of its player's" : DoorWaits(l) ? "its meeting's offer" : Between(l) || l.loading != 0 || l.load || l.behind ? "another load or way" : AgainHeld(l, l.start.own);
-        const std::optional<WayAgain> way = why == nullptr ? AgainWay(PartOfGiver(l)) : std::nullopt;
+        const std::optional<WayAgain> way = why == nullptr ? AgainWay(own, PartOfGiver(l)) : std::nullopt;
         const std::optional<PlaceKey> place = way ? sync::KeyAhead(way->place) : std::nullopt;
         if (place && next < l.again_next) {
             return; // (asked a moment ago, and not taken: a story scene would begin there, or an event was first)
@@ -177,7 +176,8 @@ std::optional<TownRooms> RoomsComing(const Link &l, int map_no) {
 // the friend held two, and the town was loaded a second time before the two met.
 void RoomsOutOfHouse(const Link &l) {
     const std::optional<PlaceKey> place = sync::PlaceLoading();
-    if (!sync::Had().apart.Any() || !place || place->floor != 0 || TownAround() < 0 || !(TownAround() == kTownOfParts || IsTownPart(TownAround()))) {
+    const int                     around = TownAround(*LowestOf(l.start.own));
+    if (!sync::Had().apart.Any() || !place || place->floor != 0 || !(around == kTownOfParts || IsTownPart(around))) {
         return;
     }
     const std::optional<PlayerNo> there = AgainRecord(l, place) != nullptr ? PlayerNo::FromNumber(l.again.Giver()) : StandsAt(*place);
@@ -192,7 +192,7 @@ void RoomsOutOfHouse(const Link &l) {
 
 // The parts of the town this copy holds, outdoors, as one number (0: not that town, or in a house: a house is read in a part's place).
 int PartHere() {
-    const int part = CurrentPlace() == Place::kTown && DoorBehind() == 0 ? TownAround() : 0;
+    const int part = CurrentPlace() == Place::kTown && DoorBehind() == 0 ? TownAround(*LowestOf(g_link.start.own)) : 0;
     return part == kTownOfParts || IsTownPart(part) ? 1 + static_cast<int>(RoomsNow().Code()) : 0;
 }
 

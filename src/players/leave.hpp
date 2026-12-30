@@ -76,13 +76,13 @@ struct WayAgain {
     PlaceAhead place;
 };
 // part: the part of Palm Brinks to load it with (10: none; 0: as here).
-std::optional<WayAgain> AgainWay(int part);
-// Palm Brinks is loaded with another part than the load asked for: where that load puts its player (back where it stood, the station, the train
-// house's door, a save point) may have ground in its own part alone, so it starts at the town's own start, by the way of KeepPlace: on the first
-// frame it has the control, before which no body falls. A stand-in until the part a comer's own load asks for is read beside the others' (s10-part-each: the ledger): then it goes.
+std::optional<WayAgain> AgainWay(PlayerNo player, int part);
+// Palm Brinks is loaded without the part the load asked for, as three others are held there and the scene has slots for no more (four players in four
+// parts): where that load puts its player may have ground in that part alone, so it starts at the town's own start, by the way of KeepPlace: on the
+// first frame it has the control, before which no body falls. Every other load brings its own part beside theirs (core town_map.hpp RoomsWithOwn).
 void StartsAtTownStart();
-// The town around this copy's players, as a load names it: in Palm Brinks its part (10 to 14; 10: the whole). -1: a house beyond a house, not known.
-int TownAround();
+// The town around that player, as a load names it: in Palm Brinks their own part (10 to 14; 10: the whole). -1: a house beyond a house, not known.
+int TownAround(PlayerNo player);
 // Why it may not start now, for that player of the goer's copy; none: it may. The same on every copy of the group between two steps: looked at
 // before it is asked for, on the act's step, and on the frame the players part (link_leave.ipp).
 const char *AgainWaits(PlayerNo player);

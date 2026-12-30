@@ -166,6 +166,10 @@ inline constexpr WorldWhatLine kWorldWhatLines[kWorldWhats] = {
 constexpr const char *WorldWhatName(WorldWhat what) {
     return what < WorldWhat::kCount ? kWorldWhatLines[static_cast<int>(what)].name : "?";
 }
+// Whether the word says where its player stands, and what its copy has loaded there.
+constexpr bool SaysWhere(WorldWhat what) {
+    return what == WorldWhat::kWhere || what == WorldWhat::kFloorStood || what == WorldWhat::kVillagers || what == WorldWhat::kPart;
+}
 constexpr int WorldWhatPlaces(WorldWhat what) {
     return what < WorldWhat::kCount ? kWorldWhatLines[static_cast<int>(what)].places : 0;
 }

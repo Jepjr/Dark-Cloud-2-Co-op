@@ -155,7 +155,7 @@ void LoadRecordStart(Link &l) {
         l.place_record.Over();
     }
     if (sync::Had().apart.Any() && CurrentPlace() == Place::kTown) { // (no word says it to the others: a match with a house of another part shows in both logs)
-        coop::LogLine("link: load %lld starts in the town's part %d\n", l.loads, TownAround());
+        coop::LogLine("link: load %lld starts in the town's part %d\n", l.loads, TownAround(*LowestOf(l.start.own)));
     }
     if (from != nullptr) {
         coop::LogLine("link: load %lld counts from %s (%zu arenas)\n", l.loads, why.c_str(), from->arenas.size());

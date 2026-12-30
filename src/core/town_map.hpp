@@ -48,20 +48,25 @@ struct TownRooms {
     }
     static constexpr std::uint32_t kPartKinds = kLastPart - kTownOfParts + 1, kRoomCodes = kPartKinds * kPartKinds * kPartKinds;
 };
-// The parts to load for who comes out of a house there, a friend outdoors holding these: the friend's, each in its slot, or the friend's world does not go
-// in here; and the one the door stands in (none: 0 or less), where the friend's copy has not read it yet, in the first free slot, as that copy reads it.
-// Nothing: no slot is free for that one, and the ground at the door comes first.
-inline std::optional<TownRooms> RoomsAtDoor(TownRooms friends, int door) {
-    if (!IsTownPart(door) || friends.Holds(door)) {
+// The parts to load for who comes to the town by any way (a load, or out of a house), a friend outdoors holding these: the friend's, each in its slot, or
+// the friend's world does not go in here; and the one the comer stands in (none: 0 or less), where the friend's copy has not read it yet, in the first free
+// slot, as that copy reads it at the comer's word. Nothing: no slot is free for that one (four players in four parts).
+inline std::optional<TownRooms> RoomsWithOwn(TownRooms friends, int own) {
+    if (!IsTownPart(own) || friends.Holds(own)) {
         return friends;
     }
     for (int &one : friends.part) {
         if (one == 0) {
-            one = door;
+            one = own;
             return friends;
         }
     }
     return std::nullopt;
+}
+// The part a load of the town beside that friend is asked with, for who stands in own: that one, whose ground it stands on, wherever it can come along;
+// else the friend's first.
+inline int PartToAsk(const TownRooms &friends, int own) {
+    return IsTownPart(own) && RoomsWithOwn(friends, own) ? own : friends.part[0] != 0 ? friends.part[0] : kTownOfParts;
 }
 // What a player's word says of the town (PlayerAway::part): its own part (kTownOfParts: none; 0: elsewhere) and the parts its copy holds.
 struct PartsWord {

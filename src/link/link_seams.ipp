@@ -385,15 +385,17 @@ void CoopSeamVillagerTime(int *night) {
     }
 }
 
-// The town a load goes to, with the parts of it the group there has (link_again.ipp RoomsComing): the first by this load, the others after it.
+// The town a load goes to, with the parts of it the group there has (link_again.ipp RoomsComing) and the load's own, which its player stands in: the first
+// by this load, the others after it.
 void CoopSeamTownPart(int *map_no) {
     const int                      own = *map_no;
-    const std::optional<TownRooms> rooms = link::RoomsComing(link::g_link, own);
+    const std::optional<TownRooms> friends = link::RoomsComing(link::g_link, own), with = friends ? RoomsWithOwn(*friends, own) : friends;
+    const std::optional<TownRooms> rooms = with ? with : friends;
     RoomsAsked(rooms.value_or(TownRooms{}), own);
     if (rooms) {
         *map_no = rooms->part[0] != 0 ? rooms->part[0] : kTownOfParts;
     }
-    if (rooms && IsTownPart(own) && !rooms->Holds(own)) { // (no ground may lie where that load puts its player)
+    if (friends && !with) { // (no slot for its own: no ground lies where that load puts its player)
         StartsAtTownStart();
     }
 }

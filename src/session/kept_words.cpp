@@ -288,6 +288,14 @@ bool KeptWords::Lacks(const WordsHad &had, PlayerNo player, bool large) const {
     });
 }
 
+bool KeptWords::LacksWhere(const WordsHad &had, PlayerNo player) const {
+    return std::ranges::any_of(kept_, [&](const Kept &kept) {
+        const WorldCommand &words = kept.words;
+        return words.player == player && kept.whole && !words.thing && !had.Closed(words.epoch) && !had.Has(words.player, words.epoch, words.number) &&
+               std::any_of(words.words.begin(), words.words.begin() + words.count, [](const WorldWord &word) { return SaysWhere(word.what); });
+    });
+}
+
 std::size_t KeptWords::LetGo(const WordsHad &had, wire::PlayerSet apart) {
     dropped_ = more_ ? wire::PlayerSet::FromBits(had.apart.Dropped()).value_or(wire::PlayerSet()) : wire::PlayerSet();
     const bool dropped = !dropped_.empty(); // (its copy may live and part after all, however late: KeptLooks::Keep)

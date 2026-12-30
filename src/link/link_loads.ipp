@@ -259,6 +259,9 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
             continue; // (its out, or the In of an offer it let go, is not taken yet: offered from after it, its player out first)
         }
         const bool in = lockstep.members().Now().in.Has(arriver);
+        if (!in && sync::ThingsMayCome() && l.words.kept.LacksWhere(sync::Had(), arriver)) {
+            continue; // (it asked once we had heard all it had to say, and that is still going in, some frames' worth: by where it stood before, its part of
+        }             // the town is let go here and the state made without it. A thing no room is for now holds its words: nobody waits for those)
         const bool back = in || (!into_scene && lockstep.DepartureOf(arriver).taken >= 0); // (its seat's last player's going is not its own)
         const session::Tick               pads_from = lockstep.Next() + lockstep.delay() + 1 + session::kOfferLead;
         const std::uint64_t               place = l.offers->PlaceOf(arriver);
