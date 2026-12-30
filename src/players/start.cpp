@@ -26,6 +26,7 @@
 #include "coop/players/key_items.hpp"
 #include "coop/players/loan.hpp"
 #include "coop/players/pads.hpp"
+#include "coop/players/outfit.hpp"
 #include "coop/players/own_life.hpp"
 #include "coop/players/player_table.hpp"
 #include "coop/players/players.hpp"
@@ -168,6 +169,7 @@ void PlayersStart() {
     GameAnswersMayPlay(life::GameLets);
     GameAnswersMonster(life::MonsterNow);
     GameAnswersWorn(HeroItemsNow);
+    OutfitStart();
     roster::GameSaysWhose(life::MonsterOf);
     trade::Start();
     between::Start();

@@ -8,6 +8,8 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "coop/core/player_types.hpp"
 
@@ -37,6 +39,23 @@ inline constexpr WornItems kWornUnknown{kNotWorn, kNotWorn, kNotWorn, kNotWorn, 
 // What a hero wears in this copy's own game (players body_files.cpp HeroItemsNow); kWornUnknown of anybody else.
 WornItems GamesWorn(Character character);
 void GameAnswersWorn(WornItems (*worn)(Character)); // (players' start alone)
+
+// What a character may be changed in at the lobby (mockup lobby-costumes): its boxes, each a name, the part of the body it is on, and the pieces it may wear
+// there. The lobby and its screen know this list alone, never a hat or a hero: a character with no list has no boxes, and a mod's character gives its own.
+struct OutfitBox {
+    const char                 *name = "";
+    std::array<const char *, 2> part{};       // the frames of the body the lobby's camera aims at, the middle between them (one alone: the second is nullptr)
+    float                       shows = 1.0f; // how much of the character's height is seen from near
+    float                       wide = 0.0f; // ... and how wide the piece is there, in the same: all of it is in the frame, beside the boxes
+};
+struct OutfitPiece {
+    std::string name;
+    bool        worn = false;
+};
+// By a pick's number, as the lobby has it (-1: none yet, no boxes). Pieces: which the character may wear in this box, what it has on among them.
+std::vector<OutfitBox>   OutfitOf(int number);
+std::vector<OutfitPiece> OutfitPieces(int number, int box, const WornItems &worn);
+void GameAnswersOutfit(std::vector<OutfitBox> (*boxes)(Character), std::vector<OutfitPiece> (*pieces)(Character, int box, const WornItems &worn)); // (players' start alone)
 
 // The same of a pick's number, as the lobby and the wire have it; -1 (none yet) may not.
 inline bool MayPlay(int number, const Playing &game) {

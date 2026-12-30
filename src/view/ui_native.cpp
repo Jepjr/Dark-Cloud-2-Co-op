@@ -1674,6 +1674,68 @@ Box CostumeArrows(float left_x, float right_x, float middle_y, float wave, float
     return drawn ? Box{left, y, right + w - left, h} : Box{};
 }
 
+void CostumeArrowDown(float middle_x, float top, float scale, Lit lit) {
+    constexpr float kAspect = 0.8f; // CONST. A unit's height by its width on the screen
+    const float     w = static_cast<float>(kArrowH) * scale * kAspect, h = static_cast<float>(kArrowW) * scale / kAspect, x = middle_x - w / 2.0f;
+    if (g_costume.screen == nullptr || g_costume.screen->tile_tex == nullptr) {
+        return;
+    }
+    mgTexManager.ReloadTexture(g_costume.screen->tile_tex->block, static_cast<sceVif1Packet *>(nullptr));
+    mgCDrawPrim prim;
+    SetSpriteEnv(&prim, MENU_SPRITE_ENV_TEXTURE);
+    for (const float off : {kCostumeShadow * scale, 0.0f}) {
+        prim.Begin(MG_PRIM_TRIANGLE_STRIP);
+        prim.Texture(g_costume.screen->tile_tex);
+        const int grey = off > 0.0f ? 0 : GreyOf(lit);
+        prim.Color(grey, grey, grey, off > 0.0f ? kShadowAlpha : 0x80);
+        for (const int down : {0, 1}) {
+            for (const int across : {0, 1}) {
+                prim.TextureCrd(kRightU + down * kArrowW, kArrowV + (1 - across) * kArrowH);
+                prim.Vertex(x + w * static_cast<float>(across) + off, top + h * static_cast<float>(down) + off, 0.0f);
+            }
+        }
+        prim.End();
+    }
+}
+
+Box CostumeFrame(const Box &box) {
+    constexpr int   kEdge = 8;
+    constexpr float kSide = 6.0f, kHigh = 6.0f; // (a corner as drawn)
+    CostumeSprites(Lit::kOwn, [&](mgCDrawPrim &prim, float off) {
+        const float xs[] = {box.x, box.x + kSide, box.x + box.w - kSide, box.x + box.w}, ys[] = {box.y, box.y + kHigh, box.y + box.h - kHigh, box.y + box.h};
+        const int   us[] = {kBarU, kBarU + kEdge, kBarU + kBarW - kEdge, kBarU + kBarW}, vs[] = {kBarV, kBarV + kEdge, kBarV + kBarH - kEdge, kBarV + kBarH};
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                PrimQuad(&prim, mgRect<float>(xs[c] + off, ys[r] + off, xs[c + 1] - xs[c], ys[r + 1] - ys[r]), mgRect<int>(us[c], vs[r], us[c + 1] - us[c], vs[r + 1] - vs[r]));
+            }
+        }
+    });
+    return box;
+}
+
+void ColourOutline(const Box &box, PlayerRgb colour) {
+    constexpr float kAcross = 1.0667f, kDown = 1.3333f; // CONST. Three pixels of 1920 by 1080, in units
+    mgCDrawPrim     prim;
+    SetSpriteEnv(&prim, MENU_SPRITE_ENV_TEXTURE);
+    prim.TextureMapEnable(0);
+    // (the box's four sides, so many lines inside it, as strips: a flat sprite by the 4:3 screen's side is drawn on to the window's)
+    const auto around = [&](float in, float thick, PlayerRgb of, int alpha) {
+        const float x = box.x + in * kAcross, y = box.y + in * kDown, w = box.w - 2.0f * in * kAcross, h = box.h - 2.0f * in * kDown;
+        const float across = thick * kAcross, down = thick * kDown;
+        for (const Box &side : {Box{x, y, w, down}, Box{x, y + h - down, w, down}, Box{x, y + down, across, h - 2.0f * down}, Box{x + w - across, y + down, across, h - 2.0f * down}}) {
+            prim.Begin(MG_PRIM_TRIANGLE_STRIP);
+            prim.Color(of.r, of.g, of.b, alpha);
+            for (const float at_y : {side.y, side.y + side.h}) {
+                prim.Vertex(side.x, at_y, 0.0f);
+                prim.Vertex(side.x + side.w, at_y, 0.0f);
+            }
+            prim.End();
+        }
+    };
+    around(1.0f, 0.67f, {0, 0, 0}, 0x60);
+    around(0.0f, 1.0f, colour, 0x80);
+}
+
 CostumeState CostumeLast() {
     return g_costume_last;
 }
@@ -1877,13 +1939,75 @@ void HeroModelsCut() {
     mgPortCutCameraInterpolation();
 }
 
+namespace {
+// A hero's body as it stands on the screen (nullptr: not there); while another hero loads the screen's own bodies are set aside.
+CActionChara *BodyOf(int hero) {
+    return !HeroModelReady(hero) ? nullptr : hero != 0 ? &g_heroes.room[hero]->body() : g_heroes.loading != 0 ? g_heroes.own[0] : MenuActionChara[0];
+}
+
+float TallOf(int hero, const CActionChara &body) {
+    return hero >= kModelHeroes ? kMonsterTall : body.body_height >= 1.0f ? body.body_height * kTallPerBodyHeight : kTallUnknown;
+}
+
+// LOCAL, lifetime: tick. The place a hero is being drawn cut off at (HeroPart), as a scissor; nothing: none is.
+std::optional<std::array<int, 4>> g_cut;
+} // namespace
+
+std::optional<HeroAim> HeroPoint(int hero, std::span<const char *const> parts) {
+    CActionChara *const body = g_costume.screen != nullptr ? BodyOf(hero) : nullptr;
+    if (body == nullptr || body->CObjectFrame::frame == nullptr) {
+        return std::nullopt;
+    }
+    float view[4][4], stands[4]{};
+    int   found = 0;
+    HeroAim aim;
+    g_costume.screen->camera.GetCameraMatrix(view);
+    body->GetPosition(stands);
+    for (const char *const part : parts) {
+        mgCFrame *const frame = part != nullptr ? body->CObjectFrame::frame->SearchFrame(part) : nullptr;
+        if (frame == nullptr) {
+            continue;
+        }
+        float at[4]{};
+        frame->GetWorldPosition0(at);
+        aim.up += at[1] - stands[1];
+        aim.right += (at[0] - stands[0]) * view[0][0] + (at[1] - stands[1]) * view[1][0] + (at[2] - stands[2]) * view[2][0];
+        ++found;
+    }
+    if (found == 0) {
+        return std::nullopt;
+    }
+    const float all = TallOf(hero, *body) * static_cast<float>(found);
+    return HeroAim{aim.right / all, aim.up / all};
+}
+
+Box HeroPart(int hero, const Box &box, const Box &cut, float light) {
+    int (&scissor)[4] = mgPortGs().scissor; // (as SetMenuScissor sets it, which cannot say a place left of the 4:3 screen)
+    const auto kept = std::to_array(scissor);
+    g_cut = std::array{static_cast<int>(std::lround(cut.x)), static_cast<int>(std::lround(cut.y)), static_cast<int>(std::lround(cut.x + cut.w)) - 1,
+                       static_cast<int>(std::lround(cut.y + cut.h)) - 1};
+    std::ranges::copy(*g_cut, scissor);
+    const Box drawn = HeroModel(hero, box, light);
+    g_cut.reset();
+    std::ranges::copy(kept, scissor);
+    return drawn;
+}
+
+// The outline's pass sets the whole screen (outline.cpp COutLineDraw::Draw): the cut is put back.
+void OutlineCut(int *scissor) {
+    if (g_cut) {
+        std::ranges::copy(*g_cut, scissor);
+    }
+}
+
+// A cut that reaches the 4:3 screen's side stops there, in a wider window too.
+void CutStops(bool &carried) {
+    carried = carried && !g_cut;
+}
+
 Box HeroModel(int hero, const Box &box, float light) {
     CMenuCostumeSel *screen = g_costume.screen;
-    if (screen == nullptr || !HeroModelReady(hero) || !box.drawn()) {
-        return {};
-    }
-    // (while another hero loads the screen's own bodies are set aside)
-    CActionChara *body = hero != 0 ? &g_heroes.room[hero]->body() : g_heroes.loading != 0 ? g_heroes.own[0] : MenuActionChara[0];
+    CActionChara    *body = screen != nullptr && box.drawn() ? BodyOf(hero) : nullptr;
     if (body == nullptr) {
         return {};
     }
@@ -1896,8 +2020,7 @@ Box HeroModel(int hero, const Box &box, float light) {
     body->GetPosition(at);
     const float projection = mgGetProjection(), aspect_y = mgRenderInfo.aspect[1][1];
     const float right = box.x + box.w / 2.0f - static_cast<float>(mgScreenWidth) / 2.0f, down = box.y + box.h - static_cast<float>(mgScreenHeight) / 2.0f;
-    const float tall = hero >= kModelHeroes ? kMonsterTall : body->body_height >= 1.0f ? body->body_height * kTallPerBodyHeight : kTallUnknown;
-    const float depth = tall * projection * aspect_y / box.h;
+    const float depth = TallOf(hero, *body) * projection * aspect_y / box.h;
     const float ahead = at[0] * view[0][2] + at[1] * view[1][2] + at[2] * view[2][2] + view[3][2] < 0.0f ? -1.0f : 1.0f;
     const float angle = std::atan2(right, projection) * ahead, c = std::cos(angle), s = std::sin(angle);
     for (int i = 0; i < 4; ++i) {
@@ -2015,17 +2138,6 @@ Box MenuRowLine() {
     }
     prim.Color(0x80, 0x80, 0x80, 0x80); // (as Ring: the game's next primitive starts with the last colour given)
     return {corner[0] + (kToU - 11.0f) * scale, corner[1] + (kToV - 7.0f) * kTall * scale, (kRingU - kToU + 11.0f) * scale, 15.0f * kTall * scale};
-}
-
-Box CostumePointer(float tip_x, float middle_y, float wave, float scale) {
-    constexpr float kHandW = 40.0f, kHandH = 24.0f; // CONST. The hand as MenuCursorDraw has it
-    CMenuCostumeSel *screen = g_costume.screen;
-    if (screen == nullptr || screen->cursor_tex == nullptr) {
-        return {};
-    }
-    float pos[2] = {tip_x + (6.0f * std::cos(wave) - 6.0f - kHandW) * scale, middle_y + (4.0f * std::sin(2.0f * wave) - kHandH / 2.0f) * scale};
-    MenuCursorDraw(screen->cursor_tex, pos, 0.0f, 0, 0x80, scale);
-    return {pos[0], pos[1], kHandW * scale, kHandH * scale};
 }
 
 Across ScreenAcross() {
@@ -2176,6 +2288,14 @@ void CoopSeamMenuCharaMemory(const CActionChara *body, int part, mgCMemory **mem
             *memory = &room->memory[part];
         }
     }
+}
+
+void CoopSeamOutlineCut(int *scissor) {
+    coop::ui::OutlineCut(scissor);
+}
+
+void CoopSeamCutStops(bool &carried) {
+    coop::ui::CutStops(carried);
 }
 
 int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_phase) {

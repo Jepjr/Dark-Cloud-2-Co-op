@@ -22,7 +22,7 @@ enum class LocalStage { kNone, kAsks, kChooses };
 struct LocalSeatNow {
     LocalStage        stage = LocalStage::kNone;
     bool              split = true; // the card's pick (it opens on Split Screen)
-    int               row = 0;      // of its own picks: 0 the profile, 1 the hero
+    int               row = 0;      // of its own picks: 0 the profile, 1 the hero, then its hero's boxes (core may_play.hpp OutfitOf)
     session::LobbySay say;
 };
 const LocalSeatNow &LocalSeat(int seat);

@@ -667,13 +667,19 @@ void coop::testhooks::LobbyRowFrame(long long frame) {
             slots += (s ? "|" : "") + std::to_string(slot.hero) + ":" + std::to_string(slot.model ? 1 : 0) + ":" + std::to_string(slot.held ? 1 : 0) + ":" +
                      std::to_string(slot.locked ? 1 : 0) + ":" + BoxText(slot.box) + ":" + BoxText(slot.name);
         }
+        std::string outfit; // each seat's: its hero's boxes, the one its player is on (-1: none), the piece named there
+        for (int s = 0; s < kMaxPlayers; ++s) {
+            const coop::SlotShown &slot = screen.slot[s];
+            outfit += (s ? "|" : "") + std::to_string(slot.boxes) + ":" + std::to_string(slot.on) + ":" + (slot.piece[0] != 0 ? slot.piece : "-");
+        }
+        std::ranges::replace(outfit, ' ', '_');
         bars = BoxText(screen.bar[0]) + ";" + BoxText(screen.bar[1]);
         SayChanged(g_lobby_row.screen, "screen", frame,
                    "row=" + std::to_string(screen.row) + " words=" + screen.words[0] + "|" + screen.words[1] + " dim=" + std::to_string(screen.hero_dim ? 1 : 0) +
                        " seats=" + seat_words + " plate=" + screen.plate + " window=" + Slashed(screen.window_words) + " tabs=" + tabs + " bars=" + bars +
                        " seatboxes=" + seat_boxes + " windowbox=" + BoxText(screen.window) +
                        " mode=" + std::to_string(screen.mode) + " phase=" + std::to_string(screen.phase) + " wait=" + std::to_string(screen.wait) +
-                       " choices=" + std::to_string(screen.choices) + " panel=" + std::to_string(screen.panel ? 1 : 0) + " states=" + states + " slots=" + slots +
+                       " choices=" + std::to_string(screen.choices) + " panel=" + std::to_string(screen.panel ? 1 : 0) + " states=" + states + " slots=" + slots + " outfit=" + outfit +
                        " title=" + screen.title + " titlebox=" + BoxText(screen.title_box) + " tabletters=" + std::to_string(screen.tab_lettering) +
                        (screen.layout[0] == 0 ? std::string() : " layout=" + std::string(screen.layout) + " layoutboxes=" + BoxText(screen.layout_tab) + ";" + BoxText(screen.layout_bar)) +
                        " headerbox=" + BoxText(screen.header_box) + " header=" + (screen.header[0] != 0 ? screen.header : "-"));

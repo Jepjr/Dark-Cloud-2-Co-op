@@ -262,7 +262,6 @@ Box TitleWordsPlate(float x, float y, const char *words, bool dim, float alpha);
 //   CostumeArrows   the bar's two arrows at a scale, the left one's left edge at left and the right one's at right, pushed out by wave as
 //                   the screen bobs them, their middle at middle_y
 //   HeroModel*      a hero's model for each slot that shows it (below)
-//   CostumePointer  the menus' pointer at a scale, its tip at (tip_x, middle_y), swinging as the screen's by `wave`
 enum class Lit { kOwn, kSelected, kDim };
 Box CostumeTitle();
 struct LobbyTitleShown {
@@ -275,6 +274,9 @@ Box CostumeTabWord(const Box &tab, const char *words, PlayerRgb colour, Lit lit)
 int CostumeTabLettering();
 Box CostumeBar(float x, float y, float w, float h, Lit lit);
 Box CostumeArrows(float left, float right, float middle_y, float wave, float scale, Lit lit);
+void CostumeArrowDown(float middle_x, float top, float scale, Lit lit); // (the right one, turned to point down)
+Box CostumeFrame(const Box &box);                      // the bar's own edge round a dark ground: the hero's place
+void ColourOutline(const Box &box, PlayerRgb colour); // round a chosen bar or tab, in its player's colour, a dark line inside it
 // The heroes' models, every hero's loaded at once so that a slot changes hero with no load (the lobby's cards; DC1 coop_lobby_models).
 // The screen loads Maximilian as it opens; each further hero is then loaded by the screen's own load into bodies and memory of ours.
 //   HeroModelsForget  the screen opened again: its load made its own model anew, and ours are loaded again
@@ -292,6 +294,14 @@ void HeroModelsLoad(CMenuCostumeSel &screen, short *load_phase, std::span<const 
 void HeroModelLoads(int hero, const WornItems &worn);
 bool HeroModelReady(int hero);
 Box  HeroModel(int hero, const Box &box, float light);
+//   HeroPart          the same, cut off at `cut`, the hero's thin outline with it, at any place of the window
+//   HeroPoint         where parts of the hero's body are as it was drawn last, the middle between them: in shares of its height, right of its middle and up
+//                     from its feet; nothing: it has none of them
+struct HeroAim {
+    float right = 0.0f, up = 0.0f;
+};
+Box                    HeroPart(int hero, const Box &box, const Box &cut, float light);
+std::optional<HeroAim> HeroPoint(int hero, std::span<const char *const> parts);
 // A slot changed hero: no frame is drawn between the last one's place and this one's.
 void HeroModelsCut();
 // The Select Costume screen as its draw found it: its mode (1 opening and loading, 0 taking keys, 2 ending), its load
@@ -302,7 +312,6 @@ struct CostumeState {
 CostumeState CostumeNow();
 // The same, as the screen's last draw found it, whether the lobby has it or not (the row's line after the lobby ends it).
 CostumeState CostumeLast();
-Box CostumePointer(float tip_x, float middle_y, float wave, float scale);
 // What the window shows of the game's 2D space, from left to right (0 to 512 at 4:3, more at both sides of a wider one).
 struct Across {
     float left = 0.0f, right = 0.0f;

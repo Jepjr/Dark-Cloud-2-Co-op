@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "coop/core/may_play.hpp"
 #include "coop/core/player_types.hpp"
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/host.hpp"
@@ -319,12 +320,15 @@ void StepSeat(int seat, int push) {
         return;
     }
     if (move_y != 0) {
-        now.row = 1 - now.row;
+        const int rows = 2 + static_cast<int>(OutfitOf(now.say.hero).size());
+        now.row = (now.row + move_y + rows) % rows;
         g_seats.sound = LocalSound::kCursor;
     } else if (move_x != 0 && now.row == 1) {
         now.say.hero = NextPlayable(now.say.hero, move_x, RoomPlaying());
         Choose(row, seat, false); // (the room has the hero it is on: its slot on a friend's copy)
         g_seats.sound = LocalSound::kCursor;
+    } else if (move_x != 0 && now.row > 1) {
+        g_seats.sound = LocalSound::kRefused; // (its box holds the piece that is on alone)
     } else if (move_x != 0) {
         const std::vector<std::string> list = Profiles(seat);
         const auto                     count = static_cast<int>(list.size());

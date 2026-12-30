@@ -1438,6 +1438,10 @@ int CoopSeamCostumeKey(CMenuCostumeSel *screen, short *load_phase);
 // CMenuCostumeSel::KeyStep, its load of a hero (chara) begins: the item numbers it is loaded with, by CHARA_EQUIP_SLOT, may be changed (the lobby's).
 void CoopSeamCostumeWorn(int chara, short *items);
 int CoopSeamCostumeDraw(CMenuCostumeSel *screen, mgCDrawPrim *prim, short load_phase);
+// COutLineDraw::Draw (outline.cpp), its pass over the whole screen begins: the scissor may be put back where a hero is drawn cut off (the lobby's frames).
+void CoopSeamOutlineCut(int *scissor);
+// mgPortApplyScissor (mglib.cpp), a scissor put in a draw's state: whether one that reaches the 4:3 screen's side is carried on to the window's may be changed (as above).
+void CoopSeamCutStops(bool &carried);
 // MenuItemCharaDataLoadEndCheck and MenuMonsterLoadBGCheck, a part's file read (told): the memory a menu's model part is built in, *memory the game's own for that part;
 // a body of the lobby's (its slots' further heroes) has memory of its own.
 class CActionChara;

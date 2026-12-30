@@ -1,0 +1,9 @@
+# port/src/render/outline.cpp from Chronicle's port/src/render/outline.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/outline.cpp
+base port/src/render/outline.cpp
+from bead7f8df6f2ee9fef7f6d959b2aeaa3dae4a454
+to 35b3413f8f4395ffd7c9c9054de7c142b31526c5
+@@ -18,0 +19,1
++#include "coop/seam/coop_seam.hpp"
+@@ -437,0 +439,1
++    CoopSeamOutlineCut(gs.scissor);

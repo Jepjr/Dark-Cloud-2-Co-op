@@ -626,6 +626,9 @@ struct SlotShown {
     SettingsBox box, name; // (name: its card's, as it is drawn)
     int         hero = -1;
     bool        model = false, held = false, locked = false;
+    int         boxes = 0, on = -1; // its hero's boxes (none: its player sits elsewhere), the one its player is on; the piece named there
+    char        piece[48]{};
+    SettingsBox piece_box;
 };
 struct LobbyShown {
     long        frames = 0;

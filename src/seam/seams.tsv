@@ -334,6 +334,8 @@ CoopSeamMenuPageEnd	MenuMainKey (menumain.cpp)	told	view	test_friend_code_screen
 CoopSeamCostumeKey	CMenuCostumeSel::KeyStep (menuchr.cpp)	first	view	test_lobby_join_by_code
 CoopSeamCostumeWorn	CMenuCostumeSel::KeyStep (menuchr.cpp)	told	view	test_lobby_cards
 CoopSeamCostumeDraw	CMenuCostumeSel::Draw (menuchr.cpp)	first	view	test_lobby_join_by_code
+CoopSeamOutlineCut	COutLineDraw::Draw (outline.cpp)	told	view	test_lobby_cards
+CoopSeamCutStops	mgPortApplyScissor (mglib.cpp)	told	view	test_lobby_cards
 CoopSeamMenuCharaMemory	MenuItemCharaDataLoadEndCheck, MenuMonsterLoadBGCheck (menuchr.cpp)	told	view	test_lobby_cards
 CoopSeamMenuRowKey	MenuInternSelectKey (menumain.cpp)	first	view	test_lobby_menu_row_town
 CoopSeamMenuRowPlace	MenuInternSelectKey (menumain.cpp)	first	view	test_lobby_menu_row_town

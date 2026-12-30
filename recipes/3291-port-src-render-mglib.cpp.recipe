@@ -1,0 +1,7 @@
+# port/src/render/mglib.cpp from Chronicle's port/src/render/mglib.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/render/mglib.cpp
+base port/src/render/mglib.cpp
+from 11c83572a3002ca78f7ed048acf0f37d4eb8a45f
+to 1273e7ca9b4bc9ddffa9f0742797526925f86bc9
+@@ -1643,0 +1644,1
++    CoopSeamCutStops(state.extend_scissor);
