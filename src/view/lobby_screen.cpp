@@ -228,6 +228,12 @@ const session::LobbySeat *SeatOf(int seat) {
     return seat >= 1 && seat <= kMaxPlayers ? &RoomOf().room.seats[static_cast<std::size_t>(seat - 1)] : nullptr;
 }
 
+// Whether that seat's player has another piece for a box of the hero it is on, as it could put it on now.
+bool MayChange(int seat, int hero, int box) {
+    const std::optional<PlayerNo> mine = g_screen.in_game && seat == MySeat() ? ViewPlayer() : std::nullopt;
+    return mine ? OutfitMayChange(hero, box, {.in_play = mine->number()}) : lobby::RoomMayChange(seat, box);
+}
+
 std::string HolderWords(int hero) {
     const std::optional<int> holder = lobby::HeroHolder(hero, MySeat());
     return holder ? std::string(HeroName(hero)) + " is " + SeatOf(*holder)->name + "'s." : std::string();
@@ -472,10 +478,10 @@ void DrawBoxes(int s, const SeatView &view, const ui::Box &in, const std::vector
             continue;
         }
         ui::ColourOutline(tab, colour);
-        const std::string words = OutfitWorn(view.hero, i, lobby::RoomWorn(view.hero));
+        const std::string words = OutfitWorn(view.hero, i, s == MySeat() ? lobby::RoomWornShown(view.hero) : lobby::RoomWorn(view.hero));
         const ui::Box     bar{in.x + kBoxIn, in.y + in.h - kBoxIn - kLineH, in.w - 2.0f * kBoxIn, kLineH};
         SlotShown        &slot = g_screen.shown.slot[s - 1];
-        slot.piece_box = B(DrawBar(bar, words, ui::MenuGrey(), true, view.picks && lobby::RoomMayChange(s, i)));
+        slot.piece_box = B(DrawBar(bar, words, ui::MenuGrey(), true, (view.picks || (view.mine && g_screen.in_game)) && MayChange(s, view.hero, i)));
         std::snprintf(slot.piece, sizeof slot.piece, "%s", words.c_str());
         ui::ColourOutline(bar, colour);
     }
@@ -632,11 +638,20 @@ Pair DrawPair(float y, const char *tab, const char *value, bool on, bool arrows)
     return drawn;
 }
 
+// Its player leaves the box it looked through (another row, the page's end): the piece it shows is put on.
+void LeaveBox() {
+    if (lobby::RoomPieceLeave() == lobby::PieceLeft::kRefused) { // (what it wears stays as it is while a trade with somebody elsewhere waits for its answer)
+        lobby::RoomNote("You can't change clothes now.");
+        ui::Sound(ui::Se::Refused);
+    }
+}
+
 // Select: the friend's code entry, once the screen's model is loaded (its load writes where the entry's own files go).
 bool TurnsToCode(CMenuCostumeSel &screen, short load_phase) {
     if (!g_screen.code_wanted || load_phase < 4) {
         return g_screen.code_wanted;
     }
+    LeaveBox();
     g_screen.open = false;
     EndScreen(screen, MENU_END_NONE);
     return true;
@@ -644,21 +659,28 @@ bool TurnsToCode(CMenuCostumeSel &screen, short load_phase) {
 
 // The page in play ends, and the menu with it (its player's Circle, or the new player's game plays).
 void ClosePage(CMenuCostumeSel &screen, const char *why) {
+    LeaveBox();
     lobby::SessionLine(std::string("the menu's lobby page closed (") + why + ")");
     g_screen.open = false;
     EndScreen(screen, MENU_END_NONE);
 }
 
 // The page opened from the game menu: Up and Down move between the rows, a pick is refused (the hero is the trade's in the
-// game), all but the window's layout (DC1's Layout row is its lobby's in play), Circle ends the page.
-int InGameKey(CMenuCostumeSel &screen, int keys, int push) {
+// game), all but the window's layout (DC1's Layout row is its lobby's in play) and the pieces of the hero it plays, Circle ends the page.
+// own: the keys of this copy's own player alone, whose clothes they are (keys has those of the players held under the page too).
+int InGameKey(CMenuCostumeSel &screen, int keys, int push, int own) {
     if (const int move = (keys & MENU_SELECT_KEY_DOWN ? 1 : 0) - (keys & MENU_SELECT_KEY_UP ? 1 : 0); move != 0) {
         g_screen.row = (g_screen.row + move + Rows()) % Rows();
         ui::Sound(ui::Se::Cursor);
+        LeaveBox();
     }
+    const int own_x = (own & MENU_SELECT_KEY_RIGHT ? 1 : 0) - (own & MENU_SELECT_KEY_LEFT ? 1 : 0);
     const int move_x = (keys & MENU_SELECT_KEY_RIGHT ? 1 : 0) - (keys & MENU_SELECT_KEY_LEFT ? 1 : 0);
     if (move_x != 0 && g_screen.row == LayoutRow()) {
         StepLayout(move_x);
+    } else if (const std::optional<PlayerNo> mine = ViewPlayer(); mine && own_x != 0 && g_screen.row >= kRows &&
+               lobby::RoomPieceTry(mine->number(), ViewOf(MySeat()).hero, g_screen.row - kRows, own_x)) {
+        ui::Sound(ui::Se::Cursor);
     } else if (push & MENU_PUSH_BUTTON_START && lobby::LocalStartHeld()) {
         // (a new player's: it took a seat, or was told there is none)
     } else if (keys & (MENU_SELECT_KEY_LEFT | MENU_SELECT_KEY_RIGHT) || push & (MENU_PUSH_BUTTON_DECIDE | MENU_PUSH_BUTTON_START)) {
@@ -743,7 +765,7 @@ void LobbyScreenOpened() {
 // The items the screen loads a hero with, as its record has them: the lobby's are the room's game's (a joiner's own game is a New Game's till it plays).
 void LobbyScreenWorn(int hero, std::int16_t *items) {
     WornItems worn{};
-    if (const WornItems rooms = g_screen.open ? lobby::RoomWorn(hero) : kWornUnknown; rooms != kWornUnknown) {
+    if (const WornItems rooms = g_screen.open ? lobby::RoomWornShown(hero) : kWornUnknown; rooms != kWornUnknown) {
         std::ranges::copy(rooms, items);
     }
     std::copy_n(items, worn.size(), worn.begin());
@@ -802,7 +824,7 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     }
     std::array<WornItems, Character::kHeroes> worn{};
     for (int hero = 0; hero < Character::kHeroes; ++hero) {
-        worn[static_cast<std::size_t>(hero)] = lobby::RoomWorn(hero);
+        worn[static_cast<std::size_t>(hero)] = lobby::RoomWornShown(hero);
     }
     ui::HeroModelsLoad(*screen, load_phase, monsters, on_cards, worn);
     if (!OnNewProfile() || g_screen.profile >= Choices()) {
@@ -824,6 +846,7 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
     }
     int keys = MenuCommonInfo->CheckSelectKey();
     int push = MenuCommonInfo->CheckPushButton();
+    const int own = keys;
     if (g_screen.in_game) { // (the players held under it work it too: DC1 SplitLobbyTakeForwarded)
         const auto theirs = static_cast<int>(split::TakeForwarded());
         keys |= (theirs & kInputUp ? MENU_SELECT_KEY_UP : 0) | (theirs & kInputDown ? MENU_SELECT_KEY_DOWN : 0) |
@@ -838,7 +861,7 @@ int LobbyScreenKey(CMenuCostumeSel *screen, short *load_phase) {
         return 1;
     }
     if (g_screen.in_game) {
-        return InGameKey(*screen, keys, push);
+        return InGameKey(*screen, keys, push, own);
     }
     const session::LobbySeat *mine = SeatOf(MySeat());
     const bool                ready = mine != nullptr && mine->state == SeatState::kReady;
@@ -1324,6 +1347,7 @@ void MenuRowDraw(CMenuInter *inter) {
 // closes itself as soon as the menu under it stops running it; DCO2-NEW-coop-s7-own-menu-outside). The game's own exit frees
 // the page's screen and its model; only co-op's marks go here. The title's lobby is no page of a game menu: left alone.
 void MenuPagesEnded() {
+    lobby::RoomPieceDrop();
     if (g_screen.in_game) {
         g_screen.code_wanted = g_screen.code_open = false;
         CodeEntryOpened(false);

@@ -50,10 +50,12 @@ struct OutfitBox {
 };
 inline constexpr int kOutfitBoxesMost = 4; // boxes a character has at most
 // Whose clothes are asked about before the game begins: the profile its player picked, whether it is the host's own (a save whose bag no profile is known to
-// have is the host's), and whether the game is a new one, whose pieces are the game's own offer and not a bag's.
+// have is the host's), and whether the game is a new one, whose pieces are the game's own offer and not a bag's. In play: the player by its number, in its own
+// menu on its own copy, whose bag is in the game's record there (0: before the game begins).
 struct Wearer {
     std::string profile;
     bool        host = false, new_game = false;
+    int         in_play = 0;
 };
 // By a pick's number, as the lobby has it (-1: none yet, no boxes).
 std::vector<OutfitBox> OutfitOf(int number);
@@ -62,8 +64,10 @@ std::string            OutfitWorn(int number, int box, const WornItems &worn); /
 // the piece taken off going where the new one was. False: nothing was changed.
 bool OutfitMayChange(int number, int box, const Wearer &who);
 bool OutfitStep(int number, int box, int steps, const Wearer &who);
+// What the character would have on after so many pieces: `worn` with the box's piece changed.
+WornItems OutfitAfter(int number, int box, int steps, const Wearer &who, const WornItems &worn);
 void GameAnswersOutfit(std::vector<OutfitBox> (*boxes)(Character), std::string (*worn)(Character, int, const WornItems &), bool (*may)(Character, int, const Wearer &),
-                       bool (*step)(Character, int, int, const Wearer &)); // (players' start alone)
+                       bool (*step)(Character, int, int, const Wearer &), WornItems (*after)(Character, int, int, const Wearer &, const WornItems &)); // (players' start alone)
 
 // The same of a pick's number, as the lobby and the wire have it; -1 (none yet) may not.
 inline bool MayPlay(int number, const Playing &game) {

@@ -2,6 +2,7 @@
 #include "coop/lobby/room.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "coop/lobby/game_api.hpp"
 #include "coop/lobby/host.hpp"
@@ -71,6 +72,36 @@ bool RoomMayChange(int seat, int box) {
         return false;
     }
     return g_room.role == RoomRole::kHost ? Changes(seat) && OutfitMayChange(SeatOf(seat).hover, box, WearerOf(seat)) : (SeatOf(seat).changes >> box & 1) != 0;
+}
+
+bool RoomPieceTry(int player, int hero, int box, int steps) {
+    RoomNow::Trying &now = g_room.trying;
+    if (!OutfitMayChange(hero, box, {.in_play = player})) {
+        return false;
+    }
+    if (now.player != player || now.hero != hero || now.box != box) {
+        now = {player, hero, box, 0};
+    }
+    now.steps += steps;
+    return true;
+}
+
+PieceLeft RoomPieceLeave() {
+    const RoomNow::Trying now = std::exchange(g_room.trying, {});
+    const Wearer          who{.in_play = now.player};
+    if (now.steps == 0 || OutfitAfter(now.hero, now.box, now.steps, who, RoomWorn(now.hero)) == RoomWorn(now.hero)) { // (round to the piece that is on)
+        return PieceLeft::kAsItWas;
+    }
+    return OutfitStep(now.hero, now.box, now.steps, who) ? PieceLeft::kPutOn : PieceLeft::kRefused;
+}
+
+void RoomPieceDrop() {
+    g_room.trying = {};
+}
+
+WornItems RoomWornShown(int number) {
+    const RoomNow::Trying &now = g_room.trying;
+    return now.steps == 0 || now.hero != number ? RoomWorn(number) : OutfitAfter(number, now.box, now.steps, {.in_play = now.player}, RoomWorn(number));
 }
 
 void RoomNote(const std::string &text) {

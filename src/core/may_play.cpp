@@ -11,6 +11,7 @@ std::vector<OutfitBox> (*g_game_boxes)(Character) = nullptr; // LOCAL, lifetime:
 std::string (*g_game_worn_name)(Character, int, const WornItems &) = nullptr; // LOCAL, lifetime: process. As g_game_lets (GameAnswersOutfit).
 bool (*g_game_may_change)(Character, int, const Wearer &) = nullptr; // LOCAL, lifetime: process. As g_game_lets (GameAnswersOutfit).
 bool (*g_game_step)(Character, int, int, const Wearer &) = nullptr; // LOCAL, lifetime: process. As g_game_lets (GameAnswersOutfit).
+WornItems (*g_game_after)(Character, int, int, const Wearer &, const WornItems &) = nullptr; // LOCAL, lifetime: process. As g_game_lets (GameAnswersOutfit).
 } // namespace
 
 void GameAnswersMonster(int (*monster)(Character)) {
@@ -30,11 +31,12 @@ WornItems GamesWorn(Character character) {
 }
 
 void GameAnswersOutfit(std::vector<OutfitBox> (*boxes)(Character), std::string (*worn)(Character, int, const WornItems &), bool (*may)(Character, int, const Wearer &),
-                       bool (*step)(Character, int, int, const Wearer &)) {
+                       bool (*step)(Character, int, int, const Wearer &), WornItems (*after)(Character, int, int, const Wearer &, const WornItems &)) {
     g_game_boxes = boxes;
     g_game_worn_name = worn;
     g_game_may_change = may;
     g_game_step = step;
+    g_game_after = after;
 }
 
 std::vector<OutfitBox> OutfitOf(int number) {
@@ -55,6 +57,11 @@ bool OutfitMayChange(int number, int box, const Wearer &who) {
 bool OutfitStep(int number, int box, int steps, const Wearer &who) {
     const std::optional<Character> character = Character::FromNumber(number);
     return character && g_game_step != nullptr && g_game_step(*character, box, steps, who);
+}
+
+WornItems OutfitAfter(int number, int box, int steps, const Wearer &who, const WornItems &worn) {
+    const std::optional<Character> character = Character::FromNumber(number);
+    return character && g_game_after != nullptr ? g_game_after(*character, box, steps, who, worn) : worn;
 }
 
 void GameAnswersMayPlay(bool (*lets)(Character)) {

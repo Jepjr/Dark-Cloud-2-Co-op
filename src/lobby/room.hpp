@@ -48,6 +48,13 @@ WornItems RoomWorn(int number);
 // Whether the player of that seat has another piece for a box of the hero it is on (core may_play.hpp OutfitOf), before the game begins: on a joiner's copy as the
 // host says it. A press for one is said with its choice (session LobbySay::pieces), and the host puts it on (RoomTake).
 bool RoomMayChange(int seat, int box);
+// In play, the player of this copy at its own lobby page: the pieces it looks through on the hero it plays. Its card shows them (RoomWornShown), and the one it
+// leaves the box on is put on, once (RoomPieceLeave): each change loads its body anew on every copy. No other piece is there, or it may not change now: refused.
+bool RoomPieceTry(int player, int hero, int box, int steps);
+enum class PieceLeft { kAsItWas, kPutOn, kRefused };
+PieceLeft RoomPieceLeave();
+void      RoomPieceDrop(); // the page ended under it: what it only looked at is not put on
+WornItems RoomWornShown(int number);
 // A joiner's answer to a room the host said with no seat of its own (yours 0): what its title's window says, with the reason where it is
 // the characters that ran out; nothing for a room with its seat. One rule for the joiner's room (RoomHeard) and a test's third ask (testhooks lobby_row.cpp).
 std::optional<std::string> NoSeatWords(const session::LobbyRoom &room);
@@ -65,6 +72,10 @@ struct RoomNow {
         std::array<std::int8_t, kOutfitBoxesMost> pieces{};
     };
     Stepped             stepped[kMaxPlayers];
+    struct Trying { // (RoomPieceTry)
+        int player = 0, hero = -1, box = -1, steps = 0;
+    };
+    Trying              trying;
     JoinWait            waits[kMaxPlayers] = {}; // by seat, in a game under way: ready, why its start waits (RoomWaits)
     long                refused = 0;   // this copy's Ready refused, its hero another seat's: its want cleared (view's refusal)
     std::string         note;          // the host's last note (view shows it in the window for a while: DC1's 180 frames)
