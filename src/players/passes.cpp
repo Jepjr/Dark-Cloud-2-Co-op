@@ -708,6 +708,9 @@ void CoopSeamTownCharaPass(void (*pass)(CScene *, CPadControl *), CScene *scene,
             coop::PressAlone(player, *scene, [&] {
                 const bool asked = scene->event_run != 0;
                 pass(scene, pad);
+                if (player && !asked) {
+                    coop::AskKeptDoor(*player, *scene);
+                }
                 if (player && !asked && (coop::BeginBox(*player) || coop::BeginSpot(*player))) {
                     coop::TalkBegins(*player);
                 } else if (!asked) {

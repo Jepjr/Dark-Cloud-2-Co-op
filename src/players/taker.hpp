@@ -71,6 +71,10 @@ void TalkBegins(PlayerNo player);
 void TalkAsked(std::optional<PlayerNo> player);
 // A town's pass that looks at that player's press, by itself: what another's press of this tick asked stands aside meanwhile.
 void PressAlone(std::optional<PlayerNo> player, CScene &scene, const std::function<void()> &press);
+// Inside it, after the player's own walk: a door that player pressed while another's door ran, asked again while the player still stands at it.
+void AskKeptDoor(PlayerNo player, CScene &scene);
+// A door that asks everyone first (a story scene behind it) is answered by everyone: nobody's press waits behind it.
+void ForgetDoorPresses();
 void TalkTickBegins();
 void TalkTickEnds(PlayerNo player);
 void TalkToPlace(PlayerNo player);

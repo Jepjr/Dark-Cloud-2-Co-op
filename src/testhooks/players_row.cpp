@@ -396,7 +396,7 @@ struct LocalRow {
     std::string        hands_said; // ... and the hands the town's draw drew (SayHands)
     std::string        parts_said; // DC2_ROW_TOWN_PARTS: what was last said, and when
     long long          parts_tick = -1;
-    std::vector<Setup> doors;   // DC2_ROW_DOOR (value: the map number the door leads to)
+    std::vector<Setup> doors;   // DC2_ROW_DOOR (value: the map number the door leads to; -1: out of the house)
     std::vector<Setup> events;  // DC2_ROW_EVENT (value: the event's number)
     bool               event_aside = false; // DC2_ROW_EVENT_ASIDE
     bool               find_aside = false; // DC2_ROW_FIND_ASIDE

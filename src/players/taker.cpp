@@ -81,6 +81,7 @@ struct EventTakers {
     bool                    ends_half = false; // the floor list is asked for: this step ends the talks that are half done, by their script
     std::optional<PlayerNo> voice;           // whose own talk last became the place's: its voice stays on that one's channel (TalkVoiceNow)
     unsigned long           begun = ~0ul;    // the step the town's event last started on (CoopSeamTownEventBegin)
+    std::uint32_t           door_pressed[kMaxPlayers]{}; // the door each player pressed while the town's one door was another's (DoorName; 0: none): KeepDoorPress
     bool                    left = false;    // the event that runs had a taker who left the place (EventTakerLeft)
     bool                    let_go = false;  // its player is cut off: its menu closes and it ends (LetEventMenuGo), and this with it
     bool                    lock_gone = false; // the town event's lock of its player's control is given back already: its end gives none back (TownLockGoes)
@@ -396,6 +397,9 @@ void EventTakesPart(PlayerNo player, state::Fields &fields) {
             fields.Field("taken", &what, sizeof what);
         }
     }
+    if (const std::uint32_t door = g_event_takers.door_pressed[player.row()]; door != 0) {
+        fields.Field("door pressed", &door, sizeof door);
+    }
     if (const HeroBack &back = FloorRow(player).scene_hero; back.due) {
         fields.Field("scene hero", &back.failed, sizeof back.failed);
     }
@@ -463,6 +467,7 @@ void ResetEventTakers(PlayerNo player) {
             g_event_takers.let_go = g_event_takers.let_go && &taker == &Slot(Taken::kSubGame); // (... and so does its menu)
         }
     }
+    g_event_takers.door_pressed[player.row()] = 0;
     g_event_takers.held_story = -1;
     g_event_takers.goes_on = false;
     if (g_event_takers.asker == player) { // (who set off another's scene is gone: its jump is everyone's who is left)
@@ -520,6 +525,44 @@ void TalkAsked(std::optional<PlayerNo> player) {
     }
 }
 
+// The town has one door event (EditEvent), and a press at a door while it runs, or in the step another asked for it, is refused by the game
+// (CEditEvent::StartEvent) and forgotten. The door is kept with who pressed instead. A locked one leads nowhere: its press is over.
+static bool KeepDoorPress(PlayerNo player, CScene &scene, bool behind) {
+    const int flag = scene.event_data.event.flag;
+    if (scene.event_run == 0 || scene.event_no != EDIT_LOOP_EVENT_EDIT_EVENT || (flag & FUNC_EVENT_DOOR) == 0 || (flag & FUNC_EVENT_CLOSE_DOOR) != 0 ||
+        !(behind || EditEvent.state == EDIT_EVENT_STATE_RUNNING)) {
+        return false;
+    }
+    std::uint32_t &door = g_event_takers.door_pressed[player.row()];
+    if (door != DoorName(scene.event_data)) {
+        door = DoorName(scene.event_data);
+        LogLine("players: player %d's press at a door waits for the door before it", player.number());
+    }
+    scene.event_run = 0;
+    return true;
+}
+
+// ... and asked again in each step of that player's walk, as its press would be, for as long as the game still finds that door where the player stands. Who
+// walked off, asked for something else or opened a menu is at the door no more, and is not taken in.
+void AskKeptDoor(PlayerNo player, CScene &scene) {
+    const std::uint32_t door = std::exchange(g_event_takers.door_pressed[player.row()], 0u);
+    CCharacter2 *const  body = BodyOf(player);
+    if (door == 0 || body == nullptr || scene.event_run != 0 || HasEvent(player) || InEyeView(player) || TickRow(player).held.any()) {
+        return;
+    }
+    float           at[4]{};
+    CSceneEventData event{};
+    body->GetPosition(at);
+    if (scene.GetMapEvent(at, MAP_EVENT_CHECK_ACTION, &event) != 0 && (event.event.flag & FUNC_EVENT_DOOR) != 0 && DoorName(event) == door) {
+        g_event_takers.door_pressed[player.row()] = door; // (until it starts: PressAlone)
+        scene.RunEvent(EDIT_LOOP_EVENT_EDIT_EVENT, &event);
+    }
+}
+
+void ForgetDoorPresses() {
+    std::ranges::fill(g_event_takers.door_pressed, 0u);
+}
+
 // The game's RunEvent writes the later ask over the first, so a chest pressed with another's door took the door's place, under the wrong player.
 // Here the place keeps its first.
 void PressAlone(std::optional<PlayerNo> player, CScene &scene, const std::function<void()> &press) {
@@ -529,6 +572,9 @@ void PressAlone(std::optional<PlayerNo> player, CScene &scene, const std::functi
         scene.event_run = 0;
     }
     press();
+    if (player && !KeepDoorPress(*player, scene, stands) && scene.event_run != 0) {
+        g_event_takers.door_pressed[player->row()] = 0; // (it starts)
+    }
     if (stands) {
         scene.event_run = 1;
         std::tie(scene.event_no, scene.event_data) = first;
@@ -1187,6 +1233,9 @@ int CoopSeamEventLoop(int (*loop)(), int *request) {
     // no pass, by the drawn player's: a friend's copy opened that friend's last menu in its place and stayed black, DCO2-NEW-coop-spheda-valley.)
     const bool goes_on = *request == EVENT_REQUEST_LOAD_SCRIPT && CurrentPlace() == Place::kDungeon;
     if (*request != EVENT_REQUEST_NONE && *request != EVENT_REQUEST_SUB_MODE && !goes_on) {
+        if (g_event_takers.scene) {
+            ForgetDoorPresses(); // (a story's scene behind it was everyone's)
+        }
         UseUp(Taken::kEvent);
     }
     return 1;

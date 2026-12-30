@@ -94,7 +94,7 @@ void SayDoor(long long tick) {
     }
 }
 
-// A town's door (test_yes_takes_you.py). DC2_ROW_DOOR: the player stands at the place's own door to that map.
+// A town's door (test_yes_takes_you.py). DC2_ROW_DOOR: the player stands at the place's own door to that map (-1: a house's way out).
 void PlaceAtDoor(LocalRow::Setup &setup, long long tick) {
     setup.done = true;
     const auto    player = coop::PlayerNo::FromNumber(setup.player);
@@ -102,7 +102,7 @@ void PlaceAtDoor(LocalRow::Setup &setup, long long tick) {
     CScene       *scene = GetMainScene();
     CMap         *maps[8]{};
     const int     count = scene != nullptr ? scene->GetActiveMap(maps, 8) : 0; // (a town's sub maps too, as its own door check looks)
-    const char   *target = GetMapName(static_cast<int>(setup.value), nullptr);
+    const char   *target = setup.value < 0 ? "exit" : GetMapName(static_cast<int>(setup.value), nullptr);
     if (body == nullptr || count <= 0 || target == nullptr) {
         Say("row: door nowhere (no body, no place or no such map)");
         return;

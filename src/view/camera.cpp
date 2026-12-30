@@ -770,6 +770,8 @@ void CoopSeamTownEventStep(void (*once)(int &), int &event_result) {
     const auto                    step = [once](int &result) { // (a door whose question is up stands: sync-story, s9-ready-box)
         if (!sync::StoryDoorHeld(result)) {
             once(result);
+        } else {
+            ForgetDoorPresses();
         }
     };
     if (!taker || InPass()) {
