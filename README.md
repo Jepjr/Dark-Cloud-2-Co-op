@@ -1,6 +1,7 @@
 # Dark Cloud 2 Co-op
 
 [![Release](https://img.shields.io/github/v/release/Jepjr/Dark-Cloud-2-Co-op?style=flat-square)](https://github.com/Jepjr/Dark-Cloud-2-Co-op/releases)
+[![Downloads](https://img.shields.io/github/downloads/Jepjr/Dark-Cloud-2-Co-op/total?style=flat-square)](https://github.com/Jepjr/Dark-Cloud-2-Co-op/releases)
 [![ChronicleTwo](https://img.shields.io/badge/ChronicleTwo-d81b691-blue?style=flat-square)](https://github.com/TheMoonPeople/ChronicleTwo/commit/d81b691b00f38214c9a2bc49ad9d091a663b7807)
 [![Disc](https://img.shields.io/badge/disc-PAL%20%7C%20USA-orange?style=flat-square)](#dark-cloud-2-co-op)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey?style=flat-square)](#dark-cloud-2-co-op)
