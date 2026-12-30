@@ -93,7 +93,8 @@ If you go down in a dungeon, press Triangle to call for help; your friend revive
 a story scene still to come asks your friend first, and leaving a dungeon floor asks them whether to come along.
 
 If your game closes or crashes, join your friend again from the title: you skip the lobby and are back as the same character,
-with your bag as the host's game has it.
+with your bag as the host's game has it. If it closed on a dungeon floor and the host
+is still on it, you come back beside them.
 
 ## Known issues
 
