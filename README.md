@@ -25,16 +25,16 @@ I think a lot of people have divisive opinions on Dark Cloud 2 but it's the one 
     <td><img src="https://github.com/user-attachments/assets/75976da0-f279-46a0-ab2c-dd9acd1c499c" alt="fishing"><br>I fish beside my friend, each with a rod.</td></tr>
 </table>
 
-- Go your own ways in one world. One of you can be walking around Palm Brinks while the other is down a dungeon floor, and you meet up again by going to the same place. Nobody waits while the other opens a chest or talks to someone.
+- Go your own ways in one world. One of you can be walking around Palm Brinks while the other is down a dungeon floor, and you meet up again by going to the same place. Nobody waits while a friend opens a chest or talks to someone.
 - Your friend can join a game you have already started.
 - Play on one PC too: a second controller joins and the screen splits.
 - One of you is Max and the other Monica, each with your own bag, menus and camera. Digging through your inventory doesn't pause anyone else.
 - Fight through a floor side by side. What either of you uncovers goes on both maps, with your friend's arrow on it.
-- Go down, and your friend can stand over you with a Resurrection Powder.
+- Go down, and your friend can stand over you with a Resurrection Powder. A **!** over their head shows when they can.
 - Swap heroes partway through a game if you both agree.
 - Pass things to your friend straight from the Items page, or ask for something of theirs.
-- Keep building in Sindain while your friend is off somewhere else, and they find the new parts standing when they walk back in. Or build together and watch each other place them.
-- Go fishing or play Spheda on your own time. Your aquarium and rod points stay yours.
+- Keep building in Sindain while your friend is off somewhere else, and they find the new parts standing when they walk back in. Or build together and see where your friend points, the part in their hand, and their brush, shovel and hammer.
+- Fish or play Spheda at the same time, or on your own, with Monica as well as Max. Your aquarium and rod points stay yours.
 - Inventions, the ideas behind them and key items count for both of you, whoever found them.
 
 ## Install
@@ -43,7 +43,7 @@ Version 0.2.0 is a proof of concept. Testing has been very light and hasn't gone
 copies of any saves you care about. It is meant for playing with people you trust.
 
 You need Windows 10 or 11 (64-bit), a graphics card with Vulkan, and your own disc image: either the European disc
-(SCES-51190), which has been shown to work best, or the USA disc (SCUS-97213). Both players need the same disc and the same
+(SCES-51190), which has been shown to work best, or the USA disc (SCUS-97213). Everyone needs the same disc and the same
 version of the mod. No game files are included.
 
 1. Download the zip from the [Releases](https://github.com/Jepjr/Dark-Cloud-2-Co-op/releases) page and unzip it anywhere.
@@ -62,7 +62,8 @@ click **More info** and then **Run anyway**.
 
 Choose **Multiplayer** on the title screen. The host picks **Host New Game** or **Host Continue** and the lobby shows a code.
 Your friend picks **Join**, then **Code**, and types it in. In the lobby you each name a profile and pick a character, and your
-profile keeps your bag in the host's save.
+profile keeps your bag in the host's save. The lobby shows each hero in the clothes they wear: go down from the hero to
+look at each piece.
 
 A code has not been tried between two homes yet. Over the internet the sure way is a VPN such as Tailscale and **Join** by
 **IP address**, which also works on a home network. If a code gets no answer, the host can press Select in the lobby and type
@@ -77,7 +78,8 @@ For split screen, press Start on a second controller in the lobby when it says s
 the game menu first.
 
 **Quit Game**, the last row of the game menu, takes you back to the title. When a friend quits, everyone else plays on, in
-split screen too; when the host quits, the game ends for everyone. Quitting saves nothing: you go on from your last save or
+split screen too; when the host quits, the game ends for everyone. If the host's game crashes or loses its connection, each friend is told
+and goes to the title. Quitting saves nothing: you go on from your last save or
 autosave.
 
 A friend on another version of the mod is told which version each of you has.
@@ -95,7 +97,7 @@ with your bag as the host's game has it.
 - If your game closes during the buggy chase, you wait in the lobby until the chase is over.
 
 To report a problem, open an [issue](https://github.com/Jepjr/Dark-Cloud-2-Co-op/issues) and attach `log.txt` and the `logs`
-folder from both players, and `saves\crashes` if the game closed.
+folder from every player, and `saves\crashes` if the game closed.
 
 ## Plans
 
@@ -103,9 +105,9 @@ I'm already developing separately but compatibly the Monster Badge mod which wil
 
 ## Building
 
-The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 426 recipe files that the
+The co-op code is in [`src/`](src) and the changes to ChronicleTwo are in [`recipes/`](recipes), 473 recipe files that the
 build applies to its own copy of the port. 0.2.0 is built against ChronicleTwo `d81b691` (named in `upstream.pin`) with the
-Kazarov commit that one carries, `584cd2e`. The build scripts and the 66 game tests, which run the game without a window, are not
+Kazarov commit that one carries, `584cd2e`. The build scripts and the 85 game tests, which run the game without a window, are not
 in this repository, so you can't build it from here.
 
 ## Credits
