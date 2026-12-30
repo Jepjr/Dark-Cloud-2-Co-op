@@ -499,6 +499,10 @@ void StartAtHead(Link &l, const session::OfferHead &head) {
 // A return whose offer is a state: unpacked on a thread of its own, then put here between two frames, where this copy stands:
 // no mode ends, nothing loads. True: it went in, and this copy's frame in the tick rows is the group's.
 bool StateReturn(Link &l) {
+    if (l.meeting && l.arrival && l.rejoin && OwnEventHere(l)) { // (begun since the ask, the step just run may have begun it: the offer is given back)
+        MeetingEnds(l, "an event of its own player's runs");
+        return false;
+    }
     if (!l.arrival || !l.rejoin || !(l.arrival->Whole() || l.arrival->ListWhole()) || !l.arrival->head()->state) {
         StateOver(l);
         return false;

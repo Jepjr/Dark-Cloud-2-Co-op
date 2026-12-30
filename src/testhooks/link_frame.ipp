@@ -203,6 +203,11 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
         g_link_row.hold = hold; // the world's hold at the frame the step runs next (players.hpp HoldFrame), as this copy took it
         Say("row: link hold frame=" + std::to_string(now.next - 1) + " on=" + std::to_string(hold));
     }
+    // DC2_ROW_OFFER_WAITS=<tick>: no state is offered to who comes until that tick of this copy's, as while its player is busy: when a state goes in is the wall clock's.
+    static const char *const offer_waits = std::getenv("DC2_ROW_OFFER_WAITS");
+    if (offer_waits != nullptr) {
+        coop::link::OfferWaitsForTest(row_tick < std::atoi(offer_waits));
+    }
     const int  copy = coop::testhooks::ThisCopy();
     const bool with = !now.arriving && !now.behind && !now.rejoining;
     // A silent member (s7-drop-hold): its cable out (nothing in or out).

@@ -278,6 +278,14 @@ void MeetingEnds(Link &l, const char *why) {
     AskOver(l);
 }
 
+// Whether an event of this copy's own player's runs (a chest, a talk, a shop). It is of the world this copy plays apart: a chest is open as it starts and
+// gives its thing some 90 frames later, so a friends' world put in between left the chest open and the thing in no bag. Nothing is asked, and nothing
+// goes in, till it is over (DC1 coop_worlds.cpp BusyHere, MergeReady). The one that serves has no such wait: its events go on in the state it gives.
+bool OwnEventHere(const Link &l) {
+    const auto players = AllPlayers();
+    return std::any_of(players.begin(), players.end(), [&](PlayerNo player) { return l.start.own.Has(player) && HasEvent(player); });
+}
+
 // Each frame of an ask not done yet: whether it goes on (session who_serves.hpp AskEnds).
 void MeetingFrame(Link &l) {
     if (!l.meeting || !l.arrival || !l.rejoin) {

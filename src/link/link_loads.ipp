@@ -373,7 +373,7 @@ bool Apart(const Link &l) {
         return false;
     }
     const std::optional<PlayerNo> met = MeetingWith(l);
-    return met && WorldAllTold(*met);
+    return met && WorldAllTold(*met) && !OwnEventHere(l);
 }
 
 // A copy apart asks its leader's copy for an offer at once, as an arriver (the one way in): it plays on alone meanwhile, its
