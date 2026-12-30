@@ -19,6 +19,7 @@
 
 #include "coop/core/max_players.hpp"
 #include "coop/core/player_types.hpp"
+#include "coop/core/stood_at.hpp"
 #include "coop/players/scene_fails.hpp"
 
 namespace coop {
@@ -576,9 +577,15 @@ struct PlayerDoor {
     int   house = -1;
     std::uint32_t inside = 0; // the door it stood behind as it went (PlayerAway::door; 0: it went from outdoors)
 };
+// Where it stands already as it meets who is here (core stood_at.hpp): set by its In, over as it joins.
+struct PlayerStood {
+    bool    set = false;
+    StoodAt where;
+};
 struct PlayerFloorRow {
     std::optional<BodySlot> body; // nothing: no body in this place (not joined, or in another place: design-principles G)
     PlayerDoor              door; // ... out by a door alone: its body is kept here for its return (s9-part-house)
+    PlayerStood             stood;
     int                     broken = 0; // its Ridepod or monster form stands broken down: its ticks so far, from 1 (downs.cpp HeldBroken); 0 not
     HeroBack                scene_hero; // due: a scene's script loaded a hero into its body: its own comes back as the scene is over (scene_hero.ipp)
 };

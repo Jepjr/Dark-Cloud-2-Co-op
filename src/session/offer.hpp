@@ -36,6 +36,7 @@
 
 #include "coop/core/max_players.hpp"
 #include "coop/core/player_types.hpp"
+#include "coop/core/stood_at.hpp"
 #include "coop/session/ask_pace.hpp"
 #include "coop/session/command.hpp"
 #include "coop/session/ctl.hpp"
@@ -111,6 +112,7 @@ struct OfferAsk {
     std::uint32_t              need_bytes = 0;
     std::vector<unsigned char> need;
     StandingWord               standing; // number 0 alone: its group's standing as this ask is sent, not as it began (who_serves.hpp)
+    std::optional<StoodAt>     stood;    // number 0 alone: where its player stands and is to stay (core stood_at.hpp)
     friend bool operator==(const OfferAsk &, const OfferAsk &) = default;
 };
 void                    WriteOfferAsk(wire::Writer &w, const OfferAsk &ask);
@@ -208,6 +210,7 @@ public:
     struct AskSays {
         std::uint32_t session = 0;
         StandingWord  standing;
+        std::optional<StoodAt> stood;
     };
     AskSays SaidBy(PlayerNo arriver) const {
         std::lock_guard<std::mutex> hold(lock_);
@@ -369,6 +372,9 @@ public:
     void Stands(const StandingWord &standing) { // (its own group's, given anew each frame: said with each ask as it is then)
         standing_ = standing;
     }
+    void StoodAlready(const std::optional<StoodAt> &stood) { // (as the standing: given anew each frame)
+        stood_ = stood;
+    }
     // Its offer's state did not go in here: that offer let go, another asked for, its place said with the ask.
     void Refuse();
     // The offer this copy's arrival before this one took: over with it, so never served or taken again (s8-state-offer: a copy
@@ -484,6 +490,7 @@ private:
     std::uint64_t               place_ = 0;
     std::uint32_t               stands_by_ = 0;
     StandingWord                standing_;
+    std::optional<StoodAt>      stood_;
     std::uint32_t               refused_ = 0; // the offer whose state did not go in: its head is not taken again
     bool                        over_ = false; // ... or one not refused and done with (Over)
     long long                   head_asked_ms_ = -1;

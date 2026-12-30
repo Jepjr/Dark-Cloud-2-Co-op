@@ -9,6 +9,10 @@ void WriteOfferAsk(wire::Writer &w, const OfferAsk &ask) {
         w.put(ask.place);
         w.put(ask.refused);
         w.put(ask.arrival);
+        w.put(static_cast<std::uint8_t>(ask.stood ? 1 : 0));
+        if (ask.stood) {
+            PutStood(w, *ask.stood);
+        }
         w.put(static_cast<std::uint8_t>(ask.over ? 1 : 0));
         WriteStanding(w, ask.standing);
     }
@@ -29,6 +33,9 @@ std::optional<OfferAsk> ReadOfferAsk(wire::Reader &r) {
         ask.place = r.take<std::uint64_t>("ask place");
         ask.refused = r.take<std::uint32_t>("ask refused");
         ask.arrival = r.take<std::uint32_t>("ask arrival");
+        if (r.within(r.take<std::uint8_t>("ask stood"), 0, 1, "ask stood") != 0) {
+            ask.stood = TakeStood(r);
+        }
         ask.over = r.within(r.take<std::uint8_t>("ask over"), 0, 1, "ask over") != 0;
         ask.standing = ReadStanding(r);
         r.fits(!ask.over || ask.refused != 0, "ask over", 1); // (over with no offer)

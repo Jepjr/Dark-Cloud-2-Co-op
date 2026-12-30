@@ -1098,6 +1098,28 @@ static void LooksAhead(PlayerNo player) {
     CameraBehind(player, body->position, body->rotation[1]);
 }
 
+std::optional<StoodAt> StandsAt(PlayerNo player) {
+    const CActionChara *const body = BodyOf(player);
+    return body != nullptr ? std::optional(StoodAt{{body->position[0], body->position[1], body->position[2]}, body->rotation[1]}) : std::nullopt;
+}
+
+void StandsWhere(PlayerNo player, const std::optional<StoodAt> &stood) {
+    FloorRow(player).stood = {stood.has_value(), stood.value_or(StoodAt{})};
+}
+
+// One who walked this place before the two groups met stays where it stands (DC1 HelloStand), by the word of its In. False: it said none, or there is no
+// ground there. On a floor who comes stands at its start.
+static bool StandWhereStood(PlayerNo player) {
+    const PlayerStood stood = std::exchange(FloorRow(player).stood, PlayerStood{});
+    if (!stood.set || g_place.place != Place::kTown || !GroundAt(stood.where.at)) {
+        return false;
+    }
+    scene_place::StandOn(*BodyRow(player).object, stood.where.at, stood.where.yaw);
+    StandByDoor(player); // (another may stand there by now)
+    Say("players: player %d stays where it stood, at %.1f %.1f %.1f", player.number(), stood.where.at[0], stood.where.at[1], stood.where.at[2]);
+    return true;
+}
+
 // A player who went out of this place by a door comes back to it (StepOut): its body, its fields and its resources are here as it
 // left them, so it stands again where it went in, turned about, as the game's own way out puts a player (mapjump.cpp
 // ExitInteriorChara), and its battle view is the game's own rebuild for the person it plays. One who went by another door than the
@@ -1122,9 +1144,10 @@ static bool JoinAtDoor(PlayerNo player) {
     int part = PartSaid(SessionRow(player).away); // (its own part of the town, by its word: unchanged, it is not said again)
     swap::Enter(player, false);
     scene_place::StandOn(*body.object, door.at, mgAngleLimit(std::numbers::pi_v<float> + door.turn[1]));
+    const bool stays = StandWhereStood(player);
     if (floor) {
         StandAtFloorStart(player, BodyRow(resident->player()).object);
-    } else if (inside == 0) {
+    } else if (inside == 0 && !stays) {
         part = StandOnGround(player, door.at, BodyRow(resident->player()).object) ? part : 0;
         StandByDoor(player);
     }
@@ -1136,12 +1159,12 @@ static bool JoinAtDoor(PlayerNo player) {
     if (IsResident(player)) {
         swap::Handover(resident->player(), player);
     }
-    if (inside != 0) {
+    if (inside != 0 && !stays) {
         StandInside(player);
     }
     LooksAhead(player);
     ship_battle::Step(); // (as who joins: JoinPlace)
-    Say("players: player %d is back in the place, at the door it %s", player.number(), inside != 0 ? "came in by" : floor ? "came to the floor by" : "went by");
+    Say("players: player %d is back in the place, %s it %s", player.number(), stays ? "where it stood, by the door" : "at the door", inside != 0 ? "came in by" : floor ? "came to the floor by" : "went by");
     return true;
 }
 
@@ -1301,6 +1324,7 @@ bool JoinPlace(PlayerNo player) {
     if (g_place.place == Place::kDungeon && comes) {
         StandAtFloorStart(player, beside);
     }
+    const bool stays = StandWhereStood(player);
     const bool inside = g_place.place == Place::kTown && DoorBehind() != 0;
     if (inside) {
         TakeWayOut(player, resident->player());
@@ -1314,7 +1338,7 @@ bool JoinPlace(PlayerNo player) {
     if (IsResident(player)) {
         swap::Handover(resident->player(), player); // the player leads the place now (Resident: the lowest the story's)
     }
-    if (inside) {
+    if (inside && !stays) {
         StandInside(player);
     }
     if (g_place.place == Place::kDungeon && comes) {

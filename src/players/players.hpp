@@ -14,6 +14,7 @@
 
 #include "coop/core/apart.hpp"
 #include "coop/core/player_types.hpp"
+#include "coop/core/stood_at.hpp"
 #include "coop/players/event_loads.hpp"
 #include "coop/players/place_lead.hpp"
 #include "coop/players/player_table.hpp"
@@ -93,6 +94,9 @@ void GoneBodiesOut();
 // the resident; a member that is the resident now (Resident: lower, its person not lent) leads (swap::Handover). False when the player has no body here, is a member
 // already, or the place has no member and it is not the game body's player.
 bool JoinPlace(PlayerNo player);
+// Where it stands as it comes in by its next JoinPlace, by its In (none: at the door, or beside who is here), on every copy on one frame.
+std::optional<StoodAt> StandsAt(PlayerNo player); // (where its body here stands now; none: no body)
+void StandsWhere(PlayerNo player, const std::optional<StoodAt> &stood);
 // The hero the game's own user data names now (its active character): what the game loads its own body as.
 HeroId GameHeroNow();
 

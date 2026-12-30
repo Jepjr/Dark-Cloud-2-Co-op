@@ -7,6 +7,7 @@
 
 #include "coop/session/hello.hpp" // (the step settings: SessionSetting's first six)
 #include "coop/session/lobby_wire.hpp" // (a profile's name)
+#include "coop/session/who_serves.hpp" // (PutStood)
 
 namespace coop::session {
 namespace {
@@ -28,16 +29,18 @@ std::optional<Character> TakeCharacter(wire::Reader &r, const char *name, bool m
 }
 
 static_assert(1 + 1 + sizeof(Tick) + 1 + 1 + 1 + kLobbyNameBytes <= kMaxCommandBytes, "who comes in, with their profile's name, is one command");
+constexpr std::uint8_t kInStood = 2; // (in the newcomer's byte: where it stands comes after it, and no name does)
 std::optional<InCommand> ReadIn(wire::Reader &r) {
     const std::optional<PlayerNo> player = TakePlayer(r, "in: player");
     const Tick pads_from = r.within(r.take<Tick>("in: pads from"), 0, std::numeric_limits<Tick>::max(), "in: pads from");
     const std::optional<Character> hero = TakeCharacter(r, "in: hero");
-    const bool newcomer = r.within(r.take<std::uint8_t>("in: newcomer"), 0, 1, "in: newcomer") != 0;
-    std::string name = TakeName(r, true, "in: name");
+    const auto how = r.within(r.take<std::uint8_t>("in: newcomer"), 0, kInStood, "in: newcomer");
+    const std::optional<StoodAt> stood = how == kInStood ? std::optional(TakeStood(r)) : std::nullopt;
+    std::string name = stood ? std::string() : TakeName(r, true, "in: name");
     if (!r.done("in: its end") || !player) {
         return std::nullopt;
     }
-    return InCommand{*player, pads_from, hero, std::move(name), newcomer};
+    return InCommand{*player, pads_from, hero, std::move(name), how == 1, stood};
 }
 
 std::optional<OutCommand> ReadOut(wire::Reader &r) {
@@ -349,8 +352,12 @@ Command Make(const InCommand &in) {
     w.put(static_cast<std::uint8_t>(in.player.number()));
     w.put(in.pads_from);
     PutCharacter(w, in.hero);
-    w.put(static_cast<std::uint8_t>(in.newcomer ? 1 : 0));
-    PutName(w, in.name);
+    w.put(in.stood ? kInStood : static_cast<std::uint8_t>(in.newcomer ? 1 : 0));
+    if (in.stood) {
+        PutStood(w, *in.stood);
+    } else {
+        PutName(w, in.name);
+    }
     c.size_ = static_cast<std::uint8_t>(w.size());
     return c;
 }

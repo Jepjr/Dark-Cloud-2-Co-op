@@ -13,6 +13,7 @@
 
 #include "coop/core/max_players.hpp"
 #include "coop/core/player_types.hpp"
+#include "coop/core/stood_at.hpp"
 #include "coop/wire/datagram.hpp"
 #include "coop/wire/reader.hpp"
 #include "coop/wire/writer.hpp"
@@ -70,6 +71,21 @@ inline StandingWord ReadStanding(wire::Reader &r) {
     r.fits(!word.leader || word.in.Has(*word.leader), "standing: leader", leader); // (one of its own)
     r.fits(word.count != 0 || word == StandingWord{}, "standing: count", 0);
     return word;
+}
+
+// Where an arriver stands (core stood_at.hpp), in its ask and in the In that answers it.
+inline void PutStood(wire::Writer &w, const StoodAt &stood) {
+    for (const float value : {stood.at[0], stood.at[1], stood.at[2], stood.yaw}) {
+        w.put(value);
+    }
+}
+inline StoodAt TakeStood(wire::Reader &r) {
+    StoodAt stood;
+    for (float *const value : {&stood.at[0], &stood.at[1], &stood.at[2], &stood.yaw}) {
+        *value = r.take<float>("stood");
+    }
+    r.fits(stood.Sound(), "stood", 0);
+    return stood;
 }
 
 // Whether two groups may be made one: both stand in a place, and in the same one. Nobody is brought from elsewhere, however the two came apart: back after a long

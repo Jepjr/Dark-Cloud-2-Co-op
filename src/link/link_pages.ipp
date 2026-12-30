@@ -1,4 +1,4 @@
-// link_pages.ipp: a return's state over a slow link, sent as the pages the taker lacks (s8-page-diff; part of link.cpp, included in
+// link_pages.ipp: a return's state, sent as the pages the taker lacks (s8-page-diff; part of link.cpp, included in
 // place: no unit of its own). Jep, 2026-12-18. DC1's coop-pagediff (netplay_catchup.cpp PageDiffLink, SnapJobRun, PageStep;
 // netplay_stateset.cpp): the giver's page list first, the taker's need against a state of its own taken where it stands, then those
 // pages alone; the set built from them is put as a whole one is. Everything but the taker's own take is done on threads of their own.
@@ -7,8 +7,8 @@ double MsSince(std::chrono::steady_clock::time_point from) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
 }
 
-// The leader's: whether this arriver is reached over a far link: to an address not of this PC or a home network (DC1
-// PageDiffLink: a carrier's or Tailscale's, 100.64.0.0/10, is far too; nearer, the whole set is there sooner than the exchange).
+// The leader's: whether this arriver is reached over a far link, so its asks are paced (AskPace::Far): to an address not of this PC or a home network (DC1
+// PageDiffLink: a carrier's or Tailscale's, 100.64.0.0/10, is far too).
 bool FarLink(const Link &l, PlayerNo arriver) {
     const std::optional<PeerIx>             by = l.endpoint->RouteOf(arriver);
     const std::optional<transport::Address> at = by ? l.endpoint->LinkAddress(*by) : std::nullopt;
@@ -16,9 +16,10 @@ bool FarLink(const Link &l, PlayerNo arriver) {
     return l.test_rate_kbit > 0 || (at && (!at->home() || carrier));
 }
 
-// Whether its state goes by pages: far, and no set was refused there (a whole one follows: DC1 coop-reds2).
+// Whether its state goes by pages: over every link (coop-near-pages: DC1's near ones send the whole set; on a Deck that was 0.5 s more of the black), but
+// where a set was refused there (a whole one follows: DC1 coop-reds2).
 bool PagesOver(const Link &l, PlayerNo arriver) {
-    return FarLink(l, arriver) && l.refused_there[arriver.row()].tries.Times() == 0;
+    return l.refused_there[arriver.row()].tries.Times() == 0;
 }
 
 // The leader's, each frame: a need heard whole, its pages packed; a set whose offer is over let go.

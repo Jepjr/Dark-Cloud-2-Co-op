@@ -503,6 +503,9 @@ bool StateReturn(Link &l) {
         MeetingEnds(l, "an event of its own player's runs");
         return false;
     }
+    if (l.arrival && l.rejoin && !l.unpacking && l.arrival->head() && l.arrival->head()->by_pages) {
+        state::TakeStateReady(l.ready); // (this copy's own to go by, made ready beside the list's coming: begun after it, it was two frames more of the black)
+    }
     if (!l.arrival || !l.rejoin || !(l.arrival->Whole() || l.arrival->ListWhole()) || !l.arrival->head()->state) {
         StateOver(l);
         return false;

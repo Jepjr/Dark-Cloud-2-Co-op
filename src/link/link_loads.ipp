@@ -57,6 +57,7 @@ void FollowApplied(Link &l, const session::Due &due) {
         if (const std::optional<session::InCommand> in = session::AsIn(outcome.command); in && outcome.refusal == session::Refusal::kNone && in->hero) {
             NameProfile(in->player, in->name); // (before it is in: its bag is its profile's, on this frame on every copy)
             TakeIntoRoster(l, in->player, in->hero);
+            StandsWhere(in->player, in->stood);
             RecordToArriver(l, in->player, due.frame);
             if (l.offers && !l.offers->Offered(in->player)) {
                 l.offers->Done(in->player); // (another copy's offer: the ask this one noted is answered)
@@ -327,7 +328,8 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         l.passed_over[arriver.row()] = nullptr; // (its next ask says its reasons anew)
         l.start.heroes[arriver.row()] = character;
         l.comings.Offered(arriver, arrival, l.offers->ArrivalOf(arriver));
-        commands.push_back(session::Make(session::InCommand{arriver, pads_from, character, l.start.names[arriver.row()], into_scene}));
+        const std::optional<StoodAt> stood = meets && !fresh && !elsewhere && !into_scene ? l.offers->SaidBy(arriver).stood : std::nullopt;
+        commands.push_back(session::Make(session::InCommand{arriver, pads_from, character, stood ? std::string() : l.start.names[arriver.row()], into_scene, stood})); // (one that meets is named already)
         l.offer_from = head->state && head->anchor_bytes == 0 ? lockstep.Next() : head->anchor_bytes > 0 ? head->from : -1;
         coop::LogLine("link: offer %u to player %d at frame %lld: its own input from frame %lld, hero %d, %s\n", head->number,
                       arriver.number(), static_cast<long long>(lockstep.Next()), static_cast<long long>(pads_from), character->number(),
@@ -381,6 +383,11 @@ bool Apart(const Link &l) {
 
 // A copy apart asks its leader's copy for an offer at once, as an arriver (the one way in): it plays on alone meanwhile, its
 // word set once its head says the commanded frame. Not in a load (its load's word would be its group's: its next frame asks).
+// Where the player that asks stands and is to stay, a late world or something of its own first: not at rest at a door, nor on a floor (core stood_at.hpp).
+std::optional<StoodAt> StoodNow(const Link &l) {
+    return l.returning && l.hold.Walks() && CurrentPlace() == Place::kTown ? StandsAt(*l.returning) : std::nullopt;
+}
+
 void RejoinAsk(Link &l) {
     const PlayerNo met = *MeetingWith(l); // (Apart)
     l.leader = CopyOf(met); // (the one copy that serves, so no two take it in; that its player rests is told to everybody: session RestToldTo)
@@ -396,6 +403,7 @@ void RejoinAsk(Link &l) {
     l.arrival_began_ms = transport::Endpoint::NowMs();
     StartArrivalWord(l, own, l.had_offer);
     l.returning = own;
+    l.arrival->StoodAlready(StoodNow(l));
     l.rejoin = true;
     l.mode_left = false;
     MeetingBegins(l, met);

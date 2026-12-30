@@ -305,7 +305,7 @@ void HoldArrival(Link &l) {
         .offered = l.arrival && l.rejoin && l.arrival->head(),
         .refused = l.again.Held() || l.refusals > 0,
         .scene = l.scene || EventTakerNow() || OwnEventHere(l),
-        .takes = !l.load && !l.behind && l.lockstep->Takes(*LowestOf(l.start.own)),
+        .takes = session::PressesCount(*l.lockstep, l.behind, *LowestOf(l.start.own)),
     };
     const long long now = transport::Endpoint::NowMs();
     const bool      on = l.hold.Step(now, at);

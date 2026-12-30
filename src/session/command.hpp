@@ -23,6 +23,7 @@
 
 #include "coop/core/player_types.hpp"
 #include "coop/core/session_setting.hpp"
+#include "coop/core/stood_at.hpp"
 #include "coop/core/world_word.hpp"
 #include "coop/wire/reader.hpp"
 #include "coop/wire/writer.hpp"
@@ -120,6 +121,7 @@ struct InCommand {
                         // copy decides); none named: a copy's own table only, never the Roster's
     std::string name = {}; // the profile it plays, as the leader's room has it (empty: as every copy has it already): each copy names it on this frame
     bool newcomer = false; // a friend a lobby seated in the game under way, that comes into the scene that runs (link SceneTakes): its seating is done with
+    std::optional<StoodAt> stood = std::nullopt; // where it stands already, as its ask said, and keeps standing (core stood_at.hpp); with it no name and no newcomer
     friend bool operator==(const InCommand &, const InCommand &) = default;
 };
 struct OutCommand {

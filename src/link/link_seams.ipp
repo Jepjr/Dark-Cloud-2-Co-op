@@ -148,6 +148,7 @@ void CoopSeamFramePads() {
         if (l.rejoin) {
             link::NeverHoldLook(l);
             l.arrival->StandsIn(link::StandsHere(l));
+            l.arrival->StoodAlready(link::StoodNow(l));
         }
         l.arrival->Ask();
     }

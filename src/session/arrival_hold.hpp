@@ -50,6 +50,10 @@ public:
     bool on() const { // its player is at rest
         return on_;
     }
+    // Its player walks the place, or did till now: where it stands is said with its ask, and it keeps standing there (core stood_at.hpp).
+    bool Walks() const {
+        return !on_ && frames_ >= kFirstFrames;
+    }
     bool black() const { // ... and its screen black: not where the place was seen already, in a floor's opening
         return on_ && !seen_;
     }

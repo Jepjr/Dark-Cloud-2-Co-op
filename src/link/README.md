@@ -139,10 +139,10 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
 - A place loaded again (s14-friend-meets-host, `link_again.ipp`, state load_again.hpp; DC1 netplay_catchup.cpp:1705 LeaveForState): a copy whose own load counts are why a state was refused loads its
   town once more by the giver's record, by its player's act (kAgain, players AgainWaits, AgainWay), alone, when nothing of its player's or its group's is on, and asks again; once for as long as that record says the same of the town, then it asks on (town-meets).
   Its player stands where it stood. A floor, and Sindain while it burns, hold. Row test_second_session_common_start_after_unlike_loads.
-- The state over a far link (s8-page-diff, `link_pages.ipp`; DC1 PageDiffLink, PageStep): to an address on no home network the
+- The state by pages (s8-page-diff, coop-near-pages, `link_pages.ipp`; DC1 PageDiffLink, PageStep), over every link: the
   leader offers the list of its state's pages; the copy that comes back takes a state of its own where it stands and says which pages it
-  lacks; those alone go, and the set built from them is put as a whole one is. A near link sends the whole set, and so does the offer after a
-  refused one. The asks are paced by that link's queue (session AskPace::Follow), so the group's frame messages never wait behind the
+  lacks; those alone go, and the set built from them is put as a whole one is. The offer after a refused one sends the
+  whole set. Over a far link (an address on no home network) the asks are paced by its queue (session AskPace::Follow), so the group's frame messages never wait behind the
   pieces. Row test_link_join_slow_floor; DC2_ROW_RATE is the slow uplink.
 - Not here yet: resync and merge (the one way in's later cases), a leader gone mid-offer (its arriver waits), shots over the link (a blob, stage 8), the game's other pad readers (an event's, a load's) mid-step, a load
   in lockstep (a load takes each copy its own time), an own menu's pace beside the world (s6-menu-pace).

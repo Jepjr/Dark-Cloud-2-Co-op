@@ -279,7 +279,7 @@ void FreezeForTest(long long ms);
 // A test's slow link one way (testhooks link_row.cpp DC2_ROW_LAG: s7-input-delay's row): everything this copy sends leaves `ms`
 // later from its next frame on (transport LinkShape), what it reads as before. No link: nothing.
 void LagForTest(int ms);
-// A test's slow uplink from now on (testhooks link_row.cpp DC2_ROW_RATE): this copy's sends at `kbit` a second, a far link to it (PagesOver).
+// A test's slow uplink from now on (testhooks link_row.cpp DC2_ROW_RATE): this copy's sends at `kbit` a second, a far link to it (FarLink).
 void RateForTest(int kbit);
 // The town this copy stands in is loaded again for another group's building (sync-items SettleTown, handed in at RecordsStart), at its begin and its
 // end: a load of its own in this copy's load record, told to whoever may come by it.

@@ -142,6 +142,13 @@ private:
     int                       pictures_ = kFirstPictures; // frames with the group still to come before its word ends
 };
 
+// Whether this copy's player's own presses count now, asked after Keep: what a screen held black for a friend's world waits for (arrival_hold.hpp).
+// A load's last eight frames are its friends' (first pictures), and no reason to hold its own player.
+// behind: Load::Behind as the last step ended, as the catch-up goes by. Asked anew at the frame's start, a frame's wait later, the clock alone calls it late.
+inline bool PressesCount(const Lockstep &lockstep, bool behind, PlayerNo own) {
+    return !behind && lockstep.Takes(own);
+}
+
 // The word for a stop that may come (s12-stops-play-on; better than DC1's 15 s wait, its ledger): set as this copy's Endpoint's answer at a frame's
 // end, its players at rest from their next frame not given. A game that stands kStandPlaysMs, its program alive, is then as one in a load: the
 // others play on, and it catches up (Load, on the word). One rule for every stop: no menu, save or page is named.
