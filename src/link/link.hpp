@@ -279,6 +279,13 @@ void FreezeForTest(long long ms);
 // A test's slow link one way (testhooks link_row.cpp DC2_ROW_LAG: s7-input-delay's row): everything this copy sends leaves `ms`
 // later from its next frame on (transport LinkShape), what it reads as before. No link: nothing.
 void LagForTest(int ms);
+// A test's ordinary internet line for every link this copy opens from now on (testhooks testplay.cpp, its word "line"): everything it
+// sends is lost `loss_mille` times in a thousand, leaves `ms` later and up to `jitter_ms` more, at `kbit` a second. With a rate the
+// link is a far one (FarLink), so what runs over it is what a friend's internet address gets.
+struct TestLine {
+    int loss_mille = 0, ms = 0, jitter_ms = 0, kbit = 0;
+};
+void LineForTest(const TestLine &line);
 // A test's slow uplink from now on (testhooks link_row.cpp DC2_ROW_RATE): this copy's sends at `kbit` a second, a far link to it (FarLink).
 void RateForTest(int kbit);
 // The town this copy stands in is loaded again for another group's building (sync-items SettleTown, handed in at RecordsStart), at its begin and its

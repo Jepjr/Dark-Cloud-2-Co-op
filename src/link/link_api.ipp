@@ -98,6 +98,10 @@ void LagForTest(int ms) {
     }
 }
 
+void LineForTest(const TestLine &line) {
+    g_test_line = line;
+}
+
 void RateForTest(int kbit) {
     if (g_link.endpoint) {
         g_link.test_rate_kbit = std::max(0, kbit);

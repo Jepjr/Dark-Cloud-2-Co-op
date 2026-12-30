@@ -594,7 +594,8 @@ void Endpoint::SendLocked(const Address &to, const wire::Datagram &original) {
         return;
     }
     ReleaseLocked();
-    if (std::uniform_int_distribution<int>(0, 99)(random_) < shape_.loss_pct) {
+    if (shape_.loss_mille > 0 ? std::uniform_int_distribution<int>(0, 999)(random_) < shape_.loss_mille
+                              : std::uniform_int_distribution<int>(0, 99)(random_) < shape_.loss_pct) {
         ++counts_.shaped_drop;
         return;
     }
@@ -628,13 +629,13 @@ void Endpoint::SetSession(std::uint32_t session) {
 void Endpoint::SetShape(const LinkShape &shape) {
     std::lock_guard<std::mutex> hold(lock_);
     if (shape.loss_pct == shape_.loss_pct && shape.delay_ms == shape_.delay_ms && shape.jitter_ms == shape_.jitter_ms && shape.seed == shape_.seed &&
-        shape.rate_kbit == shape_.rate_kbit) {
+        shape.rate_kbit == shape_.rate_kbit && shape.loss_mille == shape_.loss_mille) {
         return;
     }
     shape_ = shape;
     random_.seed(shape.seed * 2u + static_cast<unsigned>(shape.copy >= 0 ? shape.copy : port_));
-    coop::LogLine("transport: test: link shaping on port %d from now: %d%% loss, %d ms delay, up to %d ms more, %d kbit/s (0: any)\n", port_,
-                  shape_.loss_pct, shape_.delay_ms, shape_.jitter_ms, shape_.rate_kbit);
+    coop::LogLine("transport: test: link shaping on port %d from now: %d%% loss (%d in 1000), %d ms delay, up to %d ms more, %d kbit/s (0: any)\n", port_,
+                  shape_.loss_pct, shape_.loss_mille, shape_.delay_ms, shape_.jitter_ms, shape_.rate_kbit);
 }
 
 Sent Endpoint::SendToLink(PeerIx link, const wire::Datagram &datagram) {

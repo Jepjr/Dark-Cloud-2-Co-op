@@ -193,6 +193,12 @@ Play *Playing() {
                 if (std::sscanf(value.c_str(), "%lld:%lld", &play.cut_at, &play.cut_ms) != 2) {
                     Fail(play, "no such cut: " + value);
                 }
+            } else if (key == "line") { // <lost of a thousand>:<ms each way>:<up to ms more>:<kbit a second>
+                link::TestLine line;
+                if (std::sscanf(value.c_str(), "%d:%d:%d:%d", &line.loss_mille, &line.ms, &line.jitter_ms, &line.kbit) != 4) {
+                    Fail(play, "no such line: " + value);
+                }
+                link::LineForTest(line);
             } else if (key == "dies") {
                 play.dies = value != "0";
             } else if (key == "back") {

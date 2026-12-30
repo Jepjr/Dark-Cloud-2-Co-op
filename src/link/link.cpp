@@ -469,6 +469,9 @@ void OwnStaticsPart(state::Fields &fields) {
     fields.Field("story question", story.data(), story.size());
 }
 
+// LOCAL, lifetime: process. A test copy's line (LineForTest); none in a player's copy.
+TestLine g_test_line{};
+
 // What this copy's sends go through now: a test's bad link and rate (none in a player's copy).
 transport::LinkShape ShapeNow(const Link &l) {
     transport::LinkShape shape;
@@ -476,6 +479,7 @@ transport::LinkShape ShapeNow(const Link &l) {
     shape.loss_pct = l.test_loss_pct;
     shape.jitter_ms = l.test_jitter_ms;
     shape.rate_kbit = l.test_rate_kbit;
+    shape.loss_mille = g_test_line.loss_mille;
     return shape;
 }
 

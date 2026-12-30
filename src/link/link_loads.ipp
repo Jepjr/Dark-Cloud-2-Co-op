@@ -681,6 +681,11 @@ bool Open(const Start &start, std::unique_ptr<transport::Endpoint> endpoint, std
     g_link.test_lag_ms = std::max(0, start.test_lag_ms);
     g_link.test_loss_pct = std::max(0, start.test_loss_pct);
     g_link.test_jitter_ms = std::max(0, start.test_jitter_ms);
+    if (g_test_line.kbit > 0) { // (a test copy's whole line, from its open)
+        g_link.test_lag_ms = g_test_line.ms;
+        g_link.test_jitter_ms = g_test_line.jitter_ms;
+        g_link.test_rate_kbit = g_test_line.kbit;
+    }
     endpoint->SetShape(ShapeNow(g_link)); // (whichever Endpoint: before anything is sent on the link)
     // (new each time this copy links, on whichever Endpoint: a copy that comes back is a new one; DC1 NewSession)
     const std::uint32_t session = transport::NewSession();
