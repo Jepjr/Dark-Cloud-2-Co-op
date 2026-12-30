@@ -12,7 +12,6 @@
 namespace coop::session {
 namespace {
 
-constexpr long long kHave = -2;                 // a piece here (Arrival's piece_asked_ms_)
 constexpr Tick      kMaxTick = INT64_MAX / 2;
 // A piece's own fields before what it carries: number, what, at; then the head, or a count, or the log's newest frame.
 constexpr std::size_t kPieceFixed = 4 + 1 + 8;
@@ -552,13 +551,16 @@ void Offers::Answer(const transport::Received &received) {
 Arrival::Arrival(transport::Endpoint &endpoint, PlayerNo own, wire::PlayerSet asked)
     : endpoint_(endpoint), own_(own), asked_(asked), heard_ms_(endpoint.Now()) {}
 
-// An ask of its head goes to every copy it asks (none has sent a head yet); every other ask to the copy that sent it.
-void Arrival::SendAsk(const OfferAsk &ask) {
+void SendOfferAsk(transport::Endpoint &endpoint, PlayerNo own, wire::PlayerSet to, const OfferAsk &ask) {
     unsigned char buffer[64 + kNeedPieceBytes];
     wire::Writer  w(buffer);
     WriteOfferAsk(w, ask);
-    const wire::PlayerSet to = server_ && ask.number != 0 ? wire::PlayerSet::Of(*server_) : asked_;
-    endpoint_.SendToPlayers(wire::Kind::kOfferAsk, own_, to, w.data(), w.size());
+    endpoint.SendToPlayers(wire::Kind::kOfferAsk, own, to, w.data(), w.size());
+}
+
+// An ask of its head goes to every copy it asks (none has sent a head yet); every other ask to the copy that sent it.
+void Arrival::SendAsk(const OfferAsk &ask) {
+    SendOfferAsk(endpoint_, own_, server_ && ask.number != 0 ? wire::PlayerSet::Of(*server_) : asked_, ask);
     ++counts_.asks;
 }
 
@@ -569,22 +571,18 @@ int Arrival::FramesPerAsk() const {
 }
 
 bool Arrival::Whole() const {
-    return head_.has_value() && head_->anchor_bytes > 0 && pieces_left_ == 0 && (!head_->by_pages || pieces_of_ == OfferWhat::kPages);
+    return head_.has_value() && head_->anchor_bytes > 0 && Fetching() && Fetching()->Whole() && (!head_->by_pages || pages_);
 }
 
 void Arrival::Reset() {
     server_.reset(); // (an offer asked anew: of every copy it asks)
+    Fetched();
     head_.reset();
     head_asked_ms_ = -1;
-    anchor_.clear();
     need_.clear();
     need_said_ms_ = -1;
-    pages_.clear();
-    pieces_of_ = OfferWhat::kAnchor;
-    piece_asked_ms_.clear();
-    piece_again_.clear();
-    pieces_left_ = 0;
-    first_piece_ms_ = -1;
+    first_frames_ms_ = -1;
+    frames_paced_ = false;
     frames_ahead_ = false;
     frames_asked_.clear();
     frames_again_.clear();
@@ -605,9 +603,9 @@ void Arrival::Ask() {
     if (given_up_ != End::kNone) {
         return;
     }
-    if (now - heard_ms_ >= kArrivalSilentMs && !replaying_) { // (its asks unanswered a minute: a dead link, DC1's first wait)
+    if (now - HeardMs() >= kArrivalSilentMs && !replaying_) { // (its asks unanswered a minute: a dead link, DC1's first wait)
         given_up_ = End::kSilent;
-        coop::LogLine("session: arrival: nothing heard for %lld ms from the copies it asks: given up\n", now - heard_ms_);
+        coop::LogLine("session: arrival: nothing heard for %lld ms from the copies it asks: given up\n", now - HeardMs());
         return;
     }
     if (!head_ || head_->anchor_bytes == 0) { // (no head; or one whose anchor is to come: its head asked again until it says one)
@@ -618,15 +616,21 @@ void Arrival::Ask() {
         return;
     }
     SayNeed(now);
-    // The anchor's pieces, then the log's frames, under the pace's window, each again once its answer is overdue; into silence
-    // one again an overdue time (AskPace: DC1's piece sender; before, 32 out, each again every 60 ms whatever the round trip).
-    if (head_->far) {
-        pace_.Far();
+    if (!Fetching()->Whole()) { // (its bytes: asked for on the reader thread as they come, and here what is overdue)
+        Fetching()->Ask(now);
+        return;
+    }
+    if ((!replaying_ && !frames_ahead_) || frames_done_) {
+        return;
+    }
+    // Then the log's frames, under the same pace: each again once its answer is overdue; into silence one again an overdue time (AskPace).
+    if (!std::exchange(frames_paced_, true)) {
+        pace_ = Fetching()->pace();
     }
     pace_.Follow(now);
     pace_.Sample(); // (the answers since the last round: one sample)
     const long long overdue = pace_.OverdueMs();
-    const bool      silent = pace_.Silent(now, first_piece_ms_);
+    const bool      silent = pace_.Silent(now, first_frames_ms_);
     const auto      again = [&](bool asked_before) { // an ask again goes now (counted), or waits for the next probe
         if (!asked_before) {
             return true;
@@ -642,54 +646,35 @@ void Arrival::Ask() {
     };
     int  out = 0; // asks out (asked within the overdue time, not answered)
     bool lost = false;
-    for (long long asked : piece_asked_ms_) {
-        out += asked >= 0 && now - asked < overdue ? 1 : 0;
-        lost = lost || (asked >= 0 && now - asked >= overdue);
+    for (auto it = frames_asked_.begin(); it != frames_asked_.end();) {
+        if (it->first < next_out_) { // (handed out already)
+            frames_again_.erase(it->first);
+            frames_over_.insert(it->first);
+            it = frames_asked_.erase(it);
+        } else {
+            out += now - it->second < overdue ? 1 : 0;
+            lost = lost || now - it->second >= overdue;
+            ++it;
+        }
     }
-    for (std::size_t i = 0; i < piece_asked_ms_.size() && pieces_left_ > 0 && out < pace_.Window(); ++i) {
-        long long &asked = piece_asked_ms_[i];
-        if (asked == kHave || (asked >= 0 && now - asked < overdue) || !pace_.MayAsk(now) || !again(asked >= 0)) {
+    frames_over_.erase(frames_over_.begin(), frames_over_.upper_bound(next_out_ - kLogFramesMost)); // (nothing more in their answers)
+    const int per = FramesPerAsk();
+    for (Tick start = next_out_; start <= known_through_ + 1 && start < next_out_ + kKept && out < pace_.Window(); start += per) {
+        if (frames_.count(start) != 0) {
+            continue;
+        }
+        const auto asked = frames_asked_.find(start);
+        if ((asked != frames_asked_.end() && now - asked->second < overdue) || !pace_.MayAsk(now) || !again(asked != frames_asked_.end())) {
             continue;
         }
         pace_.Asked();
-        piece_again_[i] = piece_again_[i] || asked >= 0;
-        first_piece_ms_ = first_piece_ms_ < 0 ? now : first_piece_ms_;
-        SendAsk(OfferAsk{head_->number, pieces_of_, static_cast<std::int64_t>(i * kOfferPieceBytes)});
-        asked = now;
+        if (asked != frames_asked_.end()) {
+            frames_again_.insert(start);
+        }
+        first_frames_ms_ = first_frames_ms_ < 0 ? now : first_frames_ms_;
+        SendAsk(OfferAsk{head_->number, OfferWhat::kFrames, start});
+        frames_asked_[start] = now;
         ++out;
-    }
-    if ((replaying_ || frames_ahead_) && !frames_done_) {
-        out = 0;
-        for (auto it = frames_asked_.begin(); it != frames_asked_.end();) {
-            if (it->first < next_out_) { // (handed out already)
-                frames_again_.erase(it->first);
-                frames_over_.insert(it->first);
-                it = frames_asked_.erase(it);
-            } else {
-                out += now - it->second < overdue ? 1 : 0;
-                lost = lost || now - it->second >= overdue;
-                ++it;
-            }
-        }
-        frames_over_.erase(frames_over_.begin(), frames_over_.upper_bound(next_out_ - kLogFramesMost)); // (nothing more in their answers)
-        const int per = FramesPerAsk();
-        for (Tick start = next_out_; start <= known_through_ + 1 && start < next_out_ + kKept && out < pace_.Window(); start += per) {
-            if (frames_.count(start) != 0) {
-                continue;
-            }
-            const auto asked = frames_asked_.find(start);
-            if ((asked != frames_asked_.end() && now - asked->second < overdue) || !pace_.MayAsk(now) || !again(asked != frames_asked_.end())) {
-                continue;
-            }
-            pace_.Asked();
-            if (asked != frames_asked_.end()) {
-                frames_again_.insert(start);
-            }
-            first_piece_ms_ = first_piece_ms_ < 0 ? now : first_piece_ms_;
-            SendAsk(OfferAsk{head_->number, OfferWhat::kFrames, start});
-            frames_asked_[start] = now;
-            ++out;
-        }
     }
     if (lost && !silent) {
         pace_.Lost(now); // (asks overdue while answers come: a lost datagram, the link full)
@@ -730,7 +715,7 @@ void Arrival::Heard(const transport::Received &received) {
     if (piece->what == OfferWhat::kHead) {
         const bool anchored_now = head_ && head_->anchor_bytes == 0 && piece->number == head_->number && piece->head.anchor_bytes > 0 &&
                                   piece->head.pads_from == head_->pads_from;
-        if (head_ && piece->number == head_->number && piece->head.pages_bytes > 0 && !need_.empty() && pieces_of_ == OfferWhat::kAnchor) {
+        if (head_ && piece->number == head_->number && piece->head.pages_bytes > 0 && !need_.empty() && !pages_) {
             PagesSaid(piece->head);
             return;
         }
@@ -769,24 +754,11 @@ void Arrival::Heard(const transport::Received &received) {
             }
             break;
         case OfferWhat::kAnchor:
-        case OfferWhat::kPages: {
-            if (piece->what != pieces_of_) {
-                return; // (the list's, said again: it is whole)
-            }
-            std::vector<unsigned char> &whole = pieces_of_ == OfferWhat::kPages ? pages_ : anchor_;
-            const auto i = static_cast<std::size_t>(piece->at) / kOfferPieceBytes;
-            const std::size_t want = i < piece_asked_ms_.size() ? std::min<std::size_t>(kOfferPieceBytes, whole.size() - i * kOfferPieceBytes) : 0;
-            if (want == 0 || piece->bytes.size() != want || piece_asked_ms_[i] == kHave) {
-                return;
-            }
-            std::copy(piece->bytes.begin(), piece->bytes.end(), whole.begin() + static_cast<std::ptrdiff_t>(i * kOfferPieceBytes));
-            pace_.Answered(came_ms, came_ms - piece_asked_ms_[i], !piece_again_[i]);
-            piece_asked_ms_[i] = kHave;
-            if (--pieces_left_ == 0) {
-                counts_.anchor_ms = heard_ms_ - first_ask_ms_;
+        case OfferWhat::kPages:
+            if (Fetching()) { // (one queued before its taker was set)
+                Fetching()->Heard(received);
             }
             break;
-        }
         case OfferWhat::kFrames:
             known_through_ = std::max(known_through_, piece->logged_through);
             if (const auto asked = frames_asked_.find(piece->at); asked != frames_asked_.end()) {

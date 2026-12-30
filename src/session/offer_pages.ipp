@@ -47,7 +47,7 @@ void Offers::PagesBytes(PlayerNo arriver, std::uint32_t number, std::vector<unsi
 // ---- the arriver's copy ----
 
 bool Arrival::ListWhole() const {
-    return head_.has_value() && head_->by_pages && head_->anchor_bytes > 0 && (pieces_of_ == OfferWhat::kPages || pieces_left_ == 0);
+    return head_.has_value() && head_->by_pages && head_->anchor_bytes > 0 && anchor_ && anchor_->Whole();
 }
 
 void Arrival::Need(std::vector<unsigned char> need) {
@@ -57,7 +57,7 @@ void Arrival::Need(std::vector<unsigned char> need) {
 
 // The need, whole, again until the head says its pages (its answer is the head: Offers::Answer).
 void Arrival::SayNeed(long long now) {
-    if (need_.empty() || pieces_of_ == OfferWhat::kPages || (need_said_ms_ >= 0 && now - need_said_ms_ < kAskAgainMs * 4)) {
+    if (need_.empty() || pages_ || (need_said_ms_ >= 0 && now - need_said_ms_ < kAskAgainMs * 4)) {
         return;
     }
     need_said_ms_ = now;
@@ -70,13 +70,26 @@ void Arrival::SayNeed(long long now) {
     }
 }
 
-// The pieces to ask for from here: the anchor's (a list's), or the pages'.
+// The bytes to ask for from here: the anchor's (a list's), or the pages'.
 void Arrival::Pieces(OfferWhat what, std::size_t bytes) {
-    pieces_of_ = what;
-    (what == OfferWhat::kPages ? pages_ : anchor_).assign(bytes, 0);
-    pieces_left_ = (bytes + kOfferPieceBytes - 1) / kOfferPieceBytes;
-    piece_asked_ms_.assign(pieces_left_, -1);
-    piece_again_.assign(pieces_left_, false);
+    const auto fetch = std::make_shared<PieceFetch>(endpoint_, own_, *server_, head_->number, what, bytes, head_->far, PaceNow());
+    (what == OfferWhat::kPages ? pages_ : anchor_) = fetch;
+    frames_paced_ = false;
+    endpoint_.SetTaker([fetch](const transport::Received &received) { return fetch->Heard(received); });
+}
+
+void Arrival::Fetched() {
+    if (Fetching()) {
+        endpoint_.SetTaker(nullptr);
+    }
+    counts_ = counts();
+    pace_ = PaceNow();
+    anchor_.reset();
+    pages_.reset();
+}
+
+Arrival::~Arrival() {
+    Fetched();
 }
 
 void Arrival::PagesSaid(const OfferHead &head) {

@@ -297,6 +297,9 @@ public:
     // Cleared (nullptr): once SetAnswer returns, no call of that duty runs or will run.
     enum class Duty : int { kRest, kOffer, kLog, kGoodbye, kCount };
     void SetAnswer(Duty duty, std::function<void(const Received &)> answer);
+    // The reader thread's too: asked first of every datagram that came by a link; one it takes (true) is its alone, never queued for Receive: an offer's
+    // pieces, thousands of them, come faster than a game takes them once a frame (session\piece_fetch.hpp). Cleared as SetAnswer.
+    void SetTaker(std::function<bool(const Received &)> taker);
 
     // The next datagram for this copy; nothing when none waits.
     std::optional<Received> Receive();
@@ -399,6 +402,7 @@ private:
 
     std::mutex                              answer_lock_; // taken alone, or before lock_ (the answer sends): never after it
     std::function<void(const Received &)> answers_[static_cast<int>(Duty::kCount)]; // (under answer_lock_)
+    std::function<bool(const Received &)> taker_;                                       // (the same)
 
     const Clock           *clock_ = &kRealClock; // (Options::clock)
     std::thread            reader_;

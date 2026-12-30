@@ -22,6 +22,7 @@
 // Game-free: built alone by debug\build\selftest\session-selftest.cpp.
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -41,6 +42,7 @@
 #include "coop/session/lockstep.hpp"
 #include "coop/session/rest_word.hpp"
 #include "coop/session/members.hpp"
+#include "coop/session/piece_fetch.hpp"
 #include "coop/session/who_serves.hpp"
 #include "coop/transport/socket.hpp"
 #include "coop/wire/datagram.hpp"
@@ -117,6 +119,7 @@ std::optional<OfferAsk> ReadOfferAsk(wire::Reader &r);
 // for a player who does not come.
 void SayRefusal(Ctl &ctl, PlayerNo giver, std::uint32_t number);
 std::optional<std::uint32_t> ReadRefusal(wire::Reader &r);
+void SendOfferAsk(transport::Endpoint &endpoint, PlayerNo own, wire::PlayerSet to, const OfferAsk &ask);
 class Arrival;
 void SayAskOver(Ctl &ctl, const Arrival &arrival); // an ask given up: the offer it had refused, or, none heard yet, that it asks no more (number 0)
 
@@ -326,6 +329,9 @@ public:
     // `own`: this copy's player that arrives; `asked`: the players of the copies its head is asked of (the first that answers
     // with a head serves it: every piece after is asked of that copy alone).
     Arrival(transport::Endpoint &endpoint, PlayerNo own, wire::PlayerSet asked);
+    Arrival(const Arrival &) = delete;
+    Arrival &operator=(const Arrival &) = delete;
+    ~Arrival();
 
     // What is missing asked: the head (again each kAskAgainMs); then the anchor's pieces; then (once Replaying) the frames from
     // the next one wanted, each under its pace's window and again once its answer is overdue (AskPace: DC1's piece sender).
@@ -346,11 +352,11 @@ public:
     bool                              NeedSaid() const {
         return !need_.empty();
     }
-    const std::vector<unsigned char> &pages() const {
-        return pages_;
+    const std::vector<unsigned char> &pages() const { // (whole; none asked for: empty)
+        return BytesOf(pages_);
     }
     const std::vector<unsigned char> &anchor() const {
-        return anchor_;
+        return BytesOf(anchor_);
     }
     // The place this copy stands in (0: none), said with its asks of a head from here.
     void StandsIn(std::uint64_t place) {
@@ -394,7 +400,7 @@ public:
     }
     // When the leader's copy was last heard from (any piece), or the arrival's start.
     long long HeardMs() const {
-        return heard_ms_;
+        return std::max(heard_ms_, Fetching() ? Fetching()->HeardMs() : -1);
     }
     // The arrival given up (Ask and Heard decide it; nothing more is asked after): every copy it asks said it gives up (kLeft:
     // their players leave), or none was heard for kArrivalSilentMs while it asked (kSilent). The caller says it and ends it.
@@ -434,9 +440,17 @@ public:
     };
     Counts counts() const {
         Counts counts = counts_;
-        counts.overdue_ms = pace_.OverdueMs();
-        counts.window = pace_.Window();
-        counts.answer_ms = pace_.AnswerMs();
+        for (const std::shared_ptr<PieceFetch> &fetch : {anchor_, pages_}) {
+            const PieceFetch::Counts of = fetch ? fetch->counts() : PieceFetch::Counts{};
+            counts.asks += of.asks;
+            counts.pieces += of.pieces;
+            counts.again += of.again;
+            counts.anchor_ms = of.whole_ms >= 0 ? of.whole_ms - first_ask_ms_ : counts.anchor_ms;
+        }
+        const AskPace pace = PaceNow();
+        counts.overdue_ms = pace.OverdueMs();
+        counts.window = pace.Window();
+        counts.answer_ms = pace.AnswerMs();
         return counts;
     }
 
@@ -447,6 +461,17 @@ private:
     void PagesSaid(const OfferHead &head);
     int  FramesPerAsk() const;
     void Reset();
+    void Fetched(); // the bytes asked for, let go: what they counted kept
+    const std::shared_ptr<PieceFetch> &Fetching() const { // the pages' once they are asked for, else the anchor's (none: no head with bytes)
+        return pages_ ? pages_ : anchor_;
+    }
+    static const std::vector<unsigned char> &BytesOf(const std::shared_ptr<PieceFetch> &fetch) {
+        static const std::vector<unsigned char> none;
+        return fetch ? fetch->bytes() : none;
+    }
+    AskPace PaceNow() const { // (the bytes' and then the frames': one after the other)
+        return Fetching() && !frames_paced_ ? Fetching()->pace() : pace_;
+    }
 
     transport::Endpoint        &endpoint_;
     PlayerNo                    own_;
@@ -462,16 +487,12 @@ private:
     std::uint32_t               refused_ = 0; // the offer whose state did not go in: its head is not taken again
     bool                        over_ = false; // ... or one not refused and done with (Over)
     long long                   head_asked_ms_ = -1;
-    std::vector<unsigned char>  anchor_;
+    std::shared_ptr<PieceFetch> anchor_, pages_; // its bytes; by pages, the list's, then the pages' (the reader thread's Taker holds one too)
     std::vector<unsigned char>  need_;  // by pages: what this copy needs (empty: not said yet), when it was last said
     long long                   need_said_ms_ = -1;
-    std::vector<unsigned char>  pages_;
-    OfferWhat                   pieces_of_ = OfferWhat::kAnchor; // whose pieces these are: the anchor's, then the pages'
-    std::vector<long long>      piece_asked_ms_; // -1: never asked; kHave: here
-    std::vector<bool>           piece_again_;    // asked more than once (its answer no latency sample)
-    std::size_t                 pieces_left_ = 0;
-    AskPace                     pace_;
-    long long                   first_piece_ms_ = -1; // its first ask of a piece or frames (its pace's silence before any answer)
+    AskPace                     pace_; // the frames' (from the bytes' on: frames_paced_)
+    bool                        frames_paced_ = false;
+    long long                   first_frames_ms_ = -1; // its first ask of frames (their pace's silence before any answer)
     long long                   first_ask_ms_ = -1;
     long long                   heard_ms_ = 0;
     bool                        replaying_ = false;
