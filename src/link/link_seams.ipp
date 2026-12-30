@@ -136,7 +136,7 @@ void CoopSeamFramePads() {
         link::AsksAsCommands(asks, commands);
         link::ReadyAsCommand(player, commands);
         link::WordsAsCommands(l, player, commands);
-        lockstep.Input(player, link::FromRow(TickRow(player), asks), commands);
+        lockstep.Input(player, link::FromRow(OwnRow(player).read, asks), commands);
     }
     l.took_in = true;
     lockstep.Send();

@@ -575,6 +575,11 @@ struct PlayerTickRow {
     // (its own asks of the world are the step's kept asks once handed on: players.hpp KeepAsks)
     PlayerHeld  held;               // its own menu, pause or question, as its tick's input carries it
 };
+// A player's seat as this copy's last pad read had it, and what held the player here then: what the link sends as its input (seat_read.hpp).
+struct PlayerSeatRead {
+    PlayerInput pad;
+    PlayerHeld  held;
+};
 // LOCAL, lifetime: session. This copy's own view of the player: never carried, summed or read by the step.
 struct PlayerOwnRow {
     std::optional<Seat>   seat; // the pad on this PC the player plays from: set only for a player this copy plays itself
@@ -609,6 +614,7 @@ struct PlayerOwnRow {
     std::vector<std::vector<unsigned char>> own_statics; // the game's statics its own parts keep for it, as they left them (asks.cpp)
     PlayerOptions         options;
     std::uint64_t         mouse_read = 0; // its seat on the PC's first port: the mouse's latch its read took last (pads.cpp EyeViewOf)
+    PlayerSeatRead        read; // its seat's read, whatever the step has: over a link its input, sent with the next frame
     PlayerInput           camera_pad; // its seat's read for the tick as this copy read it, at rest in its own menu: its own camera's pad
                                       // over a link (view\camera.cpp OwnCamera), where the step has the lockstep's, read delay frames before
     bool                  camera_pad_taken = false; // a camera block took camera_pad since the read: another in that read (a replay) gets it at rest

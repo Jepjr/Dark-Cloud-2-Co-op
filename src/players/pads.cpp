@@ -31,6 +31,7 @@
 #include "coop/players/players.hpp"
 #include "coop/players/records.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/seat_read.hpp"
 #include "coop/players/session_settings.hpp"
 #include "coop/players/swap_set.hpp"
 #include "coop/players/taker.hpp"
@@ -560,7 +561,7 @@ void CoopSeamPadRead(CGamePad *pad) {
     }
     const bool same_tick = !TickStepped() && (own_menu || g_open_tick.beside_menu);
     if (!same_tick) {
-        StartLifetime(Lifetime::kTick); // the read starts the tick: every record of a tick's lifetime, every player's, to {}
+        ReadStartsTick(g_lockstep_inputs.on); // the read starts the tick: every record of a tick's lifetime, every player's, to {}
         TickRead();
         const unsigned lent = loan::LentBits();
         loan::Step(); // the tick's loans, before any pass of it
@@ -648,20 +649,16 @@ void CoopSeamPadRead(CGamePad *pad) {
         }
         OwnRow(player).camera_pad = camera_pad;
         OwnRow(player).camera_pad_taken = false;
-        PlayerTickRow &row = TickRow(player); // a new read: its image is not made yet
-        if (same_tick && row.pad.read) { // the tick's own buttons before stay; every button held at one of its reads is in
-            input.previous = row.pad.previous;
-            input.stick_before = row.pad.stick_before;
-            input.buttons |= row.pad.buttons;
-            input.pose = input.pose >= 0 ? input.pose : row.pad.pose; // (no draw between two reads of a tick: the first has it)
-            input.eye_view.look_yaw += row.pad.eye_view.look_yaw; // (the mouse's motion at each of the tick's reads is the tick's)
-            input.eye_view.look_pitch += row.pad.eye_view.look_pitch;
+        PlayerTickRow &row = TickRow(player);
+        if (const PlayerInput &tick = OwnRow(player).read.pad; same_tick && tick.read) { // the tick's own buttons before stay; every button held at one of its reads is in
+            input.previous = tick.previous;
+            input.stick_before = tick.stick_before;
+            input.buttons |= tick.buttons;
+            input.pose = input.pose >= 0 ? input.pose : tick.pose; // (no draw between two reads of a tick: the first has it)
+            input.eye_view.look_yaw += tick.eye_view.look_yaw; // (the mouse's motion at each of the tick's reads is the tick's)
+            input.eye_view.look_pitch += tick.eye_view.look_pitch;
         }
-        row.pad = input;
-        row.pad_image = false;
-        if (input.read) { // what holds it, as its seat's copy has it now (over a link the frame's input carries it: PutFrameInputs)
-            row.held = PlayerHeld{menu.open, menu.paused, OwnRow(player).asked};
-        }
+        PutSeatRead(player, OwnRow(player).read, input, PlayerHeld{menu.open, menu.paused, OwnRow(player).asked}, g_lockstep_inputs.on); // (over a link the step's comes with the frame: PutFrameInputs)
         if (!same_tick) {
             row.asked_menu = false;
         }

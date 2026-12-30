@@ -831,8 +831,11 @@ void CoopSeamQuickLoadoutPanel(void (*own)(), int *request, void *slots, int slo
     own();
     g_panel_rests = false;
     if (const int taken = before & ~GamePad__2.pad[0].button; taken != 0) { // the face buttons the panel kept from the game
-        TickRow(*view).pad.buttons &= ~taken;
-        TickRow(*view).pad_image = false;
+        OwnRow(*view).read.pad.buttons &= ~taken;
+        if (!LockstepInputsOn()) { // (over a link the step's is the frame's)
+            TickRow(*view).pad.buttons &= ~taken;
+            TickRow(*view).pad_image = false;
+        }
     }
     CUserDataManager *user = GetUserDataMan();
     const int         chara = user != nullptr ? user->active_chr_no : -1;

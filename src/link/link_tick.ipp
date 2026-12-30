@@ -63,7 +63,7 @@ float Within(float value, float bound) {
 
 // An own player's input as this copy's read made it (players' tick row: its pad, what holds it) with its trade box's word
 // (its own asks), for the frame `delay` ahead.
-session::FrameInput FromRow(const PlayerTickRow &row, const PlayerAsks &asks) {
+session::FrameInput FromRow(const PlayerSeatRead &row, const PlayerAsks &asks) {
     session::FrameInput input;
     const PlayerInput  &pad = row.pad;
     input.yaw = std::isfinite(pad.yaw) ? pad.yaw : 0.0f;
@@ -86,7 +86,7 @@ session::FrameInput FromRow(const PlayerTickRow &row, const PlayerAsks &asks) {
         input.look_stick[1] = StickByte(pad.eye_view.look_ly);
         input.pose = static_cast<std::int8_t>(pad.pose >= 0 && pad.pose < session::kPoseSlots ? pad.pose : -1);
     }
-    const PlayerTradeInput &trade = asks.trade.what != TradeSay::kNone ? asks.trade : row.trade;
+    const PlayerTradeInput &trade = asks.trade;
     input.trade = static_cast<std::uint8_t>(trade.what);
     input.trade_chr = static_cast<std::int16_t>(std::clamp(trade.chr_no, -1, 255));
     input.held = static_cast<std::uint8_t>((row.held.menu ? session::kHeldMenu : 0) | (row.held.pause ? session::kHeldPause : 0) |
@@ -143,7 +143,7 @@ bool AnswersNothing(Link &l, std::optional<PlayerNo> with, Link::QuietLink &prob
 // reader thread, in a load too).
 void TradeWithSilent(Link &l, PlayerNo player) {
     const std::optional<PlayerNo> with = trade::AcrossWith(player);
-    if (AnswersNothing(l, with, l.trade_quiet[player.row()]) && trade::EndByWord(player, OwnRow(player).trade, TickRow(player).held)) {
+    if (AnswersNothing(l, with, l.trade_quiet[player.row()]) && trade::EndByWord(player, OwnRow(player).trade, OwnRow(player).read.held)) {
         coop::LogLine("link: player %d's question with player %d ends: its copy answers nothing for %lld ms\n", player.number(), with->number(),
                       l.lockstep->QuietMs(*with).value_or(0));
     }
