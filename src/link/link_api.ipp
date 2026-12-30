@@ -15,6 +15,10 @@ void CutForTest(long long ms, bool sends_only, std::function<void(const wire::Da
     }
 }
 
+void RainForTest() {
+    g_rain_for_test = true;
+}
+
 void DeafForTest(session::Tick from) {
     if (g_link.lockstep) {
         g_link.lockstep->DeafForTest(from);
@@ -166,7 +170,7 @@ void ArriverGone(PlayerNo player) {
     coop::LogLine("link: player %d comes no more: nothing of its coming is kept\n", player.number());
 }
 
-bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, const std::string &name, int town, std::string *why) {
+bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, const std::string &name, int town, bool back, std::string *why) {
     Link &l = g_link;
     if (!l.lockstep || !l.offers || !l.endpoint) {
         *why = "this copy serves no offers";
@@ -202,7 +206,7 @@ bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Ch
         l.start.peers.push_back(Peer{at, one});
     }
     l.ctl->Plays(one); // (a lobby's copy: one player)
-    l.newcomers.Seat(session::SeatedCommand{player, 1, hero, name, std::max(town, -1)}); // (said with this copy's input: SeatedHeard)
+    l.newcomers.Seat(session::SeatedCommand{player, 1, hero, name, std::max(town, -1), back}); // (said with this copy's input: SeatedHeard)
     coop::LogLine("link: player %d comes into the game under way from %s by link row %d: it arrives by its offer, the one way in\n",
                   player.number(), at.LogText().c_str(), row->index());
     return true;

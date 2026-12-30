@@ -43,6 +43,7 @@ struct HostSeat {
     std::optional<LobbySeat> handed_back;
     // The choice it had in this game, given back as its player came again (GivenBack): its own till that player's copy says Ready itself.
     std::optional<LobbySeat> given;
+    bool                     back = false; // ... and that it is that player: its earlier copy was gone (SeatHad)
 };
 using HostSeats = std::array<HostSeat, kMaxPlayers>;
 

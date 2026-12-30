@@ -276,6 +276,12 @@ bool FloorWayEvent(int event_no) {
     return event_no == kArrival || event_no == kList || (event_no >= kGateFirst && event_no <= kGateLast);
 }
 
+bool FloorInRain(std::uint32_t place) {
+    const std::optional<PlayerPlace> at = PlaceOfWord(place);
+    const char *const                name = at && at->kind == Place::kDungeon ? GetMapName(at->map_no, nullptr) : nullptr;
+    return name != nullptr && std::string_view(name).ends_with('r'); // (d02f01r, d03f01r to d03f03r, d04f02r)
+}
+
 bool FloorListEvent() {
     return CurrentPlace() == Place::kDungeon && FloorWayEvent(g_leave_event);
 }

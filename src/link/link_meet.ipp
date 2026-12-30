@@ -50,7 +50,10 @@ bool SceneTakes(const Link &l);                                                 
 bool KeepsForScene(const Link &l, int loop_no);                                                    // (link_newcomer.ipp)
 void NewcomerRows(Link &l);                                                                        // (link_newcomer.ipp)
 void TownRecordTaken(Link &l, const std::vector<unsigned char> &rows);                             // (link_newcomer.ipp)
-void StartInTown(Link &l, const session::OfferHead &head);                                         // (link_newcomer.ipp)
+bool BesideWaits(const Link &l);                                                                    // (link_town.ipp)
+std::optional<PlaceAhead> FloorAgain(const Link &l, PlayerNo player);                               // (link_newcomer.ipp)
+void NoteDroppedOn(Link &l, const session::OutCommand &out);                                       // (link_newcomer.ipp)
+void StartInTown(Link &l, const session::OfferHead &head, bool floor);                                       // (link_newcomer.ipp)
 
 // The place this copy's group stands in, loaded (state PlaceNow), with the door behind it: every house of a kind is one map inside.
 // 0: none a state is put in at. By the step's own values alone, so every copy of the group has the same.
@@ -306,7 +309,7 @@ void HoldArrival(Link &l) {
     const std::optional<PlayerNo>   with = arrives ? WhoServesNow(l, WalkedPlace(state::TownWalked(), 1)).asked : MeetingWith(l);
     const session::ArrivalHold::Now at{
         .stands = l.standings.own().place != 0 && !scene,
-        .asks = with.has_value(),
+        .asks = with.has_value() || BesideWaits(l),
         .busy = with && l.standings.Of(*with).busy,
         .floor = CurrentPlace() == Place::kDungeon,
         .offered = l.arrival && l.rejoin && l.arrival->head(),

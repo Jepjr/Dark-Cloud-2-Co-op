@@ -192,6 +192,7 @@ std::optional<PlayerAct> AlongAct();
 std::optional<PlayerAct> TownAct(PlayerNo player, const char **why);
 // Whether the running event is a floor's that holds the floor list, the load of the floor picked and its opening.
 bool FloorListEvent();
+bool FloorInRain(std::uint32_t place); // a floor by its player's word (PlaceWord): its map is the one it has in the rain
 bool FloorWayEvent(int event_no); // a floor's event of that number is one: a gate, the list, the walk-in
 // Whether the number is an exit gate's of a floor, and whether that gate is locked still: its question and its key are then its player's own. Open, the same
 // number is the way on, which everyone is asked along to. (Never Starlight Canyon's, the perch: there the key is the way on, in one run of the script.)

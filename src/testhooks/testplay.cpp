@@ -77,6 +77,7 @@ struct Play {
     float                    stood[kMaxPlayers][4]{}; // where each player stood before the fight
     std::string              fight;
     bool                     dies = false;   // ... or with no word, as a PC that lost its power
+    bool                     rain = false;   // it rains on the first floor, where it can
     long long                cut_at = -1;    // the frame at which its line goes out,
     long long                cut_ms = 0;     // ... for this long
     int                      flag = -1; // the host's save flag set as it begins: the story stands past it
@@ -199,6 +200,8 @@ Play *Playing() {
                     Fail(play, "no such line: " + value);
                 }
                 link::LineForTest(line);
+            } else if (key == "rain") {
+                play.rain = value != "0";
             } else if (key == "dies") {
                 play.dies = value != "0";
             } else if (key == "back") {
@@ -620,6 +623,9 @@ void AfterSession(Play &play) {
 
 bool Start(int *loop_no, INIT_LOOP_ARG *arg) {
     Play *const play = Playing();
+    if (play != nullptr && play->rain) {
+        link::RainForTest();
+    }
     if (play == nullptr || Hosts(*play)) {
         return false;
     }
@@ -629,6 +635,11 @@ bool Start(int *loop_no, INIT_LOOP_ARG *arg) {
         return !at.empty() && fs::exists(Seated(*play, play->seat - 1));
     });
     if (play->back > 0) {
+        std::error_code error; // (the same player: its number is kept in its folder, lobby join.cpp OwnWho)
+        fs::copy_file(play->folder.parent_path() / std::to_string(play->seat) / "coop_join.json", play->folder / "coop_join.json", fs::copy_options::overwrite_existing, error);
+        if (error) {
+            Fail(*play, "the number of the player who comes back is not there: " + error.message());
+        }
         std::ofstream(Back(*play)) << at;
     }
     lobby::AskJoin(session::JoinBy::kAddress, at, false);

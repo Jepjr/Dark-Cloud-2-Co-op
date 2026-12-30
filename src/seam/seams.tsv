@@ -270,6 +270,7 @@ CoopSeamTownEventStep	EditLoop	first	view	test_part_house_town
 CoopSeamTownFadeDraw	EditLoop, TownMenuFrameEnd (editloop.cpp)	first	view	test_part_house_town
 CoopSeamEventButton	_CHECK_BUTTON (event_func.cpp), before its answer is put on the stack	first	players	test_floors_apart_town
 CoopSeamEventMotionOver	CEohMother::CheckMotionEnd (event_func.cpp), first	first	players	test_floor_door
+CoopSeamEventRoll	_GET_RAND (event_func.cpp), before its answer is put on the stack	first	link	test_together_back_on_floor
 CoopSeamEventFlag	_GET_FLAG (event_func.cpp), before its answer is put on the stack	first	players	test_floors_apart_town
 CoopSeamMenuMove	DngMenuClose (dng_main.cpp), TownMenuClose (editloop.cpp)	first	view	test_floors_apart_town
 CoopSeamDngLeave	LoopDungeonMain, before its exit	first	players	test_floors_apart_town

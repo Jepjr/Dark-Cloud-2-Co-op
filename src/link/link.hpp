@@ -108,7 +108,7 @@ bool Linked();
 // as it is then and a town to start in (link_newcomer.ipp); false, why said, when this copy serves no offers, the player is in the group
 // or plays here, or no row is free.
 // `town`: -1, a scene runs that it may come into (SceneTakesFriends).
-bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, const std::string &name, int town, std::string *why);
+bool TakeArriver(PlayerNo player, const transport::Address &at, std::optional<Character> hero, const std::string &name, int town, bool back, std::string *why);
 // Whether a friend may come into the story scene that runs here, where it is.
 bool SceneTakesFriends();
 // Whether a player whose Start was said is in the session, or its coming in is said already (its out or In on the way, its offer made).
@@ -240,6 +240,7 @@ void SetPadsWatch(void (*watch)());
 void CutForTest(long long ms, bool sends_only = false, std::function<void(const wire::Datagram &)> lost = nullptr);
 // ... and which frame each side of it lacks first (DC2_ROW_CABLE_FRAMES): this copy never hears the others' inputs for `from` and some 30 frames on.
 void DeafForTest(session::Tick from);
+void RainForTest(); // a floor this copy's player comes onto while nobody is elsewhere has its rain, where it can rain (testplay.cpp)
 // A test's busy hearer (DC2_ROW_WORDS_WAIT: s9-words-kept): this copy keeps the words it hears and gives none to its group, as one
 // whose input is full of them, or late, has not yet: but, in each player's order, those up to its first word that is not where it
 // stands, which its group decides a meeting by (s9-hearer-gone; a cut is a parting in place since s9-drop-kept, and its return a meeting).

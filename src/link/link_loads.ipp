@@ -58,6 +58,7 @@ void FollowApplied(Link &l, const session::Due &due) {
             NameProfile(in->player, in->name); // (before it is in: its bag is its profile's, on this frame on every copy)
             TakeIntoRoster(l, in->player, in->hero);
             StandsWhere(in->player, in->stood);
+            l.dropped_on[in->player.row()].reset(); // (it is back: who goes and comes again comes as any)
             RecordToArriver(l, in->player, due.frame);
             if (l.offers && !l.offers->Offered(in->player)) {
                 l.offers->Done(in->player); // (another copy's offer: the ask this one noted is answered)
@@ -77,6 +78,7 @@ void FollowApplied(Link &l, const session::Due &due) {
                 const bool ended = live && out->why == session::OutWhy::kEnded && l.first == out->player;
                 if (out->why != session::OutWhy::kParted && out->why != session::OutWhy::kCatchUp) {
                     l.endpoint->Gone(out->player); // (it quit or was dropped: a new address is no longer taken for it)
+                    NoteDroppedOn(l, *out);
                 }
                 if (ReleaseOut(*out, due.frame, ended) && live) {
                     SayGone(*out, ended);
@@ -328,7 +330,8 @@ void MakeOffers(Link &l, std::vector<session::Command> &commands) {
         l.passed_over[arriver.row()] = nullptr; // (its next ask says its reasons anew)
         l.start.heroes[arriver.row()] = character;
         l.comings.Offered(arriver, arrival, l.offers->ArrivalOf(arriver));
-        const std::optional<StoodAt> stood = meets && !fresh && !elsewhere && !into_scene ? l.offers->SaidBy(arriver).stood : std::nullopt;
+        const std::optional<StoodAt> stood = FloorAgain(l, arriver) ? coop::StandsAt(*LowestOf(l.start.own)) // (back after a crash: beside the one it left)
+                                             : meets && !fresh && !elsewhere && !into_scene ? l.offers->SaidBy(arriver).stood : std::nullopt;
         commands.push_back(session::Make(session::InCommand{arriver, pads_from, character, stood ? std::string() : l.start.names[arriver.row()], into_scene, stood})); // (one that meets is named already)
         l.offer_from = head->state && head->anchor_bytes == 0 ? lockstep.Next() : head->anchor_bytes > 0 ? head->from : -1;
         coop::LogLine("link: offer %u to player %d at frame %lld: its own input from frame %lld, hero %d, %s\n", head->number,
@@ -843,8 +846,9 @@ void AreaStart(int loop_no) {
             EndSession("the leader's anchor did not load"); // (the place is loaded: its mode ends for the title)
             return; // (else it would play on with the group and part from it at once)
         }
+        const bool floor = state::StartsOnFloor(*l.taken);
         l.taken.reset(); // (its frames started as it took the anchor's document: TakeOffer)
-        head.town ? StartInTown(l, head) : StartAtHead(l, head);
+        head.town ? StartInTown(l, head, floor) : StartAtHead(l, head);
         return;
     }
     if (l.lockstep && !l.due && state::AreaMode(loop_no)) {

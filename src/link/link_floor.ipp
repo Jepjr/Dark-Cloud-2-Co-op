@@ -30,6 +30,34 @@ bool g_sub_villagers = false;
 // Whether the town's load that starts is a way out of a house (EditExitInterior). SHARED, lifetime: tick (told right before CoopSeamLoadStart, which takes it).
 bool g_out_of_house = false;
 
+// LOCAL, lifetime: process. RainForTest: set as a test's copy starts, before it has a session.
+bool g_rain_for_test = false;
+
+// Whether it rains on a floor, rolled by its way in before its map is loaded, so before FloorBuild (map/d/d02, d03, d04 load_floor: get_random_number_int(100),
+// one in eight; no other dungeon's script rolls for a map). The rain is a map of its own, and who stands in another map stands in another place: a friend who
+// came onto the host's floor with another roll never met the host. So the roll follows the map of who stands there, by that player's own word, and
+// where nobody does the build that is agreed on, as the plan does. (Not in DC1: its floors have no weather.)
+void FloorRoll(Link &l, int range, int *roll) {
+    constexpr int kRainRange = 100, kRainOneIn = 8;
+    if (range != kRainRange || AskingAhead() || CurrentPlace() != Place::kDungeon || !FloorWayEvent(EventNumberNow())) {
+        return;
+    }
+    const std::optional<std::uint32_t> floor = sync::FloorBuilt();
+    std::string                        from = "own";
+    if (floor && l.lockstep && sync::Had().apart.Any()) {
+        const std::optional<PlayerNo> there = StandsAt(PlaceKey{.floor = *floor});
+        const std::optional<PlayerPlace> at = there ? PlaceOfWord(SessionRow(*there).away.map) : std::nullopt;
+        const bool rain = at && at->kind == Place::kDungeon ? FloorInRain(SessionRow(*there).away.map)
+                                                          : (there ? SessionRow(*there).away.build : sync::Had().NextBuild(*floor)) % kRainOneIn == 0;
+        *roll = rain ? 0 : 1;
+        from = there ? "player" + std::to_string(there->number()) : "agreed";
+    } else if (g_rain_for_test) {
+        *roll = 0;
+        from = "test";
+    }
+    coop::LogTold(g_told, "row: link floor rain=" + std::to_string(*roll % kRainOneIn == 0 ? 1 : 0) + " floor=" + std::to_string(floor.value_or(0)) + " from=" + from);
+}
+
 void FloorBuild(Link &l) {
     const std::optional<std::uint32_t> floor = sync::FloorBuilt();
     if (!floor) {

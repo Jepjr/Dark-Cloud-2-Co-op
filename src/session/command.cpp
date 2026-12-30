@@ -55,18 +55,19 @@ std::optional<OutCommand> ReadOut(wire::Reader &r) {
     return OutCommand{*player, static_cast<OutWhy>(why), lacks, hero, std::move(name)};
 }
 
-static_assert(1 + 4 + 1 + 2 + 1 + kLobbyNameBytes <= kMaxCommandBytes, "a seated friend, with its profile's name, is one command");
+static_assert(1 + 4 + 1 + 2 + 1 + 1 + kLobbyNameBytes <= kMaxCommandBytes, "a seated friend, with its profile's name, is one command");
 std::optional<SeatedCommand> ReadSeated(wire::Reader &r) {
     const std::optional<PlayerNo> player = TakePlayer(r, "seated: player");
     const auto number = r.take<std::uint32_t>("seated: number");
     r.fits(number != 0, "seated: number", number);
     const std::optional<Character> hero = TakeCharacter(r, "seated: hero");
     const int town = r.within(r.take<std::int16_t>("seated: town"), -1, std::numeric_limits<std::int16_t>::max(), "seated: town");
+    const bool back = r.within(r.take<std::uint8_t>("seated: back"), 0, 1, "seated: back") != 0;
     std::string name = TakeName(r, true, "seated: name");
     if (!r.done("seated: its end") || !player) {
         return std::nullopt;
     }
-    return SeatedCommand{*player, number, hero, std::move(name), town};
+    return SeatedCommand{*player, number, hero, std::move(name), town, back};
 }
 
 std::optional<LeadCommand> ReadLead(wire::Reader &r) {
@@ -383,6 +384,7 @@ Command Make(const SeatedCommand &seated) {
     w.put(seated.number);
     PutCharacter(w, seated.hero);
     w.put(static_cast<std::int16_t>(seated.town));
+    w.put(static_cast<std::uint8_t>(seated.back ? 1 : 0));
     PutName(w, seated.name);
     c.size_ = static_cast<std::uint8_t>(w.size());
     return c;

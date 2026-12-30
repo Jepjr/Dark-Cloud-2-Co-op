@@ -169,6 +169,7 @@ void SeatedHeard(Link &l, const session::SeatedCommand &who, PlayerNo sender) {
     l.start.heroes[row] = who.hero;
     l.start.names[row] = who.name;
     l.join_town = who.town;
+    l.back_there[row] = who.back;
     if (l.start.own.Has(sender)) {
         return;
     }
@@ -230,9 +231,9 @@ void TownRows(const Link &l, PlayerAway (&rows)[kMaxPlayers]) {
 
 // The record of who stands first where the friend starts: that player's number, then its copy's record; no bytes: nobody stands there, or
 // their record was never heard whole here.
-std::vector<unsigned char> TownRecord(Link &l, PlayerNo comer, const PlayerAway (&rows)[kMaxPlayers]) {
+std::vector<unsigned char> TownRecord(Link &l, PlayerNo comer, const PlayerAway (&rows)[kMaxPlayers], const PlaceKey &start) {
     const wire::PlayerSet         group = l.lockstep->members().Now().in;
-    const std::optional<PlayerNo> there = FirstThere(rows, group.With(PartedFrom(l)).Without(wire::PlayerSet::Of(comer)), TownKeyAhead(l.join_town, -1));
+    const std::optional<PlayerNo> there = FirstThere(rows, group.With(PartedFrom(l)).Without(wire::PlayerSet::Of(comer)), start);
     if (!there) {
         return {};
     }
@@ -267,6 +268,27 @@ void TownRecordTaken(Link &l, const std::vector<unsigned char> &rows) {
     }
 }
 
+// A friend whose copy was gone on a floor comes back beside this group while it is on that same build of it, any other friend in the town (back-beside-host).
+// DC1's answer: netplay_join.cpp:12 JoinLoadNoteDropOf, :30 JoinLoadException, by the player's number: one who dropped, never one who quit.
+void NoteDroppedOn(Link &l, const session::OutCommand &out) {
+    if (roster::Of(out.player).state == roster::Member::kGone && roster::GoneByte(out.player) == 0) {
+        return; // (dropped already: this out frees the hero kept for it as its new copy comes, and the note is for that copy)
+    }
+    const PlayerAway &there = SessionRow(out.player).away;
+    const bool        with = out.why == session::OutWhy::kDropped && CurrentPlace() == Place::kDungeon && !there.away && there.floor != 0;
+    l.dropped_on[out.player.row()] = with ? std::optional(Link::FloorBuilt{there.floor, there.build}) : std::nullopt;
+}
+
+// That floor, as its save is to begin there; none: it left another, this group is on it no more, or it is somebody else.
+std::optional<PlaceAhead> FloorAgain(const Link &l, PlayerNo player) {
+    const std::optional<Link::FloorBuilt> &left = l.dropped_on[player.row()];
+    const PlayerAway                      &here = SessionRow(*LowestOf(l.start.own)).away;
+    if (!left || !l.back_there[player.row()] || CurrentPlace() != Place::kDungeon || here.floor != left->floor || here.build != left->build) {
+        return std::nullopt;
+    }
+    return FloorOfRecord(left->floor);
+}
+
 // ... and its save, once the frame that takes it is the one in hand: built, packed and offered between two steps.
 void NewcomerBytes(Link &l) {
     for (PlayerNo player : AllPlayers()) {
@@ -279,7 +301,8 @@ void NewcomerBytes(Link &l) {
         l.join_town = town >= 0 ? town : l.join_town;
         const auto                   document = std::chrono::steady_clock::now();
         std::string                  why;
-        std::optional<state::Anchor> anchor = early ? std::optional(l.scene_kept->save) : state::MakeTownAnchor(l.join_town, &why);
+        const std::optional<PlaceAhead> floor = early ? std::nullopt : FloorAgain(l, player);
+        std::optional<state::Anchor> anchor = early ? std::optional(l.scene_kept->save) : floor ? state::MakeFloorAnchor(floor->stage, floor->floor, &why) : state::MakeTownAnchor(l.join_town, &why);
         if (!anchor) {
             if (!std::exchange(l.no_save_said, true)) {
                 coop::LogLine("link: frame %lld: no save for player %d yet: %s\n", static_cast<long long>(l.due->frame), player.number(), why.c_str());
@@ -290,13 +313,16 @@ void NewcomerBytes(Link &l) {
         const double document_ms = MsSince(document);
         PlayerAway rows[kMaxPlayers];
         TownRows(l, rows);
-        const std::vector<unsigned char> record = TownRecord(l, player, rows);
+        const std::vector<unsigned char> record = TownRecord(l, player, rows, floor ? PlaceKey{.floor = l.dropped_on[player.row()]->floor} : TownKeyAhead(l.join_town, -1));
         anchor->coop = RowsBytes(l, sync::AwayBytes(rows), &record);
         std::vector<unsigned char> bytes = state::AnchorBytes(*anchor);
         const std::size_t          size = bytes.size();
         const session::OfferHead   head = l.offers->MakeTown(player, l.due->frame + 1, l.lockstep->members().Now(), std::move(bytes), FarLink(l, player), early);
         l.comings.Offered(player, SessionRow(player).away.number); // (its first word of where it stands is this arrival's: HeardWhere)
         l.newcomers.Offered(player);
+        if (floor) {
+            coop::LogTold(g_told, "row: link join beside player=" + std::to_string(player.number()) + " dungeon=" + std::to_string(floor->stage) + " floor=" + std::to_string(floor->floor));
+        }
         l.offer_from = head.from;
         char line[160];
         std::snprintf(line, sizeof line, "row: link join save ms=%.1f document_ms=%.1f bytes=%zu town=%d from=%lld", MsSince(began), document_ms, size, l.join_town,
@@ -340,7 +366,8 @@ void NewcomerRows(Link &l) {
 }
 
 // At its town's start: its lockstep, a group of its own players from the frame after the save's, its first frame taken as an opening's.
-void StartInTown(Link &l, const session::OfferHead &head) {
+// floor: on the floor its friends are on instead, which its opening loads next, as theirs was built (FloorBuild).
+void StartInTown(Link &l, const session::OfferHead &head, bool floor) {
     const session::Arrival::Counts asked = l.arrival->counts();
     l.endpoint->SetAnswer(transport::Endpoint::Duty::kRest, nullptr);
     l.arrival.reset();
@@ -360,6 +387,11 @@ void StartInTown(Link &l, const session::OfferHead &head) {
     settings.parted = elsewhere;
     l.lockstep = std::make_unique<session::Lockstep>(*l.endpoint, *l.ctl, session::Members(own, head.from), std::move(settings));
     l.words.kept_looks.Begin(head.from);
+    l.beside = floor ? head.group.in.Without(l.start.own) : wire::PlayerSet();
+    for (PlayerNo player : AllPlayers()) {
+        const PlayerAway &said = SessionRow(player).away; // (as its save was built: only a word since says that they left. TownFrame)
+        l.said_before[player.row()] = l.beside.Has(player) ? session::SaidPlace{said.stands, said.number} : l.said_before[player.row()];
+    }
     // Its town's load is the arrival every copy numbered at its out (NewcomerTaken): never a second (LoadNumbers), or its word says
     // a later one than the group has, which the leader reads as gone on and serves no more (HeardWhere).
     l.numbered = true;

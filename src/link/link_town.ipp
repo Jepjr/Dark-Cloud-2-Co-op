@@ -9,7 +9,7 @@ enum class OldGroup { kUnheard, kUnknown, kOnThisFloor, kElsewhere }; // (nothin
 // list and a scene are the floor they are on: the floor's number is asked, never the place's name (which has them as places of their own).
 // quiet: a copy of it is not heard. It says nothing for the others: one that crashed would else keep this player on the floor for good.
 OldGroup OldGroupStands(const Link &l, bool &quiet) {
-    const wire::PlayerSet cut_from = l.lockstep->CutAt().in.Without(l.start.own).Without(l.lockstep->members().Now().in);
+    const wire::PlayerSet cut_from = !l.beside.empty() ? l.beside : l.lockstep->CutAt().in.Without(l.start.own).Without(l.lockstep->members().Now().in);
     bool                  known = false, unknown = false;
     for (PlayerNo player : AllPlayers()) {
         if (!cut_from.Has(player) || l.lockstep->Quit(player)) {
@@ -30,25 +30,42 @@ OldGroup OldGroupStands(const Link &l, bool &quiet) {
     return unknown ? OldGroup::kUnknown : known ? OldGroup::kElsewhere : OldGroup::kUnheard;
 }
 
+// Who came back to its friends on this floor, and they have not said yet that they stand here, or said that they left: its screen stays black for that (HoldArrival).
+bool BesideWaits(const Link &l) {
+    bool quiet = false;
+    if (l.beside.empty() || CurrentPlace() != Place::kDungeon) {
+        return false;
+    }
+    const OldGroup stands = OldGroupStands(l, quiet);
+    return stands == OldGroup::kUnknown || stands == OldGroup::kElsewhere;
+}
+
 // Each frame. Judged once a cut, and never before that group is heard: who goes to a floor again afterwards goes there by its own choice. Who has a friend
 // beside it since is not sent from them.
 void TownFrame(Link &l) {
     const session::Lockstep::CutFrames &cut = l.lockstep->CutAt();
     TownWay                            &way = l.town_way;
-    if (!l.lockstep->CutFrom() || !cut.past_gone || way.judged == cut.own) {
+    const bool                          alone = l.lockstep->members().Now().in.Without(l.start.own).empty();
+    l.beside = alone && !l.lockstep->CutFrom() ? l.beside : wire::PlayerSet(); // (they met, or this copy is cut off: judged as any)
+    const bool beside = !l.beside.empty();
+    if (!beside && (!l.lockstep->CutFrom() || !cut.past_gone || way.judged == cut.own)) {
         return;
     }
-    if (l.load || l.loading != 0 || l.behind || Between(l) || !l.lockstep->members().Now().in.Without(l.start.own).empty()) {
+    if (l.load || l.loading != 0 || l.behind || Between(l) || !alone) {
         return;
     }
     const PlayerNo own = *LowestOf(l.start.own);
     bool           quiet = false;
     const OldGroup stands = OldGroupStands(l, quiet);
+    if (beside && CurrentPlace() == Place::kDungeon && stands != OldGroup::kElsewhere) {
+        return; // (there still, or nothing new heard of them: the meeting's. Gone on while this copy loaded: to the town, as any friend who comes)
+    }
     if (stands == OldGroup::kUnheard || (stands == OldGroup::kUnknown && CurrentPlace() == Place::kDungeon)) {
         return;
     }
     if (stands == OldGroup::kOnThisFloor || CurrentPlace() != Place::kDungeon) {
         way = TownWay{.judged = cut.own};
+        l.beside = {};
         coop::LogTold(g_told, std::string("row: link town way none player=") + std::to_string(own.number()) + " why=" +
                                   (stands == OldGroup::kOnThisFloor ? "its group is on this floor" : "it is on no floor") + " next=" + std::to_string(l.lockstep->Next()));
         return;

@@ -1055,7 +1055,14 @@ static void StandInside(PlayerNo player) {
 
 // A free spot by where play began on the floor, as its own opening left its player (scene_place.hpp FloorsWayIn); else beside who is here. Never round
 // the way in's part itself ("way32" to "way35"): its middle is inside the stairs one comes down by, below the ground beside them.
+// One who is back after its copy was gone there stands by the spot its In says, where a friend of its stands (core stood_at.hpp).
 static void StandAtFloorStart(PlayerNo player, CCharacter2 *beside) {
+    if (const PlayerStood back = std::exchange(FloorRow(player).stood, PlayerStood{});
+        back.set && scene_place::StandBeside(player, *BodyRow(player).object, back.where.at, back.where.yaw, {.only_free = true})) {
+        BodyRow(player).object->ResetDAPosition();
+        Say("players: player %d is back on the floor beside %.1f %.1f %.1f", player.number(), back.where.at[0], back.where.at[1], back.where.at[2]);
+        return;
+    }
     const std::optional<scene_place::WayIn> start = scene_place::FloorsWayIn();
     CActionChara                           &body = *BodyRow(player).object;
     const bool                              stands = start && scene_place::StandBeside(player, body, start->at.data(), start->yaw, {.only_free = true});
@@ -1110,8 +1117,11 @@ void StandsWhere(PlayerNo player, const std::optional<StoodAt> &stood) {
 // One who walked this place before the two groups met stays where it stands (DC1 HelloStand), by the word of its In. False: it said none, or there is no
 // ground there. On a floor who comes stands at its start.
 static bool StandWhereStood(PlayerNo player) {
+    if (g_place.place != Place::kTown) {
+        return false; // (StandAtFloorStart's)
+    }
     const PlayerStood stood = std::exchange(FloorRow(player).stood, PlayerStood{});
-    if (!stood.set || g_place.place != Place::kTown || !GroundAt(stood.where.at)) {
+    if (!stood.set || !GroundAt(stood.where.at)) {
         return false;
     }
     scene_place::StandOn(*BodyRow(player).object, stood.where.at, stood.where.yaw);

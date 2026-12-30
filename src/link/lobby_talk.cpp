@@ -771,6 +771,7 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
             if (back == session::HadIs::kFree) { // (its seat as it was: ready, unless its hero is another's by now)
                 const session::LobbySeat was = *g_talk.played[static_cast<std::size_t>(seat - 1)].was;
                 seated.given = was;
+                seated.back = true;
                 lobby::RoomBack(seat, session::LobbySeat{session::SeatState::kChoosing, was.name, -1, was.hero});
             }
         }
@@ -840,7 +841,7 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
                 endpoint.ForgetLink(*seated.row); // (its watch's row: the link's own row is the session's next, one row an address)
             }
             std::string why;
-            if (!TakeArriver(player, at, Character::FromNumber(taken.hero), taken.name, town.map, &why)) {
+            if (!TakeArriver(player, at, Character::FromNumber(taken.hero), taken.name, town.map, seated.back, &why)) {
                 lobby::SessionLine("room: player " + std::to_string(s) + " cannot come into the game under way: " + why);
                 SayRoom(endpoint, 0, at);
                 freed(s, false);

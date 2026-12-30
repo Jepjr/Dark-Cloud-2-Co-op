@@ -229,6 +229,12 @@ struct Link {
     session::Tick                        again_next = 0; // ... the frame from which it is asked for again; 0: not asked yet
     std::string                          again_why;      // ... what it waits for, said last
     TownWay                              town_way;       // a long cut's way back to town (link_town.ipp)
+    struct FloorBuilt {
+        std::uint32_t floor = 0, build = 0; // (PlayerAway's)
+    };
+    std::optional<FloorBuilt>            dropped_on[kMaxPlayers]; // the floor each stood on with this group as its copy was named gone (link_newcomer.ipp FloorAgain)
+    bool                                 back_there[kMaxPlayers] = {}; // ... and whether its seat's newest comer is that player again, by its lobby
+    wire::PlayerSet                      beside;         // this copy's players came back to these on their floor, and have not met them yet (link_town.ipp)
     state::PlaceRecord                   place_record;   // the record this copy's load calls of one place count from (link_floor.ipp)
     std::pair<std::uint32_t, std::uint32_t> counted_from; // ... whose (the player's number) and which load's the last load call counted from; 0: its own history (OneBuild)
     long long                            load_ms = 0;

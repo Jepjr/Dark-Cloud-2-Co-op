@@ -1,7 +1,8 @@
 // stood_at.hpp: where a player who comes to their friends stands already. Jep, 2026-12-30.
 // The friends' world came late, or something of its own went first, and its player walked about the place meanwhile: it keeps standing there as the groups
 // meet, and is not put back at the door. Its copy says it with its ask, the leader's In says it on, so every copy stands it there on one frame. DC1's
-// answer: HelloStand (netplay_link.cpp), by the Hello's stand_pos. Outdoors in a town or in a house: on a floor who comes stands at its start, as in DC1.
+// answer: HelloStand (netplay_link.cpp), by the Hello's stand_pos. Outdoors in a town or in a house: on a floor who comes stands at its start, as in DC1,
+// but for one back after its copy was gone there: its In says where the leader's player stands, and it stands beside that spot (DC1 netplay_join.cpp:411).
 #pragma once
 
 #include <cmath>

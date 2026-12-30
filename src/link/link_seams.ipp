@@ -487,6 +487,10 @@ void CoopSeamLoadStart() {
 // The load ended: out of it, this copy takes the frames its group took meanwhile at once, its players still at rest by its word
 // (Load::Keep); with the group, the word ends (CoopSeamFramePads, Load::End) and its own input counts again from the frame after.
 // (a floor's plan is rolled next: link_floor.ipp)
+void CoopSeamEventRoll(int range, int *roll) {
+    link::FloorRoll(link::g_link, range, roll);
+}
+
 void CoopSeamFloorBuild() {
     link::FloorBuild(link::g_link);
 }

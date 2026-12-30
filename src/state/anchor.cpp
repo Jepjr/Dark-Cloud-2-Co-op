@@ -187,6 +187,26 @@ std::optional<Anchor> MakeTownAnchor(int town, std::string *why) {
     return anchor;
 }
 
+std::optional<Anchor> MakeFloorAnchor(int stage, int floor, std::string *why) {
+    std::optional<Anchor> anchor = MakeAnchor(why);
+    if (anchor) {
+        INIT_LOOP_ARG arg; // (editloop.cpp:1385-1391, TownMenuMove's, and its event)
+        arg.map_no = stage;
+        arg.floor_no = floor;
+        arg.event_no = 1010;
+        anchor->loop = LOOP_DUNGEON;
+        anchor->arg.assign(reinterpret_cast<const unsigned char *>(&arg), reinterpret_cast<const unsigned char *>(&arg) + sizeof arg);
+        anchor->count = 1;
+        anchor->spot.reset();
+        anchor->maps = MapNumbers{};
+    }
+    return anchor;
+}
+
+bool StartsOnFloor(const Anchor &anchor) {
+    return anchor.loop == LOOP_DUNGEON;
+}
+
 bool AreaMode(int loop_no) {
     return loop_no == LOOP_DUNGEON || loop_no == LOOP_EDIT;
 }

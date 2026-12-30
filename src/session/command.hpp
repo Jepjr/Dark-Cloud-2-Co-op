@@ -139,6 +139,7 @@ struct SeatedCommand {
     std::optional<Character> hero = std::nullopt; // its pick
     std::string              name = {};           // the profile it plays
     int                      town = 0;            // the town it starts in, should the leader's game name none by then (-1: none yet, a scene runs)
+    bool                     back = false;        // the player this seat had before, whose copy was gone: beside its friends again if they are on that floor still
     friend bool operator==(const SeatedCommand &, const SeatedCommand &) = default;
 };
 struct LeadCommand {

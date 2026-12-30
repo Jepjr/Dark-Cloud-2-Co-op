@@ -91,6 +91,9 @@ std::optional<Anchor> MakeAnchor(std::string *why);
 // The game as it stands now, between two steps, for a friend who starts from it in a town (s8-drop-in): the same document, and that
 // town's start as the game's own Continue makes it from a save (title.cpp: its mode's argument, the maps the scripts read).
 std::optional<Anchor> MakeTownAnchor(int town, std::string *why);
+// The same for one who comes back to its friends on a dungeon's floor: that save, begun on the floor as the world map's jump there begins it.
+std::optional<Anchor> MakeFloorAnchor(int stage, int floor, std::string *why);
+bool                  StartsOnFloor(const Anchor &anchor);
 
 // The document, mode, argument and DebugFlag, before the mode starts: what the copy's main loop takes as its next mode. False (why
 // said; nothing changed) when the document does not load.
