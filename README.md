@@ -5,6 +5,9 @@
 [![ChronicleTwo](https://img.shields.io/badge/ChronicleTwo-d81b691-blue?style=flat-square)](https://github.com/TheMoonPeople/ChronicleTwo/commit/d81b691b00f38214c9a2bc49ad9d091a663b7807)
 [![Disc](https://img.shields.io/badge/disc-PAL%20%7C%20USA-orange?style=flat-square)](#dark-cloud-2-co-op)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-lightgrey?style=flat-square)](#dark-cloud-2-co-op)
+[![Players](https://img.shields.io/badge/players-2-green?style=flat-square)](#known-issues)
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/G0E62AMQIX)
 
 Online co-op for Dark Cloud 2 (Dark Chronicle in Europe), for two players, on two PCs or in split screen on one. It is built on
 [ChronicleTwo](https://github.com/TheMoonPeople/ChronicleTwo), the PC port that TheMoonPeople are making from their
@@ -115,5 +118,7 @@ in this repository, so you can't build it from here.
 ChronicleTwo and its engine, Kazarov, are by TheMoonPeople. I direct the project and the code is written with Claude Code. The
 commit history here was tidied up from the working one: each commit holds its files as they are now, and its author date is
 the day that part was first merged.
+
+If you'd like to support the project: [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/G0E62AMQIX)
 
 <sub>Dark Cloud 2 is © Sony Interactive Entertainment and Level-5. This is a fan project, not affiliated with either.</sub>

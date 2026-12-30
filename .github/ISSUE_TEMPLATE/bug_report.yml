@@ -1,0 +1,71 @@
+name: Bug report
+description: Something went wrong while playing or setting up.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The logs from **every player** help the most: `log.txt` and the `logs` folder in each player's `Dark Cloud 2 Co-op` folder. They stay on your PC unless you attach them here.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release you're both on. It's on the Releases page you downloaded from.
+      placeholder: v0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: disc
+    attributes:
+      label: Which disc?
+      description: Both players need the same one.
+      options:
+        - USA (Dark Cloud 2)
+        - PAL (Dark Chronicle)
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How were you connected?
+      options:
+        - Friend code
+        - IP address
+        - Steam
+        - Split screen
+        - Single player
+        - Didn't get that far (setup or connecting)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. Say which player saw it (player 1 is the host).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How did it happen?
+      description: Where you both were and what each of you was doing just before. If you can make it happen again, the steps.
+      placeholder: |
+        1. Player 1 talks to a townsperson
+        2. Player 2 goes into a house
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Drag in `log.txt` and the `logs` folder (zipped) from every player, and `saves\crashes` if the game closed.
+    validations:
+      required: false
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Screenshots or a clip help a lot.
+    validations:
+      required: false
