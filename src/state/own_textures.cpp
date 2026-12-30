@@ -21,7 +21,6 @@
 #include "coop/state/load_record.hpp"
 #include "coop/state/own_words.hpp"
 #include "coop/state/picture_moves.hpp"
-#include "coop/state/pool_turns.hpp"
 #include "coop/state/texture_from.hpp"
 
 namespace {
@@ -48,7 +47,6 @@ struct OwnTextures {
     Free<mgTEXTURE_HASH> links;
 };
 OwnTextures g_own_textures;
-std::vector<OwnSlot> g_stand_ins; // LOCAL, lifetime: process. The slots StandInsFor filled on this copy; those that hold another since go at its next call, so never more than the pool's slots.
 
 constexpr char kOutline[] = "out_line2";
 
@@ -58,11 +56,6 @@ bool Live(const mgCTexture &texture) {
 
 std::string NameOf(const mgCTexture &texture) {
     return std::string(texture.name, strnlen(texture.name, sizeof texture.name));
-}
-
-// Whether the slot still holds the picture without pixels that was put there.
-bool Stands(const OwnSlot &slot) {
-    return slot.texture->image[0] == nullptr && slot.texture->block == slot.block && NameOf(*slot.texture) == slot.name;
 }
 
 // What is no own texture any more (the pool made again, a slot freed or used by the world since) is forgotten.
@@ -404,31 +397,6 @@ std::string coop::state::TextureKey(const mgCTexture &texture) {
     return KeyOf(NameOf(texture), texture.width, texture.height, texture.bpp, texture.block);
 }
 
-std::vector<mgCTexture *> coop::state::PoolOrder() {
-    const mgCTextureManager &pool = mgTexManager;
-    return pool.texture_stack != nullptr ? std::vector<mgCTexture *>(pool.texture_stack + pool.texture_num, pool.texture_stack + pool.texture_max) : std::vector<mgCTexture *>{};
-}
-
-void coop::state::OrderPool(const std::vector<mgCTexture *> &order, const std::vector<GiverTexture> &giver) {
-    std::vector<mgCTexture *> givers;
-    std::transform(giver.begin(), giver.end(), std::back_inserter(givers), [](const GiverTexture &one) { return reinterpret_cast<mgCTexture *>(static_cast<std::uintptr_t>(one.at)); });
-    const std::vector<mgCTexture *> out = FreeInOrder(PoolOrder(), order, std::move(givers));
-    std::copy(out.begin(), out.end(), mgTexManager.texture_stack + mgTexManager.texture_num);
-}
-
-std::vector<mgCTexture *> coop::state::OrderAsGiver(const std::vector<mgCTexture *> &order, int block, const std::vector<GiverTexture> &giver) {
-    std::vector<std::pair<mgCTexture *, mgCTexture *>> placed;
-    const mgCTextureBlock *const                       loaded = mgTexManager.GetTextureBlock(block);
-    for (mgCTexture *texture = loaded != nullptr ? loaded->texture : nullptr; texture != nullptr; texture = texture->next) {
-        const std::string key = TextureKey(*texture);
-        const auto        there = std::find_if(giver.begin(), giver.end(), [&](const GiverTexture &one) { return one.key == key; });
-        if (there != giver.end()) {
-            placed.emplace_back(texture, reinterpret_cast<mgCTexture *>(static_cast<std::uintptr_t>(there->at)));
-        }
-    }
-    return OrderFor(order, placed);
-}
-
 void coop::state::SlotsAsGiver(const std::vector<GiverTexture> &giver, LoadRecord &record) {
     const mgCTextureManager &pool = mgTexManager;
     record.pool = static_cast<std::uint16_t>(pool.texture_max);
@@ -444,69 +412,6 @@ void coop::state::SlotsAsGiver(const std::vector<GiverTexture> &giver, LoadRecor
         record.textures.push_back({static_cast<std::uint16_t>((one.at - first) / sizeof(mgCTexture)), static_cast<std::int16_t>(block), static_cast<std::uint16_t>(width),
                                    static_cast<std::uint16_t>(height), static_cast<std::uint8_t>(bpp), name});
     }
-}
-
-std::string coop::state::TexturesUnlike(int block, const std::vector<GiverTexture> &giver) {
-    const std::string of = " block " + std::to_string(block);
-    std::string       first;
-    int               count = 0;
-    for (const GiverTexture &one : giver) {
-        if (!one.key.ends_with(of)) {
-            continue;
-        }
-        const auto *const slot = reinterpret_cast<const mgCTexture *>(static_cast<std::uintptr_t>(one.at));
-        const auto *const pool = mgTexManager.texture_buf;
-        const bool        in = pool != nullptr && slot >= pool && slot < pool + mgTexManager.texture_max;
-        const std::string here = in && Live(*slot) ? TextureKey(*slot) : "nothing";
-        if (here != one.key && ++count == 1) {
-            first = one.key + ", here " + here;
-        }
-    }
-    return count > 0 ? std::to_string(count) + " textures, the first " + first : std::string();
-}
-
-void coop::state::StandInsFor(int block, const std::vector<GiverTexture> &giver) {
-    const auto named = [&](const std::string &name) {
-        const mgCTextureBlock *const loaded = mgTexManager.GetTextureBlock(block);
-        for (const mgCTexture *texture = loaded != nullptr ? loaded->texture : nullptr; texture != nullptr; texture = texture->next) {
-            if (NameOf(*texture) == name) {
-                return true;
-            }
-        }
-        return false;
-    };
-    std::erase_if(g_stand_ins, [](const OwnSlot &slot) { // (the pool may have been made again since)
-        const auto *const pool = mgTexManager.texture_buf;
-        return pool == nullptr || slot.texture < pool || slot.texture >= pool + mgTexManager.texture_max || !Stands(slot);
-    });
-    for (const GiverTexture &one : giver) {
-        char                   name[sizeof(mgCTexture::name)] = {};
-        texture_catalog::Entry entry;
-        int                    of = -1;
-        if (std::sscanf(one.key.c_str(), "texture %31s %dx%dx%d block %d", name, &entry.width, &entry.height, &entry.bpp, &of) != 5 || of != block || entry.bpp != 32 || named(name) ||
-            std::string(name).starts_with(kOutline)) {
-            continue;
-        }
-        std::vector<mgCTexture *> order = PoolOrder();
-        const auto                slot = std::find(order.begin(), order.end(), reinterpret_cast<mgCTexture *>(static_cast<std::uintptr_t>(one.at)));
-        if (slot == order.end()) {
-            continue; // (taken here: TexturesUnlike tells it)
-        }
-        std::iter_swap(order.begin(), slot);
-        OrderPool(order, giver);
-        entry.type = "texture";
-        entry.name = name;
-        entry.no_image = true;
-        entry.variants.resize(1);
-        if (const mgCTexture *const entered = MgTextureEnterCatalog(&mgTexManager, block, entry); entered != nullptr) {
-            g_stand_ins.push_back({entered, entered->block, NameOf(*entered)});
-            coop::LogLine("state: %s is left of a part taken off since on the giver's copy: a picture without pixels stands in its slot\n", one.key.c_str());
-        }
-    }
-}
-
-bool coop::state::StandIn(const mgCTexture &texture) {
-    return std::any_of(g_stand_ins.begin(), g_stand_ins.end(), [&](const OwnSlot &slot) { return slot.texture == &texture && Stands(slot); });
 }
 
 #include "texture_sources.ipp"
@@ -609,7 +514,7 @@ std::vector<coop::state::TextureSlot> coop::state::WorldTextureSlots(std::uint16
     for (int i = 0; i < textures.texture_max; ++i) {
         const mgCTexture &texture = textures.texture_buf[i];
         const std::string name = Unnumbered(NameOf(texture));
-        if (!Live(texture) || Own(&texture) || BodySlot(&texture) || StandIn(texture) || name.size() > kMostTextureName || texture.width <= 0 || texture.height <= 0) {
+        if (!Live(texture) || Own(&texture) || BodySlot(&texture) || name.size() > kMostTextureName || texture.width <= 0 || texture.height <= 0) {
             continue;
         }
         out.push_back({static_cast<std::uint16_t>(i), texture.block, static_cast<std::uint16_t>(texture.width), static_cast<std::uint16_t>(texture.height),

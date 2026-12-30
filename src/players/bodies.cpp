@@ -38,7 +38,6 @@
 #include "coop/players/body_rooms.hpp"
 #include "coop/players/body_steps.hpp"
 #include "coop/players/load_steps.hpp"
-#include "coop/players/body_turns.hpp"
 #include "coop/players/bank_order.hpp"
 #include "coop/players/comes_in.hpp"
 #include "coop/players/downs.hpp"

@@ -133,7 +133,6 @@ void OwnWordsMade(const PicturesMade &pictures, std::vector<KeptWord> &kept);
 struct GiverTexture {
     std::uint64_t              at;
     std::string                key;
-    bool                       stand_in = false;
     std::optional<PictureFrom> from; // the document it can be made from
 };
 std::vector<GiverTexture> TexturesOf(SideReader in);

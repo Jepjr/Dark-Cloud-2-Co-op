@@ -33,10 +33,8 @@ struct Thing {
     std::uint64_t     at;
     std::string       key;
     std::vector<Word> words; // the same count for a kind
-    bool              stand_in = false; // a texture without its pixels here (own_textures.hpp): none of its words is another copy's
 };
 
-constexpr std::uint32_t kStandIn = 1u << 31; // in a thing's own words: the giver's is a stand-in
 constexpr std::uint64_t kWhole = ~std::uint64_t{0};
 // A texture's TEX0: TBP0 (bits 0 to 13) and CBP (37 to 50) hold the key this copy's texture registry gave it (mg_texture.cpp Register).
 constexpr std::uint64_t kTex0Key = 0x3FFFull | (0x3FFFull << 37);
@@ -219,9 +217,7 @@ std::vector<Thing> Things(const SetRanges &set, coop::state::WordsTook *took = n
         if (texture.block < 0 || texture.name[0] == '\0' || coop::state::OwnTexture(&texture)) { // (an own menu's: in no state)
             continue;
         }
-        Thing thing{kTexture, At(&texture), coop::state::TextureKey(texture), TextureWords(texture)};
-        thing.stand_in = coop::state::StandIn(texture);
-        out.push_back(std::move(thing));
+        out.push_back({kTexture, At(&texture), coop::state::TextureKey(texture), TextureWords(texture)});
     }
     for (const dc2::text::MessageTable *holder : g_holders) { // (a window gone, its memory another's: no table's address there)
         const auto table = set.Holds(holder) ? g_tables.find(Read(At(holder))) : g_tables.end();
@@ -288,7 +284,7 @@ coop::state::WordsTook coop::state::OwnWordsTake(const SetRanges &set, SideWrite
     for (const Thing &thing : things) {
         out.Word(thing.kind);
         out.Word(thing.at);
-        out.Word(OwnOf(set, thing) | (thing.stand_in ? kStandIn : 0));
+        out.Word(OwnOf(set, thing));
         out.Text(thing.key);
         if (thing.kind == kTexture) {
             const auto from = coop::state::PictureFromOf(reinterpret_cast<const mgCTexture *>(static_cast<std::uintptr_t>(thing.at)));
@@ -318,7 +314,7 @@ std::vector<coop::state::GiverTexture> coop::state::TexturesOf(SideReader in) {
     for (std::size_t left = in.Count(32); left > 0 && in.ok; --left) {
         Told one = ReadTold(in);
         if (one.kind == kTexture) {
-            out.push_back({one.at, std::move(one.key), (one.own & kStandIn) != 0, std::move(one.from)});
+            out.push_back({one.at, std::move(one.key), std::move(one.from)});
         }
     }
     return out;
@@ -371,13 +367,12 @@ void coop::state::OwnWordsCheck(const SetRanges &set, SideReader &in, LeftOut &l
             continue;
         }
         const Thing &thing = found->second;
-        const bool whole = thing.stand_in || (own & kStandIn) != 0;
-        if (!whole && (own & ~std::uint64_t{OwnOf(set, thing)}) != 0) {
+        if ((own & ~std::uint64_t{OwnOf(set, thing)}) != 0) {
             refused.push_back(key + ": not loaded on this copy");
             continue;
         }
         for (std::size_t i = 0; i < thing.words.size(); ++i) {
-            if (whole || (own >> i & 1) != 0) {
+            if ((own >> i & 1) != 0) {
                 kept.push_back({thing.words[i].at, thing.words[i].mask, Read(thing.words[i].at)});
             }
         }

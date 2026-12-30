@@ -16,7 +16,6 @@
 #include "coop/core/log_line.hpp"
 #include "coop/players/game_api.hpp"
 #include "coop/players/players.hpp"
-#include "coop/state/own_textures.hpp"
 #include "coop/state/own_words.hpp"
 
 namespace coop {
@@ -114,16 +113,9 @@ void ClearAway() {
     Command(EVENT_EXT_SPHIDA_INIT).Run();
 }
 
-// The block of the scene's textures a part has its own in; -1: none.
-int BlockOf(const EventLoad &load) {
-    return load.chara == kCoursePicture ? DngMainScene->event_texb + kPictureSlot : load.chara == kCourseHole ? -1 : DngMainScene->GetCharaTexb(load.chara);
-}
-
-// What the load counts on from: the numbers of the two memories, and the pool's free slots as each part is entered.
+// What the load counts on from: the numbers of the two memories.
 struct Stood {
-    state::ArenaCounts                     monsters, course;
-    std::vector<std::vector<mgCTexture *>> pools;
-    const state::GiverArenas              *giver = nullptr; // whose those are, as a load counts on from them
+    state::ArenaCounts monsters, course;
 };
 
 bool LoadPart(const EventLoad &load) {
@@ -149,19 +141,15 @@ bool LoadOnce(const std::vector<EventLoad> &course, const Stood *from, Stood &st
         state::CountFrom(monsters, from->monsters);
         state::CountFrom(own, from->course);
     }
-    stood = {state::CountsOf(monsters), state::CountsOf(own), {}};
+    stood = {state::CountsOf(monsters), state::CountsOf(own)};
     Command(EVENT_EXT_DEL_MONSTER).Run();
     scene->battle_area.battle_clear = true; // (this floor's own monsters went for it: that is no clearing of it, which would begin its scene here)
     Command(EVENT_EXT_ASSIGN_STACK).Number(kCourseStack).Run();
     Command(EVENT_EXT_CLEAR_STACK).Number(kCourseStack).Run();
     ResetCourseLoads(); // (noted again as they load)
     bool all = true;
-    for (std::size_t i = 0; i < course.size(); ++i) {
-        if (from != nullptr) {
-            state::OrderPool(from->pools[i], from->giver->textures());
-        }
-        stood.pools.push_back(state::PoolOrder());
-        all = LoadPart(course[i]) && all;
+    for (const EventLoad &load : course) {
+        all = LoadPart(load) && all;
     }
     for (const EventLoad &load : course) { // (till the state is in nobody plays on it, nor sees it)
         if (load.chara >= 0 && load.mode == 0) {
@@ -174,18 +162,6 @@ bool LoadOnce(const std::vector<EventLoad> &course, const Stood *from, Stood &st
         sphida->play_flag = 0;
     }
     return all && GetSphidaPtr() != nullptr;
-}
-
-std::string Unlike(const std::vector<EventLoad> &course, const state::GiverArenas &giver) {
-    std::string out = giver.Unlike(DngMainScene->GetStack(kCourseStack));
-    for (const EventLoad &load : course) {
-        if (const int block = BlockOf(load); block >= 0) {
-            if (const std::string what = state::TexturesUnlike(block, giver.textures()); !what.empty()) {
-                out += (out.empty() ? "" : "; ") + what;
-            }
-        }
-    }
-    return out;
 }
 
 } // namespace
@@ -251,7 +227,7 @@ bool CourseLoadsSound(const std::vector<EventLoad> &course) {
 bool CourseAlike(const std::vector<EventLoad> &course, const state::GiverArenas &giver) {
     const std::vector<EventLoad> here = CourseLoadsNow();
     return std::ranges::equal(here, course, [](const EventLoad &a, const EventLoad &b) { return std::string_view(a.path) == b.path && a.mode == b.mode; }) &&
-           Unlike(course, giver).empty();
+           giver.Unlike(DngMainScene->GetStack(kCourseStack)).empty();
 }
 
 void LoadCourseAsGiver(const std::vector<EventLoad> &course, const state::GiverArenas &giver) {
@@ -264,20 +240,14 @@ void LoadCourseAsGiver(const std::vector<EventLoad> &course, const state::GiverA
     const void   *monsters = DngMainScene->GetStack(kMonsterStack), *own = DngMainScene->GetStack(kCourseStack);
     Stood         stood, again;
     bool          loaded = LoadOnce(course, nullptr, stood);
-    std::string   unlike = loaded ? Unlike(course, giver) : std::string();
+    std::string   unlike = loaded ? giver.Unlike(own) : std::string();
     if (loaded && !unlike.empty()) {
         const std::optional<state::ArenaCounts> below = state::CountsToLoadFrom(stood.monsters, giver.AheadOf(monsters)), from = state::CountsToLoadFrom(stood.course, giver.AheadOf(own));
         if (below && from) {
             stood.monsters = *below;
             stood.course = *from;
-            for (std::size_t i = 0; i < course.size(); ++i) {
-                if (const int block = BlockOf(course[i]); block >= 0) {
-                    stood.pools[i] = state::OrderAsGiver(stood.pools[i], block, giver.textures());
-                }
-            }
-            stood.giver = &giver;
             loaded = LoadOnce(course, &stood, again);
-            unlike = loaded ? Unlike(course, giver) : std::string();
+            unlike = loaded ? giver.Unlike(own) : std::string();
         }
     }
     EventScene = events;

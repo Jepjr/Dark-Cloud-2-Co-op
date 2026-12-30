@@ -20,7 +20,7 @@ std::vector<coop::state::PoolPicture> PicturesHere() {
         const mgCTexture &texture = mgTexManager.texture_buf[i];
         if (Live(texture)) { // (an own menu's too: it may hold a slot; its pixels are no giver's)
             out.push_back({reinterpret_cast<std::uintptr_t>(&texture), coop::state::TextureKey(texture),
-                           !Own(&texture) && !coop::state::StandIn(texture) && coop::state::PictureCanMove(&texture)});
+                           !Own(&texture) && coop::state::PictureCanMove(&texture)});
         }
     }
     return out;
@@ -137,7 +137,7 @@ std::vector<coop::state::PictureDue> coop::state::PicturesCheck(const std::vecto
     for (const PictureMoves::Enter &enter : moves.enters) {
         const GiverTexture &one = giver[enter.giver];
         const auto          parts = KeyPartsOf(one.key);
-        if (one.stand_in || SlotAt(one.at) == nullptr || !parts || mgTexManager.GetTextureBlock(parts->block) == nullptr) {
+        if (SlotAt(one.at) == nullptr || !parts || mgTexManager.GetTextureBlock(parts->block) == nullptr) {
             continue; // (refused by name, as any that is not told here)
         }
         out.push_back({one.at, parts->name, parts->block, enter.from.value_or(0), enter.from ? PictureSource{} : sources[enter.giver]});

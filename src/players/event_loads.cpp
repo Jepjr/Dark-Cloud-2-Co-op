@@ -19,7 +19,6 @@
 #include "coop/players/players.hpp"
 #include "coop/players/taker.hpp"
 #include "coop/seam/coop_seam.hpp"
-#include "coop/state/own_textures.hpp"
 #include "coop/state/own_words.hpp"
 
 namespace coop {
@@ -65,11 +64,9 @@ void LetGo(const std::vector<EventLoad> &loads) {
     }
 }
 
-// What a load counts on from: the numbers of its event's memory and of its stack, and the pool's free slots as each character is entered.
+// What a load counts on from: the numbers of its event's memory and of its stack.
 struct Stood {
-    state::ArenaCounts                     memory, counts;
-    std::vector<std::vector<mgCTexture *>> pools;
-    const state::GiverArenas              *giver = nullptr; // whose those are, as a load counts on from them
+    state::ArenaCounts memory, counts;
 };
 
 // One event's, with its room in the scene (WithEventRoom).
@@ -82,7 +79,7 @@ bool LoadOnce(PlayerNo player, const std::vector<EventLoad> &loads, const Stood 
         state::CountFrom(memory, from->memory);
         state::CountFrom(scene->GetStack(stack), from->counts);
     }
-    stood = {state::CountsOf(memory), state::CountsOf(scene->GetStack(stack)), {}};
+    stood = {state::CountsOf(memory), state::CountsOf(scene->GetStack(stack))};
     if (!EventRoomAnew(player)) {
         return false;
     }
@@ -90,12 +87,7 @@ bool LoadOnce(PlayerNo player, const std::vector<EventLoad> &loads, const Stood 
     scene->ClearStack(stack);
     CScene *const events = std::exchange(EventScene, scene);
     bool          all = true;
-    for (std::size_t i = 0; i < loads.size(); ++i) {
-        if (from != nullptr) {
-            state::OrderPool(from->pools[i], from->giver->textures());
-        }
-        stood.pools.push_back(state::PoolOrder());
-        EventLoad  load = loads[i];
+    for (EventLoad load : loads) {
         const auto file = dc2::event::ReadFile(std::string("/") + load.path); // (from the data's root: this copy's own directory now is no matter)
         auto      *pack = reinterpret_cast<u32 *>(file.Bytes().data());
         char      *name[] = {load.name};
@@ -106,14 +98,7 @@ bool LoadOnce(PlayerNo player, const std::vector<EventLoad> &loads, const Stood 
 }
 
 std::string Unlike(PlayerNo player, const std::vector<EventLoad> &loads, const state::GiverArenas &giver) {
-    std::string out = giver.Unlike(EventRoomArenas(player).front());
-    out += giver.Unlike(DngMainScene->GetStack(loads.front().stack));
-    for (const EventLoad &load : loads) {
-        if (const std::string what = state::TexturesUnlike(DngMainScene->GetCharaTexb(load.chara), giver.textures()); !what.empty()) {
-            out += (out.empty() ? "" : "; ") + what;
-        }
-    }
-    return out;
+    return giver.Unlike(EventRoomArenas(player).front()) + giver.Unlike(DngMainScene->GetStack(loads.front().stack));
 }
 
 std::vector<EventLoad> Of(int number, const std::vector<EventLoad> &loads) {
@@ -141,10 +126,6 @@ void LoadAsGiver(PlayerNo player, const std::vector<EventLoad> &loads, const sta
         if (room && from) {
             stood.memory = *room;
             stood.counts = *from;
-            for (std::size_t i = 0; i < loads.size(); ++i) {
-                stood.pools[i] = state::OrderAsGiver(stood.pools[i], DngMainScene->GetCharaTexb(loads[i].chara), giver.textures());
-            }
-            stood.giver = &giver;
             loaded = LoadOnce(player, loads, &stood, again);
             unlike = loaded ? Unlike(player, loads, giver) : std::string();
         }

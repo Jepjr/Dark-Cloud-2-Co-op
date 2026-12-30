@@ -1,4 +1,5 @@
-// event_loads.hpp: what a player's own event has loaded, for one who comes to its floor meanwhile (s10-own-event). Jep, 2026-12-23.
+// event_loads.hpp: needed where a friend comes to a floor while a player's own event runs there (a chest, a circle, a menu): its copy never loaded that
+// event's characters, and no state carries a model's document. What such an event has loaded (s10-own-event). Jep, 2026-12-23.
 // An own event has no end while its player reads a question or picks in its menu, so nobody may wait for it. All of a running event is in
 // the state (its slot, its script) but the files it loaded: each copy has only its own. So the comer loads the same characters itself, in
 // the event's order, before the state is put, as it does a body (body_as_giver.ipp: a first load says how far the giver's numbers are ahead, a second counts from there). One

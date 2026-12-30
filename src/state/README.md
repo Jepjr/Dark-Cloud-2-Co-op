@@ -91,7 +91,7 @@ arena block is mapped at a pinned place (`arena_pin`), so an address means the s
   said. In a row with DC2_ROW_TURNS_LOOK=1 the log counts handles left in the exe's own words: 0, or the list there lacks a place. That look sees no heap, no
   handle that has a record's number alone, and none that lies across a page's edge. Row test_come_along_at_once_floor.
 - **A body the giver loaded since** (`GiverArenas`, s8-weapon-away): how far its arenas' numbers are ahead of this copy's after the same
-  load, and which slot of the texture pool each of its textures has (`OrderAsGiver`), so that a second load gives the giver's.
+  load, so that a second load gives the giver's. Its pictures may lie in other slots: they are moved in the put's frame, as any (`pictures_put`).
 - **Taken in under 10 ms** (`snapshot_prep`, s8-desync-repair; DC1's jointake and coop-prepguard): first two threads beside the game read
   the arenas' pages, start Windows' write watch on them (`image` MapAt, WrittenPages) and test them; the take then tests only those not
   zero there or written since. Their reads hold the arenas' map guard, which Kazarov's arena.cpp holds alone while a block's pages are

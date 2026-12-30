@@ -1,4 +1,5 @@
-// course_loads.hpp: what a floor's clear event loaded for its Spheda course, for one who comes to that floor later (spheda-late). Internal to players.
+// course_loads.hpp: needed where a friend comes to a floor whose Spheda course stands: its copy never loaded that course's models, and no state carries a
+// model's document. What the floor's clear event loaded for it (spheda-late). Internal to players.
 // Jep, 2026-12-28.
 // The course is the floor's: the game's Spheda object, its panel's picture, the two balls, the pin's two parts and the hole's collision lie in the
 // scene's memory 4 (minigame.luau set_up_sphida_course), and a copy that was not here as the floor was cleared has none of them. So it loads them itself

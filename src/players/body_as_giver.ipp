@@ -69,10 +69,11 @@ std::vector<const mgCMemory *> ArenasOf(const MenuStorage &storage) {
     return out;
 }
 
-// What of a body here is not as the giver's: each of its arenas' loaded records, and its textures' slots. None: empty.
+// What of a body here is not as the giver's: each of its arenas' loaded records. Its pictures may lie in any slot: the put moves them (state
+// own_textures.hpp PicturesPut). None: empty.
 std::string Unlike(const MenuStorage &storage, const state::GiverArenas &giver) {
     const std::vector<const mgCMemory *> all = ArenasOf(storage);
-    std::string                          out = state::TexturesUnlike(storage.texb, giver.textures());
+    std::string                          out;
     for (std::size_t i = 0; i < all.size(); ++i) {
         if (const std::string what = giver.Unlike(all[i]); !what.empty()) {
             out += (out.empty() ? "" : "; ") + (i == 0 ? std::string("buffer") : "stack " + std::to_string(i - 1)) + ": " + what;
@@ -131,11 +132,9 @@ bool SameFiles(const Worn &a, const Worn &b) {
     return FilesOf(a, town) == FilesOf(b, town);
 }
 
-// What a load counts on from: each arena's counters, and the texture pool's free slots in their order.
+// What a load counts on from: each arena's counters.
 struct Stood {
     std::vector<state::ArenaCounts> arenas;
-    std::vector<mgCTexture *>       pool;
-    std::shared_ptr<const state::GiverArenas> giver{}; // whose numbers and slots those are, as a load counts on from them
 };
 
 // The player's scene entry i where it is held now (Body::Entries); nullptr: nobody holds any.
@@ -353,14 +352,11 @@ bool LoadAs(PlayerNo player, const Worn &worn, bool keeps, Way way, const Stood 
     dc2::character::PrepareUnitReload(*scene);
     mgTexManager.DeleteBlock(storage->texb);
     const std::vector<const mgCMemory *> arenas = ArenasOf(*storage);
-    struct FarEnd { // (its textures from the pool's far end, as every body's: BodyTexturesIn; the order below is of those)
+    struct FarEnd { // (its textures from the pool's far end, as every body's: BodyTexturesIn)
         FarEnd() { state::BodyTexturesIn(); }
         ~FarEnd() { state::BodyTexturesOut(); }
     } const far_end;
-    if (from != nullptr) {
-        state::OrderPool(from->pool, from->giver->textures());
-    }
-    stood = {{}, state::PoolOrder(), {}};
+    stood.arenas.clear();
     for (std::size_t i = 0; i < arenas.size(); ++i) {
         if (from != nullptr) {
             state::CountFrom(arenas[i], from->arenas[i]);
@@ -430,15 +426,14 @@ void RosterFollows(PlayerNo player) {
     }
 }
 
-// How far one player's body has come. The first load by a way says how far the giver's numbers are ahead, the second counts from there; a third where
-// a texture's slot was another due body's until that one was loaded too. Each is looked at in the next call: the look takes some 6 ms of its own.
+// How far one player's body has come. The first load by a way says how far the giver's numbers are ahead, the second counts from there. Each is looked
+// at in the next call: the look takes some 6 ms of its own.
 struct Try {
     int                  was = -1; // the hero here before
     int                  way = 0;  // of the two, the likelier first
     int                  loads = 0;
     bool                 look = false;      // loaded, and not looked at yet
     bool                 loaded = false;    // ... and it came whole
-    bool                 held_slot = false; // the third load asked for
     double               ms = 0;
     Stood                stood; // what the last load stood at
     std::optional<Stood> from;  // the next load counts from here (after it, till it is looked at: it did)
@@ -511,9 +506,6 @@ void LoadOnce(const BodiesToLoad &bodies, Tries &tries, PlayerNo player, Way way
     if (out) {
         OutAgain(player, row);
     }
-    if (const std::optional<MenuStorage> storage = StorageOf(player); t.from && storage) {
-        state::StandInsFor(storage->texb, bodies.arenas->textures());
-    }
     ++t.loads;
     t.look = true;
     t.ms += MsFrom(began);
@@ -529,10 +521,7 @@ void LookAt(BodiesToLoad &bodies, Tries &tries, PlayerNo player, const HeroChang
     const std::optional<MenuStorage> storage = StorageOf(player);
     const bool                       whole = t.loaded && storage;
     const std::string                unlike = whole ? Unlike(*storage, *bodies.arenas) : "no load";
-    bool                             more_due = false, again = false; // another body is due too; the next load goes by this way
-    for (PlayerNo each : AllPlayers()) {
-        more_due = more_due || (each != player && bodies.due[each.row()]);
-    }
+    bool                             again = false; // the next load goes by this way
     t.look = false;
     if (whole && !unlike.empty() && !t.from) {
         const std::vector<const mgCMemory *> arenas = ArenasOf(*storage);
@@ -545,17 +534,12 @@ void LookAt(BodiesToLoad &bodies, Tries &tries, PlayerNo player, const HeroChang
         if (!again) {
             Say("players: player %d's body did not come by %s on the giver's copy: it made fewer allocations in all", player.number(), by);
         }
-    } else if (whole && !unlike.empty() && !t.held_slot && more_due && !state::TexturesUnlike(storage->texb, bodies.arenas->textures()).empty()) {
-        t.held_slot = again = true;
     }
     if (again) {
-        t.stood.pool = state::OrderAsGiver(t.stood.pool, storage->texb, bodies.arenas->textures());
-        t.stood.giver = bodies.arenas;
         t.from = t.stood;
     } else if (!unlike.empty()) {
         Say("players: player %d's body by %s is not the giver's: %s", player.number(), by, unlike.c_str());
         t.from.reset();
-        t.held_slot = false;
         again = ++t.way < 2;
         if (!again && !t.loaded) { // (a body whole whatever came: this copy plays on with it till a state goes in)
             LoadOnce(bodies, tries, player, Way::kAreaStart, game);
@@ -586,17 +570,12 @@ bool MovedLoad(BodiesToLoad &bodies, Tries &tries, const HeroChange &game) {
     tries.moved = RoomsAsGiver(bodies);
     bodies.rooms = false;
     const auto moved = [&](PlayerNo player) { return tries.moved[static_cast<std::size_t>(player.row())]; };
-    for (PlayerNo player : AllPlayers()) { // (one's textures may have to go where another's stood)
-        if (const std::optional<MenuStorage> storage = StorageOf(player); moved(player) && storage) {
-            mgTexManager.DeleteBlock(storage->texb);
-        }
-    }
     for (PlayerNo player : AllPlayers()) {
         if (moved(player) && bodies.due[player.row()]) {
             LoadOnce(bodies, tries, player, WayOf(tries, player, GiverOf(bodies.worn, player).worn), game);
         }
     }
-    for (PlayerNo player : AllPlayers()) { // (last: what it takes of the pool is after what is the giver's)
+    for (PlayerNo player : AllPlayers()) {
         if (moved(player) && !bodies.due[player.row()]) {
             OwnHeroAgain(player, wore[static_cast<std::size_t>(player.row())], game);
         }
@@ -604,14 +583,14 @@ bool MovedLoad(BodiesToLoad &bodies, Tries &tries, const HeroChange &game) {
     return std::any_of(tries.moved.begin(), tries.moved.end(), [](bool one) { return one; });
 }
 
-// The bodies due, as the rule of whose turn it is asks for them (body_turns.hpp).
-turns::Turns TurnsNow(const BodiesToLoad &bodies, const Tries &tries) {
-    turns::Turns out{};
+// The next body due whose last load is still to be looked at (look), or that may be loaded.
+std::optional<PlayerNo> NextDue(const BodiesToLoad &bodies, const Tries &tries, bool look) {
     for (PlayerNo player : AllPlayers()) {
-        const std::size_t row = static_cast<std::size_t>(player.row());
-        out[row] = {bodies.due[player.row()], tries.of[row].look, tries.of[row].loads};
+        if (bodies.due[player.row()] && tries.of[static_cast<std::size_t>(player.row())].look == look) {
+            return player;
+        }
     }
-    return out;
+    return std::nullopt;
 }
 
 } // namespace
@@ -675,10 +654,10 @@ bool LoadBodiesAsGiver(BodiesToLoad &bodies, const HeroChange &game) {
         said();
         return true; // (the rest in the next frames)
     }
-    if (const std::optional<PlayerNo> next = turns::NextToLook(TurnsNow(bodies, tries))) { // (one look a call, then one load)
+    if (const std::optional<PlayerNo> next = NextDue(bodies, tries, true)) { // (one look a call, then one load)
         LookAt(bodies, tries, *next, game);
     }
-    if (const std::optional<PlayerNo> next = turns::NextToLoad(TurnsNow(bodies, tries))) {
+    if (const std::optional<PlayerNo> next = NextDue(bodies, tries, false)) {
         LoadOnce(bodies, tries, *next, WayOf(tries, *next, GiverOf(bodies.worn, *next).worn), game);
     }
     if (std::any_of(std::begin(bodies.due), std::end(bodies.due), [](bool one) { return one; })) {

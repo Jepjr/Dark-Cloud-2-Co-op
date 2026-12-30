@@ -63,15 +63,7 @@ void OwnTexturesGone();
 // (s9-meet), and has no pixels of a file: any outline of that block is the same thing.
 std::string TextureKey(const mgCTexture &texture);
 
-// The pool's order for a body loaded twice (players LoadBodiesAsGiver): its free slots, the next first; and, of a block loaded with
-// the pool in that order, the order that gives each texture the slot the giver's copy of it has.
-// The two loads are frames apart: OrderPool keeps each free slot at its turn, and a turn whose slot is held now takes one nobody has on the giver's copy (pool_turns.hpp).
 struct GiverTexture;
-std::vector<mgCTexture *> PoolOrder();
-void                      OrderPool(const std::vector<mgCTexture *> &order, const std::vector<GiverTexture> &giver);
-std::vector<mgCTexture *> OrderAsGiver(const std::vector<mgCTexture *> &order, int block, const std::vector<GiverTexture> &giver);
-// The giver's textures of that block that are not in their slots here, the first told; none: empty.
-std::string TexturesUnlike(int block, const std::vector<GiverTexture> &giver);
 
 // The giver's pictures this copy lacks, or has in another slot (pictures-by-name): a picture of a place its player was in before stays in the
 // table for as long as the game likes, so two copies that came to a place by different ways never had the same table, and loading that place
@@ -99,17 +91,11 @@ void PicturesPut(const std::vector<PictureDue> &due);
 struct LoadRecord;
 void SlotsAsGiver(const std::vector<GiverTexture> &giver, LoadRecord &record);
 
-// After a body's whole load here: what the giver's block has under a name that load entered none of is left of a part taken off
-// since (new shoes are loaded beside the old ones: menuchr.cpp:5305). No part worn draws it. Its slot is taken by a picture without
-// pixels; the game's next load of that name finds it another picture and enters its own there (mg_texture.cpp EnterCatalog).
-void StandInsFor(int block, const std::vector<GiverTexture> &giver);
-bool StandIn(const mgCTexture &texture);
-
 // A place's textures by name (s9-texture-map-jump). A texture takes the pool's next free slot as it is entered, so where a place's
 // textures lie follows each copy's load history: a town reached by a map jump has its map's textures in the slots the map before freed,
 // last freed first (editloop.cpp EditMapJump frees it inside the load), and one loaded fresh by a mode change has them in order behind
 // the town's own (job 77080: the station's textures backwards on one copy, forwards on the other, the state refused). The place's load
-// record carries its world textures by slot (WorldTextureSlots, at the record's end: none of a body's or an own menu's, nor a stand-in),
+// record carries its world textures by slot (WorldTextureSlots, at the record's end: none of a body's or an own menu's),
 // and a load that counts from a group's record enters each texture named there into that slot (TexturesNamed, CoopSeamTextureEnters):
 // the comer's textures lie where the stander's do, by whatever way each came. A texture the record does not name takes the highest
 // free slot it names for nothing (a fresh load's card, nowload.cpp: out of the way of what the place enters next, from the lowest).
