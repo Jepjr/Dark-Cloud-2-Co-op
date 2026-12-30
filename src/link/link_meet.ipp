@@ -286,6 +286,25 @@ bool OwnEventHere(const Link &l) {
     return std::any_of(players.begin(), players.end(), [&](PlayerNo player) { return l.start.own.Has(player) && HasEvent(player); });
 }
 
+// Each frame, before its input: whether this copy's screen stays black, its player at rest, for the friends' world to come (session arrival_hold.hpp).
+void HoldArrival(Link &l) {
+    const session::ArrivalHold::Now at{
+        .stands = l.standings.own().place != 0,
+        .asks = MeetingWith(l).has_value(),
+        .offered = l.arrival && l.rejoin && l.arrival->head(),
+        .refused = l.again.Held() || l.refusals > 0,
+        .scene = l.scene || EventTakerNow() || OwnEventHere(l),
+        .takes = !l.load && !l.behind && l.lockstep->Takes(*LowestOf(l.start.own)),
+    };
+    const long long now = transport::Endpoint::NowMs();
+    const bool      on = l.hold.Step(now, at);
+    ui::ArrivalBlackSet(l.hold.black());
+    if (std::exchange(l.hold_said, on) != on) {
+        coop::LogTold(g_told, "row: link arrival hold=" + std::to_string(on ? 1 : 0) + " ms=" + std::to_string(now - l.hold.since_ms()) + " black=" + std::to_string(l.hold.black()) + " asks=" + std::to_string(at.asks) +
+                                  " offered=" + std::to_string(at.offered) + " refused=" + std::to_string(at.refused) + " scene=" + std::to_string(at.scene) + " next=" + std::to_string(l.lockstep->Next()));
+    }
+}
+
 // Each frame of an ask not done yet: whether it goes on (session who_serves.hpp AskEnds).
 void MeetingFrame(Link &l) {
     if (!l.meeting || !l.arrival || !l.rejoin) {

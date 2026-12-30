@@ -209,6 +209,15 @@ inline constexpr float kMenuHelpRoom = 240.0f; // (menucls1.cpp MsgPreset MENU_S
 std::string MenuHelpNow();
 // The save screen's own window for what it has to tell, with a line of ours (menu_save.cpp Notice, without its button: no press goes on from it).
 void SaveNotice(const char *words);
+// Drawn as it ends, last of the place's frame: the game's own black over it while an arrival is held (ArrivalBlackSet, each frame: link HoldArrival), then its own fade in, as the
+// game brings a place in (editloop.cpp EditInit's 30 frames).
+struct ArrivalBlackOver {
+    ArrivalBlackOver() = default;
+    ArrivalBlackOver(const ArrivalBlackOver &) = delete;
+    ArrivalBlackOver &operator=(const ArrivalBlackOver &) = delete;
+    ~ArrivalBlackOver();
+};
+void ArrivalBlackSet(bool on);
 // The game's system sounds a box of ours makes, as its menus make them.
 enum class Se { Cursor, Decide, Cancel, Refused, Window, PutDown };
 void Sound(Se sound);

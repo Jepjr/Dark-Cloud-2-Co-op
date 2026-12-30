@@ -90,6 +90,7 @@ void CoopSeamViewHudDraw(void (*draw)(mgCTextureManager *, SV_CONFIG_OPTION *), 
         draw(tex_man, config);
         return;
     }
+    const ui::ArrivalBlackOver black; // (a floor's: over its fade and its HUD)
     LockOnsBegin();
     const bool in = MemberViewEnter(*view);
     if (in) {

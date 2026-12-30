@@ -684,6 +684,7 @@ void CoopSeamTownFadeDraw(void (*once)()) {
         EventViewOut();
         return;
     }
+    const ui::ArrivalBlackOver black; // (over whatever fade the place has, as this returns)
     g_door_fade.hidden = DoorFadeHidden(g_door_fade.hidden, taker, view, SceneShown(), scene->fade.alpha <= 0.0f);
     if (!g_door_fade.hidden) {
         once();

@@ -1182,6 +1182,32 @@ void MenuHelp(const char *words) {
     }
 }
 
+namespace {
+// LOCAL, lifetime: process. This copy's own cover while an arrival is held, and its fade in after: never the scene's, which is the group's.
+CFadeInOut g_arrival_black;
+bool       g_arrival_held = false; // LOCAL, lifetime: process. (the same)
+} // namespace
+
+void ArrivalBlackSet(bool on) {
+    constexpr int kIn = 30; // (EditInit's)
+    if (on) {
+        g_arrival_black.FadeOut(1, 0.0f, 0.0f, 0.0f);
+        g_arrival_black.alpha = 128.0f;
+    } else if (g_arrival_held) {
+        g_arrival_black.FadeIn(kIn);
+    }
+    g_arrival_held = on;
+}
+
+ArrivalBlackOver::~ArrivalBlackOver() {
+    if (g_arrival_held || g_arrival_black.alpha > 0.0f) {
+        g_arrival_black.Draw();
+        if (!g_arrival_held) {
+            g_arrival_black.FadeStep();
+        }
+    }
+}
+
 void SaveNotice(const char *words) {
     CDC2Mes &mes = *MenuDCMsg[2];
     mes.MsgPreset(MENU_SCRIPT_MES_DEFAULT, LanguageCode);

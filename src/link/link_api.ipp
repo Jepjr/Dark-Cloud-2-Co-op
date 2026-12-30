@@ -339,6 +339,7 @@ void CloseEnded(Link &l) {
 Closed Close(const char *why, bool ending, session::LeaveWhy leave, long long answers_ms) {
     Closed closed;
     ResetOwnStaticsPending();
+    ui::ArrivalBlackSet(false); // (closed while an arrival was held: the place is shown)
     state::LoadRecordCounts(nullptr); // (closed inside a load: the rest of it counts from its own history; noted still, as every load)
     g_link.words = {};
     SayWaitingNotice({}); // (nobody waited for once the link is gone)

@@ -82,6 +82,7 @@ void CoopSeamFramePads() {
     link::FormsBack(l);
     link::EditorsBack(l);
     if (link::StateReturn(l)) { // (back where it stood, by the group's state: the frame in the tick rows is the group's)
+        l.hold.WorldIn();
         return;
     }
     if (link::SessionCloseDue()) { // its first player's ended taken, the frame that freed it stepped (s7-leave-release); an ending's movie played
@@ -98,6 +99,7 @@ void CoopSeamFramePads() {
     }
     link::KeepScene(l); // (between two steps, before anything of the next frame is said)
     link::StandingFrame(l); // (first: who offers and who asks goes by it)
+    link::HoldArrival(l);
     for (PlayerNo player : AllPlayers()) {
         if (!l.start.own.Has(player)) {
             continue;
@@ -137,7 +139,8 @@ void CoopSeamFramePads() {
         link::AsksAsCommands(asks, commands);
         link::ReadyAsCommand(player, commands);
         link::WordsAsCommands(l, player, commands);
-        lockstep.Input(player, link::FromRow(OwnRow(player).read, asks), commands);
+        const session::FrameInput read = link::FromRow(OwnRow(player).read, asks);
+        lockstep.Input(player, l.hold.on() ? session::AtRest(read) : read, commands);
     }
     l.took_in = true;
     lockstep.Send();
@@ -517,6 +520,7 @@ void CoopSeamLoadEnd() {
     l.between = l.between && link::FloorOpens(); // (its place stands: link_leave.ipp)
     const long long ms = transport::Endpoint::NowMs() - l.load_began_ms;
     l.load_ms += ms;
+    l.hold.Loaded(transport::Endpoint::NowMs());
     if (!l.load) {
         coop::LogLine("link: the load ended after %lld ms (no word)\n", ms);
         return;
