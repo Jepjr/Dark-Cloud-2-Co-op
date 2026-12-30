@@ -1,5 +1,6 @@
-// load_again.hpp: a copy whose own load counts are why a state was refused loads its place again, once, by the giver's record, and asks
-// again (s14-friend-meets-host). Jep, 2026-12-23. DC1's answer: netplay_catchup.cpp:1705 LeaveForState: a joiner that is not in the
+// load_again.hpp: needed where two friends stand in different parts of Palm Brinks and a line drops for some seconds (coop-palm-back): the one who comes back
+// has let a part go and read it again, so the town's memory lies otherwise there than here, and no numbers taken mend that (arena_turns.ipp). A copy whose
+// own load counts are why a state was refused loads its place again, once, by the giver's record, and asks again (s14-friend-meets-host). Jep, 2026-12-23. DC1's answer: netplay_catchup.cpp:1705 LeaveForState: a joiner that is not in the
 // checkpoint's place leaves for it and loads it there. Here it stands in the place already, but by a load that did not count from the giver's.
 // What it is for: a place's counts can be set at a load's begins alone (load_record.hpp), so a load that began with nobody's record in reach
 // (the host in a house of the town, two who load one town at once, a common Start after unlike amounts) can be put right by a load alone.

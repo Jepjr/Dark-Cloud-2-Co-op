@@ -1,5 +1,5 @@
-// link_again.ipp: this copy's place loaded again by the record of a state that was refused for its counts (part of link.cpp, included in
-// place: no unit of its own; s14-friend-meets-host). Jep, 2026-12-23. The rule and its bound: state load_again.hpp. DC1's answer:
+// link_again.ipp: needed where a line drops while two friends stand in different parts of Palm Brinks (state load_again.hpp says why). This copy's place
+// loaded again by the record of a state that was refused for its counts (part of link.cpp, included in place: no unit of its own; s14-friend-meets-host). Jep, 2026-12-23. The rule and its bound: state load_again.hpp. DC1's answer:
 // netplay_catchup.cpp:1705 LeaveForState (the arriver leaves for the giver's place and loads it there; the giver waits for nothing).
 // The way there is the one every way out takes: an act of its player's, so each copy of its group steps it out on one frame (link_leave.ipp
 // TakeWay), then the game's own change of mode into the place. It is an arrival as any, the newest there: it asks who was there first.
