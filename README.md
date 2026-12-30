@@ -116,8 +116,9 @@ in this repository, so you can't build it from here.
 ## Credits
 
 ChronicleTwo and its engine, Kazarov, are by TheMoonPeople. I direct the project and the code is written with Claude Code. The
-commit history here was tidied up from the working one: each commit holds its files as they are now, and its author date is
-the day that part was first merged.
+commit history here was tidied up from the working one. Up to 0.1.0, each commit holds its files as they were at that release;
+since then, each commit holds the files as they were when that change was merged. A commit's author date is the day it was
+merged.
 
 If you'd like to support the project: [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/G0E62AMQIX)
 
