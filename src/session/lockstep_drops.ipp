@@ -47,6 +47,19 @@ static long long StandMost(const transport::LinkStatus &link, long long now) {
     return Stands(link, now) && !long_since ? kStandMostMs : kHoldAfterMs;
 }
 
+// kComerHoldMs where no other member could have used a frame of the comer's already; else the longest silence time of those that could: by then each said
+// whether it took the frame this copy lacks (LentThrough), or is silent itself.
+long long Lockstep::ComerHoldMs(PlayerNo comer, long long now) const {
+    long long most = kComerHoldMs;
+    for (PlayerNo copy : AllPlayers()) {
+        if (Elsewhere().Only(InNow()).Has(copy) && !ctl_.CopyOf(comer).Has(copy)) {
+            const std::optional<transport::LinkStatus> link = ctl_.StatusTo(copy);
+            most = std::max(most, link ? SilenceTime(*link, delay_.RoundTrip(copy), now) : kHoldAfterMs);
+        }
+    }
+    return most;
+}
+
 // The silence rule, from a wait: each counted member whose frame is missing is held past its silence time by the leader's
 // copy (at once when its copy asks to come back: it is apart, its frames will not come); a copy whose leader's copy is silent
 // past its silence time goes apart in place (DC1 DCO-877); else asked, then decided (lockstep.hpp; C6).
@@ -89,8 +102,8 @@ void Lockstep::Silence(long long now, long long waited_ms) {
             // (a released copy still taking frames comes to its release, however slowly: its stand counts from its last one. Counted
             // from the wait's start, a slow PC's release was taken back on its way there, and named and taken back again)
             const bool      coming = silence_[row].from >= 0 && silence_[row].released;
-            // (one taken in that gave no frame here yet stands for its own coming, or went on since: nobody stands 15 s for that; DC1 coop-joingiveup)
-            const long long most = heard_from_[row] ? StandMost(link, now) : kHoldAfterMs;
+            // (one taken in that gave no frame here yet stands for its own coming, or went on since: nobody stands for that; DC1 netplay_hold.cpp:633-639, JoinNotLevel)
+            const long long most = heard_from_[row] ? StandMost(link, now) : ComerHoldMs(player, now);
             // (one whose game went on after a stop sends its first words before its frame: its frames are late from there, not from the wait's start)
             if (Stands(link, now)) {
                 stood_at_[row] = now;

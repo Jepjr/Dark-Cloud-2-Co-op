@@ -215,6 +215,10 @@ inline constexpr long long kUnansweredMs = 100; // ... and one outside the group
 // ticks (60 a second), so 120 ms of our 30; at 60 the waking copy's guard below sets itself off by its own short stand.
 inline constexpr long long kSilenceFloorMs = 150;
 inline constexpr long long kHoldAfterMs = 750;
+// ... and one taken in that gave no frame yet, at its first own frame (DC1 kJoinerHoldMs, netplay_internal.hpp:192, 20): it is not here to be waited for, and held it plays what
+// it lacks as it comes. Where another member could have used a frame of the comer's already, that one's silence time (ComerHoldMs): DC1's pads all go by its host, ours to
+// each copy, so that member may have played on with the very frame this copy lacks, and at 20 ms it had to catch up too (selftest verdict-sides by seeds).
+inline constexpr long long kComerHoldMs = 20;
 // How long a copy is waited for whose game stands while its program says it lives (DC1 kBusyHoldMs, netplay_internal.hpp:197: more than twice its
 // longest real load), a leader's and a member's alike; and from when on a game that says nothing counts as one that stands, not as one whose frames come late (DC1 kBusyAfterMs).
 inline constexpr long long kStandMostMs = 15000;
@@ -597,6 +601,7 @@ private:
     void        LeaderHas(const FrameMessage &message, long long now); // the leader's frame message: its word of this copy's inputs
     void        Cut(const std::string &why, Tick from, std::optional<Tick> lacks = std::nullopt, std::optional<Tick> apart = std::nullopt); // this copy named gone: a group of its own players from `from`
     void        Tell(const std::string &line);
+    long long ComerHoldMs(PlayerNo comer, long long now) const; // how long the leader stands for one taken in that gave no frame yet
     wire::PlayerSet InNow() const;                           // the players in the group's step now (the newest table)
     bool            StaysHere(wire::PlayerSet own, Tick stay) const, NotThisStay(wire::PlayerSet own, Tick stay) const; // whether a copy's word is of the stay its players are here by; ... of another
     bool            OfOldStay(const wire::Datagram &datagram); // the one check of a word's head: said in another stay than its copy is in this group by
