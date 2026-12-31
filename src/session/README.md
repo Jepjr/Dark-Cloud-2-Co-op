@@ -116,7 +116,7 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   OfferHead::state): the same offer with the world's bytes before frame F in the anchor's place, its head said at once and its
   bytes once packed, the log from F. An ask with no offer names the place its copy stands in (PlaceOf) and the last offer it had
   (Arrival::Over, Refuse): that one is let go and never served or taken again.
-  By pages (s8-page-diff, OfferHead::by_pages; `offer_pages.ipp`): the anchor's place holds the list of the state's pages, the
+  By pages (s8-page-diff, OfferHead::by_pages; `offer_pages.ipp`; the frames asked for: `offer_frames.ipp`): the anchor's place holds the list of the state's pages, the
   arriver says which it needs (kNeed, again till the head says their bytes) and those come as kPages; over a far link (far) its asks go by AskPace::Follow, a
   round's no more than the giver's uplink carries, by what arrives (DC1's delivery rate; cases offer and pace).
   Ahead (coop-door-ahead, OfferAsk::ahead): a state asked for at a door's press is served beside any offer, with no In and no word; the ask at the arrival

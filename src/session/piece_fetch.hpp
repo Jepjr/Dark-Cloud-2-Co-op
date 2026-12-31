@@ -6,6 +6,7 @@
 // The game thread asks each frame too (Ask): what is overdue again, and over a far link all of it, a round at a time (AskPace).
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -47,6 +48,7 @@ public:
     };
     Counts  counts() const;
     AskPace pace() const;
+    void    OnLine(const std::function<void(AskPace &)> &asks) const; // what else goes on its line meanwhile, by its pace
 
 private:
     struct Line { // what the fetches on it share

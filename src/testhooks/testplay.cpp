@@ -80,6 +80,7 @@ struct Play {
     bool                     rain = false;   // it rains on the first floor, where it can
     long long                cut_at = -1;    // the frame at which its line goes out,
     long long                cut_ms = 0;     // ... for this long
+    bool                     lined = false;  // it plays over a line of its own (word line)
     int                      flag = -1; // the host's save flag set as it begins: the story stands past it
     bool                     unmet = false; // the host's story has not met Monica
     bool                     with_monica = false; // Monica is in the party of the host's story
@@ -200,6 +201,7 @@ Play *Playing() {
                     Fail(play, "no such line: " + value);
                 }
                 link::LineForTest(line);
+                play.lined = true;
             } else if (key == "rain") {
                 play.rain = value != "0";
             } else if (key == "dies") {
@@ -709,7 +711,9 @@ void FrameEnd(int frame) {
     }
     // As fast as it goes, but at the game's own pace while a player is on the way in or in another place. Set as it changes and never each frame:
     // setting it starts the clock's beat anew (platform clock.cpp Anchor), so the wait after a frame's work was as long as if there had been none.
-    const bool free = !play->opened || now.all_with;
+    // Over a line always at the game's own: the group's rules count the way there in frames of the game's length, and with shorter ones a friend's input
+    // is never in time (coop-far-leader: a friend who came back was put out again and again, by the test alone).
+    const bool free = !play->opened || (now.all_with && !play->lined);
     if (!PacedBehind() && play->free != free) { // (behind: the link's catch-up has the clock)
         play->free = free;
         ClockSetUnbounded(free);

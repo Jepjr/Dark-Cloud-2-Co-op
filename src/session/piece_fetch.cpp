@@ -120,6 +120,11 @@ PieceFetch::Counts PieceFetch::counts() const {
     return counts_;
 }
 
+void PieceFetch::OnLine(const std::function<void(AskPace &)> &asks) const {
+    const std::lock_guard<std::mutex> hold(line_->lock);
+    asks(line_->pace);
+}
+
 AskPace PieceFetch::pace() const {
     const std::lock_guard<std::mutex> hold(line_->lock);
     return line_->pace;

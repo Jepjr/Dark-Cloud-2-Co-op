@@ -169,6 +169,7 @@ LoggedFrame ReadLogged(wire::Reader &r) {
 
 #include "coop/session/offer_words.ipp"
 #include "coop/session/offer_pages.ipp"
+#include "coop/session/offer_frames.ipp"
 
 // ---- the leader's copy ----
 
@@ -646,6 +647,10 @@ void Arrival::Ask() {
     }
     if (!Fetching()->Whole()) { // (its bytes: asked for on the reader thread as they come, and here what is overdue)
         Fetching()->Ask(now);
+        if (FramesBehind()) {
+            frames_ahead_ = true;
+            Fetching()->OnLine([&](AskPace &pace) { AskFrames(pace, now); });
+        }
         return;
     }
     if ((!replaying_ && !frames_ahead_) || frames_done_) {
@@ -658,59 +663,7 @@ void Arrival::Ask() {
             (*known_)[server_->row()] = pace_.Known(now);
         }
     }
-    pace_.Follow(now);
-    pace_.Sample(); // (the answers since the last round: one sample)
-    const int       per = FramesPerAsk();
-    const bool      last = (known_through_ + 1 - next_out_) / per < AskPace::kLastAsks; // (the last few: AskPace)
-    const long long overdue = pace_.AgainMs(last);
-    const bool      silent = !last && pace_.Silent(now, first_frames_ms_);
-    const auto      again = [&](bool asked_before) { // an ask again goes now (counted), or waits for the next probe
-        if (!asked_before) {
-            return true;
-        }
-        if (silent && !pace_.ProbeDue(now)) {
-            return false;
-        }
-        if (silent) {
-            pace_.Probed(now);
-        }
-        ++counts_.again;
-        return true;
-    };
-    int  out = 0; // asks out (asked within the overdue time, not answered)
-    bool lost = false;
-    for (auto it = frames_asked_.begin(); it != frames_asked_.end();) {
-        if (it->first < next_out_) { // (handed out already)
-            frames_again_.erase(it->first);
-            frames_over_.insert(it->first);
-            it = frames_asked_.erase(it);
-        } else {
-            out += now - it->second < overdue ? 1 : 0;
-            lost = lost || now - it->second >= overdue;
-            ++it;
-        }
-    }
-    frames_over_.erase(frames_over_.begin(), frames_over_.upper_bound(next_out_ - kLogFramesMost)); // (nothing more in their answers)
-    for (Tick start = next_out_; start <= known_through_ + 1 && start < next_out_ + kKept && out < pace_.Window(); start += per) {
-        if (frames_.count(start) != 0) {
-            continue;
-        }
-        const auto asked = frames_asked_.find(start);
-        if ((asked != frames_asked_.end() && now - asked->second < overdue) || !pace_.MayAsk(now) || !again(asked != frames_asked_.end())) {
-            continue;
-        }
-        pace_.Asked();
-        if (asked != frames_asked_.end()) {
-            frames_again_.insert(start);
-        }
-        first_frames_ms_ = first_frames_ms_ < 0 ? now : first_frames_ms_;
-        SendAsk(OfferAsk{head_->number, OfferWhat::kFrames, start});
-        frames_asked_[start] = now;
-        ++out;
-    }
-    if (lost && !silent && !last) {
-        pace_.Lost(now); // (asks overdue while answers come: a lost datagram, the link full)
-    }
+    AskFrames(pace_, now);
 }
 
 void Arrival::Heard(const transport::Received &received) {
@@ -796,7 +749,12 @@ void Arrival::Heard(const transport::Received &received) {
         case OfferWhat::kFrames:
             known_through_ = std::max(known_through_, piece->logged_through);
             if (const auto asked = frames_asked_.find(piece->at); asked != frames_asked_.end()) {
-                pace_.Answered(came_ms, came_ms - asked->second, frames_again_.count(piece->at) == 0);
+                const auto answered = [&](AskPace &pace) { pace.Answered(came_ms, came_ms - asked->second, frames_again_.count(piece->at) == 0); };
+                if (frames_paced_ || !Fetching()) {
+                    answered(pace_);
+                } else { // (its bytes still come: one line, one pace)
+                    Fetching()->OnLine(answered);
+                }
                 frames_asked_.erase(asked);
                 frames_again_.erase(piece->at);
             } else if (frames_over_.erase(piece->at) == 0) {

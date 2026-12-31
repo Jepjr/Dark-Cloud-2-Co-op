@@ -516,6 +516,8 @@ private:
     void PagesSaid(const OfferHead &head);
     int  FramesPerAsk() const;
     void Reset();
+    bool FramesBehind() const;
+    void AskFrames(AskPace &pace, long long now); // the log's frames, each under `pace`
     void Fetched(); // the bytes asked for, let go: what they counted kept
     const std::shared_ptr<PieceFetch> &Fetching() const { // the pages' once they are asked for, else the anchor's (none: no head with bytes)
         return pages_ ? pages_ : anchor_;
