@@ -732,6 +732,8 @@ unsigned long PlaceSteps();
 void          StartPlaceSteps();
 bool          TickStepped();
 void          TickRead();
+// A held frame ran on this copy beside its own menu (view\menu.cpp): the next pad read starts a tick, as on every copy (open_tick.hpp; pads.cpp).
+void          HeldFrameRan();
 // The record registry's line (passes.cpp g_statics; a session's start): the game's statics made co-op's, as at a boot.
 void ResetActorStatics();
 // The angle of the camera object the place's step turns sticks by, as it is now (nothing: no such camera), and the object.

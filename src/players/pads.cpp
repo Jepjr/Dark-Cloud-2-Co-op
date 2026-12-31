@@ -31,6 +31,7 @@
 #include "coop/players/players.hpp"
 #include "coop/players/records.hpp"
 #include "coop/players/roster.hpp"
+#include "coop/players/open_tick.hpp"
 #include "coop/players/seat_read.hpp"
 #include "coop/players/session_settings.hpp"
 #include "coop/players/swap_set.hpp"
@@ -416,10 +417,7 @@ TimeAsked g_time_asked;
 
 // LOCAL, lifetime: session (set at each tick's read). Whether the tick read last was read while a player's own menu was open on
 // this copy: then the world beside it runs at the menu's pace (one step in two of its frames), and a read before the step
-// has taken that tick's input belongs to it, also the read just after the menu's close.
-struct OpenTick {
-    bool beside_menu = false;
-};
+// has taken that tick's input belongs to it, also the read just after the menu's close; and whether its frame was a held one (open_tick.hpp).
 OpenTick g_open_tick;
 
 // SHARED, lifetime: link. Whether the tick rows' inputs are the lockstep's (every copy of a session has its link open from its
@@ -468,6 +466,10 @@ void SessionTimeSpeedEnded() {
 
 void ModeExitPad() {
     PadCtrl.Update(&GamePad__2);
+}
+
+void HeldFrameRan() {
+    g_open_tick.held_ran = true;
 }
 
 void ResetSessionReads() {
@@ -548,7 +550,7 @@ void CoopSeamFrameStart() {
 // decisions 90: the lockstep counts the world's frames). Beside a player's own menu the copy runs the menu's frames at the
 // menu's own pace and the world's frame once in each of its own (view\menu.cpp), so the frame loop reads the pads twice for
 // each world step. A read after which the world has not stepped yet is then no tick of its own: it belongs to the tick the
-// step will take, every press in it kept (the buttons held at any of its reads, the edges from the buttons before the tick),
+// step will take (a held frame counts as run: open_tick.hpp), every press in it kept (the buttons held at any of its reads, the edges from the buttons before the tick),
 // so no press falls between two world steps and every copy's step takes one tick's input a step. Outside an own menu (the
 // game's own menu or pause holding the world, a load) every read is a tick, as the game reads its pad.
 void CoopSeamPadRead(CGamePad *pad) {
@@ -559,7 +561,7 @@ void CoopSeamPadRead(CGamePad *pad) {
     for (PlayerNo player : AllPlayers()) {
         own_menu = own_menu || OwnRow(player).menu.open;
     }
-    const bool same_tick = !TickStepped() && (own_menu || g_open_tick.beside_menu);
+    const bool same_tick = g_open_tick.Goes(TickStepped(), own_menu);
     if (!same_tick) {
         ReadStartsTick(g_lockstep_inputs.on); // the read starts the tick: every record of a tick's lifetime, every player's, to {}
         TickRead();
@@ -568,7 +570,7 @@ void CoopSeamPadRead(CGamePad *pad) {
         if (loan::LentBits() != lent) {
             FollowLeader(); // (a loan's start or end changes whose person is the story's: the leader's)
         }
-        g_open_tick.beside_menu = own_menu;
+        g_open_tick.Starts(own_menu);
     }
     PutSessionOptions();
     const float *angle = swap::StepCameraAngle();

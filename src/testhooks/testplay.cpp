@@ -102,6 +102,7 @@ struct Play {
     std::string              looks;
     std::string              sees;
     std::string              cast;
+    std::string              eye;
     bool                     opened = false;
     bool                     hosting = false;
     bool                     read = false;
@@ -495,6 +496,22 @@ void WriteCast(Play &play, long long frame) {
     }
 }
 
+// Where this copy's picture of a scene that everyone sees is taken from: "eye <n> <x> <y> <z>", as it changes.
+void WriteEye(Play &play, long long frame) {
+    CScene *const    scene = SceneShown() ? GetMainScene() : nullptr;
+    mgCCamera *const camera = scene != nullptr ? scene->GetCamera(scene->active_camera) : nullptr;
+    if (camera == nullptr) {
+        return;
+    }
+    float at[4]{};
+    camera->GetPos(at);
+    char eye[80];
+    std::snprintf(eye, sizeof eye, "%.1f %.1f %.1f", static_cast<double>(at[0]), static_cast<double>(at[1]), static_cast<double>(at[2]));
+    if (std::exchange(play.eye, eye) != eye) {
+        std::fprintf(play.log, "eye %lld %s\n", frame, eye);
+    }
+}
+
 // What only this copy's own player does and is told: its menu, the place it is in, and the notice on its screen.
 void WriteDoing(Play &play, PlayerNo me, long long frame) {
     const std::optional<PlayerPlace> at = WhereIs(me);
@@ -741,6 +758,7 @@ void FrameEnd(int frame) {
     if (const std::optional<PlayerNo> me = PlayerNo::FromNumber(play->seat)) {
         WriteDoing(*play, *me, *now.ran);
         WriteCast(*play, *now.ran);
+        WriteEye(*play, *now.ran);
         GoOn(*play, *me, *now.ran);
         Tour(*play, *now.ran);
         EnterHouse(*play, *now.ran);

@@ -1163,6 +1163,7 @@ void CoopSeamDngMenuWorld() {
     }
     g_menu.ticks -= g_menu.world_rate;
     if (WorldHeld()) {
+        HeldFrameRan();
         return; // a held frame (players.hpp WorldHeld): the world's frame is left out on every copy; the menu's frame is the link's
     }
     const unsigned long long work_before = g_work.watch ? WorkSum() : 0;
@@ -1754,6 +1755,7 @@ int CoopSeamTownMenuOnly(void (*own)(int &, CCharacter2 *, SubGameInfo *)) {
             }
             return 0;
         }
+        HeldFrameRan();
     } else {
         g_menu.menu_only = true;
     }

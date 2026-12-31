@@ -148,6 +148,13 @@ struct SubGameSays {
 };
 SubGameSays g_sub_game_says;
 
+// LOCAL, lifetime: process. The camera object as its last Step left it while nobody seated here has a body in the place (who comes into a running scene,
+// till its body is in): a pass of another's puts that one's image in, and the place's own, which a scene's script moves, comes back from here (CameraOfView).
+struct PlaceCamera {
+    PlayerCamera image;
+};
+PlaceCamera g_place_camera;
+
 // LOCAL, lifetime: process. A test's choice of the player this copy draws (SetViewChoice), else nothing.
 struct ViewChoice {
     std::optional<PlayerNo> player;
@@ -338,6 +345,8 @@ void CameraOfView(CCameraControl *camera) {
     if (view && camera != nullptr && OwnFloorRow(*view).camera.of == camera) {
         Put(OwnFloorRow(*view).camera, camera);
         StaticsOfView();
+    } else if (!view && camera != nullptr && g_place_camera.image.of == camera) {
+        Put(g_place_camera.image, camera);
     }
 }
 
@@ -356,6 +365,11 @@ void ViewStaticsOut(PlayerNo player) {
 void ViewCameraBehind(PlayerNo player, const float *pos, float yaw) {
     CCameraControl *const camera = CurrentPlace() == Place::kDungeon ? &MainCamera : TownControlCamera(GetMainScene());
     if (camera == nullptr || !SeatedMember(player)) { // (a house's fixed cameras go by where the player stands)
+        return;
+    }
+    if (CurrentPlace() == Place::kTown && SceneShown() && !EventIn()) { // (a town's scene is seen by this very object, where its script put it: the player's from here on)
+        Take(OwnFloorRow(player).camera, camera);
+        LogLine("view: player %d comes into a scene: its camera is the scene's", player.number());
         return;
     }
     constexpr float kTurnedAbout = 3.1415927f;
@@ -381,6 +395,10 @@ using namespace coop;
 // moves the same way, by the same Step on the same object, and the object gets the view's image back.
 void CoopSeamCameraStepped(mgCCamera *camera) {
     const std::optional<PlayerNo> view = ViewPlayer();
+    g_place_camera.image.of = nullptr;
+    if (!view && camera != nullptr && camera->Iam() == CAMERA_KIND_CONTROL) {
+        Take(g_place_camera.image, static_cast<const CCameraControl *>(camera));
+    }
     if (!view || camera == nullptr || OwnFloorRow(*view).camera.of != camera) {
         return;
     }
