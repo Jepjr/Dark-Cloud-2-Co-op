@@ -467,7 +467,18 @@ struct LocalRow {
 };
 LocalRow g_row;
 
+// The body a setup moves: the player's, or with nobody seated the game's one player's.
+CCharacter2 *StandsAs(int number) {
+    if (g_row.seated == 0) {
+        CScene *const scene = GetMainScene();
+        return coop::CurrentPlace() != coop::Place::kTown ? MainChara__2 : scene != nullptr ? scene->GetCharacter(scene->player_chara) : nullptr;
+    }
+    const auto player = coop::PlayerNo::FromNumber(number);
+    return player ? coop::BodyOf(*player) : nullptr;
+}
+
 #include "coop/testhooks/players_moments.ipp"
+#include "coop/testhooks/players_alone.ipp"
 #include "coop/testhooks/players_near.ipp"
 #include "coop/testhooks/players_parts.ipp"
 #include "coop/testhooks/players_draw_walker.ipp"

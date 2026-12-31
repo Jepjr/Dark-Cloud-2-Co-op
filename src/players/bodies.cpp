@@ -8,6 +8,7 @@
 // wait aside; then its entries go to co-op's table and come back into 0-5 for its passes only (shape a). Slots 120-127 stay free
 // for the aliases monsters see (stage 6 task 6). A player taken in while the place goes on gets a body the same way, into a room
 // nobody uses, at a frame's end (LoadJoinersBody; s8-joiner-body). Loading is M2's (debug\wt\m2-swap\src\testhooks\m2probe.cpp).
+#include "coop/core/zone.hpp"
 #include "coop/players/hero_effects.hpp"
 #include "coop/players/players.hpp"
 
@@ -516,6 +517,7 @@ LoadsInto Into(Room &room) {
 // aside, the loader fills 0-5 as it always does, the new body's entries go to the row's table, the resident's come back.
 // A monster form's number is the one the game's loader reads from the user data (charasetup.cpp:405): the body's own while it runs.
 bool LoadBody(Body &body, const LoadsInto &room, std::span<u8> read, CUserDataManager *user, int town, s16 form) {
+    COOP_ZONE("players: a body loaded");
     CScene *scene = g_place.scene;
     alignas(16) unsigned char aside[kParts][sizeof(CSceneCharacter)];
     for (int i = 0; i < kParts; ++i) {

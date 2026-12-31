@@ -79,6 +79,7 @@ void KeptSceneHeard(Link &l, std::uint64_t stood, session::Tick from) {
 
 // Before each frame's input: the scene's state kept if one is about to begin, or let go as it is over.
 void KeepScene(Link &l) {
+    COOP_ZONE("link: a scene kept");
     const bool jumped = std::exchange(l.town_loaded, false), spot = std::exchange(l.spot_held, false), loaded = jumped || spot;
     if (l.scene_kept && !loaded && l.scene) {
         Link::SceneKept &kept = *l.scene_kept;
@@ -328,6 +329,7 @@ std::optional<PlaceAhead> FloorAgain(const Link &l, PlayerNo player) {
 
 // ... and its save, once the frame that takes it is the one in hand: built, packed and offered between two steps.
 void NewcomerBytes(Link &l) {
+    COOP_ZONE("link: a newcomer's bytes made");
     for (PlayerNo player : AllPlayers()) {
         if (!l.offers || !l.newcomers.Builds(player, l.lockstep->members().Now().leader)) {
             continue;

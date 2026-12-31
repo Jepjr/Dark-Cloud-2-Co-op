@@ -117,10 +117,10 @@ void CoopSeamShotDraw(int begins) {
         }
         return;
     }
+    StepUnseenEvents(view); // (a copy that shows nobody yet too: the scripts read their windows on every copy)
     if (!view) {
         return;
     }
-    StepUnseenEvents(*view);
     if (!EventViewIn(*view)) { // (the whole screen is its player's event's: the camera, the windows, the characters)
         CatchWindowIn(*view);
     }

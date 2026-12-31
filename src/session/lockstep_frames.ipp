@@ -102,6 +102,7 @@ void Lockstep::SendFrames(const FrameMessage &message, wire::PlayerSet to, bool 
 constexpr long long kLongWaitMs = 100;
 
 void Lockstep::Send() {
+    COOP_ZONE("session: a frame sent");
     endpoint_.BeatTo(Elsewhere().Only(InNow()), here_); // (this copy's game standing till its next frame: its reader thread says it lives)
     FrameMessage message;
     message.own = settings_.own;

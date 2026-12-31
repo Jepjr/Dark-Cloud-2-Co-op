@@ -43,6 +43,7 @@ bool BesideWaits(const Link &l) {
 // Each frame. Judged once a cut, and never before that group is heard: who goes to a floor again afterwards goes there by its own choice. Who has a friend
 // beside it since is not sent from them.
 void TownFrame(Link &l) {
+    COOP_ZONE("link: the town follows");
     const session::Lockstep::CutFrames &cut = l.lockstep->CutAt();
     TownWay                            &way = l.town_way;
     const bool                          alone = l.lockstep->members().Now().in.Without(l.start.own).empty();

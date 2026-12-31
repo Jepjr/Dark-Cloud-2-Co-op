@@ -127,6 +127,7 @@ void InputsBefore(const Link &l, session::FrameInput (&before)[kMaxPlayers]) {
 // menu opens in,
 // another arriver's being packed, an event, a player's own or everyone's, reading its files: EventReadsUnderWay); false: this copy's set cannot be given.
 bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optional<session::OfferHead> *head) {
+    COOP_ZONE("link: a state taken for an offer");
     if (l.offer_waits && !std::exchange(l.offer_waited, true) && g_told) {
         g_told("row: link offer waits next=" + std::to_string(l.lockstep->Next()));
     }
@@ -178,6 +179,7 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
 
 // Each frame: a pack done is the offer's.
 void StatePacked(Link &l) {
+    COOP_ZONE("link: a packed state sent");
     PagesDue(l);
     if (!l.packing || !l.packing->done.load()) {
         return;
@@ -555,6 +557,7 @@ void StartAtHead(Link &l, const session::OfferHead &head) {
 // A return whose offer is a state: unpacked on a thread of its own, then put here between two frames, where this copy stands:
 // no mode ends, nothing loads. True: it went in, and this copy's frame in the tick rows is the group's.
 bool StateReturn(Link &l) {
+    COOP_ZONE("link: back by the group's state");
     if (l.meeting && l.arrival && l.rejoin && OwnEventHere(l)) { // (begun since the ask, the step just run may have begun it: the offer is given back)
         MeetingEnds(l, "an event of its own player's runs");
         return false;

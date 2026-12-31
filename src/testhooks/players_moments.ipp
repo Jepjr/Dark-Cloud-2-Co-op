@@ -348,8 +348,7 @@ CFuncPoint *EventPoint(CFuncPointMngr &points, int number) {
 // past the ground's edge, reached by walking toward it): 530.06 is 60 nearer.
 void PlaceAtTownExit(LocalRow::Setup &setup, long long tick) {
     setup.done = true;
-    const auto    player = coop::PlayerNo::FromNumber(setup.player);
-    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
+    CCharacter2  *body = StandsAs(setup.player);
     CScene       *scene = GetMainScene();
     CMap         *map = scene != nullptr ? scene->GetMap(scene->active_map) : nullptr;
     CFuncPoint   *point = map != nullptr ? EventPoint(map->func_point, static_cast<int>(setup.value)) : nullptr;
@@ -380,8 +379,7 @@ void PlaceAtExit(LocalRow::Setup &setup, long long tick) {
     if (setup.value != 0.0f) {
         SetLocalFlag(0, setup.value == 1.0f ? 1 : 0);
     }
-    const auto    player = coop::PlayerNo::FromNumber(setup.player);
-    CActionChara *body = player ? coop::BodyOf(*player) : nullptr;
+    CCharacter2  *body = StandsAs(setup.player);
     CMap         *map = DngMainScene != nullptr ? DngMainScene->GetMap(DngMainScene->active_map) : nullptr;
     for (int i = 0; body != nullptr && map != nullptr && i < map->place_parts_max; ++i) {
         CMapParts  &part = map->place_parts[i];

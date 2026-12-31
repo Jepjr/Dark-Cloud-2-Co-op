@@ -1,4 +1,5 @@
 // lockstep.cpp: one group's lockstep on the game's frame (lockstep.hpp). Jep, 2026-12-09.
+#include "coop/core/zone.hpp"
 #include "coop/session/lockstep.hpp"
 
 #include <algorithm>

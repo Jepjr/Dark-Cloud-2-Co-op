@@ -268,6 +268,9 @@ void LoadLines(long long row_tick, const coop::link::Now &now) {
                 std::to_string(work.kernel_ms - was.kernel_ms) + " all_ms=" + std::to_string(work.process_ms - was.process_ms) + " faults=" +
                 std::to_string(work.faults - was.faults) + " lines_ms=" + std::to_string(wall - g_link_row.frame_end_ms) + " wall=" + std::to_string(wall) +
                 coop::testhooks::StoodLine(g_link_row.gap_stood, stood, gap, now.counts.wait_ms - g_link_row.wait_ms_seen));
+            for (const std::string &look : coop::testhooks::StacksTaken()) {
+                Say("row: stack" + look);
+            }
         }
     }
     g_link_row.gap_from_ms = wall;

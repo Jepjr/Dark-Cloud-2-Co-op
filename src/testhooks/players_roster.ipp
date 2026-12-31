@@ -20,6 +20,10 @@ void Configure() {
     }
     if (g_row.seated < 1) { // (a join row's copy says its lines too: ListLinesUnseated)
         g_row.seated = 0;
+        if (std::getenv("DC2_ROW_ALONE") != nullptr) { // (AloneSetups)
+            g_row.story = ReadSetups("DC2_ROW_STORY");
+            g_row.exits = ReadSetups("DC2_ROW_PLACE_EXIT");
+        }
         return;
     }
     g_row.seated = g_row.seated > coop::kMaxPlayers ? coop::kMaxPlayers : g_row.seated;

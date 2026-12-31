@@ -59,6 +59,7 @@ void FloorRoll(Link &l, int range, int *roll) {
 }
 
 void FloorBuild(Link &l) {
+    COOP_ZONE("link: a floor to build");
     const std::optional<std::uint32_t> floor = sync::FloorBuilt();
     if (!floor) {
         return;
@@ -155,6 +156,7 @@ const state::LoadRecord *GroupRecord(Link &l, const std::optional<PlaceKey> &pla
 // several load calls before one frame (MainLoop's mode load, then dng_event.cpp's map and monsters, which go to "no floor": job 61876):
 // the record found at the first is kept for the others (state::PlaceRecord), until the put of its meeting or a frame steps.
 void LoadRecordStart(Link &l) {
+    COOP_ZONE("link: the group's load record in");
     std::string                    why;
     const state::LoadRecord       *from = nullptr;
     const session::Tick            frame = l.lockstep->Next();
@@ -240,6 +242,7 @@ void RecordToArriver(Link &l, PlayerNo player, session::Tick frame) {
 // ... and its end: what it did, and its record to every copy it may meet. reload: a town's loaded again where its players stand (TownReloads), which is no
 // load of this copy's by number: its lines say so.
 void LoadRecordEnd(Link &l, const state::LoadCounted &counted, bool reload = false) {
+    COOP_ZONE("link: the load record told");
     if (!reload) {
         l.again.Began(counted.arenas);
     }

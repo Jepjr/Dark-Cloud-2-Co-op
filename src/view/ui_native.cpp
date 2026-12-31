@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "coop/core/log_line.hpp"
+#include "coop/core/zone.hpp"
 #include "coop/players/body_files.hpp"
 #include "coop/view/faces/face_files.hpp"
 #include "coop/view/game_api.hpp"
@@ -2494,14 +2495,23 @@ void SendPiece(std::size_t bytes) {
 }
 
 void ApplyUpdates(const gfx::DisplayList &list) {
+    COOP_ZONE("view: an undrawn frame's updates");
+    std::size_t count = 0, bytes = 0;
     for (const gfx::detail::Entry &entry : list.entries) {
         if (const auto *texture = std::get_if<gfx::detail::UpdateTextureEntry>(&entry)) {
             gfx::UpdateTextureNow(texture->texture, texture->mip, texture->x, texture->y, texture->w, texture->h, texture->pixels.data());
+            bytes += texture->pixels.size();
+            ++count;
             SendPiece(texture->pixels.size());
         } else if (const auto *mesh = std::get_if<gfx::detail::UpdateMeshEntry>(&entry)) {
             gfx::UpdateMeshVertices(mesh->mesh, mesh->first, mesh->vertices);
+            bytes += mesh->vertices.size() * sizeof(gfx::Vertex3D);
+            ++count;
             SendPiece(mesh->vertices.size() * sizeof(gfx::Vertex3D));
         }
+    }
+    if (count > 0) { // (what waits for the card till the next frame drawn: measure\timeline.py)
+        COOP_SAY("undrawn updates " + std::to_string(count) + " bytes " + std::to_string(bytes));
     }
 }
 

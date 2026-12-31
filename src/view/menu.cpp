@@ -34,6 +34,7 @@
 #include <thread>
 #include <vector>
 
+#include "coop/core/zone.hpp"
 #include "coop/players/georama_own.hpp"
 #include "coop/players/bodies.hpp"
 #include "coop/players/event_slot.hpp"
@@ -1974,6 +1975,7 @@ bool coop::PaceOnClock() {
 }
 
 void coop::PaceMove(long long margin_ms) {
+    COOP_ZONE("view: the clock moved (sleep)");
     if (ClockUnbounded()) {
         return;
     }

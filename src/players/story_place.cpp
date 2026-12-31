@@ -633,3 +633,14 @@ std::optional<unsigned> StoryBehind(PlayerNo goer, int map, bool out) {
 }
 
 } // namespace coop
+
+// The scripts' folder is looked for once, as their list is made: it does not move while the game runs.
+void CoopSeamScriptsRoot(const std::filesystem::path &found, std::optional<std::filesystem::path> *set) {
+    if (!set->has_value() || (*set)->empty()) {
+        *set = found;
+    }
+}
+
+int CoopSeamStateMapRests() {
+    return coop::script_host::g_ahead_now ? 1 : 0;
+}

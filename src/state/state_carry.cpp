@@ -1,4 +1,5 @@
 // state_carry.cpp: see state_carry.hpp. Jep, 2026-12-15.
+#include "coop/core/zone.hpp"
 #include "coop/state/state_carry.hpp"
 
 #include <chrono>
@@ -186,6 +187,7 @@ bool PutStateReady(std::shared_ptr<SnapshotPrep> &zeros) {
 }
 
 Take TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> prep, std::string *why) {
+    COOP_ZONE("state: a state taken");
     const stands::Doing taking("taking a state");
     const auto          began = std::chrono::steady_clock::now();
     std::vector<Region> regions;
@@ -204,6 +206,7 @@ Take TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> pr
 
 bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why, const SetRead *read, PartsMs *parts,
               const SnapshotPrep *zeros, const PicturesAhead *ahead) {
+    COOP_ZONE("state: a state put in");
     if (!PadFits(pad)) {
         *why = "its pad block is not this build's";
         return false;

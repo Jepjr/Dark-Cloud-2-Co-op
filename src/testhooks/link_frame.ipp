@@ -90,6 +90,8 @@ void coop::testhooks::LinkRowFrameOver() {
 }
 
 void coop::testhooks::LinkRowFrame(long long row_tick) {
+    COOP_SAY("frame " + std::to_string(row_tick) + " " +
+             std::to_string(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count())); // (one clock for every copy)
     Configure();
     if (g_link_row.alone && row_tick >= 0) {
         if (!std::exchange(g_link_row.started, true) && g_link_row.paced) {

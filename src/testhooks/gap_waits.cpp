@@ -10,6 +10,7 @@
 
 #include "coop/testhooks/game_api.hpp"
 #include "coop/testhooks/sleep_probe.hpp"
+#include "coop/testhooks/stack_samples.hpp"
 #include "coop/view/view.hpp"
 
 namespace {
@@ -45,6 +46,7 @@ void WaitOver() {
     g_watch.ticks = ClockTickCount() - g_watch.base;
     g_watch.late_us = std::llround(ClockTickFraction() * 1e6 / ClockTickRate());
     g_watch.base = ClockTickCount();
+    coop::testhooks::StacksStepBegins();
 }
 
 // The clock's pump, after each tick waited for. A load's waits inside a step pump too: no wait goes on then.
@@ -82,6 +84,7 @@ void coop::testhooks::StoodStart() {
             for (long long most = g_beside_us.load(); held > most && !g_beside_us.compare_exchange_weak(most, held);) {
             }
             last = now;
+            StacksLook();
         }
     }).detach();
 }
@@ -94,6 +97,7 @@ void coop::testhooks::StoodFrame() {
     if (!g_watch.on) {
         return;
     }
+    StacksStepEnds();
     g_watch.frame_off = OffCore();
     g_watch.frame_beside_us = g_beside_us.exchange(0);
     g_watch.card = gfx::TakeFrameTimings();

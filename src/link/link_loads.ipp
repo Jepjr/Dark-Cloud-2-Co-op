@@ -36,6 +36,7 @@ void TakeIntoRoster(Link &l, PlayerNo player, std::optional<Character> pick) {
 // copy's own player's out on a live frame is its own leave (its world goes with it, or it lived through a drop and plays on);
 // below its own_from it is the log's past (a copy that comes back replays it): taken as every copy took it.
 void FollowApplied(Link &l, const session::Due &due) {
+    COOP_ZONE("link: the frame's commands followed");
     if (due.frame == l.lockstep->settings().start) { // (a lockstep's first frame: this copy came to a group, or began one)
         l.newcomers.Elsewhere();
     }
@@ -111,6 +112,7 @@ void FollowApplied(Link &l, const session::Due &due) {
 // The players the link took in join the place once a step left it able to take them (players JoinPlace: the game body's player first, the
 // others beside it), on every copy at the same frame. A body loads at a place's start, or at the end of the frame before (FrameDrawn).
 void JoinTaken(Link &l) {
+    COOP_ZONE("link: players join the place");
     for (int round = 0; round < kMaxPlayers; ++round) {
         bool joined = false;
         for (PlayerNo player : AllPlayers()) {
@@ -173,6 +175,7 @@ void SetWord(Link &l);
 // An arriver before its lockstep: its asks, the pieces it heard, the others' load records (said once, at its In: nothing else is its own
 // yet, the leader's frame messages are its replay's, from the log), and its word set as soon as its head says its commanded frame.
 void ArrivalPump(Link &l) {
+    COOP_ZONE("link: an arriver's pieces heard");
     session::Arrival &arrival = *l.arrival;
     arrival.Ask();
     while (const std::optional<transport::Received> received = l.ctl->Receive()) { // (its leader's give-up by the channel: ctl.hpp)
@@ -217,6 +220,7 @@ void SetWord(Link &l) {
 // An arriver's replay: the leader's log's frames into its lockstep as its room allows (its own player's from its commanded
 // frame are its word's; before it, a copy that comes back played in the group: its frames there are the log's).
 void Feed(Link &l) {
+    COOP_ZONE("link: the replay fed");
     if (!l.arrival || !l.lockstep || l.rejoin || !l.arrival->head()) {
         return; // (a return's offer: its old lockstep is not the offer's)
     }
@@ -234,6 +238,7 @@ void Feed(Link &l) {
 // The leader's copy: an offer to each arriver that asked, its In (with its pick) with this own player's input for the frame
 // `delay` ahead, its own input counting kOfferLead frames after that (room for its head and its first word to arrive).
 void MakeOffers(Link &l, std::vector<session::Command> &commands) {
+    COOP_ZONE("link: offers made");
     session::Lockstep &lockstep = *l.lockstep;
     // A copy that comes back to the place it stands in, the leader's too, is offered the state as it is now (s8-state-offer): taken as
     // it asked, whatever any anchor's age, no wait for a place's start.
@@ -486,6 +491,7 @@ bool Return(int *loop_no, INIT_LOOP_ARG *arg) {
 
 // An arriver with its group: its replay's frames are the group's frame messages from here; its offer and word let go.
 void ArrivalOver(Link &l) {
+    COOP_ZONE("link: an arrival over");
     coop::LogLine("link: arrived: with the group at frame %lld, %lld ms after its open\n", static_cast<long long>(l.lockstep->Next()),
                   transport::Endpoint::NowMs() - l.arrival_began_ms);
     if (g_told) {
@@ -506,6 +512,7 @@ void ArrivalOver(Link &l) {
 
 // A load's word ended (Load::End: this copy with its group again): said and counted.
 void LoadOver(Link &l) {
+    COOP_ZONE("link: a load over");
     const session::LoadWord &word = l.load->word();
     l.rest_words += word.words();
     coop::LogLine("link: with the group: the load's word said frames through %lld in %lld words%s; this copy's own input counts again "
@@ -748,6 +755,7 @@ bool Open(const Start &start, std::unique_ptr<transport::Endpoint> endpoint, std
 }
 
 bool TakeOffer(int *loop_no, INIT_LOOP_ARG *arg) {
+    COOP_ZONE("link: an offer taken");
     Link &l = g_link;
     if (!l.arrival || l.lockstep || l.taken) {
         return false;
@@ -808,6 +816,7 @@ bool TakeOffer(int *loop_no, INIT_LOOP_ARG *arg) {
 }
 
 void FrameDrawn() {
+    COOP_ZONE("link: after the frame is drawn, bodies loaded");
     Link &l = g_link;
     if (!l.lockstep || l.loading != 0) {
         return;

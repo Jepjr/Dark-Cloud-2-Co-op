@@ -1,4 +1,5 @@
 // link.cpp: the session's link on the game's frame (link.hpp). Jep, 2026-12-09.
+#include "coop/core/zone.hpp"
 #include "coop/link/link.hpp"
 #include "coop/link/copies.hpp"
 #include "coop/link/join_ask.hpp"

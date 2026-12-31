@@ -16,6 +16,7 @@ void Lockstep::Stand() {
 }
 
 long long Lockstep::Wait() {
+    COOP_ZONE("session: wait for the others' inputs");
     asked_ms_ = NowMs(); // (the room: how long before this its group's inputs for Next() came, delay.hpp Early)
     Pump();
     JudgeRestarts();
@@ -167,6 +168,7 @@ void Lockstep::AskedBack(PlayerNo player) {
 }
 
 Due Lockstep::Take() {
+    COOP_ZONE("session: a frame taken");
     Due due;
     due.frame = next_;
     const std::optional<Group> group = members_.At(next_);

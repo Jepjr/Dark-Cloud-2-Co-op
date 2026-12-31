@@ -767,6 +767,10 @@ const std::vector<vfs::Ref> *CoopSeamDiscPicture(const std::shared_ptr<const vfs
 // BuildIndex (luau_runtime.cpp): the scripts the game runs, each by its name and its file, from the one folder it takes them from
 // (not called when it has none). The Hello compares them (lobby\hello_fill.cpp).
 void CoopSeamScripts(const std::unordered_map<std::string, std::filesystem::path> &modules);
+// BuildIndex (luau_runtime.cpp), last: the folder it found the scripts in, and the game's own place for a set one (SetScriptsRoot), which it
+// asks first. Without it the game asks the disc for the folder at every require of every script it starts: 15 of the 43 ms of the frame in
+// which a floor's ways out were asked ahead, on a Steam Deck.
+void CoopSeamScriptsRoot(const std::filesystem::path &found, std::optional<std::filesystem::path> *set);
 // An asset archive's mount (archive_mount.cpp), as it opens: the file headers read by then, of all its files (none: each is read at
 // its file's first use; s12-cold-start); and a file of it that could not be read, by name. Said in the game's log from our side
 // (lobby\archive_log.cpp): the port's log macros in that file would grow its globals.
@@ -1677,6 +1681,10 @@ struct Mot_List;
 // RegisterActions (model_assets.cpp), after character_motion::Register: co-op is told a motion set's anchor, whose registration
 // stamp (Mot_List::unk_1C, character_motion.cpp Register) is a number of this copy's process, checked by every pose (state\own_words.hpp).
 void CoopSeamMotionSet(const Mot_List *anchor);
+// CoopStateMap::erase_if: non-zero while a script is asked ahead (players script_host.hpp), as nothing the maps hold ends then. The game cleans
+// Instances' map before each step of a script, a lock and a search an entry: a defeat's script, asked ahead through its hundreds of waits for
+// each hero, held the frame 40 ms on a Steam Deck. The next call after it cleans as ever.
+int CoopSeamStateMapRests();
 // Instances' map (luau_runtime.cpp): the calls the game makes of it, and its size (40 bytes). The game walks it whole at every
 // call as it is, so finding by a walk costs no more. Nothing of it runs at the program's end: Shutdown has emptied it by then.
 template <typename K, typename V>
@@ -1717,6 +1725,9 @@ struct CoopStateMap {
     }
     template <typename Test>
     void erase_if(Test test) {
+        if (CoopSeamStateMapRests() != 0) {
+            return;
+        }
         for (std::size_t i = count; i-- > 0;) {
             if (i < count && test(entries[i])) {
                 remove(entries + i);

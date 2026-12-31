@@ -28,6 +28,16 @@ struct FewInterrupts {
     FewInterrupts &operator=(const FewInterrupts &) = delete;
 };
 
+// SHARED, lifetime: tick. A script is asked ahead now, past its load: nothing of the game's ends in it, so its lists rest (CoopSeamStateMapRests).
+inline bool g_ahead_now = false;
+struct AheadNow {
+    bool was = std::exchange(g_ahead_now, true);
+    AheadNow() = default;
+    ~AheadNow() { g_ahead_now = was; }
+    AheadNow(const AheadNow &) = delete;
+    AheadNow &operator=(const AheadNow &) = delete;
+};
+
 template <auto kAnswer, int kNo> int Command(dc2::script::RunArguments arguments, int count) {
     return kAnswer(kNo, arguments, count);
 }
@@ -51,7 +61,8 @@ template <auto kAnswer> void Run(const std::string &module, int event_no, int mo
     script.ext_func(commands.data(), static_cast<int>(commands.size()));
     if (script.load(std::span<u8>(reinterpret_cast<u8 *>(handle.data()), handle.size()), values, calls) && script.check_program(event_no) != 0) {
         const std::shared_ptr<void> held = with ? with(script) : nullptr;
-        const int state = script.run(event_no);
+        const AheadNow ahead;
+        const int      state = script.run(event_no);
         for (int steps = 0; state == 1 && script.end == 0 && steps < most_steps && !done(); ++steps) {
             if (skip_scene && steps == 0) {
                 script.skip();

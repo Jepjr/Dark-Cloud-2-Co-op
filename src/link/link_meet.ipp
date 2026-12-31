@@ -359,6 +359,7 @@ void HoldArrival(Link &l) {
 
 // Each frame of an ask not done yet: whether it goes on (session who_serves.hpp AskEnds).
 void MeetingFrame(Link &l) {
+    COOP_ZONE("link: a meeting");
     if (!l.meeting || !l.arrival || !l.rejoin) {
         return;
     }

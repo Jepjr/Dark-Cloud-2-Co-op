@@ -1,4 +1,5 @@
 // checksum.cpp: the checksum's named parts (checksum.hpp). Jep, 2026-12-08.
+#include "coop/core/zone.hpp"
 #include "coop/state/checksum.hpp"
 
 #include <algorithm>
@@ -192,6 +193,7 @@ std::vector<std::uint64_t> PartSums() {
 }
 
 std::vector<std::uint64_t> PartSumsHeld(std::vector<unsigned char> &held) {
+    COOP_ZONE("state: the step summed");
     held.clear(); // (its capacity kept: the desync files' ring hands each frame's buffer back, so no allocation once warm)
     Holding                    holding(held);
     std::vector<std::uint64_t> sums;

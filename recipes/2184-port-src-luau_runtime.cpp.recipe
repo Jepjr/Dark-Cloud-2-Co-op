@@ -1,0 +1,7 @@
+# port/src/luau_runtime.cpp from Chronicle's port/src/luau_runtime.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
+target port/src/luau_runtime.cpp
+base port/src/luau_runtime.cpp
+from 0935bd1404dec0dfabc9c3444b0bc9f069961aa5
+to e60115e049646a41b87d1141d57c0d15cdfb2186
+@@ -326,0 +327,1
++    CoopSeamScriptsRoot(*root, &root_override);

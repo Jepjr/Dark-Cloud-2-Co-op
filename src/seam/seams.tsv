@@ -10,6 +10,7 @@ CoopSeamDataPack	Load, Clear (datapacks.cpp)	told	lobby	test_hello_same_town
 CoopSeamDataPacksOff	Load (datapacks.cpp), when it refuses	told	lobby	test_hello_packs_unread_town
 CoopSeamDiscPicture	Overrides (datapacks.cpp)	first	lobby	usa_title_card
 CoopSeamScripts	BuildIndex (luau_runtime.cpp)	told	lobby	test_hello_refused_scripts_town
+CoopSeamScriptsRoot	BuildIndex (luau_runtime.cpp), last	told	players	test_together_forest
 CoopSeamArchiveOpened	ArchiveMount (archive_mount.cpp)	told	lobby	test_boot_opens_by_the_directory
 CoopSeamArchiveFailed	ArchiveMount's reads (archive_mount.cpp)	told	lobby	test_boot_opens_by_the_directory
 CoopSeamStart	MainLoop	first	testhooks	saved_moment_v2
@@ -413,6 +414,7 @@ CoopSeamMemoryBinds	mgCMemory::stSetBuffer, mgCMemory::SetHeapMem (mg_memory.cpp
 CoopSeamArenaAllocates	RecordArenaAllocation, BorrowProof (mg_memory.cpp)	first	state	test_same_floor_old_pictures
 CoopSeamHeldImages	EnterTextureSet, LoadCharacter, ReplaceCharacterTextureDocument (model_assets.cpp)	first	state	test_same_floor_old_pictures
 CoopSeamStateTake	Load (luau_runtime.cpp); LoadDungeonMain (dng_main.cpp), through the header templates	first	state	test_snapshot_floor
+CoopSeamStateMapRests	Instances (luau_runtime.cpp), Storages (editmap.cpp), through the header template	first	players	test_together_forest
 CoopSeamStateGive	the same objects, as they end	first	state	test_snapshot_floor
 CoopSeamStateHold	Load (luau_runtime.cpp), LoadDungeonMain (dng_main.cpp), MapLink::BindPart, MapLink::BindPiece (map_link.cpp), through CoopStateShared	first	state	test_snapshot_floor
 CoopSeamClothLoaded	CDynamicAnime::Load (dynamicanime.cpp), last	told	state	test_back_by_time_gate_town

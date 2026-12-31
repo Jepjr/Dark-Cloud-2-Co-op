@@ -3,6 +3,7 @@
 // port's quick-loadout pad (its panel, the drawn player's own part, took the face buttons it used off that player's read and
 // asked its slot: both reach this copy's input here), before the frame's end: the lockstep's frame for the next step (link.hpp).
 void CoopSeamFramePads() {
+    COOP_ZONE("link: the frame's pads");
     if (link::g_pads_watch != nullptr) {
         link::g_pads_watch();
     }
@@ -207,6 +208,7 @@ void CoopSeamFramePads() {
                           static_cast<long long>(l.due->frame), static_cast<long long>(l.due->frame - l.behind_from), now - l.behind_began_ms,
                           PaceDrawn());
         }
+        COOP_SAY(behind ? std::string("behind the group") : "with the group again, drawn " + std::to_string(PaceDrawn()));
         PaceBehind(behind);
         lockstep.Moved(); // (its clock unbounded, or anchored again: its frames start elsewhere; delay.hpp, s7-input-delay)
     } else if (const long long ms = behind ? transport::Endpoint::NowMs() - l.behind_began_ms : 0; ms >= 1000 && !l.behind_slow) {
@@ -462,6 +464,7 @@ void CoopSeamPartLoads(int at) {
 // by a mode change counted the event inside its load (each begin set to the record's numbers) and one that jumped counted it after (job
 // 60784: "begun 32 times there and 29 here"). The outer load goes on to CoopSeamLoadEnd, which finds the record ended.
 void CoopSeamPlaceLoaded() {
+    COOP_ZONE("link: a place loaded");
     link::Link &l = link::g_link;
     if (l.endpoint) {
         state::WorldTexturesInOrder(); // (the arrival event's textures take the next free slots, in one order on every copy: as CoopSeamLoadEnd)
@@ -475,6 +478,7 @@ void CoopSeamPlaceLoaded() {
 // its Endpoint's reader thread to every frame message of its group, for every frame the group may take before this copy is out
 // (link.hpp).
 void CoopSeamLoadStart() {
+    COOP_SAY("load starts");
     stands::Load(true);
     GroundLoads(true);
     split::LoadBegins(); // (linked or not: a split screen's window changes its layout in it)
@@ -521,6 +525,8 @@ void CoopSeamFloorBuild() {
 }
 
 void CoopSeamLoadEnd() {
+    COOP_ZONE("link: a load's end");
+    COOP_SAY("load ends");
     stands::Load(false);
     GroundLoads(false);
     split::LoadEnds();
@@ -624,6 +630,7 @@ void CoopSeamSceneExit(int *exit) {
 // MainLoop, at each mode change, the next mode and its argument in place: a copy arriving in its session takes its leader's
 // anchor here (its New Game's mode change, the lobby's joiner), its mode the anchor's (link::TakeOffer).
 void CoopSeamModeNext(int *loop_no, INIT_LOOP_ARG *arg) {
+    COOP_ZONE("link: the next mode");
     coop::SoundShareModeOver();
     link::Link &l = link::g_link;
     if (link::SessionCloseDue() && link::EndingDue() == link::EndingScene::kNone && l.lockstep) {

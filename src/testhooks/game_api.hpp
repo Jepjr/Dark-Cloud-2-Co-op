@@ -40,6 +40,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <tracy/TracyC.h> // frame_parts.cpp: our zones on the timeline (core zone.hpp)
+
 
 #include "actionchara.hpp"
 #include "audio/mixer.hpp" // audio::DefaultMixer: the music row (players_row.cpp)

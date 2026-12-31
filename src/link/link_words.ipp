@@ -184,6 +184,7 @@ void NumberWords(Link &l, const sync::Changed &changed, wire::PlayerSet group) {
 // copy of the group alike, so the table they are numbered in stays the same on each (where it stands too: state PlaceNow reads the
 // step's own values alone).
 void LookWords(Link &l, bool slow) {
+    COOP_ZONE("link: looks said");
     if (!l.words.shadow) {
         LookTogether(l, slow);
         return;
@@ -230,6 +231,7 @@ std::vector<unsigned char> LookBehind(const Link &l) {
 // by any (a copy on its way back, whose own last words nobody else of its group has). What was told long ago goes again only once
 // the channel owes that player nothing.
 void TellKept(Link &l, bool any = false) {
+    COOP_ZONE("link: kept words told");
     if (l.words.to.empty() || (!any && !LeadsHere(l))) {
         return;
     }
@@ -453,6 +455,7 @@ std::uint32_t BagsFree(const session::Due &due) {
 // every player has is let go.
 // anchored: an arriver takes the frame its anchor was made in: the look at the things, and the town's settling, were before that.
 void FollowWords(Link &l, const session::Due &due, bool anchored = false) {
+    COOP_ZONE("link: words followed");
     if (!anchored) {
         FindThings(l); // (the last step's, with the group it was made in)
     }
@@ -687,6 +690,7 @@ int OwnPicturesAsCommands(Link &l, PlayerNo player, std::vector<session::Command
 // The kept words this copy's group lacks into its player's input, in their order, a few a frame: after its own asks, and never
 // past what a frame's message holds (the rest wait for the next).
 void WordsAsCommands(Link &l, PlayerNo player, std::vector<session::Command> &commands) {
+    COOP_ZONE("link: words into commands");
     if (WordsLeft(l, commands) == 0) {
         return;
     }

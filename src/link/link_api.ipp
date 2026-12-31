@@ -324,6 +324,7 @@ void SessionEnded() {
 
 // The session's end met at a frame's end (leave_release.hpp): by its first player's quit, or by an ending of the game's.
 void CloseEnded(Link &l) {
+    COOP_ZONE("link: a session closed");
     const EndingScene scene = EndingDue();
     if (scene == EndingScene::kNone) {
         Close("its session ended: the session's first player quit the game, or its copy is gone");

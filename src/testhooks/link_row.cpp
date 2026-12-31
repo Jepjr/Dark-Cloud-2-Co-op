@@ -17,6 +17,7 @@
 //                           meet: its arriver waits at its boot for go.txt, which the row writes once copy 1 is open. Line:
 //                           "row: link met copy=<c> waited_ms=<w>"
 //   DC2_ROW_GAP_SAY=<ms>    a frame gap is said past this many ms (50: a row that names the worst one of a stretch asks for less)
+//   DC2_ROW_STACKS=1        ... and with it "row: stack <addresses>", each millisecond of its step past the tenth (stack_samples.hpp)
 //   DC2_ROW_ALONE=1         (no DC2_LINK_ROW) one copy of the plain game, no session and no link: its frame gaps' lines alone
 //   DC2_ROW_PACED=1         from the row's tick 0 the copy runs on the real-time clock, as a player's game (headless runs flat out):
 //                           its frame gaps are a player's
@@ -158,6 +159,7 @@
 
 #include "coop/core/max_players.hpp"
 #include "coop/core/stands.hpp"
+#include "coop/core/zone.hpp"
 #include "coop/link/leave_release.hpp"
 #include "coop/link/link.hpp"
 #include "coop/players/bags.hpp"
@@ -186,6 +188,7 @@
 #include "coop/testhooks/game_api.hpp"
 #include "coop/testhooks/players_row.hpp"
 #include "coop/testhooks/gap_waits.hpp"
+#include "coop/testhooks/stack_samples.hpp"
 #include "coop/testhooks/sleep_probe.hpp"
 #include "coop/transport/socket.hpp"
 #include "coop/view/notices.hpp"

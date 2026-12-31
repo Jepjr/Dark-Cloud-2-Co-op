@@ -1,4 +1,5 @@
 // own_textures.cpp: see own_textures.hpp. Jep, 2026-12-16.
+#include "coop/core/zone.hpp"
 #include "coop/state/own_textures.hpp"
 
 #include <algorithm>
@@ -215,6 +216,7 @@ void coop::state::OwnTexturesOut(const std::vector<int> &bodies) {
 }
 
 void coop::state::WorldTexturesInOrder() {
+    COOP_ZONE("state: textures put in order");
     const mgCTextureManager &pool = mgTexManager;
     if (pool.texture_stack == nullptr || pool.hash_stack == nullptr) { // (a load is the step's: never inside an own part)
         return;

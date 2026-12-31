@@ -1,5 +1,6 @@
 // sleep_probe.cpp: see sleep_probe.hpp. Jep, 2026-12-15. Test hook only: nothing here runs unless the link row calls it.
 #include "coop/testhooks/sleep_probe.hpp"
+#include "coop/testhooks/stack_samples.hpp"
 
 #include <windows.h>
 
@@ -7,12 +8,19 @@
 #include <psapi.h>
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include <string>
 #include <thread>
 #include <utility>
+
+#include "coop/testhooks/stack_samples.ipp"
 
 namespace {
 
@@ -74,7 +82,9 @@ coop::testhooks::WorkDone coop::testhooks::WorkNow() {
 std::string coop::testhooks::OffCore() {
     if (!g_off_core.asked) {
         g_off_core.asked = true;
-        if (EnableThreadProfiling(GetCurrentThread(), THREAD_PROFILING_FLAG_DISPATCH, 0, &g_off_core.profile) != ERROR_SUCCESS) {
+        // (Proton has neither of the two: a call of one ends the game there, and its frames are said without their switches)
+        const bool proton = GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") != nullptr;
+        if (proton || EnableThreadProfiling(GetCurrentThread(), THREAD_PROFILING_FLAG_DISPATCH, 0, &g_off_core.profile) != ERROR_SUCCESS) {
             g_off_core.profile = nullptr;
         }
     }
