@@ -118,7 +118,7 @@ bool PagesTaken(Link &l, std::uint32_t number) {
         auto        job = std::make_unique<StateJob>();
         const auto  began = std::chrono::steady_clock::now();
         std::string why;
-        if (!state::TakeState(job->own, std::exchange(l.ready, nullptr), &why)) {
+        if (state::TakeState(job->own, std::exchange(l.ready, nullptr), &why) != state::Take::kMade) {
             job->own.clear(); // (every page needed)
             coop::LogLine("link: coming back: no state of this copy's own to go by: %s\n", why.c_str());
         }

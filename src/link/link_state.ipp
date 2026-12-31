@@ -76,7 +76,9 @@ session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {
     const long long now = transport::Endpoint::NowMs();
     there.tries.At(PlaceHere(), RecordHeardOf(l, arriver).Newest());
     if (refused) { // (session CountsAsRefused: not a return that a cut ended)
-        there.tries.Refused(now, there.taken); // (an event may have ended since the take)
+        const session::Offers::AskSays said = l.offers->SaidBy(arriver);
+        there.tries.Refused(now, there.taken, said.loaded); // (an event may have ended since the take)
+        coop::LogLine("link: player %d's copy did not take the state it was given (refusal %d here): %s\n", arriver.number(), there.tries.Times(), said.why.empty() ? "no reason said" : said.why.c_str());
         there.in_scene = there.taken_in_scene;
     }
     // A scene here has its things in use: who was not here as it began has none of them, so it waits for the scene's end and no take is made
@@ -89,7 +91,7 @@ session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {
     if (SceneRuns() && (there.in_scene || (ComesByMeeting(l, arriver) && !was_here && !OwnEventsAlone()))) {
         return {.scene = true, .refused = there.tries.Times() >= state::StateTries::kAtOnce};
     }
-    return {.refused = there.tries.Bars(now, there.tries.Times() > 0 ? GivesNow() : 0)};
+    return {.refused = there.tries.Bars(now, there.tries.Times() > 0 ? GivesNow() : 0, l.offers->SaidBy(arriver).loaded)};
 }
 
 // A giver's set packed with what lies beside it, on a thread of its own.
@@ -138,9 +140,9 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
     auto        job = std::make_unique<StateJob>();
     std::string why;
     NoteRidepodStreams();
-    if (!state::TakeState(job->in, std::exchange(l.ready, nullptr), &why)) {
+    if (const state::Take take = state::TakeState(job->in, std::exchange(l.ready, nullptr), &why); take != state::Take::kMade) {
         coop::LogLine("link: no state to offer: %s\n", why.c_str());
-        l.state_off = true;
+        l.state_off = l.refused_there[arriver.row()].tries.NotTaken(take, transport::Endpoint::NowMs(), GivesNow(), l.offers->SaidBy(arriver).loaded);
         return false;
     }
     l.refused_there[arriver.row()].taken = GivesNow();
@@ -427,6 +429,15 @@ void HasMetGroup(Link &l, bool by_state) {
     l.refusals = 0;
 }
 
+// What this copy has loaded, said with its asks once a state did not go in here: the giver's own look, as often (StateMayFit). Told of a change it makes another.
+void SayLoaded(Link &l, bool now) {
+    if (const long long ms = transport::Endpoint::NowMs(); l.refusals > 0 && (now || ms - l.loaded_said_ms >= state::StateTries::kAgainMs)) {
+        const std::uint64_t has = GivesNow();
+        l.arrival->Loaded(static_cast<std::uint32_t>(has ^ has >> 32));
+        l.loaded_said_ms = ms;
+    }
+}
+
 // An offer's state did not go in here: said; its offer let go and another asked for, its word said until that one's head.
 // by: what its giver has loaded, where a load here by that could mend it (link_again.ipp); none of those left: asked on at the giver's pace.
 void StateRefused(Link &l, const std::string &why, bool never, const state::LoadRecord *by) {
@@ -449,7 +460,8 @@ void StateRefused(Link &l, const std::string &why, bool never, const state::Load
         g_told("row: link rejoin refused offer=" + std::to_string(number) + " why=" + why);
     }
     l.arrival->StandsIn(StandsHere(l));
-    l.arrival->Refuse();
+    l.arrival->Refuse(why);
+    SayLoaded(l, true);
     StartArrivalWord(l, *l.returning, number, std::exchange(l.word, nullptr));
 }
 

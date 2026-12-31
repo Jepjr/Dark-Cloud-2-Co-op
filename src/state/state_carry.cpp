@@ -185,21 +185,21 @@ bool PutStateReady(std::shared_ptr<SnapshotPrep> &zeros) {
     return SnapshotPrepDone(*zeros);
 }
 
-bool TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> prep, std::string *why) {
+Take TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> prep, std::string *why) {
     const stands::Doing taking("taking a state");
     const auto          began = std::chrono::steady_clock::now();
     std::vector<Region> regions;
     if (!SnapshotRegions(regions)) {
         *why = "no state set on this copy";
-        return false;
+        return Take::kNever;
     }
     if (!SnapshotPinned(regions)) {
         *why = "an arena is not at its pinned place";
-        return false;
+        return Take::kNotNow;
     }
     coop::LogLine("state: take's regions %.1f ms (%zu)\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(), regions.size());
     SnapshotTakeBytes(regions, set, prep.get());
-    return true;
+    return Take::kMade;
 }
 
 bool PutState(const std::vector<unsigned char> &set, const std::string &pad, const BuiltAlike &alike, std::string *why, const SetRead *read, PartsMs *parts,

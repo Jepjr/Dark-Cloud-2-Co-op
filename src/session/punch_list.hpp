@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <vector>
 
 #include "coop/core/max_players.hpp"
 #include "coop/transport/socket.hpp"
@@ -55,6 +56,58 @@ private:
     };
     std::array<Row, kMost> rows_{};
     long long              next_ms_ = 0;
+};
+
+// The friend whose code the host typed: written to until that friend is in, whoever else is. Of the copies linked now (`links`) it is the one at the
+// code's address; or one that came since the code was typed from the same internet address (a router may give each way another port), or, where the
+// code holds this PC's own internet address, from inside this home.
+class TypedFriend {
+public:
+    void Typed(const transport::Address &at, long long now, const std::vector<transport::Address> &links) {
+        at_ = at;
+        since_ms_ = now;
+        next_ms_ = 0;
+        before_ = links;
+        answered_ = false;
+        in_.reset();
+    }
+    // Once a frame. True: it is written to now. `last`: whom the last datagram came from.
+    bool Frame(long long now, const std::vector<transport::Address> &links, const transport::Address &last, const std::optional<transport::Address> &outside) {
+        std::erase_if(before_, [&](const transport::Address &one) { return std::ranges::find(links, one) == links.end(); });
+        const auto it = std::ranges::find_if(links, [&](const transport::Address &one) { return Its(one, outside); });
+        in_ = it != links.end() ? std::optional<transport::Address>(*it) : std::nullopt;
+        answered_ = answered_ || in_ || Its(last, outside);
+        if (!at_ || in_ || now < next_ms_) {
+            return false;
+        }
+        next_ms_ = now + PunchList::kEveryMs;
+        return true;
+    }
+    const std::optional<transport::Address> &at() const { // whose code it is; nothing: none was typed
+        return at_;
+    }
+    const std::optional<transport::Address> &in() const { // where it came in from
+        return in_;
+    }
+    bool answered() const {
+        return answered_;
+    }
+    long long since_ms() const {
+        return since_ms_;
+    }
+
+private:
+    bool Its(const transport::Address &one, const std::optional<transport::Address> &outside) const {
+        if (!at_ || one == *at_) {
+            return at_.has_value();
+        }
+        const bool here = outside && outside->ip == at_->ip && one.home();
+        return (one.ip == at_->ip || here) && std::ranges::find(before_, one) == before_.end();
+    }
+    std::optional<transport::Address> at_, in_;
+    long long                         since_ms_ = 0, next_ms_ = 0;
+    std::vector<transport::Address>   before_; // who was linked as it was typed, and still is
+    bool                              answered_ = false;
 };
 
 } // namespace coop::session

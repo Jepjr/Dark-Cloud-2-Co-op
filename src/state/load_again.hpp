@@ -212,7 +212,10 @@ private:
 // The giver's side: how often one arriver is made a state that did not go in there. Each is a take here and some 6 MB on this copy's line, so after
 // kAtOnce in one place only once what this copy has loaded is another than at the refused one's take, looked at kAgainMs apart. Another place, or
 // the arriver's own things loaded anew since (its record's number): anew. Before, only this copy's side counted: a friend who went away and came back
-// with a world that fits now was offered nothing, for good (town-meets).
+// with a world that fits now was offered nothing, for good (town-meets). Its side is more than its loads: what an event or a monster made there may be
+// what did not fit, so its copy says with each ask what it has loaded, by the same look (refused-again). A take that could not be made here is a try as
+// one refused is (NotTaken; DC1 netplay_stateset.cpp:2424: that catch-up alone goes without): before, one ended every later state of the session.
+enum class Take : std::uint8_t { kMade, kNotNow, kNever }; // never: this copy has no list of what a state is made of
 class StateTries {
 public:
     static constexpr int       kAtOnce = 3;
@@ -224,12 +227,18 @@ public:
             arriver_load_ = arriver_load;
         }
     }
-    void Refused(long long now, std::uint64_t loaded) {
+    void Refused(long long now, std::uint64_t loaded, std::uint32_t arriver_has = 0) {
         ++times_;
         ms_ = now;
         loaded_ = loaded;
+        arriver_has_ = arriver_has;
     }
-    bool Bars(long long now, std::uint64_t loaded) {
+    // Its answer: whether no state can ever be made on this copy.
+    bool NotTaken(Take take, long long now, std::uint64_t loaded, std::uint32_t arriver_has = 0) {
+        Refused(now, loaded, arriver_has);
+        return take == Take::kNever;
+    }
+    bool Bars(long long now, std::uint64_t loaded, std::uint32_t arriver_has = 0) {
         if (times_ < kAtOnce) {
             return false;
         }
@@ -237,7 +246,7 @@ public:
             return true;
         }
         ms_ = now; // (looked at again as late: not each frame)
-        return loaded == loaded_;
+        return loaded == loaded_ && arriver_has == arriver_has_;
     }
     int Times() const {
         return times_;
@@ -245,7 +254,7 @@ public:
 
 private:
     std::uint64_t place_ = 0, loaded_ = 0; // loaded_: what this copy had loaded as the state refused was taken
-    std::uint32_t arriver_load_ = 0;
+    std::uint32_t arriver_load_ = 0, arriver_has_ = 0; // arriver_has_: what the arriver's copy said it has loaded, as it refused
     int           times_ = 0;
     long long     ms_ = 0;
 };

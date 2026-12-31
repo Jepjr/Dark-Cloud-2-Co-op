@@ -106,7 +106,7 @@ void KeepScene(Link &l) {
         const double                 save_ms = MsSince(began);
         kept.packing = std::make_unique<StateJob>();
         NoteRidepodStreams();
-        if (save && state::TakeState(kept.packing->in, nullptr, &why)) {
+        if (save && state::TakeState(kept.packing->in, nullptr, &why) == state::Take::kMade) {
             session::FrameInput before[kMaxPlayers];
             InputsBefore(l, before);
             kept.save = std::move(*save);

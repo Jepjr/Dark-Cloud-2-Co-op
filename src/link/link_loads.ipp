@@ -391,6 +391,8 @@ std::optional<StoodAt> StoodNow(const Link &l) {
     return l.returning && l.hold.Walks() && CurrentPlace() == Place::kTown ? StandsAt(*l.returning) : std::nullopt;
 }
 
+void SayLoaded(Link &l, bool now); // (link_state.ipp)
+
 void RejoinAsk(Link &l) {
     const PlayerNo met = *MeetingWith(l); // (Apart)
     l.leader = CopyOf(met); // (the one copy that serves, so no two take it in; that its player rests is told to everybody: session RestToldTo)
@@ -403,6 +405,7 @@ void RejoinAsk(Link &l) {
     l.arrival->StandsBy(SessionRow(own).away.number);
     l.arrival->Stands(l.standings.own());
     l.arrival->Over(l.had_offer);
+    SayLoaded(l, true); // (from its first ask on: said later, it would look like a change)
     l.arrival_began_ms = transport::Endpoint::NowMs();
     StartArrivalWord(l, own, l.had_offer);
     l.returning = own;

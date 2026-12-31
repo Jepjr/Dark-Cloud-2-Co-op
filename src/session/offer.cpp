@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 #include <utility>
 
 #include "coop/transport/socket.hpp"
@@ -469,7 +470,7 @@ void Offers::Answer(const transport::Received &received) {
         place_[asker.row()] = ask->place;
         arrival_[asker.row()] = ask->arrival;
         if (AskSays &said = said_[asker.row()]; said.session != h.session || ask->standing.count >= said.standing.count) { // (an ask may come after a later one)
-            said = AskSays{h.session, ask->standing, ask->stood};
+            said = AskSays{h.session, ask->standing, ask->stood, ask->loaded, ask->why};
         }
         if (made) {
             SendHeadLocked(asker);
@@ -590,7 +591,8 @@ void Arrival::Reset() {
     frames_.clear();
 }
 
-void Arrival::Refuse() {
+void Arrival::Refuse(const std::string &why) {
+    why_ = why.substr(0, kAskWhyMost);
     over_ = over_ && !head_; // (what is refused now is this offer, not the one it was over with)
     refused_ = head_ ? head_->number : refused_;
     ++counts_.anew;
@@ -610,7 +612,7 @@ void Arrival::Ask() {
     }
     if (!head_ || head_->anchor_bytes == 0) { // (no head; or one whose anchor is to come: its head asked again until it says one)
         if (head_asked_ms_ < 0 || now - head_asked_ms_ >= (head_ ? kAskAgainMs * 4 : kAskAgainMs)) {
-            SendAsk(head_ ? OfferAsk{head_->number, OfferWhat::kHead, 0} : OfferAsk{0, OfferWhat::kHead, 0, place_, refused_, stands_by_, over_, 0, {}, standing_, stood_});
+            SendAsk(head_ ? OfferAsk{head_->number, OfferWhat::kHead, 0} : OfferAsk{0, OfferWhat::kHead, 0, place_, refused_, stands_by_, over_, 0, {}, standing_, stood_, loaded_, why_});
             head_asked_ms_ = now;
         }
         return;

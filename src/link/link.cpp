@@ -301,6 +301,7 @@ struct Link {
     session::ArrivalHold                 hold; // its screen black till the friends' world is in (arrival_hold.hpp)
     bool                                 hold_said = false; // ... as the log last said it
     int                                  refusals = 0;
+    long long                            loaded_said_ms = 0; // when this copy last looked at what it has loaded, for its asks (SayLoaded)
     RefusedThere                         refused_there[kMaxPlayers]; // the leader's: by arriver (link_state.ipp StateMayFit)
     bool                                 scene = false; // a scene ran here at the last look (SceneLook: after each step, on every copy)
     wire::PlayerSet                      scene_with;    // who was in this group on the frame it began: their copies loaded what it loads

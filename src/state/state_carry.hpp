@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "coop/state/load_again.hpp"
+
 namespace coop::state {
 
 struct BuiltAlike;
@@ -44,8 +46,8 @@ bool MenuOpening();
 bool TakeStateReady(std::shared_ptr<SnapshotPrep> &prep);
 
 // The state set's bytes between two frames, the caller's thread held meanwhile (its pack is for a thread of its own:
-// snapshot.hpp SnapshotPack). False (why): no set on this copy, or an arena not at its pinned place.
-bool TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> prep, std::string *why);
+// snapshot.hpp SnapshotPack). Not made (why): never, no set on this copy; not now, an arena not at its pinned place (a later load may put it there).
+Take TakeState(std::vector<unsigned char> &set, std::shared_ptr<SnapshotPrep> prep, std::string *why);
 
 // Another copy's bytes (unpacked) and its pad block put here, between two frames. This copy's own options stay its own, but Time
 // Speed, the session's. alike: snapshot.hpp SnapshotApplyBytes. False (why): nothing of the set written.

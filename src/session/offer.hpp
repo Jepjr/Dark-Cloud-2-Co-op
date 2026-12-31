@@ -98,6 +98,7 @@ enum class LetGo : std::uint8_t { kNone, kRefused, kOver };
 bool CountsAsRefused(LetGo let_go, OutWhy out);
 
 // kOfferAsk's payload. number 0, kHead: an offer, please (answered with its head once the leader's copy has made it).
+inline constexpr std::size_t kAskWhyMost = 200;
 struct OfferAsk {
     std::uint32_t number = 0;
     OfferWhat     what = OfferWhat::kHead;
@@ -113,6 +114,9 @@ struct OfferAsk {
     std::vector<unsigned char> need;
     StandingWord               standing; // number 0 alone: its group's standing as this ask is sent, not as it began (who_serves.hpp)
     std::optional<StoodAt>     stood;    // number 0 alone: where its player stands and is to stay (core stood_at.hpp)
+    // Number 0 alone: once a state did not go in there, what its copy has loaded now, folded (any other: something changed), and why, for the giver's log.
+    std::uint32_t loaded = 0;
+    std::string   why; // (kAskWhyMost bytes at most)
     friend bool operator==(const OfferAsk &, const OfferAsk &) = default;
 };
 void                    WriteOfferAsk(wire::Writer &w, const OfferAsk &ask);
@@ -211,6 +215,8 @@ public:
         std::uint32_t session = 0;
         StandingWord  standing;
         std::optional<StoodAt> stood;
+        std::uint32_t loaded = 0; // (OfferAsk::loaded, why)
+        std::string   why;
     };
     AskSays SaidBy(PlayerNo arriver) const {
         std::lock_guard<std::mutex> hold(lock_);
@@ -376,7 +382,10 @@ public:
         stood_ = stood;
     }
     // Its offer's state did not go in here: that offer let go, another asked for, its place said with the ask.
-    void Refuse();
+    void Refuse(const std::string &why = {});
+    void Loaded(std::uint32_t has) { // (OfferAsk::loaded)
+        loaded_ = has;
+    }
     // The offer this copy's arrival before this one took: over with it, so never served or taken again (s8-state-offer: a copy
     // dropped again before that offer was let go got its old head back, and would have replayed from there).
     void Over(std::uint32_t number) {
@@ -493,6 +502,8 @@ private:
     std::optional<StoodAt>      stood_;
     std::uint32_t               refused_ = 0; // the offer whose state did not go in: its head is not taken again
     bool                        over_ = false; // ... or one not refused and done with (Over)
+    std::uint32_t               loaded_ = 0;   // (Loaded)
+    std::string                 why_;          // ... and why the last one did not go in (Refuse)
     long long                   head_asked_ms_ = -1;
     std::shared_ptr<PieceFetch> anchor_, pages_; // its bytes; by pages, the list's, then the pages' (the reader thread's Taker holds one too)
     std::vector<unsigned char>  need_;  // by pages: what this copy needs (empty: not said yet), when it was last said

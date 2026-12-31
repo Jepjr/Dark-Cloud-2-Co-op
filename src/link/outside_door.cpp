@@ -1,9 +1,9 @@
 // outside_door.cpp: the way in for a friend on another network (outside_door.hpp). Jep, 2026-12-15.
 #include "coop/link/outside_door.hpp"
 
-#include <algorithm>
 #include <cstdlib>
 #include <optional>
+#include <vector>
 
 #include "coop/core/log_line.hpp"
 #include "coop/link/punch_log.hpp"
@@ -23,7 +23,7 @@
 namespace coop::link {
 namespace {
 
-constexpr long long kPunchEveryMs = session::PunchList::kEveryMs; // (DC1's)
+constexpr long long kLinkedMs = 5000; // a copy unheard so long counts as in no more: its friend is written to again
 constexpr int       kDoorEvery = 8; // frames between a copy's words of its own door to the copy that started it (said again: UDP keeps no promise)
 
 // LOCAL, lifetime: process. The host's door from its listening to its session's end, the joiner's while it asks, and a test's STUN server.
@@ -33,9 +33,7 @@ struct HostDoor {
     long long                         since_ms = 0;
     std::string                       code;       // as last said to the lobby
     std::string                       port_state; // as last logged
-    std::optional<transport::Address> friend_at;
-    long long                         friend_ms = 0;
-    long long                         punch_ms = 0; // the next punch
+    session::TypedFriend              typed;
     PunchLog                          log;
     session::PunchList                heard;  // Steam friends, and the further players' own copies at a joining PC
 };
@@ -111,40 +109,47 @@ void SayPort(const transport::Endpoint &endpoint) {
     }
 }
 
-// A seat but the host's taken: a friend is in.
-bool FriendIn() {
-    const auto &seats = lobby::Room().room.seats;
-    return std::any_of(seats.begin() + 1, seats.end(), [](const session::LobbySeat &seat) { return seat.state != session::SeatState::kOpen; });
+// The other copies this one is linked with and hears, in the lobby and in play.
+std::vector<transport::Address> Linked(const transport::Endpoint &endpoint) {
+    std::vector<transport::Address> linked;
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        const PeerIx                            row = *PeerIx::FromIndex(i);
+        const std::optional<transport::Address> at = endpoint.LinkAddress(row);
+        const long long                         heard = endpoint.Status(row).last_heard_ms;
+        if (at && heard >= 0 && endpoint.Now() - heard < kLinkedMs) {
+            linked.push_back(*at);
+        }
+    }
+    return linked;
 }
 
-// The friend's code: read once given, then punched until the link is `up` (DC1: the first as it is taken, so this router lets the
-// friend's asks in before the socket's next read). `in`: a friend is in.
-void Friend(transport::Endpoint &endpoint, bool up, bool in) {
+// The friend's code: read once given, then punched until that friend is in (DC1: the first as it is taken, so this router lets the
+// friend's asks in before the socket's next read). The one typed before it, not in yet, is punched on as a Steam friend's is.
+void Friend(transport::Endpoint &endpoint) {
     HostDoor       &d = g_host_door;
     const long long now = transport::Endpoint::NowMs();
+    const std::vector<transport::Address> linked = Linked(endpoint);
     if (const std::optional<std::string> typed = lobby::FriendCodeTyped()) {
         const std::optional<transport::Address> at = session::ReadJoinCode(*typed);
         lobby::FriendCodeRead(at ? session::JoinCode(*at) : std::string());
         if (at) {
-            d.friend_at = at;
-            d.friend_ms = now;
-            d.punch_ms = now + kPunchEveryMs;
+            if (d.typed.at() && *d.typed.at() != *at && !d.typed.in()) {
+                d.heard.Heard(*d.typed.at(), now);
+            }
+            d.typed.Typed(*at, now, linked);
             d.log = PunchLog{};
-            endpoint.Punch(*at);
             lobby::SessionLine("the friend's code taken: punching towards " + at->LogText());
         }
     }
-    if (!d.friend_at) {
+    if (!d.typed.at()) {
         return;
     }
-    if (!up && now >= d.punch_ms) {
-        d.punch_ms = now + kPunchEveryMs;
-        endpoint.Punch(*d.friend_at);
+    if (d.typed.Frame(now, linked, endpoint.counts().last_from, endpoint.Outside())) {
+        endpoint.Punch(*d.typed.at());
     }
-    const transport::Counts counts = endpoint.counts();
-    lobby::FriendAt(in ? lobby::FriendStage::kJoined : counts.last_from.ip == d.friend_at->ip ? lobby::FriendStage::kAnswered : lobby::FriendStage::kConnecting,
-                    static_cast<long>((now - d.friend_ms) / 1000));
-    PunchLogFrame(d.log, endpoint, *d.friend_at, true, in ? std::optional<transport::Address>(counts.last_from) : std::nullopt, false);
+    lobby::FriendAt(d.typed.in() ? lobby::FriendStage::kJoined : d.typed.answered() ? lobby::FriendStage::kAnswered : lobby::FriendStage::kConnecting,
+                    static_cast<long>((now - d.typed.since_ms()) / 1000));
+    PunchLogFrame(d.log, endpoint, *d.typed.at(), true, d.typed.in(), false);
 }
 
 // Everybody heard of within the last minute, punched towards (a router that lets in only those written to lets them in then).
@@ -211,17 +216,17 @@ void DoorHostFrame(transport::Endpoint &endpoint) {
     }
     SayCode(endpoint);
     SayPort(endpoint);
-    Friend(endpoint, false, FriendIn());
+    Friend(endpoint);
     PunchHeard(endpoint);
 }
 
-void DoorPlayFrame(transport::Endpoint &endpoint, bool up) {
+void DoorPlayFrame(transport::Endpoint &endpoint) {
     if (!g_host_door.open) {
         return;
     }
     SayCode(endpoint);
     SayPort(endpoint);
-    Friend(endpoint, up, up);
+    Friend(endpoint);
     PunchHeard(endpoint);
 }
 

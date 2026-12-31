@@ -19,8 +19,8 @@ void CoopSeamFramePads() {
     link::HostListenFrame();
     link::LocalPlayersFrame(); // (the players on this PC past the first: local_players.cpp)
     link::LogLinkFrame(l.endpoint.get(), l.start.own); // (each copy's log to the others' PCs, arriving, linked or apart)
-    if (l.lockstep) { // (the host's door to a friend on another network goes on in play: DC1 netplay_tick.ipp, until the link is up)
-        link::DoorPlayFrame(*l.endpoint, !l.lockstep->members().Now().in.Without(l.start.own).empty());
+    if (l.lockstep) { // (the host's door to a friend on another network goes on in play: DC1 netplay_tick.ipp, until that friend is in)
+        link::DoorPlayFrame(*l.endpoint);
     }
     if (l.endpoint) {
         link::HelloFrame(*l.endpoint); // (the settings in force may have changed: a later joiner is told today's)
@@ -149,6 +149,7 @@ void CoopSeamFramePads() {
             link::NeverHoldLook(l);
             l.arrival->StandsIn(link::StandsHere(l));
             l.arrival->StoodAlready(link::StoodNow(l));
+            link::SayLoaded(l, false);
         }
         l.arrival->Ask();
     }

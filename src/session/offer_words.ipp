@@ -13,6 +13,9 @@ void WriteOfferAsk(wire::Writer &w, const OfferAsk &ask) {
         if (ask.stood) {
             PutStood(w, *ask.stood);
         }
+        w.put(ask.loaded);
+        w.put(static_cast<std::uint8_t>(ask.why.size()));
+        w.bytes(ask.why.data(), ask.why.size());
         w.put(static_cast<std::uint8_t>(ask.over ? 1 : 0));
         WriteStanding(w, ask.standing);
     }
@@ -35,6 +38,11 @@ std::optional<OfferAsk> ReadOfferAsk(wire::Reader &r) {
         ask.arrival = r.take<std::uint32_t>("ask arrival");
         if (r.within(r.take<std::uint8_t>("ask stood"), 0, 1, "ask stood") != 0) {
             ask.stood = TakeStood(r);
+        }
+        ask.loaded = r.take<std::uint32_t>("ask loaded");
+        const std::size_t size = r.within(r.take<std::uint8_t>("ask why"), 0, static_cast<std::int64_t>(kAskWhyMost), "ask why");
+        if (const unsigned char *from = r.bytes(size, "ask why"); from != nullptr) {
+            std::transform(from, from + size, std::back_inserter(ask.why), [](unsigned char c) { return c >= 0x20 && c < 0x7F ? static_cast<char>(c) : '?'; }); // (a line of the giver's log)
         }
         ask.over = r.within(r.take<std::uint8_t>("ask over"), 0, 1, "ask over") != 0;
         ask.standing = ReadStanding(r);
