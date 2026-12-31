@@ -7,6 +7,8 @@
 
 namespace coop::session {
 
+static constexpr long long kSameRoundMs = 10; // (a round's asks go at once, the next kRoundMs later)
+
 long long AskPace::OverdueMs() const {
     if (answers_ == 0) {
         return kUnmeasuredMs;
@@ -15,8 +17,8 @@ long long AskPace::OverdueMs() const {
     return std::clamp(static_cast<long long>(average_ms_ + 4.0 * deviation) + 40, kLeastOverdueMs, kMostOverdueMs);
 }
 
-void AskPace::Knowing(const KnownPace &known, long long now) {
-    if (sent_ == 0 && known.asks > kFirstAsks && known.at_ms >= 0 && now - known.at_ms < kKnownForMs) { // (no more than the first asks: nothing to take up)
+void AskPace::Knowing(const KnownPace &known) {
+    if (sent_ == 0 && known.asks > kFirstAsks && known.at_ms >= 0) { // (no more than the first asks: nothing to take up)
         known_ = known;
         trying_ = true;
     }
@@ -30,32 +32,53 @@ KnownPace AskPace::Known(long long now) const {
     if (best <= 0) {
         return known_;
     }
-    // (still growing as the bytes ended: the link carries that at least)
-    return {growing_ && taken_ ? std::max(best, known_.asks) : best, sent_ > 0 ? static_cast<double>(again_) / static_cast<double>(sent_) : 0.0, now};
+    // (still growing as the bytes ended: the link carries that at least, and what was known is not gainsaid)
+    return {growing_ ? std::max(best, known_.asks) : best, sent_ > 0 ? static_cast<double>(again_) / static_cast<double>(sent_) : 0.0, now, aparts_ > 0 ? apart_sum_ / aparts_ : known_.apart_ms};
 }
 
-// An answer while the link is tried: once one round's asks are answered, whether they came no further apart than twice what is known lets them.
+// How far apart the answers of a round of the first few came, each round asked at once.
+void AskPace::Apart(long long now, long long asked) {
+    if (aparts_ >= kTrials) {
+        return;
+    }
+    if (asked > round_asked_ms_ + kSameRoundMs) {
+        round_asked_ms_ = asked, round_first_ms_ = now, round_answers_ = 0;
+    } else if (asked < round_asked_ms_ - kSameRoundMs) {
+        return; // (an earlier round's, come late)
+    }
+    if (++round_answers_ == kTrial) {
+        apart_sum_ += static_cast<double>(now - round_first_ms_);
+        ++aparts_;
+    }
+}
+
+// An answer while the link is tried: once one round's asks are answered, whether they came no further apart than what is known lets them: half as long again
+// as its pieces take, and the line's own unevenness as it was then. First by a round of the first asks, then by one of kStep: up to there a line gone slow
+// hides in the unevenness (20 ms of it, 8 pieces take 12 ms at 5 Mbit/s and 3 at 20), and there it does not.
 void AskPace::Tried(long long now, long long latency_ms) {
     const long long asked = now - latency_ms;
-    if (asked != trial_ms_) {
-        if (asked < trial_ms_) {
-            return; // (an earlier round's, come late)
-        }
-        trying_ = ++trials_ <= kTrials;
+    if (asked > trial_ms_ + kSameRoundMs) {
         trial_ms_ = asked;
         trial_answers_ = 0;
         trial_first_ms_ = now;
+    } else if (asked < trial_ms_ - kSameRoundMs) {
+        return; // (an earlier round's, come late)
     }
-    if (!trying_ || ++trial_answers_ < kTrial) {
+    if (++trial_answers_ != step_ - 1) { // (one of it may go lost; a round of the step before has not so many)
         return;
     }
-    const double piece_ms = every_ms_ / known_.asks;
-    if (static_cast<double>(now - trial_first_ms_) > 2.0 * piece_ms * (kTrial - 1) + 3.0) { // (3: the clock's ms, and what an even link varies)
+    // (0.8: the friend's wait holds at every speed; 1.25: 20 ms at 2 and 6 Mbit/s, the bar 17)
+    const double piece_ms = every_ms_ / known_.asks, uneven_ms = std::max(0.0, known_.apart_ms - piece_ms * (kTrial - 1));
+    if (static_cast<double>(now - trial_first_ms_) > 1.5 * piece_ms * (step_ - 2) + 0.8 * uneven_ms + 3.0) { // (3: the clock's ms, and what an even link varies)
+        trying_ = ++trials_ < kTrials;
         return;
     }
-    trying_ = false;
+    const double most = known_.asks * 0.75; // (under it, and from there it grows as ever)
+    trying_ = step_ < kStep && most > kStep;
     taken_ = true;
-    asks_ = std::max(asks_, known_.asks * 0.75); // (under it, and from there it grows as ever)
+    trials_ = 0;
+    step_ = kStep;
+    asks_ = std::max(asks_, trying_ ? static_cast<double>(kStep) : most);
     window_ = std::max(window_, std::min(kMostWindow, static_cast<int>(asks_ * (static_cast<double>(latency_ms) / every_ms_ + 2.0))));
     trip_ms_ = now;
     came_ = came_first_ = 0;
@@ -91,6 +114,9 @@ void AskPace::Answered(long long now, long long latency_ms, bool first) {
     if (first) {
         slowest_ms_ = std::max(slowest_ms_, std::max(0LL, latency_ms));
         quickest_ms_ = quickest_ms_ < 0 ? std::max(0LL, latency_ms) : std::min(quickest_ms_, std::max(0LL, latency_ms));
+    }
+    if (first) {
+        Apart(now, now - latency_ms);
     }
     if (trying_ && first) {
         Tried(now, latency_ms);

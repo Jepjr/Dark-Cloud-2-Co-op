@@ -117,7 +117,7 @@ void Arrival::SayNeed(long long now) {
 void Arrival::Pieces(OfferWhat what, std::size_t bytes, const PieceFetch *behind) {
     AskPace pace = PaceNow();
     if (known_ != nullptr && head_->far && !std::exchange(known_taken_, true)) {
-        pace.Knowing((*known_)[server_->row()], endpoint_.Now());
+        pace.Knowing((*known_)[server_->row()]);
     }
     const auto fetch = std::make_shared<PieceFetch>(endpoint_, own_, *server_, head_->number, what, bytes, head_->far, pace, behind);
     (what == OfferWhat::kPages ? pages_ : anchor_) = fetch;
@@ -154,6 +154,9 @@ void Arrival::Fetched() {
     }
     counts_ = counts();
     pace_ = PaceNow();
+    if (known_ != nullptr && Fetching() && server_ && head_ && head_->far) { // (a state given ahead too: it is the longest fetch there is)
+        (*known_)[server_->row()] = pace_.Known(endpoint_.Now());
+    }
     anchor_.reset();
     pages_.reset();
 }

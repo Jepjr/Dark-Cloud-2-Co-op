@@ -20,9 +20,10 @@
 //     the quickest of all: past kQueueMs the asks fall till it is gone. The slowest says nothing: an uneven link's answers come late with
 //     no queue at all (coop-far-pace: by the slowest, 16 ms of it, 20 ms of jitter held 20 Mbit/s at 1, 11.3 s for a town's pages).
 //   - what the link to a friend carried is known for the next fetch from them (KnownPace; DC1 keeps it within one catch-up alone), as every way back
-//     otherwise finds it anew from kFirstAsks up. It is taken up only once the link shows it still carries it: the first round's asks went at
-//     once, and how far apart their answers come is what one piece takes on the way. Too far apart: found anew, as ever. It is forgotten once more
-//     asks go lost than when it was found, and after kKnownForMs.
+//     otherwise finds it anew from kFirstAsks up. It is taken up only as the link shows it still carries it, in two steps, a round of kFirstAsks and
+//     one of kStep (Tried): a round's asks go at once, and how far apart their answers come is what its pieces take on the way, and the line's
+//     unevenness, known from then too (coop-known-pace: without that, 20 ms of it hid the pieces and the known was hardly ever taken). Too far apart: found anew, as ever. It is forgotten once more
+//     asks go lost than when it was found; never by time alone (coop-known-pace: ten minutes before, less than many a floor takes), as the link has to show it each time.
 // Before: 32 asks out, each again every 60 ms whatever the round trip (3-4 asks of each piece past a 180 ms round trip).
 // Game-free; the selftest's (session-selftest.cpp, pace).
 #pragma once
@@ -40,14 +41,15 @@ struct KnownPace {
     double    asks = 0; // a round's (0: nothing known)
     double    lost = 0; // of its asks, the share that went lost
     long long at_ms = -1;
+    double    apart_ms = 0; // how far apart the answers of one of its first rounds came: the line's unevenness, and little else
 };
 using KnownPaces = KnownPace[kMaxPlayers]; // by the player whose copy sent (a session's: a player's copy may be on another line in the next)
 
 class AskPace {
 public:
-    static constexpr long long kKnownForMs = 10 * 60 * 1000; // (a floor's visit is minutes long)
     static constexpr int       kTrial = kFirstAskCount - 1;  // answers of one round that show the link's pace (one of it may go lost)
     static constexpr int       kTrials = 3;                  // rounds looked at before it is found anew
+    static constexpr int       kStep = 24;                   // a round's asks between the first and what is known: enough that a slower line shows past its unevenness
 
     static constexpr int       kFirstWindow = 128;
     static constexpr int       kLeastWindow = 32;
@@ -86,8 +88,8 @@ public:
     int       Window() const {
         return window_;
     }
-    // Before the first ask over a far link: what the link to this friend was known to carry at `now` (asked already: it goes by what it found).
-    void Knowing(const KnownPace &known, long long now);
+    // Before the first ask over a far link: what the link to this friend was known to carry (asked already: it goes by what it found).
+    void Knowing(const KnownPace &known);
     // ... and what is known of it after these asks (nothing learned: what was known before).
     KnownPace Known(long long now) const;
     // One of the asks was one again, for an answer overdue while others came.
@@ -114,11 +116,18 @@ public:
 
 private:
     void Tried(long long now, long long latency_ms);
+    void Apart(long long now, long long asked);
 
     KnownPace known_;              // (asks 0: nothing)
     bool      trying_ = false;     // whether the link still carries it, by the first rounds' answers
     bool      taken_ = false;      // ... it does: asked at it since
     bool      worse_ = false;      // more went lost than when it was found
+    int       step_ = kFirstAsks;  // the asks a round it is tried at
+    long long round_asked_ms_ = -1; // the first rounds, how far apart their answers came: this one, its answers, its first; the sum and how many
+    int       round_answers_ = 0;
+    long long round_first_ms_ = -1;
+    double    apart_sum_ = 0;
+    int       aparts_ = 0;
     long long trial_ms_ = -1;      // the round looked at: when it was asked, its answers, the first's and how many rounds before it
     int       trial_answers_ = 0;
     long long trial_first_ms_ = -1;
