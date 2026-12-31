@@ -41,7 +41,6 @@
 //   kit     its own shop's page says yes to one Shield Kit, as a press on its question does (view own_shop.cpp)
 //   here    nothing: where the player stands is where "home" takes it
 //   home    from that tick on, as soon as no event of its own runs: the player stands again where "here", "villager" or "shop" found it (a press asks no second talk)
-//   stone   the player stands by the floor's geostone (made here on a floor that has none)
 //   boulder one of the floor's random stones stands by the player (every floor has them, those it does not show far below it: automap.cpp)
 //   chest   the player stands by the chest DC2_ROW_PLACE_CHEST last stood somebody by
 //   lock    that chest is locked, no trap on it
@@ -54,6 +53,7 @@
 //   fade    its screen is faded out to black as the bag-full menu's script does before that menu ("row: own fade left" says it)
 //   level   its weapon goes up a level, as far as its notice says it (the game's guide of levelling up looks at that alone)
 //   unread  nobody has seen a guide of levelling up yet in this save
+//   poison  its hero is poisoned, as a monster's hit does it (the ailment's icon on its board or its row)
 //   clear   the floor's monsters are gone, and the mimics but that chest's: the next look of the game finds the floor cleared (event 1500, everyone's)
 
 // The word a name entry that is open here is right with, as it changes: "row: own word tick=<t> <the word>", and "none" once it is shut.
@@ -506,20 +506,6 @@ std::string OwnShot(coop::PlayerNo player, long long at) {
     return ok ? "made" : "none";
 }
 
-std::string StandByStone(CActionChara &body) {
-    float at[4]{};
-    body.GetPosition(at);
-    const bool made = GeoStone.flag == 0;
-    if (made) {
-        GeoStone.SetPosition(at[0], at[1] + 20.0f, at[2]); // (its reach is measured 20 below it: dng_event.cpp CheckEvent)
-        GeoStone.SetFlag(1);
-    } else {
-        GeoStone.GetPosition(at);
-        body.SetPosition(at[0] + kBeside, at[1] - 20.0f, at[2]);
-    }
-    return std::string("made=") + (made ? "1" : "0");
-}
-
 std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &body, long long at) {
     if (set.what == "shot") {
         return OwnShot(player, at);
@@ -597,9 +583,6 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
     if (set.what == "door" || set.what == "gate") {
         return StandAtDoor(body, set.what == "gate");
     }
-    if (set.what == "stone") {
-        return StandByStone(body);
-    }
     if (set.what == "chest" || set.what == "lock" || set.what == "force" || set.what == "mimic" || set.what == "flags") {
         if (g_row.chest < 0) {
             return "nowhere (no chest)";
@@ -659,6 +642,19 @@ std::string OwnRowDo(const OwnRowSet &set, coop::PlayerNo player, CActionChara &
         LevelupInfo.SetLevelUpInfo(320, 224, 0, 2);
         coop::EndOwnPass();
         return "seen=" + std::to_string(DngSaveData->GetBitFlag(SAVE_FLAG_GUIDE_LEVEL_UP));
+    }
+    if (set.what == "poison") {
+        const int chr = coop::BodyChrOf(player);
+        if (chr != USER_CHARA_MAX && chr != USER_CHARA_MONICA) {
+            return "nobody (no hero)";
+        }
+        if (!coop::BeginOwnPass(player)) {
+            return "nobody (no pass)";
+        }
+        GetUserDataMan()->SetCharaStatusAttirbute(chr, CHARA_STATUS_POISON, CHARA_STATUS_ATTR_MODE_ADD);
+        coop::EndOwnPass();
+        const auto vitals = coop::VitalsOf(player);
+        return "ailments=" + std::to_string(vitals ? vitals->ailments : -1);
     }
     if (set.what == "unread") {
         const int seen = DngSaveData->GetBitFlag(SAVE_FLAG_GUIDE_LEVEL_UP);

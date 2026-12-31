@@ -1,6 +1,7 @@
 // row_seats.hpp: which players each copy of a link row plays, and from which pad (s14-two-seats; DC1 six-players.md D4 "seats per copy").
 // Jep, 2026-12-21. DC2_LINK_SEATS=<n>: n players a copy, in their order: with 2, copy 1 plays players 1 and 2, copy 2 plays 3 and 4. Unset:
-// one, copy c plays player c. The one place a copy's number and a player's meet: everything of a row that needs one from the
+// one, copy c plays player c. In a real game every player has a copy, a pane of a split screen too (design-principles H2), and a copy that comes in brings
+// that one: so a copy with more ends its row as it would meet a group it parted from (link_frame.ipp). The one place a copy's number and a player's meet: everything of a row that needs one from the
 // other asks here (playerlint copy_as_player refuses the rest). Game-free: seats-selftest.cpp plays its session without the game.
 #pragma once
 

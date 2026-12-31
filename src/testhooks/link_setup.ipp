@@ -156,6 +156,7 @@ void Open() {
             start.heroes[player] = coop::Character::FromNumber(hero);
         }
     }
+    coop::link::DoorsForAllForTest(std::getenv("DC2_ROW_DOORS_FOR_ALL") != nullptr);
     start.ports = coop::transport::PortRange{coop::transport::PortsOfCopy(copy).first, 1};
     start.loopback_only = true;
     start.delay = coop::session::kDefaultDelay;

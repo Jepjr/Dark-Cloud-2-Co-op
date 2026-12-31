@@ -25,6 +25,7 @@
 //   DC2_ROW_WORLD_MAP="<f>:<p>:<map number or name>[:<floor>[:<copy>]] ..." player p's world map closes on that map (with a floor: on that floor of the dungeon
 //                           of that number, from 0) at the group's frame f on every copy it stands on, as the act its menu's close sends (view menu.cpp CoopSeamMenuMove), in a replay of that frame
 //                           again: "row: link world map player=<p> map=<map> frame=<f>" (s9-floors-land); with a copy: on that copy alone and once, no replay again, as a player leaves who is cut off or in another group (s14-cut-look)
+//   DC2_ROW_DOORS_FOR_ALL=1 a town's door takes everyone, as one with a story scene behind it does (test_four_players.py: a copy with two players cannot part and meet)
 //   DC2_ROW_QUIT=<c>:<t>    copy c ends at the row's tick t with its word (std::exit: its exit handlers, the link's Leave first,
 //                           said as left, whoever plays there; s7-leave); <c>:offer: at the first frame after its link made an offer (s7-join-edges); <c>:f<n>:
 //                           at the group's frame n, the same moment on every copy whatever its own tick (s8-notices); <c>:said+<n>: n ticks after a
@@ -198,6 +199,7 @@ namespace {
 // silent stays the runner's CRASH or HANG; this ends only the wait for one that writes on and never comes.
 constexpr long long kMeetMs = 90000;
 constexpr int       kNeverMet = 5; // the copy's exit code then (moment.cpp's are 3 and 4)
+constexpr int       kTwoApart = 6; // ... and of a copy with two players that would meet a group (link_frame.ipp)
 constexpr long long kFirstTicks = 10; // the ticks whose gaps are said each (s7-link-start)
 
 // LOCAL, lifetime: process. The row's own bookkeeping: what it read of its environment and what it said last.

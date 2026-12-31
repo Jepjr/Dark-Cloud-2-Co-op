@@ -121,6 +121,11 @@ void coop::testhooks::LinkRowFrame(long long row_tick) {
     if (!now.linked) {
         return;
     }
+    if (now.rejoining && coop::testhooks::LinkSeats().each() > 1) {
+        Say("row: link two apart: this copy plays " + std::to_string(coop::testhooks::LinkSeats().each()) +
+            " players, as a test's alone does (DC2_LINK_SEATS), and cannot part and meet: a copy that comes in brings one. No fault of the game's, where each player has a copy");
+        std::exit(kTwoApart);
+    }
     coop::testhooks::ListLinesUnseated(row_tick); // (before the loads' lines: a load of the frame the list closes in stands after its close)
     LoadLines(row_tick, now);
     // (a join row's copies count their ticks from different areas' starts: each turns it on as it has taken the group's frame 1,

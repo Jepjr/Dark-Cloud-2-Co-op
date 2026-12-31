@@ -178,6 +178,36 @@ std::uint64_t SaveSum() {
     return save.h;
 }
 
+std::string Hex(const void *data, std::size_t size);
+
+// Which bytes of the save a load has otherwise than its recording had at tick 1 (<dir>\save.bin, left out of older moments): " save=<at>+<how many>:<was>><is>,...",
+// the first few, a badge's record or a hero's named by its place. A difference of a later tick is said by its parts alone.
+std::string SaveApart() {
+    const auto *const data = reinterpret_cast<const unsigned char *>(GetSaveData());
+    std::ifstream     file(moment.dir / "save.bin", std::ios::binary);
+    std::stringstream read;
+    read << file.rdbuf();
+    const std::string was = read.str();
+    if (data == nullptr || was.size() != sizeof(CSaveData)) {
+        return " save=no recording";
+    }
+    const auto        base = reinterpret_cast<const unsigned char *>(&GetSaveData()->user_data) - data;
+    const auto        badges = reinterpret_cast<const unsigned char *>(&GetSaveData()->user_data.monster_box) - data;
+    std::string       said = " user_data=" + std::to_string(base) + " badges=" + std::to_string(badges) + "/" + std::to_string(sizeof(MOS_CHANGE_PARAM)) + " save=";
+    int               runs = 0;
+    for (std::size_t at = 0; at < was.size() && runs < 40; ++at) {
+        std::size_t end = at;
+        while (end < was.size() && end - at < 8 && static_cast<unsigned char>(was[end]) != data[end]) {
+            ++end;
+        }
+        if (end > at) {
+            said += (runs++ > 0 ? "," : "") + std::to_string(at) + "+" + std::to_string(end - at) + ":" + Hex(was.data() + at, end - at) + ">" + Hex(data + at, end - at);
+            at = end - 1;
+        }
+    }
+    return said;
+}
+
 Sums TickSums() {
     Hash rand_part, chars, monsters, player, mode, pad;
     rand_part.Value(ReadRand());
@@ -467,6 +497,9 @@ void RowsFrame(int frame) {
                 std::fprintf(moment.hash, " %016llx", static_cast<unsigned long long>(part));
             }
             std::fprintf(moment.hash, "\n");
+            if (const CSaveData *save = GetSaveData(); save != nullptr && tick == 1) {
+                std::ofstream(moment.dir / "save.bin", std::ios::binary | std::ios::trunc).write(reinterpret_cast<const char *>(save), sizeof(CSaveData));
+            }
         } else {
             std::string differ;
             for (int p = 0; p < kParts; ++p) {
@@ -475,7 +508,7 @@ void RowsFrame(int frame) {
             if (!differ.empty() && moment.say_differs) {
                 Say(("row: differs tick=" + std::to_string(tick) + " parts=" + differ).c_str());
             } else if (!differ.empty()) {
-                Say(("moment: DIFFERS tick=" + std::to_string(tick) + " parts=" + differ).c_str());
+                Say(("moment: DIFFERS tick=" + std::to_string(tick) + " parts=" + differ + (tick == 1 && sums[1] != moment.want[0][1] ? SaveApart() : "")).c_str());
                 std::exit(4);
             }
         }

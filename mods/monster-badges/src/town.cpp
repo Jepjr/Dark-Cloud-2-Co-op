@@ -95,6 +95,9 @@ void HookBadgesLeaveDungeon(CUserDataManager *user, int before) {
 
 void HookBadgesTownBegins(mgCMemory *memory, mgCMemory *stacks, int textures) {
     g_body = {memory, stacks, textures};
+    if (CUserDataManager *const user = GetUserDataMan(); user != nullptr) { // (a debug start gives Max more life by no fruit)
+        HookBadgesGrow(user);
+    }
 }
 
 // A town's scripts ask who is played: to let them through, for whose line is said, and for whose motions a scene takes.
