@@ -75,6 +75,7 @@
 #include "coop/session/pace.hpp"
 #include "coop/session/stands_on.hpp"
 #include "coop/session/arrival_hold.hpp"
+#include "coop/session/scene_goers.hpp"
 #include "coop/session/who_serves.hpp"
 #include "coop/split/local_play.hpp"
 #include "coop/split/panes.hpp"
@@ -317,6 +318,8 @@ struct Link {
     std::optional<PlayerNo>              returning;
     session::SaidPlace                   said_before[kMaxPlayers]; // a cut copy's: the place each of its old group last said, from an earlier parting (link_town.ipp; 0: none)
     std::uint64_t                        refused_place = 0;
+    session::SceneGoers                  goers; // who else took this copy's last way out, to a story scene: one starts it (scene_goers.hpp)
+    std::optional<AskedEvent>            put_off; // ... and this copy's own start of it, held back
     session::ArrivalHold                 hold; // its screen black till the friends' world is in (arrival_hold.hpp)
     bool                                 hold_said = false; // ... as the log last said it
     int                                  refusals = 0;

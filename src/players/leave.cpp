@@ -808,13 +808,13 @@ TownToJoin JoinTown() {
     return TownWhateverRuns();
 }
 
-TownToJoin TownBeforeScene(bool spot) {
+TownToJoin TownBeforeScene(bool spot, bool story) {
     constexpr int       kArrival = 100;
     const CScene *const scene = PlaceScene();
-    if (PortLoopNo != LOOP_EDIT || scene == nullptr || scene->event_run == 0 || (InInterior() != 0 && !spot) || GetSaveData() == nullptr) {
+    if (PortLoopNo != LOOP_EDIT || scene == nullptr || scene->event_run == 0 || (InInterior() != 0 && !spot && !story) || GetSaveData() == nullptr) {
         return {.waits = JoinWait::kBetween};
     }
-    if (scene->event_no == kArrival && !StorySceneToCome({.map = GetMainMapNo(), .from = scene->old_map_no})) {
+    if (!story && scene->event_no == kArrival && !StorySceneToCome({.map = GetMainMapNo(), .from = scene->old_map_no})) {
         return {.waits = JoinWait::kBetween};
     }
     TownToJoin town = TownWhateverRuns();

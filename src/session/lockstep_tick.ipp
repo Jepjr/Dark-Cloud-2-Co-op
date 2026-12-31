@@ -9,6 +9,12 @@ bool Lockstep::Ready() const {
     return true;
 }
 
+void Lockstep::Stand() {
+    Pump();
+    JudgeRestarts();
+    AskQuiet();
+}
+
 long long Lockstep::Wait() {
     asked_ms_ = NowMs(); // (the room: how long before this its group's inputs for Next() came, delay.hpp Early)
     Pump();

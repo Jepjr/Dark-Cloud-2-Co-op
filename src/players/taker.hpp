@@ -10,6 +10,7 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 #include "coop/core/player_types.hpp"
 
@@ -143,6 +144,15 @@ bool SpotSceneAsked(bool keeps);
 bool HoldSpotScene();
 // The next step's, before the scene starts: the walk's mode again, as the game has it where a spot's event starts.
 void SpotSceneGoes();
+// The event just asked for is not started for now: another copy is to start that scene, and this one's players come in to it (link SceneGoers). They stand in the
+// walk's mode meanwhile, as one who comes into a running scene does. Nothing: none is asked for.
+struct AskedEvent {
+    int                        event_no = -1;
+    std::vector<unsigned char> with; // what it was asked with (the game's CSceneEventData)
+};
+std::optional<AskedEvent> PutSceneOff();
+// ... asked for again after all, between two steps, and held for one step as a spot's (HoldSpotScene). False: not in the town's walk, or something of the place's own runs.
+bool AskAgain(const AskedEvent &event);
 void TakerStart();
 
 } // namespace coop

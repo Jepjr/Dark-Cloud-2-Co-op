@@ -127,7 +127,8 @@ TownToJoin JoinTown();
 // (editloop.cpp EditMapJump, then CScene::RunEvent): that event is a scene, one a script's jump names or a story scene of the arrival, and nothing of it
 // has run or loaded. No town: no such moment, or no friend's game starts here (waits says why).
 // spot: it is a spot's (taker.hpp HoldSpotScene), which may be in a house: the house's town then, and the friend goes in by its door (link StartInTown).
-TownToJoin TownBeforeScene(bool spot);
+// story: its players went to that scene by a way each copy took alone (link SceneGoers): known to be one, and in a house as a spot's.
+TownToJoin TownBeforeScene(bool spot, bool story = false);
 // A step of the town between such a load and its event, for the state to be taken at: the event asked for by a script's jump, or by a spot (taker.hpp HoldSpotScene), starts a step later. The mark
 // is the game's own mode that resumes no script (EVENT_COMMAND_UNK_1), so it is in the state. false: none asked for, or the walk's step: nothing held.
 bool HoldEventAsked();

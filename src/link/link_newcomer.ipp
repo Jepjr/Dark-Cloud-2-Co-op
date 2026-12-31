@@ -70,6 +70,8 @@ bool SceneServes(const Link &l) {
 void KeptSceneHeard(Link &l, std::uint64_t stood, session::Tick from) {
     SceneKeptOver(l);
     l.town_loaded = l.spot_held = false;
+    l.goers.Over(); // (its own start of that scene, held back for this, is not to come)
+    l.put_off.reset();
     if (stood != 0) {
         l.scene_kept = Link::SceneKept{.from = from, .stood = stood, .closed = true};
     }
@@ -98,7 +100,7 @@ void KeepScene(Link &l) {
         return; // (or nobody is left to come)
     }
     const auto        began = std::chrono::steady_clock::now();
-    const TownToJoin  town = TownBeforeScene(spot);
+    const TownToJoin  town = TownBeforeScene(spot, l.goers.any());
     std::string       why = town.map < 0 ? std::string(JoinWaitLineOf(town.waits).log) : EventReadsUnderWay() ? "a file is being read" : "";
     Link::SceneKept   kept{.from = l.lockstep->Next(), .place = WalkedPlace(state::TownWalked(), 1), .stood = WalkedPlace(state::TownWalked(), 1), .town = town.map};
     if (why.empty()) {
@@ -128,7 +130,42 @@ bool KeepsForScene(const Link &l, int loop_no) {
     for (PlayerNo player : AllPlayers()) {
         free = free || (l.start.session.Has(player) && l.newcomers.Unsaid(player));
     }
-    return free && l.offers && SceneOpensArea(loop_no);
+    return (free || l.goers.any()) && l.offers && SceneOpensArea(loop_no);
+}
+
+// A scene that opens the area this copy goes to next, with others who go to it too (session scene_goers.hpp): one before it starts it, and this copy waits
+// here, nothing of the area loaded yet, till that one's start of the area is here (CoopSeamModeNext takes it: the one way in, as any friend's who comes into
+// a scene). Nobody to wait for any more: it goes on and starts the scene itself, its own start kept for those after it (AreaStart).
+void AwaitScene(Link &l, int loop_no) {
+    const auto sees = [&](PlayerNo player) { return l.lockstep->Sees(player); };
+    const auto quit = [&](PlayerNo player) { return l.lockstep->Quit(player); };
+    if (!l.lockstep || l.arrival || !l.goers.any() || !state::AreaMode(loop_no) || !SceneOpensArea(loop_no) || !l.goers.HoldsBack(l.standings, sees, quit, true)) {
+        return;
+    }
+    const long long began = transport::Endpoint::NowMs();
+    coop::LogTold(g_told, "row: link scene awaited next=" + std::to_string(l.lockstep->Next()));
+    const auto here = [&] { return l.arrival && l.arrival->Whole() && !l.arrival->head()->state && WordsAnswered(l); };
+    while (!here() && l.goers.Step(transport::Endpoint::NowMs(), l.standings, sees, quit, l.arrival && l.arrival->head())) {
+        l.standings.PassOver(l.goers.passed());
+        l.lockstep->Stand();
+        l.lockstep->settings().waiting(); // (its ask said again; its window closed)
+        StandingFrame(l);
+        MeetingFrame(l);
+        if (l.arrival && l.arrival->GivenUp() != session::Arrival::End::kNone) {
+            AskOver(l);
+        } else if (!l.arrival && Apart(l)) {
+            RejoinAsk(l);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    const bool comes = here();
+    if (!comes && l.meeting) {
+        MeetingEnds(l, "nobody to come in to");
+    }
+    coop::LogTold(g_told, "row: link scene " + std::string(comes ? "comes" : "starts here after all") + " ms=" + std::to_string(transport::Endpoint::NowMs() - began));
+    if (comes) {
+        l.goers.Over();
+    }
 }
 
 // The leader's copy: one of the common Start whose first ask is heard only after that comes as any friend who comes later, by the town's save.

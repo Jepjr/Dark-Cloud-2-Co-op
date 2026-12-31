@@ -394,6 +394,8 @@ public:
     void Send();
     // Everything that came, read through the checked reader.
     void Pump();
+    // This copy's game stands between two places, no frame waited for: what came, and those outside its group asked whether they hear it, as Wait does.
+    void Stand();
     // Whether every counted member's input for Next() is here.
     bool Ready() const;
     // The start with every player of the session in at frame 0, called once before any frame (s7-link-start; DC1's Handshake,

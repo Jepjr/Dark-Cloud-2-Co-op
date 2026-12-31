@@ -6,6 +6,10 @@ void CoopSeamFramePads() {
     if (link::g_pads_watch != nullptr) {
         link::g_pads_watch();
     }
+    if (link::g_link.put_off && !(link::g_link.lockstep && link::g_link.goers.waits()) && AskAgain(*link::g_link.put_off)) { // (nobody to come in to: it starts here, as a spot's)
+        link::g_link.put_off.reset();
+        link::g_link.spot_held = link::g_link.event_held = true;
+    }
     if (std::exchange(link::g_link.event_held, false)) {
         AskHeldEvent(); // (before the step is summed or a state taken, and with no link too: the scene is not to be lost)
     }
@@ -356,7 +360,16 @@ void CoopSeamTownEventStarts() {
     link::Link &l = link::g_link;
     const bool  to_come = l.lockstep && !l.start.session.Without(l.lockstep->members().Now().in).empty();
     const bool  spot = SpotSceneAsked(to_come); // (asked in every step: it knows the last one's)
-    l.event_held = to_come && (l.town_loaded || spot) && TownBeforeScene(spot && !l.town_loaded).map >= 0 && (l.town_loaded ? HoldEventAsked() : HoldSpotScene());
+    const bool  goers = l.lockstep && l.town_loaded && l.goers.any() && !l.scene_anchor; // (with an anchor they come in by it: AwaitScene. several copies go to the scene here, each by itself: one starts it, the others come in to it)
+    if (goers && l.goers.HoldsBack(l.standings, [&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); })) {
+        l.put_off = PutSceneOff(); // (none asked for: nothing to hold back, and it asks to be taken in all the same)
+        coop::LogTold(link::g_told, "row: link scene put off next=" + std::to_string(l.lockstep->Next()));
+        l.town_loaded = false;
+        return;
+    }
+    // (a house's door asks for its event in the walk's own step, as a spot does)
+    const bool as_spot = !l.town_loaded || (goers && !SceneShown());
+    l.event_held = to_come && (l.town_loaded || spot) && TownBeforeScene(spot && !l.town_loaded, goers).map >= 0 && (as_spot ? HoldSpotScene() : HoldEventAsked());
     l.spot_held = l.event_held && !l.town_loaded;
     l.frame_parts.join_frames = l.spot_held ? link::kJoinFrames : l.frame_parts.join_frames; // (its slow frames are said, as a join's: the state is taken in play)
 }
@@ -622,6 +635,7 @@ void CoopSeamModeNext(int *loop_no, INIT_LOOP_ARG *arg) {
     if (l.mode_left) {
         ModeExitPad();
     }
+    link::AwaitScene(l, *loop_no);
     if (l.rejoin && l.lockstep && l.arrival && l.arrival->Whole() && !l.arrival->head()->state && link::WordsAnswered(l)) {
         (void)link::Return(loop_no, arg); // (a return: whichever mode change comes first once its offer is whole)
     } else if (link::Arriving()) {

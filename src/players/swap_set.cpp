@@ -1368,7 +1368,9 @@ void CopyLive(PlayerNo player) {
     }
     for (int i = 0; i < kLines; ++i) { // (the same for a line only the anchor's giver has begun)
         unsigned char *const into = Given(g_swap.fields[i], player);
-        if (into != nullptr && !g_swap.given_own[i][player.row()] && g_swap.holder) {
+        if (into != nullptr && g_swap.holder == player) { // (what the anchor gave is its value now, as the globals are a bound line's: not begun again)
+            g_swap.given_own[i][player.row()] = true;
+        } else if (into != nullptr && !g_swap.given_own[i][player.row()] && g_swap.holder) {
             const auto start = OwnStart(i, SizeNow(g_swap.fields[i]));
             std::memmove(into, !start.empty() ? start.data() : Given(g_swap.fields[i], *g_swap.holder), SizeNow(g_swap.fields[i]));
             g_swap.given_own[i][player.row()] = true;

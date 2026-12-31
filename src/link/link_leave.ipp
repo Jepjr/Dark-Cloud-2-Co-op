@@ -88,6 +88,8 @@ void AllGo(Link &l, std::uint32_t door) {
         MeetingEnds(l, "its players go on");
     }
     DoorNumbers(all, door);
+    l.goers.Over();
+    l.put_off.reset();
     SayGoes(l, all);
 }
 
@@ -117,6 +119,16 @@ bool EndsItNoMore(const Link &l, PlayerNo player) {
     return newest;
 }
 
+// On a copy that goes: of the others that go the same way, each copy's lowest player (session scene_goers.hpp: one of them starts the scene behind it).
+wire::PlayerSet GoToo(Link &l, wire::PlayerSet goes) {
+    const wire::PlayerSet go = Sides(l, goes, false).first;
+    wire::PlayerSet       with;
+    for (PlayerNo player : AllPlayers()) {
+        with = go.Has(player) && !l.start.own.Has(player) && LowestOf(l.ctl->CopyOf(player)) == player ? with.With(wire::PlayerSet::Of(player)) : with;
+    }
+    return with;
+}
+
 // The taker goes, and those who said yes to its story scene: who goes along (their copies' players), who stays, their
 // words, their bodies, the arrival's number. stands: on a copy that stays the taker's body is its event's until that is over (LeaveFrame steps it out then). In a frame this copy replays its own player's way
 // out is one of the group's (DC1 netplay_api.ipp NetplayStarLeaverOut): this copy stays, as every copy that did not go stayed then.
@@ -133,6 +145,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
         return Way::kTogether;
     }
     const bool here = !goes.Only(l.start.own).empty() && !replays;
+    const wire::PlayerSet with = here ? GoToo(l, goes) : wire::PlayerSet();
     const auto [go, stay] = Sides(l, goes, here);
     if (here && stay.empty() && !once && DoorWaits(l)) { // (alone in its group: no other copy steps this door)
         if (!std::exchange(l.way_waits, true)) {
@@ -147,6 +160,7 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
     }
     if (here && stay.empty() && (!l.offers || (l.offers->Waiting().empty() && !l.offers->Open()))) {
         DoorNumbers(go, door); // (nobody else here, nor on the way: the game's own way)
+        l.goers.Over();
         SayGoes(l, go);
         // The place its anchor starts at is left, and a way within the town's mode starts no area, so no newer one takes its place. Who came by it
         // replayed this way as a leaver's and stood on where nobody is, unlike from then on (DCO2-NEW-coop-s10-key-board).
@@ -189,6 +203,8 @@ Way TakeWay(Link &l, PlayerNo goer, wire::PlayerSet goes, std::uint32_t door, bo
     }
     DoorNumbers(go, door); // (after the step out: what a body kept says where it went from)
     if (here) {
+        l.put_off.reset();
+        l.goers.Goes(with, *LowestOf(l.start.own), SessionRow(*LowestOf(l.start.own)).away.number);
         SayGoes(l, go);
         return Way::kGoes;
     }

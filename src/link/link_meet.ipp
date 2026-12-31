@@ -93,17 +93,29 @@ std::uint32_t StandsNow(const Link &l) {
 }
 
 // Whether no state goes from here for now to one who comes by a meeting (MakeOffers, StateMayFit): this copy's player builds in the town or is at the floor's list,
-// a scene of everyone's runs that nobody comes into, or its states are off. Not what is over within some frames (a menu opening, an event reading its files).
+// a scene of everyone's runs that nobody comes into, or its states are off. Not what is over within some frames (a menu opening, an event reading its files,
+// the start of a scene being packed for them: KeepScene).
 bool TakesNobody(const Link &l) {
     const bool elsewhere = !l.scene_kept && PlaceStoodHere() != 0 && PlaceHere() != PlaceStoodHere();
-    return l.state_off || elsewhere || (SceneRuns() && !OwnEventsAlone() && !SceneServes(l));
+    const bool packs = l.scene_kept && l.scene_kept->packing;
+    return l.state_off || elsewhere || (SceneRuns() && !OwnEventsAlone() && !SceneServes(l) && !packs);
+}
+
+// Whether the scene that opened this area runs, begun here for others who go to it too: they come in by the area's start (AwaitScene).
+bool OpensForGoers(const Link &l) {
+    return l.goers.any() && SceneTakes(l);
 }
 
 // This copy's group's standing as it is now (session who_serves.hpp): every value but the count the group's own.
 session::StandingWord StandingNow(const Link &l) {
     session::StandingWord now = session::StandingOf(GroupAt(l, l.lockstep->Next()), l.lockstep->members().Now().leader, PlaceStoodHere(), sync::Had().apart, [](PlayerNo player) { return SessionRow(player).away.number; });
     now.place = l.scene_kept ? l.scene_kept->stood : now.place; // (who walks the town where a kept scene runs is taken into it, so to them it stands there)
-    now.busy = TakesNobody(l) || l.offer_waits; // (a test's wait: said as a real one is, or who comes stands held for it)
+    const bool opens = OpensForGoers(l);
+    if (opens || l.goers.waits_outside()) {
+        now.place = l.goers.Place();
+        now.first = l.goers.arrival();
+    }
+    now.busy = (TakesNobody(l) && !opens) || l.offer_waits; // (a test's wait: said as a real one is, or who comes stands held for it)
     now.left_out = l.standings.LeftOut(now.in, [&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); });
     return now;
 }
@@ -314,19 +326,26 @@ bool TownArrives(const Link &l) {
 // event that runs: who walks there was known two frames late, and the town was seen and walked alone. So the arrival is asked for by the town as it is walked
 // (DC1 CoopWorldsArrivedWhereStayer: the same place, from its first frame). One that is a scene of the story is seen, and the player rests after it, as after a floor's opening.
 void HoldArrival(Link &l) {
+    const bool offered = l.arrival && l.rejoin && l.arrival->head();
+    const bool waited = l.goers.waits();
+    if (waited && !l.goers.Step(transport::Endpoint::NowMs(), l.standings, [&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); }, offered)) {
+        coop::LogTold(g_told, "row: link scene starts here after all next=" + std::to_string(l.lockstep->Next())); // (asked for before the next step: CoopSeamFramePads)
+    }
+    l.standings.PassOver(l.goers.passed());
     const bool                      event = TownArrives(l);
     const bool                      scene = event && EventIsScene();
     const bool                      arrives = event && !scene;
     const std::optional<PlayerNo>   with = arrives ? WhoServesNow(l, WalkedPlace(state::TownWalked(), 1)).asked : MeetingWith(l);
     const session::ArrivalHold::Now at{
-        .stands = l.standings.own().place != 0 && !scene,
-        .asks = with.has_value() || BesideWaits(l),
+        .stands = l.standings.own().place != 0 && !scene && !OpensForGoers(l),
+        .asks = with.has_value() || BesideWaits(l) || l.goers.waits(),
         .busy = with && l.standings.Of(*with).busy,
         .floor = CurrentPlace() == Place::kDungeon,
-        .offered = l.arrival && l.rejoin && l.arrival->head(),
+        .offered = offered,
         .refused = l.again.Held() || l.refusals > 0,
         .scene = (l.scene && !arrives) || EventTakerNow() || OwnEventHere(l),
         .takes = session::PressesCount(*l.lockstep, l.behind, *LowestOf(l.start.own)),
+        .waits = l.goers.waits(),
         .skipped = EventSkipped(),
     };
     const long long now = transport::Endpoint::NowMs();

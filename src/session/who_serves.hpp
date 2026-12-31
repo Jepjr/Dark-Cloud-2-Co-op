@@ -151,6 +151,11 @@ public:
         return false;
     }
 
+    // Whose groups are asked nothing for now: waited for long enough for a scene's start (scene_goers.hpp).
+    void PassOver(wire::PlayerSet leaders) {
+        passed_ = leaders;
+    }
+
     // The rule. sees: whether this copy and that player's hear each other as far as it knows (Lockstep::Sees); quit: whether that player left the session.
     // A group is judged by its leader's own word alone, whoever else of it was heard; a leader not heard is passed over, and so is its group.
     // at: as if its own group stood there already (a town whose arrival event still runs has another name till that is over: link HoldArrival).
@@ -170,7 +175,7 @@ public:
         std::optional<PlayerNo> least;
         for (PlayerNo player : AllPlayers()) {
             const StandingWord &word = Of(player);
-            if (own_.in.Has(player) || word.count == 0 || word.leader != player || quit(player) || !sees(player) || !MayMeet(own, word)) {
+            if (own_.in.Has(player) || passed_.Has(player) || word.count == 0 || word.leader != player || quit(player) || !sees(player) || !MayMeet(own, word)) {
                 continue; // (its own word names another leader: that one's copy is asked by its own)
             }
             bool deaf = false;
@@ -190,8 +195,9 @@ private:
         std::uint32_t session = 0;
         StandingWord  word;
     };
-    StandingWord own_;
-    Known        known_[kMaxPlayers] = {};
+    StandingWord    own_;
+    Known           known_[kMaxPlayers] = {};
+    wire::PlayerSet passed_;
 };
 
 // Why an ask of `asked`'s copy that is on ends before its offer is in here (nothing: it goes on). head: the offer's (none yet: none). An offer once here is

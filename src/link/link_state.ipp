@@ -64,14 +64,17 @@ std::uint64_t GivesNow() {
 // frames from an area's start, and looks at each.
 void SceneLook(Link &l) {
     const bool runs = SceneRuns();
-    if (runs && !l.scene) {
-        l.scene_with = l.lockstep->members().Now().in;
+    if (runs && (!l.scene || l.town_loaded)) { // (a town's place just loaded: a scene there is another than the door's event that led to it, and has things of its own)
+        l.scene_with = l.lockstep->members().Now().in.Without(PlayersOf(sync::Had().apart.Parted())); // (one gone by a door is a member until its out is taken)
     }
     l.scene = runs;
     l.scene_anchor = l.scene_anchor && runs && !OwnEventsAlone();
 }
 
 session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {
+    if (l.goers.waits()) { // (this copy's world is to be another's in a moment, or its own scene is to start: nobody is given it as it is between)
+        return {.scene = true};
+    }
     RefusedThere   &there = l.refused_there[arriver.row()];
     const long long now = transport::Endpoint::NowMs();
     there.tries.At(PlaceHere(), RecordHeardOf(l, arriver).Newest());
@@ -392,7 +395,7 @@ Bodies BodiesLoading(Link &l, StateJob &job, const unsigned char *worn, const st
 // The place this copy names with its ask: none in a load, none while no body can load here (BodiesWait).
 // One whose player builds names its town as any other does: its editor is that player's own, kept over the state (EditorsKept).
 std::uint64_t StandsHere(const Link &l) {
-    const std::uint64_t place = l.load || l.bodies_wait ? 0 : PlaceHere();
+    const std::uint64_t place = l.load || l.bodies_wait || l.goers.waits_outside() ? 0 : PlaceHere();
     if (l.again.Held() && place != 0 && HoldPlace() == l.again.HeldPlace()) {
         return 0; // (the hold: no state fits here, NeverHoldLook)
     }

@@ -417,6 +417,9 @@ Closed Close(const char *why, bool ending, session::LeaveWhy leave, long long an
     g_link.ctl.reset();
     g_link.endpoint.reset();
     BodiesEnd(g_link);
+    if (g_link.put_off && AskAgain(*g_link.put_off)) { // (its own start of a scene, held back for a copy it hears no more: begun in the next step)
+        AskHeldEvent();
+    }
     g_link = Link{};
     SessionEnded();
     LobbySessionEnded(why); // the room the lobby began, and the start's names, end with the session (DC1 SessionEnded, DCO-715)

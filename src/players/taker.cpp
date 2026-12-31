@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <tuple>
 #include <type_traits>
@@ -986,6 +987,28 @@ void SpotSceneGoes() {
     if (std::exchange(g_event_takers.spot.held, false)) {
         PortTownControlMode = EDIT_CONTROL_PLAYER;
     }
+}
+
+std::optional<AskedEvent> PutSceneOff() {
+    CScene *const scene = GetMainScene();
+    if (PortLoopNo != LOOP_EDIT || scene == nullptr || scene->event_run == 0) {
+        return std::nullopt;
+    }
+    const auto *const with = reinterpret_cast<const unsigned char *>(&scene->event_data);
+    scene->event_run = 0;
+    PortTownControlMode = EDIT_CONTROL_PLAYER;
+    return AskedEvent{scene->event_no, {with, with + sizeof scene->event_data}};
+}
+
+bool AskAgain(const AskedEvent &event) {
+    CScene *const scene = GetMainScene();
+    if (PortLoopNo != LOOP_EDIT || scene == nullptr || scene->event_run != 0 || PortTownControlMode != EDIT_CONTROL_PLAYER || event.with.size() != sizeof scene->event_data) {
+        return false;
+    }
+    scene->event_no = event.event_no;
+    std::memcpy(&scene->event_data, event.with.data(), event.with.size());
+    scene->event_run = 1;
+    return HoldSpotScene();
 }
 
 void TakerStart() {

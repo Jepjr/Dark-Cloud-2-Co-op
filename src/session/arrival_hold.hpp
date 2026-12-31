@@ -23,6 +23,7 @@ public:
         bool refused = false; // no state of theirs fits here as it stands: a load or a wait to come
         bool scene = false;   // a scene of this copy's own runs: it is what the player is to see
         bool takes = false;   // its player's own presses count
+        bool waits = false;   // its own start of a scene is held back for who starts it (scene_goers.hpp, whose clock it is)
         bool skipped = false; // its opening is being ended by the skip button: the game fades it out
     };
     void Loaded(long long now) { // a place's load is over
@@ -44,7 +45,7 @@ public:
             on_ = on_ || at.asks;
         }
         const long long held = now - since_ms_;
-        if (in_ ? at.takes : !at.asks || at.refused || at.scene || (!at.offered && (at.busy || held >= (at.floor ? kFloorMostMs : kMostMs)))) {
+        if (in_ ? at.takes : !at.asks || at.scene || (!at.waits && at.refused) || (!at.waits && !at.offered && (at.busy || held >= (at.floor ? kFloorMostMs : kMostMs)))) {
             on_ = false;
         }
         return on_;
