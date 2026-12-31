@@ -351,6 +351,16 @@ public:
         return say;
     }
 
+    // This copy's wait for its group's frames is over: the time it waited is no slow frame of its own. It sends every 20 ms meanwhile, and the frame after
+    // comes on top of what was left of those: under DC1's stall at 60 frames a second (its RttStallMs: "a wait is no gap"), over it at 30. So over a way longer
+    // than the delay some waits each began a new quiet, no trip was ever taken, the delay stayed and the waits went on (coop-comes-back). A game that
+    // stood in the wait itself is slow all the same.
+    void Waited(long long now) {
+        if (sent_ms_ >= 0 && now - sent_ms_ <= StallMs(frame_ms_)) {
+            sent_ms_ = now;
+        }
+    }
+
     // This copy reads what came (its Pump): a gap past a slow frame's time since its last read starts its own quiet.
     void Read(long long now) {
         if (read_ms_ >= 0 && now - read_ms_ > StallMs(frame_ms_)) {

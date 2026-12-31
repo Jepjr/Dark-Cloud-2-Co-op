@@ -59,6 +59,7 @@ long long Lockstep::Wait() {
         }
     }
     waiting_ = false;
+    delay_.Waited(NowMs());
     const long long waited = NowMs() - start;
     counts_.wait_ms += waited;
     counts_.wait_ms_max = std::max(counts_.wait_ms_max, waited);
