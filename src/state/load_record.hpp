@@ -432,4 +432,12 @@ constexpr bool MadeInPlay(bool place_loads, bool body_loads) {
     return !place_loads && !body_loads;
 }
 
+// Which of the giver's bodies names the model a copied body was copied from: one a load made, at once; else one read from its files in play, itself no copy (a monster
+// loads its effects' bodies in its own first step, right after the floor's load: every copy of the game has those, and a ball of venom in the air is a copy of one).
+// Never another copy: the arriver has none of these.
+enum class NamesModel { kNo, kIfNoLoaded, kYes };
+constexpr NamesModel NamesModelOf(bool in_play, bool a_copy) {
+    return !in_play ? NamesModel::kYes : a_copy ? NamesModel::kNo : NamesModel::kIfNoLoaded;
+}
+
 } // namespace coop::state

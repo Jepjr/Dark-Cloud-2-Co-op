@@ -429,6 +429,11 @@ std::shared_ptr<const void> SharedField(const ResourceState &state, int field) {
     return field == 0 ? state.model_context : std::shared_ptr<const void>(state.clone_inputs);
 }
 
+// Whether a body is a copy of another (CCharacter2::Copy, character.cpp:2744), not one read from its files.
+bool IsCopy(const ResourceState &state) {
+    return std::any_of(state.producers.begin(), state.producers.end(), [](const auto &producer) { return producer.channel == dc2::character::ResourceChannel::Copy; });
+}
+
 // The giver's: a value made in play written as its fields.
 class ValueOut final : public CoopValueFields {
 public:
@@ -473,22 +478,29 @@ public:
         out_.Word(count);
         return count;
     }
-    // The same object in a record of the giver's own loads (the arriver has the same of it), else in one written before, else its fields.
+    // The same object in a body the arriver has the same of (load_record.hpp NamesModelOf), else in a record written before, else its fields.
     bool Shared(int field, std::shared_ptr<const void> &value) override {
         if (!value) {
             out_.Word(kNull);
             return true;
         }
+        std::optional<Number> body;
         for (const OwnRow &row : rows_) {
             for (const Kept &kept : row.records) {
-                if (!kept.in_play && kept.loaded && kept.record.type == ResourceType() &&
-                    SharedField(*static_cast<const ResourceState *>(kept.loaded.get()), field) == value) {
-                    out_.Word(kSameRecord);
-                    out_.Word(At(row.row.owner));
-                    out_.Word(kept.record.id);
-                    return true;
+                if (!kept.loaded || kept.record.type != ResourceType() || SharedField(*static_cast<const ResourceState *>(kept.loaded.get()), field) != value) {
+                    continue;
+                }
+                const auto names = coop::state::NamesModelOf(kept.in_play, IsCopy(*static_cast<const ResourceState *>(kept.loaded.get())));
+                if (names == coop::state::NamesModel::kYes || (names == coop::state::NamesModel::kIfNoLoaded && !body)) {
+                    body = Number{At(row.row.owner), kept.record.id};
+                }
+                if (names == coop::state::NamesModel::kYes) {
+                    return NamedBody(*body);
                 }
             }
+        }
+        if (body && *body != now_) { // (an original is never its own answer: where it is not, its fields could not name its model)
+            return NamedBody(*body);
         }
         if (const auto before = earlier_.find(value.get()); before != earlier_.end() && field == 1) {
             out_.Word(kEarlier);
@@ -506,6 +518,13 @@ public:
     }
 
 private:
+    bool NamedBody(const Number &body) {
+        out_.Word(kSameRecord);
+        out_.Word(body.first);
+        out_.Word(body.second);
+        return true;
+    }
+
     SideWriter                     &out_;
     const std::vector<OwnRow>      &rows_;
     std::map<const void *, Number> &earlier_;
@@ -647,7 +666,7 @@ private:
     const Kept *GiverRecord(const Number &number) const {
         const OwnRow *const row = RowOf(reinterpret_cast<const void *>(static_cast<std::uintptr_t>(number.first)));
         for (std::size_t i = 0; row != nullptr && i < row->records.size(); ++i) {
-            if (row->records[i].record.id == number.second && row->loaded[i] && !row->records[i].in_play) {
+            if (row->records[i].record.id == number.second && row->loaded[i]) {
                 return &row->records[i];
             }
         }

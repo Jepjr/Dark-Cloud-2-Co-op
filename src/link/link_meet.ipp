@@ -97,7 +97,7 @@ bool TakesNobody(const Link &l) {
 session::StandingWord StandingNow(const Link &l) {
     session::StandingWord now = session::StandingOf(GroupAt(l, l.lockstep->Next()), l.lockstep->members().Now().leader, PlaceStoodHere(), sync::Had().apart, [](PlayerNo player) { return SessionRow(player).away.number; });
     now.place = l.scene_kept ? l.scene_kept->stood : now.place; // (who walks the town where a kept scene runs is taken into it, so to them it stands there)
-    now.busy = TakesNobody(l);
+    now.busy = TakesNobody(l) || l.offer_waits; // (a test's wait: said as a real one is, or who comes stands held for it)
     now.left_out = l.standings.LeftOut(now.in, [&](PlayerNo player) { return l.lockstep->Sees(player); }, [&](PlayerNo player) { return l.lockstep->Quit(player); });
     return now;
 }

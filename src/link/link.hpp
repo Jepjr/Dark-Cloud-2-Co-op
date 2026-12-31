@@ -260,7 +260,7 @@ void FloorWordsWaitForTest(std::vector<std::uint32_t> floors);
 void HeldPartsForTest(std::optional<PlayerNo> player);
 // ... and its cut copy plays on alone, as while its words are not answered, until the row has seen what it waits for (DC2_ROW_BUILD).
 void ReturnWaitsForTest(bool on);
-// This copy takes no state for who comes until the row has seen what it waits for (DC2_ROW_OFFER_WAITS): when an ask comes is the wall clock's.
+// This copy takes no state for who comes, and says it is busy, until the row has seen what it waits for (DC2_ROW_OFFER_WAITS): when an ask comes is the wall clock's.
 void OfferWaitsForTest(bool on);
 // A link row's players are seated by the row (players_roster.ipp ComeIn), so the link took none of them in; from here it counts every one
 // in the Roster as taken, as in a session: they join a place as its mode has loaded, before its first event's tick, not a tick after it.
