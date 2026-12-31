@@ -250,6 +250,7 @@ struct Link {
     // (its player at rest from its commanded frame, said by the reader thread), and its anchor
     // once taken, until its area's start begins its lockstep. (Declared after the endpoint: each ends before it.)
     std::unique_ptr<session::Offers>     offers;
+    session::KnownPaces                  known_paces;  // what the link to each friend carried at the last fetch from them; LOCAL, the session's (before arrival: it outlives it)
     std::unique_ptr<session::Arrival>    arrival;
     std::shared_ptr<session::LoadWord>   word;
     std::shared_ptr<session::ArrivalWord> arrival_word; // its word from its head on, made by the reader thread (s7-drop-hold)

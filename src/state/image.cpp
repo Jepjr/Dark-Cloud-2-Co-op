@@ -6,6 +6,7 @@
 #include <psapi.h>
 
 #include <algorithm>
+#include <cstring>
 
 #include "coop/state/image.hpp"
 
@@ -98,6 +99,32 @@ bool coop::state::WrittenPages(unsigned char *at, std::size_t bytes, bool reset,
         written[static_cast<std::size_t>(static_cast<unsigned char *>(names[i]) - at) / kPage] = 1;
     }
     return true;
+}
+
+std::size_t coop::state::ZeroTouched(unsigned char *at, std::size_t bytes) {
+    constexpr std::size_t          kPage = 4096, kAtOnce = 1024;
+    static constexpr unsigned char kZero[kPage] = {};
+    unsigned char *const           end = at + bytes;
+    std::size_t                    zeroed = 0;
+    std::vector<PSAPI_WORKING_SET_EX_INFORMATION> pages(kAtOnce);
+    while (at < end) {
+        auto *const       first = reinterpret_cast<unsigned char *>(reinterpret_cast<std::uintptr_t>(at) / kPage * kPage);
+        const std::size_t count = std::min(kAtOnce, (static_cast<std::size_t>(end - first) + kPage - 1) / kPage);
+        for (std::size_t i = 0; i < count; ++i) {
+            pages[i].VirtualAddress = first + i * kPage;
+        }
+        const bool told = K32QueryWorkingSetEx(GetCurrentProcess(), pages.data(), static_cast<DWORD>(count * sizeof pages[0])) != 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            unsigned char *const from = std::max(at, first + i * kPage);
+            const auto           size = static_cast<std::size_t>(std::min(end, first + (i + 1) * kPage) - from);
+            if ((!told || pages[i].VirtualAttributes.Valid != 0) && std::memcmp(from, kZero, size) != 0) {
+                std::memset(from, 0, size);
+                ++zeroed;
+            }
+        }
+        at = first + count * kPage;
+    }
+    return zeroed;
 }
 
 std::vector<std::pair<std::uintptr_t, std::uintptr_t>> coop::state::LiveHeapBlocks() {

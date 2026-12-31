@@ -628,6 +628,9 @@ void Arrival::Ask() {
     // Then the log's frames, under the same pace: each again once its answer is overdue; into silence one again an overdue time (AskPace).
     if (!std::exchange(frames_paced_, true)) {
         pace_ = Fetching()->pace();
+        if (known_ != nullptr && head_->far) { // (the bytes are here: what the link to that friend carried, for the next time)
+            (*known_)[server_->row()] = pace_.Known(now);
+        }
     }
     pace_.Follow(now);
     pace_.Sample(); // (the answers since the last round: one sample)

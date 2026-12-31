@@ -15,12 +15,85 @@ long long AskPace::OverdueMs() const {
     return std::clamp(static_cast<long long>(average_ms_ + 4.0 * deviation) + 40, kLeastOverdueMs, kMostOverdueMs);
 }
 
+void AskPace::Knowing(const KnownPace &known, long long now) {
+    if (sent_ == 0 && known.asks > kFirstAsks && known.at_ms >= 0 && now - known.at_ms < kKnownForMs) { // (no more than the first asks: nothing to take up)
+        known_ = known;
+        trying_ = true;
+    }
+}
+
+KnownPace AskPace::Known(long long now) const {
+    const double best = *std::max_element(std::begin(best_), std::end(best_));
+    if (!far_ || worse_) {
+        return {};
+    }
+    if (best <= 0) {
+        return known_;
+    }
+    // (still growing as the bytes ended: the link carries that at least)
+    return {growing_ && taken_ ? std::max(best, known_.asks) : best, sent_ > 0 ? static_cast<double>(again_) / static_cast<double>(sent_) : 0.0, now};
+}
+
+// An answer while the link is tried: once one round's asks are answered, whether they came no further apart than twice what is known lets them.
+void AskPace::Tried(long long now, long long latency_ms) {
+    const long long asked = now - latency_ms;
+    if (asked != trial_ms_) {
+        if (asked < trial_ms_) {
+            return; // (an earlier round's, come late)
+        }
+        trying_ = ++trials_ <= kTrials;
+        trial_ms_ = asked;
+        trial_answers_ = 0;
+        trial_first_ms_ = now;
+    }
+    if (!trying_ || ++trial_answers_ < kTrial) {
+        return;
+    }
+    const double piece_ms = every_ms_ / known_.asks;
+    if (static_cast<double>(now - trial_first_ms_) > 2.0 * piece_ms * (kTrial - 1) + 3.0) { // (3: the clock's ms, and what an even link varies)
+        return;
+    }
+    trying_ = false;
+    taken_ = true;
+    asks_ = std::max(asks_, known_.asks * 0.75); // (under it, and from there it grows as ever)
+    window_ = std::max(window_, std::min(kMostWindow, static_cast<int>(asks_ * (static_cast<double>(latency_ms) / every_ms_ + 2.0))));
+    trip_ms_ = now;
+    came_ = came_first_ = 0;
+    soonest_ms_ = -1;
+    top_ = 0;
+    flat_ = 0;
+    growing_ = true;
+}
+
+void AskPace::AskedAgain(long long now) {
+    ++again_;
+    const double over = static_cast<double>(again_) - known_.lost * static_cast<double>(sent_);
+    if (known_.asks <= 0 || worse_ || over < 8.0 || over < static_cast<double>(sent_) * 0.05) {
+        return;
+    }
+    worse_ = true; // (this link is not the one that was known: found anew)
+    trying_ = false;
+    if (taken_) {
+        asks_ = std::min(asks_, static_cast<double>(kFirstAsks));
+        std::fill(std::begin(best_), std::end(best_), 0.0);
+        growing_ = true;
+        top_ = 0;
+        flat_ = 0;
+        trip_ms_ = now;
+        came_ = came_first_ = 0;
+        soonest_ms_ = -1;
+    }
+}
+
 void AskPace::Answered(long long now, long long latency_ms, bool first) {
     last_answer_ms_ = now;
     window_ = std::min(kMostWindow, window_ + 1);
     if (first) {
         slowest_ms_ = std::max(slowest_ms_, std::max(0LL, latency_ms));
         quickest_ms_ = quickest_ms_ < 0 ? std::max(0LL, latency_ms) : std::min(quickest_ms_, std::max(0LL, latency_ms));
+    }
+    if (trying_ && first) {
+        Tried(now, latency_ms);
     }
     if (trip_ms_ < 0) { // (the first of all: the round trips are counted from it)
         trip_ms_ = now;

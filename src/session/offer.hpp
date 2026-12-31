@@ -371,6 +371,10 @@ public:
     void StandsIn(std::uint64_t place) {
         place_ = place;
     }
+    // What the links to its friends were known to carry, and where that is kept for the next arrival (the session's; it outlives this).
+    void Knows(KnownPaces *known) {
+        known_ = known;
+    }
     // The arrival it stood by as it began to ask, said with every ask: once, so one that goes on while it asks is heard to (Comings).
     void StandsBy(std::uint32_t arrival) {
         stands_by_ = arrival;
@@ -508,6 +512,8 @@ private:
     std::shared_ptr<PieceFetch> anchor_, pages_; // its bytes; by pages, the list's, then the pages' (the reader thread's Taker holds one too)
     std::vector<unsigned char>  need_;  // by pages: what this copy needs (empty: not said yet), when it was last said
     long long                   need_said_ms_ = -1;
+    KnownPaces                 *known_ = nullptr;
+    bool                        known_taken_ = false; // told to its pace: once, before its first bytes
     AskPace                     pace_; // the frames' (from the bytes' on: frames_paced_)
     bool                        frames_paced_ = false;
     long long                   first_frames_ms_ = -1; // its first ask of frames (their pace's silence before any answer)

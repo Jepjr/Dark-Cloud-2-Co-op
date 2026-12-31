@@ -391,6 +391,10 @@ void CoopSeamEventPaid();
 // EdEventLoopInit (event_func.cpp), first: where that file keeps a running event's effect scripts, their heap and its sword trail; they are in
 // each own event's slot (players event_slot.cpp).
 void CoopSeamEventOwners(dc2::memory::ArenaBuffer *effects, mgCMemory **heap, dc2::memory::ArenaBuffer *sword);
+// EditInit (editloop.cpp) and memoryInit (dng_main.cpp), as a town or a floor has just emptied the main memory, and PrepareEditMapJumpStorage (editloop.cpp), as a town
+// has emptied the map's part of it for the next: what lay there before goes, so the bytes a
+// place does not write itself are the same on every copy (state arena_pin.cpp).
+void CoopSeamMainMemoryEmptied(mgCMemory *memory);
 // memoryInit (dng_main.cpp), after the texture table has its size, before it is emptied: blocks past the game's for the players' own events.
 void CoopSeamDngTextureTable(mgCMemory *memory);
 // EditInit (editloop.cpp), after the town's texture table has its size, before it is emptied: blocks past the game's for a hero change that runs

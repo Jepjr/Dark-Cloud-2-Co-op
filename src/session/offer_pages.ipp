@@ -72,7 +72,11 @@ void Arrival::SayNeed(long long now) {
 
 // The bytes to ask for from here: the anchor's (a list's), or the pages'.
 void Arrival::Pieces(OfferWhat what, std::size_t bytes) {
-    const auto fetch = std::make_shared<PieceFetch>(endpoint_, own_, *server_, head_->number, what, bytes, head_->far, PaceNow());
+    AskPace pace = PaceNow();
+    if (known_ != nullptr && head_->far && !std::exchange(known_taken_, true)) {
+        pace.Knowing((*known_)[server_->row()], endpoint_.Now());
+    }
+    const auto fetch = std::make_shared<PieceFetch>(endpoint_, own_, *server_, head_->number, what, bytes, head_->far, pace);
     (what == OfferWhat::kPages ? pages_ : anchor_) = fetch;
     frames_paced_ = false;
     endpoint_.SetTaker([fetch](const transport::Received &received) { return fetch->Heard(received); });

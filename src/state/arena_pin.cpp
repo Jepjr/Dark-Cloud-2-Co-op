@@ -4,6 +4,7 @@
 // owner inside a pinned block (an arena's head held by another arena) is as fixed as one in the exe. A taken place: the next of
 // eight; a copy whose block then lies elsewhere than the taken set's is refused at the put.
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -108,4 +109,20 @@ void CoopSeamMainMemory(int *extra, int after) {
         *extra = g_first_mode.extra;
         g_first_mode.set = true;
     }
+}
+
+// The game empties its main memory at each town's and floor's start by setting its mark back, and what the place before left there stays till something
+// is written over it. Two copies that came to a town by different ways so held different bytes in memory neither uses, and one that came back was sent
+// them: up to half of the pages of a way back from a floor. The same where one town follows another: its mode goes on, and only
+// the map's memory is handed out anew (PrepareEditMapJumpStorage). DC1 clears it (its InitializeDataBuffer at each mode's start). Only what the
+// game hands out anew: from the memory's start up. The sub games' record lies below that and stays (mainloop.cpp, kSubGameQuads). In every game, a session's or not: one
+// may begin later in this very place.
+void CoopSeamMainMemoryEmptied(mgCMemory *memory) {
+    if (memory->stack == nullptr || memory->stack_used != 0 || memory->stack_size <= 0) {
+        return;
+    }
+    const auto        from = std::chrono::steady_clock::now();
+    const std::size_t pages = coop::state::ZeroTouched(reinterpret_cast<unsigned char *>(memory->stack), static_cast<std::size_t>(memory->stack_size) * sizeof(u_long128));
+    coop::LogLine("state: the main memory emptied for a new place: %zu pages of the one before cleared in %.1f ms", pages,
+                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
 }

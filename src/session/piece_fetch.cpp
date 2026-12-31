@@ -47,6 +47,8 @@ void PieceFetch::Ask(long long now) {
             ++counts_.again;
             if (silent) {
                 pace_.Probed(now);
+            } else {
+                pace_.AskedAgain(now);
             }
         }
         Send(i, now);

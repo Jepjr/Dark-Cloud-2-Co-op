@@ -401,6 +401,7 @@ void RejoinAsk(Link &l) {
         own = l.start.own.Has(player) && !l.start.own.Has(own) ? player : own;
     }
     l.arrival = std::make_unique<session::Arrival>(*l.endpoint, own, l.leader);
+    l.arrival->Knows(&l.known_paces);
     l.arrival->StandsIn(StandsHere(l));
     l.arrival->StandsBy(SessionRow(own).away.number);
     l.arrival->Stands(l.standings.own());
@@ -737,6 +738,7 @@ bool Open(const Start &start, std::unique_ptr<transport::Endpoint> endpoint, std
             own = start.own.Has(player) && !start.own.Has(own) ? player : own;
         }
         l.arrival = std::make_unique<session::Arrival>(*l.endpoint, own, l.leader);
+        l.arrival->Knows(&l.known_paces);
         l.arrival_began_ms = transport::Endpoint::NowMs();
         StartArrivalWord(l, own);
         ArrivalPump(l);

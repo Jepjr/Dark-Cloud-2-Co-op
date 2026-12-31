@@ -17,14 +17,34 @@
 //     last four, a quarter over it one round trip in six (all of it come: they grow again). The queue is what even the quickest answer of a round trip stood in, over
 //     the quickest of all: past kQueueMs the asks fall till it is gone. The slowest says nothing: an uneven link's answers come late with
 //     no queue at all (coop-far-pace: by the slowest, 16 ms of it, 20 ms of jitter held 20 Mbit/s at 1, 11.3 s for a town's pages).
+//   - what the link to a friend carried is known for the next fetch from them (KnownPace; DC1 keeps it within one catch-up alone), as every way back
+//     otherwise finds it anew from kFirstAsks up. It is taken up only once the link shows it still carries it: the first round's asks went at
+//     once, and how far apart their answers come is what one piece takes on the way. Too far apart: found anew, as ever. It is forgotten once more
+//     asks go lost than when it was found, and after kKnownForMs.
 // Before: 32 asks out, each again every 60 ms whatever the round trip (3-4 asks of each piece past a 180 ms round trip).
 // Game-free; the selftest's (session-selftest.cpp, pace).
 #pragma once
 
+#include "coop/core/player_types.hpp"
+
 namespace coop::session {
+
+constexpr int kFirstAskCount = 8;
+
+// What a far link to one friend carried, as the last fetch over it left it (AskPace::Known).
+struct KnownPace {
+    double    asks = 0; // a round's (0: nothing known)
+    double    lost = 0; // of its asks, the share that went lost
+    long long at_ms = -1;
+};
+using KnownPaces = KnownPace[kMaxPlayers]; // by the player whose copy sent (a session's: a player's copy may be on another line in the next)
 
 class AskPace {
 public:
+    static constexpr long long kKnownForMs = 10 * 60 * 1000; // (a floor's visit is minutes long)
+    static constexpr int       kTrial = kFirstAskCount - 1;  // answers of one round that show the link's pace (one of it may go lost)
+    static constexpr int       kTrials = 3;                  // rounds looked at before it is found anew
+
     static constexpr int       kFirstWindow = 128;
     static constexpr int       kLeastWindow = 32;
     static constexpr int       kMostWindow = 2048;
@@ -37,7 +57,7 @@ public:
     static constexpr long long kTripMs = 100;     // a round trip judged is this long at least ...
     static constexpr long long kSoonMs = 60;      // ... while growing, this and kSoonAnswers once a queue shows
     static constexpr int       kSoonAnswers = 8;
-    static constexpr int       kFirstAsks = 8;
+    static constexpr int       kFirstAsks = kFirstAskCount;
     static constexpr int       kLeastAsks = 4;
     static constexpr double    kGrow = 1.4;
 
@@ -49,6 +69,7 @@ public:
     bool MayAsk(long long now);
     void Asked() {
         ++asked_;
+        ++sent_;
     }
     int Asks() const { // a round's, over a far link
         return static_cast<int>(asks_);
@@ -56,6 +77,12 @@ public:
     int       Window() const {
         return window_;
     }
+    // Before the first ask over a far link: what the link to this friend was known to carry at `now` (asked already: it goes by what it found).
+    void Knowing(const KnownPace &known, long long now);
+    // ... and what is known of it after these asks (nothing learned: what was known before).
+    KnownPace Known(long long now) const;
+    // One of the asks was one again, for an answer overdue while others came.
+    void AskedAgain(long long now);
     // An answer at `now` to an ask made `latency_ms` before it; `first`: that piece was asked once (its latency a sample's).
     void Answered(long long now, long long latency_ms, bool first);
     // The answers since the last call: one sample, the slowest first ask's (none answered: nothing). Each round of asks first.
@@ -77,6 +104,18 @@ public:
     }
 
 private:
+    void Tried(long long now, long long latency_ms);
+
+    KnownPace known_;              // (asks 0: nothing)
+    bool      trying_ = false;     // whether the link still carries it, by the first rounds' answers
+    bool      taken_ = false;      // ... it does: asked at it since
+    bool      worse_ = false;      // more went lost than when it was found
+    long long trial_ms_ = -1;      // the round looked at: when it was asked, its answers, the first's and how many rounds before it
+    int       trial_answers_ = 0;
+    long long trial_first_ms_ = -1;
+    int       trials_ = 0;
+    long long sent_ = 0;           // every ask, and those again
+    long long again_ = 0;
     int       window_ = kFirstWindow;
     double    average_ms_ = 0;
     double    deviation_ms_ = 0;
