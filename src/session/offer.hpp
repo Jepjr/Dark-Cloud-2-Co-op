@@ -516,6 +516,7 @@ private:
     void PagesSaid(const OfferHead &head);
     int  FramesPerAsk() const;
     void Reset();
+    void OutAgain(const transport::Received &received); // (a gone word: this copy's player out of its giver's group again)
     bool FramesBehind() const;
     void AskFrames(AskPace &pace, long long now); // the log's frames, each under `pace`
     void Fetched(); // the bytes asked for, let go: what they counted kept

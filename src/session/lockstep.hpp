@@ -140,7 +140,7 @@ struct LockstepSettings {
     // a session's start: 0, every player at rest).
     Tick       start = 0;
     FrameInput before[kMaxPlayers] = {};
-    // What Pump reads that is no lockstep message (the offer's ask and pieces, offer.hpp): handed on as it comes, in its order.
+    // What Pump reads that is no lockstep message (the offer's ask and pieces, offer.hpp; a gone word from outside its group): handed on as it comes, in its order.
     std::function<void(const transport::Received &)> offer;
     // ... and another group's world's words, or its word that ours are in (kWorldWords, kWorldHad; s9-world-words): from a player apart, so before the group's own filter.
     std::function<void(const transport::Received &)> words;

@@ -401,6 +401,9 @@ void Lockstep::Pump() {
             OnLeave(received->datagram); // (a copy cut off hears the Leave of a player it started with: DC1 DCO-142)
             continue;
         }
+        if (h.kind == wire::Kind::kGone && settings_.offer && !InNow().Has(*h.from)) {
+            settings_.offer(*received); // (of the group this copy asks to come in to: its offer may be over by it, Arrival::OutAgain)
+        }
         if ((cut_.off || (cut_.company && cut_.in.Has(*h.from) && !InNow().Has(*h.from))) && (h.kind == wire::Kind::kSilenceHold || h.kind == wire::Kind::kGone)) {
             HeardCutOff(received->datagram); // (its old group's leader is no member of the one it is in now)
             continue;

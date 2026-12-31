@@ -604,6 +604,9 @@ session::LockstepSettings Settings(const Start &start) {
         if (received.datagram.header().kind == wire::Kind::kOfferOver) {
             OfferRefused(g_link, received);
         }
+        if (received.datagram.header().kind == wire::Kind::kGone && g_link.arrival) {
+            g_link.arrival->Heard(received); // (its giver has this copy's player out again: that offer is over)
+        }
         if (received.datagram.header().kind != wire::Kind::kOfferPiece) {
             return; // (an ask is the reader thread's)
         }

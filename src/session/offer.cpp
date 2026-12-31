@@ -666,8 +666,27 @@ void Arrival::Ask() {
     AskFrames(pace_, now);
 }
 
+// The word of the copy whose offer this is that this copy's player is out of its group again (it went on, Lockstep::ComersOut): the offer is over, as by
+// kGone. Said once, at the giver's door, before any word of where it stands now. Heard by this copy's old group alone it was lost, and the offer, whole
+// by then, went in: this copy stood for good for a leader who was gone. Of an earlier In (out before this offer's was made): not this offer's.
+void Arrival::OutAgain(const transport::Received &received) {
+    wire::Reader                  reader = received.datagram.payload("gone word (an offer's)");
+    const std::optional<GoneWord> word = ReadGoneWord(reader);
+    if (!word || word->player != own_ || !head_ || replaying_ || received.datagram.header().from != server_ || word->out + kOfferLead + 1 < head_->pads_from) {
+        return;
+    }
+    coop::LogLine("session: arrival: offer %u is over: its giver has player %d out again at frame %lld: one asked for anew\n", head_->number, own_.number(),
+                  static_cast<long long>(word->out));
+    ++counts_.anew;
+    Reset();
+}
+
 void Arrival::Heard(const transport::Received &received) {
     const wire::Header &h = received.datagram.header();
+    if (h.kind == wire::Kind::kGone) {
+        OutAgain(received);
+        return;
+    }
     if (h.kind != wire::Kind::kOfferPiece) {
         return;
     }
