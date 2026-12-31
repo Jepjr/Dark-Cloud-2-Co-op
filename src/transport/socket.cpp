@@ -1014,7 +1014,7 @@ void Endpoint::Handle(const unsigned char *data, std::size_t size, const Address
     // (a log's are the kLog duty's alone: a game thread in a load would leave them filling the queue its frames wait in)
     if (link) {
         std::lock_guard<std::mutex> hold(answer_lock_);
-        if (taker_ && taker_(Received{*datagram, link, from})) {
+        if (std::ranges::any_of(takers_, [&](const auto &taker) { return taker.second(Received{*datagram, link, from}); })) {
             return;
         }
     }
@@ -1036,9 +1036,12 @@ void Endpoint::SetAnswer(Duty duty, std::function<void(const Received &)> answer
     answers_[static_cast<int>(duty)] = std::move(answer);
 }
 
-void Endpoint::SetTaker(std::function<bool(const Received &)> taker) {
+void Endpoint::SetTaker(const void *whose, std::function<bool(const Received &)> taker) {
     std::lock_guard<std::mutex> hold(answer_lock_);
-    taker_ = std::move(taker);
+    std::erase_if(takers_, [&](const auto &had) { return had.first == whose; });
+    if (taker) {
+        takers_.emplace_back(whose, std::move(taker));
+    }
 }
 
 void Endpoint::NoOneAt(const Address &port) {

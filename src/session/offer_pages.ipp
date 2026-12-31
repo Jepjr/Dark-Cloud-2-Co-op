@@ -114,15 +114,15 @@ void Arrival::SayNeed(long long now) {
 }
 
 // The bytes to ask for from here: the anchor's (a list's), or the pages'.
-void Arrival::Pieces(OfferWhat what, std::size_t bytes) {
+void Arrival::Pieces(OfferWhat what, std::size_t bytes, const PieceFetch *behind) {
     AskPace pace = PaceNow();
     if (known_ != nullptr && head_->far && !std::exchange(known_taken_, true)) {
         pace.Knowing((*known_)[server_->row()], endpoint_.Now());
     }
-    const auto fetch = std::make_shared<PieceFetch>(endpoint_, own_, *server_, head_->number, what, bytes, head_->far, pace);
+    const auto fetch = std::make_shared<PieceFetch>(endpoint_, own_, *server_, head_->number, what, bytes, head_->far, pace, behind);
     (what == OfferWhat::kPages ? pages_ : anchor_) = fetch;
     frames_paced_ = false;
-    endpoint_.SetTaker([fetch](const transport::Received &received) { return fetch->Heard(received); });
+    endpoint_.SetTaker(this, [fetch](const transport::Received &received) { return fetch->Heard(received); });
 }
 
 // The state given ahead is whole here, or let go: this offer's own bytes from here, at the pace that one's came by.
@@ -136,9 +136,21 @@ void Arrival::GoOn(const AskPace &pace) {
     }
 }
 
+// Every byte of the state given ahead is asked for: this offer's go on behind them, on the same line. Till then nothing was asked for them, though the giver
+// had them ready 0.6 to 2 s before: a round trip of an empty line, and a pace that begins anew.
+void Arrival::GoOnBehind(const Arrival &ahead) {
+    if (!bytes_wait_ || !head_ || head_->anchor_bytes == 0 || anchor_ || !ahead.pages_ || ahead.server_ != server_ || !ahead.pages_->AllAsked()) {
+        return;
+    }
+    bytes_wait_ = false;
+    known_taken_ = true; // (that one's pace knows it)
+    Pieces(OfferWhat::kAnchor, head_->anchor_bytes, ahead.pages_.get());
+    coop::LogLine("session: arrival: offer %u: its bytes asked for behind those of the state given ahead\n", head_->number);
+}
+
 void Arrival::Fetched() {
     if (Fetching()) {
-        endpoint_.SetTaker(nullptr);
+        endpoint_.SetTaker(this, nullptr);
     }
     counts_ = counts();
     pace_ = PaceNow();

@@ -376,12 +376,13 @@ public:
     void Ahead() {
         ahead_ = true;
     }
-    // The state given ahead that this copy has, or still fetches: said with its asks. Till GoOn its own bytes wait for that one's, then go on at its pace.
+    // The state given ahead that this copy has, or still fetches: said with its asks. Till GoOn (GoOnBehind) its own bytes wait for that one's, then go on at its pace.
     void Base(std::uint32_t number, bool fetched) {
         base_ = number;
         bytes_wait_ = !fetched;
     }
     void GoOn(const AskPace &pace);
+    void GoOnBehind(const Arrival &ahead); // ... or before it is whole, once all of it is asked for
     AskPace Pace() const {
         return PaceNow();
     }
@@ -511,7 +512,7 @@ public:
 private:
     void SendAsk(const OfferAsk &ask);
     void SayNeed(long long now);
-    void Pieces(OfferWhat what, std::size_t bytes);
+    void Pieces(OfferWhat what, std::size_t bytes, const PieceFetch *behind = nullptr);
     void PagesSaid(const OfferHead &head);
     int  FramesPerAsk() const;
     void Reset();

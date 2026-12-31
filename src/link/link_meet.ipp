@@ -38,6 +38,7 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
 void AheadHeard(Link &l, const transport::Received &received); // (... a piece or a head of the state ahead)
 void AheadSaid(Link &l);                                                                                        // (link_ahead.ipp)
 bool AheadHere(Link &l, const session::OfferHead &head);                                                        // (link_ahead.ipp)
+bool AheadComes(const Link &l, const session::OfferHead &head);
 bool FarLink(const Link &l, PlayerNo arriver);                                                                  // (link_pages.ipp)
 session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused); // (link_state.ipp)
 void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame);                  // (link_newcomer.ipp)

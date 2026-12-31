@@ -118,6 +118,9 @@ void AheadFrame(Link &l) {
         return;
     }
     l.ahead.arrival->Ask();
+    if (l.arrival) {
+        l.arrival->GoOnBehind(*l.ahead.arrival);
+    }
     if (l.ahead.arrival->GivenUp() != session::Arrival::End::kNone || transport::Endpoint::NowMs() - l.ahead.ms > kAheadKeptMs) {
         AheadDrop(l, "it did not come");
         return;
@@ -155,6 +158,11 @@ void AheadSaid(Link &l) {
         return;
     }
     l.arrival->Base(l.ahead.set ? l.ahead.number : coming, l.ahead.set != nullptr);
+}
+
+// ... or still comes: what changed since may be whole before it.
+bool AheadComes(const Link &l, const session::OfferHead &head) {
+    return head.base != 0 && !l.ahead.set && l.ahead.arrival && l.ahead.arrival->head() && l.ahead.arrival->head()->number == head.base;
 }
 
 // An offer whose state is told from the one given ahead: whether that one is here. If not (let go meanwhile), another offer is asked for, by its pages.

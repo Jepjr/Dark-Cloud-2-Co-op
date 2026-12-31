@@ -7,7 +7,7 @@ transport: sockets, the Steam helper, UPnP, link shaping; includes core, wire; n
 - Endpoint::SetAnswer, the reader thread's duties: kRest (a busy copy's rest word), kOffer (an arriver served), kLog (the copies'
   logs: session\partner_log.hpp). A log's datagrams (wire::LogKind) are that duty's alone: never queued for the game's thread,
   never counted as heard, so a copy whose frames stopped is as silent as before.
-- Endpoint::SetTaker: a datagram it takes is its alone, never queued for Receive (an offer's pieces: session piece_fetch.hpp).
+- Endpoint::SetTaker: a datagram it takes is its alone, never queued for Receive (an offer's pieces: session piece_fetch.hpp); one for each that sets it.
 - The queue for the game's thread (s8-seat-asks-hello): 4 MB for what the links bring (kQueueMax), and beside it 64 KB for everyone no link
   row holds (kStrangersMax): full, only a stranger's is dropped. Selftest net, strangers.
 - steam.hpp: transport::SteamHelper, the game's end of dc2steam.exe (src\helper): starts it with two anonymous pipes as its

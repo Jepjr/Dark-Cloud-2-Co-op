@@ -7,19 +7,39 @@
 
 namespace coop::session {
 
-PieceFetch::PieceFetch(transport::Endpoint &endpoint, PlayerNo own, PlayerNo server, std::uint32_t number, OfferWhat what, std::size_t bytes, bool far, const AskPace &pace)
-    : endpoint_(endpoint), own_(own), server_(server), number_(number), what_(what), far_(far), bytes_(bytes, 0),
-      asked_ms_((bytes + kOfferPieceBytes - 1) / kOfferPieceBytes, -1), again_(asked_ms_.size(), false), pace_(pace), left_(asked_ms_.size()) {
-    if (far_) {
-        pace_.Far();
+PieceFetch::PieceFetch(transport::Endpoint &endpoint, PlayerNo own, PlayerNo server, std::uint32_t number, OfferWhat what, std::size_t bytes, bool far, const AskPace &pace,
+                       const PieceFetch *behind)
+    : endpoint_(endpoint), own_(own), server_(server), number_(number), what_(what), far_(far), line_(behind != nullptr ? behind->line_ : std::make_shared<Line>()), bytes_(bytes, 0),
+      asked_ms_((bytes + kOfferPieceBytes - 1) / kOfferPieceBytes, -1), again_(asked_ms_.size(), false), unasked_(asked_ms_.size()), left_(asked_ms_.size()) {
+    const std::lock_guard<std::mutex> hold(line_->lock);
+    line_->unasked += unasked_;
+    if (behind == nullptr) {
+        line_->pace = pace;
     }
+    if (far_) {
+        line_->pace.Far();
+    }
+}
+
+PieceFetch::~PieceFetch() { // (let go half asked: the other on its line waits for none of these)
+    const std::lock_guard<std::mutex> hold(line_->lock);
+    line_->unasked -= unasked_;
+}
+
+bool PieceFetch::AllAsked() const {
+    const std::lock_guard<std::mutex> hold(line_->lock);
+    return unasked_ == 0;
 }
 
 void PieceFetch::Send(std::size_t piece, long long now) {
     first_ms_ = first_ms_ < 0 ? now : first_ms_;
     again_[piece] = again_[piece] || asked_ms_[piece] >= 0;
+    if (asked_ms_[piece] == -1) {
+        --unasked_;
+        --line_->unasked;
+    }
     asked_ms_[piece] = now;
-    pace_.Asked();
+    line_->pace.Asked();
     ++out_;
     ++counts_.asks;
     SendOfferAsk(endpoint_, own_, wire::PlayerSet::Of(server_), OfferAsk{number_, what_, static_cast<std::int64_t>(piece * kOfferPieceBytes)});
@@ -27,35 +47,35 @@ void PieceFetch::Send(std::size_t piece, long long now) {
 
 // The pieces under the pace's window, each again once its answer is overdue; into silence one again an overdue time (AskPace: DC1's piece sender).
 void PieceFetch::Ask(long long now) {
-    const std::lock_guard<std::mutex> hold(lock_);
-    pace_.Follow(now);
-    pace_.Sample(); // (the answers since the last round: one sample)
-    const bool      last = left_.load() <= static_cast<std::size_t>(AskPace::kLastAsks) && std::ranges::find(asked_ms_, -1) == asked_ms_.end();
-    const long long overdue = pace_.AgainMs(last);
-    const bool      silent = !last && pace_.Silent(now, first_ms_);
+    const std::lock_guard<std::mutex> hold(line_->lock);
+    line_->pace.Follow(now);
+    line_->pace.Sample(); // (the answers since the last round: one sample)
+    const bool      last = left_.load() <= static_cast<std::size_t>(AskPace::kLastAsks) && line_->unasked == 0;
+    const long long overdue = line_->pace.AgainMs(last);
+    const bool      silent = !last && line_->pace.Silent(now, first_ms_);
     bool            lost = false;
     out_ = 0;
     for (long long asked : asked_ms_) {
         out_ += asked >= 0 && now - asked < overdue ? 1 : 0;
         lost = lost || (asked >= 0 && now - asked >= overdue);
     }
-    for (std::size_t i = 0; i < asked_ms_.size() && !Whole() && out_ < pace_.Window(); ++i) {
+    for (std::size_t i = 0; i < asked_ms_.size() && !Whole() && out_ < line_->pace.Window(); ++i) {
         const long long asked = asked_ms_[i];
-        if (asked == kHave || (asked >= 0 && now - asked < overdue) || !pace_.MayAsk(now) || (asked >= 0 && silent && !pace_.ProbeDue(now))) {
+        if (asked == kHave || (asked >= 0 && now - asked < overdue) || !line_->pace.MayAsk(now) || (asked >= 0 && silent && !line_->pace.ProbeDue(now))) {
             continue;
         }
         if (asked >= 0) {
             ++counts_.again;
             if (silent) {
-                pace_.Probed(now);
+                line_->pace.Probed(now);
             } else if (!last) { // (the last few's say nothing of the link)
-                pace_.AskedAgain(now);
+                line_->pace.AskedAgain(now);
             }
         }
         Send(i, now);
     }
     if (lost && !silent && !last) {
-        pace_.Lost(now); // (asks overdue while answers come: a lost datagram, the link full)
+        line_->pace.Lost(now); // (asks overdue while answers come: a lost datagram, the link full)
     }
 }
 
@@ -69,7 +89,7 @@ bool PieceFetch::Heard(const transport::Received &received) {
     if (!piece || piece->what != what_ || piece->number != number_) {
         return false; // (its head, the log's frames, a word that the offer is gone: the game thread's)
     }
-    const std::lock_guard<std::mutex> hold(lock_);
+    const std::lock_guard<std::mutex> hold(line_->lock);
     const long long now = endpoint_.Now();
     const auto      i = static_cast<std::size_t>(piece->at) / kOfferPieceBytes;
     heard_ms_.store(now);
@@ -78,7 +98,7 @@ bool PieceFetch::Heard(const transport::Received &received) {
         return true; // (here already, never asked for, or cut short: not kept)
     }
     std::copy(piece->bytes.begin(), piece->bytes.end(), bytes_.begin() + static_cast<std::ptrdiff_t>(i * kOfferPieceBytes));
-    pace_.Answered(now, now - asked_ms_[i], !again_[i]);
+    line_->pace.Answered(now, now - asked_ms_[i], !again_[i]);
     asked_ms_[i] = kHave;
     out_ = std::max(0, out_ - 1);
     if (left_.load() == 1) {
@@ -86,7 +106,7 @@ bool PieceFetch::Heard(const transport::Received &received) {
     }
     --left_;
     // The next ones with it, never asked before. (Over a far link a round's go at once, the game thread's: AskPace::MayAsk.)
-    while (!far_ && next_ < asked_ms_.size() && out_ < pace_.Window()) {
+    while (!far_ && next_ < asked_ms_.size() && out_ < line_->pace.Window()) {
         if (asked_ms_[next_] == -1) {
             Send(next_, now);
         }
@@ -96,13 +116,13 @@ bool PieceFetch::Heard(const transport::Received &received) {
 }
 
 PieceFetch::Counts PieceFetch::counts() const {
-    const std::lock_guard<std::mutex> hold(lock_);
+    const std::lock_guard<std::mutex> hold(line_->lock);
     return counts_;
 }
 
 AskPace PieceFetch::pace() const {
-    const std::lock_guard<std::mutex> hold(lock_);
-    return pace_;
+    const std::lock_guard<std::mutex> hold(line_->lock);
+    return line_->pace;
 }
 
 } // namespace coop::session

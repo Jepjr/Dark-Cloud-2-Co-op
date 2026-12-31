@@ -6,6 +6,7 @@
 // The game thread asks each frame too (Ask): what is overdue again, and over a far link all of it, a round at a time (AskPace).
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -20,13 +21,20 @@ enum class OfferWhat : std::uint8_t;
 class PieceFetch {
 public:
     // `pace`: the one the asks before these went by (its window is kept from one fetch to the next, as DC1's: netplay_pieces.cpp:11).
-    PieceFetch(transport::Endpoint &endpoint, PlayerNo own, PlayerNo server, std::uint32_t number, OfferWhat what, std::size_t bytes, bool far, const AskPace &pace);
+    // `behind`: one from the same copy whose pieces were all asked for (AllAsked) and still come: these go on the same line at its pace, the two as one fetch
+    // (DC1 coop-resendrtt, netplay_internal.hpp:396: the next part goes once the last one's pieces all went, and one window counts them all).
+    PieceFetch(transport::Endpoint &endpoint, PlayerNo own, PlayerNo server, std::uint32_t number, OfferWhat what, std::size_t bytes, bool far, const AskPace &pace,
+               const PieceFetch *behind = nullptr);
+    ~PieceFetch();
+    PieceFetch(const PieceFetch &) = delete;
+    PieceFetch &operator=(const PieceFetch &) = delete;
 
     void Ask(long long now);                        // the game thread's, each frame
     bool Heard(const transport::Received &received); // the reader thread's (or a pump's, of one queued before): whether it is a piece of these, so nobody else's
     bool Whole() const {
         return left_.load() == 0;
     }
+    bool AllAsked() const; // each piece once
     const std::vector<unsigned char> &bytes() const { // (whole: written no more)
         return bytes_;
     }
@@ -41,21 +49,26 @@ public:
     AskPace pace() const;
 
 private:
-    void Send(std::size_t piece, long long now); // (under lock_)
+    struct Line { // what the fetches on it share
+        std::mutex  lock;
+        AskPace     pace;
+        std::size_t unasked = 0; // their pieces never asked for
+    };
+    void Send(std::size_t piece, long long now); // (under the line's lock)
 
     transport::Endpoint        &endpoint_;
     const PlayerNo              own_, server_;
     const std::uint32_t         number_;
     const OfferWhat             what_;
     const bool                  far_;
-    mutable std::mutex          lock_; // all below but the atomics (taken before the Endpoint's)
+    const std::shared_ptr<Line> line_; // its lock: over all below but the atomics (taken before the Endpoint's)
     std::vector<unsigned char>  bytes_;
     std::vector<long long>      asked_ms_;    // -1: never asked; kHave: here
     std::vector<bool>           again_;       // asked more than once (its answer no latency sample)
     std::size_t                 next_ = 0;    // the first never asked
+    std::size_t                 unasked_;     // of the line's, these
     int                         out_ = 0;     // asks not answered, nor overdue as the game thread last looked
     long long                   first_ms_ = -1; // its first ask (its pace's silence before any answer)
-    AskPace                     pace_;
     Counts                      counts_;
     std::atomic<std::size_t>    left_;
     std::atomic<long long>      heard_ms_{-1};

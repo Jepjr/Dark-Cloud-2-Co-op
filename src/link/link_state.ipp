@@ -564,7 +564,7 @@ bool StateReturn(Link &l) {
         return false;
     }
     const session::OfferHead head = *l.arrival->head();
-    if (!AheadHere(l, head) || (head.by_pages && !PagesTaken(l, *l.arrival, l.unpacking, head.number))) {
+    if (AheadComes(l, head) || !AheadHere(l, head) || (head.by_pages && !PagesTaken(l, *l.arrival, l.unpacking, head.number))) {
         return false;
     }
     if (!l.unpacking) {
