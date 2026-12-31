@@ -144,12 +144,12 @@ std::optional<Anchor> MakeAnchor(std::string *why) {
     {
         g_taking = Taking{};
         const ArrivalDocument call;
-        took = SaveSlotWriteAutosave(LOOP_EDIT) && g_taking.took; // (the game's own document of the game as it stands; the seam takes it)
+        took = SaveSlotWriteAutosave(LOOP_EDIT) && g_taking.took; // (the game's own document of the game as it stands; the seam takes it before the list of saves is read)
         anchor.document = std::move(g_taking.text);
         g_taking = Taking{};
     }
     if (!took) {
-        *why = "the game built no save document (its saves folder unreadable)";
+        *why = "the game built no save document (no saves folder could be made)";
         return std::nullopt;
     }
     anchor.loop = PortLoopNo;
@@ -375,14 +375,18 @@ void OwnOptionsEnded(std::optional<int> changed) {
 
 } // namespace coop::state
 
-int CoopSeamAnchorDocument(const SaveDocument *document) {
+bool CoopSeamAnchorTakes() {
+    return coop::state::TakingAnchor();
+}
+
+bool CoopSeamAnchorDocument(const SaveDocument *document) {
     coop::state::Taking &taking = coop::state::g_taking;
     if (!coop::state::TakingAnchor() || document == nullptr) {
-        return 0;
+        return false;
     }
     taking.text = SaveJsonWrite(*document);
     taking.took = true;
-    return 1;
+    return true;
 }
 
 void CoopSeamPlayTimeCredit(int *credit) {

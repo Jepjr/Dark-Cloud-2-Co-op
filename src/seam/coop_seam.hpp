@@ -791,9 +791,13 @@ void CoopSeamSaveLoaded(const CoopPathChar *path, unsigned long long counter);
 // InitSaveData (mainloop.cpp), once the game's save data is set to a new world's (a new game, the title, an extra): co-op
 // lets go of every profile's bag of the world before.
 void CoopSeamSaveDataNew();
-// The one way in's anchor (s8-join; state\anchor.hpp): SaveSlotWriteAutosave, its town document built, before its write: 1
-// while co-op makes an anchor (it takes the document's text; the game writes no file), else 0 (the game's own write).
-int CoopSeamAnchorDocument(const SaveDocument *document);
+// The one way in's anchor (s8-join; state\anchor.hpp): SaveSlotWriteAutosave, before it reads the list of saves for the newest one's
+// number: true while co-op makes an anchor (the document is built with the highest number, which the game
+// writes in no save, so no file beside one can be taken for the anchor's), else false
+// (the game's own autosave goes on).
+bool CoopSeamAnchorTakes();
+// The same line, the anchor's document built: co-op takes its text, and the game writes no file. True: it is taken.
+bool CoopSeamAnchorDocument(const SaveDocument *document);
 // PlayTimeReset (play_time.cpp), at each reset of the port's play-time credit (the sixths of a saved unit its ticks have not
 // yet made; one static of the port's): co-op is told where the credit lives. The one way in's anchor carries it (s8-join).
 void CoopSeamPlayTimeCredit(int *credit);

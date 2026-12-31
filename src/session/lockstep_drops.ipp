@@ -103,7 +103,8 @@ void Lockstep::Silence(long long now, long long waited_ms) {
             // from the wait's start, a slow PC's release was taken back on its way there, and named and taken back again)
             const bool      coming = silence_[row].from >= 0 && silence_[row].released;
             // (one taken in that gave no frame here yet stands for its own coming, or went on since: nobody stands for that; DC1 netplay_hold.cpp:633-639, JoinNotLevel)
-            const long long most = heard_from_[row] ? StandMost(link, now) : ComerHoldMs(player, now);
+            // (one of the common start is no comer: its first frame is as late as its link is long, and it was held for that)
+            const long long most = heard_from_[row] ? StandMost(link, now) : comers_.Has(player) ? ComerHoldMs(player, now) : kHoldAfterMs;
             // (one whose game went on after a stop sends its first words before its frame: its frames are late from there, not from the wait's start)
             if (Stands(link, now)) {
                 stood_at_[row] = now;

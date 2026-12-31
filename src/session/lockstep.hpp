@@ -650,6 +650,7 @@ private:
     std::uint32_t        session_of_[kMaxPlayers] = {}; // each player's copy's session as this copy read its datagrams (0: none yet)
     bool                 restarted_[kMaxPlayers] = {};  // ... a new one read, not judged yet (JudgeRestarts)
     std::optional<OutWhy> not_coming_[kMaxPlayers];         // (NotComing)
+    wire::PlayerSet      comers_;                     // who was taken in by an offer, with room before its own first frame (kOfferLead): at the common start everybody's counts at once
     wire::PlayerSet      took_in_;                    // whom this copy's own In took in, here (ComersOut)
     Tick                 leaving_ = -1;               // this copy's own Leave: the frame its outs ride (-1: not leaving)
     LeaveWhy             leaving_why_ = LeaveWhy::kLeft; // ... and its why

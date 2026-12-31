@@ -1,7 +1,7 @@
 # port/src/platform/memcard.cpp from Chronicle's port/src/platform/memcard.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/platform/memcard.cpp
 base port/src/platform/memcard.cpp
-from 7b5875a9584f49364f4a4e8972385d2f3c96e9c3
-to 112804ea8cf06cab3a24d32c25f7d83f28b295a0
-@@ -2263,0 +2264,1
+from ec4a223bfb915e99828ea69981de2f1cdb346395
+to 549c4005206a177f75b92dd892f45b976c1ad3d6
+@@ -2264,0 +2265,1
 +        if (CoopSeamFloorEntryHalf(floor_entry.get())) return true;

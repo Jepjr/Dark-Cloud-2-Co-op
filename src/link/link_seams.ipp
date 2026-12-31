@@ -192,6 +192,7 @@ void CoopSeamFramePads() {
         if (behind) {
             l.behind_from = l.due->frame;
             l.behind_began_ms = now;
+            l.behind_slow = false;
             coop::LogLine("link: frame %lld: behind the group: its frames taken at once until this copy is with it\n",
                           static_cast<long long>(l.due->frame));
         } else {
@@ -201,6 +202,13 @@ void CoopSeamFramePads() {
         }
         PaceBehind(behind);
         lockstep.Moved(); // (its clock unbounded, or anchored again: its frames start elsewhere; delay.hpp, s7-input-delay)
+    } else if (const long long ms = behind ? transport::Endpoint::NowMs() - l.behind_began_ms : 0; ms >= 1000 && !l.behind_slow) {
+        // No PC measured comes near this (the Deck's slowest 2.8 times); nothing is done about one that does (DC1's kFallbackCloseMs: DCO2-NEW-coop-comer-slow).
+        if (const double pace = static_cast<double>(l.due->frame - l.behind_from) * lockstep.FrameMs() / static_cast<double>(ms); pace < 2.0) {
+            l.behind_slow = true;
+            coop::LogLine("link: frame %lld: this copy catches up slowly: %lld frames in %lld ms, %.1f times the game's pace\n", static_cast<long long>(l.due->frame),
+                          static_cast<long long>(l.due->frame - l.behind_from), ms, pace);
+        }
     }
     link::Rephase(l, waited);
     if (l.load && l.loading == 0 && l.load->End()) {

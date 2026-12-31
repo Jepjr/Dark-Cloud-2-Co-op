@@ -353,7 +353,8 @@ CoopSeamEventPicture	_LOAD_IMG, _SPRITE_SET_TEXTURE (event_func.cpp)	told	link	t
 CoopSeamSceneExit	_SET_EXIT_FLAG (event_func.cpp)	told	link	test_ending_last_apart
 CoopSeamPauseSound	PauseFrame, PauseEnd (nowload.cpp)	first	view	test_link_voice_pause_floor
 CoopSeamModeNext	MainLoop, after InitArg = NextInitArg	first	link	test_lobby_start_worlds_equal
-CoopSeamAnchorDocument	SaveSlotWriteAutosave (memcard.cpp)	first	state	test_link_join_floor
+CoopSeamAnchorTakes	SaveSlotWriteAutosave (memcard.cpp)	first	state	test_together_join_late
+CoopSeamAnchorDocument	SaveSlotWriteAutosave (memcard.cpp)	first	state	test_together_join_late
 CoopSeamPlayTimeCredit	PlayTimeReset (play_time.cpp)	told	state	test_lobby_start_worlds_equal
 CoopSeamKeptSpot	SaveSlotSetPendingSpawn (save_slots.cpp)	told	state	test_lobby_continue_kept_spot
 CoopSeamKeptSpotTaken	AutosaveTown (mainloop.cpp)	told	players	test_lobby_continue_kept_spot

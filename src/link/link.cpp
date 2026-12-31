@@ -242,6 +242,7 @@ struct Link {
     bool                                 behind = false;
     session::Tick                        behind_from = 0;
     long long                            behind_began_ms = 0;
+    bool                                 behind_slow = false; // ... said to run slowly
     session::ClockPhase                  phase;          // where this copy's frames start against the group's inputs (s7-pacing)
     long long                            moves = 0;      // ... and how often the rule moved its frame clock
     long long                            room_due = 0;   // room for a shrink to come: the move at the next frame's start (ms)

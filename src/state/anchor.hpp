@@ -7,7 +7,7 @@
 // the frames from it replay to any later frame.
 //   - MakeAnchor, at an area's start (CoopSeamAreaStart, before the mode's LoopInit): the document built by the game's own
 //     SaveSlotWriteAutosave and taken by the seam CoopSeamAnchorDocument as its text (no file is written: the player's autosave
-//     stays the game's), then the rest read as they stand;
+//     stays the game's; no save is read: the document's number is the highest, which no save has), then the rest read as they stand;
 //   - TakeAnchorMode, before the mode starts (a copy's boot, or its next mode change: the link's arrival, a moment's load): the
 //     document loaded by the game's own CMemoryCardManager::LoadFromMc (through a file of its own in this copy's saves, removed
 //     after), but this copy's own options (its save's SV_CONFIG_OPTION, Time Speed aside: the session's), the mode, its argument,
@@ -86,7 +86,7 @@ struct Anchor {
 };
 
 // At an area's start (CoopSeamAreaStart: a dungeon's or a town's, before its LoopInit). Nothing (why said) when the game wrote no
-// document (its saves folder unreadable).
+// document (no saves folder could be made).
 std::optional<Anchor> MakeAnchor(std::string *why);
 // The game as it stands now, between two steps, for a friend who starts from it in a town (s8-drop-in): the same document, and that
 // town's start as the game's own Continue makes it from a save (title.cpp: its mode's argument, the maps the scripts read).

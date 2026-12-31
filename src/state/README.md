@@ -23,7 +23,7 @@ part "hold". Rows test_link_hold_* (test_link.py).
 
 ## The anchor (anchor.hpp; s8-join)
 A world as an area begins, for a copy to take (the one way in) and for the test hooks' saved moments (no second loader): the
-game's own save document (taken at its autosave writer by CoopSeamAnchorDocument, recipe 1110: no file written), the world's
+game's own save document (taken at its autosave writer by CoopSeamAnchorTakes and CoopSeamAnchorDocument, recipe 1110: no file written, no save read), the world's
 random state, the mode and its argument, DebugFlag, the play-time count and the port's play-time credit (told by
 CoopSeamPlayTimeCredit, recipe 1112), the pad object's state, and a co-op part its maker adds (the link's Roster rows). MakeAnchor makes one; TakeAnchorMode loads its document by the game's own loader (a file in this copy's saves folder,
 removed after) and gives the mode; TakeAnchorArea sets its random state, pads and scene block at the area's start (the main

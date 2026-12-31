@@ -265,6 +265,7 @@ Due Lockstep::Take() {
         }
         const std::optional<InCommand> in = outcome.refusal == Refusal::kNone ? AsIn(outcome.command) : std::nullopt;
         if (in && !settings_.own.Has(in->player)) {
+            comers_ = in->pads_from > due.frame + 1 ? comers_.With(wire::PlayerSet::Of(in->player)) : comers_.Without(wire::PlayerSet::Of(in->player));
             took_in_ = settings_.own.Has(outcome.sender) ? took_in_.With(wire::PlayerSet::Of(in->player)) : took_in_.Without(wire::PlayerSet::Of(in->player));
             departed_[in->player.row()].restarted = false; // (the copy that asked is the one taken in, though this one heard it under two
             parted_ = false;                               // sessions before its first In; and this copy's going is over: it has company)

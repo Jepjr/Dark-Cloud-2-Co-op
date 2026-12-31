@@ -1,11 +1,11 @@
 # port/src/platform/memcard.cpp from Chronicle's port/src/platform/memcard.cpp (build\sync-from-coop.ps1). Chronicle's lines appear only as hashes.
 target port/src/platform/memcard.cpp
 base port/src/platform/memcard.cpp
-from 45c86b61d09a3c9c176e3ac359daec1c1ca94c0f
-to 7b5875a9584f49364f4a4e8972385d2f3c96e9c3
-@@ -2256,0 +2257,1
+from c11f8594182362bd1047bbbe0c1e610ce11bf36c
+to ec4a223bfb915e99828ea69981de2f1cdb346395
+@@ -2257,0 +2258,1
 +    CoopSeamFramePart("save: the frame before the autosave");
-@@ -2268,0 +2270,1
+@@ -2269,0 +2271,1
 +    CoopSeamFramePart("save: its image made");
 @@ -2403,0 +2406,1
 +    CoopSeamFramePart("save: the frame before the save");
