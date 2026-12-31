@@ -311,9 +311,9 @@ void PlayedSeats(transport::Endpoint &endpoint) {
         }
         const bool in = roster::In(player), here = InGroup(player);
         // (one in another place: the group's gone rule watches its own members alone)
-        const std::optional<PeerIx> link = in && !here && seat.state != session::SeatState::kOpen ? endpoint.RouteOf(player) : std::nullopt;
+        const std::optional<PeerIx> route = endpoint.RouteOf(player), link = in && !here && seat.state != session::SeatState::kOpen ? route : std::nullopt;
         const std::string           gone = in && !here && played.again ? "its player's new copy is at the lobby" : link ? played.watch.Frame(endpoint, *link, kLobbyUnheardMs) : "";
-        const session::PlayedFrame  is = session::PlayedSeatFrame(played, seat, in, here, !gone.empty());
+        const session::PlayedFrame  is = session::PlayedSeatFrame(played, seat, in, here, !gone.empty(), route ? endpoint.LinkAddress(*route) : std::nullopt);
         if (is == session::PlayedFrame::kBack) {
             lobby::RoomBack(s, *played.was);
         } else if (is == session::PlayedFrame::kFree) {
@@ -740,7 +740,7 @@ void HostPlayFrame(transport::Endpoint &endpoint) {
             const int                asked = row ? session::SeatHeldFor(g_talk.seats, each.say.who) : 0;
             int                      had = 0;
             const session::HadIs     back = row && !held && asked == 0 ? session::SeatHad(g_talk.seats, g_talk.played, lobby::Room().room, each.say.who, had) : session::HadIs::kNone;
-            const bool twin = had != 0 && HeardLately(*PlayerNo::FromNumber(had)) && g_talk.played[static_cast<std::size_t>(had - 1)].at != each.from; // (a save folder copied to a second PC, both here: another friend. DC1 coop_lobby_step.ipp:458)
+            const bool twin = had != 0 && session::AnotherPc(g_talk.played[static_cast<std::size_t>(had - 1)], each.from, HeardLately(*PlayerNo::FromNumber(had))); // (a save folder copied to a second PC, both here: another friend. DC1 coop_lobby_step.ipp:458)
             if (back == session::HadIs::kHeld && !twin) { // (its game closed a moment ago: its seat is free in a frame or two)
                 if (!std::exchange(g_talk.played[static_cast<std::size_t>(had - 1)].again, true)) {
                     lobby::SessionLine("room: player " + std::to_string(had) + "'s player asks for a seat with a new copy: the one that played is over");

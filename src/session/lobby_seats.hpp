@@ -52,7 +52,7 @@ using HostSeats = std::array<HostSeat, kMaxPlayers>;
 struct PlayedSeat {
     std::optional<LobbySeat> was;
     LinkWatch                watch;
-    // Its player and their copy's address as they went from the lobby into the session: that copy may ask for a player beside it in play too.
+    // Its player and their copy's address as its link has it now (PlayedSeatFrame): that copy may ask for a player beside it in play too.
     std::uint64_t                     who = 0;
     std::optional<transport::Address> at;
     bool                              again = false; // that player asks the lobby for a seat: the copy that played is over, whatever its link says
@@ -95,6 +95,13 @@ inline HadIs SeatHad(const HostSeats &seats, const PlayedSeats &played, const Lo
         is = room.seats[i].state == SeatState::kOpen ? HadIs::kFree : HadIs::kHeld;
     }
     return is;
+}
+
+// Whether a say with the number of a player whose copy plays is another PC's, the save folder copied to it: that copy is still heard (`heard`), and the say
+// does not come from it. The number alone is proof for everyone else (DC1 coop_lobby_messages.ipp JoinSeat, SeatOf): a game started again speaks from
+// another port, by another way through its router or from another network, and its first copy is heard no more.
+inline bool AnotherPc(const PlayedSeat &played, const transport::Address &from, bool heard) {
+    return heard && played.at != from;
 }
 
 // What the host takes of a say: the choice given back stands for that player's own, which its new copy has not heard of yet, till it says Ready.
@@ -358,8 +365,10 @@ inline bool FreedAsLost(bool in, bool said_quit) {
 }
 
 // A frame of a seat no friend in the lobby holds. `in`: its player is in the session; `here`: in this copy's group; `gone`: the watch on one
-// in another place says its copy is gone.
-inline PlayedFrame PlayedSeatFrame(PlayedSeat &played, const LobbySeat &seat, bool in, bool here, bool gone) {
+// in another place says its copy is gone; `at`: the address its link has now. (Before, the one it had in the lobby: a friend whose router gave another in
+// play, and whose game then crashed, came back from the new one, was taken for another PC and told that the game is full.)
+inline PlayedFrame PlayedSeatFrame(PlayedSeat &played, const LobbySeat &seat, bool in, bool here, bool gone, const std::optional<transport::Address> &at = std::nullopt) {
+    played.at = in && at ? at : played.at;
     if (seat.state == SeatState::kOpen) {
         return played.was && here ? PlayedFrame::kBack : PlayedFrame::kNothing;
     }
