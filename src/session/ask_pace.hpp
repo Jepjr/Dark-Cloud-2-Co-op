@@ -65,7 +65,7 @@ public:
     static constexpr int       kSoonAnswers = 8;
     static constexpr int       kFirstAsks = kFirstAskCount;
     static constexpr int       kLeastAsks = 4;
-    static constexpr double    kGrow = 1.4;
+    static constexpr double    kGrow = 1.6; // (1.65: 280 ms in a line of 2 Mbit/s, 120 ms there and back; 2: the group waits 20 ms at 4 and 5)
 
     long long OverdueMs() const;
     long long AgainMs(bool last) const { // when an ask not answered goes again; last: one of the last few
