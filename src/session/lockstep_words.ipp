@@ -529,14 +529,16 @@ void Lockstep::RestThrough(PlayerNo player, Tick through, const FrameInput &inpu
         return;
     }
     led_ = LeaderWord{}; // (a load's word, or its hold's end: no gap of the leader's word)
+    SilenceHold &hold = silence_[player.row()];
     for (Tick frame = own_last_[player.row()] + 1; frame <= through && frame < next_ + kKept; ++frame) {
         Slot &slot = SlotOf(frame, player);
         slot.has = true;
-        slot.input = input;
+        // (held: the group plays it as the leader's hold has it, though the word that names this frame is still to come; DC1 HeldPlayed, netplay_hold.cpp:2367.
+        // By a load's or an arrival's word its angle was another, and one such frame set the two worlds apart)
+        slot.input = hold.from >= 0 && !hold.released && frame >= hold.from ? hold.rest : input;
         slot.commands.clear();
         own_last_[player.row()] = frame;
     }
-    SilenceHold &hold = silence_[player.row()];
     if (hold.from >= 0 && own_last_[player.row()] + 1 >= hold.from) { // (a silence hold's frames after them: given, at rest by its word)
         own_last_[player.row()] = std::max(own_last_[player.row()], std::min(hold.through, next_ + kKept - 1));
         if (hold.released && own_last_[player.row()] >= hold.through) {
