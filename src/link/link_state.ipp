@@ -420,26 +420,54 @@ void NeverHoldLook(Link &l) {
 // one (join, rejoin, resync and merge are one operation, so is their end). All that a refusal left goes: that player's record may be loaded by
 // again, the hold is over (DC1 netplay_pieces.cpp:1717 CatchTakeFresh: a catch-up's refused mark starts anew with each catch-up), and what this
 // copy knew of that one's refusals. Not where every load ends ("with the group again"): a load of its own ends there too, before anyone is met.
-void HasMet(Link &l, PlayerNo player, bool by_state) {
-    l.again.Met(player, by_state);
+void HasMet(Link &l, PlayerNo player, bool came) { // (came: this copy to that one)
+    l.again.Met(player, came);
     if (l.scene) { // (it came through the scene that runs, so its copy loaded what that has: cut off in it, it is offered a state in it, StateMayFit)
         l.scene_with = l.scene_with.With(wire::PlayerSet::Of(player));
     }
     l.refused_there[player.row()] = {};
 }
 
+// ... by the frame that takes that player in, whichever copy serves it: one back after a cut was parted from by no door, so OffersDone never says it.
+void MetByIn(Link &l, PlayerNo player) {
+    if (!l.start.own.Has(player)) {
+        l.again.Met(player, false);
+    }
+}
+
 // ... with everyone of the group this copy came to.
-void HasMetGroup(Link &l, bool by_state) {
+void HasMetGroup(Link &l) {
     const wire::PlayerSet group = GroupAt(l, l.lockstep->Next()).Without(l.start.own);
     l.scene_with = l.scene ? l.scene_with.With(l.start.own) : l.scene_with; // (as HasMet)
     for (PlayerNo player : AllPlayers()) {
         if (group.Has(player)) {
-            HasMet(l, player, by_state);
+            HasMet(l, player, true);
         }
     }
     l.again.HoldOver(); // (its own ask is over, whoever is there: who gave the way in may have gone out by a door as the replay ends)
     l.refused_place = 0;
     l.refusals = 0;
+}
+
+// The leader's copy: an offer let go once its arriver's copy says it stands where the group does, past its commanded frame (its
+// frames from here are the group's frame messages'; a copy that comes back said frames before its return, and a leader's own
+// stand, a freeze, can leave them near the group's: only its frames past the offer's commanded frame are its arrival's).
+// On every other copy who came by a meeting is back then too (ComesByMeeting).
+void OffersDone(Link &l) {
+    for (PlayerNo player : AllPlayers()) {
+        const std::optional<session::OfferHead> offered = l.offers->Offered(player);
+        const std::optional<session::Tick>      next = l.lockstep->HeardNext(player);
+        if (offered && next && l.lockstep->With(player) && *next > offered->pads_from && offered->anchor_bytes > 0) {
+            l.offers->Done(player);
+            HasMet(l, player, false);
+            SayBack(l, player);
+            coop::LogLine("link: offer %u done: player %d's copy is with the group at frame %lld\n", offered->number, player.number(),
+                          static_cast<long long>(*next));
+        } else if (!offered && l.went[player.row()] && !l.arrival && l.lockstep->members().Now().in.Has(player) && !ComesByMeeting(l, player)) {
+            HasMet(l, player, false);
+            SayBack(l, player);
+        }
+    }
 }
 
 // What this copy has loaded, said with its asks once a state did not go in here: the giver's own look, as often (StateMayFit). Told of a change it makes another.
@@ -738,7 +766,7 @@ bool StateReturn(Link &l) {
     }
     StateOver(l);
     StartAtHead(l, head);
-    HasMetGroup(l, true);
+    HasMetGroup(l);
     SayRecord(l, RecordHearers(l)); // (its record is another now)
     return true;
 }

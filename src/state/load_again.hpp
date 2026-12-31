@@ -10,6 +10,8 @@
 // town or a floor (a house's door begins none of its town's arenas, so it
 // changes nothing). Met: with it alone. Another's meeting says nothing of the one that refused: with a third player there, one that fits and one
 // that never does, a mark cleared by either could make this copy load again at each meeting, a load its player sees every time.
+// With three: another player's world came in here after that load and before the two met, so what the load set is gone. One more load then, and no more till
+// they met, unless that player's state was refused after the load too: then no load mends it (load-again-three).
 // Refused again where no load of ours helps now: it asks on, with nothing to see, and the giver gives a state as something changed (StateTries).
 // The hold (s9-same-floor): a state no frame here can make fit is not asked for again until this copy's place or where its giver stands changes, or
 // it met: other mods, a floor, and while the load above is due. Beside the marks, so one word ends both (Met), by whichever way they came together: a state put here, an anchor, or as the one who gave it.
@@ -32,11 +34,14 @@ public:
     enum class Refusal : std::uint8_t { kLoads, kSpent, kNoRecord };
     // A state of that giver's was refused for the counts, with the record that came beside it.
     Refusal Refused(PlayerNo giver, const LoadRecord &record) {
-        if (record.load == 0 || (loaded_[giver.row()] && !Another(giver, record))) {
+        const bool same = loaded_[giver.row()] && !Another(giver, record);
+        if (record.load == 0 || (same && (spent_[giver.row()] || !overtaken_[giver.row()]))) {
+            spent_[giver.row()] = spent_[giver.row()] || same;
             Over();
             return record.load == 0 ? Refusal::kNoRecord : Refusal::kSpent;
         }
         step_ = Step::kDue;
+        once_more_ = same;
         giver_ = giver.number();
         record_ = record;
         return Refusal::kLoads;
@@ -71,6 +76,8 @@ public:
         }
         step_ = Step::kLoads;
         loaded_[PlayerNo::FromNumber(giver_)->row()] = true;
+        spent_[PlayerNo::FromNumber(giver_)->row()] = once_more_;
+        overtaken_[PlayerNo::FromNumber(giver_)->row()] = false;
         town_[PlayerNo::FromNumber(giver_)->row()].clear();
         counts_ = Counts::kUntold;
     }
@@ -91,10 +98,13 @@ public:
             }
         }
     }
-    // This copy and that player are in one group. by_state: a state went in here just now; else it came by an anchor, or that player came here. An
+    // This copy and that player are in one group. came: this copy took that one's world, by a state or an anchor; else that player came here. An
     // anchor's way in may overtake a load asked for, whose mark its own load then took: nothing was loaded by that record (AgainStarts, no place known).
-    void Met(PlayerNo who, bool by_state) {
+    void Met(PlayerNo who, bool came) {
         loaded_[who.row()] = false;
+        for (PlayerNo giver : AllPlayers()) {
+            overtaken_[giver.row()] = loaded_[giver.row()] && (came || overtaken_[giver.row()]);
+        }
         HoldOver();
     }
     void Hold(std::uint64_t place, std::uint32_t stands) {
@@ -175,6 +185,9 @@ private:
     enum class Counts : std::uint8_t { kUntold, kRecord, kUnrecorded };
     Counts        counts_ = Counts::kUntold; // the load under way (CountsBy)
     std::vector<LoadCounts> town_[kMaxPlayers]; // ... by each giver's record: what that said of the arenas the load began
+    bool          once_more_ = false; // the load due, or under way, is the one more
+    bool          overtaken_[kMaxPlayers] = {}; // another's world came in since the load by that one's record
+    bool          spent_[kMaxPlayers] = {}; // refused by that one after a load by its record, or the one more was made: no further one
     bool          loaded_[kMaxPlayers] = {}; // by whose record this copy loaded its place since it met that player or came to that town
 };
 

@@ -60,6 +60,7 @@ void FollowApplied(Link &l, const session::Due &due) {
             StandsWhere(in->player, in->stood);
             l.dropped_on[in->player.row()].reset(); // (it is back: who goes and comes again comes as any)
             RecordToArriver(l, in->player, due.frame);
+            MetByIn(l, in->player);
             if (l.offers && !l.offers->Offered(in->player)) {
                 l.offers->Done(in->player); // (another copy's offer: the ask this one noted is answered)
             }
@@ -352,27 +353,6 @@ void SayBack(Link &l, PlayerNo player) {
     }
 }
 
-// The leader's copy: an offer let go once its arriver's copy says it stands where the group does, past its commanded frame (its
-// frames from here are the group's frame messages'; a copy that comes back said frames before its return, and a leader's own
-// stand, a freeze, can leave them near the group's: only its frames past the offer's commanded frame are its arrival's).
-// On every other copy who came by a meeting is back then too (ComesByMeeting).
-void OffersDone(Link &l) {
-    for (PlayerNo player : AllPlayers()) {
-        const std::optional<session::OfferHead> offered = l.offers->Offered(player);
-        const std::optional<session::Tick>      next = l.lockstep->HeardNext(player);
-        if (offered && next && l.lockstep->With(player) && *next > offered->pads_from && offered->anchor_bytes > 0) {
-            l.offers->Done(player);
-            HasMet(l, player, false);
-            SayBack(l, player);
-            coop::LogLine("link: offer %u done: player %d's copy is with the group at frame %lld\n", offered->number, player.number(),
-                          static_cast<long long>(*next));
-        } else if (!offered && l.went[player.row()] && !l.arrival && l.lockstep->members().Now().in.Has(player) && !ComesByMeeting(l, player)) {
-            HasMet(l, player, false);
-            SayBack(l, player);
-        }
-    }
-}
-
 // Whether this copy's group asks to be taken in: another it hears, and may meet, stands before it by the one rule (session who_serves.hpp; MeetingWith), however
 // the two came apart; once all it had to say is told that one's copy (WorldAllTold: a cut's own word among it, which would part it anew once it is in), and
 // while no offer of its own is open. Not in the link rows' all-in start (no offers there: the one way in is the leader's, s8-join).
@@ -511,7 +491,7 @@ void ArrivalOver(Link &l) {
     if (g_told) {
         g_told("row: link level ms=" + std::to_string(transport::Endpoint::NowMs() - l.arrival_began_ms));
     }
-    HasMetGroup(l, false);
+    HasMetGroup(l);
     l.arrival->StopFrames();
     l.arrival.reset();
     l.word.reset();

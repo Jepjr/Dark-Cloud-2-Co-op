@@ -159,7 +159,7 @@ inline constexpr WorldWhatLine kWorldWhatLines[kWorldWhats] = {
     {"villagers", 1},
     {"part of the town", 1},
     {"lies down", 1},
-    {"items between", 4 * 30 + 4 * (kMaxPlayers + 1) + 5 + 5 + 2 * kMaxPlayers}, // (players items_between.hpp kWords; words.cpp checks it)
+    {"items between", 4 * 30 + 4 * (kMaxPlayers + 1) + 5 + 5 + 2 * kMaxPlayers + 1}, // (players items_between.hpp kWords; words.cpp checks it)
     {"paid for", 4 * 6},
     {"its talk half done", 1},
 };

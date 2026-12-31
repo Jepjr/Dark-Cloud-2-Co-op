@@ -18,7 +18,7 @@
 namespace coop::between {
 
 // A player's words, in the order they are told: each parcel's item, then whose it is to be and its id (last: with the id here the rest is);
-// its receipts; its ask, the id last; its take, the id last; its answer to each asker, and to each taker. After them what every copy of the group works out alike, never told.
+// its receipts; its ask, the id last; its take, the id last; its answer to each asker, and to each taker; whose quit it has heard out (kQuitsAt). After them what every copy of the group works out alike, never told.
 inline constexpr int kTo = kCells, kFrom = kCells + 1, kId = kCells + 2; // in a parcel: the receiver's number, and the place on its board plus one from 0x100 up;
                                                                            // the profile it came from, away (0: its giver gave it)
 inline constexpr std::uint32_t kToRevive = 1u << 16; // ... and in kTo: a Resurrection Powder used on that player where it lies, never laid into its bag
@@ -29,9 +29,10 @@ inline constexpr int kTakeAt = kAskAt + kAskWords;
 inline constexpr int kTakeFrom = kTakeAt, kTakeItem = kTakeAt + 1, kTakeSum = kTakeAt + 2; // (its number, its place above)
 inline constexpr int kTakeId = kTakeAt + 4;
 inline constexpr int kAnswersAt = kTakeAt + kTakeWords, kTakenAt = kAnswersAt + kMaxPlayers; // (what it decided of each taker's take)
+inline constexpr int kQuitsAt = kTakenAt + kMaxPlayers; // (as bits: who quit, with all this player's copy was told of them in its group's record: GoesBackIn)
 inline constexpr int kNext = kWords, kGave = kWords + 1, kLandedId = kWords + 2, kLandedFrom = kWords + 3;
 inline constexpr int kRowWords = kWords + 4;
-static_assert(kTakeId + 1 == kAnswersAt && kTakenAt + kMaxPlayers == kWords);
+static_assert(kTakeId + 1 == kAnswersAt && kQuitsAt + 1 == kWords);
 inline constexpr int kEndBits = 3;
 static_assert(static_cast<int>(End::kCount) <= 1 << kEndBits && kIdMost <= 0xFFFF'FFFFu >> kEndBits);
 
@@ -88,6 +89,26 @@ inline std::optional<Parcel> ParcelOfId(Rows &rows, std::uint32_t id, std::optio
         }
     }
     return std::nullopt;
+}
+// Whether the parcel goes back to its giver: the receiver has no room, or it said it quit. A quit is heard from the quitter's own copy, and what it did last
+// may still be told by a player it stood with: an item it landed would be its giver's again, and there twice as those words come. So it goes back once every
+// player in the session (`in`; one gone tells nothing more) but the giver has said it lacks no word of who quit (ActToAsk). The giver's copy asks its own
+// list as it asks for the item, so with two players nothing is waited for. Read from the rows alone, so alike on every copy of a group.
+// DC1's answer: none to follow, its host keeps every bag (DCO-788 names an item by its id, and is followed).
+template <class Quit, class In>
+bool GoesBackIn(Rows &rows, const Parcel &parcel, const Quit &quit, const In &in) {
+    if (NotTaken(parcel.receipt)) {
+        return true;
+    }
+    if (parcel.receipt != End::kNone || !quit(parcel.to)) {
+        return false;
+    }
+    for (PlayerNo player : AllPlayers()) {
+        if (player != parcel.giver && player != parcel.to && in(player) && (WordAt(rows, player, kQuitsAt) >> parcel.to.row() & 1u) == 0) {
+            return false;
+        }
+    }
+    return true;
 }
 // A place for one more parcel of the giver's: one never used, else one that landed; nothing: all are on their way.
 inline std::optional<int> FreeSlotOf(Rows &rows, PlayerNo giver) {

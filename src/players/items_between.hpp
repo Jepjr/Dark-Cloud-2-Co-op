@@ -50,7 +50,7 @@ inline constexpr int kCells = 27;    // an item's bytes, in fours
 inline constexpr int kParcelWords = kCells + 3;
 inline constexpr int kAskWords = 5;
 inline constexpr int kTakeWords = 5;
-inline constexpr int kWords = kParcels * kParcelWords + kReceipts + kAskWords + kTakeWords + 2 * kMaxPlayers;
+inline constexpr int kWords = kParcels * kParcelWords + kReceipts + kAskWords + kTakeWords + 2 * kMaxPlayers + 1;
 static_assert(kReceipts > kParcels * kMaxPlayers, "a receipt is kept as long as its parcel is there");
 
 // How an ask, a give or a parcel ended.

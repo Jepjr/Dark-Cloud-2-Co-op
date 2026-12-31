@@ -624,7 +624,8 @@ void RunAct(PlayerNo player, const PlayerAct &act, OwnPlaces &own) {
         case ActKind::kItemAnswer:
         case ActKind::kItemLand:
         case ActKind::kItemBack:
-        case ActKind::kItemTake: between::Run(player, act, &own.hand); break;
+        case ActKind::kItemTake:
+        case ActKind::kQuitHeard: between::Run(player, act, &own.hand); break;
         case ActKind::kIdea:
         case ActKind::kInvent:
         case ActKind::kMake: RunInventAct(player, act); break;

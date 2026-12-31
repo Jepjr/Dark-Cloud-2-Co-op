@@ -34,7 +34,8 @@ struct RowField {
     int         end;
 };
 constexpr RowField kRowFields[] = {{"on their way", 0, kReceiptsAt},        {"receipts", kReceiptsAt, kAskAt},    {"ask", kAskAt, kTakeAt},
-                                   {"take", kTakeAt, kAnswersAt},          {"answers", kAnswersAt, kTakenAt},   {"takes decided", kTakenAt, kWords},
+                                   {"take", kTakeAt, kAnswersAt},          {"answers", kAnswersAt, kTakenAt},   {"takes decided", kTakenAt, kQuitsAt},
+                                   {"quits heard out", kQuitsAt, kWords},
                                    {"what every copy works out", kWords, kRowWords}};
 constexpr bool EveryWordSummed() {
     int at = 0;
@@ -484,10 +485,10 @@ void Decide() {
     }
 }
 
-// Back to its giver: the receiver has no room, or said it quit. One who is only gone may have it already, where its own copy plays on, and brings it
+// Back to its giver: the receiver has no room, or said it quit (GoesBackIn). One who is only gone may have it already, where its own copy plays on, and brings it
 // along: its parcel waits, is saved with the game as every other, and lands in its bag at that save's load.
 bool GoesBack(const Parcel &parcel) {
-    return NotTaken(parcel.receipt) || (parcel.receipt == End::kNone && Quit(parcel.to));
+    return GoesBackIn(g_between, parcel, Quit, [](PlayerNo player) { return roster::In(player); });
 }
 void Back(PlayerNo giver, std::uint32_t id) {
     const std::optional<Parcel> parcel = ParcelOf(id, giver);
@@ -510,6 +511,32 @@ void Back(PlayerNo giver, std::uint32_t id) {
         }
         coop::LogLine("items: back player=%d to=%d", giver.number(), parcel->to.number());
     }
+}
+
+// Every player's own copy says of each one who quit that it lacks none of their last words (GoesBackIn); a seat that is played again is no quit's any more.
+// Only for the players of this place: another group's say so in their words.
+void HeardOut(PlayerNo player, std::int32_t who) {
+    if (const std::optional<PlayerNo> quitter = PlayerNo::FromNumber(who); quitter && Quit(*quitter)) {
+        At(player, kQuitsAt) |= 1u << quitter->row();
+    }
+}
+void SeatsPlayedAgain() {
+    for (PlayerNo player : AllPlayers()) {
+        for (PlayerNo quitter : AllPlayers()) {
+            if (InPlace(player) && !Quit(quitter)) {
+                At(player, kQuitsAt) &= ~(1u << quitter.row());
+            }
+        }
+    }
+}
+
+// Whether the player's copy has yet to say so of that one. Nobody else in the session: nobody waits for it.
+bool SaysHeardOut(PlayerNo player, PlayerNo quitter) {
+    bool waited_for = false;
+    for (PlayerNo waiting : AllPlayers()) {
+        waited_for = waited_for || (waiting != player && roster::In(waiting));
+    }
+    return waited_for && Quit(quitter) && (At(player, kQuitsAt) >> quitter.row() & 1u) == 0;
 }
 
 void ItemsPart(PlayerNo player, state::Fields &fields) {
@@ -579,6 +606,7 @@ void Run(PlayerNo player, const PlayerAct &act, CGameDataUsed *hand) {
             }
             break;
         case ActKind::kItemTake: TakeOf(player, act); break;
+        case ActKind::kQuitHeard: HeardOut(player, NoteOf(act).player); break;
         default: break;
     }
 }
@@ -670,6 +698,7 @@ static void QuitStep(PlayerNo player) {
 }
 
 void Step() {
+    SeatsPlayedAgain();
     Decide();
     for (PlayerNo player : AllPlayers()) {
         if (Quit(player)) {
@@ -694,7 +723,15 @@ void Step() {
 
 std::optional<PlayerAct> ActToAsk(PlayerNo player) {
     const auto waits = [](PlayerNo whose) { return g_words_wait != nullptr && g_words_wait(whose); };
-    if (!roster::In(player) || waits(player) || HoldsLanding(player)) {
+    if (!roster::In(player)) {
+        return std::nullopt;
+    }
+    for (PlayerNo quitter : AllPlayers()) { // (with a menu open too: no item moves by it)
+        if (SaysHeardOut(player, quitter) && !waits(quitter)) {
+            return ActOf(ActKind::kQuitHeard, Note{static_cast<std::uint32_t>(quitter.number()), quitter.number()});
+        }
+    }
+    if (waits(player) || HoldsLanding(player)) {
         return std::nullopt;
     }
     for (int slot = 0; slot < kParcels; ++slot) {
@@ -731,6 +768,9 @@ bool WordFits(int index, std::uint32_t word) {
         const int in = index % kParcelWords;
         const int item_no = static_cast<std::int16_t>(word >> 16); // (an item's first four bytes: its family, then its number)
         return in == 0 ? item_no == 0 || IsGameItem(item_no) : in == kTo ? to(true) : in == kId ? word <= kIdMost : true;
+    }
+    if (index == kQuitsAt) {
+        return word >> kMaxPlayers == 0;
     }
     if (index < kAskAt || index >= kAnswersAt) {
         return mark();
