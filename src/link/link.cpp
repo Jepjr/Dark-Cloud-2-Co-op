@@ -139,9 +139,11 @@ struct StateJob {
     std::vector<std::string>   picture_models; // ... and the models that bring some of them, read before
     bool                       clock_given = false; // a taker's: the clock's wait before its put was given up (StateReturn)
     std::shared_ptr<void>      held; // a taker's: the giver's fishing, loaded here for this state (BodiesToLoad::held): the put is frames after the loads
+    std::shared_ptr<const std::vector<unsigned char>> base; // the state given ahead (link_ahead.ipp): what a giver's list and pages are of, or what a set is told from
+    bool                       ahead = false; // a giver's: of that state itself, no offer's
     std::vector<unsigned char> own, need, list; // by pages (link_pages.ipp): the taker's own set, the pages it needs, the giver's list
     std::size_t                pages = 0, needed = 0;
-    enum class Step { kState, kList, kNeed, kPages } step = Step::kState; // a giver's: the whole set, its list, the pages; a taker's: the need, the set
+    enum class Step { kState, kList, kNeed, kPages, kSince } step = Step::kState; // a giver's: the whole set, its list, the pages; a taker's: the need, the set
     bool                       ok = false;
     std::optional<bool>        fits; // a taker's: whether what lies beside the set may go in, asked once (StateReturn runs each frame)
     double                     ms = 0;
@@ -293,6 +295,21 @@ struct Link {
         std::uint32_t              number = 0;
         std::vector<unsigned char> set;
     } listed[kMaxPlayers];
+    struct Given { // the state given ahead to one on its way here (link_ahead.ipp), kept for its pages and for its offer
+        std::uint32_t                                     number = 0;
+        std::shared_ptr<const std::vector<unsigned char>> set;
+        long long                                         ms = 0;
+        bool                                              paged = false, used = false;
+    } given[kMaxPlayers];
+    struct Ahead { // ... and this copy's own, its player on its way: fetched, built, kept till it is with them
+        std::unique_ptr<session::Arrival>                 arrival;
+        std::unique_ptr<StateJob>                         job;
+        std::shared_ptr<const std::vector<unsigned char>> set;
+        std::uint32_t                                     number = 0;
+        std::uint64_t                                     place = 0;
+        std::optional<PlayerNo>                           of;
+        long long                                         ms = 0;
+    } ahead;
     std::shared_ptr<state::SnapshotPrep> ready; // ... and the next take being made ready (state\snapshot_prep.hpp)
     bool                                 state_off = false;
     std::unique_ptr<StateJob>            unpacking;
@@ -509,6 +526,7 @@ transport::LinkShape ShapeNow(const Link &l) {
 namespace {
 #include "coop/link/link_pages.ipp"
 #include "coop/link/link_state.ipp"
+#include "coop/link/link_ahead.ipp"
 #include "coop/link/link_again.ipp"
 #include "coop/link/link_newcomer.ipp"
 #include "coop/link/link_town.ipp"

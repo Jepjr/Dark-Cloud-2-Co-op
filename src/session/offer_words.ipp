@@ -18,6 +18,8 @@ void WriteOfferAsk(wire::Writer &w, const OfferAsk &ask) {
         w.bytes(ask.why.data(), ask.why.size());
         w.put(static_cast<std::uint8_t>(ask.over ? 1 : 0));
         WriteStanding(w, ask.standing);
+        w.put(static_cast<std::uint8_t>(ask.ahead ? 1 : 0));
+        w.put(ask.base);
     }
     if (ask.what == OfferWhat::kNeed) {
         w.put(ask.need_bytes);
@@ -46,6 +48,9 @@ std::optional<OfferAsk> ReadOfferAsk(wire::Reader &r) {
         }
         ask.over = r.within(r.take<std::uint8_t>("ask over"), 0, 1, "ask over") != 0;
         ask.standing = ReadStanding(r);
+        ask.ahead = r.within(r.take<std::uint8_t>("ask ahead"), 0, 1, "ask ahead") != 0;
+        ask.base = r.take<std::uint32_t>("ask base");
+        r.fits(!ask.ahead || (ask.base == 0 && !ask.over), "ask ahead", 1);
         r.fits(!ask.over || ask.refused != 0, "ask over", 1); // (over with no offer)
     }
     if (ask.what == OfferWhat::kNeed) { // (every piece but the last is full)

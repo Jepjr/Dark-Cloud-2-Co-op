@@ -33,6 +33,9 @@ void StateOver(Link &l);                                    // (link_state.ipp)
 std::uint64_t StandsHere(const Link &l);                     // (link_state.ipp)
 void EditorsKept(Link &l);                                  // (link_state.ipp)
 bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optional<session::OfferHead> *head); // (link_state.ipp)
+void AheadHeard(Link &l, const transport::Received &received); // (... a piece or a head of the state ahead)
+void AheadSaid(Link &l);                                                                                        // (link_ahead.ipp)
+bool AheadHere(Link &l, const session::OfferHead &head);                                                        // (link_ahead.ipp)
 bool FarLink(const Link &l, PlayerNo arriver);                                                                  // (link_pages.ipp)
 session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused); // (link_state.ipp)
 void NewcomerTaken(Link &l, const session::OutCommand &out, session::Tick frame);                  // (link_newcomer.ipp)
@@ -298,12 +301,17 @@ bool OwnEventHere(const Link &l) {
     return std::any_of(players.begin(), players.end(), [&](PlayerNo player) { return l.start.own.Has(player) && HasEvent(player); });
 }
 
+// A town whose arrival's event still runs, as the town it is walked as (editloop.cpp:959: 100; HoldArrival below).
+bool TownArrives(const Link &l) {
+    return CurrentPlace() == Place::kTown && SceneShown() && !l.hold.Walks();
+}
+
 // Each frame, before its input: whether this copy's screen stays black, its player at rest, for the friends' world to come (session arrival_hold.hpp).
 // A town reached by the world map, a ride or a floor's way out starts under an event of its own (editloop.cpp:959: 100), and a state's place is named after the
 // event that runs: who walks there was known two frames late, and the town was seen and walked alone. So the arrival is asked for by the town as it is walked
 // (DC1 CoopWorldsArrivedWhereStayer: the same place, from its first frame). One that is a scene of the story is seen, and the player rests after it, as after a floor's opening.
 void HoldArrival(Link &l) {
-    const bool                      event = CurrentPlace() == Place::kTown && SceneShown() && !l.hold.Walks();
+    const bool                      event = TownArrives(l);
     const bool                      scene = event && EventIsScene();
     const bool                      arrives = event && !scene;
     const std::optional<PlayerNo>   with = arrives ? WhoServesNow(l, WalkedPlace(state::TownWalked(), 1)).asked : MeetingWith(l);
@@ -316,6 +324,7 @@ void HoldArrival(Link &l) {
         .refused = l.again.Held() || l.refusals > 0,
         .scene = (l.scene && !arrives) || EventTakerNow() || OwnEventHere(l),
         .takes = session::PressesCount(*l.lockstep, l.behind, *LowestOf(l.start.own)),
+        .skipped = EventSkipped(),
     };
     const long long now = transport::Endpoint::NowMs();
     const bool      on = l.hold.Step(now, at);
@@ -345,7 +354,7 @@ void StrayOffer(Link &l, const transport::Received &received) {
     const std::optional<session::OfferPiece> piece = session::ReadOfferPiece(reader);
     const std::optional<PlayerNo>            from = received.datagram.header().from;
     if (!piece || piece->what != session::OfferWhat::kHead || !from || !l.lockstep || !piece->head.arriver || !l.start.own.Has(*piece->head.arriver) || piece->number == l.had_offer ||
-        piece->head.town || GroupAt(l, l.lockstep->Next()).Has(*from) || (l.arrival && l.arrival->asked().Has(*from))) {
+        piece->head.town || piece->head.ahead || GroupAt(l, l.lockstep->Next()).Has(*from) || (l.arrival && l.arrival->asked().Has(*from))) {
         return;
     }
     l.had_offer = piece->number; // (once an offer: its head may come again)

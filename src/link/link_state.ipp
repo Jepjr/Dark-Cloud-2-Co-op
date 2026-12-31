@@ -97,10 +97,13 @@ session::Barred StateMayFit(Link &l, PlayerNo arriver, bool refused) {
 // A giver's set packed with what lies beside it, on a thread of its own.
 bool PackState(StateJob &work) {
     std::vector<unsigned char> packed;
-    if (work.step == StateJob::Step::kList && !state::SnapshotPageList(work.in, work.list, &work.pages)) {
+    if (work.step == StateJob::Step::kList && !state::SnapshotPageList(work.base ? *work.base : work.in, work.list, &work.pages)) {
         return false;
     }
-    state::SnapshotPack(work.step == StateJob::Step::kList ? work.list : work.in, packed);
+    if (work.step == StateJob::Step::kSince && !state::SnapshotSince(work.in, *work.base, work.list, &work.pages, &work.needed)) {
+        return false;
+    }
+    state::SnapshotPack(work.step == StateJob::Step::kState ? work.in : work.list, packed);
     std::vector<unsigned char> bytes(4 + work.beside.size() + packed.size());
     wire::Writer               w(bytes.data(), bytes.size());
     w.put(static_cast<std::uint32_t>(work.beside.size()));
@@ -147,11 +150,18 @@ bool OfferState(Link &l, PlayerNo arriver, session::Tick pads_from, std::optiona
     }
     l.refused_there[arriver.row()].taken = GivesNow();
     l.refused_there[arriver.row()].taken_in_scene = SceneRuns();
-    const bool by_pages = PagesOver(l, arriver);
-    job->step = by_pages ? StateJob::Step::kList : StateJob::Step::kState;
+    // (told from the state given ahead, when its arriver has that one; none refused there: a whole one follows then, or its pages)
+    Link::Given &given = l.given[arriver.row()];
+    const bool   since = given.set && l.offers->AheadBase(arriver) == given.number && PagesOver(l, arriver);
+    const bool   by_pages = !since && PagesOver(l, arriver);
+    job->step = since ? StateJob::Step::kSince : by_pages ? StateJob::Step::kList : StateJob::Step::kState;
+    if (since) {
+        job->base = given.set;
+        given.used = true;
+    }
     session::FrameInput before[kMaxPlayers];
     InputsBefore(l, before);
-    *head = l.offers->MakeState(arriver, pads_from, l.lockstep->Next(), l.lockstep->members().Now(), before, by_pages, FarLink(l, arriver));
+    *head = l.offers->MakeState(arriver, pads_from, l.lockstep->Next(), l.lockstep->members().Now(), before, by_pages, FarLink(l, arriver), since ? given.number : 0);
     job->player = arriver;
     job->number = (*head)->number;
     job->beside = BesideState(l, PlaceHere(), l.scene_kept ? l.scene_kept->stood : 0);
@@ -175,6 +185,9 @@ void StatePacked(Link &l) {
     }
     coop::LogLine("link: offer %u's state packed: %zu bytes in %.1f ms on a thread of its own\n", l.packing->number, l.packing->out.size(),
                   l.packing->ms);
+    if (l.packing->step == StateJob::Step::kSince) {
+        coop::LogLine("link: offer %u: %zu of %zu pages changed since the state given ahead\n", l.packing->number, l.packing->needed, l.packing->pages);
+    }
     if (l.offers) {
         l.offers->StateBytes(*l.packing->player, l.packing->number, std::move(l.packing->out));
     }
@@ -523,13 +536,14 @@ bool StateReturn(Link &l) {
         return false;
     }
     const session::OfferHead head = *l.arrival->head();
-    if (head.by_pages && !PagesTaken(l, head.number)) {
+    if (!AheadHere(l, head) || (head.by_pages && !PagesTaken(l, *l.arrival, l.unpacking, head.number))) {
         return false;
     }
     if (!l.unpacking) {
         l.unpacking = std::make_unique<StateJob>();
         l.unpacking->in = l.arrival->anchor();
         l.unpacking->number = head.number;
+        l.unpacking->base = head.base != 0 ? l.ahead.set : nullptr;
         l.unpacking->Run(UnpackState);
         return false;
     }

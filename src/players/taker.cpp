@@ -659,6 +659,10 @@ std::optional<PlayerNo> EventTakerNow() {
     return taker ? std::optional<PlayerNo>(taker->player()) : std::nullopt;
 }
 
+bool EventSkipped() {
+    return EdEventInfo.skip_state == EVENT_SKIP_FADE_OUT || EdEventInfo.skip_state == EVENT_SKIP_WAIT_SOUND;
+}
+
 bool EventIsScene() {
     return SceneNow(g_event_takers.scene, EdEventInfo.skip_state != EVENT_SKIP_NONE, FloorListEvent());
 }

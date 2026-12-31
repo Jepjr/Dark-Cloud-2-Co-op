@@ -19,7 +19,7 @@ OfferHead Offers::MakeTown(PlayerNo arriver, Tick from, const Group &group, std:
     made_[arriver.row()] = Made{head, std::move(anchored)};
     waiting_[arriver.row()] = false;
     ++counts_.made;
-    SendHeadLocked(arriver);
+    SendHeadLocked(arriver, *made_[arriver.row()]);
     return head;
 }
 
@@ -60,7 +60,7 @@ std::optional<OfferHead> Offers::MakeKept(PlayerNo arriver, Tick pads_from, wire
     made_[arriver.row()] = Made{head, kept_};
     waiting_[arriver.row()] = false;
     ++counts_.made;
-    SendHeadLocked(arriver);
+    SendHeadLocked(arriver, *made_[arriver.row()]);
     return head;
 }
 

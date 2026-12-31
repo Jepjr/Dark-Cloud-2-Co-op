@@ -61,6 +61,8 @@ void WriteHead(wire::Writer &w, const OfferHead &head) {
     w.put(static_cast<std::uint8_t>(head.early ? 1 : 0));
     w.put(static_cast<std::uint8_t>(head.far ? 1 : 0));
     w.put(head.pages_bytes);
+    w.put(static_cast<std::uint8_t>(head.ahead ? 1 : 0));
+    w.put(head.base);
     w.put(head.in_now.bits());
     WriteStanding(w, head.standing);
     WriteGroup(w, head.group);
@@ -84,6 +86,10 @@ OfferHead ReadHead(wire::Reader &r, std::uint32_t number) {
     head.early = r.within(r.take<std::uint8_t>("head early"), 0, 1, "head early") != 0;
     head.far = r.within(r.take<std::uint8_t>("head far"), 0, 1, "head far") != 0;
     head.pages_bytes = static_cast<std::uint32_t>(r.within(r.take<std::uint32_t>("head pages bytes"), 0, kMaxAnchorBytes, "head pages bytes"));
+    head.ahead = r.within(r.take<std::uint8_t>("head ahead"), 0, 1, "head ahead") != 0;
+    head.base = r.take<std::uint32_t>("head base");
+    r.fits(!head.ahead || head.by_pages, "head ahead", 1);
+    r.fits(head.base == 0 || (head.state && !head.by_pages), "head base", head.base);
     const std::optional<wire::PlayerSet> in_now = wire::PlayerSet::FromBits(r.take<wire::PlayerSet::Bits>("head in now"));
     r.fits(in_now.has_value(), "head in now", 0);
     head.in_now = in_now.value_or(wire::PlayerSet());
@@ -271,20 +277,21 @@ OfferHead Offers::Make(PlayerNo arriver, Tick pads_from, wire::PlayerSet in_now,
     made_[arriver.row()] = Made{head, anchor_};
     waiting_[arriver.row()] = false;
     ++counts_.made;
-    SendHeadLocked(arriver);
+    SendHeadLocked(arriver, *made_[arriver.row()]);
     return head;
 }
 
-void Offers::SendHeadLocked(PlayerNo arriver) {
+void Offers::SendHeadLocked(PlayerNo arriver, const Made &made) {
     OfferPiece piece;
-    piece.number = made_[arriver.row()]->head.number;
+    piece.number = made.head.number;
     piece.what = OfferWhat::kHead;
-    piece.head = made_[arriver.row()]->head;
+    piece.head = made.head;
     piece.head.standing = standing_;
     SendLocked(arriver, piece);
 }
 
-OfferHead Offers::MakeState(PlayerNo arriver, Tick pads_from, Tick from, const Group &group, const FrameInput (&before)[kMaxPlayers], bool by_pages, bool far) {
+OfferHead Offers::MakeState(PlayerNo arriver, Tick pads_from, Tick from, const Group &group, const FrameInput (&before)[kMaxPlayers], bool by_pages, bool far,
+                            std::uint32_t base) {
     std::lock_guard<std::mutex> hold(lock_);
     auto                        coming = std::make_shared<Anchored>();
     coming->from = from;
@@ -298,23 +305,24 @@ OfferHead Offers::MakeState(PlayerNo arriver, Tick pads_from, Tick from, const G
     head.state = true;
     head.by_pages = by_pages;
     head.far = far;
+    head.base = base;
     made_[arriver.row()] = Made{head, nullptr, std::move(coming)};
     waiting_[arriver.row()] = false;
     ++counts_.made;
-    SendHeadLocked(arriver);
+    SendHeadLocked(arriver, *made_[arriver.row()]);
     return head;
 }
 
 void Offers::StateBytes(PlayerNo arriver, std::uint32_t number, std::vector<unsigned char> bytes) {
     std::lock_guard<std::mutex> hold(lock_);
-    std::optional<Made>        &made = made_[arriver.row()];
+    std::optional<Made>        &made = MadeLocked(arriver, number);
     if (!made || made->head.number != number || !made->coming || bytes.empty() || bytes.size() > kMaxAnchorBytes) {
         return;
     }
     made->coming->bytes = std::move(bytes);
     made->anchor = std::move(made->coming);
     Bind(made->head, *made->anchor);
-    SendHeadLocked(arriver);
+    SendHeadLocked(arriver, *made);
 }
 
 #include "coop/session/offer_kept.ipp"
@@ -342,6 +350,7 @@ void Offers::Done(PlayerNo arriver) {
     std::lock_guard<std::mutex> hold(lock_);
     made_[arriver.row()].reset();
     waiting_[arriver.row()] = false;
+    ahead_[arriver.row()].reset(); // (what its offer was told from)
     TrimLocked();
 }
 
@@ -451,13 +460,26 @@ void Offers::Answer(const transport::Received &received) {
         return;
     }
     const PlayerNo       asker = *h.from;
-    std::optional<Made> &made = made_[asker.row()];
+    std::optional<Made> &made = MadeLocked(asker, ask->number);
     if (given_up_) { // (its players leave: every ask answered so, whatever it asks)
         OfferPiece piece;
         piece.number = ask->number != 0 ? ask->number : 1;
         piece.what = OfferWhat::kGivenUp;
         piece.leaving = own_;
         SendLocked(asker, piece);
+        ++counts_.asks;
+        return;
+    }
+    if (ask->number == 0 && ask->ahead) { // (the state ahead: another one, once it lets go the one it had)
+        std::optional<Made> &ahead = ahead_[asker.row()];
+        if (ahead && ask->refused == ahead->head.number) {
+            ahead.reset();
+        }
+        ahead_place_[asker.row()] = ask->place;
+        waiting_ahead_[asker.row()] = !ahead;
+        if (ahead) {
+            SendHeadLocked(asker, *ahead);
+        }
         ++counts_.asks;
         return;
     }
@@ -468,12 +490,13 @@ void Offers::Answer(const transport::Received &received) {
             TrimLocked();
         }
         place_[asker.row()] = ask->place;
+        base_[asker.row()] = ask->base;
         arrival_[asker.row()] = ask->arrival;
         if (AskSays &said = said_[asker.row()]; said.session != h.session || ask->standing.count >= said.standing.count) { // (an ask may come after a later one)
             said = AskSays{h.session, ask->standing, ask->stood, ask->loaded, ask->why};
         }
         if (made) {
-            SendHeadLocked(asker);
+            SendHeadLocked(asker, *made);
         } else if (!std::exchange(waiting_[asker.row()], true)) { // (once an ask: it is sent again till it is answered)
             coop::LogLine("session: offers: player %d's copy asks to come in (arrival %u): noted\n", asker.number(), static_cast<unsigned>(ask->arrival));
         }
@@ -520,7 +543,7 @@ void Offers::Answer(const transport::Received &received) {
             break;
         }
         case OfferWhat::kFrames: {
-            if (ask->at < made->head.from) {
+            if (ask->at < made->head.from || made->head.ahead) {
                 ++counts_.refused;
                 return;
             }
@@ -612,12 +635,15 @@ void Arrival::Ask() {
     }
     if (!head_ || head_->anchor_bytes == 0) { // (no head; or one whose anchor is to come: its head asked again until it says one)
         if (head_asked_ms_ < 0 || now - head_asked_ms_ >= (head_ ? kAskAgainMs * 4 : kAskAgainMs)) {
-            SendAsk(head_ ? OfferAsk{head_->number, OfferWhat::kHead, 0} : OfferAsk{0, OfferWhat::kHead, 0, place_, refused_, stands_by_, over_, 0, {}, standing_, stood_, loaded_, why_});
+            SendAsk(head_ ? OfferAsk{head_->number, OfferWhat::kHead, 0} : OfferAsk{0, OfferWhat::kHead, 0, place_, refused_, stands_by_, over_, 0, {}, standing_, stood_, loaded_, why_, ahead_, base_});
             head_asked_ms_ = now;
         }
         return;
     }
     SayNeed(now);
+    if (!Fetching()) {
+        return; // (its bytes after those of the state given ahead: GoOn)
+    }
     if (!Fetching()->Whole()) { // (its bytes: asked for on the reader thread as they come, and here what is overdue)
         Fetching()->Ask(now);
         return;
@@ -724,7 +750,7 @@ void Arrival::Heard(const transport::Received &received) {
             PagesSaid(piece->head);
             return;
         }
-        if ((head_ && !anchored_now) || piece->head.arriver != own_ || piece->number == refused_) {
+        if ((head_ && !anchored_now) || piece->head.arriver != own_ || piece->number == refused_ || piece->head.ahead != ahead_) {
             return; // (the head said again: the one held stands; or the one this copy refused)
         }
         head_ = piece->head;
@@ -735,7 +761,9 @@ void Arrival::Heard(const transport::Received &received) {
                           static_cast<long long>(head_->pads_from));
             return;
         }
-        Pieces(OfferWhat::kAnchor, head_->anchor_bytes);
+        if (!bytes_wait_) {
+            Pieces(OfferWhat::kAnchor, head_->anchor_bytes);
+        }
         next_out_ = head_->from;
         known_through_ = head_->from - 1;
         coop::LogLine("session: arrival: offer %u: frame %lld, own input from frame %lld, %s %u bytes\n", head_->number,
@@ -831,7 +859,7 @@ void ArrivalWord::Heard(const transport::Received &received) {
             wire::Reader                    reader = received.datagram.payload("offer piece");
             const std::optional<OfferPiece> piece = ReadOfferPiece(reader);
             if (piece && piece->what == OfferWhat::kHead && piece->head.arriver == arriver_ && piece->number != refused_ &&
-                !piece->head.town) { // (a town's: no frame of its is anyone's to wait for)
+                !piece->head.town && !piece->head.ahead) { // (a town's, or a state ahead: no frame of its is anyone's to wait for)
                 std::vector<LoadWord::Own> players;
                 for (PlayerNo player : AllPlayers()) {
                     if (own_.Has(player)) {

@@ -22,9 +22,32 @@ bool PagesOver(const Link &l, PlayerNo arriver) {
     return l.refused_there[arriver.row()].tries.Times() == 0;
 }
 
+// The pages needed of a set, packed: its own thread's work.
+bool PackPages(StateJob &work) {
+    std::vector<unsigned char> pages;
+    if (!state::SnapshotPageDiff(work.base ? *work.base : work.in, work.need, pages, &work.needed)) {
+        return false;
+    }
+    state::SnapshotPack(pages, work.out);
+    return true;
+}
+
 // The leader's, each frame: a need heard whole, its pages packed; a set whose offer is over let go.
 void PagesDue(Link &l) {
     for (PlayerNo arriver : AllPlayers()) {
+        if (Link::Given &given = l.given[arriver.row()]; given.set && !given.paged && !l.packing && l.offers) { // (the state given ahead: its set is kept)
+            if (std::optional<std::vector<unsigned char>> need = l.offers->Need(arriver, given.number)) {
+                given.paged = true;
+                l.packing = std::make_unique<StateJob>();
+                l.packing->player = arriver;
+                l.packing->number = given.number;
+                l.packing->step = StateJob::Step::kPages;
+                l.packing->base = given.set;
+                l.packing->ahead = true;
+                l.packing->need = std::move(*need);
+                l.packing->Run(PackPages);
+            }
+        }
         Link::Listed &listed = l.listed[arriver.row()];
         if (listed.number == 0) {
             continue;
@@ -48,14 +71,7 @@ void PagesDue(Link &l) {
         l.packing->in = std::move(listed.set);
         l.packing->need = std::move(*need);
         listed = {};
-        l.packing->Run([](StateJob &work) {
-            std::vector<unsigned char> pages;
-            if (!state::SnapshotPageDiff(work.in, work.need, pages, &work.needed)) {
-                return false;
-            }
-            state::SnapshotPack(pages, work.out);
-            return true;
-        });
+        l.packing->Run(PackPages);
     }
 }
 
@@ -63,14 +79,18 @@ void PagesDue(Link &l) {
 bool PagesPacked(Link &l, StateJob &job) {
     if (job.step == StateJob::Step::kList) {
         coop::LogLine("link: offer %u goes by pages: the list of %zu, %zu bytes\n", job.number, job.pages, job.list.size());
-        l.listed[job.player->row()] = {job.number, std::move(job.in)};
+        if (!job.ahead) { // (that one is kept already: Link::Given)
+            l.listed[job.player->row()] = {job.number, std::move(job.in)};
+        }
     }
     if (job.step != StateJob::Step::kPages) {
         return false;
     }
     if (!job.ok) { // (a need of another count of pages than its list has: that copy's fault; it asks on, and its offer is asked anew)
         coop::LogLine("link: offer %u: what player %d said it needs is not of its list: the offer let go\n", job.number, job.player->number());
-        if (l.offers && l.offers->Offered(*job.player) && l.offers->Offered(*job.player)->number == job.number) {
+        if (l.offers && job.ahead) {
+            l.offers->AheadOver(*job.player);
+        } else if (l.offers && l.offers->Offered(*job.player) && l.offers->Offered(*job.player)->number == job.number) {
             l.offers->Done(*job.player);
         }
         return true;
@@ -101,17 +121,25 @@ bool UnpackState(StateJob &work) {
     if (!UnpackOffer(work, work.out)) {
         return false;
     }
+    if (work.base) { // (told from the state given ahead)
+        const std::vector<unsigned char> since = std::move(work.out);
+        std::string                      why;
+        if (!state::SnapshotAfter(since, *work.base, work.out, why)) {
+            coop::LogLine("link: coming back: offer %u: %s\n", work.number, why.c_str());
+            return false;
+        }
+    }
     work.read = state::SetReadOf(work.out);
     return true;
 }
 
 // The taker's, its offer by pages and the list whole: true once the giver's set is built (or cannot be: the job says so, and
 // StateReturn refuses it). Its own state is taken between two frames, made ready beside the game first, as a giver's is.
-bool PagesTaken(Link &l, std::uint32_t number) {
-    if (l.unpacking && l.unpacking->number != number) {
-        l.unpacking.reset(); // (an offer's before this one)
+bool PagesTaken(Link &l, session::Arrival &arrival, std::unique_ptr<StateJob> &unpacking, std::uint32_t number) {
+    if (unpacking && unpacking->number != number) {
+        unpacking.reset(); // (an offer's before this one)
     }
-    if (!l.unpacking) {
+    if (!unpacking) {
         if (state::MenuOpening() || !state::TakeStateReady(l.ready)) {
             return false;
         }
@@ -125,36 +153,36 @@ bool PagesTaken(Link &l, std::uint32_t number) {
         coop::LogLine("link: coming back: this copy's own state taken to go by: %zu bytes, %.1f ms\n", job->own.size(), MsSince(began));
         job->number = number;
         job->step = StateJob::Step::kNeed;
-        job->in = l.arrival->anchor();
+        job->in = arrival.anchor();
         job->Run([](StateJob &work) {
             return UnpackOffer(work, work.list) && state::SnapshotPageNeed(work.list, work.own, work.need, &work.pages, &work.needed) && !work.need.empty();
         });
-        l.unpacking = std::move(job);
+        unpacking = std::move(job);
         return false;
     }
-    StateJob &job = *l.unpacking;
+    StateJob &job = *unpacking;
     if (!job.done.load()) {
         return false;
     }
     if (job.step == StateJob::Step::kPages || !job.ok) {
         return true;
     }
-    if (!l.arrival->Whole()) {
-        if (!l.arrival->NeedSaid()) {
+    if (!arrival.Whole()) {
+        if (!arrival.NeedSaid()) {
             coop::LogLine("link: coming back: offer %u: this copy needs %zu of the list's %zu pages (%.1f ms on a thread of its own)\n", number, job.needed,
                           job.pages, job.ms);
             if (g_told) {
                 g_told("row: link rejoin pages offer=" + std::to_string(number) + " needs=" + std::to_string(job.needed) + " of=" + std::to_string(job.pages) +
-                       " list=" + std::to_string(l.arrival->anchor().size()));
+                       " list=" + std::to_string(arrival.anchor().size()));
             }
-            l.arrival->Need(job.need);
+            arrival.Need(job.need);
         }
         return false;
     }
     auto built = std::make_unique<StateJob>();
     built->number = number;
     built->step = StateJob::Step::kPages;
-    built->in = l.arrival->pages();
+    built->in = arrival.pages();
     built->beside = std::move(job.beside);
     built->own = std::move(job.own);
     built->need = std::move(job.need);
@@ -170,6 +198,6 @@ bool PagesTaken(Link &l, std::uint32_t number) {
         }
         return ok;
     });
-    l.unpacking = std::move(built);
+    unpacking = std::move(built);
     return false;
 }

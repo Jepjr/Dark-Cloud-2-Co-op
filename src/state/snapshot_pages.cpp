@@ -404,4 +404,38 @@ bool SnapshotPageRebuild(const std::vector<unsigned char> &list, const std::vect
     return true;
 }
 
+bool SnapshotSince(const std::vector<unsigned char> &set, const std::vector<unsigned char> &base, std::vector<unsigned char> &since, std::size_t *pages,
+                   std::size_t *differ) {
+    std::vector<unsigned char> list, need, diff;
+    if (!SnapshotPageList(set, list, pages) || !SnapshotPageNeed(list, base, need, pages, differ) || !SnapshotPageDiff(set, need, diff, differ)) {
+        return false;
+    }
+    ListHead head;
+    Walked   walked;
+    if (!WalkList(list, head, walked)) {
+        return false;
+    }
+    for (const WalkRegion &region : walked.regions) { // (a page is found by its place, and the whole set's hash judges what is built)
+        std::fill_n(list.begin() + static_cast<std::ptrdiff_t>(region.bytes_at), region.pages.size() * kHash, static_cast<unsigned char>(0));
+    }
+    since.clear();
+    Put(since, static_cast<std::uint32_t>(list.size()));
+    Put(since, static_cast<std::uint32_t>(need.size()));
+    for (const std::vector<unsigned char> *part : {&list, &need, &diff}) {
+        since.insert(since.end(), part->begin(), part->end());
+    }
+    return true;
+}
+
+bool SnapshotAfter(const std::vector<unsigned char> &since, const std::vector<unsigned char> &base, std::vector<unsigned char> &set, std::string &why) {
+    std::size_t   at = 0;
+    std::uint32_t list_size = 0, need_size = 0;
+    if (!Get(since, at, list_size) || !Get(since, at, need_size) || since.size() - at < std::size_t{list_size} + need_size) {
+        why = "what differs does not read";
+        return false;
+    }
+    const auto list_at = since.begin() + static_cast<std::ptrdiff_t>(at), need_at = list_at + list_size, diff_at = need_at + need_size;
+    return SnapshotPageRebuild({list_at, need_at}, base, {need_at, diff_at}, {diff_at, since.end()}, set, why);
+}
+
 } // namespace coop::state

@@ -97,7 +97,8 @@ arena block is mapped at a pinned place (`arena_pin`), so an address means the s
   zero there or written since. Their reads hold the arenas' map guard, which Kazarov's arena.cpp holds alone while a block's pages are
   away (CoopSeamArenaAway, K1593). Row test_snapshot_prep_race_floor.
 - **By pages** (`snapshot_pages`, s8-page-diff; DC1's coop-pagediff): a set's page list (a hash a page, one of the whole), the pages a taker
-  lacks against a set of its own, those pages' bytes, and the giver's set built again from them byte for byte, else refused. Game-free:
+  lacks against a set of its own, those pages' bytes, and the giver's set built again from them byte for byte, else refused.
+  SnapshotSince and SnapshotAfter: the same against a set both copies have, in one piece (coop-door-ahead). Game-free:
   debug\build\selftest\pages-selftest.cpp.
 - **Put** (`snapshot_bytes`): everything is checked before a block is made or a byte written, against the set as it will be: a block's place
   follows from its owner (`arena_pin` PinPlaceFor), and its owner must lie in the state. A set refused leaves this copy as it was. Rows

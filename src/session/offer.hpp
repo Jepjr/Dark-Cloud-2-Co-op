@@ -117,6 +117,10 @@ struct OfferAsk {
     // Number 0 alone: once a state did not go in there, what its copy has loaded now, folded (any other: something changed), and why, for the giver's log.
     std::uint32_t loaded = 0;
     std::string   why; // (kAskWhyMost bytes at most)
+    // Number 0 alone (coop-door-ahead). ahead: no offer yet but the state as it is, its player on its way to `place`: it comes while the door still plays.
+    // base: the one it got so, which its offer's state may be told from.
+    bool          ahead = false;
+    std::uint32_t base = 0;
     friend bool operator==(const OfferAsk &, const OfferAsk &) = default;
 };
 void                    WriteOfferAsk(wire::Writer &w, const OfferAsk &ask);
@@ -146,6 +150,8 @@ struct OfferHead {
     bool          early = false; // a town's alone: its save is of an earlier frame than `from`, the start of the scene that runs: that world is behind the group's
     bool          far = false; // the arriver is reached over the internet: it paces its asks by that link's queue (AskPace::Far)
     std::uint32_t pages_bytes = 0;
+    bool          ahead = false; // a state given ahead (OfferAsk::ahead), by its pages: nobody comes in by it, and none of its frames are kept
+    std::uint32_t base = 0;      // a state's alone: its bytes are what differs from the state given ahead of that number (state SnapshotSince; 0: whole, or by pages)
     Group         group;                    // the member table in force at F (before F's own commands): the arriver in it when
                                             // its In was taken before F (pads_from then its own there), else not (pads_from > F)
     FrameInput    before[kMaxPlayers] = {}; // each player's input on the frame before F
@@ -228,7 +234,14 @@ public:
     // that offer is gone by then).
     // `by_pages`: its bytes are its page list, and Need then gives, once, the pages its arriver said it needs, whole; PagesBytes binds theirs.
     OfferHead MakeState(PlayerNo arriver, Tick pads_from, Tick from, const Group &group, const FrameInput (&before)[kMaxPlayers], bool by_pages = false,
-                        bool far = false);
+                        bool far = false, std::uint32_t base = 0);
+    // The state given ahead (OfferAsk::ahead), beside any offer: who asks for one, from the place named; its number, its list then bound by StateBytes, its need
+    // and its pages as an offer's. AheadBase: the one its newest ask of an offer has (0: none). AheadOver: it is let go.
+    std::vector<PlayerNo> WaitingAhead() const;
+    std::uint64_t         AheadPlace(PlayerNo arriver) const;
+    std::uint32_t         MakeAhead(PlayerNo arriver);
+    std::uint32_t         AheadBase(PlayerNo arriver) const;
+    void                  AheadOver(PlayerNo arriver);
     void      StateBytes(PlayerNo arriver, std::uint32_t number, std::vector<unsigned char> bytes);
     // The offer by a town (OfferHead::town): its bytes whole now, the log neither read nor held by it.
     OfferHead MakeTown(PlayerNo arriver, Tick from, const Group &group, std::vector<unsigned char> bytes, bool far = false, bool early = false);
@@ -305,7 +318,11 @@ private:
         std::vector<unsigned char>      pages;
     };
     static void         Bind(OfferHead &head, const Anchored &anchor);
-    void                SendHeadLocked(PlayerNo arriver);
+    void                SendHeadLocked(PlayerNo arriver, const Made &made);
+    std::optional<Made> &MadeLocked(PlayerNo arriver, std::uint32_t number) { // (the one of that number: given ahead, or its offer)
+        std::optional<Made> &ahead = ahead_[arriver.row()];
+        return ahead && ahead->head.number == number ? ahead : made_[arriver.row()];
+    }
     std::optional<Tick> OldestLocked() const; // the oldest frame an anchor or a state in use comes before
     void        SendLocked(PlayerNo to, const OfferPiece &piece);
     bool        NeedLocked(Made &made, const OfferAsk &ask);
@@ -320,6 +337,10 @@ private:
     std::deque<LoggedFrame>         log_;
     std::optional<Made>             made_[kMaxPlayers];
     bool                            waiting_[kMaxPlayers] = {};
+    std::optional<Made>             ahead_[kMaxPlayers]; // (MakeAhead)
+    bool                            waiting_ahead_[kMaxPlayers] = {};
+    std::uint64_t                   ahead_place_[kMaxPlayers] = {};
+    std::uint32_t                   base_[kMaxPlayers] = {}; // (AheadBase)
     StandingWord                    standing_; // (Stands)
     AskSays                         said_[kMaxPlayers]; // (SaidBy)
     std::uint64_t                   place_[kMaxPlayers] = {}; // (PlaceOf)
@@ -351,6 +372,20 @@ public:
     long long AskedMs() const { // when its head was last asked for (Endpoint::NowMs; -1: not yet)
         return head_asked_ms_;
     }
+    // For the state ahead alone (coop-door-ahead): its asks say so, and it takes no other head; the caller never replays it.
+    void Ahead() {
+        ahead_ = true;
+    }
+    // The state given ahead that this copy has, or still fetches: said with its asks. Till GoOn its own bytes wait for that one's, then go on at its pace.
+    void Base(std::uint32_t number, bool fetched) {
+        base_ = number;
+        bytes_wait_ = !fetched;
+    }
+    void GoOn(const AskPace &pace);
+    AskPace Pace() const {
+        return PaceNow();
+    }
+
     const std::optional<OfferHead> &head() const {
         return head_;
     }
@@ -506,6 +541,9 @@ private:
     std::optional<StoodAt>      stood_;
     std::uint32_t               refused_ = 0; // the offer whose state did not go in: its head is not taken again
     bool                        over_ = false; // ... or one not refused and done with (Over)
+    bool                        ahead_ = false;      // (Ahead)
+    std::uint32_t               base_ = 0;           // (Base)
+    bool                        bytes_wait_ = false; // ... whose bytes are not all here yet
     std::uint32_t               loaded_ = 0;   // (Loaded)
     std::string                 why_;          // ... and why the last one did not go in (Refuse)
     long long                   head_asked_ms_ = -1;

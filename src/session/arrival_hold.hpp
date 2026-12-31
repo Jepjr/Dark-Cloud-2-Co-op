@@ -23,11 +23,12 @@ public:
         bool refused = false; // no state of theirs fits here as it stands: a load or a wait to come
         bool scene = false;   // a scene of this copy's own runs: it is what the player is to see
         bool takes = false;   // its player's own presses count
+        bool skipped = false; // its opening is being ended by the skip button: the game fades it out
     };
     void Loaded(long long now) { // a place's load is over
         since_ms_ = now;
         frames_ = 0;
-        on_ = in_ = seen_ = false;
+        on_ = in_ = seen_ = skipped_ = false;
     }
     void WorldIn() { // the friends' world went in
         in_ = true;
@@ -36,7 +37,8 @@ public:
     bool Step(long long now, const Now &at) {
         if (!at.stands && !on_ && frames_ < kFirstFrames && since_ms_ >= 0) { // (its opening runs: asked once that is over, and the wait counts from there)
             since_ms_ = now;
-            seen_ = true;
+            skipped_ = skipped_ || at.skipped;
+            seen_ = !skipped_;
         } else if (frames_ < kFirstFrames && since_ms_ >= 0) {
             ++frames_;
             on_ = on_ || at.asks;
@@ -54,7 +56,7 @@ public:
     bool Walks() const {
         return !on_ && frames_ >= kFirstFrames;
     }
-    bool black() const { // ... and its screen black: not where the place was seen already, in a floor's opening
+    bool black() const { // ... and its screen black: not where the place was seen already, in a floor's opening (skipped: faded out)
         return on_ && !seen_;
     }
     long long since_ms() const {
@@ -64,7 +66,7 @@ public:
 private:
     long long since_ms_ = -1;
     int       frames_ = kFirstFrames;
-    bool      on_ = false, in_ = false, seen_ = false;
+    bool      on_ = false, in_ = false, seen_ = false, skipped_ = false;
 };
 
 } // namespace coop::session

@@ -24,4 +24,10 @@ bool SnapshotPageDiff(const std::vector<unsigned char> &set, const std::vector<u
 bool SnapshotPageRebuild(const std::vector<unsigned char> &list, const std::vector<unsigned char> &own, const std::vector<unsigned char> &need,
                          const std::vector<unsigned char> &diff, std::vector<unsigned char> &set, std::string &why);
 
+// A set as what differs from an earlier one that both copies hold byte for byte (coop-door-ahead): its list, without the hashes nobody asks by, the pages
+// that differ and their bytes, in one piece. SnapshotAfter: the set again from the two; false (why): not of that base, or not whole.
+bool SnapshotSince(const std::vector<unsigned char> &set, const std::vector<unsigned char> &base, std::vector<unsigned char> &since, std::size_t *pages,
+                   std::size_t *differ);
+bool SnapshotAfter(const std::vector<unsigned char> &since, const std::vector<unsigned char> &base, std::vector<unsigned char> &set, std::string &why);
+
 } // namespace coop::state

@@ -537,6 +537,16 @@ std::string OpenDoorOf(PlayerNo player, std::string_view house) {
     return doors;
 }
 
+bool DoorLeadsTo(PlayerNo player, PlayerNo there) {
+    if (EditEvent.type != EDIT_EVENT_TYPE_DOOR || EditEvent.state != EDIT_EVENT_STATE_RUNNING || TownEventTakerNow() != player) {
+        return false;
+    }
+    const PlayerAway                &stands = SessionRow(there).away;
+    const std::optional<PlayerPlace> to = WhereIs(there), from = WhereIs(player);
+    return stands.away && to && from && to->kind == Place::kTown && from->kind == Place::kTown && TownOf(to->map_no) == TownOf(from->map_no) &&
+           stands.house == (InInterior() != 0 ? 0 : DoorName(EditEvent.data));
+}
+
 std::uint32_t PlaceHere(PlayerNo player) {
     if (!InPlace(player)) {
         return 0;

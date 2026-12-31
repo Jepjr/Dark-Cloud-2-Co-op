@@ -24,7 +24,7 @@ bool Offers::NeedLocked(Made &made, const OfferAsk &ask) {
 
 std::optional<std::vector<unsigned char>> Offers::Need(PlayerNo arriver, std::uint32_t number) {
     std::lock_guard<std::mutex> hold(lock_);
-    std::optional<Made>        &made = made_[arriver.row()];
+    std::optional<Made>        &made = MadeLocked(arriver, number);
     if (!made || made->head.number != number || made->need_given || made->need_had.empty() ||
         std::find(made->need_had.begin(), made->need_had.end(), false) != made->need_had.end()) {
         return std::nullopt;
@@ -35,13 +35,56 @@ std::optional<std::vector<unsigned char>> Offers::Need(PlayerNo arriver, std::ui
 
 void Offers::PagesBytes(PlayerNo arriver, std::uint32_t number, std::vector<unsigned char> bytes) {
     std::lock_guard<std::mutex> hold(lock_);
-    std::optional<Made>        &made = made_[arriver.row()];
+    std::optional<Made>        &made = MadeLocked(arriver, number);
     if (!made || made->head.number != number || !made->head.by_pages || !made->anchor || bytes.empty() || bytes.size() > kMaxAnchorBytes) {
         return;
     }
     made->pages = std::move(bytes);
     made->head.pages_bytes = static_cast<std::uint32_t>(made->pages.size());
-    SendHeadLocked(arriver);
+    SendHeadLocked(arriver, *made);
+}
+
+// ---- the state given ahead (coop-door-ahead) ----
+
+std::vector<PlayerNo> Offers::WaitingAhead() const {
+    std::lock_guard<std::mutex> hold(lock_);
+    std::vector<PlayerNo>       waiting;
+    for (PlayerNo player : AllPlayers()) {
+        if (waiting_ahead_[player.row()]) {
+            waiting.push_back(player);
+        }
+    }
+    return waiting;
+}
+
+std::uint64_t Offers::AheadPlace(PlayerNo arriver) const {
+    std::lock_guard<std::mutex> hold(lock_);
+    return ahead_place_[arriver.row()];
+}
+
+// Its frame numbers say nothing (0, and 1 as its commanded one): nobody comes in by it, and its log is never asked.
+std::uint32_t Offers::MakeAhead(PlayerNo arriver) {
+    std::lock_guard<std::mutex> hold(lock_);
+    OfferHead                   head;
+    head.number = ++numbers_;
+    head.arriver = arriver;
+    head.pads_from = 1;
+    head.state = head.by_pages = head.far = head.ahead = true;
+    ahead_[arriver.row()] = Made{head, nullptr, std::make_shared<Anchored>()};
+    waiting_ahead_[arriver.row()] = false;
+    SendHeadLocked(arriver, *ahead_[arriver.row()]);
+    return head.number;
+}
+
+std::uint32_t Offers::AheadBase(PlayerNo arriver) const {
+    std::lock_guard<std::mutex> hold(lock_);
+    return base_[arriver.row()];
+}
+
+void Offers::AheadOver(PlayerNo arriver) {
+    std::lock_guard<std::mutex> hold(lock_);
+    ahead_[arriver.row()].reset();
+    waiting_ahead_[arriver.row()] = false;
 }
 
 // ---- the arriver's copy ----
@@ -80,6 +123,17 @@ void Arrival::Pieces(OfferWhat what, std::size_t bytes) {
     (what == OfferWhat::kPages ? pages_ : anchor_) = fetch;
     frames_paced_ = false;
     endpoint_.SetTaker([fetch](const transport::Received &received) { return fetch->Heard(received); });
+}
+
+// The state given ahead is whole here, or let go: this offer's own bytes from here, at the pace that one's came by.
+void Arrival::GoOn(const AskPace &pace) {
+    if (!std::exchange(bytes_wait_, false)) {
+        return;
+    }
+    pace_ = pace;
+    if (head_ && head_->anchor_bytes > 0 && !anchor_) {
+        Pieces(OfferWhat::kAnchor, head_->anchor_bytes);
+    }
 }
 
 void Arrival::Fetched() {

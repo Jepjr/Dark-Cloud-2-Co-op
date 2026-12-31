@@ -144,6 +144,9 @@ its own (plan.md 8.1 R5, R6: it reaches the game only through the modules that d
   lacks; those alone go, and the set built from them is put as a whole one is. The offer after a refused one sends the
   whole set. Over a far link (an address on no home network) the asks are paced by its queue (session AskPace::Follow), so the group's frame messages never wait behind the
   pieces. Row test_link_join_slow_floor; DC2_ROW_RATE is the slow uplink.
+- The state asked for at the door's press (coop-door-ahead, `link_ahead.ipp`), over a far link: the copy that serves where the door leads gives its state as it is
+  then, by its pages, while the door plays; both keep it, 20 s at most, and the offer at the arrival is what changed since. If it is late, let go or refused, the
+  offer goes by its pages. Fast: session-selftest offer-ahead, pages-selftest.
 - Not here yet: resync and merge (the one way in's later cases), a leader gone mid-offer (its arriver waits), shots over the link (a blob, stage 8), the game's other pad readers (an event's, a load's) mid-step, a load
   in lockstep (a load takes each copy its own time), an own menu's pace beside the world (s6-menu-pace).
 - steam_link.hpp (s7-steam-join): once a frame, what this copy's player wants of Steam to transport's door, what came of it to the lobby, and the

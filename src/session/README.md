@@ -119,6 +119,8 @@ session: lockstep, members, Hello, commands; includes core, wire, transport; no 
   By pages (s8-page-diff, OfferHead::by_pages; `offer_pages.ipp`): the anchor's place holds the list of the state's pages, the
   arriver says which it needs (kNeed, again till the head says their bytes) and those come as kPages; over a far link (far) its asks go by AskPace::Follow, a
   round's no more than the giver's uplink carries, by what arrives (DC1's delivery rate; cases offer and pace).
+  Ahead (coop-door-ahead, OfferAsk::ahead): a state asked for at a door's press is served beside any offer, with no In and no word; the ask at the arrival
+  names it (base), and OfferHead::base says the state is told from it. The arriver has one fetch at a time: the offer's bytes wait for that one. Case offer-ahead.
   The bytes are fetched on the arriver's reader thread (piece_fetch.hpp, transport SetTaker): each piece that comes asks for the next, so 4.4 MB is
   whole in one frame on one PC (12 before, asked for once a frame) and in 7 over a link of 2 ms each way that loses 1% (18). Case offer.
 - desync_files.hpp (s7-desync-files, DC1's DCO-813 and DCO-843): session::DesyncFiles, the link's: the frame that names a

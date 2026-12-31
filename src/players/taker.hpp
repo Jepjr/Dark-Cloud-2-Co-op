@@ -56,6 +56,7 @@ bool SceneIsEveryones(bool taken);
 // began or as it runs (event_asked.hpp), or it is a floor's opening with a scene of the story's (FloorArrives).
 // EventGoesOn: its script is over and the next one of it is asked and not begun.
 bool EventIsScene();
+bool EventSkipped(); // it is being ended by the skip button: faded out, its sound closed (event.cpp:325)
 // The place's event lacks its hero, who could not be loaded or left: no wait for a motion of its script may go on (scene_fails.hpp).
 bool SceneHasNoHero();
 // A player leaves the place, its body still here (bodies.cpp LeaveBody): the event that runs as that one ends for who is left.

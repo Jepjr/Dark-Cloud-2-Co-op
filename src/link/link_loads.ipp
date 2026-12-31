@@ -406,6 +406,7 @@ void RejoinAsk(Link &l) {
     l.arrival->StandsBy(SessionRow(own).away.number);
     l.arrival->Stands(l.standings.own());
     l.arrival->Over(l.had_offer);
+    AheadSaid(l);
     SayLoaded(l, true); // (from its first ask on: said later, it would look like a change)
     l.arrival_began_ms = transport::Endpoint::NowMs();
     StartArrivalWord(l, own, l.had_offer);
@@ -620,6 +621,7 @@ session::LockstepSettings Settings(const Start &start) {
             return; // (an ask is the reader thread's)
         }
         StrayOffer(g_link, received);
+        AheadHeard(g_link, received);
         if (g_link.arrival) {
             g_link.arrival->Heard(received);
             Feed(g_link);
