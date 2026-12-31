@@ -52,17 +52,24 @@ public:
         who.number = row.seated + 1;
         row = Row{.lobby = who, .seated = who.number};
     }
+    // The lobby's copy: a player's new copy asks it for a seat, so the one in this group is over. Whoever leads takes that one out (link ArriverAgain).
+    void Over(PlayerNo player) {
+        rows_[player.row()].over = true;
+    }
     void Unseat(PlayerNo player) {
         Row &row = rows_[player.row()];
         row = Row{.gone = true, .seated = row.seated};
     }
-    // The lobby's copy, with its input for a frame (`in`: its group): one word at most, that somebody comes no more first, then the friend longest unsaid.
+    // The lobby's copy, with its input for a frame (`in`: its group): one word at most, that somebody comes no more or whose copy is over first, then the friend longest unsaid.
     std::optional<Command> Say(Tick next, wire::PlayerSet in) {
         Row *due = nullptr;
         for (PlayerNo player : AllPlayers()) {
             Row &row = rows_[player.row()];
             if (std::exchange(row.gone, false) && !in.Has(player)) {
                 return Make(OutCommand{player, OutWhy::kGaveUp}); // (refused, as it is not in, on one frame on every copy: Follow)
+            }
+            if (std::exchange(row.over, false) && in.Has(player)) {
+                return Make(OverCommand{player});
             }
         }
         for (Row &row : rows_) {
@@ -158,6 +165,7 @@ private:
         Coming                       step = Coming::kNone;
         std::optional<SeatedCommand> lobby = std::nullopt; // this copy's lobby seated it, its coming not taken yet
         bool                         gone = false; // ... or it comes no more, to be said
+        bool                         over = false; // ... or its copy in this group is over, to be said
         Tick                         said = -1;    // the frame this copy last said it with
         std::uint32_t                seated = 0;   // the times this copy's lobby gave the seat
         std::uint32_t                number = 0;   // the seating this copy last heard of

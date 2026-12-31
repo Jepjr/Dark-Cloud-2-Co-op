@@ -6,7 +6,7 @@
 // same commands on the same tick, so every copy's table is the same at every tick.
 // The rules, one for every player:
 //   - a command is judged by the table in force at its tick: a sender not in the group, or whose own input does not count
-//     at the tick yet (an arriver still replaying), is refused; kIn, kLead, kSetting (a session setting's change) and kWorld (another group's world's words) are the leader's; kSeated is any player's, whose copy has the lobby; kOut is the leader's for any player, or a player's own for itself when it left, ended, gave up or parted;
+//     at the tick yet (an arriver still replaying), is refused; kIn, kLead, kSetting (a session setting's change) and kWorld (another group's world's words) are the leader's; kSeated and kOver are any player's, whose copy has the lobby; kOut is the leader's for any player, or a player's own for itself when it left, ended, gave up or parted;
 //   - a gone player's out (dropped, or left, ended or gave up with its frames missing) is taken from any player in and counting: which copy
 //     decides is the silence rule's (lockstep.hpp: the lowest player in whose copy is heard, C6), which the table cannot see.
 //     Loosened from "the leader's" on purpose (s7-leave): the copy that hears a silent leader's copy is not the leader;

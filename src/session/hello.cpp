@@ -63,7 +63,7 @@ std::string SwitchWords(const std::string &mine, const std::string &host) {
     }
     return std::string(at_host != std::string::npos ? "The host plays with a mod switched on in the launcher; you play without it."
                                                     : "You play with a mod switched on in the launcher; the host plays without it.") +
-           " Both players need the same choice there.";
+           " Everyone needs the same choice there.";
 }
 
 // One field: [tag][length][bytes], its bytes written by `fill` into a field of at most 255; false (nothing written) when
@@ -594,7 +594,7 @@ static std::string DiscWords(Region mine, Region host) {
 // The game data differs and the disc does not, as far as this game knows it: one it knows is the very same image, so one of the two was
 // extracted by an older release, or is damaged. Of two it does not know the discs themselves differ, and extracting again mends nothing.
 static std::string DataWords(Region region) {
-    return region == Region::kUnknown ? "Your disc and the host's differ, and this game knows neither. Both players need the PAL disc, or both the USA disc."
+    return region == Region::kUnknown ? "Your disc and the host's differ, and this game knows neither. Everyone needs the PAL disc, or everyone the USA disc."
                                       : "Your game data differs from the host's, from the same disc: extract it again on both PCs.";
 }
 
@@ -615,7 +615,7 @@ std::vector<Difference> Compare(const Hello &mine, const Hello &host) {
         add(Axis::kBuild, unsaid(Axis::kBuild) ? not_said + "build."
                           : !flipped.empty()   ? flipped
                                                : "The host's build of Dark Cloud 2 Co-op is " + Short(host.build) + "; yours is " +
-                                                     Short(mine.build) + ". Both players need the same build.");
+                                                     Short(mine.build) + ". Everyone needs the same build.");
     }
     const bool region = differs(Axis::kRegion, host.region == mine.region);
     if (region) {

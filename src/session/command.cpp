@@ -70,6 +70,14 @@ std::optional<SeatedCommand> ReadSeated(wire::Reader &r) {
     return SeatedCommand{*player, number, hero, std::move(name), town, back};
 }
 
+std::optional<OverCommand> ReadOver(wire::Reader &r) {
+    const std::optional<PlayerNo> player = TakePlayer(r, "over: player");
+    if (!r.done("over: its end") || !player) {
+        return std::nullopt;
+    }
+    return OverCommand{*player};
+}
+
 std::optional<LeadCommand> ReadLead(wire::Reader &r) {
     const std::optional<PlayerNo> to = TakePlayer(r, "lead: to");
     if (!r.done("lead: its end") || !to) {
@@ -294,6 +302,7 @@ bool FieldsFit(CommandKind kind, wire::Reader &r) {
         case CommandKind::kWorld: return ReadWorld(r).has_value();
         case CommandKind::kReady: return ReadReady(r).has_value();
         case CommandKind::kSeated: return ReadSeated(r).has_value();
+        case CommandKind::kOver: return ReadOver(r).has_value();
         case CommandKind::kMod: return ReadMod(r).has_value();
         case CommandKind::kCount: break;
     }
@@ -328,6 +337,7 @@ const char *CommandKindName(CommandKind kind) {
         case CommandKind::kWorld: return "world";
         case CommandKind::kReady: return "ready";
         case CommandKind::kSeated: return "seated";
+        case CommandKind::kOver: return "over";
         case CommandKind::kMod: return "mod act";
         case CommandKind::kCount: break;
     }
@@ -386,6 +396,14 @@ Command Make(const SeatedCommand &seated) {
     w.put(static_cast<std::int16_t>(seated.town));
     w.put(static_cast<std::uint8_t>(seated.back ? 1 : 0));
     PutName(w, seated.name);
+    c.size_ = static_cast<std::uint8_t>(w.size());
+    return c;
+}
+
+Command Make(const OverCommand &over) {
+    Command      c(CommandKind::kOver);
+    wire::Writer w(c.bytes_);
+    w.put(static_cast<std::uint8_t>(over.player.number()));
     c.size_ = static_cast<std::uint8_t>(w.size());
     return c;
 }
@@ -539,6 +557,9 @@ std::optional<SeatedCommand> AsSeated(const Command &command) {
 
 std::optional<OutCommand> AsOut(const Command &command) {
     return As<OutCommand>(command, CommandKind::kOut, ReadOut);
+}
+std::optional<OverCommand> AsOver(const Command &command) {
+    return As<OverCommand>(command, CommandKind::kOver, ReadOver);
 }
 std::optional<LeadCommand> AsLead(const Command &command) {
     return As<LeadCommand>(command, CommandKind::kLead, ReadLead);

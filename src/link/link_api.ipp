@@ -220,7 +220,8 @@ bool HeardLately(PlayerNo player) {
 
 void ArriverAgain(PlayerNo player) {
     if (InGroup(player) && !g_link.start.own.Has(player)) {
-        g_link.lockstep->NotComing(player, session::OutWhy::kDropped); // (the leader's copy takes it out; another's gone rule does as before)
+        g_link.lockstep->NotComing(player, session::OutWhy::kDropped); // (the leader's copy takes it out)
+        g_link.newcomers.Over(player); // (whoever leads, told with this copy's input. Before, a host in a group another led told nobody: the friend waited out the gone rule)
     }
 }
 

@@ -92,7 +92,7 @@ if (-not (Test-Data $data)) {
         $found = if ($boot -match 'cdrom0:\\?([A-Z]{4}_\d{3}\.\d{2})') { "It is the disc $($Matches[1])." } else { 'It is not a PlayStation 2 disc image.' }
         Stop-Here "That disc cannot be used. $found`nThe game needs Dark Cloud 2 (USA, SCUS-97213) or Dark Chronicle (Europe, SCES-51190)."
     }
-    Write-Host "Dark Cloud 2, the $disc disc. Both players need the same one."
+    Write-Host "Dark Cloud 2, the $disc disc. Everyone needs the same one."
     Write-Host 'Reading your disc. This takes a few minutes and happens once.'
     New-Item -ItemType Directory -Force (Split-Path $data) | Out-Null
     $extractor = if ($env:DC2_PLAY_EXTRACTOR) { $env:DC2_PLAY_EXTRACTOR } else { Join-Path $mod 'dc2data.exe' }
@@ -111,7 +111,7 @@ $exe = 'darkchronicle.exe'
 if (Test-Path -LiteralPath (Join-Path $mod 'darkchronicle-badges.exe')) {
     $kept = Join-Path $mod 'badges.txt'
     $on = (Test-Path -LiteralPath $kept) -and "$(Get-Content -LiteralPath $kept -TotalCount 1)".Trim() -eq 'on'
-    $question = "Play with Monster Badges? Both players need the same answer. $(if ($on) { '[Y/n]' } else { '[y/N]' })"
+    $question = "Play with Monster Badges? Everyone needs the same answer. $(if ($on) { '[Y/n]' } else { '[y/N]' })"
     $answer = if ($env:DC2_PLAY_TEST) { Write-Host $question; "$env:DC2_PLAY_BADGES" } else { Read-Host $question }
     $on = if ($on) { $answer -notmatch '^\s*[nN]' } else { $answer -match '^\s*[yY]' }
     [IO.File]::WriteAllText($kept, "$(if ($on) { 'on' } else { 'off' })`n")

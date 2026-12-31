@@ -691,6 +691,13 @@ void Lockstep::OnGone(const wire::Datagram &datagram) {
         }
         return;
     }
+    // (its out past every frame this copy keeps: no sound word's, as nobody plays so far ahead of a copy still in. Taken, the group would stand for that
+    // player's frames for good: DC1 DCO-986)
+    if (word->out >= next_ + kKept) {
+        wire::Refused("gone word", datagram.size(), "out", word->out);
+        ++counts_.refused;
+        return;
+    }
     // The decider's word holds for the gone player's frames: every copy takes them as it does (one copy decides).
     for (std::size_t i = 0; i < word->inputs.size(); ++i) {
         const Tick frame = word->first + static_cast<Tick>(i);

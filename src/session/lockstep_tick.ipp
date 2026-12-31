@@ -211,6 +211,9 @@ Due Lockstep::Take() {
     };
     for (const Outcome &outcome : due.applied ? due.applied->outcomes : std::vector<Outcome>{}) {
         const std::optional<OutCommand> out = outcome.refusal == Refusal::kNone ? AsOut(outcome.command) : std::nullopt;
+        if (const std::optional<OverCommand> over = AsOver(outcome.command); over && outcome.refusal == Refusal::kNone) {
+            NotComing(over->player, OutWhy::kDropped); // (kept by every copy till its out: the lead may change before it)
+        }
         if (const std::optional<OutCommand> asked = AsOut(outcome.command);
             asked && asked->why == OutWhy::kCatchUp && settings_.own.Has(outcome.sender) && (outcome.refusal != Refusal::kNone || settings_.own.Has(asked->player))) {
             CatchUpTaken(asked->player, due.frame, outcome.refusal == Refusal::kNone);

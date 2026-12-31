@@ -109,6 +109,10 @@ Refusal Take(const Group &at, Group &next, PlayerNo sender, const Command &comma
             return AsWorld(command) ? Refusal::kNone : Refusal::kFields;
         case CommandKind::kSeated: // a friend a lobby seated (newcomers.hpp): whoever leads takes it in; the table stays (a cut copy's has its old group in still)
             return AsSeated(command) ? Refusal::kNone : Refusal::kFields;
+        case CommandKind::kOver: { // that lobby's word that a player's new copy asks: the leader's copy takes the earlier one out after it (Lockstep::NotComing)
+            const std::optional<OverCommand> over = AsOver(command);
+            return !over ? Refusal::kFields : next.in.Has(over->player) ? Refusal::kNone : Refusal::kNotIn;
+        }
         case CommandKind::kRefresh:
         case CommandKind::kLoadout:
         case CommandKind::kActive:
@@ -139,6 +143,8 @@ void Describe(const Command &command, char *text, std::size_t size) {
         std::snprintf(text, size, "lead to player %d", lead->to.number());
     } else if (const std::optional<SeatedCommand> seated = AsSeated(command)) {
         std::snprintf(text, size, "player %d seated by its lobby (%u)", seated->player.number(), static_cast<unsigned>(seated->number));
+    } else if (const std::optional<OverCommand> over = AsOver(command)) {
+        std::snprintf(text, size, "player %d's copy is over: a new one asks for its seat", over->player.number());
     } else if (const std::optional<RefreshCommand> refresh = AsRefresh(command)) {
         std::snprintf(text, size, "refresh (x%d)", refresh->times);
     } else if (const std::optional<LoadoutCommand> loadout = AsLoadout(command)) {

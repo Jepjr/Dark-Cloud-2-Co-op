@@ -18,7 +18,7 @@ body:
     id: disc
     attributes:
       label: Which disc?
-      description: Both players need the same one.
+      description: Everyone needs the same one.
       options:
         - USA (Dark Cloud 2)
         - PAL (Dark Chronicle)

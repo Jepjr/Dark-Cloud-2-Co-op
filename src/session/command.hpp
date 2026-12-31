@@ -66,6 +66,8 @@ enum class CommandKind : std::uint8_t {
               // player's pass at the tick (the player's own; DCO2-NEW-coop-s14-mod-state)
     kSeated,  // the word of the copy whose lobby seated a friend in the game under way (newcomers.hpp): who, as whom and where it starts; whoever
               // leads takes it in (any member's; the table stays)
+    kOver,    // the same copy's word that a player's new copy asks its lobby for a seat: the one in the group is over, and whoever leads takes it out
+              // (any member's; the table stays till that out)
     kCount
 };
 const char *CommandKindName(CommandKind kind);
@@ -141,6 +143,10 @@ struct SeatedCommand {
     int                      town = 0;            // the town it starts in, should the leader's game name none by then (-1: none yet, a scene runs)
     bool                     back = false;        // the player this seat had before, whose copy was gone: beside its friends again if they are on that floor still
     friend bool operator==(const SeatedCommand &, const SeatedCommand &) = default;
+};
+struct OverCommand {
+    PlayerNo player;
+    friend bool operator==(const OverCommand &, const OverCommand &) = default;
 };
 struct LeadCommand {
     PlayerNo to;
@@ -293,6 +299,7 @@ private:
 
     friend Command                Make(const InCommand &in);
     friend Command                Make(const OutCommand &out);
+    friend Command                Make(const OverCommand &over);
     friend Command                Make(const LeadCommand &lead);
     friend Command                Make(const SeatedCommand &seated);
     friend Command                Make(const RefreshCommand &refresh);
@@ -312,6 +319,7 @@ private:
 
 Command Make(const InCommand &in);
 Command Make(const OutCommand &out);
+Command Make(const OverCommand &over);
 Command Make(const LeadCommand &lead);
 Command Make(const SeatedCommand &seated);
 Command Make(const RefreshCommand &refresh);
@@ -330,6 +338,7 @@ Command Make(const ModCommand &mod);
 // The kind's fields: nothing when the command is another kind (or its bytes do not read as one).
 std::optional<InCommand>   AsIn(const Command &command);
 std::optional<OutCommand>  AsOut(const Command &command);
+std::optional<OverCommand> AsOver(const Command &command);
 std::optional<LeadCommand> AsLead(const Command &command);
 std::optional<SeatedCommand> AsSeated(const Command &command);
 std::optional<RefreshCommand> AsRefresh(const Command &command);
