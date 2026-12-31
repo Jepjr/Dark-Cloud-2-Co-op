@@ -16,6 +16,21 @@ bool FarLink(const Link &l, PlayerNo arriver) {
     return l.test_rate_kbit > 0 || (at && (!at->home() || carrier));
 }
 
+// Whether each of the others is reached over a far link, once and as it changes: a player's log says what its waits were waits for, and a far measurement
+// goes by it (debug/test/measure/far_line.py: without it no number).
+void SayReached(Link &l) {
+    std::string reached;
+    for (PlayerNo player : AllPlayers()) {
+        if (l.start.session.Has(player) && !l.start.own.Has(player)) {
+            reached += " player " + std::to_string(player.number()) + (FarLink(l, player) ? " far" : " near");
+        }
+    }
+    if (reached != l.reached) {
+        coop::LogLine("link: reached:%s\n", reached.empty() ? " nobody" : reached.c_str());
+        l.reached = reached;
+    }
+}
+
 // Whether its state goes by pages: over every link (coop-near-pages: DC1's near ones send the whole set; on a Deck that was 0.5 s more of the black), but
 // where a set was refused there (a whole one follows: DC1 coop-reds2).
 bool PagesOver(const Link &l, PlayerNo arriver) {

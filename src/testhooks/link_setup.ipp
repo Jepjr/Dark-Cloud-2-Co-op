@@ -62,6 +62,12 @@ void Configure() {
     if (const char *shape = std::getenv("DC2_ROW_LINK_SHAPE"); shape != nullptr) {
         std::sscanf(shape, "%d:%d:%d", &g_link_row.shape_loss, &g_link_row.shape_ms, &g_link_row.shape_jitter);
     }
+    if (const char *line = std::getenv("DC2_ROW_LINE"); line != nullptr) {
+        coop::link::TestLine one;
+        if (std::sscanf(line, "%d:%d:%d:%d", &one.loss_mille, &one.ms, &one.jitter_ms, &one.kbit) == 4) {
+            coop::link::LineForTest(one);
+        }
+    }
     if (const char *cable = std::getenv("DC2_ROW_CABLE"); cable != nullptr) {
         for (int i = 0; i < 4 && cable != nullptr && *cable != '\0'; ++i) {
             LinkRow::Cable &one = g_link_row.cables[i];

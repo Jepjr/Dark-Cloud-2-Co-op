@@ -335,7 +335,7 @@ struct Link {
     bool                                 unsummed = false;    // the giver's bodies loaded here in a group with others: its frames are not summed
     session::CutFrames                   cut; // whom this copy was cut from as its last lockstep ended, for the one it starts next (OldGroupOver, StartAtHead)
     std::uint32_t                        had_offer = 0; // the offer this copy last started from (0: none)
-    int                                  test_rate_kbit = 0; // a test's slow uplink (RateForTest)
+    int                                  test_rate_kbit = 0; // a test's slow uplink (LineForTest)
     int                                  test_lag_ms = 0; // a test's slow link one way (LagForTest): its sends that much later
     int                                  test_loss_pct = 0; // a test's bad link (Start::test_loss_pct)
     int                                  test_jitter_ms = 0;
@@ -395,6 +395,7 @@ struct Link {
     session::GroupStandings              standings; // where every group stands and which takes in which (session who_serves.hpp); LOCAL, the session's
     long long                            standing_ms = 0; // when this copy last said its own
     std::string                          judged; // what it last judged by them, for the log
+    std::string                          reached; // ... and over what link each of the others is reached (link_pages.ipp SayReached)
     session::Comings                     comings; // whom this copy, the leader's, takes in, and whether they went on meanwhile (link_meet.ipp)
     // The meeting this copy's ask is for (link_meet.ipp, s9-meet; however the two came apart: s14-who-serves): the player asked, its arrival there
     // and this copy's map as it began.

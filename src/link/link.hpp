@@ -287,8 +287,6 @@ struct TestLine {
     int loss_mille = 0, ms = 0, jitter_ms = 0, kbit = 0;
 };
 void LineForTest(const TestLine &line);
-// A test's slow uplink from now on (testhooks link_row.cpp DC2_ROW_RATE): this copy's sends at `kbit` a second, a far link to it (FarLink).
-void RateForTest(int kbit);
 // The town this copy stands in is loaded again for another group's building (sync-items SettleTown, handed in at RecordsStart), at its begin and its
 // end: a load of its own in this copy's load record, told to whoever may come by it.
 void TownReloads(bool begins);

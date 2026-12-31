@@ -35,6 +35,8 @@
 //                           after the link's Leave: a slow teardown)
 //   DC2_ROW_LINK_SHAPE=<loss>:<ms>:<jitter> a bad link both ways from the open on: <loss> datagrams of a hundred dropped, each <ms> late
 //                           and up to <jitter> ms more, so they pass each other (link::Start; the overnight and measure rows)
+//   DC2_ROW_LINE=<lost of a thousand>:<ms>:<jitter>:<kbit a second> an internet line both ways from the open on, a far link (link::LineForTest, as testplay's word
+//                           line); a measurement over it goes through debug/test/measure/far_line.py, which refuses a run that was not on it
 //   DC2_ROW_CABLE=<c>:<t>:<ms>[,<c>:<t>:<ms>...] copy c's cable out <ms> once, at its row tick t once it is with its group:
 //                           (<ms> with "o" after it: its sends alone; with "b": while it comes back, its return's state put and its
 //                           arrival not over yet)

@@ -100,6 +100,7 @@ void CoopSeamFramePads() {
         l.load->Keep(); // (its replay: its players at rest through its word, their pads' input for those frames not given)
     }
     link::KeepScene(l); // (between two steps, before anything of the next frame is said)
+    link::SayReached(l);
     link::StandingFrame(l); // (first: who offers and who asks goes by it)
     link::HoldArrival(l);
     for (PlayerNo player : AllPlayers()) {

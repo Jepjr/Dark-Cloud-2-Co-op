@@ -30,8 +30,9 @@ void PieceFetch::Ask(long long now) {
     const std::lock_guard<std::mutex> hold(lock_);
     pace_.Follow(now);
     pace_.Sample(); // (the answers since the last round: one sample)
-    const long long overdue = pace_.OverdueMs();
-    const bool      silent = pace_.Silent(now, first_ms_);
+    const bool      last = left_.load() <= static_cast<std::size_t>(AskPace::kLastAsks) && std::ranges::find(asked_ms_, -1) == asked_ms_.end();
+    const long long overdue = pace_.AgainMs(last);
+    const bool      silent = !last && pace_.Silent(now, first_ms_);
     bool            lost = false;
     out_ = 0;
     for (long long asked : asked_ms_) {
@@ -47,13 +48,13 @@ void PieceFetch::Ask(long long now) {
             ++counts_.again;
             if (silent) {
                 pace_.Probed(now);
-            } else {
+            } else if (!last) { // (the last few's say nothing of the link)
                 pace_.AskedAgain(now);
             }
         }
         Send(i, now);
     }
-    if (lost && !silent) {
+    if (lost && !silent && !last) {
         pace_.Lost(now); // (asks overdue while answers come: a lost datagram, the link full)
     }
 }

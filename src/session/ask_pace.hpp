@@ -9,7 +9,9 @@
 //     each answer (it doubles each round trip while the link keeps up) up to 2,048 (DC1 kChunks), halved when an ask is found
 //     overdue, at most once an overdue time, never under 32 (coop-mergetime);
 //   - into silence (nothing answered for an overdue time: the far copy busy, its load) one ask again an overdue time, a probe,
-//     and the window kept (coop-mpdjflake: a busy copy is not a lossy path).
+//     and the window kept (coop-mpdjflake: a busy copy is not a lossy path);
+//   - the last few, everything asked for, each again every kLastAgainMs till it is here, silence or not (coop-onesender, netplay_pieces.cpp:566-573): they
+//     are small, and one lost keeps the whole back. Overdue is three round trips after a first answer, so over 250 ms each way each loss cost 1.6 s.
 //   - over a far link (Far: the offer's head says it; s8-page-diff) no more asks a round than the giver's uplink carries: its frame
 //     messages leave behind their answers, so a long queue there holds the whole group (2 Mbit/s up, 128 asks at once: 750 ms). A
 //     round's asks go at once, kRoundMs apart. DC1's delivery-rate pacer (netplay_internal.hpp:526-560): what came in a round trip
@@ -24,6 +26,8 @@
 // Before: 32 asks out, each again every 60 ms whatever the round trip (3-4 asks of each piece past a 180 ms round trip).
 // Game-free; the selftest's (session-selftest.cpp, pace).
 #pragma once
+
+#include <algorithm>
 
 #include "coop/core/player_types.hpp"
 
@@ -51,6 +55,8 @@ public:
     static constexpr long long kUnmeasuredMs = 1000;
     static constexpr long long kLeastOverdueMs = 60;
     static constexpr long long kMostOverdueMs = 2000;
+    static constexpr int       kLastAsks = 32;
+    static constexpr long long kLastAgainMs = 100;
 
     static constexpr long long kQueueMs = 24;
     static constexpr long long kRoundMs = 30;
@@ -62,6 +68,9 @@ public:
     static constexpr double    kGrow = 1.4;
 
     long long OverdueMs() const;
+    long long AgainMs(bool last) const { // when an ask not answered goes again; last: one of the last few
+        return last ? std::min(OverdueMs(), kLastAgainMs) : OverdueMs();
+    }
     void      Far() {
         far_ = true;
     }

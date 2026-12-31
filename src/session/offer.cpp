@@ -660,8 +660,10 @@ void Arrival::Ask() {
     }
     pace_.Follow(now);
     pace_.Sample(); // (the answers since the last round: one sample)
-    const long long overdue = pace_.OverdueMs();
-    const bool      silent = pace_.Silent(now, first_frames_ms_);
+    const int       per = FramesPerAsk();
+    const bool      last = (known_through_ + 1 - next_out_) / per < AskPace::kLastAsks; // (the last few: AskPace)
+    const long long overdue = pace_.AgainMs(last);
+    const bool      silent = !last && pace_.Silent(now, first_frames_ms_);
     const auto      again = [&](bool asked_before) { // an ask again goes now (counted), or waits for the next probe
         if (!asked_before) {
             return true;
@@ -689,7 +691,6 @@ void Arrival::Ask() {
         }
     }
     frames_over_.erase(frames_over_.begin(), frames_over_.upper_bound(next_out_ - kLogFramesMost)); // (nothing more in their answers)
-    const int per = FramesPerAsk();
     for (Tick start = next_out_; start <= known_through_ + 1 && start < next_out_ + kKept && out < pace_.Window(); start += per) {
         if (frames_.count(start) != 0) {
             continue;
@@ -707,7 +708,7 @@ void Arrival::Ask() {
         frames_asked_[start] = now;
         ++out;
     }
-    if (lost && !silent) {
+    if (lost && !silent && !last) {
         pace_.Lost(now); // (asks overdue while answers come: a lost datagram, the link full)
     }
 }
